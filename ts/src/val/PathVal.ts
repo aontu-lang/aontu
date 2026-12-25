@@ -16,7 +16,7 @@ import {
 
 import { makeNilErr } from '../err'
 
-import { propagateMarks, walk } from '../utility'
+import { propagateMarks, walkPrefs } from '../utility'
 import { cmpCodePoint } from '../keyorder'
 
 import { ScalarVal } from './ScalarVal'
@@ -99,7 +99,7 @@ export function addressPath(
 
 function concreteFlow(ctx: AontuContext, t: Val): Val {
   let marked = false
-  walk(t, (_key: string | number | undefined, v: Val) => {
+  walkPrefs(t, (_key: string | number | undefined, v: Val) => {
     marked = marked || v.mark.type || v.mark.hide
     return v
   })
@@ -109,8 +109,8 @@ function concreteFlow(ctx: AontuContext, t: Val): Val {
   if (!marked) {
     return t
   }
-  const out = t.clone(ctx)
-  walk(out, (_key: string | number | undefined, v: Val) => {
+  const out = t.clone(ctx, { dup: true })
+  walkPrefs(out, (_key: string | number | undefined, v: Val) => {
     v.mark.type = false
     v.mark.hide = false
     return v

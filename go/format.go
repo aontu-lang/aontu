@@ -95,7 +95,7 @@ func formatParse(src, file string, sink *[]fmtTok, notes *[]annotationNote) (Val
 	if off := findConflictMarker(src); off >= 0 {
 		return nil, conflictError(src, file, off)
 	}
-	if off := findDeepNesting(src, 2*maxUniteDepth); off >= 0 {
+	if off := findDeepNesting(src, 2*maxUniteDepth, true); off >= 0 {
 		return nil, refusalAt("max_depth", src, file, off)
 	}
 	found := &notFoundSink{}
@@ -163,7 +163,7 @@ type fmtNode struct {
 	// A comment on the last line of this entry.
 	trail string
 
-	// An argument: a comma stood before it (§3.6), rather than a space.
+	// An argument or a spread: a comma stood before it (§3.6).
 	sep bool
 
 	// pair: the statements this one replaces, where the lawful tier
@@ -279,6 +279,7 @@ func (r *fmtReader) body(close string, opened bool) ([]*fmtNode, string) {
 	// Nothing since the opener or the last comma: a comma here is an
 	// empty element, which the parser reads as nil in a list.
 	gap := true
+	comma := false
 	for {
 		n := r.name(0)
 		// The closer, or the end: the parser accepts a container the
@@ -303,6 +304,7 @@ func (r *fmtReader) body(close string, opened bool) ([]*fmtNode, string) {
 				last = nilNode
 			}
 			gap = true
+			comma = true
 			r.i++
 			continue
 		}
@@ -326,10 +328,14 @@ func (r *fmtReader) body(close string, opened bool) ([]*fmtNode, string) {
 			continue
 		}
 		e := r.entry()
+		if "spread" == e.t {
+			e.sep = comma
+		}
 		body = append(body, e)
 		last = e
 		opener = false
 		gap = false
+		comma = false
 	}
 	// A blank line before the closer is no paragraph break: nothing
 	// follows it, and the layout would drop it anyway.
@@ -561,13 +567,30 @@ func (r *fmtReader) seq() []*fmtNode {
 			r.i++
 			continue
 		}
-		v := r.value()
+		// `&:` after an element is the list's spread; first, it opens a map.
+		var v *fmtNode
+		if "#E&" == n && "#CL" == r.name(1) && fmtElements(out) {
+			at := r.T[r.i].sI
+			r.i += 2
+			v = &fmtNode{t: "spread", value: r.value(), at: at}
+		} else {
+			v = r.value()
+		}
 		v.sep = comma
 		out = append(out, v)
 		gap = false
 		comma = false
 	}
 	return out
+}
+
+func fmtElements(items []*fmtNode) bool {
+	for _, x := range items {
+		if "note" != x.t {
+			return true
+		}
+	}
+	return false
 }
 
 // THE ROOT MAP HAS NO BRACES (§3.12). A document written as one braced
@@ -604,9 +627,14 @@ func fmtUnwrap(root []*fmtNode) []*fmtNode {
 // ---------------------------------------------------------------------
 // The layout
 
+// `z: %m = 1` is `z: 1`: a declaration declares only inside braces.
+func fmtChainable(node *fmtNode) bool {
+	return "pair" == node.t && !node.alias
+}
+
 func fmtChain(node *fmtNode) *fmtNode {
 	if "map" != node.t || "" != node.open || 1 != len(node.body) ||
-		"pair" != node.body[0].t {
+		!fmtChainable(node.body[0]) {
 		return node
 	}
 	p := node.body[0]
@@ -620,6 +648,46 @@ func fmtChain(node *fmtNode) *fmtNode {
 		joined.trail = p.trail + " " + node.trail
 	}
 	return &joined
+}
+
+// Braces stay before `(` or `.`, which would call the map or path into it.
+func fmtEntryOf(node, next *fmtNode) *fmtNode {
+	if nil != next && fmtOpensOnto(next) {
+		return node
+	}
+	return fmtChain(node)
+}
+
+func fmtOpensOnto(node *fmtNode) bool {
+	switch node.t {
+	case "paren":
+		return true
+	case "atom":
+		return strings.HasPrefix(node.text, ".")
+	case "expr":
+		return 0 < len(node.items) && fmtOpensOnto(node.items[0])
+	default:
+		return false
+	}
+}
+
+// A value wanting an operand (`a:`, `%t =`, `1 &`) takes what follows
+// it, but for a comma.
+func fmtEndsOpen(node *fmtNode) bool {
+	switch node.t {
+	case "pair":
+		return fmtEndsOpen(fmtChain(node.value))
+	case "spread":
+		return fmtEndsOpen(node.value)
+	case "expr":
+		if 0 == len(node.items) {
+			return true
+		}
+		last := node.items[len(node.items)-1]
+		return "op" == last.t || "prefix" == last.t || "note" == last.t || fmtEndsOpen(last)
+	default:
+		return false
+	}
 }
 
 func fmtWidth(s string) int {
@@ -684,13 +752,20 @@ func fmtInline(node *fmtNode, tight bool) (string, bool) {
 			return "", false
 		}
 		parts := []string{}
-		for _, e := range node.body {
+		for k, e := range node.body {
 			if "list" == node.t {
-				e = fmtChain(e)
+				var next *fmtNode
+				if k+1 < len(node.body) {
+					next = node.body[k+1]
+				}
+				e = fmtEntryOf(e, next)
 			}
 			s, ok := fmtInline(e, true)
 			if !ok {
 				return "", false
+			}
+			if k+1 < len(node.body) && fmtEndsOpen(e) {
+				s = fmtRtrim(s) + ","
 			}
 			parts = append(parts, s)
 		}
@@ -732,18 +807,19 @@ func fmtInlineSeq(items []*fmtNode) (string, bool) {
 			return "", false
 		}
 		if 0 < k {
-			out += fmtSepOf(it)
+			out = fmtSeqAfter(out, it)
 		}
 		out += s
 	}
 	return out, true
 }
 
-func fmtSepOf(node *fmtNode) string {
+// A comma hugs an argument left open: `(1 &, 2)`.
+func fmtSeqAfter(out string, node *fmtNode) string {
 	if node.sep {
-		return ", "
+		return fmtRtrim(out) + ", "
 	}
-	return " "
+	return out + " "
 }
 
 // Binary operators spaced, prefixes tight (§3.11). An operand is never
@@ -808,6 +884,13 @@ func (w *fmtWriter) trail(s string) {
 	w.line = fmtRtrim(w.line) + trailGap + s
 }
 
+func (w *fmtWriter) comma() {
+	if !w.fresh() {
+		w.line = fmtRtrim(w.line)
+	}
+	w.line += ","
+}
+
 // Nothing on the line yet but its indentation.
 func (w *fmtWriter) fresh() bool {
 	return "" == strings.TrimSpace(w.line)
@@ -860,12 +943,15 @@ func fmtRtrim(s string) string {
 	return strings.TrimRight(s, " ")
 }
 
-func fmtEmitBody(w *fmtWriter, body []*fmtNode, indent int, stmt *fmtStmt, root bool) {
+// `after`: an entry follows the body, as after a statement's spelling before.
+func fmtEmitBody(w *fmtWriter, body []*fmtNode, indent int, stmt *fmtStmt, root, after bool) {
+	next := fmtFollowing(body)
 	pending := false
 	count := 0
 	head := 0
 	noted := false
-	for _, node := range body {
+	first := true
+	for k, node := range body {
 		if "blank" == node.t {
 			pending = 0 < count
 			continue
@@ -883,16 +969,25 @@ func fmtEmitBody(w *fmtWriter, body []*fmtNode, indent int, stmt *fmtStmt, root 
 			continue
 		}
 		noted = false
+		later := next[k]
+		more := nil != later || after
 		from := w.mark()
 		if nil != stmt && "pair" == node.t {
-			fmtEmitStatement(w, node, indent, stmt, "")
+			fmtEmitStatement(w, node, indent, stmt, "", more)
 		} else {
-			e := fmtChain(node)
-			fmtEmitValue(w, e, indent)
+			// A map at the root is a list element: a pair would make the root
+			// a map. `1 &: string` is no document, so the author's comma stays.
+			e := node
+			if !root {
+				e = fmtEntryOf(node, later)
+			}
+			listed := root && first && nil != later && later.sep && "pair" != e.t
+			fmtEmitValue(w, e, indent, (more && fmtEndsOpen(e)) || listed)
 			if "" != e.trail {
 				w.trail(e.trail)
 			}
 		}
+		first = false
 		if root && from < w.mark() {
 			w.gap(head)
 			pending = true
@@ -900,35 +995,56 @@ func fmtEmitBody(w *fmtWriter, body []*fmtNode, indent int, stmt *fmtStmt, root 
 	}
 }
 
+func fmtFollowing(body []*fmtNode) []*fmtNode {
+	out := make([]*fmtNode, len(body))
+	var at *fmtNode
+	for k := len(body) - 1; 0 <= k; k-- {
+		out[k] = at
+		if "comment" != body[k].t && "blank" != body[k].t {
+			at = body[k]
+		}
+	}
+	return out
+}
+
 // A value onto the current line: its one-line spelling when there is
 // one and it fits the budget, and otherwise its several-line form,
 // which for a scalar is the same text, too wide and unbreakable.
-func fmtEmitValue(w *fmtWriter, node *fmtNode, indent int) {
-	if s, ok := fmtInline(node, false); ok && w.width()+fmtWidth(s) <= formatBudget {
-		w.text(s)
-		return
+func fmtEmitValue(w *fmtWriter, node *fmtNode, indent int, comma bool) {
+	extra := 0
+	if comma {
+		extra = 1
 	}
-	switch node.t {
-	case "pair":
-		w.text(fmtPairHead(node, false, ""))
-		v := fmtChain(node.value)
-		fmtEmitValue(w, v, indent)
-		if "" != v.trail {
-			w.trail(v.trail)
+	if s, ok := fmtInline(node, false); ok && w.width()+fmtWidth(s)+extra <= formatBudget {
+		w.text(s)
+	} else {
+		switch node.t {
+		case "pair":
+			w.text(fmtPairHead(node, false, ""))
+			v := fmtChain(node.value)
+			fmtEmitValue(w, v, indent, comma)
+			if "" != v.trail {
+				w.trail(v.trail)
+			}
+			return
+		case "spread":
+			w.text("&: ")
+			fmtEmitValue(w, node.value, indent, comma)
+			return
+		case "map":
+			fmtEmitBlock(w, "{", "}", node, indent, nil)
+		case "list":
+			fmtEmitBlock(w, "[", "]", node, indent, nil)
+		case "expr":
+			fmtEmitExpr(w, node.items, indent)
+		case "call", "paren":
+			fmtEmitCall(w, node, indent)
+		default:
+			w.text(node.text)
 		}
-	case "spread":
-		w.text("&: ")
-		fmtEmitValue(w, node.value, indent)
-	case "map":
-		fmtEmitBlock(w, "{", "}", node, indent, nil)
-	case "list":
-		fmtEmitBlock(w, "[", "]", node, indent, nil)
-	case "expr":
-		fmtEmitExpr(w, node.items, indent)
-	case "call", "paren":
-		fmtEmitCall(w, node, indent)
-	default:
-		w.text(node.text)
+	}
+	if comma {
+		w.comma()
 	}
 }
 
@@ -948,11 +1064,11 @@ func fmtEmitCall(w *fmtWriter, node *fmtNode, indent int) {
 		head, ok := fmtInlineSeq(items[:len(items)-1])
 		lead := ""
 		if "" != head {
-			lead = head + fmtSepOf(last)
+			lead = fmtSeqAfter(head, last)
 		}
 		if ok && ("" == head || w.width()+fmtWidth(open+lead) <= formatBudget) {
 			w.text(open + lead)
-			fmtEmitValue(w, last, indent)
+			fmtEmitValue(w, last, indent, false)
 			w.text(")")
 			return
 		}
@@ -973,11 +1089,9 @@ func fmtEmitCall(w *fmtWriter, node *fmtNode, indent int) {
 			noted = true
 			continue
 		}
+		next := fmtOperandAfter(items, k)
 		w.open(indent+2, false)
-		fmtEmitValue(w, it, indent+2)
-		if next := fmtOperandAfter(items, k); nil != next && next.sep {
-			w.text(",")
-		}
+		fmtEmitValue(w, it, indent+2, nil != next && next.sep)
 		noted = false
 	}
 	w.open(indent, false)
@@ -1052,7 +1166,7 @@ func fmtEmitBlock(w *fmtWriter, open, close string, node *fmtNode, indent int, s
 	if "" != node.open {
 		w.trail(node.open)
 	}
-	fmtEmitBody(w, node.body, indent+2, stmt, false)
+	fmtEmitBody(w, node.body, indent+2, stmt, false, false)
 	w.open(indent, false)
 	w.text(close)
 }
@@ -1090,7 +1204,7 @@ func fmtEmitExpr(w *fmtWriter, items []*fmtNode, indent int) {
 			w.open(cur, false)
 			continue
 		}
-		fmtEmitValue(w, it, cur)
+		fmtEmitValue(w, it, cur, false)
 	}
 }
 
@@ -1110,6 +1224,9 @@ type fmtStmt struct {
 // which the local check cannot follow.
 func fmtPlainEntries(v *fmtNode) ([]*fmtNode, bool) {
 	if "pair" == v.t {
+		if !fmtChainable(v) {
+			return nil, false
+		}
 		return []*fmtNode{v}, true
 	}
 	if "map" != v.t || "" != v.open {
@@ -1266,6 +1383,7 @@ type fmtLine struct {
 	text  string
 	node  *fmtNode
 	trail string
+	open  bool
 }
 
 func fmtRepeatLines(entries []*fmtNode, prefix string, indent int) ([]fmtLine, bool) {
@@ -1288,10 +1406,7 @@ func fmtRepeatLines(entries []*fmtNode, prefix string, indent int) ([]fmtLine, b
 			out = append(out, fmtLine{t: "comment", text: e.text})
 			continue
 		}
-		trail := ""
-		if "" != e.trail {
-			trail = trailGap + e.trail
-		}
+		trail := e.trail
 		if "spread" == e.t {
 			// The repeated spread entry is a one-entry map holding only a
 			// spread, so by D1's exception it keeps its braces.
@@ -1299,12 +1414,16 @@ func fmtRepeatLines(entries []*fmtNode, prefix string, indent int) ([]fmtLine, b
 			if !ok || !fmtFits(indent, prefix+"{ &: "+s+" }") {
 				return nil, false
 			}
-			out = append(out, fmtLine{t: "text", text: prefix + "{ &: " + s + " }" + trail})
+			out = append(out, fmtLine{t: "text", text: prefix + "{ &: " + s + " }", trail: trail})
 			continue
+		}
+		// A declaration, a name or an export means what it does in its braces.
+		if !fmtChainable(e) {
+			return nil, false
 		}
 		head := prefix + fmtPairHead(e, false, "")
 		if s, ok := fmtInline(fmtChain(e.value), false); ok && fmtFits(indent, head+s) {
-			out = append(out, fmtLine{t: "text", text: head + s + trail})
+			out = append(out, fmtLine{t: "text", text: head + s, trail: trail, open: fmtEndsOpen(e)})
 			continue
 		}
 		sub, ok := fmtPlainEntries(e.value)
@@ -1320,14 +1439,13 @@ func fmtRepeatLines(entries []*fmtNode, prefix string, indent int) ([]fmtLine, b
 			continue
 		}
 		if "" != trail {
-			// Onto the last line written for this entry -- and after the
-			// CLOSER where that line is a block, which is where the trailing
-			// comment of the entry the block came from also stands.
+			// Onto the last line written for this entry, after its CLOSER
+			// where that line is a block.
 			last := &lines[len(lines)-1]
-			if "block" == last.t {
-				last.trail += trail
+			if "" == last.trail {
+				last.trail = trail
 			} else {
-				last.text += trail
+				last.trail += trailGap + trail
 			}
 		}
 		out = append(out, lines...)
@@ -1339,7 +1457,7 @@ func fmtFits(indent int, text string) bool {
 	return indent+fmtWidth(text) <= formatBudget
 }
 
-func fmtEmitStatement(w *fmtWriter, p *fmtNode, indent int, stmt *fmtStmt, prefix string) bool {
+func fmtEmitStatement(w *fmtWriter, p *fmtNode, indent int, stmt *fmtStmt, prefix string, more bool) bool {
 	mark := w.mark()
 	rewritten := nil != p.orig
 	entries, plain := fmtPlainEntries(p.value)
@@ -1351,9 +1469,9 @@ func fmtEmitStatement(w *fmtWriter, p *fmtNode, indent int, stmt *fmtStmt, prefi
 	switch {
 	case !plain:
 		w.text(prefix)
-		fmtEmitValue(w, p, indent)
-	case 1 == len(entries) && "pair" == entries[0].t:
-		inner := fmtEmitStatement(w, entries[0], indent, &fmtStmt{meet: stmt.meet, covered: true}, head)
+		fmtEmitValue(w, p, indent, more && fmtEndsOpen(p))
+	case 1 == len(entries) && fmtChainable(entries[0]):
+		inner := fmtEmitStatement(w, entries[0], indent, &fmtStmt{meet: stmt.meet, covered: true}, head, more)
 		rewritten = inner || rewritten
 	case one && fmtFits(indent, head+s):
 		w.text(head + s)
@@ -1367,7 +1485,13 @@ func fmtEmitStatement(w *fmtWriter, p *fmtNode, indent int, stmt *fmtStmt, prefi
 		}
 		pending := false
 		count := 0
-		for _, line := range lines {
+		last := 0
+		for k, line := range lines {
+			if "text" == line.t || "block" == line.t {
+				last = k
+			}
+		}
+		for k, line := range lines {
 			if "blank" == line.t {
 				pending = 0 < count
 				continue
@@ -1384,7 +1508,12 @@ func fmtEmitStatement(w *fmtWriter, p *fmtNode, indent int, stmt *fmtStmt, prefi
 				// belongs to is what carries the check, so they are covered.
 				fmtEmitBlock(w, "{", "}", line.node, indent,
 					&fmtStmt{meet: stmt.meet, covered: true})
-				w.text(line.trail)
+			}
+			if line.open && (k < last || more) {
+				w.comma()
+			}
+			if "" != line.trail {
+				w.trail(line.trail)
 			}
 		}
 		rewritten = true
@@ -1397,7 +1526,7 @@ func fmtEmitStatement(w *fmtWriter, p *fmtNode, indent int, stmt *fmtStmt, prefi
 		if nil == orig {
 			orig = []*fmtNode{p}
 		}
-		before := fmtEmitAt(orig, indent)
+		before := fmtEmitAt(orig, indent, more)
 		if !stmt.meet(before, w.since(mark)) {
 			w.replace(mark, before)
 		}
@@ -1407,9 +1536,9 @@ func fmtEmitStatement(w *fmtWriter, p *fmtNode, indent int, stmt *fmtStmt, prefi
 
 // The syntactic tier's spelling of some statements at an indentation:
 // a rewrite's spelling before.
-func fmtEmitAt(nodes []*fmtNode, indent int) string {
+func fmtEmitAt(nodes []*fmtNode, indent int, more bool) string {
 	w := &fmtWriter{}
-	fmtEmitBody(w, nodes, indent, nil, false)
+	fmtEmitBody(w, nodes, indent, nil, false, more)
 	return w.finish()
 }
 
@@ -1418,9 +1547,9 @@ func fmtEmitAt(nodes []*fmtNode, indent int) string {
 func fmtEmit(root []*fmtNode, meet fmtMeet) string {
 	w := &fmtWriter{}
 	if nil == meet {
-		fmtEmitBody(w, root, 0, nil, true)
+		fmtEmitBody(w, root, 0, nil, true, false)
 	} else {
-		fmtEmitBody(w, fmtMergeRuns(root), 0, &fmtStmt{meet: meet}, true)
+		fmtEmitBody(w, fmtMergeRuns(root), 0, &fmtStmt{meet: meet}, true, false)
 	}
 	return w.finish()
 }

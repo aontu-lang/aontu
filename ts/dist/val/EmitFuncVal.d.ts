@@ -25,14 +25,17 @@ type Fail = {
     ref?: string;
     code?: string;
     details?: Record<string, string>;
+    waits?: boolean;
 };
 declare class EmitFuncVal extends FuncBaseVal {
     isEmitFunc: boolean;
     staged: boolean;
+    chooses: boolean;
     constructor(spec: ValSpec, ctx?: AontuContext);
     funcname(): string;
     prepare(_ctx: AontuContext, _args: Val[]): null;
     unify(peer: Val, ctx: AontuContext): Val;
+    table(ctx: AontuContext): any;
     resolve(ctx: AontuContext, args: Val[]): import("./NilVal").NilVal | Val;
     refuse(ctx: AontuContext, r: Refusal): Val;
     dispatch(ctx: AontuContext, node: Val, templates: Template[]): Template | string;

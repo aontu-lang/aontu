@@ -212,6 +212,70 @@ func collectNils(v Val, out *[]*NilVal, seen map[Val]bool) {
 	}, walked)
 }
 
+// Every value written elided, at the path it is written at, and of several
+// the least: a template's members stand under `&`, a call's arguments where
+// the call does. The walk keeps its own stack, as a document may nest deeper
+// than the host's.
+func elidedIn(root Val) *refusedAt {
+	var least *refusedAt
+	seen := map[Val]bool{}
+	stack := []callStep{{root, nil, false}}
+	for 0 < len(stack) {
+		top := stack[len(stack)-1]
+		stack = stack[:len(stack)-1]
+		v, path := top.v, top.path
+		if nil == v || seen[v] {
+			continue
+		}
+		seen[v] = true
+		step := func(k string) []string {
+			return append(path[:len(path):len(path)], k)
+		}
+		switch n := v.(type) {
+		case *NilVal:
+			if "elided_value" == n.why && (nil == least ||
+				strings.Join(path, "\x00") < strings.Join(least.path, "\x00")) {
+				least = &refusedAt{n, path}
+			}
+		case *MapVal:
+			for _, k := range n.keys {
+				stack = append(stack, callStep{n.peg[k], step(aliasPathSegment(k)), false})
+			}
+			stack = append(stack, callStep{n.spread, step("&"), false})
+		case *ListVal:
+			for i, e := range n.peg {
+				stack = append(stack, callStep{e, step(itoa(i)), false})
+			}
+			stack = append(stack, callStep{n.spread, step("&"), false})
+		case *ConstraintVal:
+			// A trial's schemas wait as written until it is built.
+			args := n.asWritten
+			if nil != n.pending {
+				args = n.pending.args
+			}
+			for _, c := range args {
+				stack = append(stack, callStep{c, path, false})
+			}
+		default:
+			for _, c := range partsOf(v) {
+				stack = append(stack, callStep{c, path, false})
+			}
+		}
+	}
+	return least
+}
+
+// What generation never reaches is refused all the same: first what vet
+// refuses a schema for, then any value written elided.
+func unreached(v Val, elided *refusedAt) *NilVal {
+	held := nilWithin(v, "")
+	if nil == held && nil != elided {
+		elided.nil.path = elided.path
+		return elided.nil
+	}
+	return held
+}
+
 // The parse refusal vet would report inside v, the least by path where
 // there are several, so both ports raise the same one.
 func parseNilIn(v Val) *NilVal {

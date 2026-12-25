@@ -93,6 +93,8 @@ import { explainOpen, explainClose } from '../dist/utility'
 const A = () => new Aontu()
 const CTX = () => new AontuContext({ root: new MapVal({ peg: {} }) })
 
+const NOT_ASCII = ['md\uFEFF', 'md\u0085', 'b\u0130n', '\u00A0md\u00A0', '\u212Amd']
+
 // Capture process output around an in-process CLI run.
 function capture(fn: () => void): { out: string; err: string } {
   const so = process.stdout.write
@@ -366,14 +368,15 @@ describe('coverage3-bags', () => {
     const ctx = CTX()
     Assert.deepEqual(new ConjunctVal({} as any, ctx).peg, [])
 
-    // A pref followed by an unresolvable ref keeps both terms in canon.
+    // A pref followed by a ref that waits, with no root to read, keeps both terms in canon.
+    const waits = new AontuContext({ vars: { zz: new StringVal({ peg: 'zz' }) } })
     const cj = new ConjunctVal({
       peg: [
-        new PrefVal({ peg: new IntegerVal({ peg: 1 }) }, ctx),
-        new RefVal({ peg: [new VarVal({ peg: 'zz' }), 'q'], absolute: true }, ctx),
+        new PrefVal({ peg: new IntegerVal({ peg: 1 }) }, waits),
+        new RefVal({ peg: [new VarVal({ peg: 'zz' }), 'q'], absolute: true }, waits),
       ],
-    }, ctx)
-    Assert.equal(cj.unify(top(), ctx).canon, '*1&$.$zz.q')
+    }, waits)
+    Assert.equal(cj.unify(top(), waits).canon, '*1&$.$zz.q')
   })
 
   test('expect-explain-and-inspection', () => {
@@ -686,6 +689,16 @@ describe('coverage3-explain', () => {
     const v = a0.unify('a:1.5&number b:0d1230&biginteger c:0d1.5&bigdecimal',
       undefined, ctx)
     Assert.equal(v.canon, '{"a":1.5,"b":0d1230,"c":0d1.5}')
+    Assert.ok(0 < (ctx.explain as any[]).length)
+  })
+
+  test('templates-that-meet-explain', () => {
+    const src = 'x:{k:{a:1,b:2}}&{&:{a:1}}&{&:{b:2}} y:[{a:1,b:2}]&[&:{a:1}]&[&:{b:2}]'
+    const plain = A().unify(src)
+    const a0 = A()
+    const ctx = a0.ctx()
+    ctx.explain = []
+    Assert.equal(a0.unify(src, undefined, ctx).canon, plain.canon)
     Assert.ok(0 < (ctx.explain as any[]).length)
   })
 
@@ -1103,8 +1116,8 @@ describe('coverage3-process', () => {
       /# hi/)
 
     // ... and every way of spelling it wrong is a usage error rather
-    // than a flag that quietly does nothing.
-    for (const bad of ['', '.', 'md,', 'a b', 'md,,sql']) {
+    // than a flag that quietly does nothing, a name that is not ASCII too.
+    for (const bad of ['', '.', 'md,', 'a b', 'md,,sql', ...NOT_ASCII]) {
       Assert.match(
         capture(() => cliMain(['node', 'cli', '--text-ext', bad, file])).err,
         /--text-ext needs extensions/, `accepted: ${JSON.stringify(bad)}`)
@@ -1182,12 +1195,14 @@ describe('coverage3-process', () => {
       /\{"logo":bytes\("iVBORw=="\)\}/)
     Assert.match(run(['--bytes-ext', '.PNG', '-c', file]).out,
       /\{"logo":bytes\("iVBORw=="\)\}/)
+    Assert.match(run(['--bytes-ext', '\v\f\t .PNG \r\n', '-c', file]).out,
+      /\{"logo":bytes\("iVBORw=="\)\}/)
     Assert.match(run(['model', 'get', '$.logo', '--bytes-ext', 'png', file]).out,
       /iVBORw==/)
 
     // It has the limits of --text-ext ...
     for (const road of [[], ['model', 'get', '$.logo']]) {
-      for (const bad of ['', '.', 'png,', 'a b', 'png,,wasm']) {
+      for (const bad of ['', '.', 'png,', 'a b', 'png,,wasm', ...NOT_ASCII]) {
         const r = run([...road, '--bytes-ext', bad, file])
         Assert.match(r.err, /--bytes-ext needs extensions, without dots \(--bytes-ext png,wasm\)/,
           `accepted: ${JSON.stringify(bad)}`)
@@ -1764,11 +1779,10 @@ describe('coverage3-residual-shapes', () => {
     bumpRecurse(ref, 3)
     Assert.strictEqual(ref.rxc, 7)
 
-    // containsRecurseOf: the depth guard, and a raw reference of a
-    // DIFFERENT length is not the target.
-    Assert.strictEqual(containsRecurseOf(mk(['n']), ['n'], 9), false)
-    Assert.strictEqual(containsRecurseOf(mk(['n']), ['n'], 0), true)
-    Assert.strictEqual(containsRecurseOf(mk(['n', 'm']), ['n'], 0), false)
+    // containsRecurseOf: a raw reference of a DIFFERENT length is not
+    // the target.
+    Assert.strictEqual(containsRecurseOf(mk(['n']), ['n']), true)
+    Assert.strictEqual(containsRecurseOf(mk(['n', 'm']), ['n']), false)
   })
 
 })

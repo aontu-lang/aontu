@@ -398,6 +398,14 @@ func TestPkgSyncFrozenRefusesAChangingLock(t *testing.T) {
 	if "frozen" != dropped.Verdict || !contains(dropped.Changes, "corp.example/common: dropped") {
 		t.Fatalf("frozen drop: %+v", dropped)
 	}
+
+	// A held package that no lock names is a change too.
+	if err := os.Remove(filepath.Join(app, metaDir, lockFile)); nil != err {
+		t.Fatal(err)
+	}
+	if r := w.sync(app, true); "frozen" != r.Verdict || !contains(r.Changes, "corp.example/service: unlocked") {
+		t.Fatalf("frozen unlocked: %+v", r)
+	}
 }
 
 func TestPkgSyncReplacesAVendorTreeAtAnotherVersion(t *testing.T) {
@@ -911,6 +919,15 @@ func TestPkgBytesBeforeMeaningRefusals(t *testing.T) {
 		m["archive"].(map[string]any)["files"] = append(files(m), map[string]any{"path": "zzz.aontu", "digest": "sha256:" + strings.Repeat("a", 64), "size": float64(1)})
 	})
 	refusedWith(t, w.sync(app, false).Refusal, "file_manifest_mismatch", `lacks zzz.aontu, which the manifest lists`)
+	// Lists no publish could mint disagree with a manifest that lists none.
+	for _, lists := range []string{`bytes_ext: ["tar.gz"]`, `text_ext: ["md"], bytes_ext: ["md"]`} {
+		serve([]ZipEntry{good[0], {Path: "pkg.aontu", Data: []byte("pkg: {path: \"corp.example/service\"," +
+			" version: \"1.4.2\", main: \"main.aontu\", " + lists + "}\n")}}, none)
+		refusedWith(t, w.sync(app, false).Refusal, "manifest_invalid", `package file inside corp.example/service 1.4.2 disagrees`)
+		if exists(cacheSeenDir(w.cache, "corp.example/service")) {
+			t.Fatalf("seen before it is verified: %s", lists)
+		}
+	}
 	serve(good, func(m map[string]any) {
 		m["modules"].([]any)[0].(map[string]any)["canon"] = "aon1-" + strings.Repeat("A", 43)
 	})
@@ -924,6 +941,11 @@ func TestPkgBytesBeforeMeaningRefusals(t *testing.T) {
 	refusedWith(t, w.sync(app, false).Refusal, "archive_entry_forbidden", `carries logo.png, which the allowlist does not admit`)
 	serve(append(append([]ZipEntry{}, good...), logo), func(m map[string]any) { m["bytes_ext"] = []any{"png"} })
 	refusedWith(t, w.sync(app, false).Refusal, "manifest_invalid", `package file inside corp.example/service 1.4.2 disagrees`)
+	// A name that is not ASCII widens nothing, though both files name it.
+	serve([]ZipEntry{good[0], {Path: "pkg.aontu", Data: []byte("pkg: {path: \"corp.example/service\"," +
+		" version: \"1.4.2\", main: \"main.aontu\", bytes_ext: [\"PNG\\u00A0\"]}\n")}, logo},
+		func(m map[string]any) { m["bytes_ext"] = []any{"PNG\u00A0"} })
+	refusedWith(t, w.sync(app, false).Refusal, "manifest_invalid", `the manifest for corp.example/service 1.4.2: bytes_ext \(not a list of extensions\)`)
 	serve(good, func(m map[string]any) { delete(m, "bytes_ext") })
 	serve([]ZipEntry{{Path: "main.aontu", Data: []byte("a: 1\na: 2\n")}, good[1]}, none)
 	refusedWith(t, w.sync(app, false).Refusal, "module_integrity", `means nothing \(it does not evaluate\)`)
@@ -1011,6 +1033,8 @@ func TestManifestAndProofShapes(t *testing.T) {
 		{func(m map[string]any) { m["retract"] = "x" }, "retract is not a list of versions"},
 		{func(m map[string]any) { m["text_ext"] = "md" }, "text_ext (not a list of extensions)"},
 		{func(m map[string]any) { m["bytes_ext"] = []any{"a b"} }, "bytes_ext (not a list of extensions)"},
+		{func(m map[string]any) { m["text_ext"] = []any{"md\u0085"} }, "text_ext (not a list of extensions)"},
+		{func(m map[string]any) { m["bytes_ext"] = []any{"\u00A0png"} }, "bytes_ext (not a list of extensions)"},
 		{func(m map[string]any) { m["text_ext"], m["bytes_ext"] = []any{"md"}, []any{".MD"} }, "bytes_ext (md is in text_ext too)"},
 	}
 	for _, c := range cases {
@@ -1409,8 +1433,8 @@ func TestPkgPublishGatesAndRefusals(t *testing.T) {
 	if 0 != DefaultHTTP().Get("http://127.0.0.1:1/x").Status {
 		t.Fatal("a dead port answers")
 	}
-	if 0 != DefaultHTTP().Post(":bad url", PublishParts{}, "").Status {
-		t.Fatal("a bad url posts")
+	if 0 != DefaultHTTP().Get(":bad url").Status || 0 != DefaultHTTP().Post(":bad url", PublishParts{}, "").Status {
+		t.Fatal("a bad url answers")
 	}
 }
 
@@ -1831,6 +1855,7 @@ func TestAStalledRequestIsNoAnswerAndAPublishFollowsNoRedirect(t *testing.T) {
 	}))
 	defer mute.Close()
 	halt := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, req *http.Request) {
+		_, _ = io.Copy(io.Discard, req.Body)
 		rw.WriteHeader(200)
 		_, _ = rw.Write([]byte("partial"))
 		rw.(http.Flusher).Flush()
@@ -1869,6 +1894,9 @@ func TestAStalledRequestIsNoAnswerAndAPublishFollowsNoRedirect(t *testing.T) {
 	}
 	if r := client.Post(mute.URL+"/v1/publish", PublishParts{}, "tok"); 0 != r.Status {
 		t.Fatalf("mute publish: %d", r.Status)
+	}
+	if r := client.Post(halt.URL+"/v1/publish", PublishParts{}, "tok"); 0 != r.Status {
+		t.Fatalf("halt publish: %d", r.Status)
 	}
 	if r := client.Post(moved.URL+"/v1/publish", PublishParts{}, "tok"); 307 != r.Status || 0 != len(reached) {
 		t.Fatalf("redirect: %d %v", r.Status, reached)

@@ -12,9 +12,9 @@ import {
 
 import { AontuContext } from '../ctx'
 
-import { AontuError, descErr, makeNilErr } from '../err'
+import { AontuError, descErr, lostToKind, makeNilErr, overKind } from '../err'
 import { exactJSON } from '../exactjson'
-import { ride, unite } from '../unify'
+import { rereadTerms, ride, unite } from '../unify'
 import { sameRec } from '../rider'
 
 import {
@@ -33,10 +33,11 @@ import {
 
 import { TRIAL_NIL } from '../val/NilVal'
 import { PrefVal, freshPeer, prefInnerPeg, strayIn } from '../val/PrefVal'
-import { trialUnify } from '../val/FuncBaseVal'
+import { offKind, trialUnify } from '../val/FuncBaseVal'
+import { holdsReread, reads } from '../val/RefVal'
 import { armAdmits } from '../val/admission'
 import { JunctionVal } from '../val/JunctionVal'
-import { ConjunctVal } from '../val/ConjunctVal'
+import { ConjunctVal, pends, waitsDefault } from '../val/ConjunctVal'
 import { joinFlows } from '../val/PathVal'
 
 
@@ -46,6 +47,9 @@ class DisjunctVal extends JunctionVal {
   cjo = 35000
 
   prefsRanked = false
+
+  // An arm was lost to a kind, so a copy may have it.
+  lostArm = false
 
   constructor(
     spec: {
@@ -77,9 +81,13 @@ class DisjunctVal extends JunctionVal {
 
     const te = ctx.explain && explainOpen(ctx, ctx.explain, 'Disjunct', this, peer)
 
+    // Reading an arm can change it in place.
+    const written = undefined === this.reread && this.peg.some(reads) ?
+      this.clone(ctx, { path: this.path, dup: true }) as DisjunctVal : undefined
+
     // An arm that isn't read yet is read, the peer held, before the disjunction meets the peer:
     // a default that reaches the arm stands as the arm it is whenever it settles (ruling 89).
-    if (!peer.isTop && this.peg.some(pends) && !this.readArms(peer, ctx)) {
+    if (!peer.isTop && this.peg.some(pends) && !this.readArms(peer, ctx, written)) {
       const held = this.place(new ConjunctVal({ peg: [this, peer] }, ctx))
       explainClose(te, held)
       return held
@@ -95,17 +103,17 @@ class DisjunctVal extends JunctionVal {
     }
 
 
+    // What a path or a call gives meets the whole choice: arm by arm, each default would stand alone.
+    const p: any = peer
+    if (!p.done && (true === p.isRef || true === p.isVar || true === p.isFunc)) {
+      const out = peer.unify(this, ctx)
+      explainClose(te, out)
+      return out
+    }
+
     let done = true
 
     let oval: Val[] = []
-
-    // A rider still a call resolves first: met member by member it would
-    // write its record on each. Only TypeScript gets here, through the
-    // `_tcc` shortcut in unite, which leaves a peer met with top this pass
-    // undriven.
-    if (true === (peer as any).isFunc && !peer.done && (peer as any).rides()) {
-      peer = peer.unify(top(), ctx)
-    }
 
     // The peer's annotations ride the result once, not each member, so a
     // disjunction met with itself is itself.
@@ -141,22 +149,22 @@ class DisjunctVal extends JunctionVal {
     ; (ctx as any).untaken = undefined
     let gate: number[] | undefined = undefined
     let waits: boolean | undefined = undefined
+    let lost = this.lostArm
     try {
       for (let vI = 0; vI < this.peg.length; vI++) {
         const v = this.peg[vI]
         const trialErr: any[] = []
         ctx.err = trialErr
+        const placed = true === v.fromPlace || (!peer.isTop && !reads(v))
 
-        // Beside a peer the arm is driven again, though the pass has met it with top.
-        const actx: any = (te ? ctx.clone({ explain: ec(te, 'DIST:' + vI) }) : ctx)
-          .holdArm(this.path, prefInnerPeg(v), member)
-        actx.cc = peer.isTop ? actx.cc : undefined
-        oval[vI] = unite(actx, v, freshPeer(ctx, member), 'dj-peer')
+        oval[vI] = unite((te ? ctx.clone({ explain: ec(te, 'DIST:' + vI) }) : ctx)
+          .holdArm(this.path, prefInnerPeg(v), member), v, freshPeer(ctx, member), 'dj-peer')
 
         // An arm's path into its own place that names nothing fails the arm, once all has settled.
         if (0 < trialErr.length || holdsUnmetNil(oval[vI]) ||
-          (ctx.freeze && undefined !== strayIn(ctx, oval[vI], this.path))) {
+          (ctx.settle && !ctx.aside && undefined !== strayIn(ctx, oval[vI], this.path))) {
           oval[vI] = TRIAL_NIL
+          lost = this.lose(written, trialErr) || lost
         }
         else if (v instanceof PrefVal && !peer.isTop) {
           // A candidate for the admission gate below: a non-pref,
@@ -165,6 +173,9 @@ class DisjunctVal extends JunctionVal {
         }
         else if (true === v.parentType) {
           oval[vI] = parentMarked(ctx, oval[vI], true)
+        }
+        if (!oval[vI].isNil) {
+          oval[vI].fromPlace = placed
         }
 
         done = done && DONE === oval[vI].dc
@@ -180,10 +191,11 @@ class DisjunctVal extends JunctionVal {
           // stay pristine for the surviving preference (the
           // MatchFuncVal.resolve precedent).
           const inner = prefInnerPeg(this.peg[gI] as PrefVal)
-          const met = unite(ctx.holdArm(this.path, inner, peer), inner.clone(ctx, { dup: true }),
-            peer.clone(ctx, { dup: true }), 'dj-admit')
+          const met = unite(ctx.holdArm(this.path, inner, member),
+            inner.clone(ctx, { dup: true }), peer.clone(ctx, { dup: true }), 'dj-admit')
           if (0 < admitErr.length || met.isNil) {
             oval[gI] = TRIAL_NIL
+            lost = this.lose(written, admitErr) || lost
           }
           else if (unread(met)) {
             // Its gate can't answer yet, so the arm stands with no parent type to fall back on, where paths can read it.
@@ -231,7 +243,7 @@ class DisjunctVal extends JunctionVal {
     oval = oval.filter(v => !v.isNil)
 
     // The last arm left is no choice, so while its gate can't answer the meet is tried again.
-    if (!ctx.freeze && undefined !== waits && (waits || 1 === oval.length)) {
+    if (true !== ctx.still && undefined !== waits && (waits || 1 === oval.length)) {
       const held = this.place(new ConjunctVal({ peg: [this, peer] }, ctx))
       explainClose(te, held)
       return held
@@ -243,7 +255,8 @@ class DisjunctVal extends JunctionVal {
       out = oval[0] instanceof PrefVal ? oval[0].armAlone(ctx) : parentMarked(ctx, oval[0], false)
     }
     else if (0 == oval.length) {
-      return makeNilErr(ctx, 'empty', this, peer)
+      const nil = makeNilErr(ctx, 'empty', this, peer)
+      return lost ? overKind(ctx, nil) : nil
     }
     else {
       out = new DisjunctVal({ peg: oval }, ctx)
@@ -261,8 +274,19 @@ class DisjunctVal extends JunctionVal {
   }
 
 
+  // A copy makes again, where it lands, an arm lost to the kind a path read here (ruling 26).
+  private lose(written: DisjunctVal | undefined, errs: any[]): boolean {
+    const over = lostToKind(errs)
+    if (over && undefined !== written) {
+      written.lostArm = true
+      this.reread = [written]
+    }
+    return over
+  }
+
+
   // Reads each arm that isn't read yet; false where one still waits.
-  readArms(peer: Val, ctx: AontuContext): boolean {
+  readArms(peer: Val, ctx: AontuContext, written?: DisjunctVal): boolean {
     const arms: Val[] = []
     for (const v of this.peg) {
       if (!pends(v)) {
@@ -273,14 +297,20 @@ class DisjunctVal extends JunctionVal {
       rctx.err = []
       rctx._trialMode = true
       rctx.untaken = undefined
-      const read = unite(rctx, v, top(), 'dj-read')
-      if (0 === rctx.err.length && !read.isNil) {
+      const read = offKind(rctx, prefInnerPeg(v), peer) ?? unite(rctx, v, top(), 'dj-read')
+      if (0 === rctx.err.length && !read.isNil &&
+        !(ctx.settle && !ctx.aside && undefined !== strayIn(rctx, read, this.path))) {
+        read.fromPlace = v.fromPlace
         arms.push(...flatArms(read))
+      }
+      else {
+        this.lostArm = this.lose(written, rctx.err) || this.lostArm
       }
     }
     this.peg = arms
     this.prefsRanked = false
-    return !arms.some(pends)
+    // An arm that waits for a check alone meets the peer as it is, once all has settled.
+    return !arms.some((v: any) => pends(v) && !(true === ctx.settle && true === v.isConjunct && !v.peg.some(pends)))
   }
 
 
@@ -322,12 +352,6 @@ class DisjunctVal extends JunctionVal {
     // Only the defaults the rank rule picks fold: foldArms in spec/Aontu/Meet.lean.
     const lead = Math.min(...prefs.map((vI) => this.peg[vI].rank))
     const written = this.peg.slice()
-    const plain = (v: any) => {
-      while (true === v.isPref) {
-        v = v.peg
-      }
-      return v
-    }
     let first: number | undefined = undefined
     let at: number | undefined = undefined
     for (const vI of prefs) {
@@ -344,13 +368,13 @@ class DisjunctVal extends JunctionVal {
         }
         this.peg[at as number] = folded
         // The arms the fold stands for stay at rank 0, so the disjunction admits no wider.
-        this.peg[vI] = plain(written[vI])
+        this.peg[vI] = unranked(written[vI], ctx)
         first = at
       }
     }
 
     if (undefined !== first) {
-      this.peg.splice(first + 1, 0, plain(written[first]))
+      this.peg.splice(first + 1, 0, unranked(written[first], ctx))
     }
     this.peg = this.peg.filter((p: any) => null != p)
     this.prefsRanked = true
@@ -389,17 +413,15 @@ class DisjunctVal extends JunctionVal {
         return toward.v
       }
 
-      const prefs = this.peg.filter((v: Val) => v instanceof PrefVal)
+      const best: Val = this.arm()
 
-      if (0 === prefs.length && 1 < this.peg.length) {
+      if (!(best instanceof PrefVal) && 1 < this.peg.length) {
         const read = armsAlike(this.peg, ctx, true)
         const alike = undefined === read || true === ctx.plain ? read : armsAlike(this.peg, ctx, false)
         if (undefined !== alike) {
           return alike.out
         }
-      }
 
-      if (0 === prefs.length && 1 < this.peg.length) {
         const nerr = makeNilErr(ctx, 'disjunct_no_gen', this)
         descErr(nerr, ctx)
         ctx?.adderr(nerr)
@@ -411,31 +433,34 @@ class DisjunctVal extends JunctionVal {
         return undefined
       }
 
-      let best: any = this.peg[0]
-      if (0 < prefs.length) {
-        best = prefs[0]
-        for (const p of prefs) {
-          if ((p as PrefVal).rank < best.rank) {
-            best = p
-          }
-        }
-      }
       return best.gen(ctx)
     }
 
     return super.gen(ctx)
+  }
+
+
+  // What the choice comes to: its best default, or any of its arms where they are alike.
+  arm(): Val {
+    const prefs = this.peg.filter((v: Val) => v instanceof PrefVal) as PrefVal[]
+    return 0 === prefs.length ? this.peg[0] : prefs.reduce((best, p) => p.rank < best.rank ? p : best)
   }
 }
 
 
 // A default's parent type is no arm of the disjunction the default reaches (ruling 89).
 function flatArms(v: any): Val[] {
-  return true === v.isDisjunct ? v.peg.filter((m: Val) => true !== m.parentType) : [v]
+  const arms: Val[] = true === v.isDisjunct ? v.peg.filter((m: Val) => true !== m.parentType) : [v]
+  arms.forEach((m: Val) => m.fromPlace = v.fromPlace)
+  return arms
 }
 
 
-function pends(v: any): boolean {
-  return true !== v.done && (true === v.isRef || true === v.isFunc || true === v.isConjunct)
+// The arm preferring nothing, however deep its disjunctions go: `Val.unranked` in spec/Aontu/Meet.lean.
+function unranked(v: Val, ctx: AontuContext): Val {
+  const arm: any = prefInnerPeg(v)
+  return true === arm.isDisjunct ?
+    arm.place(new DisjunctVal({ peg: arm.peg.map((a: Val) => unranked(a, ctx)) }, ctx)) : arm
 }
 
 
@@ -454,16 +479,15 @@ function unread(v: any, which?: (ref: any) => boolean): boolean {
 function dedupArms(ctx: AontuContext, oval: Val[], ranked: boolean): void {
   // Dedup: duplicate Vals in the disjunct are replaced with the
   // trial sentinel, which is filtered out a few lines below.
-  // (No need for a fresh NilVal — any isNil value gets filtered.)
   for (let vI = 0; vI < oval.length; vI++) {
     for (let kI = vI + 1; kI < oval.length; kI++) {
       const a: any = oval[vI]
       const b: any = oval[kI]
       // Twin defaults leave the value at rank 0 beside the default, as the fold does.
       const plain = !ranked && true === a.isPref && true === b.isPref && a.rank === b.rank ?
-        prefInnerPeg(a) : TRIAL_NIL
+        unranked(a, ctx) : TRIAL_NIL
       if (b.same(a) && sameRec(b, a)) {
-        oval[vI] = keepRiders(ctx, a, b)
+        oval[vI] = eitherRead(ctx, keepRiders(ctx, a, b), a, b)
         oval[kI] = plain
         continue
       }
@@ -471,11 +495,11 @@ function dedupArms(ctx: AontuContext, oval: Val[], ranked: boolean): void {
       if (true === a.isPref && true === b.isPref
         && prefInnerPeg(a).same(prefInnerPeg(b)) && sameRec(a, b)) {
         if ((a as PrefVal).rank <= (b as PrefVal).rank) {
-          oval[vI] = keepRiders(ctx, a, b)
+          oval[vI] = eitherRead(ctx, keepRiders(ctx, a, b), a, b)
           oval[kI] = plain
         }
         else {
-          oval[kI] = keepRiders(ctx, b, a)
+          oval[kI] = eitherRead(ctx, keepRiders(ctx, b, a), a, b)
           oval[vI] = plain
           break
         }
@@ -484,11 +508,27 @@ function dedupArms(ctx: AontuContext, oval: Val[], ranked: boolean): void {
       // same value adds nothing to it.
       else if (ranked && (true === a.isPref) !== (true === b.isPref)
         && prefInnerPeg(a).same(prefInnerPeg(b)) && sameRec(a, b)) {
-        oval[vI] = true === a.isPref ? keepRiders(ctx, a, b) : keepRiders(ctx, b, a)
+        oval[vI] = eitherRead(ctx, true === a.isPref ? keepRiders(ctx, a, b) : keepRiders(ctx, b, a), a, b)
         oval[kI] = TRIAL_NIL
       }
     }
   }
+}
+
+
+// Arms alike where the choice stands may read apart in a copy, so the one kept stands for each there.
+function eitherRead(ctx: AontuContext, kept: Val, a: Val, b: Val): Val {
+  if (!holdsReread(a) && !holdsReread(b)) {
+    return kept
+  }
+  const written = [a, b].map((v) => {
+    const terms = rereadTerms(v)
+    return 0 === terms.length ? v : 1 === terms.length ? terms[0] : v.place(new ConjunctVal({ peg: terms }, ctx))
+  })
+  const out: any = kept.clone(ctx, { path: kept.path })
+  out.reread = [a.place(new DisjunctVal({ peg: written }, ctx))]
+  out.fromPlace = a.fromPlace && b.fromPlace
+  return out
 }
 
 
@@ -500,7 +540,13 @@ function dedupArms(ctx: AontuContext, oval: Val[], ranked: boolean): void {
 type Arm = [number, Val, Val[], boolean?]
 
 
+// With such a default the two are held, and meet once it's made: arm by arm, each meet before that would multiply the arms.
 function meetRanked(ctx: AontuContext, a: Val, b: Val): Val {
+  if (true !== ctx.still && (waitsDefault(a) || waitsDefault(b))) {
+    const held: any = (a as any).place(new ConjunctVal({ peg: [a, b] }, ctx))
+    held.waits = true
+    return held
+  }
   const arms = meetArms(ctx, a, b)
   return 0 === arms.length ? makeNilErr(ctx, 'empty', a, b) : armsVal(ctx, a, arms)
 }
@@ -685,6 +731,9 @@ function armsAlike(arms: any[], ctx: AontuContext, plain: boolean): { out: any }
 
 
 function genShape(v: any, out: any): string {
+  if (true === v?.isPref || true === v?.isDisjunct) {
+    return genShape(v.isPref ? v.peg : v.arm(), out)
+  }
   if ('number' === typeof out && true === v?.isScalar) {
     return (true === v.isInteger ? 'i' : true === v.isNumber ? 'f' : 'n') + exactJSON(out)
   }

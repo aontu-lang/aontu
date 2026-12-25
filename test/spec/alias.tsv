@@ -85,6 +85,27 @@ alias-declaration-elided-loaded-under-key	err	x: @"__FIXTURES__/elided_declarati
 alias-declaration-elided-loaded-template	err	x: {&: @"__FIXTURES__/elided_declaration.aontu"}, x: {m: {}}	elided_declaration.aontu:5:1
 alias-declaration-elided-loaded-template-unused	err	x: {&: @"__FIXTURES__/elided_declaration.aontu"}	elided_declaration.aontu:5:1
 alias-declaration-elided-imported	err	{%t} = @"__FIXTURES__/elided_declaration_export.aontu"	elided_declaration_export.aontu:5:1
+# ... and so is any other refusal the parse makes in a declaration's
+# body, used or not: one nothing uses with the code and the path vet
+# reports, framed where the refusal stands (ruling 147); a used one where
+# its use generates it, as before.
+alias-declaration-unused-bare-punct	errc	%t = {a: 50%}	bare_punct
+alias-declaration-unused-bare-punct-path	err	%t = {a: 50%}	at path $.%t.a\n
+alias-declaration-unused-bare-punct-frame	err	%t = {a: 50%}	--> <no-file>:1:12
+alias-declaration-unused-nested	errc	%t = {%u = 1}	alias_not_toplevel
+alias-declaration-unused-nested-path	err	%t = {%u = 1}	at path $.%t.%u\n
+alias-declaration-unused-nested-frame	err	%t = {%u = 1}	--> <no-file>:1:6
+alias-declaration-unused-refused-key	errc	%t = {x=y: 1}	bare_punct
+alias-declaration-unused-refused-key-path	err	%t = {x=y: 1}	at path $.%t.x=y\n
+alias-declaration-unused-refused-key-frame	err	%t = {x=y: 1}	--> <no-file>:1:8
+alias-declaration-unused-typed-elided	errc	%t = type({a:})	elided_value
+alias-declaration-unused-typed-elided-path	err	%t = type({a:})	at path $.%t.a\n
+alias-declaration-unused-typed-elided-frame	err	%t = type({a:})	--> <no-file>:1:14
+alias-declaration-unused-template-elided-path	err	%t = {&: {x:}}	at path $.%t.&.x\n
+alias-declaration-unused-named	err	%u = {a: 50%}\n%t = %u	at path $.%t.a\n
+alias-declaration-used-bare-punct-path	err	%t = {a: 50%}\nb: %t	at path $.b.a\n
+alias-declaration-used-nested-path	err	%t = {%u = 1}\nb: %t	at path $.b\n
+alias-declaration-used-nested-frame	err	%t = {%u = 1}\nb: %t	--> <no-file>:2:4
 alias-constraint-not-in-canon	canon	%u8 = integer & min(0)\na: %u8\na: 5	{"a":5}
 # THE SHARPEST ROW IN THE SET. `aon1-` pins MEANING, so a document
 # written with aliases and the same document written longhand must hash
@@ -269,6 +290,8 @@ alias-value-position-in-list-key	gens	a: [%t = key()]	{"a":["a"]}
 # Two declarations of one name unify, wherever each was written.
 alias-value-position-redeclare	gens	%m = {a:1}\nz: %m = {b:2}\ny: %m	{"y":{"a":1,"b":2},"z":{"b":2}}
 alias-value-position-redeclare-refused	errc	%m = 1\nz: %m = 2\ny: %m	scalar_value
+# A refusal of a value the parse hoisted is framed at the value.
+alias-value-position-redeclare-refused-frame	err	%m = 1\nz: %m = 2\ny: %m	--> <no-file>:2:9
 # The quoted key is unaffected: `"%a": 1` is a key, and stays one.
 #
 # CYCLES. Three shapes, and the third is the one the sigil creates: it
@@ -323,6 +346,9 @@ alias-undeclared-in-uninstantiated-template	errc	x: { &: [ &: %nosuch ] }	no_pat
 # nowhere. Pathed at the declaration, not at the enclosing map.
 alias-nested-declaration-refused	errc	x: {%a = 1}	alias_not_toplevel
 alias-nested-declaration-path	err	x: {%a = 1}	at path $.x.%a
+# Framed at the map that holds it, in a value the parse hoisted too.
+alias-nested-declaration-frame	err	x: {%a = 1}	--> <no-file>:1:4
+alias-nested-declaration-hoisted-frame	err	z: %T = { %m = 1 }	--> <no-file>:1:9
 # And the hint names the VALUE PREFIX, which is the form that does
 # work where the reader was trying to write one. The two ports held
 # different text for it and no `errc` row could see that, since a

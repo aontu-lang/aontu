@@ -21,6 +21,7 @@ export type QueryReport = {
 };
 export declare function nearestKey(want: string, have: string[]): string | undefined;
 export declare function pathParts(path: string): string[];
+export declare function answeredKeys(m: any): string[];
 export declare function projectFor(v: any, view: QueryView, depth: number): string;
 export declare function evalFailure(ctx: any, failed?: any): VetFinding;
 export declare function noPathFinding(root: any, path: string): VetFinding;

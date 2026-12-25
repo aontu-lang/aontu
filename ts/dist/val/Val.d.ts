@@ -92,8 +92,10 @@ declare abstract class Val {
     relroot?: boolean;
     copied?: string;
     reread?: Val[];
+    dataRead?: Val[];
     unplaced?: boolean;
     parentType?: boolean;
+    fromPlace?: boolean;
     origin?: string;
     emitted?: EmitOrigin;
     graph?: any;

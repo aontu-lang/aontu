@@ -105,8 +105,8 @@ func TestReachesArgumentErrors(t *testing.T) {
 		args []string
 		want string
 	}{
-		{[]string{}, "needs two entities and one file"},
-		{[]string{"a", file}, "needs two entities and one file"},
+		{[]string{}, "needs two node paths and one file"},
+		{[]string{"a", file}, "needs two node paths and one file"},
 		{[]string{"--bogus", "a", "b", file}, "unknown reaches option"},
 		{[]string{"a", "b", "--format", "yaml", file}, "--format needs"},
 		{[]string{"a", "b", "--relation"}, "--relation needs a name"},
@@ -122,6 +122,29 @@ func TestReachesArgumentErrors(t *testing.T) {
 	out, _, code := reachesRun("--help")
 	if 0 != code || !strings.Contains(out, "aontu reaches") {
 		t.Fatalf("--help = %d", code)
+	}
+}
+
+// Twin: ts/test/cli.test.ts a-refusal-in-an-included-file-keeps-its-place.
+func TestARefusalInAnIncludedFileKeepsItsPlace(t *testing.T) {
+	file := reachesFile(t, "k: 1\n@\"./part.aontu\"\n")
+	part := filepath.Join(filepath.Dir(file), "part.aontu")
+	if err := os.WriteFile(part, []byte("T: { a: length(1) }\n"), 0o600); nil != err {
+		t.Fatal(err)
+	}
+	for _, args := range [][]string{
+		{"relations", file},
+		{"reaches", "a", "b", file},
+		{"jsonschema", file},
+		{"trim", "--check", file},
+		{"trace", file},
+		{"view", "tree", file},
+	} {
+		var out, errw bytes.Buffer
+		run(args, strings.NewReader(""), &out, &errw, false)
+		if !strings.Contains(out.String()+errw.String(), "part.aontu:1:9") {
+			t.Fatalf("%v lost the place: %s%s", args, out.String(), errw.String())
+		}
 	}
 }
 

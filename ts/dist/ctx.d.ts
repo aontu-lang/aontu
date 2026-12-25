@@ -28,7 +28,10 @@ declare class AontuContext {
     vc: number;
     cc: number;
     settle: boolean;
-    freeze: boolean;
+    still: boolean;
+    aside: boolean;
+    tmpl: boolean;
+    judged: boolean;
     vars: Record<string, Val>;
     texts?: Record<string, string>;
     src?: string;
@@ -36,6 +39,9 @@ declare class AontuContext {
     errfs?: FST;
     seenI: number;
     seen: Record<string, number>;
+    tooDeep: Map<string, number>;
+    ways: Map<Val, Map<string, boolean>>;
+    bodies: Map<string, Val>;
     collect: boolean;
     probe: boolean;
     genat?: string[];
@@ -55,19 +61,27 @@ declare class AontuContext {
         path: string[];
     }>>;
     _keyed: Map<string, boolean>;
+    _undecided: Map<string, number>;
+    _asking: Map<string, boolean>;
     _pathidxNext: {
         n: number;
     };
     _depth: {
         n: number;
+        spent: number;
+        cycles: number;
+        cycle?: Val;
+        of: Map<string, Val>;
     };
     _fixroot: any;
     _tableNames?: Set<string>;
+    _elided?: [Val, string[]];
     _ownroot: any;
     _armAt?: Map<string, [Val, Val | undefined, boolean]>;
     _meetsHeld?: boolean;
     _callAt?: string;
     _besideAt?: Map<string, [Val | undefined, Val | undefined]>;
+    _starred?: boolean;
     _restAt?: Map<string, Val[]>;
     budget: {
         passes: number;
@@ -102,13 +116,15 @@ declare class AontuContext {
         collect?: boolean;
         explain?: any[] | boolean | null;
     }): AontuContext;
-    turn(same: boolean): void;
     holdArm(path: string[], arm: Val, peer?: Val, own?: boolean): AontuContext;
     holdCall(path: string[], arm: Val, peer?: Val): AontuContext;
-    holdRest(path: string[], rest: Val[]): AontuContext;
+    holdRest(path: string[], terms: Val[]): AontuContext;
     holdBeside(path: string[], data?: Val, lit?: Val): AontuContext;
+    setAside(tmpl?: boolean): AontuContext;
+    starred(): AontuContext;
     holds(keyed: boolean): void;
     keyedAt(path: string[]): boolean | undefined;
+    movesAt(path: string[], at: number): boolean;
     descend(key: string): AontuContext;
     addopts(opts?: AontuOptions): void;
     adderr(err: NilVal): void;

@@ -70,7 +70,7 @@ deploy: close(pack($.svc.names, {
               protocol: string
             })
           ] & unique()
-          env: [&: { name:string }] & unique()
+          env: [&: { name:string value:string }] & unique()
           resources: {
             requests: { cpu:string memory:string }
             limits: { cpu:string memory:string }

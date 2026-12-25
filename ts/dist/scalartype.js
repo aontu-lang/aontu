@@ -424,14 +424,18 @@ function article(name) {
 function scalarType(marker) {
     return SCALAR_TYPES.find((t) => marker === t || marker === t.name);
 }
-// The canonical text of the value, or why there is none.
-function readScalar(t, text, grammar = t.grammar) {
+function grammarsOf(grammar) {
     let gs = grammars.get(grammar);
     if (undefined === gs) {
         gs = (0, formatgrammar_1.formatOf)(grammar)[0]?.gs;
         grammars.set(grammar, gs);
     }
-    const why = (0, formatgrammar_1.grammarWhy)(gs, text);
+    return gs;
+}
+// The canonical text of the value, or why there is none.
+function readScalar(t, text, grammar = t.grammar) {
+    const why = (0, encode_1.isEncodeName)(grammar) ? (0, encode_1.encodedWhy)(text, grammar) :
+        (0, formatgrammar_1.grammarWhy)(grammarsOf(grammar), text);
     return undefined === why ? t.canon(text, grammar) : [undefined, why];
 } /* node:coverage ignore next 10 */
 //# sourceMappingURL=scalartype.js.map

@@ -108,6 +108,7 @@ const numkind_1 = require("../dist/val/numkind");
 const utility_2 = require("../dist/utility");
 const A = () => new aontu_1.Aontu();
 const CTX = () => new ctx_1.AontuContext({ root: new MapVal_1.MapVal({ peg: {} }) });
+const NOT_ASCII = ['md\uFEFF', 'md\u0085', 'b\u0130n', '\u00A0md\u00A0', '\u212Amd'];
 // Capture process output around an in-process CLI run.
 function capture(fn) {
     const so = process.stdout.write;
@@ -328,14 +329,15 @@ function capture(fn) {
     (0, node_test_1.test)('conjunct-empty-spec-and-ref-fold', () => {
         const ctx = CTX();
         Assert.deepEqual(new ConjunctVal_1.ConjunctVal({}, ctx).peg, []);
-        // A pref followed by an unresolvable ref keeps both terms in canon.
+        // A pref followed by a ref that waits, with no root to read, keeps both terms in canon.
+        const waits = new ctx_1.AontuContext({ vars: { zz: new StringVal_1.StringVal({ peg: 'zz' }) } });
         const cj = new ConjunctVal_1.ConjunctVal({
             peg: [
-                new PrefVal_1.PrefVal({ peg: new IntegerVal_1.IntegerVal({ peg: 1 }) }, ctx),
-                new RefVal_1.RefVal({ peg: [new VarVal_1.VarVal({ peg: 'zz' }), 'q'], absolute: true }, ctx),
+                new PrefVal_1.PrefVal({ peg: new IntegerVal_1.IntegerVal({ peg: 1 }) }, waits),
+                new RefVal_1.RefVal({ peg: [new VarVal_1.VarVal({ peg: 'zz' }), 'q'], absolute: true }, waits),
             ],
-        }, ctx);
-        Assert.equal(cj.unify((0, top_1.top)(), ctx).canon, '*1&$.$zz.q');
+        }, waits);
+        Assert.equal(cj.unify((0, top_1.top)(), waits).canon, '*1&$.$zz.q');
     });
     (0, node_test_1.test)('expect-explain-and-inspection', () => {
         const explain = [];
@@ -594,6 +596,15 @@ function capture(fn) {
         ctx.explain = [];
         const v = a0.unify('a:1.5&number b:0d1230&biginteger c:0d1.5&bigdecimal', undefined, ctx);
         Assert.equal(v.canon, '{"a":1.5,"b":0d1230,"c":0d1.5}');
+        Assert.ok(0 < ctx.explain.length);
+    });
+    (0, node_test_1.test)('templates-that-meet-explain', () => {
+        const src = 'x:{k:{a:1,b:2}}&{&:{a:1}}&{&:{b:2}} y:[{a:1,b:2}]&[&:{a:1}]&[&:{b:2}]';
+        const plain = A().unify(src);
+        const a0 = A();
+        const ctx = a0.ctx();
+        ctx.explain = [];
+        Assert.equal(a0.unify(src, undefined, ctx).canon, plain.canon);
         Assert.ok(0 < ctx.explain.length);
     });
     (0, node_test_1.test)('debug-mode-cycle-key', () => {
@@ -927,8 +938,8 @@ function capture(fn) {
         // with the capability rather than beside it ...
         Assert.match(capture(() => (0, cli_1.main)(['node', 'cli', 'model', 'get', '$.doc', '--text-ext', 'md', file])).out, /# hi/);
         // ... and every way of spelling it wrong is a usage error rather
-        // than a flag that quietly does nothing.
-        for (const bad of ['', '.', 'md,', 'a b', 'md,,sql']) {
+        // than a flag that quietly does nothing, a name that is not ASCII too.
+        for (const bad of ['', '.', 'md,', 'a b', 'md,,sql', ...NOT_ASCII]) {
             Assert.match(capture(() => (0, cli_1.main)(['node', 'cli', '--text-ext', bad, file])).err, /--text-ext needs extensions/, `accepted: ${JSON.stringify(bad)}`);
             Assert.match(capture(() => (0, cli_1.main)(['node', 'cli', 'model', 'get', '$.doc', '--text-ext', bad, file])).err, /--text-ext needs extensions/, `verb accepted: ${JSON.stringify(bad)}`);
         }
@@ -981,10 +992,11 @@ function capture(fn) {
         // The widening reads the file's bytes, dotted or not, on both roads.
         Assert.match(run(['--bytes-ext', 'png', '-c', file]).out, /\{"logo":bytes\("iVBORw=="\)\}/);
         Assert.match(run(['--bytes-ext', '.PNG', '-c', file]).out, /\{"logo":bytes\("iVBORw=="\)\}/);
+        Assert.match(run(['--bytes-ext', '\v\f\t .PNG \r\n', '-c', file]).out, /\{"logo":bytes\("iVBORw=="\)\}/);
         Assert.match(run(['model', 'get', '$.logo', '--bytes-ext', 'png', file]).out, /iVBORw==/);
         // It has the limits of --text-ext ...
         for (const road of [[], ['model', 'get', '$.logo']]) {
-            for (const bad of ['', '.', 'png,', 'a b', 'png,,wasm']) {
+            for (const bad of ['', '.', 'png,', 'a b', 'png,,wasm', ...NOT_ASCII]) {
                 const r = run([...road, '--bytes-ext', bad, file]);
                 Assert.match(r.err, /--bytes-ext needs extensions, without dots \(--bytes-ext png,wasm\)/, `accepted: ${JSON.stringify(bad)}`);
                 Assert.equal(r.code, 2);
@@ -1439,11 +1451,10 @@ function capture(fn) {
         // Monotone, like the residual arm beside it.
         (0, RecurseVal_1.bumpRecurse)(ref, 3);
         Assert.strictEqual(ref.rxc, 7);
-        // containsRecurseOf: the depth guard, and a raw reference of a
-        // DIFFERENT length is not the target.
-        Assert.strictEqual((0, RecurseVal_1.containsRecurseOf)(mk(['n']), ['n'], 9), false);
-        Assert.strictEqual((0, RecurseVal_1.containsRecurseOf)(mk(['n']), ['n'], 0), true);
-        Assert.strictEqual((0, RecurseVal_1.containsRecurseOf)(mk(['n', 'm']), ['n'], 0), false);
+        // containsRecurseOf: a raw reference of a DIFFERENT length is not
+        // the target.
+        Assert.strictEqual((0, RecurseVal_1.containsRecurseOf)(mk(['n']), ['n']), true);
+        Assert.strictEqual((0, RecurseVal_1.containsRecurseOf)(mk(['n', 'm']), ['n']), false);
     });
 });
 (0, node_test_1.describe)('coverage3-link', () => {

@@ -13,12 +13,7 @@ import {
 import { makeNilErr } from '../err'
 
 
-import {
-  walk
-} from '../utility'
-
-
-import { FuncBaseVal } from './FuncBaseVal'
+import { FuncBaseVal, WRAPPERS } from './FuncBaseVal'
 import { PrefFuncVal } from './PrefFuncVal'
 
 
@@ -45,30 +40,20 @@ class MoveFuncVal extends FuncBaseVal {
     return null
   }
 
+  // What is moved away is the value a path names, a rider, a mark or a seal around the path read through.
   resolve(ctx: AontuContext, args: Val[]) {
-    let out = args[0] ?? makeNilErr(ctx, 'arg', this)
-
-    const orig = out
-
-    if (!orig.isNil) {
-      const src = orig.clone(ctx)
-
-      if (src !== orig) {
-        if (src.isRef) {
-          src.mark._hide_found = true
-        }
-
-        walk(orig, (_key: string | number | undefined, val: Val) => {
-          val.mark.hide = true
-          return val
-        })
-      }
-
-      out = new PrefFuncVal({ peg: [src] }, ctx)
+    if (undefined === args[0] || args[0].isNil) {
+      return args[0] ?? makeNilErr(ctx, 'arg', this)
     }
-
-
-    return out
+    const src = args[0].clone(ctx, { dup: true })
+    let named: any = src
+    while (true === named?.isFunc && WRAPPERS.has(named.funcname())) {
+      named = named.peg[0]
+    }
+    if (true === named?.isRef) {
+      named.mark._hide_found = true
+    }
+    return new PrefFuncVal({ peg: [src] }, ctx)
   }
 } /* node:coverage ignore next 6 */
 

@@ -64,8 +64,14 @@ abstract class BagVal extends FeatureVal {
   }
 
 
+  // Members share a template that reads nothing where it stands.
+  spreadClone(ctx: AontuContext): Val {
+    return this.isPathDependent ? super.spreadClone(ctx) : this
+  }
+
+
   handleExpectedVal(key: string, val: Val, parent: Val, ctx: AontuContext): Val {
-    if (val.isGenable || val.isOp || val.mark.type || val.mark.hide) {
+    if (val.isGenable || val.isOp || [val, this].some((v: Val) => v.mark.type || v.mark.hide)) {
       return val
     }
     const expectVal = new ExpectVal({ peg: val.isExpect ? val.peg : val }, ctx)
@@ -169,8 +175,7 @@ abstract class BagVal extends FeatureVal {
         continue
       }
 
-      // Lists append compactly, as in Go: a skipped element (hidden, a
-      // dropped optional) leaves no hole at its index.
+      // Lists append compactly, as in Go: a skipped element leaves no hole at its index.
       const put = (v: any) => {
         if (this.isMap) {
           putKey(out, String(p), v)
@@ -280,8 +285,7 @@ function raiseParse(gctx: AontuContext, child: Val, ctx: AontuContext): boolean 
 
 
 // A key is data, never a property lookup: a key table has no prototype.
-// A template's identity: its canon, the pending links canon leaves out, and its seals, which canon
-// leaves out too.
+// A template's identity: its canon, and the pending links and the seals that canon leaves out.
 export function templateKey(cj: any): string {
   const links: any[] = true === cj.isPendingLink ? [cj]
     : true === cj.isConjunct ? cj.peg.filter((t: any) => true === t.isPendingLink) : []
@@ -366,15 +370,13 @@ export function bagGenable(child: any): boolean {
   // The recursive residual carries its own generation refusal
   // (recursion_unexpanded), which names the schema and the site --
   // the bag's generic residue error would bury both.
-  if (true === child.isRecurse) {
-    return true
-  }
-  return true === child.isScalar
+  return undefined !== unexpanded(child)
+    || true === child.isScalar
     || true === child.isAbsent
     || true === child.isMap
     || true === child.isList
     || true === child.isPref
-    || (true === child.isRef && true !== child.waits)
+    || (true === child.isRef && !child.stalled())
     || true === child.isDisjunct
     || true === child.isNil
     || true === child.isGraphAtom
@@ -382,15 +384,22 @@ export function bagGenable(child: any): boolean {
 }
 
 
-// A container template waits for a member that has not decided: a
-// maybe still to answer, or a call or a meet over one.
-export function undecided(child: any): boolean {
+// The recursion that a value comes to with nothing beside it but what an expansion copied.
+export function unexpanded(v: any): any {
+  const rest = true === v.isConjunct ? v.peg.filter((t: any) => undefined === t.copied || true === t.isRecurse) : [v]
+  return 1 === rest.length && true === rest[0].isRecurse ? rest[0] : undefined
+}
+
+
+// A container template waits for a member that has not decided: a maybe still to answer, or a call or a
+// meet over one. Where `marks`, a hide() or a type() still to be made counts too.
+export function undecided(child: any, marks = false): boolean {
   if (true === child.done) {
     return false
   }
-  if (true === child.isMaybeFunc) {
+  if (true === child.isMaybeFunc || (marks && (true === child.isHideFunc || true === child.isTypeFunc))) {
     return true
   }
   return (true === child.isFunc || true === child.isOp || true === child.isConjunct) &&
-    child.peg.some((a: any) => undecided(a))
+    child.peg.some((a: any) => undecided(a, marks))
 }

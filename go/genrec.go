@@ -267,10 +267,13 @@ func makeCustom(src string) customMade {
 	if nil != err {
 		return customMade{cause: ctx.err[0].why}
 	}
-	gctx := &Ctx{root: res, src: src, collect: true}
-	out, _ := res.Gen(gctx)
+	gctx := &Ctx{root: res, src: src}
+	out, gerr := res.Gen(gctx)
 	if 0 < len(gctx.err) {
 		return customMade{cause: gctx.err[0].why}
+	}
+	if nil != gerr {
+		return customMade{cause: gerr.(*AontuError).Code}
 	}
 	// What a document's own generation checks, with what unifying it declared.
 	aliasErrors(ctx, res)

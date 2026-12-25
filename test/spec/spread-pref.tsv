@@ -3,3 +3,55 @@
 spread-pref-1	gen	a:{&:{x:*1|number},b:{x:2}}	{"a":{"b":{"x":2}}}
 spread-pref-2	gen	a:{&:{x:*1|number},b:{}}	{"a":{"b":{"x":1}}}
 spread-pref-3	gen	a:{&:{x:*true|boolean},b:{x:false}}	{"a":{"b":{"x":false}}}
+
+# A member that a path, a name or a call gives meets the template's whole
+# choice, as it does written out: met arm by arm, the default `*3` stood
+# alone, with every integer beside it.
+spread-pref-path-to-a-choice	gens	x: {&: *3 | "b", b: $.d}\nd: *2 | 3	{"d":2,"x":{"b":3}}
+spread-pref-path-to-a-choice-swapped	gens	x: {&: *3 | "b", b: $.d}\nd: 3 | *2	{"d":2,"x":{"b":3}}
+spread-pref-path-to-a-choice-written	gens	x: {b: $.d & (*3 | "b")}\nd: *2 | 3	{"d":2,"x":{"b":3}}
+spread-pref-path-to-a-wider-choice	gens	x: {&: *3 | "b", b: $.d}\nd: *"c" | "b" | 3	{"d":"c","x":{"b":3}}
+spread-pref-path-to-a-choice-beside	gens	x: {&: *3 | "b", b: $.x.c, c: *2 | 3}	{"x":{"b":3,"c":3}}
+spread-pref-path-to-a-choice-kind	gens	x: {&: *3 | string, b: $.d}\nd: *2 | 3	{"d":2,"x":{"b":3}}
+spread-pref-path-to-a-default-that-clashes	errc	x: {&: *3 | "b", b: $.d}\nd: *"b" | 3	empty
+spread-pref-path-to-a-default-that-clashes-with-a-kind	errc	x: {&: *3 | string, b: $.d}\nd: *"a" | "b" | 3	empty
+spread-pref-path-to-a-choice-in-a-list	gens	x: [&: *3 | "b", $.d]\nd: *2 | 3	{"d":2,"x":[3]}
+spread-pref-path-to-a-choice-optional	gens	x: {&: *3 | "b", b?: $.d}\nd: *2 | 3	{"d":2,"x":{"b":3}}
+spread-pref-path-to-a-choice-hidden	gens	x: {&: *3 | "b", b: hide($.d)}\nd: *2 | 3	{"d":2,"x":{}}
+spread-pref-name-for-a-choice	gens	x: {&: *3 | "b", b: %D}\n%D = *2 | 3	{"x":{"b":3}}
+spread-pref-match-gives-a-choice	gens	x: {&: *3 | "b", b: match(1, 1, *2 | 3)}	{"x":{"b":3}}
+spread-pref-open-gives-a-choice	gens	x: {&: *3 | "b", b: open($.d)}\nd: *2 | 3	{"d":2,"x":{"b":3}}
+spread-pref-copy-gives-a-choice	gens	x: {&: *3 | "b", b: copy($.d)}\nd: *2 | 3	{"d":2,"x":{"b":3}}
+spread-pref-path-to-a-map-default	gens	x: {&: *{a: 1} | "b", b: $.d}\nd: *{b: 2} | "b"	{"d":{"b":2},"x":{"b":{"a":1,"b":2}}}
+spread-pref-path-to-a-map-default-that-clashes	gens	x: {&: *{a: 1} | "b", b: $.d}\nd: *{a: 2} | "b"	{"d":{"a":2},"x":{"b":"b"}}
+
+# A copied map has met its template, a choice as well, which is not met again.
+copied-map-with-a-default-template	gens	x: {&: *{k: {e: 5}, m: .k} | {m: "z"}, p: {k: {c: 1}}}\ny: $.x	{"x":{"p":{"k":{"c":1,"e":5},"m":{"c":1,"e":5}}},"y":{"p":{"k":{"c":1,"e":5},"m":{"c":1,"e":5}}}}
+copied-map-with-a-choice-template	gens	x: {&: {n: match(.k, {c: 1}, "y", "n")} | {z: 1, k: 2}, p: {k: {c: 1}}}\ny: $.x	{"x":{"p":{"k":{"c":1},"n":"y"}},"y":{"p":{"k":{"c":1},"n":"y"}}}
+copied-map-with-a-choice-template-written-first	gens	y: $.x\nx: {&: {n: match(.k, {c: 1}, "y", "n")} | {z: 1, k: 2}, p: {k: {c: 1}}}	{"x":{"p":{"k":{"c":1},"n":"y"}},"y":{"p":{"k":{"c":1},"n":"y"}}}
+copied-map-with-two-templates	gens	x: &: *{k: {e: 5}, m: .k} | {n: match(.k, {c: 1}, "y", "n")}\nx: p: {k: {c: 1, d: "x"}}\ny: $.x	{"x":{"p":{"k":{"c":1,"d":"x","e":5},"m":{"c":1,"d":"x","e":5}}},"y":{"p":{"k":{"c":1,"d":"x","e":5},"m":{"c":1,"d":"x","e":5}}}}
+copied-list-with-a-choice-template	gens	x: [&: {n: match(.k, {c: 1}, "y", "n")} | {k: 2}, {k: {c: 1}}]\ny: $.x	{"x":[{"k":{"c":1},"n":"y"}],"y":[{"k":{"c":1},"n":"y"}]}
+copied-map-of-a-member-that-is-a-default	gens	x: p: (*{k: 5} | {n: match(.k, {c: 1}, "y", "n")}) & {k: {c: 1, d: "x"}}\ny: $.x	{"x":{"p":{"k":{"c":1,"d":"x"},"n":"y"}},"y":{"p":{"k":{"c":1,"d":"x"},"n":"y"}}}
+
+# A template's default that reads its place is read at each member.
+spread-pref-reads-a-sibling	gens	m: {&: {a: integer, b: *.a | integer}, p: {a: 1}, q: {a: 2}}	{"m":{"p":{"a":1,"b":1},"q":{"a":2,"b":2}}}
+spread-pref-reads-a-sibling-or-the-data	gens	x: {&: {lo: *0 | integer, hi: *.lo | integer}, p: {}, q: {lo: 2}, r: {lo: 1, hi: 5}}	{"x":{"p":{"hi":0,"lo":0},"q":{"hi":2,"lo":2},"r":{"hi":5,"lo":1}}}
+spread-pref-reads-a-sibling-of-another-kind	gens	m: {&: {a: integer, b: *.a | string}, p: {a: 1}, q: {a: 2}}	{"m":{"p":{"a":1,"b":1},"q":{"a":2,"b":2}}}
+spread-pref-a-sum-of-a-sibling	gens	x: {&: {lo: integer, hi: *(.lo + 10) | integer}, p: {lo: 1}, q: {lo: 2}, r: {lo: 1, hi: 5}}	{"x":{"p":{"hi":11,"lo":1},"q":{"hi":12,"lo":2},"r":{"hi":5,"lo":1}}}
+spread-pref-a-text-of-a-sibling	gens	x: {&: {host: string, url: *("http://" + .host) | string}, p: {host: "a"}, q: {host: "b", url: "u"}}	{"x":{"p":{"host":"a","url":"http://a"},"q":{"host":"b","url":"u"}}}
+spread-pref-a-list-of-a-sibling	gens	m: {&: {a: integer, b: *[..a] | list}, p: {a: 1}, q: {a: 2}}	{"m":{"p":{"a":1,"b":[1]},"q":{"a":2,"b":[2]}}}
+spread-pref-a-map-of-a-sibling	gens	m: {&: {a: integer, b: *{c: ..a} | map}, p: {a: 1}, q: {a: 2}}	{"m":{"p":{"a":1,"b":{"c":1}},"q":{"a":2,"b":{"c":2}}}}
+spread-pref-a-copy-of-a-sibling	gens	m: {&: {a: integer, b: *copy(.a) | integer}, p: {a: 1}, q: {a: 2}}	{"m":{"p":{"a":1,"b":1},"q":{"a":2,"b":2}}}
+spread-pref-a-match-of-a-sibling	gens	m: {&: {a: integer, b: *match(.a, 1, "y", "n") | string}, p: {a: 1}, q: {a: 2}}	{"m":{"p":{"a":1,"b":"y"},"q":{"a":2,"b":"n"}}}
+spread-pref-a-check-of-a-sibling	gens	m: {&: {a: integer, b: *min(.a) | string}, p: {a: 1, b: 2}, q: {a: 2, b: 2}}	{"m":{"p":{"a":1,"b":2},"q":{"a":2,"b":2}}}
+spread-pref-a-check-of-a-sibling-refused	errc	m: {&: {a: integer, b: *min(.a) | string}, p: {a: 1, b: 2}, q: {a: 3, b: 2}}	empty
+spread-pref-a-check-of-a-sibling-in-a-list	gens	m: [&: {a: integer, b: *nof(0, .a) | string}, {a: 2, b: 3}]	{"m":[{"a":2,"b":3}]}
+spread-pref-a-check-of-a-sibling-in-a-list-refused	errc	m: [&: {a: integer, b: *nof(0, .a) | string}, {a: 2, b: 2}]	empty
+spread-pref-a-key	gens	x: {&: {b: *key() | "x"}, p: {}, q: {}}	{"x":{"p":{"b":"p"},"q":{"b":"q"}}}
+spread-pref-a-key-or-the-data	gens	x: {&: {b: *key() | string}, p: {b: "z"}, q: {}}	{"x":{"p":{"b":"z"},"q":{"b":"q"}}}
+spread-pref-a-key-in-a-call	gens	m: {&: {b: *upper(key()) | string}, p: {}, q: {}}	{"m":{"p":{"b":"P"},"q":{"b":"Q"}}}
+spread-pref-a-key-in-a-sum	gens	m: {&: {b: *("x" + key()) | string}, p: {}, q: {}}	{"m":{"p":{"b":"xp"},"q":{"b":"xq"}}}
+spread-pref-a-key-beneath-a-map	gens	x: {&: {c: {b: *key(2) | string}}, p: {}, q: {}}	{"x":{"p":{"c":{"b":"p"}},"q":{"c":{"b":"q"}}}}
+spread-pref-a-key-in-a-list	gens	x: {&: {c: [*key(2) | string]}, p: {}, q: {}}	{"x":{"p":{"c":["p"]},"q":{"c":["q"]}}}
+spread-pref-a-key-two-templates-deep	gens	x: {&: {&: {b: *key() | string}}, p: {q: {}, r: {}}}	{"x":{"p":{"q":{"b":"q"},"r":{"b":"r"}}}}
+spread-pref-an-index-in-a-list	gens	m: [&: {b: *index() | integer}, {}, {}]	{"m":[{"b":0},{"b":1}]}

@@ -1,9 +1,10 @@
 "use strict";
 /* Copyright (c) 2021-2025 Richard Rodger, MIT License */
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.AontuError = void 0;
+exports.AontuError = exports.framed = exports.lostToKind = void 0;
 exports.getHint = getHint;
 exports.makeNilErr = makeNilErr;
+exports.overKind = overKind;
 exports.descErr = descErr;
 exports.setColor = setColor;
 exports.colorActive = colorActive;
@@ -42,7 +43,20 @@ function makeNilErr(ctx, why, av, bv, attempt, details) {
     const nilval = NilVal_1.NilVal.make(ctx, why, av, bv, attempt, details);
     return nilval;
 }
+// A call or a check refused over what is still a kind, which a copy may read as a value.
+function overKind(ctx, nil) {
+    if (true === ctx._trialMode) {
+        ctx.err.push(NilVal_1.TRIAL_OVER_KIND);
+    }
+    else {
+        nil.overKind = true;
+    }
+    return nil;
+}
+const lostToKind = (errs) => errs.some((e) => NilVal_1.TRIAL_OVER_KIND === e || true === e.overKind);
+exports.lostToKind = lostToKind;
 const framed = (v) => v.framed ?? v.canon;
+exports.framed = framed;
 function descErr(err, errctx) {
     if (err?.isNil) {
         if ((null == err.msg || '' === err.msg) && null != err.parse) {
@@ -83,7 +97,7 @@ function descErr(err, errctx) {
                     },
                     smsg: (null == details?.key ? '' : 'key ' + details?.key + ' ') +
                         'value was: ' + framed(v1),
-                    file: resolveFile(v1.site.url),
+                    file: frameFile(v1.site),
                     src: v1src,
                     row: v1.site.row,
                     col: v1.site.col,
@@ -97,7 +111,7 @@ function descErr(err, errctx) {
                     },
                     smsg: (null == details?.key ? '' : 'key ' + details?.key + ' ') +
                         'value was: ' + framed(v2),
-                    file: resolveFile(v2.site.url),
+                    file: frameFile(v2.site),
                     src: v2src,
                     row: v2.site.row,
                     col: v2.site.col,
@@ -111,7 +125,7 @@ function descErr(err, errctx) {
                         site: ''
                     },
                     smsg: 'used ' + v.site.via.name + ' here',
-                    file: resolveFile(v.site.via.url),
+                    file: frameFile(v.site.via),
                     src: resolveSrc({ site: v.site.via }, errctx),
                     row: v.site.via.row,
                     col: v.site.via.col,
@@ -150,6 +164,10 @@ function parseMessage(err, errctx) {
         .filter((n) => false !== n)
         .join('\n')
         .replace(/\n\n/g, '\n') + p.tail;
+}
+// A value with no position is in no file a reader could go to.
+function frameFile(site) {
+    return site.row < 0 ? '<no-file>' : resolveFile(site.url);
 }
 function resolveFile(url) {
     const cwd = process.cwd();
@@ -219,6 +237,6 @@ class AontuError extends Error {
             .filter(line => !line.match(/aontu\/(src|dist)\//))
             .join('\n');
     }
-} /* node:coverage ignore next 11 */
+} /* node:coverage ignore next 13 */
 exports.AontuError = AontuError;
 //# sourceMappingURL=err.js.map

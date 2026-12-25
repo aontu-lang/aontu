@@ -5,12 +5,17 @@ declare class MaybeFuncVal extends FuncBaseVal {
     isMaybeFunc: boolean;
     forgives: boolean;
     staged: boolean;
-    pathWaits: boolean;
+    waits: boolean;
+    hit: boolean;
     constructor(spec: ValSpec, ctx?: AontuContext);
     funcname(): string;
-    due(ctx: AontuContext): boolean;
     prepare(_ctx: AontuContext, _args: Val[]): null;
     unify(peer: Val, ctx: AontuContext): Val;
-    resolve(ctx: AontuContext, args: Val[]): any;
+    due(ctx: AontuContext): boolean;
+    private hits;
+    get askedAt(): string;
+    asksOnly(ctx: AontuContext, path: Val): boolean;
+    private read;
+    resolve(ctx: AontuContext, args: Val[]): Val;
 }
 export { MaybeFuncVal, };

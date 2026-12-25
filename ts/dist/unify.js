@@ -1,7 +1,7 @@
 "use strict";
 /* Copyright (c) 2021-2023 Richard Rodger, MIT License */
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.withDepth = exports.unite = exports.unplaced = exports.rereadTerms = exports.Unify = void 0;
+exports.driveArg = exports.unite = exports.unplaced = exports.overOpen = exports.readsKind = exports.rereadTerms = exports.Unify = void 0;
 exports.rereadCall = rereadCall;
 exports.holds = holds;
 exports.drives = drives;
@@ -32,19 +32,48 @@ const lang_1 = require("./lang");
 const utility_1 = require("./utility");
 const top_1 = require("./val/top");
 const genrec_1 = require("./genrec");
-const withDepth = (ctx, a, b, run) => {
-    if (ctx.budget.depth <= ctx._depth.n) {
-        return (0, err_1.makeNilErr)(ctx, 'unify_cycle', a, b);
+// On the way back from a refused cycle, no other branch of it is unfolded as deep again.
+const CYCLE_FLOOR = 20;
+// A trial drops the refusal and tries its next arm as deep, so past this many all is refused.
+const REFUSAL_LIMIT = 100;
+const refusedCycle = (ctx, a, b) => {
+    const depth = ctx._depth;
+    const deep = ctx.budget.depth <= depth.n;
+    const spent = REFUSAL_LIMIT <= depth.spent;
+    if (!deep && (undefined === depth.cycle || !(spent || CYCLE_FLOOR <= depth.n))) {
+        return undefined;
+    }
+    if (!deep && ctx.err.includes(depth.cycle)) {
+        return depth.cycle;
+    }
+    if (deep) {
+        depth.spent++;
+        depth.cycles++;
+    }
+    if (deep || spent) {
+        depth.cycle = (0, err_1.makeNilErr)(ctx, 'unify_cycle', a, b);
+        return depth.cycle;
+    }
+    return undefined;
+};
+// An argument is driven alone, in its caller's stead.
+const driveArg = (ctx, arg) => {
+    const errs = ctx.err.length;
+    const cycle = refusedCycle(ctx, arg, (0, top_1.top)());
+    if (undefined !== cycle) {
+        return cycle;
     }
     ctx._depth.n++;
     try {
-        return run();
+        const met = arg.unify((0, top_1.top)(), ctx);
+        const out = true === met.isNil ? leftToCopies(ctx, met, arg, (0, top_1.top)(), errs) : met;
+        return undefined === arg.reread ? out : rereadOn(ctx, out, arg, (0, top_1.top)());
     }
     finally {
         ctx._depth.n--;
     }
 };
-exports.withDepth = withDepth;
+exports.driveArg = driveArg;
 // Vals should only have to unify downwards (in .unify) over Vals they understand.
 // and for complex Vals, TOP, which means self unify if not yet done
 // The meet's riders are the union of its operands'.
@@ -116,7 +145,7 @@ function drives(v) {
         // concrete structure it expands against.
         || v.isRecurse;
 }
-const plain = (t) => null == t || true === t.isTop;
+const plain = (t) => null == t || (true === t.isTop && undefined === t.reread);
 // What a value stands for as written: what a relative path read there, or the value itself.
 const rereadTerms = (t) => plain(t) ? [] : (t.reread ?? [t]);
 exports.rereadTerms = rereadTerms;
@@ -125,6 +154,9 @@ function holds(v, mark) {
     const kids = true === v.isMap || true === v.isList || true === v.isConjunct ? v.peg : {};
     return mark(v) || Object.keys(kids).some((k) => holds(kids[k], mark));
 }
+// Whether a bound in it is over a value still a kind, or, with `nils`, over a default too.
+const overOpen = (v, nils) => holds(v, (n) => true === n.overKind && (true === nils || true !== n.isNil));
+exports.overOpen = overOpen;
 // A disjunction a meet or a call leaves ranks its defaults as a written one does (foldArms in
 // spec/Aontu/Meet.lean), in a spread's template too (ruling 90). A copy is ranked.
 function rankSettled(ctx, v, seen) {
@@ -153,11 +185,15 @@ function landsRead(v, any = false) {
         kids.concat(v?.spread?.cj ?? []).some((k) => landsRead(k, any));
 }
 const rereads = (v) => undefined !== v.reread;
+const readsData = (v) => rereads(v) || undefined !== v.dataRead;
 const unplaced = (v) => true === v.unplaced;
 exports.unplaced = unplaced;
 // A copy makes a call over what a relative path read again (ruling 26), but for a wrapper's: its value is its argument.
-function rereadCall(ctx, out, args, peer, again, wraps) {
-    if (true === out.isNil || !args.some((a) => true === wraps ? rereads(a) : holds(a, rereads))) {
+// A filter's condition is still to be read, so a relative path in it counts.
+function rereadCall(ctx, out, args, peer, again, kind) {
+    const marked = (a) => 'wraps' === kind ? rereads(a) : 'checks' === kind ? (0, RefVal_1.holdsReread)(a) :
+        holds(a, 'folds' === kind ? readsData : rereads) || ('chooses' === kind && (0, ConjunctVal_1.holdsRef)(a, true));
+    if (true === out.isNil || !args.some(marked)) {
         return out;
     }
     const kept = out.clone(ctx, { path: out.path });
@@ -176,9 +212,42 @@ function rereadOn(ctx, out, a, b) {
     kept.reread = [...rereadTerms(a), ...rereadTerms(b)];
     return kept;
 }
-const metTopThisPass = (ctx, v) => undefined !== ctx.cc && v._tcc === ctx.cc && v._tpi === ctx.pathidx;
+// A path in it may read otherwise under another held arm, or once its place has met every term.
+const metTopThisPass = (ctx, v) => undefined !== ctx.cc && v._tcc === ctx.cc && v._tpi === ctx.pathidx &&
+    v._tca === ctx._armAt && v._tcr === ctx._restAt;
+// A call or a check refused over a kind, or over a default the data may replace, may stand where a copy reads.
+const readsKind = (read) => !read.some((a) => a.isNil) && !read.every(MatchFuncVal_1.given);
+exports.readsKind = readsKind;
+// A staged call drives its arguments in place.
+const writtenArgs = (t) => true === t.staged ? t.written : undefined;
+// In what only a copy reads, what a kind refused waits as written, and each copy reads its own.
+function leftToCopies(ctx, out, a, b, errs) {
+    const aside = (v) => true === v?.mark?.type || true === v?.mark?.hide;
+    const reads = (v) => (0, RefVal_1.holdsReread)(v, true) || (!v.done && (0, ConjunctVal_1.holdsRef)(v, false, true));
+    const terms = [...rereadTerms(a), ...rereadTerms(b)];
+    const lost = terms.some((t) => true === t.lostArm);
+    if (true === ctx._trialMode || ctx.judged || !(ctx.aside || aside(a) || aside(b)) ||
+        true === a?.isNil || true === b?.isNil || !terms.some(reads) ||
+        ![out, ...ctx.err.slice(errs)].every((e) => lost || true === e.overKind)) {
+        return out;
+    }
+    ctx.err.length = errs;
+    const path = a.path;
+    const written = terms.map((t) => {
+        const c = t.clone(ctx, { path, dup: true });
+        c.peg = writtenArgs(t)?.map((w) => w.clone(ctx, { dup: true })) ?? c.peg;
+        return c;
+    });
+    const held = 1 === written.length ? written[0] : new ConjunctVal_1.ConjunctVal({ peg: written }, ctx);
+    held.path = path;
+    held.site = a.site;
+    held.left = true;
+    return held;
+}
 const unite = (ctx, a, b, whence) => {
-    const out = meet(ctx, a, b, whence);
+    const errs = ctx.err.length;
+    const met = meet(ctx, a, b, whence);
+    const out = true === met?.isNil ? leftToCopies(ctx, met, a, b, errs) : met;
     return undefined === a?.reread && undefined === b?.reread ? out : rereadOn(ctx, out, a, b);
 };
 exports.unite = unite;
@@ -243,8 +312,10 @@ const meet = (ctx, a, b, whence) => {
     // NOTE: if this error occurs "unreasonably", attemp to avoid unnecesary unification
     // See for example PrefVal peg.id equality inspection.
     const sawCount = undefined === saw ? 0 : ctx.seen[saw] ?? 0;
-    if (ctx.budget.depth <= ctx._depth.n) {
-        out = (0, err_1.makeNilErr)(ctx, 'unify_cycle', a, b);
+    // Met with nothing, a done value goes no deeper.
+    const cycle = true === a?.done && (null == b || b.isTop) ? undefined : refusedCycle(ctx, a, b);
+    if (undefined !== cycle) {
+        out = cycle;
     }
     else if (ctx.budget.revisits < sawCount) {
         out = (0, err_1.makeNilErr)(ctx, 'unify_cycle', a, b);
@@ -334,6 +405,8 @@ const meet = (ctx, a, b, whence) => {
                         ;
                         out._tcc = ctx.cc;
                         out._tpi = ctx.pathidx;
+                        out._tca = ctx._armAt;
+                        out._tcr = ctx._restAt;
                     }
                     why += 'T';
                 }
@@ -609,8 +682,7 @@ class Unify {
             let applied = '';
             let links = [];
             for (let round = 0;; round++) {
-                // Ref-spread snapshot store (see snapshotRefSpread in MapVal):
-                // keyed by ref canon + source site, shared across a round's passes.
+                // Ref-spread snapshot store (snapshotRefSpread in MapVal), shared across a round's passes.
                 ;
                 uctx.snapmap = new Map();
                 uctx.untaken = new Map();
@@ -618,24 +690,27 @@ class Unify {
                 const maxcc = uctx.budget.passes;
                 let prevCanon = undefined;
                 let lastCanon = undefined;
-                uctx.settle = uctx.freeze = false;
+                let settle = false;
+                let still = false;
                 for (this.cc = 0; this.cc < maxcc && type_1.DONE !== res.dc; this.cc++) {
                     uctx.cc = this.cc;
                     uctx.seen = {};
+                    uctx.tooDeep = new Map();
+                    uctx.settle = settle;
+                    uctx.still = still;
                     if (this.cc === maxcc - 1) {
                         prevCanon = lastCanon ?? res.canon;
                     }
                     res = unite(te ? uctx.clone({ explain: (0, utility_1.ec)(te, 'run') }) : uctx, res, (0, top_1.top)(), 'unify');
                     if (type_1.DONE !== res.dc) {
                         const nowCanon = res.canon;
-                        uctx.turn(undefined !== lastCanon && lastCanon === nowCanon);
+                        const same = undefined !== lastCanon && lastCanon === nowCanon;
+                        still = settle && same;
+                        settle = same;
                         lastCanon = nowCanon;
                     }
                     uctx = uctx.clone({ root: res });
                 }
-                // What is asked of the tree from here on is asked as in a settling pass.
-                uctx.settle ||= uctx.freeze;
-                uctx.freeze = false;
                 if (maxcc <= this.cc && type_1.DONE !== res.dc && 0 === uctx.err.length
                     && undefined !== prevCanon && prevCanon !== res.canon) {
                     (0, err_1.makeNilErr)(uctx, 'budget_passes', undefined, undefined, 'resolve', {
@@ -700,6 +775,6 @@ class Unify {
         }
         this.res = res;
     }
-} /* node:coverage ignore next 17 */
+} /* node:coverage ignore next 19 */
 exports.Unify = Unify;
 //# sourceMappingURL=unify.js.map

@@ -242,3 +242,6 @@ place-unused-seal-stands	gens	%T = close(meta({x: upper(_)}, {d: 1})) & {x: "q"}
 place-unused-seal-plus-refuses	err	%T = close({x: _ + "!"}) & {x: "q", y: 2}\nv: 1\n	[aontu/closed]: Cannot resolve value at path $.%T\n
 place-unused-seal-meet-refuses	err	%T = close({x: _ & upper(_)}) & {x: "q", y: 2}\nv: 1\n	[aontu/closed]: Cannot resolve value at path $.%T\n
 place-unused-seal-choice-refuses	err	%T = close({x: _ | "y"}) & {x: "q", y: 2}\nv: 1\n	[aontu/closed]: Cannot resolve value at path $.%T\n
+
+# A key any JavaScript object has is a key like another.
+place-in-a-proto-key	gens	d: {a: 1}\no: pack($.d, {__proto__: {q: _}, constructor: _})	{"d":{"a":1},"o":{"a":{"__proto__":{"q":1},"constructor":1}}}

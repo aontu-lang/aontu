@@ -2376,6 +2376,7 @@ function pkgToolOptions(trust, entryRoot) {
     const rooted = null != opts.trust?.include?.root;
     return {
         ...(rooted ? {} : { cache: (0, mod_1.modCacheDir)() }),
+        trust: opts.trust,
         eval: (src, path) => {
             const a0 = new aontu_1.Aontu(opts);
             const ctx = a0.ctx({ collect: true });
@@ -3337,6 +3338,7 @@ function runView(argv) {
     let figureFlag = undefined;
     // A flag that takes a value, read into `opts` by name.
     const valued = {
+        __proto__: null,
         '--as': 'as', '--at': 'at', '--order': 'order', '--group-by': 'groupBy',
         '--label': 'label', '--sets': 'sets', '--member': 'member',
         '--universe': 'universe', '--profile': 'profile', '--views': 'views',
@@ -3345,10 +3347,12 @@ function runView(argv) {
         '--from': 'from', '--to': 'to', '--size': 'size',
     };
     const flagged = {
+        __proto__: null,
         '--closure': 'closure', '--ghosts': 'ghosts', '--counts': 'counts',
         '--collapse': 'collapse', '--split-roots': 'splitRoots',
     };
     const counted = {
+        __proto__: null,
         '--max-rows': 'maxRows', '--max-cols': 'maxCols',
         '--min-degree': 'minDegree', '--min-size': 'minSize',
         '--depth': 'depth', '--budget': 'budget',
@@ -3525,7 +3529,9 @@ function runView(argv) {
         docs: files.slice(1).map((path, i) => ({ src: srcs[i + 1], path })),
     };
     const report = (0, view_1.view)(srcs[0], { ...viewOpts, ...OPERAND });
-    if ('error' !== report.verdict && null != report.text) {
+    // A poset of several documents draws their order, which emptying the
+    // first of them can leave as it was.
+    if (1 === files.length && 'error' !== report.verdict && null != report.text) {
         const bare = (0, view_1.view)('{}', viewOpts);
         if ('error' !== bare.verdict && bare.text === report.text) {
             vacuous('nothing to draw', 'this figure is what the same view draws for an empty document' +

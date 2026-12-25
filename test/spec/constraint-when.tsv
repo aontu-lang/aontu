@@ -92,3 +92,9 @@ must-number-domain-is-written	canon	a: number & must(1, "m")	{"a":number&must(1,
 when-a-waiting-atom-meets-a-built-one	errc	a: nof(1, {a: any}) & when({a: number}, {x: key()}) & {a: 1}	when
 when-a-condition-beside-the-list-kind-is-tried	errc	a: when(len(min(1)) & list, nil) & [1]	when
 when-and-nof-sharing-a-waiting-trial-settle	gens	a: nof(1, {xx?: any &: match(key(0), re("x"), any, any)}) & when({xx?: any &: match(key(0), re("x"), any, any)}, any) & {xa: 1}	{"a":{"xa":1}}
+
+# A type() or hide() mark on a condition or a branch hides none of it.
+when-condition-type	gens	x: {a: 1, b: 2} & when(type({a: 1}), {b: 2})	{"x":{"a":1,"b":2}}
+when-condition-type-refuses	errc	x: {a: 1, b: 3} & when(type({a: 1}), {b: 2})	when
+when-condition-type-otherwise	gens	x: {a: 2} & when(type({a: 1}), {a: 1}, type({a: 2}))	{"x":{"a":2}}
+when-then-type-refuses	errc	x: {a: 1, b: 3} & when({a: 1}, type({b: 2}))	when

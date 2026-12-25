@@ -1010,6 +1010,15 @@ func formatOf(src string) (name string, gs []*fGrammar, code, why string) {
 	return src, gs, "", ""
 }
 
+// stopWhy is why a reader refuses a text it stops in at code point stop,
+// which is cp, or -1 at the text's end.
+func stopWhy(stop, cp int) string {
+	if 0 > cp {
+		return "the text ends too soon"
+	}
+	return "character " + strconv.Itoa(stop+1) + ", " + fHex(cp) + ", is not admitted"
+}
+
 // grammarWhy is why the grammars, met together, refuse s, or "" where
 // they admit it.
 func grammarWhy(gs []*fGrammar, s string) string {
@@ -1022,9 +1031,9 @@ func grammarWhy(gs []*fGrammar, s string) string {
 		case -1 == stop:
 			continue
 		case len(cps) == stop:
-			return "the text ends too soon"
+			return stopWhy(stop, -1)
 		}
-		return "character " + strconv.Itoa(stop+1) + ", " + fHex(int(cps[stop])) + ", is not admitted"
+		return stopWhy(stop, int(cps[stop]))
 	}
 	return ""
 }

@@ -10,7 +10,7 @@ import { Val, ErrContext } from './type'
 
 import { AontuContext } from './ctx'
 
-import { NilVal, TRIAL_NIL } from './val/NilVal'
+import { NilVal, TRIAL_NIL, TRIAL_OVER_KIND } from './val/NilVal'
 
 import { hints } from './hints'
 import { AONTU_SOURCES } from './aontumodel'
@@ -61,6 +61,21 @@ function makeNilErr(
   const nilval = NilVal.make(ctx, why, av, bv, attempt, details)
   return nilval
 }
+
+
+// A call or a check refused over what is still a kind, which a copy may read as a value.
+function overKind(ctx: AontuContext, nil: any): Val {
+  if (true === ctx._trialMode) {
+    ctx.err.push(TRIAL_OVER_KIND)
+  }
+  else {
+    nil.overKind = true
+  }
+  return nil
+}
+
+
+const lostToKind = (errs: any[]): boolean => errs.some((e) => TRIAL_OVER_KIND === e || true === e.overKind)
 
 
 const framed = (v: any): string => v.framed ?? v.canon
@@ -117,7 +132,7 @@ function descErr<NILS extends NilVal | NilVal[]>(
           },
           smsg: (null == details?.key ? '' : 'key ' + details?.key + ' ') +
             'value was: ' + framed(v1),
-          file: resolveFile(v1.site.url),
+          file: frameFile(v1.site),
           src: v1src,
           row: v1.site.row,
           col: v1.site.col,
@@ -132,7 +147,7 @@ function descErr<NILS extends NilVal | NilVal[]>(
           },
           smsg: (null == details?.key ? '' : 'key ' + details?.key + ' ') +
             'value was: ' + framed(v2),
-          file: resolveFile(v2.site.url),
+          file: frameFile(v2.site),
           src: v2src,
           row: v2.site.row,
           col: v2.site.col,
@@ -147,7 +162,7 @@ function descErr<NILS extends NilVal | NilVal[]>(
             site: ''
           },
           smsg: 'used ' + v.site.via.name + ' here',
-          file: resolveFile(v.site.via.url),
+          file: frameFile(v.site.via),
           src: resolveSrc({ site: v.site.via } as any, errctx),
           row: v.site.via.row,
           col: v.site.via.col,
@@ -190,6 +205,12 @@ function parseMessage(err: any, errctx?: ErrContext): string {
     .filter((n: any) => false !== n)
     .join('\n')
     .replace(/\n\n/g, '\n') + p.tail
+}
+
+
+// A value with no position is in no file a reader could go to.
+function frameFile(site: { url?: string, row: number }): string {
+  return site.row < 0 ? '<no-file>' : resolveFile(site.url)
 }
 
 
@@ -273,13 +294,16 @@ class AontuError extends Error {
   }
 
   errs: () => NilVal[]
-} /* node:coverage ignore next 11 */
+} /* node:coverage ignore next 13 */
 
 
 export {
   getHint,
+  lostToKind,
   makeNilErr,
+  overKind,
   descErr,
+  framed,
   AontuError,
   setColor,
   colorActive,

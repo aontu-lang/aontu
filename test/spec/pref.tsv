@@ -494,3 +494,196 @@ pref-query-canon-meet-outside	query	x: (*string) & len(3)	$.x	{"opts": {"view": 
 pref-canon-default-of-an-annotated-default	canon	x: *(*1.255 & gen({significant: 2}))	{"x":*(*1.255&gen({"significant":2}))}
 pref-hcanon-default-of-a-typed-default	hcanon	x: *type(*1)	{"x":*type(*1)}
 pref-hcanon-default-of-a-hidden-default	hcanon	x: *hide(*1)	{"x":*hide(*1)}
+
+# Two defaults of one rank whose arms are choices agree where the choices
+# settle on one value, and part where they don't.
+pref-twin-of-a-choice	gens	x: *(*1 | 2) | *(*1 | 2)	{"x":1}
+pref-twin-of-a-choice-met	gens	x: (*(*1 | 2) | *(*1 | 2)) & 2	{"x":2}
+pref-twin-of-a-choice-over-a-kind	gens	x: (*(*1 | integer) | *(*1 | integer)) & 5	{"x":5}
+pref-twin-of-a-choice-beside-a-scalar	gens	x: *1 | *(*true | 1)	{"x":1}
+pref-twin-of-a-choice-beside-a-scalar-first	gens	x: *(*true | 1) | *1	{"x":1}
+pref-twin-of-a-choice-met-at-another-arm	gens	x: (*(*1 | 2) | *2 | 3) & 3	{"x":3}
+pref-twin-of-a-plain-choice	gens	x: *(1 | 2) | *2	{"x":2}
+pref-twin-of-a-map-choice-met	gens	x: (*{a: 1} | *(*{a: 1} | {a: 2})) & {a: 2}	{"x":{"a":2}}
+
+# A default over a call that waits for the settled tree is what the call
+# makes, whether the call stands in it or behind a path.
+pref-over-a-sum	gens	x: *sum([1, 2]) | number	{"x":3}
+pref-over-an-each	gens	x: *each([1], _)	{"x":[1]}
+pref-over-a-pack	gens	x: *pack({a: 1}, _)	{"x":{"a":1}}
+pref-over-a-filter	gens	x: *filter([1, "a"], integer)	{"x":[1]}
+pref-over-a-match	gens	x: *match(1, 1, 2, 3) | integer	{"x":2}
+pref-over-a-join	gens	x: *join(["a", "b"], "")	{"x":"ab"}
+pref-over-a-path-to-a-sum	gens	y: sum([1, 2])\nx: *$.y | "b"	{"x":3,"y":3}
+pref-over-a-path-to-a-hidden-sum	gens	y: hide(sum([1, 2]))\nx: *$.y	{"x":3}
+pref-over-a-path-to-an-each	gens	y: each([1, 2], _)\nx: *$.y	{"x":[1,2],"y":[1,2]}
+pref-over-a-path-into-a-match	gens	y: {a: match(1, 1, 2, 3)}\nx: {b: *$.y.a | integer}	{"x":{"b":2},"y":{"a":2}}
+pref-over-a-call-that-refuses	gens	x: (*sum(["b"]) | "a")	{"x":"a"}
+pref-over-a-call-in-a-template	gens	x: {&: {n: *sum([..a, 1]) | number}, p: {a: 1}, q: {a: 2, n: 9}}	{"x":{"p":{"a":1,"n":2},"q":{"a":2,"n":9}}}
+
+# A default over a call that waits is held beside the other choices it
+# meets, and they meet once it is made, whatever the order.
+pref-waiting-call-meets-itself	gens	x: *sum([1]) | number\nx: *sum([1]) | number	{"x":1}
+pref-waiting-call-meets-its-equal	gens	x: *sum([1]) | number\nx: *sum([1, 0]) | number	{"x":1}
+pref-waiting-call-meets-a-default	gens	x: *sum([1]) | number\nx: *1 | number	{"x":1}
+pref-waiting-call-meets-a-default-first	gens	x: *1 | number\nx: *sum([1]) | number	{"x":1}
+pref-waiting-call-meets-another-default	errc	x: *sum([1]) | number\nx: *2 | number	pref_rank_clash
+pref-waiting-call-meets-a-weaker-default	gens	x: *sum([1]) | number\nx: **2 | number	{"x":1}
+pref-waiting-call-meets-a-stronger-default	gens	x: **sum([1]) | number\nx: *2 | number	{"x":2}
+pref-waiting-call-meets-a-lone-default	gens	x: *sum([1]) | 2\nx: *1	{"x":1}
+pref-waiting-lone-call-meets-a-choice	gens	x: *sum([1])\nx: *1 | 2	{"x":1}
+pref-waiting-lone-call-meets-a-lone-call	gens	x: *sum([1])\nx: *sum([0, 1])	{"x":1}
+pref-waiting-lone-call-meets-another-default	errc	x: *sum([1])\nx: *2	mapval_no_gen
+pref-waiting-call-meets-a-choice-without-it	gens	x: *sum([1]) | "a"\nx: 1 | 2	{"x":1}
+pref-waiting-call-meets-a-choice-that-refuses-it	gens	x: *sum([1]) | "a"\nx: "a" | 2	{"x":"a"}
+pref-waiting-call-meets-three	gens	x: *sum([1]) | number\nx: *sum([1, 0]) | number\nx: *sum([0, 1]) | number\nx: number	{"x":1}
+pref-absent-call-meets-a-default	gens	x: *maybe($.gone) | string\nx: *"a" | string	{"x":"a"}
+pref-absent-call-meets-itself	errc	x: *maybe($.gone) | 1\nx: *maybe($.gone) | 1	no_gen
+pref-absent-call-meets-a-lone-default	gens	x: *maybe($.gone) | "a"\nx: *"a"	{"x":"a"}
+pref-absent-call-meets-a-default-first	gens	x: *"a" | string\nx: *maybe($.gone) | string	{"x":"a"}
+pref-absent-call-meets-a-weaker-default	gens	x: *maybe($.gone) | string\nx: **"a" | string	{"x":"a"}
+pref-absent-call-meets-a-stronger-default	gens	x: **maybe($.gone) | string\nx: *"a" | string	{"x":"a"}
+pref-absent-call-meets-a-default-and-a-value	gens	x: (*maybe($.gone) | string) & (*"a" | string) & "b"	{"x":"b"}
+pref-absent-call-meets-a-map-default	gens	x: *maybe($.gone) | {a: 1}\nx: *{b: 2} | {c: 3}	{"x":{"b":2}}
+pref-absent-call-meets-a-waiting-call	gens	x: *maybe($.gone) | string\nx: *join(["a", "b"], "") | string	{"x":"ab"}
+pref-absent-call-meets-a-templates-default	gens	x: {&: *"a" | string, b: *maybe($.gone) | string}	{"x":{"b":"a"}}
+pref-absent-call-in-a-type-meets-a-default	gens	T: type(*maybe($.gone) | string)\nx: $.T & (*"a" | string)	{"x":"a"}
+pref-waiting-call-in-two-templates-read	gens	x: {&: *sum([1]) | number, b: 1}\nx: {&: *sum([1, 0]) | number}\nx: {&: *sum([0, 1]) | number}\ny: $.x	{"x":{"b":1},"y":{"b":1}}
+pref-absent-call-in-a-template-read	gens	x: {&: string} & {&: *maybe($.gone) | string, b: "b"}\ny: $.x	{"x":{"b":"b"},"y":{"b":"b"}}
+pref-waiting-call-in-a-member-of-two-templates-read	gens	x: {&: {n: *sum([..a, 1]) | number}, p: {a: 1}}\nx: {&: {n: number}}\ny: $.x	{"x":{"p":{"a":1,"n":2}},"y":{"p":{"a":1,"n":2}}}
+pref-waiting-call-in-a-member-of-three-templates-read	gens	x: {&: {n: *sum([..a, 1]) | number}, p: {a: 1}}\nx: {&: {n: number}}\nx: {&: {n: max(9)}}\ny: $.x	{"x":{"p":{"a":1,"n":2}},"y":{"p":{"a":1,"n":2}}}
+pref-absent-call-in-a-marked-template-read	errc	x: hide({&: true}) & {&: *maybe($.gone) | true, b: *key() | 1}\ny: $.x & {b: string}	empty
+pref-waiting-match-in-a-type-used-as-a-template	errc	x: {t: hide(type({b: *match($.d, {a: {b: 2}}, number, true) | 1}))}\nx: {t: {&: sum([1, 2]) & integer, b: key()}}\ny: {&: $.x.t, p: {}}\nd: {a: {b: 2}}	scalar_kind
+
+# A default that reads the place it stands in reads what every term there gives, whichever is
+# written first.
+pref-reads-a-term-to-come	gens	p: (*{m: .h} | {}) & {h: [1], j: 1}	{"p":{"h":[1],"j":1,"m":[1]}}
+pref-reads-a-term-before-it	gens	p: {h: [1], j: 1} & (*{m: .h} | {})	{"p":{"h":[1],"j":1,"m":[1]}}
+pref-in-a-name-reads-a-term-to-come	gens	p: %T & {h: [1], j: 1}\n%T = *{m: .h} | {}	{"p":{"h":[1],"j":1,"m":[1]}}
+pref-at-a-path-reads-a-term-to-come	gens	p: $.t & {h: [1], j: 1}\nt: *{m: .h} | {}	{"p":{"h":[1],"j":1,"m":[1]},"t":{}}
+pref-reads-a-meet-to-come	gens	p: (*{n: .j, j: {}} | {}) & {j: {c: 1}}	{"p":{"j":{"c":1},"n":{"c":1}}}
+pref-reads-a-meet-before-it	gens	p: {j: {c: 1}} & (*{n: .j, j: {}} | {})	{"p":{"j":{"c":1},"n":{"c":1}}}
+pref-copies-a-term-to-come	gens	p: (*{n: copy(.j)} | {}) & {j: [1]}	{"p":{"j":[1],"n":[1]}}
+pref-matches-a-term-to-come	gens	p: (*{n: match(.j, [1], "y", "n")} | {}) & {j: [1]}	{"p":{"j":[1],"n":"y"}}
+pref-reads-a-term-that-is-a-path	gens	p: (*{n: .j} | {}) & {j: $.z}\nz: copy($.w)\nw: [1]	{"p":{"j":[1],"n":[1]},"w":[1],"z":[1]}
+pref-alone-reads-a-meet-to-come	gens	p: *{n: .j, j: {}} & {j: {c: 1}}	{"p":{"j":{"c":1},"n":{"c":1}}}
+pref-twins-read-a-term-to-come	gens	p: (*{n: .j} | *{n: .k}) & {j: [1], k: [1]}	{"p":{"j":[1],"k":[1],"n":[1]}}
+pref-asks-maybe-of-a-term-to-come	gens	p: (*{m: maybe(.k)} | {}) & {k: 1}	{"p":{"k":1,"m":1}}
+pref-asks-maybe-of-a-templates-member	gens	x: {&: {k: 1}, p: *{m: maybe(.k)} | {}}	{"x":{"p":{"k":1,"m":1}}}
+pref-template-reads-the-member	gens	x: {&: *{n: .k, k: integer} | {}, p: {k: 2}}	{"x":{"p":{"k":2,"n":2}}}
+pref-template-at-a-path-reads-the-member	gens	x: {&: $.t, p: {k: 2}}\nt: *{n: .k} | {}	{"t":{},"x":{"p":{"k":2,"n":2}}}
+
+# A default over an operation whose operand is still to come waits, as one over a call does.
+pref-over-a-sum-of-a-default	errc	x: {lo: *1 | integer, hi: *(.lo + 10) | integer}	no_gen
+pref-over-a-sum-of-a-default-in-a-list	errc	x: {lo: *1 | integer, hi: [*(..lo + 10) | integer]}	no_gen
+pref-over-a-sum-of-a-default-given	gens	x: {lo: *1 | integer, hi: *(.lo + 10) | integer}\nx: {lo: 5}	{"x":{"hi":15,"lo":5}}
+pref-over-a-sum-of-a-kind	errc	x: {lo: integer, hi: *("n" + .lo) | string}	no_gen
+
+# A default over a call whose data holds a conflict goes with it, whatever reads the data, and leaves the choice beside it.
+pref-over-a-sum-of-a-conflict	gens	y: *sum([1 & 2]) | (*1 | true)	{"y":1}
+pref-over-a-sum-of-a-conflict-in-a-map	gens	y: *sum({a: 1 & 2}) | (*1 | true)	{"y":1}
+pref-over-a-sum-of-a-conflict-with-a-template	gens	y: *sum({&: 1, c: true}) | (*1 | $.z)\nz: true	{"y":1,"z":true}
+pref-over-a-sum-of-a-conflict-last	gens	y: (*1 | $.z) | *sum([1 & 2])\nz: true	{"y":1,"z":true}
+pref-over-an-at-of-a-conflict	gens	y: *at({&: 1, c: true}, c) | (*1 | $.z)\nz: true	{"y":1,"z":true}
+pref-over-a-join-of-a-conflict	gens	y: *join([1 & 2], "-") | (*1 | true)	{"y":1}
+pref-over-a-pick-of-a-conflict	gens	y: *pick([{&: 1, c: true}], c) | (*1 | $.z)\nz: true	{"y":1,"z":true}
+pref-over-a-sort-of-a-conflict	gens	y: *sort([1 & 2, 3]) | (*1 | true)	{"y":1}
+pref-over-an-each-of-a-conflict	gens	y: *each([1 & 2], _) | (*1 | true)	{"y":1}
+arm-over-a-sum-of-a-conflict	gens	y: sum([1 & 2]) | 1	{"y":1}
+
+# A default that is a map, a list or a call reads the copy's data, however deep its paths stand.
+name-default-map-reads-the-copy	gens	%T = {c: string, s: *{u: upper(..c)} | any}\nx: %T & {c: "a"}	{"x":{"c":"a","s":{"u":"A"}}}
+template-default-map-reads-its-member	gens	x: {&: {c: string, s: *{u: upper(..c)} | any}, m: {c: "a"}}	{"x":{"m":{"c":"a","s":{"u":"A"}}}}
+type-default-list-reads-the-copy	gens	t: type({c: string, s: *[upper(..c)] | any})\nx: $.t & {c: "a"}	{"x":{"c":"a","s":["A"]}}
+
+# A choice in hide(), type() or open() keeps the arm a check over a kind stands in.
+type-hide-over-a-choice-with-a-check	gens	t: type({lo: integer, hi: hide(*9 | integer & min(.lo))})\nx: $.t & {lo: 3, hi: 4}	{"x":{"hi":4,"lo":3}}
+type-open-over-a-choice-with-a-check	gens	t: type({lo: integer, hi: open(*9 | integer & min(.lo))})\nx: $.t & {lo: 3, hi: 4}	{"x":{"hi":4,"lo":3}}
+
+# In a type, a default beside checks that read siblings waits for the copy, which meets them all.
+type-default-beside-two-checks	gens	T: type({lo: integer, hi: integer, p: (*5 | integer) & min(.lo) & max(.hi)})\nx: $.T & {lo: 1, hi: 9}	{"x":{"hi":9,"lo":1,"p":5}}
+type-default-beside-two-checks-below	errc	T: type({lo: integer, hi: integer, p: (*5 | integer) & min(.lo) & max(.hi)})\nx: $.T & {lo: 6, hi: 9}	mapval_required
+type-default-beside-two-checks-overridden	gens	T: type({lo: integer, hi: integer, p: (*5 | integer) & min(.lo) & max(.hi)})\nx: $.T & {lo: 6, hi: 9, p: 7}	{"x":{"hi":9,"lo":6,"p":7}}
+type-default-beside-two-checks-override-refused	errc	T: type({lo: integer, hi: integer, p: (*5 | integer) & min(.lo) & max(.hi)})\nx: $.T & {lo: 1, hi: 9, p: 10}	empty
+type-default-after-two-checks	gens	T: type({lo: integer, hi: integer, p: min(.lo) & max(.hi) & (*5 | integer)})\nx: $.T & {lo: 1, hi: 9}	{"x":{"hi":9,"lo":1,"p":5}}
+type-default-beside-three-checks	gens	T: type({lo: integer, hi: integer, p: (*5 | integer) & min(.lo) & max(.hi) & neq(.k), k: integer})\nx: $.T & {lo: 1, hi: 9, k: 2}	{"x":{"hi":9,"k":2,"lo":1,"p":5}}
+type-default-beside-a-pattern-and-a-length	gens	T: type({s: string, n: integer, p: (*"ab" | string) & re(.s) & len(.n)})\nx: $.T & {s: "a", n: 2}	{"x":{"n":2,"p":"ab","s":"a"}}
+type-default-by-a-path-beside-a-check	gens	T: type({lo: integer, hi: integer, n: *5 | integer, p: .n & integer & min(.lo)})\nx: $.T & {lo: 1, hi: 9}	{"x":{"hi":9,"lo":1,"n":5,"p":5}}
+type-choice-beside-two-checks	gens	T: type({lo: integer, hi: integer, p: (1 | 5 | 10) & min(.lo) & max(.hi)})\nx: $.T & {lo: 2, hi: 9}	{"x":{"hi":9,"lo":2,"p":5}}
+type-ranked-defaults-beside-two-checks	gens	T: type({lo: integer, hi: integer, p: (**5 | *6 | integer) & min(.lo) & max(.hi)})\nx: $.T & {lo: 1, hi: 9}	{"x":{"hi":9,"lo":1,"p":6}}
+name-default-beside-two-checks	gens	%T = {lo: integer, hi: integer, p: (*5 | integer) & min(.lo) & max(.hi)}\nx: %T & {lo: 1, hi: 9}	{"x":{"hi":9,"lo":1,"p":5}}
+template-default-beside-two-checks	gens	x: {&: {lo: integer, hi: integer, p: (*5 | integer) & min(.lo) & max(.hi)}} & {k: {lo: 1, hi: 9}}	{"x":{"k":{"hi":9,"lo":1,"p":5}}}
+map-default-beside-two-checks	gens	x: {lo: integer, hi: integer, p: (*5 | integer) & min(.lo) & max(.hi)} & {lo: 1, hi: 9}	{"x":{"hi":9,"lo":1,"p":5}}
+
+# A default with no kind beside it waits likewise, and what the data gives in its stead meets the check too.
+type-lone-default-beside-a-check	gens	T: type({lo: integer, p: *5 & min(.lo)})\nx: $.T & {lo: 1}	{"x":{"lo":1,"p":5}}
+type-lone-default-beside-a-check-below	errc	T: type({lo: integer, p: *5 & min(.lo)})\nx: $.T & {lo: 6}	mapval_required
+type-lone-default-beside-a-check-overridden	gens	T: type({lo: integer, p: *5 & min(.lo)})\nx: $.T & {lo: 6, p: 7}	{"x":{"lo":6,"p":7}}
+type-lone-default-beside-a-check-override-refused	errc	T: type({lo: integer, p: *5 & min(.lo)})\nx: $.T & {lo: 1, p: 0}	constraint
+map-lone-default-beside-a-check-overridden	gens	x: {lo: 1, p: *5 & min(.lo)} & {p: 7}	{"x":{"lo":1,"p":7}}
+name-lone-default-beside-a-check-overridden	gens	%T = {lo: integer, p: *5 & min(.lo)}\nx: %T & {lo: 1, p: 7}	{"x":{"lo":1,"p":7}}
+type-lone-default-beside-a-path	gens	T: type({lo: integer, p: *5 & .lo})\nx: $.T & {lo: 1}	{"x":{"lo":1,"p":1}}
+type-default-beside-a-path	gens	T: type({lo: integer, p: (*5 | integer) & .lo})\nx: $.T & {lo: 1}	{"x":{"lo":1,"p":1}}
+type-lone-default-beside-a-choice-of-a-path	gens	T: type({lo: integer, p: *5 & (.lo | integer)})\nx: $.T & {lo: 1}	{"x":{"lo":1,"p":5}}
+type-lone-default-beside-two-values	errc	T: type({lo: integer, p: *5 & (.lo | 7)})\nx: $.T & {lo: 1}	disjunct_no_gen
+type-lone-default-beside-a-sum	gens	T: type({s: number, p: *5 & (.s + 1)})\nx: $.T & {s: 5}\ny: $.T & {s: 4}	{"x":{"p":6,"s":5},"y":{"p":5,"s":4}}
+type-lone-default-beside-a-sum-and-data	errc	T: type({s: number, p: *5 & (.s + 1)})\nx: $.T & {s: 5, p: 7}	scalar_value
+type-lone-default-beside-a-call	gens	T: type({s: integer, p: *5 & upper(.s)})\nx: $.T & {s: 7}	{"x":{"p":7,"s":7}}
+template-lone-default-beside-a-sum	gens	x: {&: {s: number, p: *5 & (.s + 1)}} & {a: {s: 5}, b: {s: 4}}	{"x":{"a":{"p":6,"s":5},"b":{"p":5,"s":4}}}
+type-default-map-beside-a-sum	gens	T: type({s: number, p: *{v: 5} & {v: ..s + 1}})\nx: $.T & {s: 4}\ny: $.T & {s: 6}	{"x":{"p":{"v":5},"s":4},"y":{"p":{"v":7},"s":6}}
+type-default-map-beside-a-path	gens	T: type({s: {v: number}, p: *{v: 5} & .s})\nx: $.T & {s: {v: 6}}	{"x":{"p":{"v":6},"s":{"v":6}}}
+type-default-list-beside-a-sum	gens	T: type({s: number, p: *[5] & [..s + 1]})\nx: $.T & {s: 4}\ny: $.T & {s: 6}	{"x":{"p":[5],"s":4},"y":{"p":[7],"s":6}}
+
+# A path to a default reads the default's own paths where the path stands, and a check the choice met at its place.
+path-to-a-default-over-a-path	gens	x: {lo: 1, hi: *.lo | integer, c: {d: ..hi, lo: 5}}	{"x":{"c":{"d":5,"lo":5},"hi":1,"lo":1}}
+path-to-a-lone-default-over-a-path	gens	x: {lo: 1, hi: *.lo, c: {d: ..hi, lo: 5}}	{"x":{"c":{"d":5,"lo":5},"hi":1,"lo":1}}
+path-to-a-path-to-a-default-over-a-path	gens	x: {lo: 1, p: *.lo | integer, hi: .p, c: {d: ..hi, lo: 5}}	{"x":{"c":{"d":5,"lo":5},"hi":1,"lo":1,"p":1}}
+path-to-a-default-beside-a-check	gens	x: {lo: 1, hi: (*3 | integer) & min(.lo), c: {d: ..hi & 2, lo: 5}}	{"x":{"c":{"d":2,"lo":5},"hi":3,"lo":1}}
+path-to-a-default-with-a-check-in-its-arm	errc	x: {lo: 1, hi: *3 | (integer & min(.lo)), c: {d: ..hi & 2, lo: 5}}	empty
+path-to-a-default-with-a-check-in-its-arm-met	gens	x: {lo: 1, hi: *3 | (integer & min(.lo)), c: {d: ..hi & 2, lo: 2}}	{"x":{"c":{"d":2,"lo":2},"hi":3,"lo":1}}
+path-to-a-default-beside-two-checks	gens	x: {lo: 1, hi: (*3 | integer) & min(.lo) & max(.top), top: 9, c: {d: ..hi & 7}}	{"x":{"c":{"d":7},"hi":3,"lo":1,"top":9}}
+path-to-a-default-beside-two-checks-refused	errc	x: {lo: 1, hi: (*3 | integer) & min(.lo) & max(.top), top: 9, c: {d: ..hi & 11}}	empty
+
+# A default over a path to an optional member nothing supplies has no value.
+default-over-an-absent-optional	errc	x: {b: *.a | integer} & {a?: integer}	no_gen
+default-over-an-optional-supplied	gens	x: {} & {b: *.a | integer} & {a?: integer} & {a: 3}	{"x":{"a":3,"b":3}}
+
+# A path that copies a choice waits until the choice's paths into its own place are read, wherever the two stand.
+copy-waits-for-a-choices-own-paths	gens	y: $.p\np: (*{g: $.p.k} | {}) & {k: 1}	{"p":{"g":1,"k":1},"y":{"g":1,"k":1}}
+copy-waits-for-a-members-own-paths	gens	y: $.x.p\nx: {p: (*{g: $.x.p.k} | {}) & {k: 3}}	{"x":{"p":{"g":3,"k":3}},"y":{"g":3,"k":3}}
+copy-waits-for-a-templates-own-paths	gens	y: $.x.p\nx: {&: *{g: $.x.p.k} | {}, p: {k: 1}}	{"x":{"p":{"g":1,"k":1}},"y":{"g":1,"k":1}}
+copy-waits-for-a-map-a-template-gives	gens	y: $.x\nx: {&: *{g: $.x.p.k} | {}, p: {k: *1 | integer}}	{"x":{"p":{"g":1,"k":1}},"y":{"p":{"g":1,"k":1}}}
+copy-waits-for-a-path-in-a-list	gens	y: $.x.p\nx: {&: *{g: [$.x.p.h]} | {}, p: {j: {c: 1}, h: {c: 1}}}	{"x":{"p":{"g":[{"c":1}],"h":{"c":1},"j":{"c":1}}},"y":{"g":[{"c":1}],"h":{"c":1},"j":{"c":1}}}
+copy-in-a-list-waits	gens	y: [$.x.p]\nx: {p: (*{g: $.x.p.k} | {}) & {k: 3}}	{"x":{"p":{"g":3,"k":3}},"y":[{"g":3,"k":3}]}
+copy-waits-for-a-maybe	gens	y: $.x.p\nx: {p: (*{g: maybe($.x.p.k)} | {}) & {k: 3}}	{"x":{"p":{"g":3,"k":3}},"y":{"g":3,"k":3}}
+copy-waits-for-a-match	gens	y: $.x\nx: {&: *{m: match($.x.p.k, 1, "y", "n")} | {}, p: {k: *1 | integer}}	{"x":{"p":{"k":1,"m":"y"}},"y":{"p":{"k":1,"m":"y"}}}
+copy-waits-and-reads-its-own-key	gens	y: $.x.p\nx: {&: *{m: $.x.p.k, n: key()} | {}, p: {k: *1 | integer}}	{"x":{"p":{"k":1,"m":1,"n":"p"}},"y":{"k":1,"m":1,"n":"y"}}
+copy-after-reads-its-own-key	gens	x: {&: *{m: $.x.p.k, n: key()} | {}, p: {k: *1 | integer}}\ny: $.x.p	{"x":{"p":{"k":1,"m":1,"n":"p"}},"y":{"k":1,"m":1,"n":"y"}}
+copy-waits-for-the-arm-the-data-takes	gens	y: $.x.p\nx: {p: ({g: $.x.p.k, k: 1} | {g: $.x.p.k, k: 2}) & {k: 2}}	{"x":{"p":{"g":2,"k":2}},"y":{"g":2,"k":2}}
+copy-of-a-choice-with-two-left-refused	errc	y: $.x.p & {k: 2}\nx: {p: {g: $.x.p.k, k: 1} | {g: $.x.p.k, k: 2}}	disjunct_no_gen
+# The copy takes the arm its place took.
+copy-takes-the-arm-its-place-took	gens	p: (*{l: 1} | {l: 2}) & {n: .l}\nq: $.p	{"p":{"l":1,"n":1},"q":{"l":1,"n":1}}
+copy-takes-the-arm-a-match-reads	gens	p: (*{l: 1} | {l: 2}) & {n: match(.l, 1, "one", "two")}\nq: $.p	{"p":{"l":1,"n":"one"},"q":{"l":1,"n":"one"}}
+
+# A path that leads into its own place, or a maybe() of one, names nothing in an arm, so the choice takes another.
+own-place-arm	gens	x: {n: .n.a | 3}	{"x":{"n":3}}
+own-place-arm-from-the-root	gens	n: $.n.a | {a: 1}	{"n":{"a":1}}
+own-place-arm-beside-a-default	gens	x: {n: (*3 | integer) & (.n.a | 3)}	{"x":{"n":3}}
+own-place-arm-beside-a-kind	gens	x: {n: integer & (.n.a | 3)}	{"x":{"n":3}}
+own-place-arm-beside-a-lone-default	gens	x: {n: *3 & (.n.a | 3)}	{"x":{"n":3}}
+own-place-arm-from-the-root-beside-a-default	gens	n: (*3 | integer) & ($.n.a | 3)	{"n":3}
+own-place-arm-maybe	gens	x: {n: (*1 | integer) & (maybe(.n.a) | 3)}	{"x":{"n":1}}
+own-place-arm-maybe-taking-the-default	gens	x: {n: (*3 | integer) & (maybe(.n.a) | 3)}	{"x":{"n":3}}
+own-place-arm-default	gens	n: *$.n.a | 3	{"n":3}
+own-place-arm-default-in-a-choice	gens	n: (*3 | integer) & (*$.n.a | 3)	{"n":3}
+own-place-arm-met-with-a-value	gens	n: $.n.a & 3 | 4	{"n":4}
+own-place-arm-in-a-list	gens	n: [$.n.0.a | 3]	{"n":[3]}
+own-place-arm-in-a-copy	gens	t: {n: .n.a | 3}\ny: $.t & {n: 3}	{"t":{"n":3},"y":{"n":3}}
+own-place-arm-in-a-template	gens	p: {&: {n: .n.a | 3}}\np: {q: {}}	{"p":{"q":{"n":3}}}
+own-place-alone	errc	n: $.n.a	ref
+
+# A published name is a member too, and each keeps its body's paths to its own place.
+published-name-with-a-default-that-reads-its-place	gens	%T: *{n: .k} | {}\nx: {&: %T, p: {k: 2}}	{"T":{},"x":{"p":{"k":2,"n":2}}}
+published-name-with-a-default-that-reads-the-data	gens	%T: *{m: .h} | {}\np: %T & {h: [1], j: 1}	{"T":{},"p":{"h":[1],"j":1,"m":[1]}}
+published-name-with-a-default-that-reads-the-data-use-first	gens	p: %T & {h: [1], j: 1}\n%T: *{m: .h} | {}	{"T":{},"p":{"h":[1],"j":1,"m":[1]}}
+published-name-with-a-default-in-a-list	gens	%T: *{m: .j, n: .j} | {}\nx: [&: %T, {j: [1]}]	{"T":{},"x":[{"j":[1],"m":[1],"n":[1]}]}

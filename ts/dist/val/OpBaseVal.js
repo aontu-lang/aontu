@@ -6,7 +6,6 @@ const type_1 = require("../type");
 const err_1 = require("../err");
 const unify_1 = require("../unify");
 const utility_1 = require("../utility");
-const top_1 = require("./top");
 const ConjunctVal_1 = require("./ConjunctVal");
 const FeatureVal_1 = require("./FeatureVal");
 class OpBaseVal extends FeatureVal_1.FeatureVal {
@@ -40,8 +39,7 @@ class OpBaseVal extends FeatureVal_1.FeatureVal {
         let newpeg = [];
         for (let arg of this.peg) {
             if (!arg.done) {
-                const a = arg;
-                arg = (0, unify_1.withDepth)(ctx, a, (0, top_1.top)(), () => a.unify((0, top_1.top)(), ctx, (0, utility_1.ec)(te, 'ARG')));
+                arg = (0, unify_1.driveArg)(ctx, arg);
             }
             pegdone &&= arg.done;
             newpeg.push(arg);
@@ -83,7 +81,10 @@ class OpBaseVal extends FeatureVal_1.FeatureVal {
         }
         else if (peer.isTop) {
             this.notdone();
-            out = this.sited(this.make(ctx, { peg: newpeg }));
+            // The data may still narrow a kind, so a path that reads one is read again.
+            out = this.sited(this.make(ctx, {
+                peg: newpeg.map((v, i) => true === this.peg[i].isRef && v.done && true !== v.isScalar ? this.peg[i] : v)
+            }));
             out.path = this.path;
         }
         else if (peer.isNil) {
@@ -109,6 +110,7 @@ class OpBaseVal extends FeatureVal_1.FeatureVal {
     }
     clone(ctx, spec) {
         let out = super.clone(ctx, {
+            ...spec,
             peg: this.peg,
         });
         // THE PER-DESTINATION INSTANTIATION RULE: an operation
@@ -142,8 +144,8 @@ class OpBaseVal extends FeatureVal_1.FeatureVal {
         }
     }
     gen(ctx) {
-        // Unresolved op cannot be generated, so always an error.
-        let nil = (0, err_1.makeNilErr)(ctx, 'op', this, undefined);
+        // An operation still to be made waits for its operands, as a call does.
+        let nil = (0, err_1.makeNilErr)(ctx, 'no_gen', this, undefined);
         nil.path = this.path;
         nil.site.url = this.site.url;
         nil.site.row = this.site.row;

@@ -151,8 +151,8 @@ func (a *Aontu) CheckVars(src string, vars map[string]Val) []Problem {
 		if nil != n.primary {
 			from = n.primary
 		}
-		// A data file's value has its file but no place in it (in
-		// TypeScript it has neither), so only this file's operand moves it.
+		// A data file's value has its file but no place in it, so only
+		// this file's operand moves it.
 		if url := from.srcurl(); "" != url {
 			if nil != n.secondary && "" == n.secondary.srcurl() && 0 <= n.secondary.pos() {
 				p.Pos, p.Len = n.secondary.pos(), srcSpanLen(n.secondary)

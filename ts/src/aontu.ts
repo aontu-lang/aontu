@@ -4,8 +4,9 @@
 
 
 import type { Val, AontuOptions, HostVars } from './type'
+import type { Verified } from './mod'
 
-import { Lang } from './lang'
+import { Lang, operandFormat } from './lang'
 import { Unify } from './unify'
 import { AontuContext, AontuContextConfig } from './ctx'
 import { MapVal } from './val/MapVal'
@@ -43,6 +44,7 @@ import { desugarTemplate, resugarTemplate, markerFor } from './template'
 import { format, unifiedDiff } from './format'
 import { Site } from './site'
 import { cmpCodePoint } from './keyorder'
+import { elidedIn, unreached } from './walk'
 export type { LintFinding, FormatReport, FormatOptions } from './format'
 import { upgrade } from './upgrade'
 export type { SourceUpgradeReport, UpgradeOptions } from './upgrade'
@@ -66,7 +68,8 @@ class Aontu {
 
     ;(this.opts as any).mod = {
       ...((this.opts as any).mod ?? {}),
-      eval: (this.opts as any).mod?.eval ?? ((src: string, path: string, packageFile?: boolean) => {
+      eval: (this.opts as any).mod?.eval ?? ((src: string, path: string, packageFile?: boolean,
+        verified?: Verified) => {
         const inner = new Aontu({
           ...this.opts,
           exactNumbers: undefined,
@@ -78,6 +81,7 @@ class Aontu {
             // already run by the time it is called.
             ...(this.opts as any).mod,
             eval: undefined,
+            verified,
             depth: (((this.opts as any).mod?.depth ?? 0) as number) + 1,
           },
           hostVars: undefined,
@@ -129,13 +133,15 @@ class Aontu {
     }
     else {
       const marker = findConflictMarker(src)
-      const deep = findDeepNesting(src, 2 * ac.budget.depth)
+      const url = ac.opts.path ?? this.opts.path
+      const data = this.opts.readByExtension && undefined !== operandFormat(url)
+      const deep = findDeepNesting(src, 2 * ac.budget.depth, !data)
       if (-1 !== marker.offset || -1 !== deep) {
         const nil: any = makeNilErr(ac, -1 !== marker.offset ? 'merge_conflict' : 'max_depth')
         const before = src.slice(0, deep)
         nil.site.row = -1 !== marker.offset ? marker.row : before.split('\n').length
         nil.site.col = -1 !== marker.offset ? marker.col : deep - before.lastIndexOf('\n')
-        nil.site.url = ac.opts.path ?? this.opts.path
+        nil.site.url = url
         out = nil
         errs.push(nil)
       }
@@ -201,6 +207,7 @@ class Aontu {
       }
       else {
         ac._tableNames = tableNames(pval)
+        ac._elided = elidedIn(pval)
         let uni = new Unify(pval, this.lang, ac, src)
         errs = uni.err
 
@@ -251,6 +258,10 @@ class Aontu {
           if (!uval.isNil && 0 === ac.err.length) {
             aliasErrors(ac as any, uval)
             relationErrors(ac as any, uval)
+            const held = 0 < ac.err.length ? undefined : unreached(uval, ac._elided)
+            if (undefined !== held) {
+              ac.adderr(held)
+            }
             if (0 < ac.err.length) {
               out = undefined
             }
@@ -366,10 +377,15 @@ function sameOpTerms(v: any): any[] {
 }
 
 
-// The first opener that nests past `bound`, or -1. A string or a comment
-// holds no structure, so its brackets are not counted.
-function findDeepNesting(src: string, bound: number): number {
-  let depth = 0
+const PARTS_TOKENS = ' \t\r\n?'
+const ENDS_TOKEN = PARTS_TOKENS + '#"\'`[]{}(),:'
+
+// The first opener, or chained key, that nests past `bound`, or -1. A
+// string or a comment holds no structure. A key is chained where one
+// token parts its colon from the last: `a: b: 1`, and not `a: 1 b: 1`.
+function findDeepNesting(src: string, bound: number, chains: boolean): number {
+  const held: number[] = []
+  let [depth, chain, tokens, at] = [0, 0, 1, 0]
   for (let i = 0; i < src.length; i++) {
     const c = src[i]
     if ('#' === c) {
@@ -378,18 +394,40 @@ function findDeepNesting(src: string, bound: number): number {
       }
     }
     else if ('"' === c || "'" === c || '`' === c) {
+      [tokens, at] = [tokens + 1, i]
       for (i++; i < src.length && c !== src[i] && ('`' === c || '\n' !== src[i]); i++) {
         i += '\\' === src[i] ? 1 : 0
       }
     }
     else if ('[' === c || '{' === c || '(' === c) {
-      depth++
-      if (bound < depth) {
+      held.push(chain)
+      if (bound < ++depth) {
         return i
       }
+      [chain, tokens] = [0, 1]
     }
-    else if ((']' === c || '}' === c || ')' === c) && 0 < depth) {
-      depth--
+    else if (']' === c || '}' === c || ')' === c) {
+      if (0 < held.length) {
+        depth -= chain + 1
+        chain = held.pop() as number
+      }
+      tokens = 1
+    }
+    else if (',' === c || (':' === c && (1 !== tokens || !chains))) {
+      depth -= chain
+      ;[chain, tokens] = [0, ',' === c ? 1 : 0]
+    }
+    else if (':' === c) {
+      [chain, tokens] = [chain + 1, 0]
+      if (bound < ++depth) {
+        return at
+      }
+    }
+    else if (!PARTS_TOKENS.includes(c)) {
+      [tokens, at] = [tokens + 1, i]
+      while (i + 1 < src.length && !ENDS_TOKEN.includes(src[i + 1])) {
+        i++
+      }
     }
   }
   return -1

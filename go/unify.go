@@ -10,18 +10,24 @@ import (
 )
 
 func unite(ctx *Ctx, a, b Val) Val {
-	var provPath []string
 	if nil != ctx.prov {
-		provPath = ctx.slot
-		if nil == provPath && nil != a {
-			provPath = a.vpath()
+		outer := ctx.prov.place
+		defer func() { ctx.prov.place = outer }()
+		if nil != ctx.slot {
+			ctx.prov.place = ctx.slot
+		} else if nil == outer && nil != a {
+			ctx.prov.place = a.vpath()
 		}
 	}
 
+	errs := len(ctx.err)
 	out := uniteRaw(ctx, a, b)
+	if nil != out && out.Nil() {
+		out = leftToCopies(ctx, out, a, b, errs)
+	}
 
 	if nil != ctx.prov {
-		ctx.prov.record(provPath, a, b, out)
+		ctx.prov.record(ctx.prov.place, a, b, out)
 	}
 	if nil != out && !out.Nil() {
 		out = rideOn(ctx, markOn(out, a, b), a, b)
@@ -46,9 +52,51 @@ func unite(ctx *Ctx, a, b Val) Val {
 	return out
 }
 
+// leftToCopies: in what only a copy reads, what a kind refused waits as written, and each copy reads its own.
+func leftToCopies(ctx *Ctx, out, a, b Val, errs int) Val {
+	aside := func(v Val) bool { return nil != v && (v.markedType() || v.markedHide()) }
+	reads := func(v Val) bool { return holdsReread(v, rereadMade) || (DONE != v.Dc() && holdsRef(undriven(v, true))) }
+	terms := append(append([]Val{}, rereadTerms(a)...), rereadTerms(b)...)
+	lost := slices.ContainsFunc(terms, func(t Val) bool { d, isChoice := t.(*DisjunctVal); return isChoice && d.lostArm })
+	stands := func(e *NilVal) bool { return !lost && !e.overKind }
+	if ctx.trial || ctx.judged || !(ctx.aside || aside(a) || aside(b)) || nil == a || a.Nil() || (nil != b && b.Nil()) ||
+		!slices.ContainsFunc(terms, reads) ||
+		slices.ContainsFunc(append([]*NilVal{out.(*NilVal)}, ctx.err[errs:]...), stands) {
+		return out
+	}
+	ctx.err = ctx.err[:errs]
+	for i, t := range terms {
+		terms[i] = cloneAt(undriven(t, false), a.vpath(), true)
+	}
+	if 1 == len(terms) {
+		return terms[0]
+	}
+	held := newConjunct(terms)
+	held.left = true
+	held.path = cp(a.vpath())
+	held.site.sp, held.site.spu, held.site.url, held.site.src = a.pos(), a.posu(), a.srcurl(), a.srctext()
+	return held
+}
+
+// A staged call drives its arguments in place. Where `data`, a fold shows what it gave its data.
+func undriven(v Val, data bool) Val {
+	f, isCall := v.(*FuncVal)
+	if !isCall || nil == f.writtenArgs {
+		return v
+	}
+	w := *f
+	w.peg, w.writtenArgs = f.writtenArgs, nil
+	if data && nil != f.given {
+		w.peg = f.given
+	}
+	return &w
+}
+
+func isPlain(t Val) bool { return nil == t || (isTop(t) && nil == t.rereads()) }
+
 // What a value stands for as written: what a relative path read there, or the value itself.
 func rereadTerms(t Val) []Val {
-	if nil == t || isTop(t) {
+	if isPlain(t) {
 		return nil
 	}
 	if terms := t.rereads(); nil != terms {
@@ -76,21 +124,40 @@ func holds(v Val, mark func(Val) bool) bool {
 	return slices.ContainsFunc(kids, func(k Val) bool { return holds(k, mark) })
 }
 
+// overOpen: whether a bound in it is over a value still a kind, or, with `nils`, over a default too.
+func overOpen(v Val, nils bool) bool {
+	return holds(v, func(n Val) bool {
+		switch t := n.(type) {
+		case *ConstraintVal:
+			return t.overKind
+		case *NilVal:
+			return nils && t.overKind
+		}
+		return false
+	})
+}
+
 // A disjunction a meet or a call leaves ranks its defaults as a written one does, so its clash is
 // the same error (foldArms in spec/Aontu/Meet.lean), in a spread's template too, read with its
 // calls made (ruling 90). A copy is ranked: generation folds the tree's own.
-func rankSettled(ctx *Ctx, v Val, seen map[Val]bool) {
+func rankSettled(ctx *Ctx, v Val, at []string, seen map[Val]bool) {
 	if seen[v] {
 		return
 	}
 	seen[v] = true
+	under := func(k Val, seg string) { rankSettled(ctx, k, append(append([]string{}, at...), seg), seen) }
+	template := func(tmpl Val) {
+		if nil != tmpl {
+			under(madeTemplate(ctx, tmpl, append(append([]string{}, at...), "&")), "&")
+		}
+	}
 	var kids []Val
 	switch n := v.(type) {
 	case *DisjunctVal:
 		if !n.prefsRanked && !landsRead(n, false) {
 			slot := ctx.slot
-			ctx.slot = n.vpath()
-			clonePath(n, n.vpath()).(*DisjunctVal).rankPrefs(ctx)
+			ctx.slot = at
+			clonePath(n, at).(*DisjunctVal).rankPrefs(ctx)
 			ctx.slot = slot
 		}
 		kids = n.peg
@@ -98,11 +165,14 @@ func rankSettled(ctx *Ctx, v Val, seen map[Val]bool) {
 		kids = []Val{n.peg}
 	case *MapVal:
 		for _, k := range n.keys {
-			kids = append(kids, n.peg[k])
+			under(n.peg[k], k)
 		}
-		kids = append(kids, madeTemplate(ctx, n, n.spread)...)
+		template(n.spread)
 	case *ListVal:
-		kids = append(append([]Val{}, n.peg...), madeTemplate(ctx, n, n.spread)...)
+		for i, el := range n.peg {
+			under(el, strconv.Itoa(i))
+		}
+		template(n.spread)
 	case *ConjunctVal:
 		kids = n.peg
 	case *FuncVal:
@@ -111,28 +181,24 @@ func rankSettled(ctx *Ctx, v Val, seen map[Val]bool) {
 		}
 	}
 	for _, k := range kids {
-		rankSettled(ctx, k, seen)
+		rankSettled(ctx, k, at, seen)
 	}
 }
 
-// madeTemplate is a bag's spread template with its calls made, or as written where it can't be
+// madeTemplate is a spread's template with its calls made, or as written where it can't be
 // or where it reads the member it lands on.
-func madeTemplate(ctx *Ctx, bag Val, tmpl Val) []Val {
-	if nil == tmpl {
-		return nil
-	}
+func madeTemplate(ctx *Ctx, tmpl Val, at []string) Val {
 	if landsRead(tmpl, true) {
-		return []Val{tmpl}
+		return tmpl
 	}
 	slot := ctx.slot
-	at := append(append([]string{}, bag.vpath()...), "&")
 	ctx.slot = at
 	made := trialUnify(ctx, clonePath(tmpl, at), top())
 	ctx.slot = slot
 	if nil == made {
-		return []Val{tmpl}
+		return tmpl
 	}
-	return []Val{made}
+	return made
 }
 
 // landsRead: whether a template reads the member it lands on, a key, a hole or a relative path,
@@ -170,10 +236,16 @@ func landsRead(v Val, any bool) bool {
 }
 
 func rereadsMark(v Val) bool { return nil != v.rereads() }
+func readsData(v Val) bool   { return rereadsMark(v) || nil != v.dataReads() }
 
 // A copy makes a call over what a relative path read again (ruling 26), but for a wrapper's: its value is its argument.
-func rereadCall(out Val, args []Val, peer Val, again func() Val, wraps bool) Val {
-	marked := func(a Val) bool { return rereadsMark(a) || (!wraps && holds(a, rereadsMark)) }
+// A filter's condition is still to be read, so a relative path in it counts.
+func rereadCall(out Val, args []Val, peer Val, again func() Val, name string) Val {
+	marked := func(a Val) bool {
+		return rereadsMark(a) || (!wrapperFuncs[name] && holds(a, rereadsMark)) ||
+			((generatorFuncs[name] || "maybe" == name) && holdsRelative(a)) || (foldFuncs[name] && holds(a, readsData)) ||
+			(constraintAtoms[name] && holdsReread(a, rereadWaits))
+	}
 	if out.Nil() || !slices.ContainsFunc(args, marked) {
 		return out
 	}
@@ -186,7 +258,7 @@ func rereadCall(out Val, args []Val, peer Val, again func() Val, wraps bool) Val
 // The mark goes on a value of this place's own, a meet's residue or a copy, and on none that holds a conflict.
 func rereadOn(out, a, b Val) Val {
 	terms := append(append([]Val{}, rereadTerms(a)...), rereadTerms(b)...)
-	alone := nil == a || isTop(a) || nil == b || isTop(b)
+	alone := isPlain(a) || isPlain(b)
 	if nil == out || (alone && (out == a || out == b || nil != out.rereads())) || holds(out, Val.Nil) {
 		return out
 	}
@@ -194,6 +266,47 @@ func rereadOn(out, a, b Val) Val {
 		out = clonePath(out, cp(out.vpath()))
 	}
 	out.setRereads(terms)
+	return out
+}
+
+// refusedCycle: the refusal of a level past the depth budget.
+func refusedCycle(ctx *Ctx, a, b Val) Val {
+	maxDepth := ctx.budgetDepth
+	if 0 == maxDepth {
+		maxDepth = maxUniteDepth
+	}
+	if ctx.depth > maxDepth {
+		t := ctx.trialsOf()
+		t.spent++
+		t.cycles++
+		t.cycle = makeNilErr(ctx, "unify_cycle", a, b)
+		return t.cycle
+	}
+	if t := ctx.trials; nil != t && nil != t.cycle {
+		spent := refusalLimit <= t.spent
+		if (spent || cycleFloor < ctx.depth) && slices.Contains(ctx.err, t.cycle) {
+			return t.cycle
+		}
+		if spent {
+			t.cycle = makeNilErr(ctx, "unify_cycle", a, b)
+			return t.cycle
+		}
+	}
+	return nil
+}
+
+// driveArg: an argument alone, in its caller's stead.
+func driveArg(ctx *Ctx, a Val) Val {
+	errs := len(ctx.err)
+	ctx.depth++
+	defer func() { ctx.depth-- }()
+	if cycle := refusedCycle(ctx, a, top()); nil != cycle {
+		return cycle
+	}
+	out := a.Unify(top(), ctx)
+	if out.Nil() {
+		return leftToCopies(ctx, out, a, top(), errs)
+	}
 	return out
 }
 
@@ -213,14 +326,10 @@ func uniteRaw(ctx *Ctx, a, b Val) Val {
 		return a
 	}
 
-	maxDepth := ctx.budgetDepth
-	if 0 == maxDepth {
-		maxDepth = maxUniteDepth
-	}
 	ctx.depth++
 	defer func() { ctx.depth-- }()
-	if ctx.depth > maxDepth {
-		return makeNilErr(ctx, "unify_cycle", a, b)
+	if cycle := refusedCycle(ctx, a, b); nil != cycle {
+		return cycle
 	}
 
 	// Scope the caller's slot hint to the single dispatched Unify call,
@@ -240,7 +349,19 @@ func uniteRaw(ctx *Ctx, a, b Val) Val {
 	if b == nil || isTop(b) {
 		// No `a.Dc() == DONE` check: the fast path at the top already
 		// returned for that case, so nothing reaching here is done.
-		return drive(a, top())
+		// Driven once a pass at a place: calls nest, and each would double the work.
+		at := slot
+		if nil == at {
+			at = a.vpath()
+		}
+		if a.drivenAt(ctx, at) {
+			return a
+		}
+		out := drive(a, top())
+		if DONE != out.Dc() {
+			out.setDriven(ctx, at)
+		}
+		return out
 	}
 	if isTop(a) {
 		ctx.slot = slot
@@ -283,6 +404,12 @@ func drives(v Val) bool {
 }
 
 const maxUniteDepth = 1000
+
+// On the way back from a refused cycle, no other branch of it is unfolded as deep again.
+const cycleFloor = 20
+
+// A trial drops the refusal and tries its next arm as deep, so past this many all is refused.
+const refusalLimit = 100
 
 // linkSite is a link the output takes, where it stands, where its address
 // is read from, a relation's for its leaf, and how to put a value there.
@@ -616,6 +743,7 @@ func unifyRoot(root Val, ctx *Ctx) Val {
 		return call
 	}
 	ctx.tableNames = tableNames(root)
+	ctx.elided = elidedIn(root)
 	if nil == ctx.snapmap {
 		ctx.snapmap = map[string]Val{}
 	}
@@ -646,11 +774,15 @@ func unifyRoot(root Val, ctx *Ctx) Val {
 		sawPrev := false
 		lastCanon := ""
 		sawLast := false
-		ctx.settle, ctx.freeze = false, false
+		settle, still := false, false
 		for cc := 0; cc < maxcc && res.Dc() != DONE; cc++ {
 			ctx.root = res
 			ctx.depth = 0
 			ctx.cc = cc
+			ctx.tooDeep = map[string]int{}
+			ctx.ways, ctx.bodies = map[wayKey]bool{}, map[string]Val{}
+
+			ctx.settle, ctx.still = settle, still
 
 			if cc == maxcc-1 {
 				if sawLast {
@@ -665,13 +797,13 @@ func unifyRoot(root Val, ctx *Ctx) Val {
 
 			if res.Dc() != DONE {
 				nowCanon := res.Canon()
-				ctx.turn(sawLast && lastCanon == nowCanon)
+				same := sawLast && lastCanon == nowCanon
+				still = settle && same
+				settle = same
 				lastCanon = nowCanon
 				sawLast = true
 			}
 		}
-		// What is asked of the tree from here on is asked as in a settling pass.
-		ctx.settle, ctx.freeze = ctx.settle || ctx.freeze, false
 		if res.Dc() != DONE && len(ctx.err) == 0 && sawPrev && prevCanon != res.Canon() {
 			// The hint names the budget and the still-refining paths
 			// ({limit}/{paths}), as the TS residuePaths details do.
@@ -721,7 +853,7 @@ func unifyRoot(root Val, ctx *Ctx) Val {
 		res = newConjunct([]Val{instanceClone(pristine, pristine.vpath()), flowDoc(res, flows, 0)})
 	}
 
-	rankSettled(ctx, res, map[Val]bool{})
+	rankSettled(ctx, res, []string{}, map[Val]bool{})
 
 	// A path in a match result not taken names something in the settled tree (ruling 107), and so does
 	// one that waits on a match the schema leaves to the data, or stands in it (ruling 124), or on a `+` (ruling 147).
@@ -797,4 +929,14 @@ func residuePaths(v Val, max int) []string {
 func isDrivingOp(v Val) bool {
 	_, ok := v.(*PlusOpVal)
 	return ok && (waitsOnHole(v) || holdsStaged(v))
+}
+
+func isScalarVal(v Val) bool {
+	_, ok := v.(*ScalarVal)
+	return ok
+}
+
+func isLeaf(v Val) bool {
+	_, kind := v.(*ScalarKindVal)
+	return kind || isScalarVal(v)
 }

@@ -13,6 +13,7 @@ exports.unknownCall = unknownCall;
 exports.waitsOnHole = waitsOnHole;
 exports.fillPlace = fillPlace;
 const Val_1 = require("./Val");
+const BagVal_1 = require("./BagVal");
 const err_1 = require("../err");
 const sig_1 = require("../sig");
 const keyorder_1 = require("../keyorder");
@@ -121,10 +122,11 @@ function unboundHole(ctx, root) {
     nil.path = found[1];
     return nil;
 }
-// An unknown name or a wrong count is refused wherever it stands, even
-// where a trial or maybe would read it as admitting nothing (decision 77
-// of sketch/DEFINITION.0.md). A declaration's body counts, reported where
-// it is declared, and of several the least by path is reported.
+// An unknown name, a wrong count or a spread among the arguments is refused
+// wherever it stands, even where a trial or maybe would read it as admitting
+// nothing (decision 77 of sketch/DEFINITION.0.md). A declaration's body
+// counts, reported where it is declared, and of several the least by path is
+// reported.
 function unknownCall(root) {
     const found = [];
     const seen = new Set();
@@ -149,6 +151,7 @@ function unknownCall(root) {
 // `maybe()` is how canon writes an absence, so it is read back as one.
 function refusedCall(v) {
     return true === v.isNil && ('unknown_function' === v.why ||
+        ('invalid-arg' === v.why && null != v.refusedCall) ||
         ('func_arity' === v.why &&
             !('maybe' === v.refusedCall?.name && 0 === v.refusedCall.args.length)));
 }
@@ -381,7 +384,7 @@ function fillAt(v, fill, ctx, level) {
     }
     if (null != peg && 'object' === typeof peg) {
         let changed = false;
-        const out = {};
+        const out = (0, BagVal_1.keyTable)();
         for (const k of Object.keys(peg)) {
             const c = peg[k];
             // No isVal guard: a slot holding something that is not a Val

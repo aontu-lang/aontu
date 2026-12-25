@@ -40,6 +40,7 @@ const Fs = __importStar(require("node:fs"));
 const Path = __importStar(require("node:path"));
 const formatgrammars_1 = require("../dist/formatgrammars");
 const formatgrammar_1 = require("../dist/formatgrammar");
+const encode_1 = require("../dist/encode");
 const aontu_1 = require("../dist/aontu");
 const DIR = Path.join(__dirname, '..', '..', 'grammar', 'format');
 (0, node_test_1.describe)('formatgrammar', () => {
@@ -85,7 +86,8 @@ const DIR = Path.join(__dirname, '..', '..', 'grammar', 'format');
         Assert.equal((0, formatgrammar_1.recognise)(g, 'a'.repeat(formatgrammar_1.FORMAT_STEP_MAX)), undefined);
         Assert.equal((0, formatgrammar_1.recognise)(g, 'a'.repeat(1000)), -1);
     });
-    // A scalar type's call reads its text the same way, under the same bound.
+    // A scalar type's call reads its text the same way, under the same
+    // bound, but for an encoding, which its decoder reads.
     (0, node_test_1.test)('a string past the step bound is refused, never admitted', () => {
         const long = 'a'.repeat(formatgrammar_1.FORMAT_STEP_MAX);
         for (const [src, why, text] of [
@@ -97,6 +99,35 @@ const DIR = Path.join(__dirname, '..', '..', 'grammar', 'format');
             const a = new aontu_1.Aontu({});
             Assert.throws(() => a.generate(src, undefined, a.ctx()), (e) => why === e.errs()[0].why && String(e.errs()[0].msg).includes(text));
         }
+    });
+    (0, node_test_1.test)('an encoding reads what its grammar reads, and refuses it alike', () => {
+        const chars = [
+            ['base64', ['A', 'E', 'B', '/', '=', '-', '!', '\u{1F600}']],
+            ['base64url', ['A', 'E', 'B', '_', '=', '+', ' ', 'é']],
+            ['hex', ['0', 'f', 'F', 'g', '=', ' ', 'é', '\u{1F600}']],
+        ];
+        const differ = [];
+        for (const [name, cs] of chars) {
+            const gs = (0, formatgrammar_1.formatOf)(name)[0]?.gs;
+            const each = (text, left) => {
+                if ((0, encode_1.encodedWhy)(text, name) !== (0, formatgrammar_1.grammarWhy)(gs, text)) {
+                    differ.push(name + ' ' + JSON.stringify(text));
+                }
+                for (const c of 0 < left ? cs : []) {
+                    each(text + c, left - 1);
+                }
+            };
+            each('', 6);
+        }
+        Assert.deepEqual(differ, []);
+    });
+    (0, node_test_1.test)('an encoding reads a text past the step bound', () => {
+        const long = 'QUJD'.repeat(100000);
+        Assert.equal((0, formatgrammar_1.grammarWhy)((0, formatgrammar_1.formatOf)('base64')[0]?.gs, long), 'the step bound of ' + formatgrammar_1.FORMAT_STEP_MAX + ' is reached');
+        Assert.equal((0, encode_1.encodedWhy)(long, 'base64'), undefined);
+        Assert.equal((0, encode_1.encodedWhy)(long + '!', 'base64'), 'character 400001, %x21, is not admitted');
+        Assert.equal((0, encode_1.encodedWhy)(long + 'Q', 'base64url'), 'the text ends too soon');
+        Assert.equal((0, encode_1.encodedWhy)('4142'.repeat(150000), 'hex'), undefined);
     });
 });
 //# sourceMappingURL=formatgrammar.test.js.map

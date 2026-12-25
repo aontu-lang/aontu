@@ -77,3 +77,194 @@ budget-chain-exhausted-sited	err	c1:$.c2 c2:$.c3 c3:$.c4 c4:$.c5 c5:$.c6 c6:$.c7
 # a kindless count adopts the peer count's kind.
 count-meet-kind	gen	a:len(min(2))&len(integer) a:[1,2,3]	{"a":[1,2,3]}
 count-arg-kind-conjunct	gen	a:len(min(2)&integer) a:[1,2]	{"a":[1,2]}
+
+# A check over a sibling in a copied body is made again in each copy, whose sibling it reads (ruling 26).
+copied-check-must-in-a-name	gens	%T = {a: integer, b: must(.a, "m")}\nm: %T & {a: 1, b: 1}	{"m":{"a":1,"b":1}}
+copied-check-must-in-a-name-refused	errc	%T = {a: integer, b: must(.a, "m")}\nm: %T & {a: 1, b: 2}	must
+copied-check-min-in-a-name	gens	%T = {a: integer, b: min(.a)}\nm: %T & {a: 2, b: 3}	{"m":{"a":2,"b":3}}
+copied-check-min-in-a-name-refused	errc	%T = {a: integer, b: min(.a)}\nm: %T & {a: 2, b: 1}	constraint
+copied-check-max-in-a-name	gens	%T = {a: integer, b: max(.a)}\nm: %T & {a: 2, b: 1}	{"m":{"a":2,"b":1}}
+copied-check-max-in-a-name-refused	errc	%T = {a: integer, b: max(.a)}\nm: %T & {a: 2, b: 3}	constraint
+copied-check-above-in-a-name	gens	%T = {a: integer, b: above(.a)}\nm: %T & {a: 3, b: 4}	{"m":{"a":3,"b":4}}
+copied-check-below-in-a-name	gens	%T = {a: integer, b: below(.a)}\nm: %T & {a: 3, b: 2}	{"m":{"a":3,"b":2}}
+copied-check-neq-in-a-name	gens	%T = {a: integer, b: neq(.a)}\nm: %T & {a: 2, b: 3}	{"m":{"a":2,"b":3}}
+copied-check-neq-in-a-name-refused	errc	%T = {a: integer, b: neq(.a)}\nm: %T & {a: 2, b: 2}	constraint
+copied-check-nof-in-a-name	gens	%T = {a: integer, b: nof(1, .a)}\nm: %T & {a: 1, b: 1}	{"m":{"a":1,"b":1}}
+copied-check-nof-in-a-name-refused	errc	%T = {a: integer, b: nof(1, .a)}\nm: %T & {a: 1, b: 2}	nof
+copied-check-contains-in-a-name	gens	%T = {a: integer, b: contains(.a)}\nm: %T & {a: 1, b: [1]}	{"m":{"a":1,"b":[1]}}
+copied-check-contains-in-a-name-refused	errc	%T = {a: integer, b: contains(.a)}\nm: %T & {a: 1, b: [2]}	constraint
+copied-check-len-in-a-name	gens	%T = {a: integer, b: len(.a)}\nm: %T & {a: 1, b: [7]}	{"m":{"a":1,"b":[7]}}
+copied-check-len-in-a-name-refused	errc	%T = {a: integer, b: len(.a)}\nm: %T & {a: 1, b: [7, 8]}	constraint
+copied-check-mulof-in-a-name	gens	%T = {a: integer, b: mulof(.a)}\nm: %T & {a: 2, b: 4}	{"m":{"a":2,"b":4}}
+copied-check-mulof-in-a-name-refused	errc	%T = {a: integer, b: mulof(.a)}\nm: %T & {a: 2, b: 3}	constraint
+copied-check-when-in-a-name	gens	%T = {a: integer, b: when(.a, 1, 2)}\nm: %T & {a: 1, b: 2}	{"m":{"a":1,"b":2}}
+copied-check-when-in-a-name-refused	errc	%T = {a: integer, b: when(.a, 1, 2)}\nm: %T & {a: 1, b: 3}	when
+copied-check-of-a-sum-in-a-name	gens	%T = {a: integer, b: must(.a + 1, "m")}\nm: %T & {a: 1, b: 2}	{"m":{"a":1,"b":2}}
+copied-check-of-a-sum-in-a-name-refused	errc	%T = {a: integer, b: must(.a + 1, "m")}\nm: %T & {a: 1, b: 1}	must
+copied-check-min-of-a-sum-in-a-name	gens	%T = {a: integer, b: min(.a + 1)}\nm: %T & {a: 1, b: 2}	{"m":{"a":1,"b":2}}
+copied-check-beneath-a-map-in-a-name	gens	%T = {a: integer, b: {c: min(..a)}}\nm: %T & {a: 3, b: {c: 4}}	{"m":{"a":3,"b":{"c":4}}}
+copied-check-beneath-a-list-in-a-name	gens	%T = {a: integer, b: [min(..a)]}\nm: %T & {a: 3, b: [4]}	{"m":{"a":3,"b":[4]}}
+copied-check-in-a-choice-in-a-name	gens	%T = {a: integer, b: min(.a) | string}\nm: %T & {a: 3, b: 4}	{"m":{"a":3,"b":4}}
+copied-check-in-a-choice-in-a-name-other-arm	gens	%T = {a: integer, b: min(.a) | string}\nm: %T & {a: 3, b: "s"}	{"m":{"a":3,"b":"s"}}
+copied-check-in-a-default-in-a-name	gens	%T = {a: integer, b: *min(.a) | string}\nm: %T & {a: 3, b: 4}	{"m":{"a":3,"b":4}}
+copied-check-in-a-name-used-twice	gens	%T = {a: integer, b: min(.a)}\nm: %T & {a: 2, b: 3}\nn: %T & {a: 5, b: 6}	{"m":{"a":2,"b":3},"n":{"a":5,"b":6}}
+copied-check-in-a-name-used-twice-refused	errc	%T = {a: integer, b: min(.a)}\nm: %T & {a: 2, b: 3}\nn: %T & {a: 5, b: 3}	constraint
+copied-check-in-a-name-not-used	gens	%T = {a: integer, b: min(.a)}\nx: 1	{"x":1}
+
+copied-check-must-in-a-type	gens	t: type({a: integer, b: must(.a, "m")})\nm: $.t & {a: 1, b: 1}	{"m":{"a":1,"b":1}}
+copied-check-must-in-a-type-refused	errc	t: type({a: integer, b: must(.a, "m")})\nm: $.t & {a: 1, b: 2}	must
+copied-check-min-in-a-type	gens	t: type({a: integer, b: min(.a)})\nm: $.t & {a: 2, b: 3}	{"m":{"a":2,"b":3}}
+copied-check-min-in-a-type-refused	errc	t: type({a: integer, b: min(.a)})\nm: $.t & {a: 2, b: 1}	constraint
+copied-check-neq-in-a-type-refused	errc	t: type({a: integer, b: neq(.a)})\nm: $.t & {a: 2, b: 2}	constraint
+copied-check-nof-in-a-type-refused	errc	t: type({a: integer, b: nof(1, .a)})\nm: $.t & {a: 1, b: 2}	nof
+copied-check-contains-in-a-type-refused	errc	t: type({a: integer, b: contains(.a)})\nm: $.t & {a: 1, b: [2]}	constraint
+copied-check-len-in-a-type-refused	errc	t: type({a: integer, b: len(.a)})\nm: $.t & {a: 1, b: [7, 8]}	constraint
+copied-check-in-an-optional-member	gens	t: {a: *9 | integer, b?: must(.a, "m")}\nm: $.t & {a: 1, b: 1}	{"m":{"a":1,"b":1},"t":{"a":9}}
+copied-check-in-an-optional-member-refused	errc	t: {a: *9 | integer, b?: must(.a, "m")}\nm: $.t & {a: 1, b: 2}	must
+copied-check-nof-in-an-optional-member-refused	errc	t: {a: *9 | integer, b?: nof(1, .a)}\nm: $.t & {a: 1, b: 2}	nof
+copied-check-contains-in-an-optional-member-refused	errc	t: {a: *9 | integer, b?: contains(.a)}\nm: $.t & {a: 1, b: [2]}	constraint
+copied-check-in-a-type-beside-a-kind	errc	t: type({a: integer, b: integer & must(.a, "m")})\nm: $.t & {a: 1, b: 2}	must
+copied-check-in-a-type-not-used	gens	t: type({a: integer, b: min(.a)})\nx: 1	{"x":1}
+
+copied-check-in-a-named-template	gens	m: {&: %T, p: {a: 2, b: 3}}\n%T = {a: integer, b: min(.a)}	{"m":{"p":{"a":2,"b":3}}}
+copied-check-in-a-named-template-refused	errc	m: {&: %T, p: {a: 2, b: 1}}\n%T = {a: integer, b: min(.a)}	constraint
+copied-check-must-in-a-template	gens	m: {&: {a: integer, b: must(.a, "m")}, p: {a: 1, b: 1}}	{"m":{"p":{"a":1,"b":1}}}
+copied-check-must-in-a-template-refused	errc	m: {&: {a: integer, b: must(.a, "m")}, p: {a: 1, b: 1}, q: {a: 1, b: 2}}	must
+copied-check-must-in-a-list-template	gens	m: [&: {a: integer, b: must(.a, "m")}, {a: 1, b: 1}]	{"m":[{"a":1,"b":1}]}
+copied-check-must-in-a-list-template-refused	errc	m: [&: {a: integer, b: must(.a, "m")}, {a: 1, b: 1}, {a: 1, b: 2}]	must
+copied-check-of-a-sum-in-a-template	gens	inv: {&: {net: integer, vat: integer, gross: must(.net + .vat, "gross is net + vat")}, a: {net: 100, vat: 20, gross: 120}}	{"inv":{"a":{"gross":120,"net":100,"vat":20}}}
+copied-check-of-a-sum-in-a-template-refused	errc	inv: {&: {net: integer, vat: integer, gross: must(.net + .vat, "gross is net + vat")}, a: {net: 100, vat: 20, gross: 119}}	must
+
+# A waiting check in a choice is no arm once its path names nothing.
+waiting-check-in-a-choice-over-no-path	errc	b: (when($.zz, 1, 2) | string) & 2	no_scalar_unify
+waiting-check-in-a-default-over-no-path	errc	b: (*when($.zz, 1, 2) | string) & 2	no_scalar_unify
+waiting-check-in-a-choice-over-no-path-other-arm	gens	b: (when($.zz, 1, 2) | string) & "s"	{"b":"s"}
+waiting-check-nof-in-a-choice-over-no-path	errc	b: (nof(1, $.zz) | string) & 2	no_scalar_unify
+waiting-check-contains-in-a-choice-over-no-path	errc	b: (contains($.zz) | string) & [2]	not-scalar-type
+waiting-check-in-a-choice-below-a-scalar	errc	b: (when($.k.v, 1, 2) | string) & 2\nk: 1	no_scalar_unify
+waiting-checks-in-a-choice-over-no-path	errc	b: (when($.k.v, 1, 2) | when($.k.w, 1, 3)) & 2\nk: 1	empty
+waiting-check-in-a-choice-in-a-name	errc	%T = {b: when($.k.v, 1, 2) | string}\nm: %T & {b: 2}\nk: 1	no_scalar_unify
+waiting-check-in-a-choice-in-a-type	errc	t: type({b: when($.k.v, 1, 2) | string})\nm: $.t & {b: 2}\nk: 1	no_scalar_unify
+waiting-check-in-a-choice-in-a-template	errc	m: {&: {b: when($.zz, 1, 2) | string}, p: {b: 2}}	no_scalar_unify
+
+copied-check-over-a-match	gens	%F = {e: integer, b: min(match(.e, 1, 1, 2))}\nf: {&: %F, a: {e: 1, b: 1}, c: {e: 2, b: 2}}	{"f":{"a":{"b":1,"e":1},"c":{"b":2,"e":2}}}
+copied-check-over-a-match-refused	errc	%F = {e: integer, b: min(match(.e, 1, 1, 2))}\nf: {&: %F, a: {e: 1, b: 1}, c: {e: 2, b: 1}}	constraint
+copied-check-over-a-match-of-a-type	gens	F: type({e: string, b: must(match(.e, "x", 1, 2), "m")})\nf: {&: $.F, a: {e: "x", b: 1}, c: {e: "y", b: 2}}	{"f":{"a":{"b":1,"e":"x"},"c":{"b":2,"e":"y"}}}
+copied-check-over-a-match-of-a-type-refused	errc	F: type({e: string, b: must(match(.e, "x", 1, 2), "m")})\nf: {&: $.F, a: {e: "x", b: 2}}	must
+copied-check-over-a-match-in-a-map	gens	%F = {e: integer, b: must({c: match(..e, 1, 1, 2)}, "m")}\nf: {&: %F, a: {e: 1, b: {c: 1}}, c: {e: 2, b: {c: 2}}}	{"f":{"a":{"b":{"c":1},"e":1},"c":{"b":{"c":2},"e":2}}}
+
+# A field that is still a kind is no argument: the check is refused where it stands as output, once nothing can change,
+# and in a type, a name, a hidden map or a template it waits, so each use reads its own field.
+type-check-over-a-kind	gens	t: type({lo: integer, hi: integer & min(.lo)})\nx: $.t & {lo: 3, hi: 4}	{"x":{"hi":4,"lo":3}}
+type-check-over-a-kind-refused	errc	t: type({lo: integer, hi: integer & min(.lo)})\nx: $.t & {lo: 3, hi: 2}	constraint
+type-check-over-a-kind-unmet	errc	t: type({lo: integer, hi: integer & min(.lo)})\nx: $.t & {hi: 2}	invalid-arg
+type-check-over-a-kind-unused	gens	t: type({lo: integer, hi: integer & min(.lo)})\nz: 1	{"z":1}
+type-check-over-a-kind-at-two-uses	gens	t: type({lo: integer, hi: integer & min(.lo)})\nx: $.t & {lo: 3, hi: 4}\ny: $.t & {lo: 5, hi: 6}	{"x":{"hi":4,"lo":3},"y":{"hi":6,"lo":5}}
+name-check-over-a-kind	gens	%T = {lo: integer, hi: integer & min(.lo)}\nx: %T & {lo: 3, hi: 4}	{"x":{"hi":4,"lo":3}}
+name-check-over-a-kind-refused	errc	%T = {lo: integer, hi: integer & min(.lo)}\nx: %T & {lo: 3, hi: 2}	constraint
+name-check-over-a-kind-unused	gens	%T = {lo: integer, hi: integer & min(.lo)}\nz: 1	{"z":1}
+hide-check-over-a-kind	gens	t: hide({lo: integer, hi: integer & min(.lo)})\nx: $.t & {lo: 3, hi: 4}	{"x":{"hi":4,"lo":3}}
+template-check-over-a-kind	gens	x: {&: {lo: integer, hi: integer & min(.lo)}, a: {lo: 3, hi: 4}}	{"x":{"a":{"hi":4,"lo":3}}}
+template-check-over-a-kind-refused	errc	x: {&: {lo: integer, hi: integer & min(.lo)}, a: {lo: 3, hi: 2}}	constraint
+name-check-over-a-kind-in-a-generator	gens	%T = {lo: integer, hi: integer & min(.lo)}\nx: pack(["a"], %T & {lo: 3, hi: 4})	{"x":{"a":{"hi":4,"lo":3}}}
+plain-check-over-a-kind-met	gens	x: {lo: integer, hi: integer & min(.lo)} & {lo: 3, hi: 4}	{"x":{"hi":4,"lo":3}}
+plain-check-over-a-kind-met-late	gens	x: {lo: integer, hi: integer & min(.lo)} & match($.k, 1, {lo: 3, hi: 4}, {})\nk: 1	{"k":1,"x":{"hi":4,"lo":3}}
+plain-check-over-a-kind	errc	t: {lo: integer, hi: integer & min(.lo)}\nx: $.t & {lo: 3, hi: 4}	invalid-arg
+name-pattern-over-a-kind	gens	%T = {p: string, v: string & re(.p)}\nx: %T & {p: "^a", v: "ab"}	{"x":{"p":"^a","v":"ab"}}
+name-difference-over-a-kind	gens	%T = {a: string, b: string & neq(.a)}\nx: %T & {a: "p", b: "q"}	{"x":{"a":"p","b":"q"}}
+name-difference-over-a-kind-refused	errc	%T = {a: string, b: string & neq(.a)}\nx: %T & {a: "p", b: "p"}	constraint
+name-multiple-over-a-kind	gens	%T = {n: integer, v: integer & mulof(.n)}\nx: %T & {n: 3, v: 6}	{"x":{"n":3,"v":6}}
+name-length-over-a-kind	gens	%T = {n: integer, v: list & len(.n)}\nx: %T & {n: 2, v: [1, 2]}	{"x":{"n":2,"v":[1,2]}}
+name-own-message-over-a-kind	gens	%T = {lo: integer, hi: integer & must(min(.lo), "m")}\nx: %T & {lo: 3, hi: 4}	{"x":{"hi":4,"lo":3}}
+name-check-over-two-kinds	gens	%T = {lo: integer, up: integer, v: integer & min(.lo) & max(.up)}\nx: %T & {lo: 1, up: 5, v: 3}	{"x":{"lo":1,"up":5,"v":3}}
+type-check-below-over-a-kind	gens	t: type({lo: integer, u: {hi: integer & min(..lo)}})\nx: $.t & {lo: 3, u: {hi: 4}}	{"x":{"lo":3,"u":{"hi":4}}}
+
+# Until then it prints as written, each path as the path.
+waiting-check-canon	canon	x: {lo: integer, hi: min(.lo)}	{"x":{"hi":min(.lo),"lo":integer}}
+waiting-check-canon-of-a-root-path	canon	x: {hi: min($.lo)}\nlo: integer	{"lo":integer,"x":{"hi":min($.lo)}}
+waiting-check-canon-of-two-paths	canon	x: {a: integer, b: integer, c: neq(.a, .b)}	{"x":{"a":integer,"b":integer,"c":neq(.a,.b)}}
+waiting-check-canon-of-two-paths-late	canon	x: {c: neq(.b, $.y.a), b: integer}\ny: {a: $.z}\nz: string	{"x":{"b":integer,"c":neq(.b,$.y.a)},"y":{"a":string},"z":string}
+waiting-check-canon-of-a-join	canon	x: {a: integer, b: min(2), c: min(.a & .b)}	{"x":{"a":integer,"b":min(2),"c":min(.a&.b)}}
+waiting-check-canon-of-a-sum	canon	x: {a: integer, c: min(.a + 1)}	{"x":{"a":integer,"c":min(.a+1)}}
+waiting-check-canon-of-a-bound-length	canon	x: {n: integer, l: len(min(.n))}	{"x":{"l":len(min(.n)),"n":integer}}
+waiting-check-canon-in-a-copy	canon	t: {lo: integer, hi: min(.lo)}\nx: $.t	{"t":{"hi":min(.lo),"lo":integer},"x":{"hi":min(.lo),"lo":integer}}
+waiting-check-canon-in-a-list	canon	x: [integer, min(.0)]	{"x":[integer,min(.0)]}
+type-check-over-a-kind-hash-form	hcanon	t: type({lo: integer, hi: integer & min(.lo)})	{"t":type({"hi":min(.lo)&integer,"lo":integer})}
+type-check-over-a-kind-hash-form-of-any	hcanon	t: type({a: any, hi: integer & min(.a)})	{"t":type({"a":any,"hi":min(.a)&integer})}
+type-check-over-a-kind-hash-form-in-a-choice	hcanon	t: type({lo: integer, hi: *9 | integer & min(.lo)})	{"t":type({"hi":*9,"lo":integer})}
+hide-check-over-a-kind-hash-form	hcanon	t: hide({lo: integer, hi: integer & min(.lo)})	{"t":hide({"hi":min(.lo)&integer,"lo":integer})}
+type-call-over-a-kind-hash-form	hcanon	t: type({c: string, b: upper(.c)})	{"t":type({"b":upper(.c),"c":string})}
+
+# A choice that loses an arm to what a path reads there makes the arm again in each copy.
+copy-arm-check-over-a-default	gens	t: {lo: *1 | integer, hi: *9 | integer & min(.lo)}\nx: $.t & {lo: 3, hi: 4}	{"t":{"hi":9,"lo":1},"x":{"hi":4,"lo":3}}
+copy-arm-check-over-a-default-refused	errc	t: {lo: *1 | integer, hi: *9 | integer & min(.lo)}\nx: $.t & {lo: 5, hi: 4}	empty
+copy-arm-check-over-a-kind	gens	t: type({lo: integer, hi: *9 | integer & min(.lo)})\nx: $.t & {lo: 3, hi: 4}	{"x":{"hi":4,"lo":3}}
+copy-arm-check-over-a-kind-refused	errc	t: type({lo: integer, hi: *9 | integer & min(.lo)})\nx: $.t & {lo: 5, hi: 4}	empty
+copy-arm-check-of-a-name	gens	%T = {lo: integer, hi: *9 | integer & min(.lo)}\nx: %T & {lo: 3, hi: 4}	{"x":{"hi":4,"lo":3}}
+copy-arm-check-before-the-choice	gens	t: type({lo: integer, hi: min(.lo) & (*9 | integer)})\nx: $.t & {lo: 3, hi: 4}	{"x":{"hi":4,"lo":3}}
+copy-arm-check-inside-the-choice	gens	t: type({lo: integer, hi: integer & (*9 | min(.lo))})\nx: $.t & {lo: 3, hi: 4}	{"x":{"hi":4,"lo":3}}
+copy-arm-call-over-a-kind	gens	t: type({c: string, u: *"X" | upper(.c)})\nx: $.t & {c: "a", u: "A"}	{"x":{"c":"a","u":"A"}}
+copy-arm-default-check	gens	t: type({lo: integer, hi: *(integer & min(.lo)) | 9})\nx: $.t & {lo: 3, hi: 9}	{"x":{"hi":9,"lo":3}}
+
+copy-arm-check-met-in-the-body	gens	t: type({lo: integer, hi: (*9 | integer & min(.lo)) & 4})\nx: $.t & {lo: 3}	{"x":{"hi":4,"lo":3}}
+copy-arm-check-met-in-the-body-refused	errc	t: type({lo: integer, hi: (*9 | integer & min(.lo)) & 4})\nx: $.t & {lo: 5}	empty
+copy-arm-check-met-in-the-body-unused	gens	t: type({lo: integer, hi: (*9 | integer & min(.lo)) & 4})\nz: 1	{"z":1}
+copy-arm-check-of-a-name-over-a-name	gens	%B = {lo: integer, hi: *9 | integer & min(.lo)}\n%D = %B & {hi: 4}\nx: %D & {lo: 3}	{"x":{"hi":4,"lo":3}}
+copy-arm-check-of-a-name-over-a-name-refused	errc	%B = {lo: integer, hi: *9 | integer & min(.lo)}\n%D = %B & {hi: 4}\nx: %D & {lo: 5}	empty
+copy-arm-check-of-a-name-over-a-name-unused	gens	%B = {lo: integer, hi: *9 | integer & min(.lo)}\n%D = %B & {hi: 4}\nz: 1	{"z":1}
+copy-arm-check-in-every-arm	gens	%T = {lo: integer, v: integer & min(.lo) | integer & max(.lo)}\nx: %T & {lo: 3, v: 4}	{"x":{"lo":3,"v":4}}
+copy-arm-check-in-every-arm-unused	gens	t: type({a: integer, c: integer & min(.a)} | {a: integer, c: integer & max(.a)})\nz: 1	{"z":1}
+copy-arm-check-beside-a-kind	gens	t: type({lo: integer, v: integer & min(.lo) | string})\nx: $.t & {lo: 3, v: 4}	{"x":{"lo":3,"v":4}}
+copy-arm-check-beside-null	gens	%T = {a: integer, c: integer & min(.a)} | null\nx: %T & {a: 1, c: 3}\ny: %T & null	{"x":{"a":1,"c":3},"y":null}
+copy-arm-check-beside-null-refused	errc	%T = {a: integer, c: integer & min(.a)} | null\nx: %T & {a: 1, c: 0}	empty
+copy-arm-check-below-the-choice	gens	t: type({c: integer, v: *9 | {w: integer & min(..c)}})\nx: $.t & {c: 3, v: {w: 4}}	{"x":{"c":3,"v":{"w":4}}}
+copy-arm-pattern-over-a-kind	gens	t: type({c: string, u: *"X" | string & re(.c)})\nx: $.t & {c: "^a", u: "ab"}	{"x":{"c":"^a","u":"ab"}}
+copy-arm-format-over-a-kind	gens	t: type({c: string, u: *"X" | string & format(.c)})\nx: $.t & {c: "date", u: "2026-01-02"}	{"x":{"c":"date","u":"2026-01-02"}}
+copy-arm-sum-over-a-kind	gens	t: type({l: list, u: *0 | sum(.l)})\nx: $.t & {l: [1, 2], u: 3}	{"x":{"l":[1,2],"u":3}}
+copy-arm-sort-over-a-kind	gens	t: type({l: list, u: *0 | sort(.l)})\nx: $.t & {l: [2, 1], u: [1, 2]}	{"x":{"l":[2,1],"u":[1,2]}}
+copy-arm-check-met-late	gens	k: 1\n%T = {v: *9 | integer & min(.lo), lo: integer}\nx: %T & match($.k, 1, {v: 4, lo: 3}, 2)	{"k":1,"x":{"lo":3,"v":4}}
+copy-arm-path-to-what-a-use-gives	gens	t: type({a: 1, b: .d} | {c: .q})\nx: $.t & {d: 1}	{"x":{"a":1,"b":1,"d":1}}
+copy-arm-path-to-what-another-use-gives	gens	t: type({a: 1, b: .d} | {c: .q})\nx: $.t & {q: 1}	{"x":{"c":1,"q":1}}
+copy-arm-check-met-late-refused	errc	k: 1\n%T = {v: *9 | integer & min(.lo), lo: integer}\nx: %T & match($.k, 1, {v: 4, lo: 5}, 2)	empty
+copy-arm-check-met-late-over-a-default	gens	k: 1\nt: {v: *9 | integer & min(.lo), lo: *1 | integer}\nx: $.t & match($.k, 1, {v: 4, lo: 3}, 2)	{"k":1,"t":{"lo":1,"v":9},"x":{"lo":3,"v":4}}
+copy-arm-check-met-late-in-a-template	gens	k: 1\n%T = {v: *9 | integer & min(.lo), lo: integer}\nx: {&: %T, p: match($.k, 1, {v: 4, lo: 3}, 2)}	{"k":1,"x":{"p":{"lo":3,"v":4}}}
+copy-arm-check-met-late-beside-null	gens	k: 1\n%T = {a: integer, c: integer & min(.a)} | null\nx: %T & match($.k, 1, {a: 1, c: 3}, 2)	{"k":1,"x":{"a":1,"c":3}}
+choice-arm-check-met-late	gens	k: 1\nx: {v: *9 | integer & min(.lo), lo: integer} & match($.k, 1, {v: 4, lo: 3}, 2)	{"k":1,"x":{"lo":3,"v":4}}
+choice-arm-check-met-late-refused	errc	k: 1\nx: {v: *9 | integer & min(.lo), lo: integer} & match($.k, 1, {v: 4, lo: 5}, 2)	empty
+choice-of-records-met-late	gens	k: 1\nx: ({a: integer, c: integer & min(.a)} | {a: integer, c: integer & max(.a)}) & match($.k, 1, {a: 1, c: 0}, 2)	{"k":1,"x":{"a":1,"c":0}}
+
+# What values refuse is refused where it's written, though only a copy reads it. The definition leaves out what never
+# reaches the output.
+hide-check-over-a-value	gens	a: 5\ncheck: hide($.a & min(3))	{"a":5}
+hide-check-over-a-value-refused	errc	a: 1\ncheck: hide($.a & min(3))	constraint
+hide-check-over-a-value-refused-below	errc	a: 1\ncheck: hide({v: $.a & min(3)})	constraint
+hide-check-over-a-value-of-another-kind	errc	lo: true\ncheck: hide(integer & min($.lo))\nz: 1	invalid-arg
+hide-join-of-two-values	gens	a: 1\nb: 1\ncheck: hide($.a & $.b)	{"a":1,"b":1}
+hide-join-of-two-values-refused	errc	a: 1\nb: 2\ncheck: hide($.a & $.b)	scalar_value
+hide-kind-over-a-value-refused	errc	a: "x"\ncheck: hide($.a & integer)	no_scalar_unify
+type-check-over-a-value-refused	errc	a: 1\nt: type($.a & min(3))	constraint
+name-check-over-a-value-refused	errc	a: 1\n%C = $.a & min(3)	constraint
+name-check-over-a-value-of-another-kind	errc	%T = {lo: true, hi: integer & min(.lo)}\nz: 1	invalid-arg
+name-kind-over-another-kind	errc	%T = {a: integer, b: .a & string}\nz: 1	scalar-type
+
+# Two defaults that bound each other each stand as the default they are.
+ring-of-two-defaults	gens	x: {lo: *1 | integer & max(.hi), hi: *9 | integer & min(.lo)}	{"x":{"hi":9,"lo":1}}
+ring-of-three-defaults	gens	x: {a: *1 | integer & max(.b), b: *5 | integer & max(.c), c: *9 | integer & min(.a)}	{"x":{"a":1,"b":5,"c":9}}
+ring-of-defaults-over-a-sum	gens	x: {a: *1 | integer & max(.b), b: *5 | integer & min(.a + 1)}	{"x":{"a":1,"b":5}}
+ring-of-a-default-path	gens	x: {lo: *.hi | integer, hi: *9 | integer & min(.lo)}	{"x":{"hi":9,"lo":9}}
+
+# What nof(), contains(), when() and rest() try is read with the copy's data.
+type-nof-over-a-call	errc	t: type({c: string, m: nof(0, upper(.c))})\nx: $.t & {c: "a", m: "A"}	nof
+type-nof-over-a-call-met	gens	t: type({c: string, m: nof(0, upper(.c))})\nx: $.t & {c: "a", m: "B"}	{"x":{"c":"a","m":"B"}}
+type-contains-a-call	gens	t: type({c: string, m: contains(upper(.c))})\nx: $.t & {c: "a", m: ["A"]}	{"x":{"c":"a","m":["A"]}}
+type-contains-a-call-refused	errc	t: type({c: string, m: contains(upper(.c))})\nx: $.t & {c: "a", m: ["B"]}	constraint
+type-when-a-call	gens	t: type({c: string, m: when(upper(.c), "A")})\nx: $.t & {c: "a", m: "A"}	{"x":{"c":"a","m":"A"}}
+type-rest-over-a-call	gens	t: type({c: string, m: rest(upper(.c))})\nx: $.t & {c: "a", m: ["A"]}	{"x":{"c":"a","m":["A"]}}
+
+# A check's map or list argument reads its paths from the check's place, whichever argument it is.
+check-map-argument-at-the-place-of-the-check	errc	b: 1\nx: {b: 5, y: nof(0, {k: 9}, {k: ..b})} & {y: {k: 5}}	nof
+check-map-argument-at-the-place-of-the-check-met	gens	b: 1\nx: {b: 5, y: nof(0, {k: 9}, {k: ..b})} & {y: {k: 1}}	{"b":1,"x":{"b":5,"y":{"k":1}}}
+
+# A check in a generator's template of a type is asked where the template lands, which may be nowhere.
+type-each-with-a-check-in-its-template	gens	T: type({k: list, x: each(.k, min(.q)), q: .x})	{}
+type-each-with-a-check-in-its-template-beside-a-match	gens	T: type({k: list, m: match(.z, 1, 2, 3), z: integer, x: each(.k, min(.q)), q: .x})	{}

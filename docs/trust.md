@@ -39,11 +39,20 @@ Under `none`, `{mem}` or `{root}` the closure is explicit and
 hermeticity is TOTAL: `none` denies every `@"…"`, `{mem}` resolves
 only the declared virtual file set, and `{root}` reads real files
 realpath-confined below the root (a symlink inside the root pointing
-outside it is an escape and is denied; package resolution never runs).
+outside it is an escape and is denied). Under `{root}` the package leg
+never runs. A module resolves from inside the root alone, never from
+the user cache.
 The package file whose lists decide what an include reads is confined
 the same way: the walk for one looks no further than the root, so a
 `pkg.aontu` above the root is as if absent. A `pkg.aontu` inside the
 root whose real path is outside it is denied, as such a symlink is.
+The walk for the projects a module resolves from stops at the root
+too, so a lockfile, an alias's declaration, or a vendored package above
+the root is as if absent. A document with no package file between it
+and the root is a project of its own, and its imports resolve from the
+`aontu_meta/vendor/` beside it. A lockfile, a package file, or a
+module's entry inside the root whose real path is outside the root is
+denied before anything reads it.
 A few names are served under every capability but `none`, because they
 are BUNDLED with the engine: `@"aontu:system"` and `@"aontu:view"`, the
 [system and view vocabularies](reference-language.md#the-bundled-vocabularies),
@@ -96,11 +105,13 @@ else is refused by name, so no include is ever executed in the
 evaluating process. `--text-ext` widens only the text set, and
 `--bytes-ext` names extensions read as bytes, which chooses no parser
 either; a package's `pkg.aontu` names the same two sets for its own
-includes, and none of them can reach `.js`. Neither a text include nor
-a bytes include is bounded in size: each reads the whole file, and a
-bytes include has no grammar, so the step bound of a `bytes()` call
-does not apply to it. The TypeScript package leg follows the same
-rule: a package whose entry point is JavaScript does not resolve.
+includes. Every extension they name is ASCII letters and digits, and
+none of them can reach `.js`. Neither a text include nor a bytes
+include is bounded in size: each reads the whole file. A `bytes()` call
+is not bounded either: it decodes its text directly, in time linear in
+the text's length, so the canonical text of a bytes include reads back.
+The TypeScript package leg follows the same rule: a package whose entry
+point is JavaScript does not resolve.
 
 `options.fs` still does not confine: it feeds source text for parsing
 and error context, while the file and package legs read through their
@@ -123,11 +134,11 @@ Every evaluation halts within deterministic budgets counted in
 |------------|------------------------------------------|-----------------|
 | `passes`   | fixpoint passes over the whole model, and the rounds that evaluate a document with links | 9 (`ctx.budget.passes`, `ts/src/ctx.ts`, read as `maxcc` in `ts/src/unify.ts`; `go/unify.go`) |
 | `revisits` | same-pair re-unifications within a pass, apart from a repeat the pass answers without work | 999 (`ctx.budget.revisits`, `ts/src/ctx.ts`) |
-| `depth`    | structural recursion depth               | 1000 (`ctx.budget.depth`, `ts/src/ctx.ts`; `maxUniteDepth`, `go/unify.go`). Shared, and `test/spec/budget.tsv` pins the boundary from both sides. A parsed document, its includes loaded, that holds a value nested more than this many levels below its root is refused with `max_depth` in both engines before anything recurses into it, framed at the first such value in key order (`pastDepth`). A chain of keys nests as braces do, and a chain of one operator, such as `a & b & c`, is one level. An evaluation that recurses past the budget reports `unify_cycle`. Before parsing, an entry source whose brackets nest past twice this budget is refused with `max_depth` too (`findDeepNesting`), because the parser's path tracking grows with the square of the depth; a bracket in a string or a comment does not count, and an included source is not scanned. |
+| `depth`    | structural recursion depth               | 1000 (`ctx.budget.depth`, `ts/src/ctx.ts`; `maxUniteDepth`, `go/unify.go`). Shared, and `test/spec/budget.tsv` pins the boundary from both sides. A parsed document, its includes loaded, that holds a value nested more than this many levels below its root is refused with `max_depth` in both engines before anything recurses into it, framed at the first such value in key order (`pastDepth`). A chain of keys nests as braces do, and a chain of one operator, such as `a & b & c`, is one level. An evaluation that recurses past the budget reports `unify_cycle`. The arm of a choice that does so is dropped, and the document is refused once 100 meets have been refused so. Before parsing, an entry source whose brackets and chained keys nest past twice this budget is refused with `max_depth` too (`findDeepNesting`), because the parser's path tracking grows with the square of the depth; a string or a comment does not count, and nor does a chain of keys in a data file, and an included source is not scanned. |
 | `trials`   | admission trials, once for each position, trial schema and value | 100000 (`ctx.budget.trials`, `ts/src/ctx.ts`; `trialBudget`, `go/admit.go`). A repeated trial reads its first verdict and is not counted again. Shared: both engines report `trial_budget` past it, and `test/spec/budget.tsv` pins the boundary from both sides. |
 | `range`    | members that `range()` makes, once for each place and count | 100000 (`ctx.budget.range`, `ts/src/ctx.ts`; `budgetRange`, `go/ctx.go`, defaulting to `trialBudget`, `go/admit.go`). A call read again at its place counts once. Shared: both engines report `range_budget` past it, and `test/spec/budget.tsv` pins the boundary from both sides. |
 | `alias`    | nodes a document's aliases expand to, counted before evaluation | 1000000 (`ctx.budget.alias`, `ts/src/ctx.ts`, read in `aliasBudget`, `ts/src/alias.ts`; `maxAliasNodes`, `go/alias.go`). Shared: both engines refuse a document whose aliases expand past it with `alias_budget`, before anything evaluates, and `test/spec/budget.tsv` holds a document either side of it. |
-| `format`   | steps the format reader takes over one string, for `format()` and for a scalar type's call such as `semver()`, which reads its text the same way | 1000000 (`FORMAT_STEP_MAX`, `ts/src/formatgrammar.ts`; `formatStepMax`, `go/formatgrammar.go`), which no trust option raises. Both engines refuse a string the reader hasn't read to its end within it rather than admit it: `parse_failed` from `format()` and `scalar_text` from the call. `ts/test/formatgrammar.test.ts` and `go/formatgrammar_test.go` hold the boundary. |
+| `format`   | steps the format reader takes over one string, for `format()` and for a scalar type's call such as `semver()`, which reads its text the same way | 1000000 (`FORMAT_STEP_MAX`, `ts/src/formatgrammar.ts`; `formatStepMax`, `go/formatgrammar.go`), which no trust option raises. Both engines refuse a string the reader hasn't read to its end within it rather than admit it: `parse_failed` from `format()` and `scalar_text` from the call. `ts/test/formatgrammar.test.ts` and `go/formatgrammar_test.go` hold the boundary. `bytes()` takes no steps of the reader, and nor does `format()` of `base64`, `base64url` or `hex`: each reads its text directly, so the text's own length bounds the work, and both engines read a text of any length. |
 
 (The shared 1000 sits above every real document and below both hosts'
 stack limits, so the budget, not the host, decides the verdict.)
@@ -177,7 +188,7 @@ the taxonomy rows: [test/spec/budget.tsv](../test/spec/budget.tsv)):
 | `recursion_budget` | `budget` | a recursive schema expanded past the depth budget without meeting concrete data: two definitions feeding each other, or data deeper than the budget | restructure the definitions, or raise `trust.budget.depth` for genuinely deep data |
 | `trial_budget` | `budget` | the `nof`, `when` and `contains` atoms of one evaluation asked for more admission trials than the budget allows | restructure the trial schemas, or raise `trust.budget.trials` for a large instance |
 | `range_budget` | `budget` | the `range()` calls of one evaluation asked for more members than the budget allows, and the engine refuses the list rather than cut it short | make the counts smaller, or raise `trust.budget.range` |
-| `max_depth` | `budget` | a value nested past the `depth` budget in a parsed document, or an entry source whose brackets nest past twice it; the formatter refuses a document nested past its own 1000 levels, and the JSON Schema import a schema nested past 256, with the same code | flatten the nesting, or raise `trust.budget.depth` for genuinely deep data; the formatter's and the import's bounds do not move |
+| `max_depth` | `budget` | a value nested past the `depth` budget in a parsed document, or an entry source whose brackets nest past twice it; the formatter refuses a document nested past its own 1000 levels, a parenthesis counting as one, and the JSON Schema import a schema nested past 256, with the same code | flatten the nesting, or raise `trust.budget.depth` for genuinely deep data; the formatter's and the import's bounds do not move |
 | `alias_budget` | `budget` | the document's aliases expand past the `alias` budget, 1000000 nodes unless `trust.budget.alias` sets another, counted before evaluation | raise `trust.budget.alias` where the document is meant and the machine can hold the result |
 | `module_depth` | `budget` | verifying a module nests past 16 modules, or a package's dependency closure nests past 16 levels, usually a vendor tree that leads back to itself | rebuild the vendor tree: no option raises the bound |
 | `view_rows_exceeded` | `budget` | a view's figure has more rows than its row cap, 60 unless `--max-rows` sets another, and the figure is refused rather than trimmed | narrow the view, or raise `--max-rows` |
@@ -214,7 +225,11 @@ Four notes on how the budgets behave, and one caveat:
   in **both** engines, so the pass budget is part of the shared
   language surface: nine links fit, ten exhaust it as `budget_passes`,
   pinned by the shared `budget-chain-*` rows in
-  [test/spec/budget.tsv](../test/spec/budget.tsv).
+  [test/spec/budget.tsv](../test/spec/budget.tsv). A link through a call,
+  an operation or a check, or one that stands beside a kind, takes a pass
+  as a plain one does. One that waits for the document to settle, as
+  `sum`, `at` and `each` do, takes two. The limit counts links written
+  before the value they read: written after it, one pass reads them all.
 - The engines evaluate a document with links again, in rounds, until
   no link's template is new, and the rounds have the pass budget as
   well. A link a template carries sends its own template the round
@@ -337,6 +352,10 @@ to the spec constants of clause 2.
 The per-pair revisit bound is NOT profile surface: the Go dispatcher
 has no revisit counter to configure, and a knob one port cannot honour
 would break the parity contract by construction.
+A module's own files are read under the whole profile: the root, the
+budgets, and [local mode](reference-packages.md#where-a-module-resolves-from).
+A budget too small for a module means that its check never reaches the
+meaning its pin holds, and its import is `module_integrity`.
 
 **NOTHING IN THE ENGINE WRITES A FILE.** The trust profile governs what
 an evaluation may *read*. A generator answers a **component tree** as

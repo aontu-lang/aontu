@@ -44,7 +44,8 @@ class VarVal extends FeatureVal_1.FeatureVal {
         if (!(nameVal.isRef) && type_1.DONE === nameVal.dc) {
             // `$` admits only a name, so a settled name is a string.
             {
-                let found = ctx.vars[nameVal.peg];
+                const name = nameVal.peg;
+                const found = Object.prototype.hasOwnProperty.call(ctx.vars, name) ? ctx.vars[name] : undefined;
                 const ft = typeof found;
                 // Single ladder: a missing var must report `unknown_var` and not
                 // fall through to the `invalid_var_kind` default below.

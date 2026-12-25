@@ -190,7 +190,7 @@ element never generates:
 
 ```
 $ aontu --include-root . proposals/member-wildcard.aontu
-[aontu/listval_no_gen]: Cannot resolve value at path $.roles.member.grants.3
+[aontu/listval_required]: Cannot resolve value at path $.roles.member.grants.3
 ...
  Cannot resolve value: relate()&neq(path($.permissions.admin_all))&path($.permissions.admin_all)
 ```
@@ -240,7 +240,7 @@ documents diffed against the `expected/` goldens.
     does not declare) is refused with `[aontu/rel_unresolved]` at
     `$.roles.member.grants.3`, exit 1.
 13. `proposals/member-wildcard.aontu` (the wildcard granted to an
-    unprivileged role) is refused with `[aontu/listval_no_gen]` at
+    unprivileged role) is refused with `[aontu/listval_required]` at
     `$.roles.member.grants.3`, exit 1.
 14. `audits/good.aontu` evaluates, exit 0: the `filter()`+`len()` and
     `must()` invariants pass on clean data.

@@ -10,18 +10,18 @@ import { DONE } from './type'
 import { makeNilErr } from './err'
 import { findAt } from './val/RelateFuncVal'
 import { namesNothing } from './val/PrefVal'
-import { heldToMatch } from './val/MatchFuncVal'
+import { given, heldToMatch } from './val/MatchFuncVal'
 import { resultCycle } from './cycle'
 import { cmpCodePoint } from './keyorder'
 import { addressPath, linkAt, parseAddress } from './val/PathVal'
 import type { Address } from './val/PathVal'
 
 import { NilVal } from './val/NilVal'
-import { ConjunctVal } from './val/ConjunctVal'
+import { ConjunctVal, holdsRef } from './val/ConjunctVal'
 import { ListVal } from './val/ListVal'
 import { MapVal } from './val/MapVal'
 import { keyTable } from './val/BagVal'
-import { landedAt } from './val/RefVal'
+import { holdsReread, landedAt } from './val/RefVal'
 import { trialUnify } from './val/FuncBaseVal'
 import { waitsOnHole } from './val/PlaceVal'
 import { expandAliases } from './alias'
@@ -44,15 +44,45 @@ import {
 import { genOn } from './genrec'
 
 
-const withDepth = (
-  ctx: AontuContext, a: any, b: any, run: () => any
-): any => {
-  if (ctx.budget.depth <= ctx._depth.n) {
-    return makeNilErr(ctx, 'unify_cycle', a, b)
+// On the way back from a refused cycle, no other branch of it is unfolded as deep again.
+const CYCLE_FLOOR = 20
+// A trial drops the refusal and tries its next arm as deep, so past this many all is refused.
+const REFUSAL_LIMIT = 100
+
+const refusedCycle = (ctx: AontuContext, a: any, b: any): Val | undefined => {
+  const depth = ctx._depth
+  const deep = ctx.budget.depth <= depth.n
+  const spent = REFUSAL_LIMIT <= depth.spent
+  if (!deep && (undefined === depth.cycle || !(spent || CYCLE_FLOOR <= depth.n))) {
+    return undefined
+  }
+  if (!deep && ctx.err.includes(depth.cycle as any)) {
+    return depth.cycle
+  }
+  if (deep) {
+    depth.spent++
+    depth.cycles++
+  }
+  if (deep || spent) {
+    depth.cycle = makeNilErr(ctx, 'unify_cycle', a, b)
+    return depth.cycle
+  }
+  return undefined
+}
+
+
+// An argument is driven alone, in its caller's stead.
+const driveArg = (ctx: AontuContext, arg: any): any => {
+  const errs = ctx.err.length
+  const cycle = refusedCycle(ctx, arg, top())
+  if (undefined !== cycle) {
+    return cycle
   }
   ctx._depth.n++
   try {
-    return run()
+    const met = arg.unify(top(), ctx)
+    const out = true === met.isNil ? leftToCopies(ctx, met, arg, top(), errs) : met
+    return undefined === arg.reread ? out : rereadOn(ctx, out, arg, top())
   }
   finally {
     ctx._depth.n--
@@ -140,7 +170,7 @@ function drives(v: any): boolean {
 }
 
 
-const plain = (t: any): boolean => null == t || true === t.isTop
+const plain = (t: any): boolean => null == t || (true === t.isTop && undefined === t.reread)
 
 // What a value stands for as written: what a relative path read there, or the value itself.
 const rereadTerms = (t: any): Val[] => plain(t) ? [] : (t.reread ?? [t])
@@ -151,6 +181,11 @@ function holds(v: any, mark: (v: any) => boolean): boolean {
   const kids = true === v.isMap || true === v.isList || true === v.isConjunct ? v.peg : {}
   return mark(v) || Object.keys(kids).some((k: string) => holds(kids[k], mark))
 }
+
+// Whether a bound in it is over a value still a kind, or, with `nils`, over a default too.
+const overOpen = (v: any, nils?: boolean): boolean =>
+  holds(v, (n: any) => true === n.overKind && (true === nils || true !== n.isNil))
+
 
 // A disjunction a meet or a call leaves ranks its defaults as a written one does (foldArms in
 // spec/Aontu/Meet.lean), in a spread's template too (ruling 90). A copy is ranked.
@@ -183,13 +218,17 @@ function landsRead(v: any, any: boolean = false): boolean {
 }
 
 const rereads = (v: any): boolean => undefined !== v.reread
+const readsData = (v: any): boolean => rereads(v) || undefined !== v.dataRead
 const unplaced = (v: any): boolean => true === v.unplaced
 
 
 // A copy makes a call over what a relative path read again (ruling 26), but for a wrapper's: its value is its argument.
-function rereadCall(
-  ctx: AontuContext, out: any, args: any[], peer: any, again: () => Val, wraps?: boolean): Val {
-  if (true === out.isNil || !args.some((a: any) => true === wraps ? rereads(a) : holds(a, rereads))) {
+// A filter's condition is still to be read, so a relative path in it counts.
+function rereadCall(ctx: AontuContext, out: any, args: any[], peer: any, again: () => Val,
+  kind?: 'wraps' | 'chooses' | 'folds' | 'checks'): Val {
+  const marked = (a: any): boolean => 'wraps' === kind ? rereads(a) : 'checks' === kind ? holdsReread(a) :
+    holds(a, 'folds' === kind ? readsData : rereads) || ('chooses' === kind && holdsRef(a, true))
+  if (true === out.isNil || !args.some(marked)) {
     return out
   }
   const kept = out.clone(ctx, { path: out.path })
@@ -212,12 +251,50 @@ function rereadOn(ctx: AontuContext, out: any, a: any, b: any): any {
 }
 
 
+// A path in it may read otherwise under another held arm, or once its place has met every term.
 const metTopThisPass = (ctx: AontuContext, v: any): boolean =>
-  undefined !== ctx.cc && v._tcc === ctx.cc && v._tpi === ctx.pathidx
+  undefined !== ctx.cc && v._tcc === ctx.cc && v._tpi === ctx.pathidx &&
+  v._tca === ctx._armAt && v._tcr === ctx._restAt
+
+
+// A call or a check refused over a kind, or over a default the data may replace, may stand where a copy reads.
+const readsKind = (read: Val[]): boolean => !read.some((a: any) => a.isNil) && !read.every(given)
+
+
+// A staged call drives its arguments in place.
+const writtenArgs = (t: any): Val[] | undefined => true === t.staged ? t.written : undefined
+
+
+// In what only a copy reads, what a kind refused waits as written, and each copy reads its own.
+function leftToCopies(ctx: AontuContext, out: any, a: any, b: any, errs: number): any {
+  const aside = (v: any): boolean => true === v?.mark?.type || true === v?.mark?.hide
+  const reads = (v: any): boolean => holdsReread(v, true) || (!v.done && holdsRef(v, false, true))
+  const terms: any[] = [...rereadTerms(a), ...rereadTerms(b)]
+  const lost = terms.some((t) => true === t.lostArm)
+  if (true === ctx._trialMode || ctx.judged || !(ctx.aside || aside(a) || aside(b)) ||
+    true === a?.isNil || true === b?.isNil || !terms.some(reads) ||
+    ![out, ...ctx.err.slice(errs)].every((e: any) => lost || true === e.overKind)) {
+    return out
+  }
+  ctx.err.length = errs
+  const path = a.path
+  const written = terms.map((t: any) => {
+    const c: any = t.clone(ctx, { path, dup: true })
+    c.peg = writtenArgs(t)?.map((w: Val) => w.clone(ctx, { dup: true })) ?? c.peg
+    return c
+  })
+  const held: any = 1 === written.length ? written[0] : new ConjunctVal({ peg: written }, ctx)
+  held.path = path
+  held.site = a.site
+  held.left = true
+  return held
+}
 
 
 const unite = (ctx: AontuContext, a: any, b: any, whence: string) => {
-  const out = meet(ctx, a, b, whence)
+  const errs = ctx.err.length
+  const met = meet(ctx, a, b, whence)
+  const out = true === met?.isNil ? leftToCopies(ctx, met, a, b, errs) : met
   return undefined === a?.reread && undefined === b?.reread ? out : rereadOn(ctx, out, a, b)
 }
 
@@ -288,8 +365,10 @@ const meet = (ctx: AontuContext, a: any, b: any, whence: string) => {
   // NOTE: if this error occurs "unreasonably", attemp to avoid unnecesary unification
   // See for example PrefVal peg.id equality inspection.
   const sawCount = undefined === saw ? 0 : ctx.seen[saw] ?? 0
-  if (ctx.budget.depth <= ctx._depth.n) {
-    out = makeNilErr(ctx, 'unify_cycle', a, b)
+  // Met with nothing, a done value goes no deeper.
+  const cycle = true === a?.done && (null == b || b.isTop) ? undefined : refusedCycle(ctx, a, b)
+  if (undefined !== cycle) {
+    out = cycle
   }
   else if (ctx.budget.revisits < sawCount) {
     out = makeNilErr(ctx, 'unify_cycle', a, b)
@@ -382,6 +461,8 @@ const meet = (ctx: AontuContext, a: any, b: any, whence: string) => {
           if (!out.done && undefined !== ctx.cc) {
             ; (out as any)._tcc = ctx.cc
             ; (out as any)._tpi = ctx.pathidx
+            ; (out as any)._tca = ctx._armAt
+            ; (out as any)._tcr = ctx._restAt
           }
           why += 'T'
         }
@@ -712,8 +793,7 @@ class Unify {
       let applied = ''
       let links: LinkSite[] = []
       for (let round = 0; ; round++) {
-        // Ref-spread snapshot store (see snapshotRefSpread in MapVal):
-        // keyed by ref canon + source site, shared across a round's passes.
+        // Ref-spread snapshot store (snapshotRefSpread in MapVal), shared across a round's passes.
         ; (uctx as any).snapmap = new Map()
         ; (uctx as any).untaken = new Map()
 
@@ -721,10 +801,15 @@ class Unify {
         const maxcc = uctx.budget.passes
         let prevCanon: string | undefined = undefined
         let lastCanon: string | undefined = undefined
-        uctx.settle = uctx.freeze = false
+        let settle = false
+        let still = false
         for (this.cc = 0; this.cc < maxcc && DONE !== res.dc; this.cc++) {
           uctx.cc = this.cc
           uctx.seen = {}
+          uctx.tooDeep = new Map()
+
+          uctx.settle = settle
+          uctx.still = still
 
           if (this.cc === maxcc - 1) {
             prevCanon = lastCanon ?? res.canon
@@ -734,15 +819,14 @@ class Unify {
 
           if (DONE !== res.dc) {
             const nowCanon = res.canon
-            uctx.turn(undefined !== lastCanon && lastCanon === nowCanon)
+            const same = undefined !== lastCanon && lastCanon === nowCanon
+            still = settle && same
+            settle = same
             lastCanon = nowCanon
           }
 
           uctx = uctx.clone({ root: res })
         }
-        // What is asked of the tree from here on is asked as in a settling pass.
-        uctx.settle ||= uctx.freeze
-        uctx.freeze = false
 
         if (maxcc <= this.cc && DONE !== res.dc && 0 === uctx.err.length
           && undefined !== prevCanon && prevCanon !== res.canon) {
@@ -817,21 +901,23 @@ class Unify {
 
     this.res = res
   }
-} /* node:coverage ignore next 17 */
+} /* node:coverage ignore next 19 */
 
 
 export {
   Unify,
   rereadCall,
   rereadTerms,
+  readsKind,
   holds,
+  overOpen,
   drives,
   unplaced,
   holdsLink,
   linksOf,
   rootLinks,
   unite,
-  withDepth,
+  driveArg,
   ride,
   rideOn,
 }

@@ -32,10 +32,7 @@ class AtFuncVal extends FuncBaseVal_1.FuncBaseVal {
         return null;
     }
     unify(peer, ctx) {
-        if (!this.foldReady(ctx, this.peg.length)) {
-            return this.residuate(peer, ctx);
-        }
-        return super.unify(peer, ctx);
+        return this.folded(ctx, this.peg.length, () => super.unify(peer, ctx)) ?? this.residuate(peer, ctx);
     }
     resolve(ctx, args) {
         const keys = args.slice(1).map(operand_1.operandOf);
@@ -53,9 +50,9 @@ class AtFuncVal extends FuncBaseVal_1.FuncBaseVal {
                 return this.place((0, err_1.makeNilErr)(ctx, 'no_path', this));
             }
         }
-        const out = node.clone(ctx, { dup: true });
-        (0, SealVal_1.fixSeals)(out);
-        return this.place((0, RefVal_1.liftCopy)(out, true === node.mark.type));
+        const out = (0, RefVal_1.asData)(node.clone(ctx, { dup: true }), true);
+        (0, SealVal_1.fixSeals)(out, true);
+        return this.place((0, SealVal_1.liftCopy)(out, true === node.mark.type));
     }
 } /* node:coverage ignore next 5 */
 exports.AtFuncVal = AtFuncVal;

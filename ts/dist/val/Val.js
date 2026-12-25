@@ -76,10 +76,8 @@ class Val {
             cut = -1 < cut ? cut + 1 : ctx.path.length;
             path = ctx.path.concat(this.path.slice(cut));
         }
-        // Carry the target path via the spec instead of cloning ctx just
-        // to hold it: the Val constructor now reads spec.path first. This
-        // saves ~120k ctx.clone calls (two Object.create each) on a
-        // foo-sdk-sized model.
+        // Carry the target path via the spec instead of cloning ctx just to hold it: that saves ~120k ctx.clone calls (two
+        // Object.create each) on a foo-sdk-sized model.
         let fullspec = {
             peg: this.peg,
             mark: { type: this.mark.type, hide: this.mark.hide },
@@ -149,11 +147,17 @@ class Val {
         if (null != this.reread) {
             out.reread = this.reread;
         }
+        if (null != this.dataRead) {
+            out.dataRead = this.dataRead;
+        }
         if (true === this.unplaced) {
             out.unplaced = true;
         }
         if (true === this.parentType) {
             out.parentType = true;
+        }
+        if (true === this.fromPlace) {
+            out.fromPlace = true;
         }
         if (null != this.emitted) {
             out.emitted = this.emitted;
@@ -362,13 +366,14 @@ function repathInstance(v, path) {
         const spread = v.spread?.cj;
         if (null != spread && true === spread.isVal) {
             repathInstance(spread, path);
-            spread.path = [...path, '&'];
+            // What a mark holds stands where the mark does.
+            for (let t = spread; true === t?.isVal; t = t.isHideFunc || t.isTypeFunc ? t.peg[0] : undefined) {
+                t.path = [...path, '&'];
+            }
         }
         if (true === v.isList) {
             for (let i = 0; i < peg.length; i++) {
-                // Numeric, as the parser records list positions: a numeric
-                // segment is what tells key() an element is not a keyed
-                // position (KeyFuncVal.resolve, `positioned`).
+                // Numeric, as the parser records list positions.
                 repathInstance(peg[i], [...path, i]);
             }
         }

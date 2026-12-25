@@ -140,3 +140,123 @@ match-pattern-path-reads-a-relative-path-at-its-target	gens	src: {w: 1, a: {v: .
 match-pattern-and-scrutinee-of-one-path-match	gens	src: {w: 1, a: {v: ..w}}\nc: {w: 2, d: match($.src.a, $.src.a, "same", "other")}	{"c":{"d":"same","w":2},"src":{"a":{"v":1},"w":1}}
 match-pattern-path-nested-in-a-pattern	gens	src: {w: 1, a: {v: ..w}}\nc: {w: 2, d: match({m: {v: 1}}, {m: $.src.a}, "one", "other")}	{"c":{"d":"one","w":2},"src":{"a":{"v":1},"w":1}}
 match-result-path-stays-a-copy	gens	src: {w: 1, a: {v: ..w}}\nc: {w: 2, d: match(1, 1, $.src.a, "no")}	{"c":{"d":{"v":2},"w":2},"src":{"a":{"v":1},"w":1}}
+
+# A key any JavaScript object has is a key like another.
+match-scrutinee-proto-key	gens	x: {a: 1, __proto__: 2}\ny: match($.x, {a: 1}, "some", "none")\nz: match($.x, close({a: 1}), "all", "more")	{"x":{"__proto__":2,"a":1},"y":"some","z":"more"}
+
+# A pattern asks for the scrutinee whole, so a type() or hide() mark on it
+# or on a member of it hides none of it; a marked list element is none.
+match-pattern-type	gens	x: match({a: 1, b: 2}, type({a: 1}), "all", "more")	{"x":"all"}
+match-pattern-hidden-kind	gens	x: match(1, hide(integer), "all", "more")	{"x":"all"}
+match-pattern-type-refuses	gens	x: match({a: 2}, type({a: 1}), "all", "more")	{"x":"more"}
+match-pattern-typed-member	gens	x: match({a: 1}, {a: type(1)}, "all", "more")	{"x":"all"}
+match-pattern-hidden-member-parts	gens	x: match({a: 1}, {a: hide(2)}, "all", "more")	{"x":"more"}
+match-pattern-typed-member-lacked	gens	x: match({a: 1}, {a: 1, b: type(integer)}, "all", "more")	{"x":"more"}
+match-pattern-typed-optional-member-parts	gens	x: match({a: 1, b: "s"}, {a: 1, b?: type(integer)}, "all", "more")	{"x":"more"}
+match-pattern-path-to-a-type	gens	x: match({a: 1}, $.T, "all", "more"), T: type({a: integer})	{"x":"all"}
+match-pattern-name-of-a-type	gens	x: match({a: 1, b: 2}, %T, "all", "more"), %T = type({a: integer})	{"x":"more"}
+match-pattern-type-in-a-choice	gens	x: match({a: 1}, type({a: 1}) | string, "all", "more")	{"x":"all"}
+match-pattern-default-of-a-type	gens	x: match({a: 1}, *type({a: 1}) | string, "all", "more")	{"x":"all"}
+match-pattern-type-in-a-template	gens	x: match({a: {b: 1}}, {&: type({b: integer})}, "all", "more")	{"x":"all"}
+match-pattern-typed-member-sealed	gens	x: match({a: 1, b: 2}, close({a: type(1)}), "all", "more")	{"x":"more"}
+match-pattern-type-in-a-meet	gens	x: match({a: 1}, close(type({a: 1}) & {}), "all", "more")	{"x":"all"}
+match-pattern-typed-member-under-a-record	gens	x: match({a: 1}, meta({a: type(1)}, {d: 1}), "all", "more")	{"x":"all"}
+match-pattern-marked-twice	gens	x: match({a: 1}, hide(type({a: hide(1)})), "all", "more")	{"x":"all"}
+match-pattern-marked-element	gens	x: match([1], [1, hide(2)], "all", "more")	{"x":"all"}
+match-pattern-marked-element-first	gens	x: match([1, 2], [hide(2), 1, 2], "all", "more")	{"x":"all"}
+match-pattern-marked-element-in-a-type	gens	x: match([1], type([1, hide(2)]), "all", "more")	{"x":"all"}
+match-pattern-marked-element-through-a-path	gens	x: match([1], $.T, "all", "more"), T: [1, hide(2)]	{"T":[1],"x":"all"}
+match-pattern-typed-waiting-member	gens	x: match({a: 1}, {a: match(1, 1, hide(1), 2)}, "all", "more")	{"x":"all"}
+
+# Nor does a mark on the scrutinee itself hide any of it.
+match-hidden-scrutinee-lacks-a-member	gens	x: match(hide({a: 1}), {a: integer, b: 2}, "all", "more")	{"x":"more"}
+match-hidden-scrutinee-has-the-members	gens	x: match(hide({a: 1, b: 2}), {a: integer, b: 2}, "all", "more")	{"x":"all"}
+match-hidden-list-scrutinee-is-longer	gens	x: match(hide([1]), [], "all", "more")	{"x":"more"}
+match-hidden-empty-scrutinee	gens	x: match(hide({}), {a: 1}, "all", "more")	{"x":"more"}
+match-hidden-scrutinee-pattern-adds-a-default	gens	x: match(hide({a: 1}), {a: 1, b: *2}, "all", "more")	{"x":"more"}
+match-typed-scrutinee-default-pattern	gens	x: match(type({a: 1}), *{a: 1}, "all", "more")	{"x":"all"}
+match-hidden-scrutinee-default-arm	gens	x: match(hide([1]), (*[1] | "b"), "all", "more")	{"x":"all"}
+match-hidden-scrutinee-default-arm-parts	gens	x: match(hide([1]), (*[2] | "b"), "all", "more")	{"x":"more"}
+match-hidden-scrutinee-through-a-path	gens	y: hide({a: 1})\nx: match($.y, {a: integer, b: 2}, "all", {a: 1}, "own", "more")	{"x":"own"}
+
+# A path or a name reads its target's hidden members, so a pattern asks
+# for those too; a scrutinee written where it stands has none.
+match-scrutinee-path-hidden-member	gens	y: {kind: hide("db"), port: 1}\nx: match($.y, {kind: "svc"}, "service", {kind: "db"}, "database", "other")	{"x":"database","y":{"port":1}}
+match-scrutinee-path-hidden-member-sealed-pattern	gens	y: {c: hide("b"), d: 1}\nx: match($.y, close({d: 1}), "all", "more")	{"x":"more","y":{"d":1}}
+match-scrutinee-written-hidden-member-sealed-pattern	gens	x: match({c: hide("b"), d: 1}, close({d: 1}), "all", "more")	{"x":"all"}
+match-scrutinee-name-hidden-member	gens	%Y = {c: hide("b"), d: 1}\nx: match(%Y, {c: "b", d: 1}, "all", "more")	{"x":"all"}
+match-scrutinee-path-hidden-member-below	gens	y: {c: {e: hide("b")}, d: 1}\nx: match($.y, {c: {e: "b"}, d: 1}, "all", "more")	{"x":"all","y":{"c":{},"d":1}}
+match-scrutinee-relative-path-hidden-member	gens	x: {a: {c: hide(2), d: 1}, b: match(.a, {c: 2}, "all", "more")}	{"x":{"a":{"d":1},"b":"all"}}
+match-scrutinee-path-hidden-element	gens	y: [hide(1), 2]\nx: match($.y, [1, 2], "all", "more")	{"x":"more","y":[2]}
+match-scrutinee-call-over-a-hidden-member	gens	y: {c: hide(2), d: 1}\nx: match(filter($.y, integer), close({d: 1}), "all", "more")	{"x":"all","y":{"d":1}}
+match-scrutinee-sum-over-a-hidden-member	gens	y: {c: hide(2), d: 1}\nx: match(sum($.y), 1, "all", "more")	{"x":"all","y":{"d":1}}
+
+# No map or list meets a number's bound, or a `neq` of a scalar, so a
+# match that reads the map it stands in passes such a pattern by, as it
+# passes a scalar kind by.
+match-own-map-against-a-bound	gens	x: {c: match($.x, min(1), 3, true), a: 2}	{"x":{"a":2,"c":true}}
+match-own-map-against-neq	gens	x: {c: match($.x, neq(1), 3, true), a: 2}	{"x":{"a":2,"c":true}}
+match-own-map-against-a-text-bound	gens	x: {c: match($.x, min("b"), 3, true), a: 2}	{"x":{"a":2,"c":true}}
+match-own-map-against-a-choice-with-a-bound	gens	x: {c: match($.x, string | min(1), 3, true), a: 2}	{"x":{"a":2,"c":true}}
+match-own-map-against-a-meet-with-a-bound	gens	x: {c: match($.x, integer & min(1), 3, true), a: 2}	{"x":{"a":2,"c":true}}
+match-own-list-against-a-bound	gens	x: [match($.x, min(1), 3, true), 2]	{"x":[true,2]}
+match-own-map-against-a-bound-in-a-call	gens	x: {c: upper(match($.x, min(1), "a", "b")), a: 2}	{"x":{"a":2,"c":"B"}}
+match-own-map-against-a-bound-below	gens	x: {c: {d: match($.x, min(1), 3, true)}, a: 2}	{"x":{"a":2,"c":{"d":true}}}
+match-own-map-against-a-kind	gens	x: {c: match($.x, integer, 3, true), a: 2}	{"x":{"a":2,"c":true}}
+
+# A scrutinee read from a hidden map holds the check beside its kind.
+match-scrutinee-with-a-check-in-a-hidden-map	gens	y: hide({c: boolean & must(true, "m")})\nx: match($.y, {c: 1}, 1, 2)	{"x":2}
+
+# A pattern with a path or a call in it reads as the scrutinee does.
+match-pattern-choice-of-a-call	gens	x: {c: "a", v: match("A", (upper(.c) | "z"), 1, 2)}	{"x":{"c":"a","v":1}}
+name-match-pattern-choice-of-a-call	gens	%T = {c: string, v: match("A", (upper(.c) | "z"), 1, 2)}\nx: %T & {c: "a"}	{"x":{"c":"a","v":1}}
+type-match-pattern-call	gens	T: type({s: string, z: string, m: match(.z, upper(.s), 1, 2)})\nx: $.T & {s: "a", z: "A"}	{"x":{"m":1,"s":"a","z":"A"}}
+type-match-pattern-call-other-arm	gens	T: type({s: string, z: string, m: match(.z, upper(.s), 1, 2)})\nx: $.T & {s: "a", z: "B"}	{"x":{"m":2,"s":"a","z":"B"}}
+match-pattern-map-at-the-place-of-the-call	gens	x: {b: 1} & match({k: 1}, {k: ..b}, {v: 2}, {v: 3})\nb: 5	{"b":5,"x":{"b":1,"v":3}}
+match-pattern-map-at-the-place-of-the-call-taken	gens	x: {b: 5} & match({k: 1}, {k: ..b}, {v: 2}, {v: 3})\nb: 1	{"b":1,"x":{"b":5,"v":2}}
+match-pattern-map-reads-two-steps-up	gens	x: {b: 1, y: match({k: 1}, {k: ...b}, {v: 2}, {v: 3})}\nb: 5	{"b":5,"x":{"b":1,"y":{"v":3}}}
+match-pattern-list-at-the-place-of-the-call	gens	x: {b: 5} & match([1], [..b], {v: 2}, {v: 3})\nb: 1	{"b":1,"x":{"b":5,"v":2}}
+match-pattern-nested-map-at-the-place-of-the-call	gens	x: match({k: {j: 1}}, {k: {j: ...b}}, 2, 3)\nb: 1	{"b":1,"x":2}
+match-pattern-of-a-scalar-path	gens	x: {b: 1, m: match(1, .b, 2, 3)}	{"x":{"b":1,"m":2}}
+match-pattern-map-with-a-check	gens	x: {b: 5} & match({k: 1}, {k: min(..b)}, {v: 2}, {v: 3})\nb: 1	{"b":1,"x":{"b":5,"v":2}}
+
+# Two matches of a type that read one another settle in the copy, whichever is written first.
+type-match-over-a-match	gens	T: type({u: match(.t, true, 1, 2), t: match(.e, "p", true, false), e: "p" | "d"})\nx: $.T & {e: "p"}	{"x":{"e":"p","t":true,"u":1}}
+type-match-over-a-match-written-last	gens	T: type({t: match(.e, "p", true, false), u: match(.t, true, 1, 2), e: "p" | "d"})\nx: $.T & {e: "p"}	{"x":{"e":"p","t":true,"u":1}}
+type-match-in-a-result	gens	T: type({x: match(.z, 1, [match($.y, {a: 1}, 2, 3)], 4), z: integer})\ny: {a: 1}\nw: $.T & {z: 1}	{"w":{"x":[2],"z":1},"y":{"a":1}}
+type-match-over-an-absent-member	gens	T: type({z: maybe(.k), b: match(.z, 1, 1, 2)})\nx: $.T	{"x":{}}
+
+# A member that is a written nil takes no value, so what holds one matches no pattern.
+match-a-map-with-a-nil	gens	x: match({k: nil}, {k: 2}, 5, 6)	{"x":6}
+match-a-map-with-a-nil-by-a-nil	gens	x: match({k: nil}, {k: nil}, 5, 6)	{"x":6}
+match-a-map-with-a-nil-below	gens	x: match({a: {k: nil}}, {a: {k: 2}}, 5, 6)	{"x":6}
+match-a-map-with-a-nil-by-a-kind	gens	x: match({k: nil}, map, 5, 6)	{"x":6}
+match-a-map-with-a-nil-beside	gens	x: match({a: 1, k: nil}, {a: 1}, 5, 6)	{"x":6}
+match-a-list-with-a-nil	gens	x: match([1, nil], [1, 2], 5, 6)	{"x":6}
+match-a-list-with-a-nil-by-a-kind	gens	x: match([nil], list, 5, 6)	{"x":6}
+match-by-a-map-with-a-nil	gens	x: match({k: 2}, {k: nil}, 5, 6)	{"x":6}
+match-a-map-with-an-optional-nil	gens	x: match({k: 2, j?: nil}, {k: 2}, 5, 6)	{"x":5}
+
+# A name whose body is a match isn't closed where the match gives a type, whatever it chooses by.
+name-match-gives-a-type-left-open	gens	%T = match(1, 1, type({x: integer}))\nv: %T & {x: 1, y: 2}	{"v":{"x":1,"y":2}}
+name-match-by-a-path-gives-a-type-left-open	gens	%T = match($.k, 1, type({x: integer}))\nk: 1\nv: %T & {x: 1, y: 2}	{"k":1,"v":{"x":1,"y":2}}
+name-match-in-a-match-gives-a-type-left-open	gens	%T = match(1, 1, match(1, 1, type({x: integer})))\nv: %T & {x: 1, y: 2}	{"v":{"x":1,"y":2}}
+name-match-gives-a-type-as-a-template	gens	%T = match(1, 1, type({x: integer}))\nv: {&: %T, a: {x: 1, y: 2}}	{"v":{"a":{"x":1,"y":2}}}
+path-to-a-match-that-gives-a-type-closed	errc	t: match(1, 1, type({x: integer}))\nv: $.t & {x: 1, y: 2}	closed
+
+# A default's match waits for the document, since a value still to come overrules the default whatever the match gives.
+match-as-a-default-overruled	gens	x: {b: *match($.d, 1, true, true) | *2 | number}\nx: {b: 3}\nd: "a"	{"d":"a","x":{"b":3}}
+match-as-a-default-overruled-in-a-type	gens	x: type({b: *match($.d, 1, true, true) | *2 | number})\ny: $.x & {b: 3}\nd: "a"	{"d":"a","y":{"b":3}}
+match-in-a-default-overruled	gens	x: {b: *{a: match($.d, 1, 5, 6)} | *{a: 2} | map}\nx: {b: {a: 3}}\nd: 1	{"d":1,"x":{"b":{"a":3}}}
+match-in-a-call-in-a-default-overruled	gens	x: {b: *upper(match($.d, 1, "a", 6)) | *2 | number}\nx: {b: 3}\nd: 1	{"d":1,"x":{"b":3}}
+match-as-a-default-beside-another	errc	x: {b: *match($.d, 1, true, true) | *2 | number}\nd: "a"	disjunct_no_gen
+match-as-a-default-beside-another-unread	gens	x: hide(*match($.y, boolean, "b", 1) | *2 | "a")\ny: "a"	{"y":"a"}
+match-as-a-default-over-a-chain	gens	x: *match($.a, 1, 1, 2) | 3\na: match($.b, 1, 1, 2)\nb: match($.c, 1, 1, 2)\nc: 1	{"a":1,"b":1,"c":1,"x":1}
+
+# A pattern that reads what a call makes waits for it, whichever is written first.
+match-pattern-in-a-template-reads-a-sum	gens	x: match({v: 1}, {&: $.q}, "y", "n")\nq: sum([0, 1])	{"q":1,"x":"y"}
+match-pattern-in-a-template-reads-a-sum-written-first	gens	q: sum([0, 1])\nx: match({v: 1}, {&: $.q}, "y", "n")	{"q":1,"x":"y"}
+match-pattern-in-a-list-template-reads-a-sum	gens	x: match([1], [&: $.q], "y", "n")\nq: sum([0, 1])	{"q":1,"x":"y"}
+match-pattern-in-a-list-template-reads-a-sum-written-first	gens	q: sum([0, 1])\nx: match([1], [&: $.q], "y", "n")	{"q":1,"x":"y"}
+match-pattern-by-a-path-reads-a-sum	gens	x: match({v: 1}, $.p, "y", "n")\np: {&: $.q}\nq: sum([0, 1])	{"p":{},"q":1,"x":"y"}
+match-pattern-by-a-path-reads-a-sum-written-first	gens	q: sum([0, 1])\nx: match({v: 1}, $.p, "y", "n")\np: {&: $.q}	{"p":{},"q":1,"x":"y"}

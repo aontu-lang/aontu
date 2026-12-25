@@ -12,6 +12,7 @@ declare class NilVal extends Val {
     attempt?: string;
     details?: Record<string, any>;
     declaredAt?: string;
+    overKind?: boolean;
     static make: (ctx?: AontuContext, why?: any, av?: Val, bv?: Val, attempt?: string, details?: Record<string, any>) => NilVal;
     constructor(spec?: {
         why?: string;
@@ -27,4 +28,5 @@ declare class NilVal extends Val {
     inspection(): any;
 }
 declare const TRIAL_NIL: NilVal;
-export { NilVal, TRIAL_NIL, };
+declare const TRIAL_OVER_KIND: NilVal;
+export { NilVal, TRIAL_NIL, TRIAL_OVER_KIND, };

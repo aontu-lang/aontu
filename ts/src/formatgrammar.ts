@@ -769,6 +769,14 @@ function same(a: number, b: number, ci: boolean): boolean {
 // which defines a rule and so holds `=`.
 const RULE_NAME = /^[A-Za-z][A-Za-z0-9-]*$/
 
+// Why a reader refuses a text it stops in at code point `stop`, which is
+// `cp`, or undefined at the text's end.
+function stopWhy(stop: number, cp: number | undefined): string {
+  return undefined === cp ? 'the text ends too soon' :
+    'character ' + (stop + 1) + ', ' + hex(cp) + ', is not admitted'
+}
+
+
 // Why the grammars, met together, refuse s, or undefined where they admit it.
 function grammarWhy(gs: Grammar[], s: string): string | undefined {
   const cps = [...s]
@@ -776,9 +784,7 @@ function grammarWhy(gs: Grammar[], s: string): string | undefined {
     const stop = recognise(g, s)
     if (-1 !== stop) {
       return undefined === stop ? 'the step bound of ' + FORMAT_STEP_MAX + ' is reached' :
-        stop === cps.length ? 'the text ends too soon' :
-          'character ' + (stop + 1) + ', ' + hex(cps[stop].codePointAt(0) as number) +
-          ', is not admitted'
+        stopWhy(stop, cps[stop]?.codePointAt(0))
     }
   }
   return undefined
@@ -811,7 +817,7 @@ const DEFINED_FORMATS = new Set(['date-time', 'date', 'time', 'duration', 'email
 
 function isDefinedFormat(name: string): boolean {
   return DEFINED_FORMATS.has(name)
-} /* node:coverage ignore next 13 */
+} /* node:coverage ignore next 14 */
 
 
 export type { Grammar }
@@ -821,6 +827,7 @@ export {
   recognise,
   formatOf,
   grammarWhy,
+  stopWhy,
   isDefinedFormat,
   hex,
   FORMAT_STEP_MAX,

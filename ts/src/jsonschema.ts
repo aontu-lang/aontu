@@ -778,6 +778,9 @@ function fromVal(ctx: Ctx, path: string[], v: any): any {
 
 
 function fromValRef(ctx: Ctx, path: string[], v: any): any {
+  if (true === v.arrives) {
+    return sealedOut(ctx, path, v.peg[0])
+  }
   if (null != v.through) {
     loseRead(ctx, path, v.through)
   }
@@ -1437,7 +1440,7 @@ function sealedOut(ctx: Ctx, path: string[], r: any): any {
   if (undefined === def) {
     return fromVal(ctx, path, arrived(refs.actx, bag))
   }
-  const sealed: any = containsRecurseOf(bag, def.target, 0, refs.root, new Set(), r.template) ? bag :
+  const sealed: any = containsRecurseOf(bag, def.target, refs.root, r.template) ? bag :
     arrived(refs.actx, bag)
   if (sealed === bag || refs.sealing.has(def)) {
     if (sealed !== bag) {

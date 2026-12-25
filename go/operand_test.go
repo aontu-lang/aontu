@@ -39,6 +39,11 @@ func TestReadByExtensionReadsTheEntryAsData(t *testing.T) {
 		"max_depth" != err.(*AontuError).Code {
 		t.Fatalf("%v", err)
 	}
+	// Keys with no value stand side by side in a data file.
+	if v, err = deep.Unify("a:\nb:\nc:\nd:\ne:\nf:\ng: 1\n"); nil != err ||
+		`{"a":null,"b":null,"c":null,"d":null,"e":null,"f":null,"g":1}` != v.Canon() {
+		t.Fatalf("%v %v", v, err)
+	}
 
 	report := Vet("port: integer", "port:\n  - 1\n",
 		&VetOptions{DataPath: "d.yaml", ReadByExtension: true})

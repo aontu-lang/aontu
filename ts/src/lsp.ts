@@ -14,7 +14,7 @@ import { why } from './query'
 import { format } from './format'
 import { utf8Bytes } from './escape'
 import { dirname, isAbsolute, relative, sep } from 'node:path'
-import { existsSync } from 'node:fs'
+import { statSync } from 'node:fs'
 
 import { cmpCodePoint } from './keyorder'
 import {
@@ -242,7 +242,7 @@ function placeOf(nil: any, inc: Includes): { site: any, len: number, where: stri
       return { site: nil.secondary.site, len: siteExtent(nil.secondary), where: '' }
     }
     const at = inc.at(from.site.url, from.site.load)
-    if (undefined !== at) {
+    if (undefined !== at && 0 < from.site.row) {
       return { site: at, len: 1, where: inc.where(from.site) }
     }
   }
@@ -272,7 +272,8 @@ function siteExtent(v: any): number {
 function nilMessage(nil: any): string {
   const attempt = nil.attempt ?? (null == nil.secondary ? 'resolve' : 'unify')
   let msg = 'Cannot ' + attempt + ' value'
-  if (null != nil.primary) {
+  // A refusal raised with no operand stands as its own, and names no value.
+  if (null != nil.primary && nil !== nil.primary) {
     msg += ': ' + nil.primary.canon
     if (null != nil.secondary) {
       msg += ' with value: ' + nil.secondary.canon
@@ -922,7 +923,8 @@ function percentDecode(text: string): string {
 function baseOf(uri: unknown, trust?: any): string | undefined {
   const path = uriToPath(uri)
   const dir = undefined === path || null != trust?.include?.mem ? undefined : dirname(path)
-  return undefined !== dir && existsSync(dir) ? dir : undefined
+  return undefined !== dir &&
+    true === statSync(dir, { throwIfNoEntry: false })?.isDirectory() ? dir : undefined
 }
 
 

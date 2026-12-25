@@ -3,17 +3,27 @@
 package aontu
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 )
+
+// How each segment of a path counts a list's elements: as they stand, as a path is written, or as a file's root was
+// placed.
+type counts func(at int) int
+
+const countStands, countWritten, countPlaced = -1, 0, 1
 
 type RecurseVal struct {
 	base
 	// The target path, absolute from the root, as the reference spelled it.
 	target []string
+	counts counts
 	// Expansion depth so far along this chain, charged against the
 	// depth budget (the T-1 backstop).
 	xc int
+	// The path itself, while only a call that may answer without it leads back here: it's asked again on each pass.
+	reask *RefVal
 }
 
 func newRecurse(target []string, xc int) *RecurseVal {
@@ -34,15 +44,82 @@ func (r *RecurseVal) body(ctx *Ctx) Val {
 	if nil == ctx {
 		return nil
 	}
-	node := walkPlace(ctx.root, r.target)
-	if nil == node {
-		node = walkPlace(ctx.fixroot, r.target)
+	place := ""
+	read := func(path []string, how counts) Val {
+		at := func(root Val) Val {
+			there, _ := standingPath(root, path, how, false)
+			place = strings.Join(there, "\x00")
+			return walkPlace(root, there)
+		}
+		if node := at(ctx.fixroot); nil != node {
+			return node
+		}
+		return at(ctx.root)
 	}
-	// A hide() or type() still to settle marks the definition, not what a use of it unfolds.
-	for fv, ok := node.(*FuncVal); ok && pendingMarkWrapper(fv) && 0 < len(fv.peg); fv, ok = node.(*FuncVal) {
-		node = fv.peg[0]
+	// A hide() or type() still to settle marks the definition, not what a use of it unfolds, and one that is a path
+	// unfolds as what it names.
+	node := read(r.target, r.counts)
+	for seen := map[Val]bool{}; nil != node && !seen[node]; {
+		seen[node] = true
+		switch n := node.(type) {
+		case *RefVal:
+			if to := n.namedPlace(); nil != to {
+				if named := read(to, n.counts(0)); nil != named {
+					node = named
+				}
+			}
+		case *FuncVal:
+			if pendingMarkWrapper(n) && 0 < len(n.peg) {
+				node = n.peg[0]
+			}
+		}
 	}
-	return node
+	// A pass changes a definition where it stands, so every use of it unfolds one copy, whichever is read first.
+	kept := ctx.bodies[place]
+	if nil == kept && nil != node {
+		kept = instanceClone(node, cp(node.vpath()))
+		if nil != ctx.bodies {
+			ctx.bodies[place] = kept
+		}
+	}
+	return kept
+}
+
+// level is one level of the definition, once it has assembled, as its own path copies it here.
+func (r *RecurseVal) level(ctx *Ctx) Val {
+	bodyv := r.body(ctx)
+	if nil == bodyv {
+		return nil
+	}
+	level := undeclared(liftCopy(instanceClone(bodyv, cp(r.path)), false))
+	forceRootPath(level, cp(r.path))
+	// A body that sits deeper than this place takes its paths from the place, as a copy does.
+	if at := bodyv.vpath(); len(r.path) < len(at) && !slices.Contains(at, "&") {
+		setPaths(level, cp(r.path))
+	}
+	return level
+}
+
+// asked is what the path comes to now: this recursion again, or a value that doesn't lead back.
+func (r *RecurseVal) asked(ctx *Ctx) Val {
+	path := r.reask
+	setPaths(path, cp(r.path))
+	path.mtype, path.mhide = r.mtype, r.mhide
+	path.setCopiedBy(r.copiedBy())
+	path.rxc = r.xc
+	return path.Unify(top(), ctx)
+}
+
+// beside is a term the recursion waits with, which is settled beside a settled one until data arrives.
+func (r *RecurseVal) beside(peer Val, waits bool) Val {
+	out := newConjunct([]Val{r, peer})
+	copyMarks(out, r)
+	out.path = cp(r.path)
+	out.waits = waits
+	if !waits && DONE == peer.Dc() {
+		out.setDc(DONE)
+	}
+	return out
 }
 
 // walkTarget descends a tree by the residual's absolute target path,
@@ -91,10 +168,132 @@ func walkPlace(root Val, at []string) Val {
 	return node
 }
 
+// standingPath is a path with each position as where its element stands now, whatever the list has dropped since (rulings
+// 18 and 24): a path counts an element found absent, but none that its own mark leaves out. False is a path to an absent
+// element; one through it is read in the value the document comes to, whose lists count neither: `final`.
+func standingPath(root Val, path []string, counts counts, final bool) ([]string, bool) {
+	how := make([]int, len(path))
+	moves := false
+	for at := range path {
+		how[at] = countWritten
+		if _, ok := listIndex(path[at]); !ok {
+			how[at] = countStands
+		} else if nil != counts {
+			how[at] = counts(at)
+		}
+		moves = moves || countStands != how[at]
+	}
+	if !moves {
+		return path, true
+	}
+	out := cp(path)
+	hide, typ := false, false
+	node := root
+	for at := 0; at < len(path) && nil != node; at++ {
+		for _, v := range []Val{throughWrap(node), unmarked(node)} {
+			f, call := v.(*FuncVal)
+			hide = hide || v.markedHide() || (call && "hide" == f.name)
+			typ = typ || v.markedType() || (call && "type" == f.name)
+		}
+		switch n := unmarked(node).(type) {
+		case *MapVal:
+			node = n.peg[out[at]]
+		case *ListVal:
+			to, ok := listIndex(path[at])
+			if countStands != how[at] {
+				to = standsAt(n, to, how[at], hide, typ, final)
+				if !final && (0 > to || (to < len(n.peg) && isAbsent(n.peg[to]))) {
+					if len(path)-1 == at {
+						return path, false
+					}
+					return standingPath(root, path, counts, true)
+				}
+				out[at] = itoa(to)
+			}
+			node = nil
+			if ok && 0 <= to && to < len(n.peg) {
+				node = n.peg[to]
+			}
+		case *ConjunctVal:
+			node = declaration(n, out[at])
+		default:
+			node = nil
+		}
+	}
+	return out, true
+}
+
+// standsAt is where a position's element stands. One before it that could still be left out holds a path back, which
+// waits with it.
+func standsAt(l *ListVal, at, how int, hide, typ, final bool) int {
+	if countPlaced == how && nil == l.was[0] {
+		return at
+	}
+	places := l.counted
+	if countPlaced == how {
+		places = l.was[1]
+	} else if final || nil == places {
+		order, size := l.was[0], len(l.was[0])
+		if final || nil == order {
+			order, size = nil, len(l.peg)
+		}
+		places = []int{}
+		for to := range size {
+			if nil != order {
+				to = order[to]
+			}
+			if 0 <= to && couldLeave(l.peg[to], hide, typ, final) {
+				if at < len(places) {
+					return places[at]
+				}
+				return to
+			}
+			if 0 > to || !(leavesItself(l.peg[to], hide, typ) || (final && isAbsent(l.peg[to]))) {
+				places = append(places, to)
+			}
+			if final && at < len(places) {
+				return to
+			}
+		}
+		if !final {
+			l.counted = places
+		}
+	}
+	if len(places) <= at {
+		return len(l.peg)
+	}
+	return places[at]
+}
+
+func couldLeave(e Val, hide, typ, final bool) bool {
+	if DONE == e.Dc() {
+		return false
+	}
+	f, call := e.(*FuncVal)
+	return (final && undecided(e)) || (call && ("match" == f.name || "maybe" == f.name) &&
+		slices.ContainsFunc(f.peg, func(arg Val) bool { return leavesItself(arg, hide, typ) }))
+}
+
+// leavesItself is whether an element's own mark, one its list has not, leaves it out.
+func leavesItself(e Val, hide, typ bool) bool {
+	e = throughWrap(e)
+	switch n := e.(type) {
+	case *FuncVal:
+		if ("hide" == n.name && !hide) || ("type" == n.name && !typ) {
+			return true
+		}
+	case *ConjunctVal:
+		if slices.ContainsFunc(n.peg, func(t Val) bool { return leavesItself(t, hide, typ) }) {
+			return true
+		}
+	}
+	return (e.markedHide() && !hide) || (e.markedType() && !typ)
+}
+
 func unmarked(v Val) Val {
 	v = throughWrap(v)
 	if fv, ok := v.(*FuncVal); ok && pendingMarkWrapper(fv) && 0 < len(fv.peg) {
-		return throughWrap(fv.peg[0])
+		return unmarked(fv.peg[0])
 	}
 	return v
 }
@@ -115,10 +314,16 @@ func (r *RecurseVal) Unify(peer Val, ctx *Ctx) Val {
 	// The self-drive: the residual waits for structure. A nil-valued
 	// peer never arrives; unite's ladder absorbs it.
 	if nil == peer || isTop(peer) {
+		if nil != r.reask {
+			return r.asked(ctx)
+		}
 		return r
 	}
 
 	if pr, ok := peer.(*RecurseVal); ok && r.sameTarget(pr) {
+		if nil != r.reask {
+			return pr
+		}
 		return r
 	}
 
@@ -128,20 +333,18 @@ func (r *RecurseVal) Unify(peer Val, ctx *Ctx) Val {
 	}
 
 	concrete := false
-	switch peer.(type) {
+	switch p := peer.(type) {
 	case *MapVal, *ListVal, *ScalarVal, *ScalarKindVal, *MapKindVal, *ListKindVal:
 		concrete = true
+	case *ConstraintVal:
+		concrete = "" != p.domain && nil == p.pending
 	}
 
-	// Its own expansion's copy is not data: decision 7 of sketch/DEFINITION.0.md section 7.
+	// CONCRETE STRUCTURE, or a kind or a scalar's bound, which pick the
+	// body's branch as structure does: expand one level against it. An expansion's own copy
+	// is not data, and waits for some: decision 7 of sketch/DEFINITION.0.md section 7.
 	key := strings.Join(r.target, "\x00")
-	if concrete && key == peer.copiedBy() {
-		return r
-	}
-
-	// CONCRETE STRUCTURE, or a kind, which picks the body's branch as
-	// structure does: expand one level against it.
-	if concrete {
+	if concrete && "" == peer.copiedBy() {
 		maxDepth := ctx.budgetDepth
 		if 0 == maxDepth {
 			maxDepth = maxUniteDepth
@@ -150,36 +353,37 @@ func (r *RecurseVal) Unify(peer Val, ctx *Ctx) Val {
 			return makeNilErrFull(ctx, "recursion_budget", r, peer, "recurse",
 				map[string]string{"target": r.targetSpelling()})
 		}
-		bodyv := r.body(ctx)
-		if nil == bodyv {
-			// The definition has not assembled yet (an early pass): wait.
-			out := newConjunct([]Val{r, peer})
-			copyMarks(out, r)
-			out.path = cp(r.path)
-			out.waits = true
-			return out
+		// A definition this evaluation has refused as a cycle is not unfolded again, nor, in one pass, one that ran
+		// past the depth budget with the same value: where a level is tried twice, each would double the work.
+		trials := ctx.trialsOf()
+		if refused := trials.cycleOf[key]; nil != refused {
+			if slices.Contains(ctx.err, refused) {
+				return refused
+			}
+			if past, seen := ctx.tooDeep[key+"\x00"+peer.Canon()]; seen && past <= r.xc {
+				trials.cycles++
+				return makeNilErr(ctx, "unify_cycle", r, peer)
+			}
 		}
-		level := undeclared(instanceClone(bodyv, cp(r.path)))
-		forceRootPath(level, cp(r.path))
-		// A body that sits deeper than this place takes its paths from the place, as a copy does.
-		if at := bodyv.vpath(); len(r.path) < len(at) && !slices.Contains(at, "&") {
-			setPaths(level, cp(r.path))
+		level := r.level(ctx)
+		if nil == level {
+			// The definition has not assembled yet (an early pass).
+			return r.beside(peer, true)
 		}
-		walkMark(level, true, false, true, false)
-		walkMarkVals(level, func(n Val) { n.setCopiedBy(key) })
+		markCopied(level, key)
 		bumpRecurse(level, r.xc+1)
-		return unite(ctx, level, peer)
+		cycles := trials.cycles
+		out := metData(unite(ctx, level, peer))
+		if cycles != trials.cycles {
+			trials.cycleOf[key] = trials.cycle
+			if nil != ctx.tooDeep {
+				ctx.tooDeep[key+"\x00"+peer.Canon()] = r.xc
+			}
+		}
+		return out
 	}
 
-	// Anything else waits beside the residual, and beside a settled
-	// peer the meet is settled until data arrives.
-	out := newConjunct([]Val{r, peer})
-	copyMarks(out, r)
-	out.path = cp(r.path)
-	if DONE == peer.Dc() {
-		out.setDc(DONE)
-	}
-	return out
+	return r.beside(peer, nil != r.reask)
 }
 
 func (r *RecurseVal) targetSpelling() string {
@@ -210,84 +414,187 @@ func (r *RecurseVal) Gen(ctx *Ctx) (any, error) {
 	return nil, &AontuError{Msg: n.FullMessage("", "", nil), Code: "recursion_unexpanded"}
 }
 
-func containsRecurseOf(v Val, target []string, depth int) bool {
-	return reachesRecurse(v, target, depth, nil, map[string]bool{}, false)
+// A level that met data is data, whichever arm stands.
+func metData(v Val) Val {
+	v.setCopiedBy("")
+	switch n := v.(type) {
+	case *DisjunctVal:
+		for _, arm := range n.peg {
+			metData(arm)
+		}
+	case *PrefVal:
+		metData(n.peg)
+	}
+	return v
 }
 
-// reachesRecurse follows each alias v names too, given the root.
-func reachesRecurse(v Val, target []string, depth int, root Val, seen map[string]bool, links bool) bool {
-	if nil == v || 8 < depth {
-		return false
-	}
-	v = unmarked(v)
+func markCopied(level Val, target string) {
+	walkMarkVals(level, func(n Val) { n.setCopiedBy(target) })
+}
+
+func writtenPlace(v Val) string {
+	return fmt.Sprint(v.pos(), "\x00", v.srcurl())
+}
+
+// How a place is reached: in the open, in a call or a default that reads it, or in a call that may answer without it.
+const (
+	wayOpen = iota
+	wayHeld
+	wayPicked
+)
+
+// What a default or a call holds to answer with, beside what it chooses by, and how it holds it.
+func answers(v Val) ([]Val, int) {
 	switch n := v.(type) {
-	case *RecurseVal:
-		same := len(n.target) == len(target)
-		for i := 0; same && i < len(target); i++ {
-			same = n.target[i] == target[i]
+	case *PrefVal:
+		return []Val{n.peg}, wayHeld
+	case *FuncVal:
+		switch n.name {
+		case "copy", "move", "pref":
+			return n.peg, wayOpen
+		case "maybe", "super":
+			return n.peg, wayHeld
+		case "filter":
+			return n.peg[min(1, len(n.peg)):], wayHeld
 		}
-		// Another definition's residual reaches what that definition reaches.
-		if key := strings.Join(n.target, "\x00"); !same && nil != root && !seen[key] {
-			seen[key] = true
-			return reachesRecurse(walkPlace(root, n.target), target, depth+1, root, seen, links)
+		if generatorFuncs[n.name] && 0 < len(n.peg) {
+			by := chosenBy(n, n.peg)
+			return slices.DeleteFunc(slices.Clone(n.peg), func(a Val) bool { return slices.Contains(by, a) }), wayPicked
 		}
-		return same
-	case *RefVal:
-		same := len(n.peg) == len(target)
-		for i, p := range n.peg {
-			seg, ok := p.(string)
-			same = same && ok && seg == target[i]
+	case *ConstraintVal:
+		if nil != n.pending && "when" == n.pending.atom {
+			return trialSchemas(n), wayPicked
 		}
-		if same || nil == root {
-			return same
+		if nil != n.pending && "must" == n.pending.atom {
+			return n.pending.args[:1], wayHeld
 		}
-		// A path reaches what its target reaches, as a name does.
-		at := n.namedPlace()
-		if key := strings.Join(at, "\x00"); nil != at && !seen[key] {
-			seen[key] = true
-			return reachesRecurse(walkPlace(root, at), target, depth+1, root, seen, links)
+		out := slices.Clone(trialSchemas(n))
+		for _, m := range n.musts {
+			out = append(out, m.v)
 		}
-		return false
-	case *MapVal:
-		for _, k := range n.keys {
-			if reachesRecurse(n.peg[k], target, depth+1, root, seen, links) {
-				return true
-			}
-		}
-		if nil != n.spread && reachesRecurse(n.spread, target, depth+1, root, seen, links) {
-			return true
-		}
-	case *ListVal:
-		for _, e := range n.peg {
-			if reachesRecurse(e, target, depth+1, root, seen, links) {
-				return true
-			}
-		}
-		if nil != n.spread && reachesRecurse(n.spread, target, depth+1, root, seen, links) {
-			return true
-		}
-	case *ConjunctVal:
-		for _, e := range n.peg {
-			if reachesRecurse(e, target, depth+1, root, seen, links) {
-				return true
-			}
-		}
-	case *DisjunctVal:
-		for _, e := range n.peg {
-			if reachesRecurse(e, target, depth+1, root, seen, links) {
-				return true
-			}
-		}
+		return out, wayHeld
 	}
-	// A link's template is part of a name's body: the name inside it makes the body recursive.
-	if name := aliasBareName(target[0]); links || (1 == len(target) && aliasRe.FindString(name) == name) {
-		for _, t := range linkTemplates(v) {
-			if reachesRecurse(t, target, depth+1, root, seen, links) {
-				return true
-			}
+	return nil, wayOpen
+}
+
+// ways is what of a value leads back to a place: a path in the open, or those written in a call or a default, each of
+// which leads back only for itself, since each copy of it would be read again.
+type ways struct {
+	open, called bool
+	held         map[string]int
+}
+
+// wayKey is a value read from a root, and the place it's asked of.
+type wayKey struct {
+	root, v Val
+	target  string
+	links   bool
+}
+
+// waysBack follows each name or path v holds to what it names too, given the root.
+func waysBack(v Val, target []string, root Val, links bool) *ways {
+	out := &ways{held: map[string]int{}}
+	// The places followed, and how each was reached.
+	seen := map[string]int{}
+	name := aliasBareName(target[0])
+	named := links || (1 == len(target) && aliasRe.FindString(name) == name)
+	// `way` is how the walk came here, `inside` whether v is written in a call, and `each` whether in a template, whose
+	// calls are read at its members.
+	var follow func(v Val, way int, inside, each bool) bool
+	follow = func(v Val, way int, inside, each bool) bool {
+		if nil == v {
+			return false
 		}
+		// What a seal puts around a template that is a path is no call of the template's.
+		if f, ok := v.(*FuncVal); ok && f.arrives {
+			v = f.peg[0]
+		}
+		written := v
+		v = unmarked(v)
+		if each && written != v {
+			way, inside = max(way, wayHeld), true
+		}
+		within := func(e Val) bool { return follow(e, way, inside, each) }
+		// What the place it names reaches, as a name does.
+		reaches := func(at []string) bool {
+			key := strings.Join(at, "\x00")
+			if was, any := seen[key]; nil == root || nil == at || (any && was <= way) {
+				return false
+			}
+			seen[key] = way
+			to := walkPlace(root, at)
+			out.called = out.called || nil == to
+			return follow(to, way, false, false)
+		}
+		found := func(at string) bool {
+			if was, any := out.held[at]; inside && (!any || way < was) {
+				out.held[at] = way
+			}
+			out.called = out.called || wayOpen != way
+			return wayOpen == way
+		}
+		back := false
+		switch n := v.(type) {
+		case *RecurseVal:
+			if !slices.Equal(n.target, target) {
+				return reaches(n.target)
+			}
+			return found(writtenPlace(n))
+		case *RefVal:
+			if !n.spells(target) {
+				return reaches(n.namedPlace())
+			}
+			return found(writtenPlace(n))
+		case *MapVal:
+			back = slices.ContainsFunc(n.keys, func(k string) bool { return within(n.peg[k]) }) ||
+				follow(n.spread, way, inside, true)
+		case *ListVal:
+			back = slices.ContainsFunc(n.peg, within) || follow(n.spread, way, inside, true)
+		case *ConjunctVal:
+			back = slices.ContainsFunc(n.peg, within)
+		case *DisjunctVal:
+			back = slices.ContainsFunc(n.peg, within)
+		default:
+			given, how := answers(v)
+			if each {
+				how = max(how, wayHeld)
+			}
+			back = slices.ContainsFunc(given, func(e Val) bool {
+				return follow(e, max(way, how), inside || wayOpen != how, each)
+			})
+		}
+		// A link's template is part of a name's body: the name inside it makes the body recursive.
+		return back || (named && slices.ContainsFunc(linkTemplates(v), within))
 	}
-	return false
+	out.open = follow(v, wayOpen, false, false)
+	return out
+}
+
+// leadsBack tells whether what a path reads leads back to it. A way by a call may open as the pass makes the call: it's
+// looked for again. One by a call that may answer without this path is unsure until a settled pass changes nothing.
+func leadsBack(ctx *Ctx, rv *RefVal, v Val, target []string) (back, unsure bool) {
+	key := wayKey{ctx.root, v, strings.Join(target, "\x00"), rv.template}
+	if open, known := ctx.ways[key]; known {
+		return open, false
+	}
+	found := waysBack(v, target, ctx.root, rv.template)
+	if nil != ctx.ways && (found.open || !found.called) {
+		ctx.ways[key] = found.open
+	}
+	held, any := found.held[writtenPlace(rv)]
+	any = any && (rv.absolute || nil != rv.froot)
+	back = found.open || (any && (wayHeld == held || ctx.still))
+	return back, any && !back
+}
+
+// spells tells whether a path is written as these steps.
+func (rv *RefVal) spells(target []string) bool {
+	same := len(rv.peg) == len(target)
+	for i, p := range rv.peg {
+		seg, ok := p.(string)
+		same = same && ok && seg == target[i]
+	}
+	return same
 }
 
 // The place a name or an absolute path of plain steps names.
@@ -329,6 +636,36 @@ func linkTemplates(v Val) []Val {
 func isRecurse(v Val) bool {
 	_, ok := v.(*RecurseVal)
 	return ok
+}
+
+// holdsRecurse is whether a value holds a recursion, or a template that may: its path is read at its members.
+func holdsRecurse(v Val) bool {
+	found := false
+	walkVals(v, func(e Val) bool {
+		var spread Val
+		switch n := e.(type) {
+		case *MapVal:
+			spread = n.spread
+		case *ListVal:
+			spread = n.spread
+		}
+		found = found || isRecurse(e) || holdsRef(spread)
+		return !found
+	}, map[Val]bool{})
+	return found
+}
+
+// unexpanded is the recursion that a value comes to with nothing beside it but what an expansion copied.
+func unexpanded(v Val) *RecurseVal {
+	rest := []Val{v}
+	if cj, ok := v.(*ConjunctVal); ok {
+		rest = slices.DeleteFunc(slices.Clone(cj.peg), func(t Val) bool { return "" != t.copiedBy() && !isRecurse(t) })
+	}
+	if 1 != len(rest) {
+		return nil
+	}
+	rec, _ := rest[0].(*RecurseVal)
+	return rec
 }
 
 // bumpRecurse stamps the expansion depth onto every residual inside a

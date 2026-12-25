@@ -175,6 +175,8 @@ fmt-merge-not-trail-without-entry	fmt	s: {} # x\ns: b: 2\n	s: {}  # x\ns: b: 2\n
 fmt-merge-not-trail-on-comment	fmt	s: {\n  a: 1\n  # end\n} # x\ns: b: 2\n	s: {\n  a: 1\n  # end\n}  # x\n\ns: b: 2\n
 fmt-merge-trails-join	fmt	s: { a: 1 # y\n} # x\ns: b: 2\n	s: a: 1  # y # x\ns: b: 2\n
 fmt-repeat-nested-trail	fmt	a: {\n  b: { yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy: 1, c: 2 } # t\n  d: 3\n}\n	a: b: {\n  yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy: 1\n  c: 2\n}  # t\na: d: 3\n
+fmt-repeat-trails-join	fmt	s: { a: "the primary application server for the northern region of", b: 2 # inner\n } # outer\n	s: a: "the primary application server for the northern region of"\ns: b: 2  # inner  # outer\n
+fmt-repeat-trails-join-through-a-chain	fmt	a: {\n  b: {\n    c: {\n      x: 1\n    } # last\n  } # mid\n  e: 3\n}\n	a: b: c: x: 1  # last  # mid\na: e: 3\n
 fmt-call-no-hug-empty-call	fmt	a: f({ yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy: 1 }, g())\n	a: f(\n  { yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy:1 },\n  g()\n)\n
 fmt-call-argument-paren	fmt	a: f(({ yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy: 1 }))\n	a: f(\n  ({ yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy:1 })\n)\n
 fmt-call-comment-before-container-argument	fmt	a: f( # c\n  { yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy: 1 })\n	a: f(  # c\n  { yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy:1 }\n)\n
@@ -214,14 +216,61 @@ fmt-repeat-in-block	fmt	s: { a: 1, b: [xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 fmt-merge-in-block	fmt	s: { a: 1, b: [xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx], c: d: 1, c: e: 2 }\n	s: {\n  a: 1\n  b: [\n    xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\n    xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\n  ]\n  c: { d:1 e:2 }\n}\n
 fmt-merge-in-block-then-repeat	fmt	s: { a: 1, b: [xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx], c: d: "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy", c: e: 2 }\n	s: {\n  a: 1\n  b: [\n    xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\n    xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\n  ]\n  c: d: "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy"\n  c: e: 2\n}\n
 
-# A MULTI-DOCUMENT SOURCE -- two top-level bags, which the unifier
-# reads as a list of two documents -- formats to a single map, and
-# the self-check catches it: `{a:1}\n{b:2}` evaluates to
-# [{"a":1},{"b":2}] and the written text to {"a":1,"b":2}. Refused
-# in both ports rather than written, so no file is corrupted; the
-# defect is that a document the engine reads has no agreed form.
-# Open: sketch/FMT.0.md §9, the last boundary item.
-fmt-refuse-multi-document	fmt-refuse	{a:1}\n{b:2}\n	error:format_check
+# A LIST WITHOUT BRACKETS keeps its spread. At the root, a spread after
+# the first element keeps the comma the author wrote, since neither
+# `1 &: string` nor `&: string` on the line after `1` is a document; a
+# map there is an element of the list, and a pair would make the root a
+# map, so it keeps its braces. A parenthesis keeps its separators, and
+# reads `&:` after an element as the spread of the list it holds.
+fmt-root-list-spread-keeps-its-comma	fmt	1, &: string\n	1,\n&: string\n
+fmt-root-list-spread-after-more	fmt	1, 2, &: string\n	1\n2\n&: string\n
+fmt-root-list-open-element	fmt	1 &, 2\n	1 &,\n2\n
+fmt-root-list-map-and-spread	fmt	{ a: 1 }, &: { b: 2 }\n	{ a:1 },\n&: { b:2 }\n
+fmt-root-maps-keep-braces	fmt	{a:1}\n{b:2}\n	{ a:1 }\n{ b:2 }\n
+fmt-root-map-then-pair	fmt	{ a: 1 }\nb: 2\n	{ a:1 }\nb: 2\n
+fmt-parens-spread	fmt	a: (1, 2, &: number)\n	a: (1, 2, &: number)\n
+fmt-parens-spread-spaced	fmt	a: (1 2 &: number)\n	a: (1 2 &: number)\n
+fmt-parens-spread-block	fmt	a: (1, # one\n  2, &: number)\n	a: (\n  1,  # one\n  2,\n  &: number\n)\n
+fmt-parens-spread-first-is-a-map	fmt	a: (&: number)\n	a: ({ &: number })\n
+
+# AN OPEN VALUE KEEPS ITS COMMA. A value that ends wanting an operand --
+# elided, or after an operator, a prefix or a comment -- would take the
+# entry written after it on the next line as that operand, so a comma
+# ends it on its own line, or alone on the line after a comment.
+fmt-elided-value-keeps-its-comma	fmt	c: 3\na:, d: 4\n	c: 3\na:,\nd: 4\n
+fmt-elided-value-last	fmt	a: 1\nb:\n	a: 1\nb:\n
+fmt-elided-declaration-keeps-its-comma	fmt	%t =, d: 4\n	%t =,\nd: 4\n
+fmt-elided-declaration-in-a-list	fmt	x: [%t =, 2]\n	x: [%t =, 2]\n
+fmt-elided-value-in-a-map	fmt	x: { a:, b: 1 }\n	x: { a:, b:1 }\n
+fmt-elided-chain-element	fmt	x: [{ a: }, 2]\n	x: [a:, 2]\n
+fmt-elided-chain-value	fmt	a: { b: }\nc: 1\n	a: b:,\nc: 1\n
+fmt-elided-after-an-operator	fmt	a: 1 &, d: 4\n	a: 1 &,\nd: 4\n
+fmt-elided-after-a-broken-operator	fmt	a: 1\n  &, d: 4\n	a: 1\n  &,\n\nd: 4\n
+fmt-elided-after-a-prefix	fmt	a: *, d: 4\n	a: *,\nd: 4\n
+fmt-elided-value-then-a-comment	fmt	a:, # c\nd: 4\n	a:,  # c\nd: 4\n
+fmt-elided-value-comment-before-the-comma	fmt	a: # c\n, d: 4\n	a:  # c\n  ,\n\nd: 4\n
+fmt-parens-operand-takes-the-comma	fmt	x: (1 &, 2)\n	x: (1 &, 2)\n
+fmt-block-elided-declaration	fmt	server: { %port =, description: "the primary application server for the northern region" }\n	server: {\n  %port =,\n  description: "the primary application server for the northern region"\n}\n
+fmt-list-block-elided-chain-element	fmt	x: [{ a: }, { b: "the primary application server for the northern region of the cluster" }]\n	x: [\n  a:,\n  b: "the primary application server for the northern region of the cluster"\n]\n
+fmt-repeat-elided-value	fmt	server: { description: "the primary application server for the region", port:, host: "localhost" }\n	server: description: "the primary application server for the region"\nserver: port:,\nserver: host: "localhost"\n
+fmt-repeat-elided-value-last	fmt	server: { description: "the primary application server for the northern region", port: }\nhost: "localhost"\n	server: description: "the primary application server for the northern region"\nserver: port:,\n\nhost: "localhost"\n
+fmt-merge-elided-value	fmt	a: b:,\na: c: 1\nd: 2\n	a: { b:, c:1 }\nd: 2\n
+
+# BRACES THE READING NEEDS STAY. A declaration reads as one only inside
+# braces -- `z: %m = 1` is `z: 1` with `%m` declared -- so a map holding
+# only a declaration keeps them, as an element does before a
+# parenthesis or a dot, which would call it or read a path into it. A
+# statement whose map holds a declaration, a shorthand name or an
+# export is written as a block, not repeated.
+fmt-declaration-keeps-braces	fmt	z: { %m = 1 }\n	z: { %m = 1 }\n
+fmt-declaration-with-a-body-keeps-braces	fmt	z: { %t = { a: 1 } }\n	z: { %t = a:1 }\n
+fmt-declaration-element-keeps-braces	fmt	x: [{ %m = 1 }]\n	x: [{ %m = 1 }]\n
+fmt-declaration-value-prefix	fmt	z: %m = 1\n	z: %m = 1\n
+fmt-element-before-a-parenthesis-keeps-braces	fmt	x: [{ a: f } (2)]\n	x: [{ a:f } (2)]\n
+fmt-element-before-a-path-keeps-braces	fmt	x: [{ a: x } .b]\n	x: [{ a:x } .b]\n
+fmt-repeat-not-a-declaration	fmt	server: { %port = 8080, description: "the primary application server for the region" }\n	server: {\n  %port = 8080\n  description: "the primary application server for the region"\n}\n
+fmt-repeat-not-shorthand-names	fmt	%primary_server_address = "a"\n%secondary_server_address = "b"\n%tertiary_server_address = "c"\nservers: { %primary_server_address %secondary_server_address %tertiary_server_address }\n	%primary_server_address = "a"\n%secondary_server_address = "b"\n%tertiary_server_address = "c"\n\nservers: {\n  %primary_server_address\n  %secondary_server_address\n  %tertiary_server_address\n}\n
+fmt-repeat-not-an-export	fmt	z: { export({ %a }), description: "the primary application server for the region" }\n	z: {\n  export({ %a })\n  description: "the primary application server for the region"\n}\n
 
 # PARENTHESES PAST THE DEPTH BUDGET. The parse counts no level for a
 # parenthesis, so a value inside 1000 of them evaluates; the formatter

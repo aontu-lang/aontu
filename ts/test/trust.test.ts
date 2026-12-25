@@ -9,8 +9,9 @@ import * as Path from 'node:path'
 import { execFileSync } from 'node:child_process'
 
 import { Aontu } from '../dist/aontu'
+import { canonHash } from '../dist/hcanon'
 import { computeDiagnostics, LspHandler } from '../dist/lsp'
-import { withDepth } from '../dist/unify'
+import { driveArg } from '../dist/unify'
 import { top } from '../dist/val/top'
 import {
   main as cliMain, replCommand,
@@ -182,6 +183,190 @@ describe('trust-include', () => {
     Assert.equal(fail('x: @"corp.example/x"').why, 'module_missing')
   })
 
+  const put = (dir: string, rel: string, src: string): void => {
+    const file = Path.join(dir, ...rel.split('/'))
+    Fs.mkdirSync(Path.dirname(file), { recursive: true })
+    Fs.writeFileSync(file, src)
+  }
+
+  const answer = (root: string, src: string, opts: any): string => {
+    try {
+      return JSON.stringify(atRoot(root, src, opts))
+    }
+    catch (e: any) {
+      return e.errs()[0].msg.split('\n')[0]
+    }
+  }
+
+  const vendorCfg = (root: string): void => {
+    put(root, 'aontu_meta/vendor/alias/cfg/pkg.aontu', 'pkg: { path: "corp.example/cfg" }\n')
+    put(root, 'aontu_meta/vendor/alias/cfg/main.aontu', 'v: 1\n')
+  }
+
+  // An import of the module at path, pinned to what means means.
+  const pinned = (path: string, means: string): string =>
+    `x: @"${path}#${canonHash(new Aontu().unify(means))}"`
+
+  const DECLARES_CFG = 'dep: { "alias:cfg": { pkg: "corp.example/cfg" } }\n'
+  const LOCKS_CFG = '{"lock":{"alias:cfg":{"canon":"aon1-other","pkg":"corp.example/cfg"}}}\n'
+  const MOVED_X = 'pkg: { path: "corp.example/x" }\nmoved: "corp.example/y"\n'
+
+  // Mirrors TestTrustRootResolvesNoModuleFromAboveTheRoot in go/trust_test.go.
+  test('root-resolves-no-module-from-above-the-root', () => {
+    const w = world()
+    put(w.root, 'pkg.aontu', 'pkg: { path: "corp.example/app" }\n')
+    vendorCfg(w.root)
+    const alias = 'x: @"alias:cfg"'
+    const mod = 'x: @"corp.example/x"'
+    const cfg = pinned('alias:cfg', 'v: 1')
+    const confined = (src: string): string =>
+      answer(w.root, src, { trust: { include: { root: w.root } } })
+    const open = (src: string): string[] => [
+      answer(w.root, src, { trust: { include: { root: w.dir } } }),
+      answer(w.root, src, {}),
+    ]
+
+    const undeclared = confined(cfg)
+    Assert.equal(undeclared, '[aontu/module_missing]: alias not declared: alias:cfg ' +
+      '(declare it under dep in pkg.aontu)')
+    put(w.dir, 'pkg.aontu', DECLARES_CFG)
+    Assert.equal(confined(cfg), undeclared)
+    Assert.deepEqual(open(cfg), ['{"x":{"v":1}}', '{"x":{"v":1}}'])
+
+    put(w.dir, 'aontu_meta/pkg-lock.aontu', LOCKS_CFG)
+    Assert.equal(confined(alias), undeclared)
+    for (const got of open(alias)) {
+      Assert.match(got, /^\[aontu\/module_integrity\]: module integrity: alias:cfg expected aon1-other got /)
+    }
+
+    const missing = confined(mod)
+    Assert.equal(missing, '[aontu/module_missing]: module not fetched: corp.example/x (run: aontu sync)')
+    put(w.dir, 'aontu_meta/vendor/corp.example/x/pkg.aontu', MOVED_X)
+    put(w.dir, 'aontu_meta/vendor/corp.example/x/main.aontu', 'w: 1\n')
+    Assert.equal(confined(mod), missing)
+    for (const got of open(mod)) {
+      Assert.match(got, /^\[aontu\/module_moved\]: module moved: corp.example\/x /)
+    }
+  })
+
+  // Mirrors TestTrustRootResolvesAModuleFromInsideTheRoot in go/trust_test.go.
+  test('root-resolves-a-module-from-inside-the-root', () => {
+    const w = world()
+    const alias = 'x: @"alias:cfg"'
+    const mod = pinned('corp.example/x', 'w: 1')
+    const both = (src: string, sub = ''): string[] => [
+      answer(Path.join(w.root, sub), src, { trust: { include: { root: w.root } } }),
+      answer(Path.join(w.root, sub), src, {}),
+    ]
+    vendorCfg(w.root)
+    put(w.root, 'aontu_meta/vendor/corp.example/x/pkg.aontu', 'pkg: { path: "corp.example/x" }\n')
+    put(w.root, 'aontu_meta/vendor/corp.example/x/main.aontu', 'w: 1\n')
+    Assert.deepEqual(both(mod), ['{"x":{"w":1}}', '{"x":{"w":1}}'])
+    const below = both(mod, 'sub')
+    Assert.match(below[0], /module not fetched: corp\.example\/x/)
+    Assert.deepEqual(below, [below[0], below[0]])
+
+    put(w.root, 'pkg.aontu', 'pkg: { path: "corp.example/app" }\n' + DECLARES_CFG)
+    Assert.deepEqual(both(pinned('alias:cfg', 'v: 1')), ['{"x":{"v":1}}', '{"x":{"v":1}}'])
+    put(w.root, 'aontu_meta/pkg-lock.aontu', LOCKS_CFG)
+    const [confined, open] = both(alias)
+    Assert.match(confined, /^\[aontu\/module_integrity\]: module integrity: alias:cfg expected aon1-other got /)
+    Assert.equal(open, confined)
+  })
+
+  // Mirrors TestTrustRootDeniesAModuleFileLinkedOutside in go/trust_test.go.
+  test('root-denies-a-module-file-linked-outside', (t) => {
+    const w = world()
+    if (!symlinkEscape(w.root)) {
+      return t.skip('symlink not available on this platform')
+    }
+    const linkMsg = answer(w.root, 'x: @"./link.aontu"', { trust: { include: { root: w.root } } })
+    const out = Path.join(w.dir, 'out')
+    const cases: Array<[string, string, string]> = [
+      ['aontu_meta/pkg-lock.aontu', LOCKS_CFG, 'x: @"alias:cfg"'],
+      ['pkg.aontu', DECLARES_CFG, 'x: @"alias:cfg"'],
+      ['aontu_meta/vendor', '', 'x: @"corp.example/x"'],
+      ['aontu_meta/vendor/corp.example/x/main.aontu', 'w: 1\n', 'x: @"corp.example/x"'],
+    ]
+    for (const [linked, src, imports] of cases) {
+      Fs.rmSync(Path.join(w.root, 'aontu_meta'), { recursive: true, force: true })
+      Fs.rmSync(Path.join(w.root, 'pkg.aontu'), { force: true })
+      Fs.rmSync(out, { recursive: true, force: true })
+      put(w.root, 'pkg.aontu', 'pkg: { path: "corp.example/app" }\n' + DECLARES_CFG)
+      vendorCfg(w.root)
+      put(w.root, 'aontu_meta/vendor/corp.example/x/pkg.aontu', 'pkg: { path: "corp.example/x" }\n')
+      put(w.root, 'aontu_meta/vendor/corp.example/x/main.aontu', 'w: 1\n')
+      const file = Path.join(w.root, ...linked.split('/'))
+      if ('' === src) {
+        Fs.renameSync(file, out)
+      }
+      else {
+        Fs.rmSync(file, { force: true })
+        put(out, 'file', src)
+      }
+      Fs.symlinkSync('' === src ? out : Path.join(out, 'file'), file)
+      const denied = '' === src ? Path.join(file, 'corp.example', 'x', 'pkg.aontu') : file
+      Assert.equal(answer(w.root, imports, { trust: { include: { root: w.root } } }),
+        linkMsg.replace('./link.aontu', denied), linked)
+    }
+  })
+
+  // A module's own files are read under the root too. Mirrors
+  // TestTrustRootReadsAModuleFileConfined in go/trust_test.go.
+  test('root-reads-a-module-file-confined', () => {
+    const w = world()
+    put(w.root, 'pkg.aontu', 'pkg: { path: "corp.example/app" }\n')
+    put(w.dir, 'entry.txt', 'alt.aontu')
+    put(w.root, 'aontu_meta/vendor/corp.example/x/pkg.aontu',
+      `pkg: { path: "corp.example/x", main: @"${srcPath(w.dir)}/entry.txt" }\n`)
+    put(w.root, 'aontu_meta/vendor/corp.example/x/main.aontu', 'w: "main"\n')
+    put(w.root, 'aontu_meta/vendor/corp.example/x/alt.aontu', 'w: "alt"\n')
+    Assert.equal(answer(w.root, pinned('corp.example/x', 'w: "main"'),
+      { trust: { include: { root: w.root } } }), '{"x":{"w":"main"}}')
+    Assert.equal(answer(w.root, pinned('corp.example/x', 'w: "alt"'), {}), '{"x":{"w":"alt"}}')
+  })
+
+  // A module's own files are read under the whole profile: the root, local
+  // mode and the budgets. Mirrors TestTrustModuleFilesReadUnderTheWholeProfile
+  // in go/trust_test.go.
+  test('module-files-read-under-the-whole-profile', () => {
+    const w = world()
+    const vendored = 'aontu_meta/vendor/corp.example/'
+    const root = { root: w.root }
+    const at = (src: string, trust: any): string => answer(w.root, src, { trust })
+    put(w.root, 'pkg.aontu', 'pkg: { path: "corp.example/app", bytes_ext: @"corp.example/exts" }\n')
+    put(w.dir, 'entry.txt', 'alt.aontu')
+    put(w.root, vendored + 'a/pkg.aontu',
+      `pkg: { path: "corp.example/a", main: @"${srcPath(w.dir)}/entry.txt" }\n`)
+    put(w.root, vendored + 'a/main.aontu', 'b: @"corp.example/b"\n')
+    put(w.root, vendored + 'a/alt.aontu', 'w: "alt"\n')
+    put(w.root, vendored + 'b/pkg.aontu', 'pkg: { path: "corp.example/b" }\n')
+    put(w.root, vendored + 'b/main.aontu', 'c: upper("b")\n')
+    put(w.root, vendored + 'exts/pkg.aontu', 'pkg: { path: "corp.example/exts" }\n')
+    put(w.root, vendored + 'exts/main.aontu', '["png"]\n')
+    put(w.root, 'logo.png', 'x')
+
+    // A module's own import needs its pin, or local mode, and its package
+    // file reads nothing outside the root in local mode either.
+    const a = pinned('corp.example/a', 'b: c: "B"')
+    const integrity = /^\[aontu\/module_integrity\]: module integrity: corp.example\/a expected /
+    Assert.match(at(a, { include: root }), integrity)
+    Assert.equal(at(a, { include: root, unpinned: true }), '{"x":{"b":{"c":"B"}}}')
+    Assert.match(at(a, { unpinned: true }), integrity)
+    Assert.equal(at('x: @"corp.example/a"', { unpinned: true }), '{"x":{"w":"alt"}}')
+
+    // So does a package file read for its lists.
+    const logo = 'x: @"./logo.png"'
+    Assert.match(at(logo, { include: root }), /^\[aontu\/include_extension\]/)
+    Assert.equal(at(logo, { include: root, unpinned: true }), '{"x":"eA=="}')
+
+    // A module that spends a budget means something else than its pin.
+    const b = pinned('corp.example/b', 'c: "B"')
+    Assert.equal(at(b, { include: root }), '{"x":{"c":"B"}}')
+    Assert.match(at(b, { include: root, budget: { depth: 1 } }),
+      /^\[aontu\/module_integrity\]: module integrity: corp.example\/b expected /)
+  })
+
   test('root-miss-is-not-found-not-denied', () => {
     const w = world()
     Assert.throws(
@@ -262,6 +447,40 @@ describe('trust-include', () => {
     Assert.match(firstLine('d0.aontu'),
       /^\[aontu\/multisource_depth\]: source nesting is too deep: .*[\\/]d64\.aontu$/)
   })
+
+  // Mirrors TestAnEntryNotYetSavedReadsBesideIt in go/trust_test.go.
+  test('an-entry-not-yet-saved-reads-beside-it', () => {
+    const dir = Fs.mkdtempSync(Path.join(Os.tmpdir(), 'aontu-unsaved-'))
+    Fs.mkdirSync(Path.join(dir, 'sub'))
+    Fs.writeFileSync(Path.join(dir, 'y.aontu'), 'y: 1')
+    Fs.writeFileSync(Path.join(dir, 'sub', 'y.aontu'), 'y: 2')
+    const unsaved = Path.join(dir, 'none.aontu')
+    const gen = (path: string, src: string, trust?: any): any => {
+      const a = new Aontu({ path, ...(undefined === trust ? {} : { trust }) })
+      return a.generate(src)
+    }
+    const code = (path: string, src: string, trust?: any) =>
+      firstCode(() => gen(path, src, trust))
+
+    Assert.deepEqual(gen(unsaved, 'x: @"./y.aontu"'), { x: { y: 1 } })
+    Assert.equal(code(unsaved, 'x: @"./y.aontu"', { include: 'none' }),
+      'include_denied')
+    Assert.deepEqual(gen(unsaved, 'x: @"./y.aontu"', { include: { root: dir } }),
+      { x: { y: 1 } })
+
+    // Outside the root, as an entry that exists there is.
+    const sub = { include: { root: Path.join(dir, 'sub') } }
+    Assert.equal(code(unsaved, 'x: @"./y.aontu"', sub), 'include_denied')
+    Assert.deepEqual(gen(unsaved, 'x: @"./sub/y.aontu"', sub), { x: { y: 2 } })
+
+    // A folder not yet made holds nothing, and reaches what it names.
+    const lost = Path.join(dir, 'nodir', 'none.aontu')
+    Assert.equal(code(lost, 'x: @"./y.aontu"'), 'multisource_not_found')
+    Assert.deepEqual(gen(lost, 'x: @"../y.aontu"'), { x: { y: 1 } })
+    Assert.deepEqual(gen(lost, `x: @"${srcPath(dir)}/y.aontu"`), { x: { y: 1 } })
+
+    Fs.rmSync(dir, { recursive: true, force: true })
+  })
 })
 
 
@@ -299,6 +518,39 @@ describe('trust-manifest', () => {
 })
 
 
+describe('trust-mem', () => {
+
+  // Twin: TestTrustAMemKeyIsReadAsTheIncludeWritesIt in go/trust_test.go.
+  test('a-mem-key-is-read-as-the-include-writes-it', () => {
+    const mem = {
+      'a.aontu': 'q: @"lib/b.aontu"', './z.aontu': 'q: 4', 'a.foo': 'q: 1',
+      'lib/b.aontu': '@"c.aontu"', 'lib/c.aontu': 'c: 3', '/on/disk/f.aontu': 'q: 5',
+    }
+    for (const path of [undefined, '/on/disk/entry.aontu']) {
+      const read = (spec: string) => {
+        const a = new Aontu({ ...(path ? { path } : {}), trust: { include: { mem } } })
+        return (a.generate('x: @"' + spec + '"') as any).x.q
+      }
+      Assert.deepEqual(read('a.aontu'), { c: 3 })
+      Assert.equal(read('./z.aontu'), 4)
+      Assert.equal(read('/on/disk/f.aontu'), 5)
+      Assert.throws(() => read('a.foo'), /extension: \.foo/)
+      Assert.throws(() => read('f.foo'), /source not found: f\.foo/)
+      Assert.throws(() => read('constructor'), /source not found: constructor/)
+    }
+  })
+
+  // Twin: TestTrustAProblemInAMemFileIsFramedThere in go/trust_test.go.
+  test('a-problem-in-a-mem-file-is-framed-there', () => {
+    const a = new Aontu({
+      trust: { include: { mem: { '/v/x.aontu': 'k: 1\nm: number' } } },
+    })
+    Assert.throws(() => a.generate('a: @"/v/x.aontu"'),
+      (err: any) => err.message.includes('/v/x.aontu:2:4\n'))
+  })
+})
+
+
 describe('trust-budget', () => {
 
   test('passes-budget-exhausts-loudly', () => {
@@ -323,7 +575,16 @@ describe('trust-budget', () => {
     // past it is refused before evaluation.
     const ctx: any = new Aontu({ trust: { budget: { depth: 3 } } }).ctx()
     ctx._depth.n = 3
-    Assert.equal(withDepth(ctx, top(), top(), () => top()).why, 'unify_cycle')
+    Assert.equal(driveArg(ctx, top()).why, 'unify_cycle')
+  })
+
+  // Mirrors TestTrustADocumentThatKeepsRunningPastItsDepthEnds in go/trust_test.go.
+  test('a-document-that-keeps-running-past-its-depth-ends', () => {
+    const places = (n: number) => Array.from({ length: n },
+      (_, i) => `x${i}: {&: {c: 1}, a: *$.x${i} | {d: 2}}`).join('\n')
+    const a = () => new Aontu({ trust: { budget: { depth: 60 } } })
+    Assert.deepEqual(a().generate(places(1)), { x0: { a: { c: 1, d: 2 } } })
+    Assert.throws(() => a().generate(places(40)), /\[aontu\/unify_cycle\][^]*at path \$\.x25\n/)
   })
 
   // Mirrors TestTrustTrialBudgetRefusesEveryTrialAtom in go/trust_test.go.
@@ -481,6 +742,8 @@ describe('trust-lsp', () => {
     const wide = init({})
     Assert.deepEqual(open(wide, uri, 'a: @"../secret.aontu"\n'), [])
     Assert.ok(coded(open(wide, 'file:///nowhere/doc.aontu', text), 'multisource_not_found'))
+    const under = fileURI(Path.join(w.root, 'in.aontu', 'doc.aontu'))
+    Assert.ok(coded(open(wide, under, 'a: @"../in.aontu"\n'), 'multisource_not_found'))
   })
 
   test('workspace-root-confines-hover', () => {

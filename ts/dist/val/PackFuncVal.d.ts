@@ -9,10 +9,12 @@ declare function packMembers(ctx: AontuContext, data: Val | undefined, k: Val | 
 declare class PackFuncVal extends FuncBaseVal {
     isPackFunc: boolean;
     staged: boolean;
+    chooses: boolean;
     packed: Member[] | string | Val | undefined;
     constructor(spec: ValSpec, ctx?: AontuContext);
     funcname(): string;
     prepare(_ctx: AontuContext, _args: Val[]): null;
+    choice(): Val[];
     unify(peer: Val, ctx: AontuContext): Val;
     resolve(ctx: AontuContext, args: Val[]): import("./NilVal").NilVal | Val;
 }

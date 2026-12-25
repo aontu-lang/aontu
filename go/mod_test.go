@@ -128,6 +128,20 @@ func TestAPackageListFromAnUnpinnedImportNeedsLocalMode(t *testing.T) {
 	}
 }
 
+// Twin: ts/test/mod.test.ts a-vendored-packages-extensions-are-ascii.
+// corp.example/kelvin names U+212A, M and D, so its own include of
+// notes.kmd is refused, and nothing can pin it: local mode reads it.
+func TestAVendoredPackagesExtensionsAreASCII(t *testing.T) {
+	main, _ := filepath.Abs(filepath.Join("..", "test", "spec", "files", "modextname", "main.aontu"))
+	local := New()
+	local.Trust = &TrustOptions{Unpinned: true}
+	_, err := modGen(t, local, main)
+	if ae, isAontu := err.(*AontuError); !isAontu || "package_ext" != ae.Code ||
+		!strings.Contains(ae.Msg, "package extensions: pkg.text_ext (not a list of extensions)") {
+		t.Fatalf("want package_ext, got %v", err)
+	}
+}
+
 func TestModCacheIsContentAddressed(t *testing.T) {
 	_, main, _, cache := modWorld(t, "cache")
 	a := New()
@@ -239,11 +253,9 @@ func TestModCacheDirRule(t *testing.T) {
 	}
 }
 
-func TestModVendorOutsideRootIsDenied(t *testing.T) {
-	// Confinement is about what may be READ (docs/trust.md), and a
-	// project root found by walking UP can sit above the confinement
-	// root — so the vendor store it names is outside, and reading it
-	// would be the escape the root exists to refuse.
+// A project above the confinement root is as if absent (docs/trust.md).
+// Twin: ts/test/mod.test.ts a-vendor-store-above-the-root-is-not-read.
+func TestModVendorAboveTheRootIsNotRead(t *testing.T) {
 	dir, main, _, _ := modWorld(t, "vendor")
 	sub := filepath.Join(dir, "sub")
 	if err := os.MkdirAll(sub, 0o755); nil != err {
@@ -259,8 +271,8 @@ func TestModVendorOutsideRootIsDenied(t *testing.T) {
 	a := New()
 	a.Trust = &TrustOptions{IncludeRoot: sub}
 	if _, err := modGen(t, a, inner); nil == err ||
-		!strings.Contains(err.Error(), "include denied:") {
-		t.Fatalf("want include denied, got %v", err)
+		!strings.Contains(err.Error(), "module not fetched:") {
+		t.Fatalf("want module not fetched, got %v", err)
 	}
 }
 
@@ -271,6 +283,67 @@ func TestModDepthIsBounded(t *testing.T) {
 	if _, err := modGen(t, a, main); nil == err ||
 		!strings.Contains(err.Error(), "module depth:") {
 		t.Fatalf("want module depth, got %v", err)
+	}
+}
+
+// Twin: ts/test/mod.test.ts a-module-is-verified-once-in-an-evaluation.
+func TestAModuleIsVerifiedOnceInAnEvaluation(t *testing.T) {
+	dir, main, hash, _ := modWorld(t, "vendor")
+	service := filepath.Join(dir, "aontu_meta", "vendor", "corp.example", "schemas", "service", "service.aontu")
+	src := "svc: @\"corp.example/schemas/service#" + hash + "\"\n"
+
+	// An evaluation inside another one shares its record.
+	scope := moduleScope{verified: map[string]verifiedModule{}}
+	moduleHash(src, main, scope)
+	if hash != scope.verified[service].hash {
+		t.Fatalf("verified %v", scope.verified)
+	}
+	// A file on record answers for itself, and isn't evaluated again.
+	scope.verified[service] = verifiedModule{hash: "aon1-on-record"}
+	if out := resolveModule(ModuleRef{Path: "corp.example/schemas/service", Hash: hash}, dir, scope); "module_integrity" != out.Code ||
+		!strings.Contains(out.Msg, "got aon1-on-record") {
+		t.Fatalf("resolved %+v", out)
+	}
+
+	// The record is of one evaluation: a file that changed is read again.
+	a := NewWithBase(dir)
+	if _, err := a.Generate(src + "svc: name: \"auth\"\n"); nil != err {
+		t.Fatal(err)
+	}
+	write(t, service, "name: string\nport: 1\n")
+	if _, err := a.Generate(src); nil == err || !strings.Contains(err.Error(), "module integrity:") {
+		t.Fatalf("want module integrity, got %v", err)
+	}
+}
+
+// Twin: ts/test/mod.test.ts the-depth-limit-does-not-depend-on-the-order.
+func TestTheDepthLimitDoesNotDependOnTheOrder(t *testing.T) {
+	dir, _, hash, _ := modWorld(t, "vendor")
+	pin := "corp.example/schemas/service#" + hash
+	var imports []string
+	for _, name := range []string{"m1", "m2"} {
+		main := filepath.Join(dir, "aontu_meta", "vendor", "corp.example", name, "main.aontu")
+		write(t, filepath.Join(filepath.Dir(main), "pkg.aontu"), "pkg: {path: \"corp.example/"+name+"\"}\n")
+		src := "n: @\"" + pin + "\"\n"
+		write(t, main, src)
+		pin = "corp.example/" + name + "#" + moduleHash(src, main, moduleScope{})
+		imports = append(imports, name+": @\""+pin+"\"\n")
+	}
+	for _, c := range []struct {
+		src   string
+		depth int
+		ok    bool
+	}{
+		{imports[0] + imports[1], moduleMaxDepth - 3, true},
+		{imports[0], moduleMaxDepth - 2, true},
+		{imports[0] + imports[1], moduleMaxDepth - 2, false},
+		{imports[1] + imports[0], moduleMaxDepth - 2, false},
+	} {
+		a := NewWithBase(dir)
+		a.modDepth = c.depth
+		if _, err := a.Unify(c.src); c.ok != (nil == err) {
+			t.Fatalf("depth %d: %s%v", c.depth, c.src, err)
+		}
 	}
 }
 
@@ -287,18 +360,18 @@ func TestPackageSelfShapes(t *testing.T) {
 	} {
 		file := filepath.Join(dir, "pkg.aontu")
 		write(t, file, src)
-		if got := packageSelfOf(file, 0, "", false); "main.aontu" != got.main || "" != got.moved {
+		if got := packageSelfOf(file, moduleScope{}); "main.aontu" != got.main || "" != got.moved {
 			t.Fatalf("want the default entry for %q, got %+v", src, got)
 		}
 	}
 
 	write(t, filepath.Join(dir, "pkg.aontu"),
 		"pkg: {main: \"other.aontu\"}\nmoved: \"corp.example/new\"\n")
-	got := packageSelfOf(filepath.Join(dir, "pkg.aontu"), 0, "", false)
+	got := packageSelfOf(filepath.Join(dir, "pkg.aontu"), moduleScope{})
 	if "other.aontu" != got.main || "corp.example/new" != got.moved {
 		t.Fatalf("want the declared entry and destination, got %+v", got)
 	}
-	if got := packageSelfOf(filepath.Join(dir, "gone.aontu"), 0, "", false); "main.aontu" != got.main {
+	if got := packageSelfOf(filepath.Join(dir, "gone.aontu"), moduleScope{}); "main.aontu" != got.main {
 		t.Fatalf("missing file: %+v", got)
 	}
 }
@@ -386,6 +459,28 @@ func TestModAliasResolvesFromTheCacheByThePackageItNames(t *testing.T) {
 	if _, err := modGen(t, a, main); nil == err ||
 		!strings.Contains(err.Error(), "alias not declared") {
 		t.Fatalf("no dep block: %v", err)
+	}
+	if err := os.Remove(filepath.Join(dir, "pkg.aontu")); nil != err {
+		t.Fatal(err)
+	}
+	if _, err := modGen(t, a, main); nil == err ||
+		!strings.Contains(err.Error(), "alias not declared: alias:legacy") {
+		t.Fatalf("no package file: %v", err)
+	}
+}
+
+// Twin: ts/test/mod.test.ts an-extension-name-is-ascii.
+func TestExtNameIsASCII(t *testing.T) {
+	for raw, ext := range map[string]string{
+		"md": "md", ".MD": "md", "\v\f\t .Png \r\n": "png", "mp4": "mp4",
+		"": "", ".": "", "..md": "", "tar.gz": "",
+		"a b": "", "md\uFEFF": "", "md\u0085": "",
+		"b\u0130n": "", "\u00A0md\u00A0": "", "\u212Amd": "",
+		"x" + strings.Repeat(" ", 1<<20) + "x": "",
+	} {
+		if got := ExtName(raw); ext != got {
+			t.Fatalf("%q reads as %q, want %q", raw, got, ext)
+		}
 	}
 }
 

@@ -11,6 +11,7 @@ import {
 } from '../ctx'
 
 import { Val as ValBase } from './Val'
+import { keyTable } from './BagVal'
 import { makeNilErr } from '../err'
 import { funcSig, renderSig } from '../sig'
 import { cmpCodePoint } from '../keyorder'
@@ -151,10 +152,11 @@ function unboundHole(ctx: AontuContext, root: Val): Val | undefined {
 }
 
 
-// An unknown name or a wrong count is refused wherever it stands, even
-// where a trial or maybe would read it as admitting nothing (decision 77
-// of sketch/DEFINITION.0.md). A declaration's body counts, reported where
-// it is declared, and of several the least by path is reported.
+// An unknown name, a wrong count or a spread among the arguments is refused
+// wherever it stands, even where a trial or maybe would read it as admitting
+// nothing (decision 77 of sketch/DEFINITION.0.md). A declaration's body
+// counts, reported where it is declared, and of several the least by path is
+// reported.
 function unknownCall(root: Val): Val | undefined {
   const found: [Val, string[]][] = []
   const seen = new Set<Val>()
@@ -181,6 +183,7 @@ function unknownCall(root: Val): Val | undefined {
 // `maybe()` is how canon writes an absence, so it is read back as one.
 function refusedCall(v: any): boolean {
   return true === v.isNil && ('unknown_function' === v.why ||
+    ('invalid-arg' === v.why && null != v.refusedCall) ||
     ('func_arity' === v.why &&
       !('maybe' === v.refusedCall?.name && 0 === v.refusedCall.args.length)))
 }
@@ -447,7 +450,7 @@ function fillAt(v: Val, fill: Val, ctx: AontuContext, level: number): Val {
 
   if (null != peg && 'object' === typeof peg) {
     let changed = false
-    const out: Record<string, Val> = {}
+    const out: Record<string, Val> = keyTable()
     for (const k of Object.keys(peg)) {
       const c = peg[k]
       // No isVal guard: a slot holding something that is not a Val

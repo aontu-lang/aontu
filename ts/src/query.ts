@@ -104,6 +104,12 @@ function pathText(path: string): string {
 }
 
 
+// The keys a map answers with: an alias declaration is none of them.
+export function answeredKeys(m: any): string[] {
+  return Object.keys(m.peg).filter((k) => !m.aliasKeys.includes(k)).sort(cmpCodePoint)
+}
+
+
 export function projectFor(
   v: any, view: QueryView, depth: number): string {
   return project(v, view, depth)
@@ -132,7 +138,7 @@ function bagOpen(
 
 function projectNode(v: any, view: QueryView, depth: number): string {
   if (true === v?.isMap) {
-    const keys = Object.keys(v.peg).sort(cmpCodePoint)
+    const keys = answeredKeys(v)
     return bagOpen(v, view, depth, '{', 0 < keys.length) +
       keys.map((k) =>
         JSON.stringify(k) +
@@ -169,7 +175,7 @@ function projectNode(v: any, view: QueryView, depth: number): string {
 // here" is a true statement about a scalar.
 function keyList(v: any): string {
   if (true === v?.isMap) {
-    return Object.keys(v.peg).sort(cmpCodePoint).join('\n')
+    return answeredKeys(v).join('\n')
   }
   if (true === v?.isList) {
     return Object.keys(v.peg).join('\n')
@@ -216,7 +222,7 @@ export function noPathFinding(root: any, path: string): VetFinding {
     at = next
   }
   const have = true === at?.isMap
-    ? Object.keys(at.peg).sort(cmpCodePoint)
+    ? answeredKeys(at)
     : (true === at?.isList ? Object.keys(at.peg) : [])
   const near = nearestKey(want, have)
   return finding(

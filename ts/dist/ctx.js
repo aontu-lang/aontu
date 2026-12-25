@@ -10,7 +10,14 @@ class AontuContext {
     constructor(cfg) {
         this.cc = -1;
         this.settle = false;
-        this.freeze = false;
+        // A settling pass changed nothing: what still waits, waits for nothing.
+        this.still = false;
+        // Only a copy reads what stands here: a declaration's body, or one a type() or a hide() marks.
+        this.aside = false;
+        // Templates meet: what a path within them names stands at a member, not here.
+        this.tmpl = false;
+        // A verdict is on the schema as written, so what only a copy reads counts in it too.
+        this.judged = false;
         this.vars = {};
         this.probe = false;
         this.root = cfg.root;
@@ -30,21 +37,24 @@ class AontuContext {
         this.texts = cfg.texts;
         this.seenI = cfg.seenI ?? 0;
         this.seen = cfg.seen ?? {};
+        this.tooDeep = new Map();
+        this.ways = new Map();
+        this.bodies = new Map();
         this.srcpath = cfg.srcpath ?? undefined;
         this.deps = cfg.deps ?? {};
         this._pathmap = new Map();
         this._pathTrie = new Map();
         this._keyed = new Map();
+        this._undecided = new Map();
+        this._asking = new Map();
         this._pathidxNext = { n: 1 }; // 0 reserved for the root path
-        this._depth = { n: 0 };
+        this._depth = { n: 0, spent: 0, cycles: 0, of: new Map() };
         this._pathidx = 0;
         this.manifest = [];
         this.loads = [];
         this.opts = (0, type_1.DEFAULT_OPTS)();
         this.addopts(cfg.opts);
-        // Budget defaults are the shared spec-visible constants
-        // (test/spec/budget.tsv pins the boundaries in both ports); the
-        // trust profile may lower or raise them, deterministically.
+        // The shared defaults, whose boundaries test/spec/budget.tsv pins; a trust profile may set its own.
         const budget = this.opts.trust?.budget ?? {};
         this.budget = {
             passes: budget.passes ?? 9,
@@ -60,20 +70,23 @@ class AontuContext {
         const ctx = Object.create(this);
         ctx.path = cfg.path ?? this.path;
         ctx.root = cfg.root ?? this.root;
+        if (undefined !== cfg.root) {
+            ctx.ways = new Map();
+            ctx.bodies = new Map();
+        }
         ctx.var = Object.create(this.vars);
         ctx.collect = null != cfg.collect ? !!cfg.collect : ctx.collect;
         ctx.err = cfg.err ?? ctx.err;
+        // A trial's errors are read where it's made.
+        if (undefined !== cfg.err) {
+            ctx.aside = false;
+        }
         ctx.explain = Array.isArray(cfg.explain) ? cfg.explain : ctx.explain;
         ctx._pathstr = undefined;
         if (cfg.path !== undefined) {
             ctx._pathidx = undefined;
         }
         return ctx;
-    }
-    // After a pass that changes nothing, one that makes the staged calls, then one that freezes the waiting defaults.
-    turn(same) {
-        this.freeze = same && this.settle;
-        this.settle = same && !this.freeze;
     }
     holdArm(path, arm, peer, own) {
         const ctx = Object.create(this);
@@ -89,7 +102,11 @@ class AontuContext {
         ctx.cc = undefined;
         return ctx;
     }
-    holdRest(path, rest) {
+    holdRest(path, terms) {
+        const rest = terms.filter((t) => !t.isTop);
+        if (0 === rest.length) {
+            return this;
+        }
         const ctx = Object.create(this);
         const key = path.join('\u0000');
         ctx._restAt = new Map(this._restAt).set(key, [...this._restAt?.get(key) ?? [], ...rest]);
@@ -103,11 +120,27 @@ class AontuContext {
         ctx._besideAt = new Map(this._besideAt).set(key, [data ?? was?.[0] ?? was?.[1], lit]);
         return ctx;
     }
+    setAside(tmpl = this.tmpl) {
+        const ctx = Object.create(this);
+        ctx.aside = true;
+        ctx.tmpl = tmpl;
+        return ctx;
+    }
+    starred() {
+        const ctx = Object.create(this);
+        ctx._starred = true;
+        return ctx;
+    }
     holds(keyed) {
         this._keyed.set(this.pathstr, keyed);
     }
     keyedAt(path) {
-        return this._keyed.get(path.map(p => p.replaceAll('.', '\\.')).join('.'));
+        return this._keyed.get(path.map(p => String(p).replaceAll('.', '\\.')).join('.'));
+    }
+    // Whether a list's element there may still move: one before it could be absent.
+    movesAt(path, at) {
+        return true !== this.still && 0 < this._undecided.size &&
+            (this._undecided.get(path.slice(0, at).join('\u0000')) ?? Infinity) < Number(path[at]);
     }
     descend(key) {
         let childCache;
@@ -160,9 +193,8 @@ class AontuContext {
             if (!this.err.includes(err)) {
                 this.err.push(err);
             }
-            // NOTE: error message formatting is deferred to errmsg() / NilVal.gen.
-            // Many NilVals are transient (disjunct member trials, etc.) and never
-            // surface to the user — eager descErr was a major hot path.
+            // The message waits for errmsg() or NilVal.gen: most of these are
+            // transient, a trial's, and formatting each was a major hot path.
         }
     }
     errmsg() {
@@ -207,7 +239,7 @@ class AontuContext {
     }
     get pathstr() {
         return this._pathstr ??
-            (this._pathstr = this.path.map(p => p.replaceAll('.', '\\.')).join('.'));
+            (this._pathstr = this.path.map(p => String(p).replaceAll('.', '\\.')).join('.'));
     }
 } /* node:coverage ignore next 8 */
 exports.AontuContext = AontuContext;

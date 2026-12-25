@@ -11,25 +11,26 @@ import {
 
 import { AontuContext } from '../ctx'
 import { unite } from '../unify'
-import { AontuError, makeNilErr } from '../err'
+import { AontuError, lostToKind, makeNilErr, overKind } from '../err'
 
 import {
   explainOpen,
   ec,
   explainClose,
   canonRiders,
+  under,
 } from '../utility'
 
 
 import { top } from './top'
 
 import { FeatureVal } from './FeatureVal'
-import { trialUnify } from './FuncBaseVal'
+import { inTrial, trialUnify } from './FuncBaseVal'
 import { superOf, probeOf, unprobe } from './SuperFuncVal'
 import { meetRanked, unread } from './DisjunctVal'
 import { ConjunctVal } from './ConjunctVal'
 import { genHeld } from '../genrec'
-import { member } from './RefVal'
+import { member, reads } from './RefVal'
 import { throughWrap } from './RecurseVal'
 import { WRAPPERS } from './FuncBaseVal'
 import { repathInstance } from './Val'
@@ -108,14 +109,16 @@ function strictRefs(v: Val, found: (ref: any, at: any[]) => void, base?: [number
 }
 
 
-// A list position is a number in one path and its digits in another.
-const under = (path: any[], to: any[]): boolean => path.every((p, i) => String(p) === String(to[i]))
-
-
 // The other terms of the meets that hold a default apart, each with the steps a path takes from it.
 function restTerms(ctx: AontuContext, to: any[]): [any, any[]][] {
   return to.flatMap((_, n) => (ctx._restAt?.get(to.slice(0, n).join('\u0000')) ?? [])
     .map((term: Val): [any, any[]] => [term, to.slice(n)]))
+}
+
+
+function readsRest(ctx: AontuContext, ref: any): boolean {
+  const to = ref.plainRefPath()
+  return undefined !== ctx._restAt && (undefined === to || 0 < restTerms(ctx, to).length)
 }
 
 
@@ -174,6 +177,17 @@ function placed(v: Val, ctx: AontuContext, path: string[] = ctx.path): Val {
   const out = v.clone(ctx, { dup: true })
   repathInstance(out, path)
   return out
+}
+
+
+// Whether a choice in what stands at a place, or a template there gives, holds a path into its own place, which its arm
+// answers there alone.
+function readsOwnArm(v: any, at: any[] = v.path): boolean {
+  return true === v.isDisjunct || true === v.isPref ? unread(v, (ref: any) => {
+    const to = true === ref.absolute || undefined !== ref.froot ? ref.plainRefPath() : undefined
+    return undefined !== to && at.length < to.length && under(at, to)
+  }) : !v.done && (true === v.isConjunct ? v.peg.some((t: any) => readsOwnArm(t, at)) : true === v.isBag &&
+    (undefined !== v.spread.cj && readsOwnArm(v.spread.cj, at) || Object.values(v.peg).some((k: any) => readsOwnArm(k))))
 }
 
 
@@ -259,6 +273,11 @@ function onward(node: any, rest: any[], seen: string[]): [any[], string[]] | und
 }
 
 
+// A path that leads into its own place, or a maybe() of one, has nothing of its own there.
+const asksBelow = (v: any): boolean => true === v.isMaybeFunc ? asksBelow(v.peg[0]) :
+  true === v.isRef && under(v.path, ([] as any[]).concat(v.plainRefPath()))
+
+
 // A step to a member a settled value lacks, into a nested default, or into a waiting `+` no match's result leads to;
 // another still waiting proves nothing, but a match the data decides holds what its terms and results supply.
 function namesNothing(v: Val, parts: any[], ctx?: AontuContext, seen: string[] = [], result = false): boolean {
@@ -267,7 +286,7 @@ function namesNothing(v: Val, parts: any[], ctx?: AontuContext, seen: string[] =
     return undefined === at
   }
   if (undefined === ctx) {
-    return true === at[0].isConstraint || (true === at[0].isConjunct ?
+    return true === at[0].isConstraint || asksBelow(at[0]) || (true === at[0].isConjunct ?
       at[0].peg.every((term: Val) => namesNothing(term, at[1])) : at[0].done)
   }
   if (awaited(at[0])) {
@@ -297,7 +316,8 @@ class PrefVal extends FeatureVal {
   isGenable = true
   cjo = 30000
 
-  superpeg!: Val
+  // Made when first read, as most copies are never asked for it, and of the value held when it was due.
+  private gate?: Val | (() => Val)
 
 
   rank: number = 0
@@ -305,6 +325,9 @@ class PrefVal extends FeatureVal {
   narrowed?: Val
 
   alone?: Val
+
+  // An arm with no parent type: its own value is all a peer may leave of it.
+  sole?: boolean
 
   constructor(
     spec: ValSpec,
@@ -321,13 +344,32 @@ class PrefVal extends FeatureVal {
   }
 
 
-  private resuper(ctx?: AontuContext) {
-    const base = superOf(ctx as AontuContext, this.alone ?? prefInnerPeg(this))
+  get superpeg(): Val {
+    return this.gate = 'function' === typeof this.gate ? this.gate() : this.gate as Val
+  }
+
+
+  set superpeg(gate: Val) {
+    this.gate = gate
+  }
+
+
+  resuper(ctx?: AontuContext) {
+    const own = prefInnerPeg(this)
+    if (this.sole) {
+      this.gate = () => own.clone(ctx as AontuContext)
+      return
+    }
+    const peg = this.alone ?? own
+    // A copy shares both with the default it is of, whose paths read where that stands.
+    const here = (v: Val) => undefined !== ctx && unread(v) ? placed(v, ctx, this.path) : v
+    this.gate = () => superOf(ctx as AontuContext, here(peg))
 
     // A gate that a meet has already narrowed stays narrowed: the override space only ever shrinks.
-    this.superpeg = null == this.narrowed ? base
-      : unite(ctx as AontuContext, base, this.narrowed,
+    if (null != this.narrowed) {
+      this.superpeg = unite(ctx as AontuContext, this.superpeg, here(this.narrowed),
         'pref-narrow/' + this.id)
+    }
   }
 
 
@@ -361,21 +403,21 @@ class PrefVal extends FeatureVal {
     const root = (ctx as any)._ownroot
     const octx = null == root ? ctx : ctx.clone({ root })
     const read = (beside?: Val) =>
-      trialUnify(octx.holdArm(this.path, alone, beside, true), alone.clone(ctx, { dup: true }), top())
+      trialUnify(octx.holdArm(this.path, alone, beside, true), placed(alone, ctx, this.path), top())
     const at = null == root ? undefined : standing(root, this.path)
     const own = read()
     return (undefined !== own && !unread(own)) || undefined === at ? own : read(prefInnerPeg(at)) ?? own
   }
 
 
-  // What the parent type lifts reads on alone, beside the reading the default's peers narrow.
-  private readOn(ctx: AontuContext, peer: Val): void {
+  // What the parent type lifts reads on alone, once a path of the default's may read what its peers give.
+  private readOn(ctx: AontuContext, rctx: AontuContext): void {
     const was = this.alone ?? prefInnerPeg(this)
-    if (unread(was) && (undefined !== this.alone || !peer.isTop || undefined !== ctx._restAt)) {
+    if (unread(was, (ref: any) => undefined !== this.alone || readsRest(rctx, ref))) {
       const apart = ctx.holdArm(this.path, was)
       apart._restAt = undefined
-      const own = trialUnify(apart, was.clone(ctx, { dup: true }), top())
-      this.alone = own ?? was.clone(ctx, { dup: true })
+      const here = placed(was, ctx, this.path)
+      this.alone = trialUnify(apart, here.clone(ctx, { dup: true }), top()) ?? here
     }
   }
 
@@ -388,8 +430,8 @@ class PrefVal extends FeatureVal {
     const probe = undefined === own ? undefined : probeOf(ctx, own)
     const met = undefined === probe ? undefined : trialUnify(ctx, (own as Val).clone(ctx, { dup: true }), probe)
     const read = (undefined === met ? undefined : this.readAlone(ctx, met)) ?? own
-    return undefined === read ? this.superpeg.clone(ctx) :
-      unite(ctx, unprobe(superOf(ctx, read)), this.superpeg.clone(ctx), 'pref/lift')
+    const space = placed(this.superpeg, ctx, this.path)
+    return undefined === read ? space : unite(ctx, unprobe(superOf(ctx, read)), space, 'pref/lift')
   }
 
 
@@ -417,6 +459,7 @@ class PrefVal extends FeatureVal {
     const out = this.clone(ctx) as PrefVal
     out.narrowed = own.clone(ctx)
     out.superpeg = out.narrowed
+    out.sole = true
     return out
   }
 
@@ -431,6 +474,7 @@ class PrefVal extends FeatureVal {
     const stood = this.restand(met, ctx) as PrefVal
     stood.narrowed = gate
     stood.superpeg = gate
+    stood.sole = this.sole
     return stood
   }
 
@@ -465,13 +509,16 @@ class PrefVal extends FeatureVal {
   }
 
 
-  meetArm(ctx: AontuContext, arm: Val, peer: Val): Val | undefined {
-    return trialUnify(ctx.holdArm(this.path, arm, peer), arm.clone(ctx, { dup: true }), freshPeer(ctx, peer))
+  // An arm held at the default's place, met with the peer.
+  private meetArm(ctx: AontuContext, arm: Val, peer: Val, lost?: (errs: any[]) => void): Val | undefined {
+    const actx = ctx.holdArm(this.path, arm, peer)
+    return inTrial(actx, (errs: any[]) => {
+      const met = unite(actx, arm.clone(ctx, { dup: true }), freshPeer(ctx, peer), 'pref/arm')
+      lost?.(errs)
+      return 0 < errs.length || met.isNil ? undefined : met
+    })
   }
 
-
-  // PrefVal unify always returns a PrefVal
-  // PrefVals can only be removed by becoming Nil in a Disjunct
   unify(peer: Val, ctx: AontuContext): Val {
     peer = peer ?? top()
 
@@ -479,15 +526,12 @@ class PrefVal extends FeatureVal {
     let out: Val = this
     let why = ''
 
-    // A default that freezes with a path to nothing in it is read no further: that path is its error.
-    let freeze = ctx.freeze
-    if (!this.peg.done && !(freeze && undefined !== strayIn(ctx, prefInnerPeg(this), this.path))) {
+    // Once nothing moves, a default with a path to nothing in it is read no further: that path is its error.
+    let still = true === ctx.still
+    if (!this.peg.done && !(still && 0 < this.dc && undefined !== strayIn(ctx, prefInnerPeg(this), this.path))) {
       const rctx = (te ? ctx.clone({ explain: ec(te, 'RES') }) : ctx)
-        .holdArm(this.path, prefInnerPeg(this)).holdRest(this.path, [peer])
-      if (!peer.isTop) {
-        (rctx as any).cc = undefined
-      }
-      this.readOn(ctx, peer)
+        .holdArm(this.path, prefInnerPeg(this)).holdRest(this.path, [peer]).starred()
+      this.readOn(ctx, rctx)
       // A default its peers have met that dies once its paths read
       // leaves the parent arm, as `x | super(x)` does.
       if (null != this.narrowed && undefined === trialUnify(rctx, this.peg.clone(ctx, { dup: true }), top())) {
@@ -495,13 +539,13 @@ class PrefVal extends FeatureVal {
         explainClose(te, out)
         return out
       }
-      const was = freeze ? this.peg.canon : undefined
+      const was = still ? this.peg.canon : undefined
       const read: any = unite(rctx, this.peg, top(), 'pref/resolve')
-      // An absence is no default, so what reads as one stays as written.
+      // A default that reads as absent stays as written, since no value stands for it.
       if (true !== read.isAbsent) {
-        freeze &&= was === read.canon
+        still &&= was === read.canon
         this.peg = read
-        this.rank = this.peg instanceof PrefVal ? 1 + this.peg.rank : 0
+        this.rank = read instanceof PrefVal ? 1 + read.rank : 0
         this.resuper(ctx)
       }
     }
@@ -522,7 +566,6 @@ class PrefVal extends FeatureVal {
         why += 'same'
       }
 
-      // Avoid MAXCYCLE errors
       else if (this.peg.id === peer.peg.id) {
         out = this.overMet(peer, this, ctx)
         why += 'same-peg'
@@ -541,7 +584,7 @@ class PrefVal extends FeatureVal {
       }
 
       else {
-        const peg = trialUnify(ctx, prefInnerPeg(this).clone(ctx, { dup: true }),
+        const peg = trialUnify(ctx.starred(), prefInnerPeg(this).clone(ctx, { dup: true }),
           prefInnerPeg(peer))
 
         out = undefined === peg
@@ -574,17 +617,20 @@ class PrefVal extends FeatureVal {
           this.superpeg, peer)
         const gate = undefined !== space ? space : this.superpeg
 
-        out = this.stand(met, gate, ctx)
+        const placed = true === this.fromPlace || !reads(this)
+        out = (!met.done && still ? this.stray(ctx, met) : undefined) ??
+          this.stand(met, gate, ctx)
+        out.fromPlace = placed
 
         why += 'stands'
         explainClose(te, out)
-        out.dc = met.done ? DONE : this.dc + 1
+        out.dc = met.done || still ? DONE : this.dc + 1
         return out
       }
 
-      // The override arm is trialled too: its failure is half of the reason the answer is `empty`, and a recorded
-      // `no_scalar_unify` would be the code the reader sees however the refusal is relabelled afterwards.
-      const over = this.meetArm(ctx, this.parentArm(ctx), peer)
+      // The override arm is trialled too, so that a failure of its own is not the code a reader sees.
+      let lost = false
+      const over = this.meetArm(ctx, this.parentArm(ctx), peer, (errs) => lost = lostToKind(errs))
       if (undefined !== over) {
         explainClose(te, over)
         return over
@@ -593,18 +639,18 @@ class PrefVal extends FeatureVal {
       // A peer that arrived already failed keeps its own refusal:
       // that is its failure, not the default's.
       out = peer.isNil ? peer : makeNilErr(ctx, 'empty', this, peer, 'unify')
+      out = lost ? overKind(ctx, out) : out
     }
     else {
       why += 'none'
     }
 
-    // DONE, but where its own value still waits, as a reference may: until the freezing pass.
-    const waits = peer.isTop ? !this.peg.done :
-      true === (out as any).isPref && !prefInnerPeg(out).done
-    if (waits && freeze) {
+    // DONE, but where its own value still waits, as a reference may: until a settling pass changes nothing.
+    const waits = peer.isTop ? !this.peg.done : !prefInnerPeg(out).done
+    if (waits && still) {
       out = this.stray(ctx, prefInnerPeg(peer.isTop ? this : out)) ?? out
     }
-    out.dc = waits && !freeze ? this.dc + 1 : DONE
+    out.dc = waits && !still ? this.dc + 1 : DONE
 
 
     ctx.explain && explainClose(te, out)
@@ -633,6 +679,7 @@ class PrefVal extends FeatureVal {
       out.superpeg = this.superpeg
     }
     out.alone = this.alone
+    out.sole = this.sole
     if (true === spec?.dup && true === (this.peg as any)?.isVal) {
       out.peg = this.peg.clone(ctx, { dup: true })
     }
@@ -667,7 +714,7 @@ function prefText(v: any, text: (peg: Val) => string, lent = false): string {
   const inner = true === peg.isPref && '' === riderText('', peg) &&
     !peg.mark.type && !peg.mark.hide ? prefText(peg, text, narrowed) : text(peg)
   return '*' + grouped(inner, narrowed ? '|+' : '&|+')
-} /* node:coverage ignore next 18 */
+} /* node:coverage ignore next 19 */
 
 
 export {
@@ -679,6 +726,7 @@ export {
   restTerms,
   lends,
   freshPeer,
+  readsOwnArm,
   strictRefs,
   strictStray,
   landsElsewhere,

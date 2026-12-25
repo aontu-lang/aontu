@@ -8,10 +8,12 @@
 # run: node ../../../ts/bin/aontu.js spliced-alias-strands-a-must.aontu
 # run: aontu-go spliced-alias-strands-a-must.aontu
 #
-# expected (and what Go answers, exit 0):
+# FIXED: both ports answer the document in 0.76.3.
+#
+# expected and actual, both ports, exit 0:
 #   {"lines":{"one":{"amountCents":10,"unitCents":10}},"schema":{}}
 #
-# actual, TypeScript, exit 1:
+# TypeScript used to refuse it, exit 1:
 #   [aontu/mapval_required]: Cannot resolve value at path
 #   $.lines.one.amountCents
 #    Cannot resolve value: 10&must(.unitCents,"no")

@@ -1,0 +1,7 @@
+# An entry waiving the approval its side-effect class requires: the rule
+# stands in the template of the tools, so every entry is held to it.
+# Expected: a located "Cannot unify" conflict at
+# $.tools.delete_records.requires_approval.
+@"../registry.aontu"
+
+tools: delete_records: requires_approval: false

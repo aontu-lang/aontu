@@ -967,6 +967,9 @@ func schemaFromVal(sc *schemaCtx, path []string, v Val) any {
 }
 
 func schemaFromValRef(sc *schemaCtx, path []string, v Val) any {
+	if f, ok := v.(*FuncVal); ok && f.arrives {
+		return schemaSealedOut(sc, path, f.peg[0])
+	}
 	if nil != v && nil != v.throughRec() {
 		sc.loseRead(path, v.throughRec())
 	}
@@ -1829,9 +1832,12 @@ func schemaResidueName(v Val) string {
 }
 
 // schemaGenerated is the generated JSON of a value, or ok=false where it
-// does not generate. Used for default and for enum members: both are
-// VALUES in the schema, so a member that is itself a shape has none.
+// does not generate, as a map or list marked itself does not. A default
+// and an enum member are VALUES in the schema: a shape there has none.
 func schemaGenerated(v Val) (any, bool) {
+	if _, _, bag := compatChildren(v); bag && (v.markedType() || v.markedHide()) {
+		return nil, false
+	}
 	ctx := &Ctx{root: v, collect: true, plain: true}
 	out, err := v.Gen(ctx)
 	if nil != err || 0 < len(ctx.err) {
@@ -2270,7 +2276,7 @@ func schemaSealedOut(sc *schemaCtx, path []string, r Val) any {
 		return schemaFromVal(sc, path, sealChild(bag, false, true))
 	}
 	sealed := bag
-	if !reachesRecurse(bag, def.target, 0, refs.root, map[string]bool{}, links) {
+	if !waysBack(bag, def.target, refs.root, links).open {
 		sealed = sealChild(bag, false, true)
 	}
 	if sealed == bag || refs.sealing[def] {
@@ -2660,6 +2666,11 @@ func schemaFromMap(sc *schemaCtx, path []string, v *MapVal) map[string]any {
 	}
 
 	return out
+}
+
+func markCall(v Val) bool {
+	f, ok := v.(*FuncVal)
+	return ok && ("hide" == f.name || "type" == f.name)
 }
 
 func schemaFromList(sc *schemaCtx, path []string, v *ListVal) map[string]any {

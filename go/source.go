@@ -68,6 +68,7 @@ func fileResolver(spec multisource.PathSpec, opts *multisource.MultiSourceOption
 				res.Src = toValidSource(src)
 				res.Found = true
 				recordDep(sink, key, "mem")
+				recordText(sink, key, res.Src)
 				recordLoad(ctx, sink, res)
 				return res
 			}
@@ -79,18 +80,11 @@ func fileResolver(spec multisource.PathSpec, opts *multisource.MultiSourceOption
 	}
 
 	if ref, ok := parseModuleRef(spec.Path); ok {
-		cache := ""
-		depth := 0
-		unpinned := false
+		scope := moduleScope{}
 		if nil != sink {
-			depth = sink.modDepth
-			unpinned = sink.modUnpinned
-			if "" == sink.root {
-				cache = sink.modCache
-			}
+			scope = sink.modules
 		}
-
-		out := resolveModule(ref, moduleFrom(spec), cache, depth, unpinned)
+		out := resolveModule(ref, moduleFrom(spec), scope)
 		// A bare `config.json` routes here now the major has left the
 		// name (ADR-111); the message says what was meant.
 		from := specDir(spec)
@@ -114,15 +108,15 @@ func fileResolver(spec multisource.PathSpec, opts *multisource.MultiSourceOption
 			return res
 		}
 
-		if "" != out.Code {
-			recordModErr(sink, out.Code, out.Msg)
+		if "" != out.Denied {
+			recordDenied(ctx, out.Denied, "root:"+sink.root)
 			res.Kind = deniedKind
 			res.Found = true
 			return res
 		}
 
-		if nil != sink && "" != sink.root && outsideRoot(sink.root, out.Full) {
-			recordDenied(ctx, res.Path, "root:"+sink.root)
+		if "" != out.Code {
+			recordModErr(sink, out.Code, out.Msg)
 			res.Kind = deniedKind
 			res.Found = true
 			return res
@@ -133,6 +127,7 @@ func fileResolver(spec multisource.PathSpec, opts *multisource.MultiSourceOption
 		res.Src = out.Src
 		res.Found = true
 		recordDep(sink, out.Full, "mod")
+		recordText(sink, out.Full, out.Src)
 		recordLoad(ctx, sink, res)
 		return res
 	}
@@ -411,14 +406,11 @@ type trustSink struct {
 	texts    map[string]string
 	warn     func(kind, path string)
 	warnRoot string
-	modDepth int
-	modCache string
-	// modUnpinned is the evaluation's local mode, TrustOptions.Unpinned.
-	modUnpinned bool
-	modCode     string
-	modMsg      string
-	textExt     []string
-	bytesExt    []string
+	modules  moduleScope
+	modCode  string
+	modMsg   string
+	textExt  []string
+	bytesExt []string
 	// packageFile marks the evaluation of a package file for its own
 	// lists, whose includes read by the include table alone.
 	packageFile  bool
@@ -706,6 +698,11 @@ func aonProcessor(
 	}
 	if "" == res.Full { //coverage:ignore a resolution always carries its full path
 		return
+	}
+	// A list without brackets is still unread when an element is an
+	// expression: read here, it carries this file as any other list does.
+	if raw, ok := res.Val.([]any); ok {
+		res.Val = asVal(raw)
 	}
 	stampResolved(res.Val, res.Full)
 	eachRawVal(res.Val, func(v Val) {
@@ -1064,10 +1061,6 @@ func stampResolved(node any, full string) {
 				d.url = full
 			}
 		}
-	case []any:
-		for _, child := range n {
-			stampResolved(child, full)
-		}
 	}
 }
 
@@ -1158,8 +1151,6 @@ func meetsHolder(read multisource.Processor) multisource.Processor {
 		switch n := res.Val.(type) {
 		case Val:
 			v = n
-		case []any:
-			v = asVal(n)
 		case map[string]any:
 			v, _ = n[dataValKey].(Val)
 		}

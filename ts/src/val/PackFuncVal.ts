@@ -88,16 +88,19 @@ function readKey(ctx: AontuContext, k: Val, member: Val, key: string): Val {
   repathInstance(inst, inst.path)
   let out: any = fillPlace(inst, member, kctx)
   let last = ''
-  kctx.settle = kctx.freeze = false
+  kctx.settle = false
+  kctx.still = false
   for (let cc = 0; DONE !== out.dc && cc < kctx.budget.passes; cc++) {
     kctx.seen = {}
+    kctx.tooDeep = new Map()
     kctx.cc = cc
     out = unite(kctx, out, top(), 'pack')
     const now = out.canon
-    if (kctx.freeze && now === last) {
+    if (kctx.still && now === last) {
       break
     }
-    kctx.turn(now === last)
+    kctx.still = kctx.settle && now === last
+    kctx.settle = now === last
     last = now
   }
   if (true === out.isNil) {
@@ -111,6 +114,8 @@ class PackFuncVal extends FuncBaseVal {
   isPackFunc = true
 
   staged = true
+
+  chooses = true
 
   packed: Member[] | string | Val | undefined = undefined
 
@@ -129,6 +134,12 @@ class PackFuncVal extends FuncBaseVal {
 
   prepare(_ctx: AontuContext, _args: Val[]) {
     return null
+  }
+
+
+  // The data and the key's expression.
+  choice(): Val[] {
+    return this.peg.filter((_: Val, i: number) => 1 !== i)
   }
 
 

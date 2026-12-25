@@ -90,7 +90,7 @@ semver-build	gens	@"aontu:system"\nv: $.aontu.System.Semver & [1,2,3,"","exp.sha
 semver-prerelease-and-build	gens	@"aontu:system"\nv: $.aontu.System.Semver & [1,2,3,"rc.1","build.001"]	{"aontu":{"System":{}},"v":[1,2,3,"rc.1","build.001"]}
 # A SIXTH ELEMENT IS NOT PART OF A VERSION: the arity is bounded, and
 # the bound is checked after the defaults fill.
-semver-too-long	errc	@"aontu:system"\nv: $.aontu.System.Semver & [1,2,3,"a","b",9]	constraint
+semver-too-long	errc	@"aontu:system"\nv: $.aontu.System.Semver & [1,2,3,"a","b",9]	closed
 # The numeric parts are non-negative integers. LEADING ZEROES need no
 # rule there: 01 is not a distinct integer literal, so the spec's "MUST
 # NOT contain leading zeroes" is impossible to write rather than merely

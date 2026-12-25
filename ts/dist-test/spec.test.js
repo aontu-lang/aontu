@@ -162,7 +162,8 @@ function loadRows() {
                 // __FIXTURES__ -> absolute test/spec/files dir, so file-loading
                 // (@"file") rows resolve to the shared fixtures from any cwd.
                 src: langVersions(unescape(parts[2]).replaceAll('__FIXTURES__', FIXTURES_DIR)),
-                data: vetRow ? langVersions(unescape(parts[3])) : undefined,
+                data: vetRow ?
+                    langVersions(unescape(parts[3]).replaceAll('__FIXTURES__', FIXTURES_DIR)) : undefined,
                 expect: langVersions(unescape(parts[vetRow ? 4 : 3])),
                 ledgered: file.startsWith('def-') && ledger.has(parts[0]),
             });
@@ -827,7 +828,7 @@ function makeVarsCtx(a0) {
     // A kind: a binding is any value the program builds.
     ctx.vars.kint = new ScalarKindVal_1.ScalarKindVal({ peg: ScalarKindVal_1.Integer });
     // A path: a binding that still reads one is refused where it is read.
-    ctx.vars.pathed = new aontu_1.Aontu().parse('.k');
+    ctx.vars.pathed = (0, engine_1.sharedEngine)({}).parse('.k');
     return ctx;
 }
 //# sourceMappingURL=spec.test.js.map

@@ -87,17 +87,18 @@ func readKey(ctx *Ctx, k, m Val, slot []string) Val {
 	if 0 == maxcc {
 		maxcc = 9
 	}
-	kctx.settle, kctx.freeze = false, false
+	kctx.settle, kctx.still = false, false
 	last := ""
 	for cc := 0; DONE != out.Dc() && cc < maxcc; cc++ {
-		kctx.cc = cc
+		kctx.cc, kctx.tooDeep = cc, map[string]int{}
 		kctx.slot = slot
 		out = unite(&kctx, out, top())
 		now := out.Canon()
-		if kctx.freeze && now == last {
+		if kctx.still && now == last {
 			break
 		}
-		kctx.turn(now == last)
+		kctx.still = kctx.settle && now == last
+		kctx.settle = now == last
 		last = now
 	}
 	if out.Nil() {
@@ -161,19 +162,19 @@ func trialWhole(ctx *Ctx, a, b Val) Val {
 func trialWith(ctx *Ctx, a, b Val, whole bool) Val {
 	var out Val
 	errs := inTrial(ctx, func() { out = unite(ctx, a, b) })
-	if (!whole && 0 < errs) || (nil != out && out.Nil()) {
+	if (!whole && 0 < len(errs)) || (nil != out && out.Nil()) {
 		return nil
 	}
 	return out
 }
 
-// inTrial answers how many errors a trial makes: those, and the paths it leaves untaken, are its own.
-func inTrial(ctx *Ctx, trial func()) int {
+// inTrial answers the errors a trial makes: those, and the paths it leaves untaken, are its own.
+func inTrial(ctx *Ctx, trial func()) []*NilVal {
 	saved, savedTrial, savedUntaken := ctx.err, ctx.trial, ctx.untaken
 	ctx.err, ctx.trial, ctx.untaken = []*NilVal{}, true, nil
 	defer func() { ctx.err, ctx.trial, ctx.untaken = saved, savedTrial, savedUntaken }()
 	trial()
-	return len(ctx.err)
+	return ctx.err
 }
 
 // Did the meet ADD a key or narrow a leaf, or only constrain? MEMBERS,
@@ -181,6 +182,9 @@ func inTrial(ctx *Ctx, trial func()) int {
 func sameKids(a, b Val, ctx *Ctx, admit bool) bool {
 	if nil == a || nil == b {
 		return nil == a && nil == b
+	}
+	if admit && b.Nil() {
+		return false
 	}
 	if d, ok := b.(*DisjunctVal); ok && admit {
 		if _, both := a.(*DisjunctVal); !both {
@@ -256,11 +260,14 @@ func sameMembers(a, b Val, ctx *Ctx, admit bool) bool {
 var makers = map[string]bool{"pack": true, "each": true, "apply": true, "match": true, "emit": true}
 
 func making(v Val) bool {
+	if _, ok := v.(*RefVal); ok {
+		return true
+	}
 	f, ok := v.(*FuncVal)
 	return ok && DONE != f.dc && makers[f.name]
 }
 
-// A member a generator is still making is not yet where a path reads it; its input is.
+// A member a generator or a path is still to make is not yet where a path reads it; a generator's input is.
 func unmade(ctx *Ctx, path []string) bool {
 	for i := range path {
 		if slices.Contains(ctx.feeds, fmt.Sprintf("%q", path[:i])) {
@@ -272,6 +279,42 @@ func unmade(ctx *Ctx, path []string) bool {
 		}
 	}
 	return false
+}
+
+// Whether v, or a path it reads where at is, waits for a call still to be made, but the one at own that asks or one it
+// feeds, so that a trial of v can't tell yet.
+func awaitsCall(ctx *Ctx, v Val, own, at []string) bool {
+	if ctx.still || isScalarVal(v) {
+		return false
+	}
+	made := append(cp(ctx.feeds), fmt.Sprintf("%q", own))
+	saved, inst := ctx.slot, instanceClone(v, at)
+	setPaths(inst, at)
+	found, asked, seen := false, map[string]bool{}, map[Val]bool{}
+	var visit func(Val) bool
+	visit = func(t Val) bool {
+		if f, ok := t.(*FuncVal); ok && (stagedFuncs[f.name] || "maybe" == f.name) && DONE != f.dc && !ctx.settle {
+			found = true
+		}
+		if rv, ok := t.(*RefVal); ok {
+			place := rv.plainRefPath()
+			if nil == place {
+				place = []string{rv.Canon()}
+			}
+			// Each place is asked once, or a definition that names itself would be read level after level.
+			if target := strings.Join(place, "\x00"); !asked[target] {
+				asked[target] = true
+				ctx.slot = rv.path
+				read := rv.find(ctx, false)
+				found = found || rv.stalled(made...)
+				walkVals(read, visit, seen)
+			}
+		}
+		return !found
+	}
+	inTrial(ctx, func() { walkVals(inst, visit, seen) })
+	ctx.slot = saved
+	return found
 }
 
 func filterFunc(ctx *Ctx, f *FuncVal, base []string, args []Val) Val {
@@ -286,10 +329,11 @@ func filterFunc(ctx *Ctx, f *FuncVal, base []string, args []Val) Val {
 
 	keeps := func(child Val, slot []string) bool {
 		ctx.slot = slot
-		inst := instanceClone(cond, slot)
+		inst := unmarkedTrial(instanceClone(cond, slot), false)
 		setPaths(inst, slot)
 		test := fillPlace(inst, child)
-		// Each value the child admits must be admitted: a disjunction is read arm by arm (ruling 51).
+		// Each value the child admits must be admitted: a disjunction is read arm by arm (ruling 51), and one a
+		// member holds by the meet, which has to leave it as it is.
 		arms := []Val{child}
 		if d, ok := child.(*DisjunctVal); ok {
 			arms = d.peg
@@ -310,11 +354,11 @@ func filterFunc(ctx *Ctx, f *FuncVal, base []string, args []Val) Val {
 		for _, arm := range arms {
 			arm = prefInnerPeg(arm)
 			own, gens := ownJSON(arm, ctx, slot)
-			if !gens {
+			if !gens || defaulted(arm) {
 				decided = false
 				break
 			}
-			admits, ok := admitsSettled(ctx, test, arm, own, slot)
+			admits, ok := admitsAs(ctx, test, arm, own, slot, true)
 			if !ok {
 				decided = false
 				break
@@ -532,6 +576,10 @@ func heldToMatch(ctx *Ctx, res Val) {
 
 func matchFunc(ctx *Ctx, f *FuncVal, base []string, args []Val) Val {
 	scrutinee := effectiveScrutinee(args[0])
+	// A pattern asks for the scrutinee whole, so a mark on it hides none of it.
+	if scrutinee.markedType() || scrutinee.markedHide() {
+		scrutinee = unmarkedTrial(instanceClone(scrutinee, base), false)
+	}
 	last := len(args)
 	if matchHasDefault(args) {
 		last--
@@ -614,7 +662,7 @@ func stagedArgIdx(f *FuncVal) []int {
 }
 
 func stagedDrive(ctx *Ctx, f *FuncVal, base []string) bool {
-	return stagedDriveAt(ctx, f, base, stagedArgIdx(f))
+	return stagedDriveAt(ctx, f, base, stagedArgIdx(f), false)
 }
 
 // matchDrive: a path to the match's own place reads the peer held there, as
@@ -630,9 +678,9 @@ func matchDrive(ctx *Ctx, f *FuncVal, base []string, peer Val) bool {
 	}
 	drive := func(at []int, own bool) (ok bool) {
 		if !own || nil == peer || isTop(peer) {
-			return stagedDriveAt(ctx, f, base, at)
+			return stagedDriveAt(ctx, f, base, at, 0 == at[0])
 		}
-		ctx.holdCall(f.path, peer, beside.lit, func() Val { ok = stagedDriveAt(ctx, f, base, at); return nil })
+		ctx.holdCall(f.path, peer, beside.lit, func() Val { ok = stagedDriveAt(ctx, f, base, at, 0 == at[0]); return nil })
 		return ok
 	}
 	if nil == f.asks {
@@ -648,8 +696,16 @@ func matchDrive(ctx *Ctx, f *FuncVal, base []string, peer Val) bool {
 	open := ready && (!generates(f.peg[0]) || (!ctx.settle && defaulted(f.peg[0])))
 	for _, i := range idx[1:] {
 		// A pattern reads as the scrutinee does, and one that reads the match's own place once that has settled.
-		own := readsPlace(f.peg[i], f.path)
-		ready = (!own || ctx.settle || ctx.freeze) && drive([]int{i}, own) && ready
+		own, asked := readsPlace(f.peg[i], f.path), f.peg[i]
+		if DONE != asked.Dc() {
+			asked = cloneAt(asked, asked.vpath(), true)
+		}
+		ready = (!own || ctx.settle) && drive([]int{i}, own) && ready &&
+			!awaitsCall(ctx, f.peg[i], f.path, f.path)
+		if DONE != asked.Dc() && overOpen(f.peg[i], false) {
+			f.peg, ready = slices.Clone(f.peg), false
+			f.peg[i] = asked
+		}
 	}
 	if open && !(ready && matchCertain(ctx, f, base)) {
 		if nil != scrut {
@@ -722,6 +778,9 @@ func generates(v Val) bool {
 	return v.Nil() || isAbsent(v)
 }
 
+// given: what the document gives, rather than a kind or a default the data may replace.
+func given(v Val) bool { return generates(v) && !defaulted(v) }
+
 // defaulted: a default the data could still replace, so the scrutinee is read again until the document settles.
 func defaulted(v Val) bool {
 	s := effectiveScrutinee(v)
@@ -741,17 +800,44 @@ func defaulted(v Val) bool {
 	return false
 }
 
-func stagedDriveAt(ctx *Ctx, f *FuncVal, base []string, idx []int) bool {
+// foldTried: a conflict in a fold's data is refused now, not once the call is due. The fold waits as it
+// was written, or keeps what was refused, or each pass would raise it again.
+func foldTried(ctx *Ctx, f *FuncVal, base []string) {
+	tried, raised := *f, len(ctx.err)
+	idx := make([]int, len(f.peg))
+	tried.peg = make([]Val, len(f.peg))
+	for i, a := range f.peg {
+		idx[i], tried.peg[i] = i, cloneAt(a, a.vpath(), true)
+	}
+	stagedDriveAt(ctx, &tried, base, idx, false)
+	if !ctx.trial && raised < len(ctx.err) {
+		f.peg, f.writtenArgs, f.given = tried.peg, tried.writtenArgs, tried.given
+	}
+}
+
+// Where `seen`, a path's copy shows its hidden members, as a copy anywhere else does.
+func stagedDriveAt(ctx *Ctx, f *FuncVal, base []string, idx []int, seen bool) bool {
 	ready := true
-	saved, fed := ctx.argsnap, ctx.feeds
-	ctx.argsnap = true
+	saved, was, fed := ctx.argsnap, ctx.argseen, ctx.feeds
+	ctx.argsnap, ctx.argseen = true, seen
 	ctx.feeds = append(cp(fed), fmt.Sprintf("%q", base))
-	defer func() { ctx.argsnap, ctx.feeds = saved, fed }()
+	defer func() { ctx.argsnap, ctx.argseen, ctx.feeds = saved, was, fed }()
+	// A list in a fold is driven in place.
+	if foldFuncs[f.name] {
+		f.given = f.peg
+		if nil == f.writtenArgs {
+			f.writtenArgs = make([]Val, len(f.peg))
+			for i, a := range f.peg {
+				f.writtenArgs[i] = cloneAt(a, a.vpath(), true)
+			}
+		}
+	}
 	// Every index stagedArgIdx answers is derived from len(f.peg), and
 	// arity is checked at parse, so there is no bound to test here.
 	for _, i := range idx {
 		if f.peg[i].Dc() != DONE {
 			ctx.slot = base
+			f.peg[i].setDriven(nil, nil)
 			driven := unite(ctx, f.peg[i], top())
 			if driven != f.peg[i] {
 				if nil == f.writtenArgs {
@@ -806,6 +892,9 @@ type emitRefusal struct {
 	code    string
 	details map[string]string
 }
+
+// emitWaits: a piece or a replacement reads a call still to be made.
+var emitWaits = &emitRefusal{}
 
 // emitPair is one replacement: the key, and the text it becomes.
 type emitPair struct {
@@ -1011,6 +1100,8 @@ func hasNodeRef(v Val) bool {
 		}
 	case *PrefVal:
 		return hasNodeRef(n.peg)
+	case *ConstraintVal:
+		return nil != n.pending && slices.ContainsFunc(n.pending.args, hasNodeRef)
 	case *MapVal:
 		for _, k := range n.keys {
 			if hasNodeRef(n.peg[k]) {
@@ -1075,6 +1166,10 @@ func bindNode(v Val, node Val, fail *string) Val {
 		out := *n
 		out.peg = bindNode(n.peg, node, fail)
 		out.dc = 0
+		return &out
+	case *ConstraintVal:
+		out := *n
+		out.pending = &constraintPending{atom: n.pending.atom, args: bindNodeEach(n.pending.args, node, fail)}
 		return &out
 	case *MapVal:
 		out := *n
@@ -1154,17 +1249,7 @@ func emitSplice(v Val, out []Val) []Val {
 	return append(out, v)
 }
 
-func emitFunc(ctx *Ctx, f *FuncVal, base []string, args []Val) Val {
-	var sel Val = top()
-	if 0 < len(args) {
-		sel = args[0]
-	}
-	if !isBag(sel) {
-		return makeNilErr(ctx, "emit_data", f, nil)
-	}
-	nodes := bagMembers(sel, ctx)
-	ctx.holds(base, false)
-
+func emitTable(ctx *Ctx, args []Val, base []string) Val {
 	var table Val
 	if 1 < len(args) {
 		table = args[1]
@@ -1176,7 +1261,27 @@ func emitFunc(ctx *Ctx, f *FuncVal, base []string, args []Val) Val {
 			table = found
 		}
 	}
+	// One that a rule of its own names is read again for the rule's node.
+	if rec, ok := table.(*RecurseVal); ok {
+		if level := rec.level(ctx); nil != level {
+			table = level
+		}
+	}
+	return table
+}
 
+func emitFunc(ctx *Ctx, f *FuncVal, base []string, args []Val) Val {
+	var sel Val = top()
+	if 0 < len(args) {
+		sel = args[0]
+	}
+	if !isBag(sel) {
+		return makeNilErr(ctx, "emit_data", f, nil)
+	}
+	nodes := bagMembers(sel, ctx)
+	ctx.holds(base, false)
+
+	table := emitTable(ctx, args, base)
 	templates, refused := emitTemplates(table)
 	if nil != refused {
 		return emitRefuse(ctx, f, refused)
@@ -1222,6 +1327,9 @@ func emitFunc(ctx *Ctx, f *FuncVal, base []string, args []Val) Val {
 					"ref":   fail,
 					"value": node.Canon(),
 				})
+		}
+		if emitWaits == refused {
+			return f
 		}
 		if nil != refused {
 			return emitRefuse(ctx, f, refused)
@@ -1303,6 +1411,9 @@ func emitInstantiate(ctx *Ctx, base []string, node Val, tmpl emitTemplate,
 			ctx.slot = islot
 			piece = unite(ctx, piece, top())
 		}
+		if unsplit(ctx, piece, base) {
+			return out, emitWaits
+		}
 
 		at := len(out)
 		out = emitSplice(piece, out)
@@ -1333,6 +1444,20 @@ func settleSpliced(ctx *Ctx, v Val, base, slot []string) Val {
 		return unite(ctx, v, top())
 	}
 	return v
+}
+
+// A piece that waits for a call it reads may still be a list, which splices.
+func unsplit(ctx *Ctx, v Val, base []string) bool {
+	if l, ok := v.(*ListVal); ok {
+		return slices.ContainsFunc(l.peg, func(el Val) bool { return unsplit(ctx, el, base) })
+	}
+	if _, isMap := v.(*MapVal); isMap || DONE == v.Dc() {
+		return false
+	}
+	fed := ctx.feeds
+	defer func() { ctx.feeds = fed }()
+	ctx.feeds = append(cp(fed), fmt.Sprintf("%q", base))
+	return awaitsCall(ctx, v, v.vpath(), v.vpath())
 }
 
 // A piece that carries a mark or reads as absence takes no position (rulings 18 and 24).
@@ -1367,6 +1492,9 @@ func emitReplacements(ctx *Ctx, base []string, node Val, tmpl emitTemplate,
 	for _, k := range m.keys {
 		v := unpref(m.peg[k])
 		text, ok := joinTextOf(v)
+		if !ok && awaitsCall(ctx, v, base, base) {
+			return nil, emitWaits
+		}
 		if !ok {
 			return nil, &emitRefusal{"replace_value",
 				map[string]string{"key": emitQuote(k), "value": v.Canon()}}

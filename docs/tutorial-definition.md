@@ -10263,13 +10263,11 @@ The rows are x2121 on and r0 on, and both engines answer every one as
 the definition does. A path into a generator's output rereads its keys
 where it lands, as a path to the generator itself does, and so does a
 path shallower than its target: rows from `key-reread-into-pack-output`
-on of `test/spec/gen-key.tsv` hold both engines to the first. Four
+on of `test/spec/gen-key.tsv` hold both engines to the first. Three
 shapes have no row:
 
 - A key deeper in a spread than its own position, `&: {name: key()}`,
   which both engines read as the member's key, has no rule yet.
-- A preference on a key, `*key() | "x"`, which neither engine
-  resolves, as #465 records.
 - A path to a generator whose list argument holds a key,
   `each([key()], _)`, changes the generator's own value at its target
   in both engines, and a path to `upper(key())` does in the Go engine,

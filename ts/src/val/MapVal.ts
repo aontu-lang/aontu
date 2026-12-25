@@ -14,7 +14,7 @@ import {
 import { AontuContext } from '../ctx'
 import { unite } from '../unify'
 
-import { sealChild, takes } from './SealVal'
+import { dropPendingMarkWrappers, sealChild, takes } from './SealVal'
 
 import {
   propagateMarks,
@@ -30,13 +30,13 @@ import { makeNilErr, AontuError } from '../err'
 import {
   top
 } from './top'
-import { dropPendingMarkWrappers } from './RefVal'
+import { meetTemplates } from './RefVal'
 
 
-import { ConjunctVal, sealsMade, templateCopy, unmarkedTemplate } from './ConjunctVal'
+import { ConjunctVal, sealsMade, unmarkedTemplate } from './ConjunctVal'
 import { NilVal } from './NilVal'
 import { BagVal, keyTable, templateDeclares, templateKey, undecided } from './BagVal'
-import { pendingMarkWrapper, repathInstance, spreadId, spreadWaits } from './Val'
+import { pendingMarkWrapper, spreadId, spreadWaits } from './Val'
 import { cmpCodePoint } from '../keyorder'
 import { bare } from '../rider'
 import { declaredName, EXPORT_DECL_NAME } from '../aliasname'
@@ -161,15 +161,23 @@ class MapVal extends BagVal {
       return peer.unify(this, ctx)
     }
 
+    // A default tries its value and then its kind at every level, and each would drive the whole map.
+    if (true === ctx._trialMode && (true === peer.isList || true === peer.isScalar || true === (peer as any).isScalarKind)) {
+      return makeNilErr(ctx, 'map', this, peer)
+    }
+
     const te = ctx.explain && explainOpen(ctx, ctx.explain, 'Map', this, peer)
 
     let done: boolean = true
     let exit = false
 
-    // NOTE: not a clone! needs to be constructed.
-    let out: MapVal | NilVal = (peer.isTop ? this : new MapVal({ peg: keyTable() }, ctx))
+    // A map met with its kind is the map met with nothing.
+    const alone = peer.isTop || true === (peer as any).isMapKind
 
-    out.copied = peer.isTop || this.copied === peer.copied ? this.copied : undefined
+    // NOTE: not a clone! needs to be constructed.
+    let out: MapVal | NilVal = (alone ? this : new MapVal({ peg: keyTable() }, ctx))
+
+    out.copied = alone || this.copied === peer.copied ? this.copied : undefined
     out.closed = this.closed
     out.dirSealed = this.dirSealed && (true !== (peer as any).closed || true === (peer as any).dirSealed)
     // A member any term holds open stays open, whichever side holds it.
@@ -214,9 +222,8 @@ class MapVal extends BagVal {
         out.spread.cj = null == out.spread.cj ? peer.spread.cj : (
           null == peer.spread.cj ? out.spread.cj :
             templateKey(out.spread.cj) === templateKey(peer.spread.cj) ? out.spread.cj :
-              unite(te ? ctx.clone({ explain: ec(te, 'SPR') }) : ctx,
-                templateCopy(out.spread.cj, ctx), templateCopy(peer.spread.cj, ctx),
-                'map-self')
+              meetTemplates(out.spread.cj, peer.spread.cj,
+                te ? ctx.clone({ explain: ec(te, 'SPR') }) : ctx, 'map-self')
         )
       }
     }
@@ -238,13 +245,18 @@ class MapVal extends BagVal {
       // Always unify own children first
       for (let key in this.peg) {
         const child = this.peg[key]
-        const keyctx = ctx.descend(key)
+        const declared = this.aliasKeys.includes(key)
+        const keyctx = declared ? ctx.descend(key).setAside() : ctx.descend(key)
 
         propagateMarks(this, child)
 
+        const met = declared || spread_cj.isTop || (child as any)._spr === spreadId(spread_cj)
+        // The template meets a member once it has decided.
+        const member: Val = met || !undecided(child) ? child : unite(keyctx, child, TOP, 'map-own')
+
         let oval: Val
         // A DECLARATION IS NOT A CHILD: no template reaches it.
-        if (this.aliasKeys.includes(key)) {
+        if (declared) {
           oval = child.done || true === ctx._tableNames?.has(key) ? child :
             unite(te ? keyctx.clone({ explain: ec(te, 'KEY:' + key) }) : keyctx,
               child, TOP, 'map-own')
@@ -253,19 +265,14 @@ class MapVal extends BagVal {
         }
         // No `undefined !== child` here: propagateMarks above already
         // dereferenced it, so a missing child would have thrown there.
-        else if (!spread_cj.isTop && (child.isAbsent || undecided(child))) {
-          oval = child.isAbsent ? child :
-            unite(te ? keyctx.clone({ explain: ec(te, 'KEY:' + key) }) : keyctx,
-              child, TOP, 'map-own')
-          // Decided to be there: the template applies next pass.
-          done = done && oval.isAbsent
-        }
-        else if (!spread_cj.isTop
-          && (child as any)._spr === spreadId(spread_cj)) {
+        else if (!spread_cj.isTop && met) {
           oval = child.done ? child :
             unite(te ? keyctx.clone({ explain: ec(te, 'KEY:' + key) }) : keyctx,
               child, TOP, 'map-own')
           ; (oval as any)._spr = spreadId(spread_cj)
+        }
+        else if (!met && (member.isAbsent || undecided(member))) {
+          oval = member
         }
         else {
           // No spread: the shared top, which nothing writes on.
@@ -281,13 +288,13 @@ class MapVal extends BagVal {
 
           // child is non-nullish: propagateMarks above dereferences it.
           oval =
-            child.isNil ? child :
+            member.isNil ? member :
                 key_spread_cj.isNil ? key_spread_cj :
-                  bare(key_spread_cj) && child.done
-                    && undefined === keyctx.prov ? child :
-                    bare(child) && key_spread_cj.done ? key_spread_cj :
+                  bare(key_spread_cj) && member.done
+                    && undefined === keyctx.prov ? member :
+                    bare(member) && key_spread_cj.done ? key_spread_cj :
                       unite(te ? keyctx.clone({ explain: ec(te, 'KEY:' + key) }) : keyctx,
-                        child, key_spread_cj, 'map-own')
+                        member, key_spread_cj, 'map-own')
 
           if (!spread_cj.isTop && !oval.isNil) {
             ; (oval as any)._spr = spreadId(spread_cj)
@@ -388,15 +395,11 @@ class MapVal extends BagVal {
             }
           }
 
-          propagateMarks(this, oval)
-
           done = (done && DONE === oval.dc)
         }
       }
       else if (true === (peer as any).isContainerKind) {
-        // The container KIND delegates to its own arm, exactly as a
-        // scalar delegates to a ScalarKindVal peer: the kind knows to
-        // admit this map, and this map knows nothing about kinds.
+        // The container KIND delegates to its own arm, as a scalar does to its kind.
         out = peer.unify(this, ctx) as any
       }
       else if (!peer.isTop) {
@@ -446,48 +449,6 @@ class MapVal extends BagVal {
   }
 
 
-  spreadClone(ctx: AontuContext): Val {
-    if (!this.isPathDependent) return this
-
-    let allScalarKind = true
-    for (let key in this.peg) {
-      if (!(this.peg[key] as any)?.isScalarKind) {
-        allScalarKind = false
-        break
-      }
-    }
-
-    if (!allScalarKind) {
-      // A full instance (`dup`), paths normalised to the
-      // destination: see Val.spreadClone and repathInstance.
-      const out = this.clone(ctx, { dup: true })
-      repathInstance(out, out.path)
-      return out
-    }
-
-    let out = (super.clone(ctx) as MapVal)
-    out.peg = keyTable()
-
-    for (let entry of Object.entries(this.peg)) {
-      out.peg[entry[0]] = entry[1]
-    }
-
-    // Must create a new spread object to avoid mutating the original.
-    out.spread = {
-      cj: this.spread.cj ? this.spread.cj.spreadClone(ctx) : undefined,
-    }
-
-    out.closed = this.closed
-    out.opened = this.opened
-    out.dirSealed = this.dirSealed
-    out.isData = this.isData
-    out.optionalKeys = [...this.optionalKeys]
-    out.aliasKeys = [...this.aliasKeys]
-
-    return out
-  }
-
-
   clone(ctx: AontuContext, spec?: ValSpec): Val {
     let out = (super.clone(ctx, spec) as MapVal)
     out.peg = keyTable()
@@ -505,9 +466,11 @@ class MapVal extends BagVal {
           entry[1]
     }
     if (this.spread.cj) {
-      out.spread.cj = this.spread.cj.clone(ctx,
-        spec?.mark || spec?.dup ?
-          { mark: spec?.mark, dup: spec?.dup } : {})
+      out.spread.cj = this.spread.cj.clone(ctx, {
+        mark: spec?.mark ?? {},
+        path: [...out.path, '&'],
+        dup: spec?.dup,
+      })
     }
 
     out.closed = this.closed

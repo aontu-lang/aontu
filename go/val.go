@@ -5,6 +5,7 @@ package aontu
 import (
 	"fmt"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode/utf16"
@@ -92,7 +93,13 @@ type Val interface {
 	setUnplaced(bool)
 	isParentType() bool
 	setParentType(bool)
+	isFromPlace() bool
+	setFromPlace(bool)
+	drivenAt(ctx *Ctx, at []string) bool
+	setDriven(ctx *Ctx, at []string)
 	setRereads(terms []Val)
+	dataReads() []Val
+	setDataReads(terms []Val)
 	deprecRec() map[string][]string
 	setDeprecRec(rec map[string][]string)
 	metaRec() map[string][]Val
@@ -176,21 +183,44 @@ type base struct {
 	link    string
 	lk      linkInfo
 	spr     Val
-	pdep    int8
+	// sid: the template this is a copy of, by which its members know they have met it.
+	sid  Val
+	pdep int8
 	// copied: the target whose expansion (RecurseVal) copied this, until something else meets it.
 	copied string
 	// reread: what a relative path read here, as written with each term met, which a copy reads again (ruling 26).
 	reread []Val
+	// The same in a value a call reads as data, which a copy of the call leaves alone.
+	dataRead []Val
 	// unplaced: a key in a declaration's body, or a call over one, that waits for the use that places it.
 	unplaced bool
 	// parentType: a lone preference's parent type, where a meet leaves it beside the defaults (Val.parentOf in spec/Aontu/Syntax.lean).
 	parentType bool
+	// fromPlace: what this arm reads again came from its place's other terms, and nothing from its choice.
+	fromPlace bool
+	// driven: the pass, counted from one, and the place a meet with top gave this value at.
+	driven  int
+	drivenP []string
+	drivenH *int
+}
+
+func (b *base) drivenAt(ctx *Ctx, at []string) bool {
+	return b.driven == ctx.cc+1 && b.drivenH == ctx.heldNow && slices.Equal(b.drivenP, at)
+}
+
+func (b *base) setDriven(ctx *Ctx, at []string) {
+	b.driven, b.drivenP, b.drivenH = 0, at, nil
+	if nil != ctx {
+		b.driven, b.drivenH = ctx.cc+1, ctx.heldNow
+	}
 }
 
 func (b *base) setVpath(p []string) { b.path = p }
 
 func (b *base) getSpr() Val  { return b.spr }
 func (b *base) setSpr(s Val) { b.spr = s }
+func (b *base) getSid() Val  { return b.sid }
+func (b *base) setSid(s Val) { b.sid = s }
 
 func (b *base) getPdep() int8  { return b.pdep }
 func (b *base) setPdep(p int8) { b.pdep = p }
@@ -205,6 +235,8 @@ type pdepVal interface {
 type sprVal interface {
 	getSpr() Val
 	setSpr(Val)
+	getSid() Val
+	setSid(Val)
 }
 
 func sprOf(v Val) Val {
@@ -214,13 +246,24 @@ func sprOf(v Val) Val {
 	return nil
 }
 
-// forceRootPath replaces a Val's own path (root only — children keep
-// their clone-time paths). Used by the copy() resolution, whose root
-// path is fully truncated to the destination in TS.
+// forceRootPath replaces a Val's own path, its children's kept: copy()'s root
+// is truncated to the destination in TypeScript.
 func forceRootPath(v Val, p []string) {
 	if b, ok := v.(interface{ setVpath([]string) }); ok {
 		b.setVpath(p)
 	}
+}
+
+// spreadID is spreadId of ts/src/val/Val.ts, nil for no template.
+func spreadID(cj Val) Val {
+	if isTop(cj) {
+		return nil
+	}
+	b := cj.(sprVal)
+	if nil == b.getSid() {
+		b.setSid(cj)
+	}
+	return b.getSid()
 }
 
 func setSprOn(v Val, s Val) {
@@ -306,10 +349,14 @@ func (b *base) copiedBy() string        { return b.copied }
 func (b *base) setCopiedBy(t string)    { b.copied = t }
 func (b *base) rereads() []Val          { return b.reread }
 func (b *base) setRereads(terms []Val)  { b.reread = terms }
+func (b *base) dataReads() []Val        { return b.dataRead }
+func (b *base) setDataReads(t []Val)    { b.dataRead = t }
 func (b *base) isUnplaced() bool        { return b.unplaced }
 func (b *base) setUnplaced(w bool)      { b.unplaced = w }
 func (b *base) isParentType() bool      { return b.parentType }
 func (b *base) setParentType(w bool)    { b.parentType = w }
+func (b *base) isFromPlace() bool       { return b.fromPlace }
+func (b *base) setFromPlace(w bool)     { b.fromPlace = w }
 func (b *base) setMarkType(v bool)      { b.mtype = v }
 func (b *base) setMarkHide(v bool)      { b.mhide = v }
 
@@ -366,8 +413,7 @@ type NilVal struct {
 	why     string
 	msg     string
 	fullmsg string
-	// attempt names the operation in messages ("unify", "resolve",
-	// "add", ...), mirroring the attempt argument of TS makeNilErr;
+	// attempt names the operation in messages ("unify", "resolve", "add", ...);
 	// empty means derive from the operand count as TS descErr does.
 	attempt string
 	// details parameterises hint text ({src}, {left}, {sum}, ...) and
@@ -378,6 +424,8 @@ type NilVal struct {
 	// A call the parser refused, kept as written for the hole walk.
 	refusedCall *FuncVal
 	declaredAt  string
+	// overKind: refused over what is still a kind.
+	overKind bool
 }
 
 func newNil(why string) *NilVal {
@@ -707,7 +755,7 @@ func (n *NilVal) Message() string {
 	b.WriteString("Cannot ")
 	b.WriteString(n.attemptName())
 	b.WriteString(" value")
-	if n.primary != nil {
+	if n.primary != nil && n.primary != Val(n) {
 		b.WriteString(": ")
 		b.WriteString(n.primary.Canon())
 		if n.secondary != nil {
@@ -812,12 +860,24 @@ type AontuError struct {
 
 func (e *AontuError) Error() string { return e.Msg }
 
-// An error's frame shows a call's arguments as written, not as driven.
+// An error's frame shows a call as written, not as driven or as copy() took it.
 func framed(v Val) string {
-	if f, ok := v.(*FuncVal); ok && nil != f.writtenArgs {
-		c := *f
-		c.peg = f.writtenArgs
-		return c.Canon()
+	w := asCalled(v)
+	if f, isCall := w.(*FuncVal); isCall {
+		f.copyMade = false
 	}
-	return v.Canon()
+	return w.Canon()
+}
+
+func asCalled(v Val) Val {
+	f, isCall := undriven(v, false).(*FuncVal)
+	if !isCall {
+		return v
+	}
+	call := *f
+	call.peg = make([]Val, len(f.peg))
+	for i, a := range f.peg {
+		call.peg[i] = asCalled(a)
+	}
+	return &call
 }

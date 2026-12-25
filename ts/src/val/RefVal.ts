@@ -22,8 +22,9 @@ import { AontuContext } from '../ctx'
 import { landedName } from '../aliasname'
 
 import { makeNilErr } from '../err'
-import { RecurseVal, containsRecurseOf, declaration, throughRider, throughWrap } from './RecurseVal'
-import { fixSeals, sealTree, unsealTree } from './SealVal'
+import { Site } from '../site'
+import { RecurseVal, declaration, leadsBack, markCopied, standingPath, standsNow, throughRider, throughWrap } from './RecurseVal'
+import { fixSeals, liftCopy, plainCopy } from './SealVal'
 import { rereadTerms, unite } from '../unify'
 
 
@@ -35,10 +36,13 @@ import {
 import { StringVal } from './StringVal'
 import { IntegerVal } from './IntegerVal'
 import { NumberVal } from './NumberVal'
-import { ConjunctVal } from './ConjunctVal'
-import { trialUnify, WRAPPERS } from './FuncBaseVal'
-import { lends, restTerms } from './PrefVal'
+import { bareDirective, ConjunctVal, holdsRef, unmarkedTemplate } from './ConjunctVal'
+import { keepsChecks, keptCheck, trialUnify, WRAPPERS } from './FuncBaseVal'
+import { templateKey } from './BagVal'
+import { freshPeer, lends, readsOwnArm, restTerms } from './PrefVal'
 import { VarVal } from './VarVal'
+import { AbsentVal } from './AbsentVal'
+import { prefInnerPeg } from './PrefVal'
 import { FeatureVal } from './FeatureVal'
 import { landing, pendingMarkWrapper, repathInstance } from './Val'
 import { walkVals } from '../walk'
@@ -68,26 +72,66 @@ function printedSegment(seg: string): string {
 }
 
 
-// A copy takes `x` from a pending NESTED `hide(x)`/`type(x)`; a root
-// wrapper is left for the caller, which defers on it. So is an `each`'s
-// template, whose mark leaves every instance out of the list it makes.
+// A wrapper's value is its argument, as `copy`'s is.
+const holder = (v: any): boolean => true === v.isFunc && (WRAPPERS.has(v.funcname()) || true === v.isCopyFunc)
+
+
+// A copy reads again the arguments of a call it makes again (`made`), and of what waits in it but for a staged call.
+// At the top of a path's copy (`false`) a call is the place's own, and reads there.
 function rereadKids(v: any, made?: boolean): any {
-  const args = (true === made || true === v.folds) && (true === v.isFunc || true === v.isOp) &&
-    Array.isArray(v.peg)
+  const waits = !v.done && (false !== made || holder(v))
+  const args = (true === made || true === v.folds || waits) && Array.isArray(v.peg) &&
+    (true === v.isFunc || true === v.isOp || null != v.pending)
   return true === v.isMap || true === v.isList || args || true === v.isConjunct ||
     true === v.isDisjunct ? v.peg : true === v.isPref ? v : undefined
 }
 
 
-function holdsReread(v: any): boolean {
-  const kids = rereadKids(v)
+const beneath = (v: any, made?: boolean): boolean | undefined =>
+  false === made && (true === v.isMap || true === v.isList || true === v.isPref) ? undefined : made
+
+
+function holdsReread(v: any, made?: boolean): boolean {
+  const kids = rereadKids(v, made)
   return undefined !== v.reread || (true === v.isPref ? holdsReread(v.peg) :
-    Object.keys(kids ?? {}).some((k: string) => holdsReread(kids[k])))
+    Object.keys(kids ?? {}).some((k: string) => holdsReread(kids[k], beneath(v, made))))
 }
 
 
-// A copy reads each relative path again where it stands (ruling 26), a call's arguments
-// only in a call made again (`made`): a staged call's copy keeps its own.
+// A path's copy keeps what its target read, but `key()` and its kind, and what a choice's own arm reads.
+function asRead(v: any, arm = false): void {
+  if (!(v.reread ?? []).some((t: any) => placed(t))) {
+    v.reread = undefined
+  }
+  if (true === v.isConjunct) {
+    v.peg.forEach((t: any) => asRead(t, arm))
+  }
+  else if (true === v.isDisjunct) {
+    v.peg.forEach((t: any) => true === t.fromPlace && asRead(t, true))
+  }
+  else if (true === v.isPref && (arm || true === v.fromPlace)) {
+    asRead(v.peg, true)
+  }
+}
+
+
+// A value that reads its place by a path, which another place may answer otherwise.
+const reads = (v: any): boolean => holdsReread(v) || (!v.done && holdsRef(v, true))
+
+
+// What a call reads by a path stays as its target reads it in every copy of the call; a member
+// the call answers is a copy itself, and takes its paths `back`.
+function asData(v: any, back = false): Val {
+  if (undefined !== (back ? v.dataRead : v.reread)) {
+    [v.reread, v.dataRead] = back ? [v.dataRead, undefined] : [undefined, v.reread]
+  }
+  const kids = true === v.isPref ? [v.peg] : Object.values(rereadKids(v) ?? {})
+  kids.forEach((k: any) => asData(k, back))
+  return v
+}
+
+
+// A copy reads each relative path again where it stands (ruling 26), and a call made again (`made`) its arguments.
 function rereadAt(ctx: AontuContext, v: any, path: string[], made?: boolean): Val {
   const terms: Val[] | undefined = v.reread
   if (undefined !== terms) {
@@ -101,13 +145,14 @@ function rereadAt(ctx: AontuContext, v: any, path: string[], made?: boolean): Va
     const out: any = 1 === again.length ? again[0] :
       new ConjunctVal({ peg: again, path } as any, ctx)
     out.dc = 0
+    out.fromPlace = v.fromPlace
     return out
   }
   const kids = rereadKids(v, made)
   for (const k of true === v.isPref ? ['peg'] : Object.keys(kids ?? {})) {
     // A list's position is a number in a path, as the parser records it.
     const at = true === v.isMap ? [...path, k] : true === v.isList ? [...path, +k as any] : path
-    const kid = rereadAt(ctx, kids[k], at, made)
+    const kid = rereadAt(ctx, kids[k], at, beneath(v, made))
     if (kid !== kids[k]) {
       kids[k] = kid
       v.dc = 0
@@ -120,68 +165,8 @@ function rereadAt(ctx: AontuContext, v: any, path: string[], made?: boolean): Va
 }
 
 
-function dropPendingMarkWrappers(v: Val): Val {
-  return walk(v, (key: string | number | undefined, val: any, parent: any) =>
-    undefined !== key && !(true === parent?.isEachFunc && 1 === Number(key)) &&
-      (true === val.isTypeFunc || true === val.isHideFunc) && !val.done &&
-      null != val.peg?.[0] ? val.peg[0] : val)
-}
-
-
-// The walk stops at a preference, whose value is a Val, so a pass over a
-// copy steps into it here.
-function walkPrefs(v: Val, fn: (key: string | number | undefined, val: any) => Val): Val {
-  return walk(v, (key: string | number | undefined, val: any) => {
-    const out: any = fn(key, val)
-    if (true === out?.isPref && true === out.peg?.isVal) {
-      out.peg = walkPrefs(out.peg, fn)
-    }
-    return out
-  })
-}
-
-
-// A list holds no position for an element its own mark leaves out, so a
-// copy drops the element where clearing the mark would show it.
-function dropMarkedElements(v: Val): Val {
-  return walkPrefs(v, (_key: string | number | undefined, val: any) => {
-    if (true === val.isList && Array.isArray(val.peg)) {
-      val.peg = val.peg.filter((e: any) => !markedElement(val, e))
-    }
-    return val
-  })
-}
-
-
-function markedElement(list: any, e: any): boolean {
-  if (true === e?.isTypeFunc || true === e?.isHideFunc) {
-    return !e.done
-  }
-  return (true === e?.mark?.hide && true !== list.mark.hide) ||
-    (true === e?.mark?.type && true !== list.mark.type)
-}
-
-
-function liftCopy(v: Val, typed: boolean): Val {
-  let out = dropMarkedElements(v)
-  // The copy carries a held constraint without its type.
-  out = walkPrefs(out, (_key: string | number | undefined, val: Val) => {
-    val.mark.type = false
-    val.mark.hide = false
-    const held = (val as any).held
-    return true === (val as any).isConstraintKind && null != held ?
-      held : val
-  })
-  out = dropPendingMarkWrappers(out)
-  if (typed) {
-    sealTree(out, true)
-  }
-  return out
-}
-
-
-// A staged call's copy shares its arguments with the call it copies, and
-// a preference its value, so each takes its own before the copy changes.
+// A staged call's copy shares its arguments with the call it copies, an operation its
+// operands and a preference its value, so each takes its own before the copy changes.
 function ownArgs(ctx: AontuContext, v: Val): Val {
   return walk(v, (_key: string | number | undefined, val: any) => {
     if (true === val.isPref && true === val.peg?.isVal) {
@@ -189,13 +174,18 @@ function ownArgs(ctx: AontuContext, v: Val): Val {
       pref.peg = ownArgs(ctx, val.peg.clone(ctx, { path: [...val.peg.path] }))
       return pref
     }
-    if (true !== val.isFunc || !Array.isArray(val.peg)) {
+    const waits = null != val.pending
+    if ((true !== val.isFunc && true !== val.isOp && !waits) || !Array.isArray(val.peg)) {
       return val
     }
     const out: any = val.clone(ctx, { path: [...val.path] })
+    out.path = [...val.path]
     // A fold's argument reads where the fold stands (ruling 26).
     out.peg = val.peg.map((a: Val) =>
       a.clone(ctx, { path: [...(true === val.folds ? val.path : a.path)] }))
+    if (waits) {
+      out.pending = { atom: val.pending.atom, args: out.peg }
+    }
     return out
   })
 }
@@ -205,17 +195,32 @@ const waitingWrap = (t: any): boolean => t !== throughWrap(t)
 const readsAsBag = (t: any): boolean => true === throughWrap(t)?.isMap || true === throughWrap(t)?.isList
 
 
-// A call or an operation still to be made, alone or as a term of a meet: what a place computes its value by.
+// A call, an operation or a check still to be made, or a path a meet holds: what a place computes its value by.
 // A copy makes a default again, and a call that reads where it stands, `key()` and its kind, at any depth.
 function pendingCall(v: any): boolean {
   if (true === v.isConjunct && Array.isArray(v.peg)) {
-    return v.peg.some((t: any) => pendingCall(t))
+    return v.peg.some((t: any) => (true === t.isRef && undefined === t.aliasKey) || pendingCall(t))
   }
-  // A wrapper's value is its argument, as `copy`'s is: what a map holds there a copy reads again.
-  if (true === v.isFunc && (WRAPPERS.has(v.funcname()) || true === v.isCopyFunc) && null != v.peg[0]) {
-    return true === v.peg[0].isRef || pendingCall(v.peg[0])
+  if (true === v.isDisjunct) {
+    return v.peg.some((t: any) => true === t.fromPlace && pendingCall(prefInnerPeg(t)))
+  }
+  if (true === v.isConstraint) {
+    return null != v.pending ? 'data' !== v.kept : true === v.overKind
+  }
+  if (!v.done && holder(v) && null != v.peg[0]) {
+    return true === v.peg[0].isRef || (!keepsChecks(v) && pendingCall(v.peg[0]))
   }
   return (true === v.isFunc || true === v.isOp) && !v.done && true !== v.isPrefFunc && !placed(v)
+}
+
+
+const stuck = (v: any): boolean => true === v.isConjunct ?
+  v.peg.every((t: any) => !pendingMarkWrapper(t) || stuck(t)) : true === v.stuck || keepsChecks(v)
+
+
+function callToCome(v: any): boolean {
+  return true === v?.isConjunct ? v.peg.some((t: any) => callToCome(t)) :
+    (true === v?.isFunc || true === v?.isOp) && !v.done
 }
 
 
@@ -234,20 +239,98 @@ function placed(v: any): boolean {
 }
 
 
+// The same, or a bare `close()` or `open()`, or a type, which seals its copies.
+function byPlace(v: Val): boolean {
+  let found = placed(v)
+  walkVals(v, (t: any) => !(found = found || true === t.isTypeFunc || bareDirective(t)), new Set())
+  return found
+}
+
+
+// The map or list a term holds, under a rider, a seal, a hide() or a type().
+function bagIn(t: any): any {
+  const v: any = throughWrap(t)
+  const held = true === v?.isHideFunc || true === v?.isTypeFunc ? v.peg?.[0] : v
+  return true === held?.isMap || true === held?.isList ? held : undefined
+}
+
+
 // The child a term of the walk can supply for one path segment, if any:
 // a map's or a list's own member, or a PENDING type()/hide()'s argument's,
 // as the wrapper only marks and its argument is what the path names.
 function markedChild(v: any, part: any): Val | undefined {
-  v = throughWrap(v)
-  if (true === v?.isMap || true === v?.isList) {
-    return member(v, part)
+  const bag = bagIn(v)
+  return undefined === bag ? undefined : member(bag, part)
+}
+
+
+// What a meet's terms hold of a member, met as the place will meet it where each is known and settled.
+function termsHold(ctx: AontuContext, terms: Val[], kids: Val[], part: any): Val {
+  if (1 === kids.length) {
+    return kids[0]
   }
-  if (true === v?.isFunc
-    && (true === v.isHideFunc || true === v.isTypeFunc)
-    && (true === v.peg?.[0]?.isMap || true === v.peg?.[0]?.isList)) {
-    return member(v.peg[0], part)
+  const known = (t: Val): boolean => keptCheck(t) || (undefined !== bagIn(t) &&
+    (null == bagIn(t).spread.cj || undefined !== (markedChild(t, part) as any)?._spr))
+  let met: Val | undefined = terms.every(known) && kids.every((k: any) => k.done) ? kids[0] : undefined
+  for (const kid of kids.slice(1)) {
+    met = undefined === met ? met : trialUnify(ctx, met.clone(ctx), kid.clone(ctx))
   }
-  return undefined
+  return met ?? new ConjunctVal({ peg: kids }, ctx)
+}
+
+
+function childAt(v: any, parts: string[]): any {
+  return parts.reduce((at, part) => undefined === at ? undefined : markedChild(at, part), v)
+}
+
+
+// Every member a template reaches shares it, so it meets another as a copy.
+function templateCopy(cj: Val, ctx: AontuContext): Val {
+  const t = unmarkedTemplate(cj, ctx)
+  return t.clone(ctx, { path: t.path })
+}
+
+
+// Whether a path leads out of a template, its own or one in what it names, and so is read from each member's place.
+function leadsOut(tmpl: Val | undefined, root: Val, named: Set<any>, depth = 0): boolean {
+  let out = false
+  walkVals(tmpl, (t: any): boolean => {
+    if (out) {
+      return false
+    }
+    if (true === t.isRef && t.absolute) {
+      const to = t.plainRefPath()
+      const at = undefined === to ? undefined : childAt(root, to)
+      out = undefined === at || (!named.has(at) && leadsOut(at, root, named.add(at)))
+    }
+    else if (true === t.isRef) {
+      let level = depth - 1
+      out = 0 > level || t.peg.some((step: any) => 0 > (level += '.' === step ? -1 : 1))
+    }
+    else if (true === t.isBag) {
+      out = leadsOut(t.spread.cj, root, named) ||
+        Object.values(t.peg as Val[]).some((kid) => leadsOut(kid, root, named, depth + 1))
+      return false
+    }
+    return !out
+  }, new Set())
+  return out
+}
+
+
+// Templates meet as one, but where a path leads out of either: there both stand, and each member reads them.
+function meetTemplates(a: Val, b: Val, ctx: AontuContext, why: string): Val {
+  const [own, met]: any[] = [templateCopy(a, ctx), templateCopy(b, ctx)]
+  if (![own, met].some((t) => leadsOut(t, ctx.root as Val, new Set()))) {
+    // However late they meet, each member makes a template's calls.
+    const tctx = ctx.setAside(true)
+    tctx.settle = tctx.still = false
+    return unite(tctx, own, met, why)
+  }
+  const terms = (t: any): Val[] => true === t.isConjunct ? t.peg : [t]
+  const known = new Set(terms(own).map(templateKey))
+  const more = terms(met).filter((t: Val) => !known.has(templateKey(t)))
+  return 0 === more.length ? a : a.place(new ConjunctVal({ peg: [...terms(own), ...more], path: a.path }, ctx))
 }
 
 
@@ -304,7 +387,7 @@ function heldMet(ctx: AontuContext, mine: Val, held: HeldArm, refpath: string[],
     waits ||= undefined === theirs ? lends(...beside) : !theirs.done
     if (undefined !== theirs && true !== (met as any).isScalar && met.done &&
       (theirs.done || true !== ctx._meetsHeld)) {
-      met = trialUnify(mctx, met.clone(ctx), theirs.clone(ctx)) ?? met
+      met = trialUnify(mctx, met.clone(ctx, { path: met.path }), freshPeer(ctx, theirs)) ?? met
     }
   }
   return held[2] || true === (met as any).isScalar || !waits ? met : null
@@ -312,6 +395,30 @@ function heldMet(ctx: AontuContext, mine: Val, held: HeldArm, refpath: string[],
 
 
 const CANONICAL_LIST_INDEX = /^(0|[1-9][0-9]*)$/
+
+// Whether a template may still give a member something at the rest of a path, so that the path waits
+// until the two have met. What the member holds there is read at once in the path's own place, or as a scalar.
+function gives(t: any, rest: string[], root?: any): boolean {
+  const [step, ...below] = rest
+  if (true === t.isTop || undefined === step) {
+    return true !== t.isTop
+  }
+  if (true === t.isMap || true === t.isList) {
+    const at = member(t, step) ?? t.spread.cj
+    return undefined !== at && gives(at, below, root)
+  }
+  if (true === t.isConjunct || true === t.isDisjunct) {
+    return t.peg.some((a: any) => gives(a, rest, root))
+  }
+  if (true === t.isPref) {
+    return gives(t.peg, rest, root)
+  }
+  const to = undefined !== root && true === t.isRef ? t.plainRefPath() : undefined
+  const at = undefined === to ? undefined : childAt(root, to)
+  return undefined !== at ? gives(at, rest) :
+    true !== t.isScalar && true !== t.isScalarKind && true !== t.isContainerKind
+}
+
 
 function member(v: any, part: any): any {
   if (true === v.isList && !CANONICAL_LIST_INDEX.test(String(part))) {
@@ -395,7 +502,9 @@ class RefVal extends FeatureVal {
 
   // A relative path in a link's template, which reads where the template lands (ruling 50).
   lands: boolean = false
-  waits: boolean = false
+  // The place of the call a path waits for.
+  waits: string | undefined = undefined
+  leads: RefVal | undefined = undefined
   template: boolean = false
   prefix: boolean = false
   copyFound: boolean = false
@@ -536,7 +645,6 @@ class RefVal extends FeatureVal {
         }
 
         else {
-          // Ensure RefVal done is incremented
           this.dc = DONE === this.dc ? DONE : this.dc + 1
           out = new ConjunctVal({ peg: [this, peer] }, ctx)
         }
@@ -551,8 +659,10 @@ class RefVal extends FeatureVal {
             url: this.site.url, src: this.site.src, name: aname,
           }
         }
+        // One to be asked again is asked once a pass.
         const rctx = undefined === ctx._callAt ? ctx : Object.assign(Object.create(ctx), { _callAt: undefined })
-        out = unite(te ? rctx.clone({ explain: ec(te, 'RES') }) : rctx, resolved, peer, 'ref')
+        out = peer.isTop && undefined !== (resolved as any).reask ? resolved :
+          unite(te ? rctx.clone({ explain: ec(te, 'RES') }) : rctx, resolved, peer, 'ref')
         if (!this.absolute && !out.isNil) {
           const kept: any = peer.isTop || true === out.isConjunct ? out :
             out.clone(ctx, { path: out.path })
@@ -570,20 +680,36 @@ class RefVal extends FeatureVal {
   }
 
 
+  // A path waits for a call, but one of those being `made`, with the paths it leads through.
+  stalled(made: string[] = []): boolean {
+    const seen = new Set<RefVal>()
+    for (let at: RefVal | undefined = this; undefined !== at && !seen.has(at); at = at.leads) {
+      if (undefined !== at.waits) {
+        return !made.includes(at.waits)
+      }
+      seen.add(at)
+    }
+    return false
+  }
+
+
   find(ctx: AontuContext, snap?: boolean) {
     let out: Val | undefined = undefined
-    if (memberShort(this)) {
+    this.waits = undefined
+    this.leads = undefined
+    if (memberShort(this) || (ctx.tmpl && !this.absolute)) {
       return undefined
     }
 
     // Check if self.path starts with the peg of a path from a root (cycle detection).
     // Element-by-element comparison avoids string join+startsWith allocations.
-    const pegged: any[] = undefined === this.froot ? this.peg : [...this.scope(), ...this.peg]
+    const spelled: any[] = undefined === this.froot ? this.peg : [...this.scope(), ...this.peg]
+    const pegged: any[] = standsNow(ctx.root, spelled, this.counts(0))
     let isprefixpath = (this.absolute || undefined !== this.froot) && pegged.length <= this.path.length &&
-      !(this.absolute && undefined !== ctx._callAt && callHolds(ctx, this.peg as string[]))
+      !(this.absolute && undefined !== ctx._callAt && callHolds(ctx, pegged))
     if (isprefixpath) {
       for (let i = 0; i < pegged.length; i++) {
-        if (pegged[i] !== this.path[i]) {
+        if (pegged[i] !== this.path[i] && String(pegged[i]) !== String(this.path[i])) {
           isprefixpath = false
           break
         }
@@ -604,21 +730,18 @@ class RefVal extends FeatureVal {
     if (isprefixpath) {
       let degenerate = 0 === this.path.length
       let target: string[] = []
-      for (let i = 0; i < pegged.length && !degenerate; i++) {
-        if ('string' !== typeof pegged[i] || '' === pegged[i]) {
+      for (let i = 0; i < spelled.length && !degenerate; i++) {
+        if ('string' !== typeof spelled[i] || '' === spelled[i]) {
           degenerate = true
           break
         }
-        target.push(pegged[i] as string)
+        target.push(spelled[i] as string)
       }
       if (degenerate) {
         out = makeNilErr(ctx, 'path_cycle', this)
       }
       else {
-        const rec: any = new RecurseVal({ target, xc: this.rxc } as any, ctx)
-        rec.site = this.site
-        rec.path = [...this.path]
-        out = rec
+        out = this.residual(target, ctx)
       }
     }
     else {
@@ -634,7 +757,7 @@ class RefVal extends FeatureVal {
           {
             part = (part as VarVal).unify(top(), ctx)
             if (part.isNil) {
-              return
+              return part as Val
             }
             else if (true !== part.isScalar || true === part.isNull) {
               return makeNilErr(ctx, 'no_path', this)
@@ -656,6 +779,7 @@ class RefVal extends FeatureVal {
       // A PARENT STEP OFF THE TOP names nothing, and underflows; so does one out of a file's root.
       const floor = undefined === this.froot ? 0 : scope.length
       let offtop = false
+      let own = scope.length
       const reduced: string[] = []
       for (const part of refpath) {
         if ('.' === part) {
@@ -664,16 +788,25 @@ class RefVal extends FeatureVal {
             break
           }
           reduced.length = reduced.length - 1
+          own = Math.min(own, reduced.length)
           continue
         }
         reduced.push(part)
       }
-      refpath = reduced
+      const there = offtop ? reduced : standingPath(ctx.root, reduced, this.counts(own))
+      if (undefined === there) {
+        const absent = new AbsentVal({}, ctx)
+        absent.site = new Site(this.site)
+        absent.path = [...this.path]
+        return absent
+      }
+      refpath = there
 
       let node: any = ctx.root
 
       let nopath = offtop
       let held: [HeldArm, number] | undefined
+      let back: boolean | undefined
 
       if (!offtop && null != node) {
         pI = heldFrom(ctx, refpath, pI)
@@ -686,20 +819,23 @@ class RefVal extends FeatureVal {
             held = [arm, pI]
           }
           node = throughWrap(node)
-
-          if (node.isMap) {
-            node = node.peg[part]
-          }
-          else if (node.isList) {
-            node = member(node, part)
-          }
-          else if (true === (node as any).isFunc
-            && ((node as any).isHideFunc || (node as any).isTypeFunc)
-            && (true === (node as any).peg?.[0]?.isMap
-              || true === (node as any).peg?.[0]?.isList)) {
-            node = member((node as any).peg[0], part)
+          const marked = (node as any).isHideFunc || (node as any).isTypeFunc ? (node as any).peg?.[0] : undefined
+          if (true === marked?.isMap || true === marked?.isList) {
+            node = marked
           }
 
+          if (node.isMap || node.isList) {
+            const kid = member(node, part)
+            const below = refpath.slice(pI + 1)
+            const there = childAt(kid ?? undefined, below)
+            if (null != kid && !held && !node.done && null != node.spread.cj && undefined === kid._spr &&
+              true !== ctx.still && true !== node.aliasKeys?.includes(part) && true !== there?.isScalar &&
+              !(null != there && refpath.join('\u0000') === this.path.join('\u0000')) &&
+              gives(unmarkedTemplate(node.spread.cj, ctx), below, ctx.root)) {
+              break
+            }
+            node = kid
+          }
           else if (true === (node as any).isConjunct && undefined !== this.aliasKey
             && Array.isArray((node as any).peg) && !pendingMarkWrapper(node)) {
             const decl = declaration(node, part)
@@ -723,18 +859,17 @@ class RefVal extends FeatureVal {
             if (0 === kids.length) {
               break
             }
-            node = 1 === kids.length ?
-              kids[0] : new ConjunctVal({ peg: kids }, ctx)
+            node = termsHold(ctx, (node as any).peg, kids, part)
           }
-          // A meet can't fold while its rider or seal waits on this very member: each term answers.
+          // A meet can't fold while its rider, its seal or a check of its own waits on this very member: each term answers.
           else if (true === (node as any).isConjunct && Array.isArray((node as any).peg) &&
-            (node as any).peg.some(waitingWrap)) {
+            (node as any).peg.some((t: Val) => waitingWrap(t) || keptCheck(t))) {
             const kids: Val[] = (node as any).peg.map((t: Val) => markedChild(t, part))
               .filter((k: Val | undefined) => null != k)
-            if (0 === kids.length || !(node as any).peg.every(readsAsBag)) {
+            if (0 === kids.length || !(node as any).peg.every((t: Val) => readsAsBag(t) || keptCheck(t))) {
               break
             }
-            node = 1 === kids.length ? kids[0] : new ConjunctVal({ peg: kids }, ctx)
+            node = termsHold(ctx, (node as any).peg, kids, part)
           }
           // A choice inside a held arm is read before the arm: wait for it.
           else if (node.done && !(undefined !== held && (true === (node as any).isDisjunct ||
@@ -764,6 +899,7 @@ class RefVal extends FeatureVal {
         && (nopath || pI !== refpath.length)) {
         nopath = false
         pI = 0
+        refpath = standsNow(fixroot, reduced, this.counts(own))
         let fnode: any = fixroot
         for (; pI < refpath.length; pI++) {
           const part = refpath[pI]
@@ -789,12 +925,11 @@ class RefVal extends FeatureVal {
         }
       }
 
-      if (nopath) {
+      if (nopath || (pI !== refpath.length && true === (node as any)?.asksOnly?.(ctx, this))) {
         out = makeNilErr(ctx, 'no_path', this)
       }
       else if (pI === refpath.length) {
         out = node
-        this.waits = this.waits && null == node
 
         if (undefined !== ctx.reads && null != node) {
           // The root's own address is `$`, as the coverage walk spells
@@ -825,27 +960,27 @@ class RefVal extends FeatureVal {
           (!out.done || (!this.mark._hide_found && pendingMarkWrapper(out)))) {
           out = undefined
         }
-        else if (null != out && !snap && containsRecurseOf(out, this.peg as any, 0, ctx.root, new Set(), this.template)) {
-          const rec: any = new RecurseVal(
-            { target: [...this.peg], xc: this.rxc } as any, ctx)
-          rec.site = this.site
-          rec.path = [...this.path]
-          out = rec
+        // A check's own member that names the one it is met with copies it, and a path back in the copy is the recursion.
+        else if (null != out && !snap && refpath.join('\u0000') !== this.path.join('\u0000') &&
+          (true === (back = leadsBack(ctx, this, out, spelled)) ||
+            (undefined === back && (undefined !== this.aliasKey || !pendingCall(out))))) {
+          out = this.residual([...spelled], ctx, undefined === back)
         }
-        // A hide() or type() still to settle is waited for, unless it reached back here above.
-        else if (null != out && !snap && !this.mark._hide_found &&
-          pendingMarkWrapper(out)) {
-          this.waits = true
+        // A hide() or type() still to settle is waited for, unless it reached back here above, or it never will.
+        else if (null != out && !snap && !this.mark._hide_found && true !== ctx.still &&
+          pendingMarkWrapper(out) && !stuck(out)) {
+          this.waits = JSON.stringify(refpath)
           out = undefined
         }
         // A path reads the value a place computes where the place stands (ruling 104), so it waits for it.
-        else if (null != out && !snap && undefined === this.aliasKey && pendingCall(out)) {
-          this.waits = true
+        else if (null != out && !snap && undefined === this.aliasKey &&
+          (pendingCall(out) || true !== ctx.still && readsOwnArm(out))) {
+          this.waits = JSON.stringify(refpath)
           out = undefined
         }
         // Types and hidden values are cloned and made concrete
         else if (null != out) { //  && (out.mark.type || out.mark.hide)) {
-
+          this.leads = out instanceof RefVal ? out : undefined
 
           if (this.mark.type || this.mark.hide) {
             out.mark.type = this.mark.type
@@ -858,41 +993,44 @@ class RefVal extends FeatureVal {
           }
 
 
-          const lifted = true !== (ctx as any).argsnap
+          const lifted = true !== (ctx as any).argsnap || true === (ctx as any).argseen
             || true === out.mark.type || true === out.mark.hide
           const typed = true === out.mark.type
 
           const staged = out.holdsStaged
           // The copy stands at the reference's own place, on arguments of its own: the walk writes into each.
-          const moved = ctx.path.length !== out.path.length && !out.path.includes('&')
+          const moved = (staged || ctx.path.length !== out.path.length) && !out.path.includes('&')
           const short = memberShort(out)
           out = out.clone(ctx, moved ? { dup: !staged, path: [...ctx.path] } : { dup: !staged })
           if (short) {
             (out as any).again = true
           }
+          if (staged) {
+            out = ownArgs(ctx, out)
+          }
           if (moved) {
-            out = staged ? ownArgs(ctx, out) : out
             repathInstance(out, out.path)
           }
           out = undeclared(out)
           // A path reads through a place that is a relative path; a name's use, and a place that holds `key()` or its kind, read it again (ruling 106).
-          if (undefined === this.aliasKey && !(out.reread ?? []).some((t: any) => placed(t))) {
-            out.reread = undefined
+          if (undefined === this.aliasKey) {
+            asRead(out)
           }
           // A staged call's argument is a value read, with no place of its own.
-          if (true !== (ctx as any).argsnap && holdsReread(out)) {
-            out = rereadAt(ctx, out, ctx.path)
+          if (true !== (ctx as any).argsnap) {
+            const made = undefined === this.aliasKey ? false : undefined
+            out = holdsReread(out, made) ? rereadAt(ctx, out, ctx.path, made) : out
           }
-          fixSeals(out)
+          else if (undefined === this.aliasKey) {
+            asData(out)
+          }
+          fixSeals(out, undefined === this.aliasKey)
 
           if (lifted) {
-            if (staged && !moved) {
-              out = ownArgs(ctx, out)
-            }
             out = liftCopy(out, typed && !this.copyFound)
           }
           if (this.copyFound) {
-            unsealTree(out)
+            out = plainCopy(out, undefined === this.aliasKey)
           }
           // An alias's copy remembers it; copy() unseals, so may admit more.
           else if (undefined !== this.aliasKey) {
@@ -902,12 +1040,34 @@ class RefVal extends FeatureVal {
           if (undefined === this.aliasKey) {
             out.through = unionVia(out.through, [refpath.join('\u0000')])
           }
+          // What a recursion's level reads is its definition's, not data.
+          if (undefined !== this.copied) {
+            markCopied(out, this.copied)
+          }
 
         }
+      }
+      // It stops on its way at a call still to be made, or at another path, and waits with it.
+      else {
+        this.waits = callToCome(node) ? JSON.stringify(refpath.slice(0, pI)) : undefined
+        this.leads = node instanceof RefVal ? node : undefined
       }
     }
 
     return out
+  }
+
+
+  // The recursion this path is, written where the path is.
+  private residual(target: string[], ctx: AontuContext, unsure?: boolean): Val {
+    const reask: any = unsure ? this.clone(ctx, { path: this.path }) : undefined
+    if (undefined !== reask) {
+      reask.template = this.template
+    }
+    const rec = new RecurseVal({ target, xc: this.rxc, counts: this.counts(0), reask } as any, ctx)
+    rec.site = new Site(this.site)
+    rec.path = [...this.path]
+    return rec
   }
 
 
@@ -983,6 +1143,14 @@ class RefVal extends FeatureVal {
       }
     }
     return reduced
+  }
+
+
+  // How its segments count a list's elements, the first `own` being its own place's.
+  counts(own: number): (at: number) => number | undefined {
+    const froot = this.froot
+    return (at) => undefined === froot ? (at < own ? undefined : 0) :
+      '&' === froot[at] ? undefined : at < froot.length ? 1 : 0
   }
 
 
@@ -1081,10 +1249,10 @@ class RefVal extends FeatureVal {
 
 
   gen(ctx: AontuContext) {
-    // Unresolved ref cannot be generated, so always an error.
+    // Unresolved ref cannot be generated, so always an error: the call's, where it waits for one.
     let nil = makeNilErr(
       ctx,
-      'ref',
+      this.stalled() ? 'no_gen' : 'ref',
       this, // (formatPath(this.peg, this.absolute) as any),
       undefined,
     )
@@ -1105,15 +1273,18 @@ class RefVal extends FeatureVal {
     ].filter(p => '' != p).join(',')
   }
 
-} /* node:coverage ignore next 12 */
+} /* node:coverage ignore next 14 */
 
 
 export {
-  dropPendingMarkWrappers,
+  asData,
+  byPlace,
+  holdsReread,
   landPaths,
   landedAt,
   landsOnly,
-  liftCopy,
   member,
+  meetTemplates,
+  reads,
   RefVal,
 }

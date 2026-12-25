@@ -10,7 +10,7 @@ import * as Path from 'node:path'
 import { Aontu, canonHash } from '../dist/aontu'
 import {
   modCacheDirFor, validateModulePath, parseModuleRef, moduleDir,
-  cacheStoreDir,
+  cacheStoreDir, extName,
 } from '../dist/mod'
 
 import { srcPath } from './srcpath'
@@ -61,6 +61,20 @@ describe('mod', () => {
     Assert.equal(
       validateModulePath('corp.example/nul'),
       'an element is a reserved device name')
+  })
+
+
+  // Twin: go/mod_test.go TestExtNameIsASCII.
+  test('an-extension-name-is-ascii', () => {
+    for (const [raw, ext] of [
+      ['md', 'md'], ['.MD', 'md'], ['\v\f\t .Png \r\n', 'png'], ['mp4', 'mp4'],
+      ['', undefined], ['.', undefined], ['..md', undefined], ['tar.gz', undefined],
+      ['a b', undefined], ['md\uFEFF', undefined], ['md\u0085', undefined],
+      ['b\u0130n', undefined], ['\u00A0md\u00A0', undefined], ['\u212Amd', undefined],
+      ['x' + ' '.repeat(1 << 20) + 'x', undefined],
+    ]) {
+      Assert.equal(extName(raw as string), ext, JSON.stringify(raw))
+    }
   })
 
 
@@ -120,6 +134,18 @@ describe('mod', () => {
       (err: any) => 'include_extension' === err.errs()[0].why)
     const local = new Aontu({ trust: { unpinned: true } } as any)
     Assert.deepEqual(local.generate(src), { x: { logo: 'eA==' } })
+  })
+
+
+  // Twin: go/mod_test.go TestAVendoredPackagesExtensionsAreASCII.
+  // corp.example/kelvin names U+212A, M and D, so its own include of
+  // notes.kmd is refused, and nothing can pin it: local mode reads it.
+  test('a-vendored-packages-extensions-are-ascii', () => {
+    const main = Path.join(__dirname, '..', '..', 'test', 'spec', 'files', 'modextname', 'main.aontu')
+    const local = new Aontu({ trust: { unpinned: true } } as any)
+    Assert.throws(() => local.generate('x: @"' + srcPath(main) + '"'),
+      (err: any) => 'package_ext' === err.errs()[0].why &&
+        err.message.includes('package extensions: pkg.text_ext (not a list of extensions)'))
   })
 
 
@@ -303,7 +329,9 @@ describe('mod', () => {
   })
 
 
-  test('a-vendor-store-outside-the-root-is-denied', () => {
+  // A project above the confinement root is as if absent. Twin:
+  // TestModVendorAboveTheRootIsNotRead in go/mod_test.go.
+  test('a-vendor-store-above-the-root-is-not-read', () => {
     const w = world('vendor')
     const sub = Path.join(w.dir, 'sub')
     Fs.mkdirSync(sub)
@@ -313,7 +341,7 @@ describe('mod', () => {
     const a0 = new Aontu({ trust: { include: { root: sub } } } as any)
     Assert.throws(
       () => a0.generate('x: @"' + srcPath(main) + '"'),
-      (err: any) => String(err.message).includes('include denied:'))
+      (err: any) => String(err.message).includes('module not fetched:'))
   })
 
 
@@ -323,6 +351,77 @@ describe('mod', () => {
     Assert.throws(
       () => a0.generate('x: @"' + srcPath(w.main) + '"'),
       (err: any) => String(err.message).includes('module depth:'))
+  })
+
+
+  // A closure of pinned packages costs a step for each level, not twice the
+  // cost of the level below. Twin: TestAModuleIsVerifiedOnceInAnEvaluation
+  // in go/mod_test.go.
+  test('a-module-is-verified-once-in-an-evaluation', () => {
+    const w = world('vendor')
+    const levels = 5
+    let hash = w.hash
+    let pkg = 'corp.example/schemas/service'
+    for (let i = 1; i <= levels; i++) {
+      const dir = Path.join(w.dir, 'aontu_meta', 'vendor', 'corp.example', 'm' + i)
+      Fs.mkdirSync(dir, { recursive: true })
+      const main = Path.join(dir, 'main.aontu')
+      Fs.writeFileSync(Path.join(dir, 'pkg.aontu'), 'pkg: {path: "corp.example/m' + i + '"}\n')
+      Fs.writeFileSync(main, 'n: @"' + pkg + '#' + hash + '"\n')
+      const a0 = new Aontu()
+      hash = canonHash(a0.unify(Fs.readFileSync(main, 'utf8'), { path: main }, a0.ctx({ collect: true })))
+      pkg = 'corp.example/m' + i
+    }
+
+    let reads = 0
+    const fs = {
+      ...Fs, readFileSync: (p: any, enc: any) => {
+        reads += String(p).endsWith('service.aontu') ? 1 : 0
+        return Fs.readFileSync(p, enc)
+      },
+    }
+    const src = 'svc: @"' + pkg + '#' + hash + '"\nsvc: ' + 'n: '.repeat(levels) + 'name: "auth"\n'
+    let got: any = new Aontu({ fs } as any).generate(src, { path: w.main }).svc
+    for (let i = 0; i < levels; i++) {
+      got = got.n
+    }
+    Assert.equal(got.port, 8080)
+    Assert.ok(reads <= 2 * levels, 'reads ' + reads)
+
+    // The memory is of one evaluation: a file that changed is read again.
+    const a1 = new Aontu()
+    a1.generate(src, { path: w.main })
+    Fs.writeFileSync(Path.join(w.dir, 'aontu_meta', 'vendor',
+      'corp.example', 'schemas', 'service', 'service.aontu'), 'name: string\nport: 1\n')
+    Assert.throws(() => a1.generate(src, { path: w.main }),
+      (err: any) => String(err.message).includes('module integrity:'))
+  })
+
+
+  // Twin: TestTheDepthLimitDoesNotDependOnTheOrder in go/mod_test.go.
+  test('the-depth-limit-does-not-depend-on-the-order', () => {
+    const w = world('vendor')
+    let pin = 'corp.example/schemas/service#' + w.hash
+    const imports = ['m1', 'm2'].map((name) => {
+      const main = Path.join(w.dir, 'aontu_meta', 'vendor', 'corp.example', name, 'main.aontu')
+      Fs.mkdirSync(Path.dirname(main), { recursive: true })
+      Fs.writeFileSync(Path.join(Path.dirname(main), 'pkg.aontu'), 'pkg: {path: "corp.example/' + name + '"}\n')
+      const src = 'n: @"' + pin + '"\n'
+      Fs.writeFileSync(main, src)
+      const a0 = new Aontu()
+      pin = 'corp.example/' + name + '#' + canonHash(a0.unify(src, { path: main }, a0.ctx({ collect: true })))
+      return name + ': @"' + pin + '"\n'
+    })
+    const stands = (src: string, depth: number) => {
+      const a0 = new Aontu({ mod: { depth } } as any)
+      const ctx = a0.ctx({ collect: true })
+      a0.unify(src, { path: w.main }, ctx)
+      return 0 === ctx.err.length
+    }
+    Assert.equal(stands(imports[0] + imports[1], 13), true)
+    Assert.equal(stands(imports[0], 14), true)
+    Assert.equal(stands(imports[0] + imports[1], 14), false)
+    Assert.equal(stands(imports[1] + imports[0], 14), false)
   })
 
 
@@ -350,6 +449,18 @@ describe('mod', () => {
     Assert.deepEqual(
       a0.generate('x: @"' + srcPath(w.main) + '"'),
       { x: { svc: { name: 'auth', port: 8080 } } })
+
+    // A lock entry that is no object pins nothing, and a declaration that is hollow or in no file declares nothing.
+    const refused = (why: RegExp) =>
+      Assert.throws(() => a0.generate('x: @"' + srcPath(w.main) + '"'), why)
+    Fs.writeFileSync(Path.join(w.dir, 'aontu_meta', 'pkg-lock.aontu'), '{"lock":{"alias:legacy":1}}\n')
+    refused(/module not fetched/)
+    Fs.writeFileSync(Path.join(w.dir, 'pkg.aontu'), 'dep: {"alias:legacy": 1}\n')
+    refused(/alias not declared: alias:legacy/)
+    Fs.writeFileSync(Path.join(w.dir, 'pkg.aontu'), 'dep: 1\n')
+    refused(/alias not declared: alias:legacy/)
+    Fs.rmSync(Path.join(w.dir, 'pkg.aontu'))
+    refused(/alias not declared: alias:legacy/)
   })
 
 })

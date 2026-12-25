@@ -66,16 +66,19 @@ function readKey(ctx, k, member, key) {
     (0, Val_1.repathInstance)(inst, inst.path);
     let out = (0, PlaceVal_1.fillPlace)(inst, member, kctx);
     let last = '';
-    kctx.settle = kctx.freeze = false;
+    kctx.settle = false;
+    kctx.still = false;
     for (let cc = 0; type_1.DONE !== out.dc && cc < kctx.budget.passes; cc++) {
         kctx.seen = {};
+        kctx.tooDeep = new Map();
         kctx.cc = cc;
         out = (0, unify_1.unite)(kctx, out, (0, top_1.top)(), 'pack');
         const now = out.canon;
-        if (kctx.freeze && now === last) {
+        if (kctx.still && now === last) {
             break;
         }
-        kctx.turn(now === last);
+        kctx.still = kctx.settle && now === last;
+        kctx.settle = now === last;
         last = now;
     }
     if (true === out.isNil) {
@@ -88,6 +91,7 @@ class PackFuncVal extends FuncBaseVal_1.FuncBaseVal {
         super(spec, ctx);
         this.isPackFunc = true;
         this.staged = true;
+        this.chooses = true;
         this.packed = undefined;
     }
     funcname() {
@@ -95,6 +99,10 @@ class PackFuncVal extends FuncBaseVal_1.FuncBaseVal {
     }
     prepare(_ctx, _args) {
         return null;
+    }
+    // The data and the key's expression.
+    choice() {
+        return this.peg.filter((_, i) => 1 !== i);
     }
     unify(peer, ctx) {
         // ONE argument is driven: the data. The template is not (see

@@ -3,6 +3,7 @@
 package aontu
 
 import (
+	"slices"
 	"strings"
 )
 
@@ -20,13 +21,16 @@ type TrimReport struct {
 }
 
 // trimCandidates lists every (map, key) pair in a PARSED tree,
-// parent-first. List ELEMENTS are not candidates: removing one shifts
-// every later index, which is a different document, not the same one
-// minus a redundancy. Entries of maps inside lists still are.
+// parent-first. A list ELEMENT is none: removing one shifts every later
+// index, which is a different document. Nor is an alias declaration, or
+// anything in it: it is no entry of the result.
 func trimCandidates(v Val, path []string, out *[][]string) {
 	switch b := v.(type) {
 	case *MapVal:
 		for _, k := range b.keys {
+			if slices.Contains(b.aliasKeys, k) {
+				continue
+			}
 			kp := append(append([]string{}, path...), k)
 			*out = append(*out, kp)
 			trimCandidates(b.peg[k], kp, out)
@@ -106,8 +110,7 @@ func (a *Aontu) trimEvalCanon(
 	if nil != delPath && !trimDeleteAt(v, delPath) {
 		return "", false, nil
 	}
-	ctx := &Ctx{root: v, vars: hostVals(a.HostVars), src: src}
-	res := unifyRoot(v, ctx)
+	res, ctx, _ := a.unifyCtx(v, nil, src)
 	if nil == res || res.Nil() || 0 < len(ctx.err) {
 		f := failureFinding(ctx, a.File, src, res)
 		return "", false, &f

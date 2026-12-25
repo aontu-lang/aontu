@@ -702,12 +702,21 @@ func elemSpread(r *jsonic.Rule, ctx *jsonic.Context) {
 	if !ok || len(list) == 0 {
 		return
 	}
-	sv := asVal(r.Child.Node)
+	sv := asVal(reducedAt(r.Child, ctx))
 	if ls, ok := list[len(list)-1].(*listSpread); ok {
 		ls.val = mergeVals(ls.val, sv)
 		return
 	}
 	list[len(list)-1] = &listSpread{val: sv}
+}
+
+// An expression in parentheses is still unreduced when its spread closes: reduced
+// here, with the parse's context, its operators keep the sites they were written at.
+func reducedAt(r *jsonic.Rule, ctx *jsonic.Context) any {
+	if lr, ok := r.Node.(*jsonic.ListRef); ok && 0 < len(lr.Val) {
+		return expr.Evaluation(r, ctx, snipExprCycles(lr), evaluate)
+	}
+	return r.Node
 }
 
 // A destructure head as a list element stands below the root, refused there under the first name it
@@ -948,11 +957,9 @@ func wrapList(r *jsonic.Rule, ctx *jsonic.Context) {
 	if 0 < r.ON {
 		sp = r.O0.SI
 	}
-	for _, e := range n {
-		if ls, ok := e.(*listSpread); ok && nil != ls.due {
-			r.Node = elidedAt(sp, ls.due)
-			return
-		}
+	if ls := elidedSpread(n); nil != ls {
+		r.Node = elidedAt(sp, ls.due)
+		return
 	}
 	lv := listOfRawAt(n, 0, sp)
 	lv.site.sp = sp
@@ -2442,6 +2449,10 @@ func evaluate(r *jsonic.Rule, ctx *jsonic.Context, op *expr.Op, terms []interfac
 				return n
 			}
 			gv := asVal(terms[0])
+			// An elided spread is refused where its value was due.
+			if n, ok := gv.(*NilVal); ok && "elided_value" == n.why {
+				return gv
+			}
 			// A parenthesis ends the chain a `string & empty()` is read in.
 			switch g := gv.(type) {
 			case *ConjunctVal:
@@ -2461,21 +2472,39 @@ func evaluate(r *jsonic.Rule, ctx *jsonic.Context, op *expr.Op, terms []interfac
 	return newNil("unknown_op")
 }
 
-// operands lists the operands one `&` chain writes, a parenthesised chain read through; an
-// include's are its file's.
-func operands(vals []Val) []Val {
+// walkTerms lists the leaves of terms in order, step giving a term's
+// own or false for a leaf: a loop, as each `&` walks the chain so far.
+func walkTerms(vals []Val, step func(Val) ([]Val, bool)) []Val {
 	out := make([]Val, 0, len(vals))
-	for _, v := range vals {
-		if _, _, loaded := v.load(); loaded {
+	stack := slices.Clone(vals)
+	slices.Reverse(stack)
+	for 0 < len(stack) {
+		v := stack[len(stack)-1]
+		stack = stack[:len(stack)-1]
+		inner, ok := step(v)
+		if !ok {
+			out = append(out, v)
 			continue
 		}
-		if c, ok := v.(*ConjunctVal); ok && c.infix {
-			out = append(out, operands(c.peg)...)
-		} else {
-			out = append(out, v)
+		for k := len(inner) - 1; 0 <= k; k-- {
+			stack = append(stack, inner[k])
 		}
 	}
 	return out
+}
+
+// operands lists the operands one `&` chain writes, a parenthesised chain read through; an
+// include's are its file's.
+func operands(vals []Val) []Val {
+	return walkTerms(vals, func(v Val) ([]Val, bool) {
+		if _, _, loaded := v.load(); loaded {
+			return nil, true
+		}
+		if c, ok := v.(*ConjunctVal); ok && c.infix {
+			return c.peg, true
+		}
+		return nil, false
+	})
 }
 
 // sealClash is the bare open() and the close() one chain writes, where one lifts the seal the
@@ -2499,15 +2528,12 @@ func sealClash(vals []Val) []Val {
 // chainTerms lists the terms one written `&` chain holds, through its
 // own steps and no parenthesis.
 func chainTerms(vals []Val) []Val {
-	out := make([]Val, 0, len(vals))
-	for _, v := range vals {
+	return walkTerms(vals, func(v Val) ([]Val, bool) {
 		if c, ok := v.(*ConjunctVal); ok && c.chained {
-			out = append(out, chainTerms(c.peg)...)
-		} else {
-			out = append(out, v)
+			return c.peg, true
 		}
-	}
-	return out
+		return nil, false
+	})
 }
 
 // stringWord tells a plain `string` kind and a kind this chain folded.
@@ -2697,6 +2723,16 @@ func isElidedNode(v any) bool {
 	return false
 }
 
+// A spread written with no value refuses the list that holds it.
+func elidedSpread(n []any) *listSpread {
+	for _, e := range n {
+		if ls, ok := e.(*listSpread); ok && nil != ls.due {
+			return ls
+		}
+	}
+	return nil
+}
+
 func listOfRaw(n []any, depth int) *ListVal {
 	lv := listOfRawAt(n, depth, -1)
 	lv.site.sp = -1
@@ -2841,13 +2877,16 @@ func asValDepth(node any, depth int) Val {
 		return out
 	case []any:
 		if 0 < len(n) {
-			if op, ok := n[0].(*expr.Op); ok {
-				return asValDepth(evaluate(nil, nil, op, n[1:]), depth+1)
+			if _, ok := n[0].(*expr.Op); ok {
+				return asValDepth(expr.Evaluation(nil, nil, n, evaluate), depth+1)
 			}
 		}
 		// Reached only by lists that skipped the list rule (implicit
 		// top-level lists, evaluated expr slices); braced lists are
 		// already ListVals via wrapList. No position, as in TS rawToVal.
+		if ls := elidedSpread(n); nil != ls {
+			return elidedAt(-1, ls.due)
+		}
 		return listOfRaw(n, depth)
 	case float64:
 		return numberVal(n, "", -1)
@@ -2871,30 +2910,58 @@ func declareIdent(v Val) {
 	}
 }
 
-// findDeepNesting is the offset of the first opener nesting past bound,
-// or -1; strings and comments do not count. Mirrors ts/src/aontu.ts.
-func findDeepNesting(src string, bound int) int {
-	depth := 0
+const endsToken = " \t\r\n?#\"'`[]{}(),:"
+
+// findDeepNesting is the offset of the first opener, or chained key,
+// nesting past bound, or -1; strings and comments hold no structure. A
+// key is chained where one token parts its colon from the last:
+// `a: b: 1`, and not `a: 1 b: 1`. Mirrors ts/src/aontu.ts.
+func findDeepNesting(src string, bound int, chains bool) int {
+	held := []int{}
+	depth, chain, tokens, at := 0, 0, 1, 0
 	for i := 0; i < len(src); i++ {
 		switch c := src[i]; c {
+		case ' ', '\t', '\r', '\n', '?':
 		case '#':
 			for i < len(src) && '\n' != src[i] {
 				i++
 			}
 		case '"', '\'', '`':
+			tokens, at = tokens+1, i
 			for i++; i < len(src) && c != src[i] && ('`' == c || '\n' != src[i]); i++ {
 				if '\\' == src[i] {
 					i++
 				}
 			}
 		case '[', '{', '(':
-			depth++
-			if bound < depth {
+			held = append(held, chain)
+			if depth++; bound < depth {
 				return i
 			}
+			chain, tokens = 0, 1
 		case ']', '}', ')':
-			if 0 < depth {
-				depth--
+			if n := len(held) - 1; 0 <= n {
+				depth -= chain + 1
+				chain, held = held[n], held[:n]
+			}
+			tokens = 1
+		case ',':
+			depth -= chain
+			chain, tokens = 0, 1
+		case ':':
+			if 1 != tokens || !chains {
+				depth -= chain
+				chain, tokens = 0, 0
+				continue
+			}
+			chain, tokens = chain+1, 0
+			if depth++; bound < depth {
+				return at
+			}
+		default:
+			tokens, at = tokens+1, i
+			for i+1 < len(src) && 0 > strings.IndexByte(endsToken, src[i+1]) {
+				i++
 			}
 		}
 	}
@@ -3035,7 +3102,7 @@ func parseWithTrust(src, base, file, format string, trust *trustSink, exact bool
 	if off := findConflictMarker(src); off >= 0 {
 		return newMap(), conflictError(src, file, off)
 	}
-	if off := findDeepNesting(src, 2*depth); off >= 0 {
+	if off := findDeepNesting(src, 2*depth, "" == format); off >= 0 {
 		return newMap(), refusalAt("max_depth", src, file, off)
 	}
 
@@ -3219,6 +3286,17 @@ func opCharHint(src string) string {
 func buildCall(r *jsonic.Rule, name string, argterms []any) Val {
 	if !funcSet[name] {
 		n := newNil("unknown_function")
+		n.refusedCall = newFunc(name, writtenArgVals(argterms))
+		if r.ON > 0 {
+			n.site.sp = r.O0.SI
+		}
+		stampSrc(n, r)
+		return n
+	}
+
+	// A SPREAD IS NO ARGUMENT, and is refused before the arguments are counted.
+	if slices.ContainsFunc(writtenArgs(argterms), isListSpread) {
+		n := newNil("invalid-arg")
 		n.refusedCall = newFunc(name, writtenArgVals(argterms))
 		if r.ON > 0 {
 			n.site.sp = r.O0.SI

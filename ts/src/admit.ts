@@ -9,7 +9,7 @@ import type { Val } from './type'
 
 import { Aontu } from './aontu'
 import { ConjunctVal } from './val/ConjunctVal'
-import { admitsJson, fillDiff, genToward } from './val/admission'
+import { admitsJson, fillDiff, genToward, unmarkedTrial } from './val/admission'
 import { genPlain } from './val/genwrite'
 
 
@@ -27,13 +27,15 @@ function generated(aontu: Aontu, v: Val, own?: any): any {
 // Whether `trial` admits `value`. Both are cloned: a Val tree is single-use.
 export function admits(aontu: Aontu, trial: Val, value: Val): boolean {
   const ctx: any = aontu.ctx({ collect: true })
-  const pair = new ConjunctVal({ peg: [trial.clone(ctx), value.clone(ctx)] }, ctx)
+  const schema = unmarkedTrial(trial.clone(ctx, { dup: true }), ctx, true)
+  const given = unmarkedTrial(value.clone(ctx, { dup: true }), ctx, false)
+  const pair = new ConjunctVal({ peg: [schema, given.clone(ctx)] }, ctx)
   const met: any = aontu.unify(pair, undefined, ctx)
   if (0 < ctx.err.length || true === met?.isNil) {
     return false
   }
   const ownCtx: any = aontu.ctx({ collect: true })
-  const settled: any = aontu.unify(value.clone(ownCtx), undefined, ownCtx)
+  const settled: any = aontu.unify(given.clone(ownCtx), undefined, ownCtx)
   const own = 0 === ownCtx.err.length ? generated(aontu, settled) : undefined
   const out = undefined === own ? undefined : generated(aontu, met, own)
   return undefined !== out && admitsJson(met, out, own)

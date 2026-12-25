@@ -76,3 +76,11 @@ index-a-numeral-key-in-emit	errc	x: emit([1], {match: any, body: [{"0": index(0)
 index-a-numeral-key-filter-keeps-none	gen	x: filter({"0": {a: 1}}, {a: index(1)})	{"x":{}}
 index-a-position-filter-keeps	gen	x: filter([{a: 0}], {a: index(1)})	{"x":[{"a":0}]}
 index-a-list-in-each-under-a-numeral-key	gen	x: each([1], {"0": [index(0)]})	{"x":[{"0":[0]}]}
+
+# Behind an element that may be absent, as key() reads it.
+index-behind-an-absent-element	gens	x: [maybe($.z), {i: index()}]	{"x":[{"i":0}]}
+index-behind-an-absent-element-in-a-template	gens	x: [&: {i: index()}, maybe($.z), {}]	{"x":[{"i":0}]}
+index-in-a-list-in-a-list-behind-absent-elements	gens	x: [maybe($.z), [maybe($.z), {i: index(), j: index(2)}]]	{"x":[[{"i":0,"j":0}]]}
+
+# An element whose mark is made with the list holds no position either.
+index-behind-an-element-hidden-in-an-each	gens	x: each([1], [hide("h"), index(0)])	{"x":[[0]]}

@@ -17,17 +17,13 @@ import {
 } from '../err'
 
 import { AontuContext } from '../ctx'
-import { rereadCall, unite, withDepth } from '../unify'
+import { driveArg, rereadCall, unite } from '../unify'
 
 import {
   explainOpen,
   ec,
   explainClose,
 } from '../utility'
-
-import {
-  top
-} from './top'
 
 import { ConjunctVal } from './ConjunctVal'
 import { FeatureVal } from './FeatureVal'
@@ -81,8 +77,7 @@ class OpBaseVal extends FeatureVal {
 
     for (let arg of this.peg) {
       if (!arg.done) {
-        const a = arg
-        arg = withDepth(ctx, a, top(), () => a.unify(top(), ctx, ec(te, 'ARG')))
+        arg = driveArg(ctx, arg)
       }
       pegdone &&= arg.done
       newpeg.push(arg)
@@ -130,7 +125,11 @@ class OpBaseVal extends FeatureVal {
     }
     else if (peer.isTop) {
       this.notdone()
-      out = this.sited(this.make(ctx, { peg: newpeg }))
+      // The data may still narrow a kind, so a path that reads one is read again.
+      out = this.sited(this.make(ctx, {
+        peg: newpeg.map((v: Val, i: number) =>
+          true === this.peg[i].isRef && v.done && true !== v.isScalar ? this.peg[i] : v)
+      }))
       out.path = this.path
 
     }
@@ -165,6 +164,7 @@ class OpBaseVal extends FeatureVal {
 
   clone(ctx: AontuContext, spec?: ValSpec): Val {
     let out = (super.clone(ctx, {
+      ...spec,
       peg: this.peg,
     }) as OpBaseVal)
     // THE PER-DESTINATION INSTANTIATION RULE: an operation
@@ -206,10 +206,10 @@ class OpBaseVal extends FeatureVal {
 
 
   gen(ctx?: AontuContext) {
-    // Unresolved op cannot be generated, so always an error.
+    // An operation still to be made waits for its operands, as a call does.
     let nil = makeNilErr(
       ctx,
-      'op',
+      'no_gen',
       this,
       undefined
     )

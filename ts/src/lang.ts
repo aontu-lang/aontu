@@ -1,7 +1,7 @@
 /* Copyright (c) 2021-2025 Richard Rodger, MIT License */
 
 
-import { existsSync, readFileSync, realpathSync } from 'node:fs'
+import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs'
 import {
   basename as pathBasename,
   dirname as pathDirname,
@@ -906,7 +906,9 @@ help isolate the syntax error.`,
   })
 
 
+  // With no prototype, as every table a document's names are looked up in.
   const funcMap: Record<string, any> = {
+    __proto__: null,
     upper: UpperFuncVal,
     lower: LowerFuncVal,
     copy: CopyFuncVal,
@@ -1022,8 +1024,19 @@ help isolate the syntax error.`,
   const buildCall = (r: Rule, ctx: JsonicContext,
     fname: string, argterms: any[]): any => {
     const funcval = funcMap[fname]
-
     const arity = funcArity[fname]
+
+    // A SPREAD IS NO ARGUMENT, and is refused before the arguments are counted.
+    const written = writtenArgs(argterms)
+    if (written.some(isSpreadMark)) {
+      const nil: any = new NilVal({ why: null == arity ? 'unknown_function' : 'invalid-arg' })
+      nil.refusedCall = {
+        name: fname,
+        args: written.flatMap((a: any) => isSpreadMark(a) ? a.slice(1) : [a]).map(rawToVal),
+      }
+      return addsite(nil, r, ctx)
+    }
+
     if (null != arity) {
       const got = writtenArgCount(argterms)
       if (got < arity[0] || (-1 !== arity[1] && got > arity[1])) {
@@ -1075,18 +1088,37 @@ help isolate the syntax error.`,
     return { row, col, src, len }
   }
 
+  // The leaves of terms in order, `step` giving a term's own or undefined
+  // for a leaf: a loop, as each `&` walks the chain so far.
+  const walkTerms = (peg: any[], step: (t: any) => any[] | undefined): any[] => {
+    const out: any[] = []
+    const stack = peg.slice().reverse()
+    while (0 < stack.length) {
+      const t = stack.pop()
+      const inner = step(t)
+      if (undefined === inner) {
+        out.push(t)
+        continue
+      }
+      for (let k = inner.length - 1; 0 <= k; k--) {
+        stack.push(inner[k])
+      }
+    }
+    return out
+  }
+
   // The terms one written `&` chain holds, through its own steps and
   // no parenthesis.
-  const chainTerms = (t: any): any[] =>
-    true === t?.isConjunct && true === t.written ? t.peg.flatMap(chainTerms) : [t]
+  const chainTerms = (peg: any[]): any[] => walkTerms(peg, (t: any) =>
+    true === t?.isConjunct && true === t.written ? t.peg : undefined)
 
   // The operands one `&` chain writes, a parenthesised chain read through; an include's are its file's.
-  const operands = (ctx: JsonicContext) => (t: any): any[] =>
+  const operands = (peg: any[], ctx: JsonicContext): any[] => walkTerms(peg, (t: any) =>
     true === t?.isVal && writtenElsewhere(t, ctx) ? [] :
-      true === t?.isConjunct && true === t.infix ? t.peg.flatMap(operands(ctx)) : [t]
+      true === t?.isConjunct && true === t.infix ? t.peg : undefined)
 
   const sealClash = (peg: any[], ctx: JsonicContext): any[] | undefined => {
-    const ops = peg.flatMap(operands(ctx))
+    const ops = operands(peg, ctx)
     const lifts = ops.find((t) => true === t?.isOpenFunc && 0 === t.peg.length)
     const seals = ops.find((t) => true === t?.isCloseFunc)
     return undefined === lifts || undefined === seals ? undefined : [lifts, seals]
@@ -1114,7 +1146,7 @@ help isolate the syntax error.`,
   let opmap: any = {
     'conjunct-infix': (r: Rule, ctx: JsonicContext, _op: Op, terms: any) => {
       let peg = dropUnfilled(terms)
-      const chain = peg.flatMap(chainTerms)
+      const chain = chainTerms(peg)
       const read = foldEmpty(r, ctx, chain)
       if (read !== chain) {
         if (1 === read.length) {
@@ -1228,7 +1260,7 @@ help isolate the syntax error.`,
         true === terms[0]?.isScalarKind ? scalarType(terms[0].peg)?.name ?? terms[0] : terms[0]
 
       if ('' !== fname) {
-        val = buildCall(r, ctx, fname, terms.slice(1).map(unmarked))
+        val = buildCall(r, ctx, fname, terms.slice(1))
       }
       // `a:()` — grouping parens with nothing inside.
       if (null == val) return incompleteNil(r, ctx)
@@ -1244,16 +1276,13 @@ help isolate the syntax error.`,
       // on to write a site onto it, throwing a TypeError that escaped the
       // unifier entirely ("Cannot set properties of undefined").
       const grouped = Array.isArray(val) ? bareList(val, r.k.path) : rawToVal(val)
-      const out = writtenElsewhere(grouped, ctx) ? grouped : addsite(grouped, r, ctx)
+      const out = writtenElsewhere(grouped, ctx) || dueSited.has(grouped) ?
+        grouped : addsite(grouped, r, ctx)
       // A later argument was pathed as an element of the argument list,
-      // so a reference in it read from the wrong place. One that is
-      // no map or list reads from the call's place, as the first did; a
-      // map or list argument keeps its path, which a template's key()
-      // reads.
-      if ('' !== fname && true === out.isFunc) {
+      // and reads from the call's place, as the first does.
+      if ('' !== fname && (true === out.isFunc || true === (out as any).isConstraint)) {
         for (const arg of out.peg) {
-          if (true === arg?.isVal && true !== arg.isBag &&
-            out.path.length < arg.path.length) {
+          if (true === arg?.isVal && out.path.length < arg.path.length) {
             rebasePaths(arg, arg.path.length, out.path, new Set())
           }
         }
@@ -1577,6 +1606,10 @@ help isolate the syntax error.`,
               optionalKeys.splice(oi, 1)
             }
           }
+          // So is a map or list refused for its elided spread.
+          else if (dueSited.has(mo[k])) {
+            mo[k].path = [...(r.k?.path ?? []), k]
+          }
         }
 
         for (const k of optionalKeys) {
@@ -1731,7 +1764,7 @@ help isolate the syntax error.`,
         if (1 === r.d) {
           for (const { name, val } of ((ctx as any).aontu_alias_hoist ?? [])) {
             const acx = new AontuContext({ path: [name] })
-            const copy: any = (val as any).clone(acx, { path: [name] })
+            const copy: any = (val as any).clone(acx, { dup: true, path: [name] })
             repathInstance(copy, [name])
             mo[name] = null == mo[name] ? copy :
               addsite(new ConjunctVal({ peg: [mo[name], copy] }), r, ctx)
@@ -1803,6 +1836,9 @@ help isolate the syntax error.`,
           if (bare && 0 === r.d) {
             r.prev.node = r.node
           }
+          else if (bare) {
+            ao.push([SPREAD_MARK, r.node])
+          }
           return undefined
         }
 
@@ -1819,6 +1855,9 @@ help isolate the syntax error.`,
             const en: any = addsite(new NilVal({ why: 'elided_value' }), r, ctx)
             en.path = [...(r.k?.path ?? []), '' + i]
             ao[i] = en
+          }
+          else if (dueSited.has(ao[i])) {
+            ao[i].path = [...(r.k?.path ?? []), '' + i]
           }
         }
 
@@ -1842,7 +1881,6 @@ help isolate the syntax error.`,
 
 
   const pairkey = (r: Rule) => {
-    // Get key string value from first matching token of `Open` state.
     const key_token = r.o0
     const key =
       ST === key_token.tin || TX === key_token.tin
@@ -2017,7 +2055,8 @@ help isolate the syntax error.`,
         }
         // `{,}` reads a pair that holds neither a key nor a value.
         else if (null == rule.child.node && ctx.NOTOKEN !== rule.child.o0) {
-          (holder.u.aontu_elided_at ||= {})['' + rule.u.key] ??= dueOf(rule.child)
+          (holder.u.aontu_elided_at ||= Object.create(null))['' + rule.u.key] ??=
+            dueOf(rule.child)
         }
 
         return undefined
@@ -2111,7 +2150,8 @@ help isolate the syntax error.`,
 
         // A list without brackets that an expression opens skips the list rule.
         if (rule.u.spread && !rule.u.pair && 'list' !== rule.parent.name) {
-          rule.node.push([SPREAD_MARK, rule.child.node])
+          rule.node.push([SPREAD_MARK, rule.child.node ??
+            elidedAt(addsite(new NilVal({ why: 'elided_value' }), rule, ctx), dueOf(rule.child))])
         }
         else if (rule.u.spread && !rule.u.pair) {
           rule.node[SPREAD] =
@@ -2280,19 +2320,32 @@ function isSpreadMark(e: any): boolean {
   return Array.isArray(e) && SPREAD_MARK === e[0]
 }
 
-function unmarked(t: any): any {
-  return Array.isArray(t) ? t.filter((e: any) => !isSpreadMark(e)) : t
+function markedSpreads(els: any[]): any[] {
+  return els.filter(isSpreadMark).flatMap((m: any[]) => m.slice(1))
 }
 
-// A list without brackets has no position, and keeps none where it loads.
+// A spread written with no value refuses the list that holds it.
+function elidedSpread(els: any[]): any {
+  return markedSpreads(els).find((v: any) => true === v.isNil && 'elided_value' === v.why)
+}
+
+// A list without brackets has no position, and keeps none where it
+// loads: it keeps the file it was written in.
 const UNPLACED = new WeakSet<object>()
 
 // The parser pathed each element of a list without brackets one place
-// early, and left an elided one empty.
+// early, its spread too, and left an elided element empty.
 function bareList(els: any[], path: any[]): Val {
+  const refused = elidedSpread(els)
+  if (undefined !== refused) {
+    refused.path = [...path]
+    return refused
+  }
+  const seen = new Set<any>()
+  markedSpreads(els).forEach((v: any) =>
+    rebasePaths(v, v.path?.length, [...path, '&'], seen))
   const list: any = rawToVal(els.map((el: any) =>
     null == el ? new NilVal({ why: 'elided_value' }) : el))
-  const seen = new Set<any>()
   list.peg.forEach((el: any, i: number) =>
     rebasePaths(el, el.path.length, [...path, i], seen))
   return list
@@ -2356,7 +2409,7 @@ function tomlDates(node: any): any {
     'string' === typeof mark.kind && 'string' === typeof mark.src) {
     return mark.src
   }
-  const out: Record<string, any> = {}
+  const out: Record<string, any> = keyTable()
   for (const k of keys) {
     out[k] = tomlDates(node[k])
   }
@@ -2364,7 +2417,7 @@ function tomlDates(node: any): any {
 }
 
 const dataProcessor = (format: string) => (res: any) => {
-  res.val = rawToVal(DATA_READERS[format](res.src, res.path))
+  res.val = sitedAt(rawToVal(DATA_READERS[format](res.src, res.path)), res.full)
 }
 
 const textProcessor = (res: any) => {
@@ -2633,6 +2686,7 @@ function includeProcessors(textExt?: string[], bytesExt?: string[]):
     const out = (parse as any)(res, ...rest)
     if (Array.isArray(res.val)) {
       res.val = bareList(res.val, rest[1].k.path)
+      res.val.site.url = res.full
       UNPLACED.add(res.val)
     }
     fileDepths(res.val)
@@ -2678,9 +2732,9 @@ function makeModelResolver(options: any) {
       '' !== (capability as any).root
       ? pathResolve((capability as any).root) : undefined
 
-  let memResolver = makeMemResolver(memCapability
-    ? { ...(capability as any).mem }
-    : { ...(options.resolver?.mem || {}) })
+  const memFiles: any =
+    { __proto__: null, ...(memCapability ? (capability as any).mem : options.resolver?.mem) }
+  let memResolver = makeMemResolver(memFiles)
 
   let fileResolver = makeFileResolver()
 
@@ -2841,6 +2895,34 @@ function makeModelResolver(options: any) {
     }
   }
 
+  const isFolder = (ctx: any, p: string): boolean => {
+    try {
+      return (ctx.meta.fs ?? { statSync }).statSync(p).isDirectory()
+    }
+    catch {
+      return false
+    }
+  }
+
+  // multisource stats what it is handed, and an entry not yet saved is not
+  // there, so the legs get its folder; beneath a folder that is not there,
+  // the file leg seeks the include where it names and no package is sought.
+  const legsOf = (ctx: any, popts: any, path: string, from: string):
+    { file: any, pkg: any, popts: any, ctx: any } => {
+    const msmeta = ctx.meta.multisource
+    const folder = null != msmeta.path ? pathDirname(msmeta.path) : options.base
+    if (null == folder) {
+      return { file: path, pkg: path, popts, ctx }
+    }
+    const legCtx = { ...ctx, meta: { ...ctx.meta, multisource: { ...msmeta, path: undefined } } }
+    return isFolder(ctx, folder)
+      ? { file: path, pkg: path, popts: { ...popts, path: folder }, ctx: legCtx }
+      : {
+        file: pathResolve(from, path), pkg: undefined,
+        popts: { ...popts, path: undefined }, ctx: legCtx,
+      }
+  }
+
   // The manifest and load sinks ride the parse meta (Lang.parse seeds
   // them, the multisource plugin's child-meta spread carries them to every
   // nested include), so the recorded closure covers the whole include tree.
@@ -2886,8 +2968,6 @@ function makeModelResolver(options: any) {
 
     // The entry, which has no path of its own, resolves from the base.
     const msmeta = (ctx as any)?.meta?.multisource
-    const ropts = null == msmeta?.path && null != options.base ?
-      { ...popts, path: options.base } : popts
     const from = null != msmeta?.path ? dirOf(msmeta.path) : pathResolve(options.base ?? '.')
 
     if ('string' === typeof path && path.startsWith(AONTU_SCHEME)) {
@@ -2902,6 +2982,10 @@ function makeModelResolver(options: any) {
     let search: any = []
     let res = memResolver(path, popts, rule, ctx, jsonic)
     res.path = path
+    // The entry's folder is no part of a key written as the include writes it.
+    if (!res.found && memCapability && null != memFiles[path]) {
+      res = { ...res, found: true, full: path, src: memFiles[path] }
+    }
     if (res.found) {
       // THE EXTENSION DECIDES HERE TOO. A virtual file set is still a
       // file set: its keys carry extensions, and the same rule has to
@@ -2930,16 +3014,15 @@ function makeModelResolver(options: any) {
       const found = resolveModule(modref, from, modFs(ctx), {
         // The user cache lives outside any confinement root, so it is
         // consulted only when nothing confines this evaluation. A
-        // rooted profile sees the project's own `aontu_meta/vendor/` and
-        // nothing else, which is what `root` means.
-        ...(null == rootDir ? { cache: modCache(options) } : {}),
+        // rooted profile reads the projects inside the root and nothing
+        // else, which is what `root` means.
+        ...(null == rootDir ? { cache: modCache(options) } :
+          { root: { outside: (p: string) => outsideRoot(rootDir, p), deny } }),
         eval: options.mod?.eval,
         depth: options.mod?.depth,
+        verified: ctx.meta.aontu.verified,
         unpinned: true === options.trust?.unpinned,
       })
-      if (null != rootDir && outsideRoot(rootDir, found.full)) {
-        deny(path)
-      }
       record(ctx, rule, found.full, 'mod', found.src)
       return {
         found: true, path, full: found.full,
@@ -2957,7 +3040,8 @@ function makeModelResolver(options: any) {
 
     search = search.concat(res.search)
 
-    res = fileResolver(path, ropts, rule, ctx, jsonic)
+    const leg = legsOf(ctx, popts, path, from)
+    res = fileResolver(leg.file, leg.popts, rule, leg.ctx, jsonic)
     res.path = path
     if (res.found) {
       // `res.full` asserted non-null: a FOUND file resolution always
@@ -2987,14 +3071,14 @@ function makeModelResolver(options: any) {
 
     search = search.concat(res.search)
 
-    if (null != rootDir) {
+    if (null != rootDir || undefined === leg.pkg) {
       // Package resolution is not part of the root capability; the
       // miss stands as not-found with the searched paths listed.
       res.search = search
       return res
     }
 
-    res = pkgResolver(path, ropts, rule, ctx, jsonic)
+    res = pkgResolver(leg.pkg, leg.popts, rule, leg.ctx, jsonic)
     res.path = path
     if (res.found) {
       gateExtension(ctx, res, res.full as string, from)
@@ -3049,7 +3133,7 @@ function sigArity(sig: FuncSig): [number, number] {
   return [min, max]
 }
 
-const funcArity: Record<string, [number, number]> = {}
+const funcArity: Record<string, [number, number]> = Object.create(null)
 for (const name in funcSig) {
   funcArity[name] = sigArity(funcSig[name])
 }
@@ -3143,9 +3227,8 @@ function rawToVal(n: any): Val {
     return n
   }
   if (Array.isArray(n)) {
-    const marks = n.filter(isSpreadMark)
     const peg: any = n.filter((e: any) => !isSpreadMark(e)).map(rawToVal)
-    const spread = marks.flatMap((m: any[]) => m.slice(1)).filter((v: any) => null != v)
+    const spread = markedSpreads(n)
     if (0 < spread.length) {
       peg[SPREAD] = { o: '&', v: spread.map(rawToVal) }
     }
@@ -3239,6 +3322,7 @@ class Lang {
           pathResolve(this.opts.base ?? '.'),
         packageDirs: new Map(),
         packageReads: new Map(),
+        verified: (this.opts as any).mod?.verified ?? new Map(),
       },
     }
 
@@ -3275,10 +3359,8 @@ class Lang {
         const refusal: any = new NilVal({ why, err: e })
         refusal.parse = parseRefusal(e, src, path,
           refused || undefined !== format ? '' : opCharHint(src))
-        if (!refused || versioned) {
-          refusal.site.row = e.lineNumber
-          refusal.site.col = e.columnNumber
-        }
+        refusal.site.row = refusal.parse.row
+        refusal.site.col = refusal.parse.col
         descErr(refusal, { fs: opts?.fs } as any)
         val = new NilVal({ why: 'parse', err: refusal })
       }

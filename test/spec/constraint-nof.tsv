@@ -121,3 +121,10 @@ nof-a-settled-count-beside-a-guarded-map-settles-under-a-root-rider	gen	meta({ p
 # A branch stays as written, so a default among its arms is a schema
 # like any other, where the count reads by value (ruling 133, #1173).
 nof-a-branch-holding-a-default-stays-as-written	gen	x: 3 & nof(1, *min(1) | integer, string)	{"x":3}
+
+# A type() or hide() mark on a branch hides none of it.
+nof-branch-type	gens	x: {a: 1} & nof(1, type({a: 1}))	{"x":{"a":1}}
+nof-branch-type-refuses	errc	x: {a: 1} & nof(0, type({a: 1}))	nof
+nof-branch-type-counted-beside-another	gens	x: {a: 1} & nof(1, type({a: integer}), type({a: string}))	{"x":{"a":1}}
+nof-branch-hidden-member	gens	x: {a: 1} & nof(1, {a: hide(1)}, {a: 2})	{"x":{"a":1}}
+nof-branch-closed-type	gens	x: {a: 1, b: 1} & nof(0, close(type({a: 1})))	{"x":{"a":1,"b":1}}

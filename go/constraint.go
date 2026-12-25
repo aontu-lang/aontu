@@ -276,7 +276,13 @@ func formatWhy(f constraintFormat, s string) string {
 		}
 		return ""
 	}
-	if why := grammarWhy(f.gs, s); "" != why {
+	var why string
+	if isEncodeName(f.src) {
+		why = encodedWhy(s, f.src)
+	} else {
+		why = grammarWhy(f.gs, s)
+	}
+	if "" != why {
 		return head + why
 	}
 	return ""
@@ -506,6 +512,12 @@ type ConstraintVal struct {
 	// the pattern is refused. Injected into the hint as {reason}; the TS
 	// twin carries the same string.
 	invalidWhy string
+	overKind   bool
+	// kept: why a must's condition stays as written, for a copy of its place to read again: it reads the "place", or a
+	// kind the "data" replaces.
+	kept string
+	// asked: the call as written, where a kind refused it.
+	asked string
 	// sites is the call each part of a residual met from several was
 	// written as, so a refusal is sited at the atom that
 	// refused: bounds, excluded values and divisors by pointer, every
@@ -662,6 +674,9 @@ func makeConstraint(atom string, args []Val, sp int) *ConstraintVal {
 	}
 
 	args = atomArgs(atom, args)
+	if bandB[atom] {
+		c.asWritten = args
+	}
 
 	if trialAtoms[atom] {
 		for _, a := range args {
@@ -894,7 +909,7 @@ func (c *ConstraintVal) Unify(peer Val, ctx *Ctx) Val {
 		return c.settle(peer, ctx)
 	}
 	if "" != c.invalid {
-		return makeNilErrFull(ctx, c.invalid, c, nil, "constrain", c.reasonDetails())
+		return c.refuse(ctx)
 	}
 	if nil == peer || isTop(peer) {
 		return c
@@ -960,6 +975,122 @@ func holdsChoice(args []Val) bool {
 	return false
 }
 
+func askedText(args []Val) string {
+	out := make([]string, len(args))
+	for i, a := range args {
+		terms := a.rereads()
+		if nil == terms {
+			terms = []Val{a}
+		}
+		texts := make([]string, len(terms))
+		for j, t := range terms {
+			texts[j] = CanonRiders(t)
+		}
+		out[i] = strings.Join(texts, "&")
+	}
+	return strings.Join(out, ",")
+}
+
+func (c *ConstraintVal) refuse(ctx *Ctx) Val {
+	out := makeNilErrFull(ctx, c.invalid, c, nil, "constrain", c.reasonDetails())
+	out.overKind = c.overKind
+	return out
+}
+
+// condition: a must's condition, as written while a bound in it reads a kind. One that reads the must's own place waits
+// for what the place holds, and a bound in it takes a default there.
+func (c *ConstraintVal) condition(ctx *Ctx, arg, peer Val) Val {
+	was := c.kept
+	c.kept = ""
+	if !readsPlace(arg, c.path) {
+		if next := driveArg(ctx, cloneAt(arg, arg.vpath(), true)); !overOpen(next, false) {
+			return next
+		}
+		if ctx.settle {
+			c.kept = "data"
+		}
+		return arg
+	}
+	c.kept = "place"
+	// Another check says nothing of the place.
+	if _, check := peer.(*ConstraintVal); check && "" != was {
+		c.kept = was
+	}
+	if !ctx.settle {
+		return arg
+	}
+	at := c.placed(ctx, peer)
+	if nil == at {
+		return arg
+	}
+	drive := func(at Val) Val {
+		a := cloneAt(arg, arg.vpath(), true)
+		return ctx.holdCall(c.path, at, nil, func() Val { return driveArg(ctx, a) })
+	}
+	saved, trial, judged := ctx.err, ctx.trial, ctx.judged
+	ctx.err, ctx.trial, ctx.judged = []*NilVal{}, false, true
+	tried := drive(at)
+	ctx.err, ctx.trial, ctx.judged = saved, trial, judged
+	over := overOpen(tried, true)
+	if over && !generates(at) {
+		c.kept = "data"
+		return arg
+	}
+	// What it reads is refused where it stands, and once is enough.
+	if !over && holdsNil(at, conflictNil) && (DONE != tried.Dc() || holdsNil(tried, nil)) {
+		c.kept = ""
+		return top()
+	}
+	if !over && DONE != tried.Dc() && (nil == peer || isTop(peer)) {
+		return arg
+	}
+	c.kept = ""
+	if over {
+		at = taken(at)
+	}
+	return drive(at)
+}
+
+// placed: the map, list or scalar a must stands beside, which is the one it meets or what its meet holds, with what
+// stands beside that.
+func (c *ConstraintVal) placed(ctx *Ctx, peer Val) Val {
+	beside := ctx.besideAt[strings.Join(c.path, "\x00")]
+	at := peer
+	if nil == at || isTop(at) {
+		if at = beside.lit; nil == at {
+			at = beside.data
+		}
+	}
+	if _, scalar := at.(*ScalarVal); nil == at || !isBag(at) && !scalar {
+		return nil
+	}
+	if nil == beside.data || beside.data == at {
+		return at
+	}
+	if met := trialUnify(ctx, clonePath(at, at.vpath()), clonePath(beside.data, beside.data.vpath())); nil != met {
+		return met
+	}
+	return at
+}
+
+// taken: a place as generation writes it, each default in it taken.
+func taken(v Val) Val {
+	value := effectiveScrutinee(v)
+	switch t := clonePath(value, value.vpath()).(type) {
+	case *MapVal:
+		for _, k := range t.keys {
+			t.peg[k] = taken(t.peg[k])
+		}
+		return t
+	case *ListVal:
+		for i, m := range t.peg {
+			t.peg[i] = taken(m)
+		}
+		return t
+	}
+	return value
+}
+
 func (c *ConstraintVal) settle(peer Val, ctx *Ctx) Val {
 	settled, moved := true, false
 	args := make([]Val, 0, len(c.pending.args))
@@ -971,18 +1102,13 @@ func (c *ConstraintVal) settle(peer Val, ctx *Ctx) Val {
 			("contains" == c.pending.atom && 0 == i) {
 			next = trialArg(ctx, arg)
 		} else if DONE != arg.Dc() {
-			// A condition reading the must's own place waits for the peer, then reads it fresh.
-			own := "must" == c.pending.atom && 0 == i && readsPlace(arg, c.path)
-			switch {
-			case own && (nil == peer || isTop(peer)):
-			case own:
-				a := cloneAt(arg, arg.vpath(), true)
-				next = ctx.holdCall(c.path, peer, nil, func() Val { return a.Unify(top(), ctx) })
-			default:
-				next = arg.Unify(top(), ctx)
+			if "must" == c.pending.atom && 0 == i {
+				next = c.condition(ctx, arg, peer)
+			} else {
+				next = driveArg(ctx, arg)
 			}
 		}
-		settled = settled && DONE == next.Dc() && !starWaits(next)
+		settled = settled && DONE == next.Dc() && !starWaits(next) && !awaitsCall(ctx, next, c.path, c.path)
 		moved = moved || next.Canon() != arg.Canon()
 		args = append(args, next)
 	}
@@ -994,17 +1120,31 @@ func (c *ConstraintVal) settle(peer Val, ctx *Ctx) Val {
 	built.mtype = c.mtype
 	built.mhide = c.mhide
 
+	waiting := func() *ConstraintVal {
+		again := *c
+		again.pending = &constraintPending{atom: c.pending.atom, args: args}
+		return &again
+	}
+
 	if settled {
+		at, some := valueArgs[c.pending.atom]
+		for i, a := range args {
+			built.overKind = built.overKind || ("" != built.invalid && (!some || slices.Contains(at, i)) && !given(a))
+		}
+		if built.overKind {
+			built.asked = c.pending.atom + "(" + askedText(c.pending.args) + ")"
+		}
 		// A bound's residual stands against the top, but a choice in the
 		// arguments it reads is no argument; any other peer meets it. So
 		// does another atom's whose arguments hold only written nils, which
 		// refuses what it meets as one written there does.
 		bound := boundAtom(c.pending.atom)
-		if (nil == peer || isTop(peer)) &&
-			((bound && !holdsChoice(byValue(c.pending.atom, atomArgs(c.pending.atom, args)))) || (!bound && writtenNilsOnly(args))) {
-			return built
+		var out Val = built
+		if !((nil == peer || isTop(peer)) &&
+			((bound && !holdsChoice(byValue(c.pending.atom, atomArgs(c.pending.atom, args)))) || (!bound && writtenNilsOnly(args)))) {
+			out = built.Unify(peer, ctx)
 		}
-		return built.Unify(peer, ctx)
+		return rereadCall(out, args, peer, func() Val { return waiting() }, c.pending.atom)
 	}
 
 	// Settled, a path that leads below the check's own place is the schema's error: no argument supplies a member.
@@ -1022,6 +1162,8 @@ func (c *ConstraintVal) settle(peer Val, ctx *Ctx) Val {
 	// another waiting atom sees no progress, not a new term.
 	if !moved {
 		built = c
+	} else if nil == built.pending {
+		built = waiting()
 	}
 	if nil == peer || isTop(peer) {
 		return built
@@ -1044,6 +1186,7 @@ func (c *ConstraintVal) checkMustsFinal(peer Val, ctx *Ctx, final bool) Val {
 			ctx.trialsOf()
 			t := *ctx
 			t.err = nil
+			t.aside = false
 			trial = &t
 		}
 		trial.collect = true
@@ -1177,6 +1320,7 @@ func (c *ConstraintVal) refusalOf(peer *ScalarVal, ctx *Ctx) *NilVal {
 		ctx.trialsOf()
 		t := *ctx
 		t.err = nil
+		t.aside = false
 		cctx = &t
 	}
 	cctx.collect = true
@@ -1537,7 +1681,7 @@ func (c *ConstraintVal) meetKind(peer *ScalarKindVal, ctx *Ctx) Val {
 // then the eager emptiness rules.
 func (c *ConstraintVal) meetConstraint(peer *ConstraintVal, ctx *Ctx) Val {
 	if "" != peer.invalid {
-		return makeNilErrFull(ctx, peer.invalid, peer, nil, "constrain", peer.reasonDetails())
+		return peer.refuse(ctx)
 	}
 	if "" != c.domain && "" != peer.domain && c.domain != peer.domain {
 		return c.fail(ctx, peer)
@@ -1767,7 +1911,7 @@ func (c *ConstraintVal) cloneState() *ConstraintVal {
 		clash:   c.clash,
 		invalid: c.invalid,
 	}
-	out.invalidWhy = c.invalidWhy
+	out.invalidWhy, out.overKind, out.asked = c.invalidWhy, c.overKind, c.asked
 	out.contains = append([]constraintContains{}, c.contains...)
 	out.rests = append([]constraintRest{}, c.rests...)
 	out.nonEmpty = c.nonEmpty
@@ -1829,6 +1973,9 @@ func (c *ConstraintVal) Canon() string {
 			sort.Strings(as[1:])
 		}
 		return c.pending.atom + "(" + strings.Join(as, ",") + ")"
+	}
+	if "" != c.asked {
+		return c.asked
 	}
 	parts := []string{}
 	if KindTop != c.kind {
@@ -2195,8 +2342,8 @@ func trialArg(ctx *Ctx, arg Val) Val {
 		return arg
 	}
 	tctx := trialCtx(ctx)
-	tctx.untaken, tctx.checkArg = ctx.untaken, true
-	next := arg.Unify(top(), tctx)
+	tctx.untaken, tctx.checkArg, tctx.aside = ctx.untaken, true, ctx.aside
+	next := driveArg(tctx, arg)
 	conflicts := 0 < len(tctx.err)
 	for _, e := range tctx.err {
 		conflicts = conflicts && "conflict" == codeClass(e.why)
@@ -2741,8 +2888,10 @@ func emittedMembers(bag Val, optional []string, ctx *Ctx) []Val {
 }
 
 // emittedEntries is the members generation emits, each with its key, a
-// list's as its index.
+// list's as its index. A bag marked itself, as a definition read at its
+// own path is, counts all.
 func emittedEntries(bag Val, optional []string, ctx *Ctx) ([]string, []Val) {
+	lifted := bag.markedType() || bag.markedHide()
 	children := bagChildren(bag)
 	keys := bagKeys(bag)
 	out := []Val{}
@@ -2750,7 +2899,7 @@ func emittedEntries(bag Val, optional []string, ctx *Ctx) ([]string, []Val) {
 
 	m, _ := bag.(*MapVal)
 	for i, child := range children {
-		if child.markedType() || child.markedHide() || (nil != m && m.isAliasKey(keys[i])) {
+		if (!lifted && (child.markedType() || child.markedHide())) || (nil != m && m.isAliasKey(keys[i])) {
 			continue
 		}
 

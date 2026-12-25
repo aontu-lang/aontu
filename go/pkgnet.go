@@ -1046,7 +1046,7 @@ func acquire(ctx *acquireCtx, pkg, asked string, depth int) *acquired {
 	main, _ := mod["main"].(string)
 	canon, _ := mod["canon"].(string)
 	reads := packageReads(manifest, "")
-	if self.Path != pkg || self.Version != version || self.Main != main ||
+	if self.Path != pkg || self.Version != version || self.Main != main || "" != self.Reads.Refused ||
 		!slices.Equal(reads.Text, self.Reads.Text) || !slices.Equal(reads.Bytes, self.Reads.Bytes) {
 		_ = os.RemoveAll(tmp)
 		refuse("manifest_invalid", "the package file inside "+pkg+" "+version+

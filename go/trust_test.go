@@ -241,6 +241,243 @@ func TestTrustRootDeniesAPackageFileLinkedOutside(t *testing.T) {
 	}
 }
 
+func trustPut(t *testing.T, dir, rel, src string) {
+	t.Helper()
+	file := filepath.Join(dir, filepath.FromSlash(rel))
+	if err := os.MkdirAll(filepath.Dir(file), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(file, []byte(src), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func trustAnswer(t *testing.T, root string, trust *TrustOptions, src string) string {
+	t.Helper()
+	out, err := trustEntry(root, trust, nil, src)
+	if ae, ok := err.(*AontuError); ok {
+		return strings.SplitN(ae.Msg, "\n", 2)[0]
+	} else if nil != err {
+		t.Fatal(err)
+	}
+	j, _ := json.Marshal(out)
+	return string(j)
+}
+
+func trustVendorCfg(t *testing.T, root string) {
+	trustPut(t, root, "aontu_meta/vendor/alias/cfg/pkg.aontu", "pkg: { path: \"corp.example/cfg\" }\n")
+	trustPut(t, root, "aontu_meta/vendor/alias/cfg/main.aontu", "v: 1\n")
+}
+
+// trustPinned is an import of the module at path, pinned to what means
+// means.
+func trustPinned(path, means string) string {
+	v, _ := New().Unify(means)
+	return `x: @"` + path + "#" + CanonHash(v) + `"`
+}
+
+const (
+	trustDeclaresCfg = "dep: { \"alias:cfg\": { pkg: \"corp.example/cfg\" } }\n"
+	trustLocksCfg    = "{\"lock\":{\"alias:cfg\":{\"canon\":\"aon1-other\",\"pkg\":\"corp.example/cfg\"}}}\n"
+	trustMovedX      = "pkg: { path: \"corp.example/x\" }\nmoved: \"corp.example/y\"\n"
+)
+
+// Mirrors root-resolves-no-module-from-above-the-root in ts/test/trust.test.ts.
+func TestTrustRootResolvesNoModuleFromAboveTheRoot(t *testing.T) {
+	dir, root := trustWorld(t)
+	trustPut(t, root, "pkg.aontu", "pkg: { path: \"corp.example/app\" }\n")
+	trustVendorCfg(t, root)
+	alias, mod := `x: @"alias:cfg"`, `x: @"corp.example/x"`
+	cfg := trustPinned("alias:cfg", "v: 1")
+	confined := func(src string) string {
+		return trustAnswer(t, root, &TrustOptions{IncludeRoot: root}, src)
+	}
+	open := func(src string) [2]string {
+		return [2]string{trustAnswer(t, root, &TrustOptions{IncludeRoot: dir}, src),
+			trustAnswer(t, root, nil, src)}
+	}
+
+	undeclared := confined(cfg)
+	if want := "[aontu/module_missing]: alias not declared: alias:cfg " +
+		"(declare it under dep in pkg.aontu)"; want != undeclared {
+		t.Fatalf("undeclared: %s", undeclared)
+	}
+	trustPut(t, dir, "pkg.aontu", trustDeclaresCfg)
+	if got := confined(cfg); undeclared != got {
+		t.Fatalf("alias above the root: %s", got)
+	}
+	if got := open(cfg); [2]string{`{"x":{"v":1}}`, `{"x":{"v":1}}`} != got {
+		t.Fatalf("alias inside: %q", got)
+	}
+
+	trustPut(t, dir, "aontu_meta/pkg-lock.aontu", trustLocksCfg)
+	if got := confined(alias); undeclared != got {
+		t.Fatalf("lockfile above the root: %s", got)
+	}
+	integrity := regexp.MustCompile(`^\[aontu/module_integrity\]: module integrity: alias:cfg expected aon1-other got `)
+	for _, got := range open(alias) {
+		if !integrity.MatchString(got) {
+			t.Fatalf("lockfile inside: %s", got)
+		}
+	}
+
+	missing := confined(mod)
+	if want := "[aontu/module_missing]: module not fetched: corp.example/x (run: aontu sync)"; want != missing {
+		t.Fatalf("vendored nowhere: %s", missing)
+	}
+	trustPut(t, dir, "aontu_meta/vendor/corp.example/x/pkg.aontu", trustMovedX)
+	trustPut(t, dir, "aontu_meta/vendor/corp.example/x/main.aontu", "w: 1\n")
+	if got := confined(mod); missing != got {
+		t.Fatalf("vendored above the root: %s", got)
+	}
+	for _, got := range open(mod) {
+		if !strings.HasPrefix(got, "[aontu/module_moved]: module moved: corp.example/x ") {
+			t.Fatalf("vendored inside: %s", got)
+		}
+	}
+}
+
+// Mirrors root-resolves-a-module-from-inside-the-root in ts/test/trust.test.ts.
+func TestTrustRootResolvesAModuleFromInsideTheRoot(t *testing.T) {
+	_, root := trustWorld(t)
+	alias, mod := `x: @"alias:cfg"`, trustPinned("corp.example/x", "w: 1")
+	both := func(src, sub string) [2]string {
+		at := filepath.Join(root, sub)
+		return [2]string{trustAnswer(t, at, &TrustOptions{IncludeRoot: root}, src),
+			trustAnswer(t, at, nil, src)}
+	}
+	trustVendorCfg(t, root)
+	trustPut(t, root, "aontu_meta/vendor/corp.example/x/pkg.aontu", "pkg: { path: \"corp.example/x\" }\n")
+	trustPut(t, root, "aontu_meta/vendor/corp.example/x/main.aontu", "w: 1\n")
+	if got := both(mod, ""); [2]string{`{"x":{"w":1}}`, `{"x":{"w":1}}`} != got {
+		t.Fatalf("vendored at the root: %q", got)
+	}
+	below := both(mod, "sub")
+	if !strings.Contains(below[0], "module not fetched: corp.example/x") || below[0] != below[1] {
+		t.Fatalf("no package file below the root: %q", below)
+	}
+
+	trustPut(t, root, "pkg.aontu", "pkg: { path: \"corp.example/app\" }\n"+trustDeclaresCfg)
+	if got := both(trustPinned("alias:cfg", "v: 1"), ""); [2]string{`{"x":{"v":1}}`, `{"x":{"v":1}}`} != got {
+		t.Fatalf("alias at the root: %q", got)
+	}
+	trustPut(t, root, "aontu_meta/pkg-lock.aontu", trustLocksCfg)
+	got := both(alias, "")
+	if !strings.HasPrefix(got[0], "[aontu/module_integrity]: module integrity: alias:cfg expected aon1-other got ") ||
+		got[0] != got[1] {
+		t.Fatalf("lockfile at the root: %q", got)
+	}
+}
+
+// Mirrors root-denies-a-module-file-linked-outside in ts/test/trust.test.ts.
+func TestTrustRootDeniesAModuleFileLinkedOutside(t *testing.T) {
+	dir, root := trustWorld(t)
+	trustSymlink(t, root)
+	link := trustAnswer(t, root, &TrustOptions{IncludeRoot: root}, `x: @"./link.aontu"`)
+	out := filepath.Join(dir, "out")
+	for _, c := range [][3]string{
+		{"aontu_meta/pkg-lock.aontu", trustLocksCfg, `x: @"alias:cfg"`},
+		{"pkg.aontu", trustDeclaresCfg, `x: @"alias:cfg"`},
+		{"aontu_meta/vendor", "", `x: @"corp.example/x"`},
+		{"aontu_meta/vendor/corp.example/x/main.aontu", "w: 1\n", `x: @"corp.example/x"`},
+	} {
+		linked, src, imports := c[0], c[1], c[2]
+		for _, p := range []string{filepath.Join(root, "aontu_meta"), filepath.Join(root, "pkg.aontu"), out} {
+			if err := os.RemoveAll(p); err != nil {
+				t.Fatal(err)
+			}
+		}
+		trustPut(t, root, "pkg.aontu", "pkg: { path: \"corp.example/app\" }\n"+trustDeclaresCfg)
+		trustVendorCfg(t, root)
+		trustPut(t, root, "aontu_meta/vendor/corp.example/x/pkg.aontu", "pkg: { path: \"corp.example/x\" }\n")
+		trustPut(t, root, "aontu_meta/vendor/corp.example/x/main.aontu", "w: 1\n")
+		file := filepath.Join(root, filepath.FromSlash(linked))
+		target, denied := filepath.Join(out, "file"), file
+		if "" == src {
+			target, denied = out, filepath.Join(file, "corp.example", "x", "pkg.aontu")
+			if err := os.Rename(file, out); err != nil {
+				t.Fatal(err)
+			}
+		} else {
+			if err := os.RemoveAll(file); err != nil {
+				t.Fatal(err)
+			}
+			trustPut(t, out, "file", src)
+		}
+		if err := os.Symlink(target, file); err != nil {
+			t.Fatal(err)
+		}
+		want := strings.Replace(link, "./link.aontu", denied, 1)
+		if got := trustAnswer(t, root, &TrustOptions{IncludeRoot: root}, imports); want != got {
+			t.Fatalf("%s: %s", linked, got)
+		}
+	}
+}
+
+// A module's own files are read under the root too. Mirrors
+// root-reads-a-module-file-confined in ts/test/trust.test.ts.
+func TestTrustRootReadsAModuleFileConfined(t *testing.T) {
+	dir, root := trustWorld(t)
+	trustPut(t, root, "pkg.aontu", "pkg: { path: \"corp.example/app\" }\n")
+	trustPut(t, dir, "entry.txt", "alt.aontu")
+	trustPut(t, root, "aontu_meta/vendor/corp.example/x/pkg.aontu",
+		"pkg: { path: \"corp.example/x\", main: @\""+srcPath(dir)+"/entry.txt\" }\n")
+	trustPut(t, root, "aontu_meta/vendor/corp.example/x/main.aontu", "w: \"main\"\n")
+	trustPut(t, root, "aontu_meta/vendor/corp.example/x/alt.aontu", "w: \"alt\"\n")
+	if got := trustAnswer(t, root, &TrustOptions{IncludeRoot: root},
+		trustPinned("corp.example/x", `w: "main"`)); `{"x":{"w":"main"}}` != got {
+		t.Fatalf("confined: %s", got)
+	}
+	if got := trustAnswer(t, root, nil, trustPinned("corp.example/x", `w: "alt"`)); `{"x":{"w":"alt"}}` != got {
+		t.Fatalf("open: %s", got)
+	}
+}
+
+// A module's own files are read under the whole profile: the root, local
+// mode and the budgets. Mirrors module-files-read-under-the-whole-profile
+// in ts/test/trust.test.ts.
+func TestTrustModuleFilesReadUnderTheWholeProfile(t *testing.T) {
+	dir, root := trustWorld(t)
+	vendored := "aontu_meta/vendor/corp.example/"
+	trustPut(t, root, "pkg.aontu", "pkg: { path: \"corp.example/app\", bytes_ext: @\"corp.example/exts\" }\n")
+	trustPut(t, dir, "entry.txt", "alt.aontu")
+	trustPut(t, root, vendored+"a/pkg.aontu",
+		"pkg: { path: \"corp.example/a\", main: @\""+srcPath(dir)+"/entry.txt\" }\n")
+	trustPut(t, root, vendored+"a/main.aontu", "b: @\"corp.example/b\"\n")
+	trustPut(t, root, vendored+"a/alt.aontu", "w: \"alt\"\n")
+	trustPut(t, root, vendored+"b/pkg.aontu", "pkg: { path: \"corp.example/b\" }\n")
+	trustPut(t, root, vendored+"b/main.aontu", "c: upper(\"b\")\n")
+	trustPut(t, root, vendored+"exts/pkg.aontu", "pkg: { path: \"corp.example/exts\" }\n")
+	trustPut(t, root, vendored+"exts/main.aontu", "[\"png\"]\n")
+	trustPut(t, root, "logo.png", "x")
+
+	a, b := trustPinned("corp.example/a", `b: c: "B"`), trustPinned("corp.example/b", `c: "B"`)
+	logo := `x: @"./logo.png"`
+	const integrity = "[aontu/module_integrity]: module integrity: corp.example/"
+	for _, c := range []struct {
+		src   string
+		trust TrustOptions
+		want  string
+	}{
+		// A module's own import needs its pin, or local mode, and its package
+		// file reads nothing outside the root in local mode either.
+		{a, TrustOptions{IncludeRoot: root}, integrity + "a expected "},
+		{a, TrustOptions{IncludeRoot: root, Unpinned: true}, `{"x":{"b":{"c":"B"}}}`},
+		{a, TrustOptions{Unpinned: true}, integrity + "a expected "},
+		{`x: @"corp.example/a"`, TrustOptions{Unpinned: true}, `{"x":{"w":"alt"}}`},
+		// So does a package file read for its lists.
+		{logo, TrustOptions{IncludeRoot: root}, "[aontu/include_extension]"},
+		{logo, TrustOptions{IncludeRoot: root, Unpinned: true}, `{"x":"eA=="}`},
+		// A module that spends a budget means something else than its pin.
+		{b, TrustOptions{IncludeRoot: root}, `{"x":{"c":"B"}}`},
+		{b, TrustOptions{IncludeRoot: root, Budget: TrustBudget{Depth: 1}}, integrity + "b expected "},
+	} {
+		if got := trustAnswer(t, root, &c.trust, c.src); !strings.HasPrefix(got, c.want) {
+			t.Errorf("%s under %+v: %s", c.src, c.trust, got)
+		}
+	}
+}
+
 func TestTrustRootMissIsNotFoundNotDenied(t *testing.T) {
 	_, root := trustWorld(t)
 	a := New()
@@ -356,6 +593,57 @@ func TestEntryHeadsTheIncludeChain(t *testing.T) {
 	}
 }
 
+// Mirrors an-entry-not-yet-saved-reads-beside-it in ts/test/trust.test.ts.
+func TestAnEntryNotYetSavedReadsBesideIt(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.Mkdir(filepath.Join(dir, "sub"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	for name, src := range map[string]string{"y.aontu": "y: 1", "sub/y.aontu": "y: 2"} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(src), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	unsaved := filepath.Join(dir, "none.aontu")
+	gen := func(path, src string, trust *TrustOptions) (string, string) {
+		t.Helper()
+		a := NewWithBase(filepath.Dir(path))
+		a.File = path
+		a.Trust = trust
+		out, err := a.Generate(src)
+		if nil != err {
+			ae, ok := err.(*AontuError)
+			if !ok {
+				t.Fatalf("expected *AontuError, got %T: %v", err, err)
+			}
+			return "", ae.Code
+		}
+		b, _ := json.Marshal(out)
+		return string(b), ""
+	}
+	want := func(path, src string, trust *TrustOptions, out, code string) {
+		t.Helper()
+		if gotOut, gotCode := gen(path, src, trust); out != gotOut || code != gotCode {
+			t.Errorf("%s %s: got %q %q, want %q %q", path, src, gotOut, gotCode, out, code)
+		}
+	}
+
+	want(unsaved, `x: @"./y.aontu"`, nil, `{"x":{"y":1}}`, "")
+	want(unsaved, `x: @"./y.aontu"`, &TrustOptions{IncludeNone: true}, "", "include_denied")
+	want(unsaved, `x: @"./y.aontu"`, &TrustOptions{IncludeRoot: dir}, `{"x":{"y":1}}`, "")
+
+	// Outside the root, as an entry that exists there is.
+	sub := &TrustOptions{IncludeRoot: filepath.Join(dir, "sub")}
+	want(unsaved, `x: @"./y.aontu"`, sub, "", "include_denied")
+	want(unsaved, `x: @"./sub/y.aontu"`, sub, `{"x":{"y":2}}`, "")
+
+	// A folder not yet made holds nothing, and reaches what it names.
+	lost := filepath.Join(dir, "nodir", "none.aontu")
+	want(lost, `x: @"./y.aontu"`, nil, "", "multisource_not_found")
+	want(lost, `x: @"../y.aontu"`, nil, `{"x":{"y":1}}`, "")
+	want(lost, `x: @"`+srcPath(dir)+`/y.aontu"`, nil, `{"x":{"y":1}}`, "")
+}
+
 func TestTrustDepsListsTheSortedDedupedClosure(t *testing.T) {
 	_, root := trustWorld(t)
 	a := New()
@@ -423,6 +711,38 @@ func TestTrustDepsNamesTheMemCapability(t *testing.T) {
 	want := IncludeDep{Path: "/v/x.aontu", Capability: "mem"}
 	if 1 != len(a.IncludeDeps) || want != a.IncludeDeps[0] {
 		t.Fatalf("deps: %v", a.IncludeDeps)
+	}
+}
+
+// Twin: ts/test/trust.test.ts a-mem-key-is-read-as-the-include-writes-it.
+func TestTrustAMemKeyIsReadAsTheIncludeWritesIt(t *testing.T) {
+	mem := map[string]string{
+		"a.aontu": `q: @"lib/b.aontu"`, "./z.aontu": "q: 4", "a.foo": "q: 1",
+		"lib/b.aontu": `@"c.aontu"`, "lib/c.aontu": "c: 3", "/on/disk/f.aontu": "q: 5",
+	}
+	for _, file := range []string{"", "/on/disk/entry.aontu"} {
+		for spec, want := range map[string]string{
+			"a.aontu": "map[x:map[q:map[c:3]]]", "./z.aontu": "map[x:map[q:4]]",
+			"/on/disk/f.aontu": "map[x:map[q:5]]", "a.foo": "extension: .foo", "f.foo": "source not found: f.foo",
+			"constructor": "source not found: constructor",
+		} {
+			a := New()
+			a.File = file
+			a.Trust = &TrustOptions{IncludeMem: mem}
+			got, err := a.Generate(`x: @"` + spec + `"`)
+			if text := fmt.Sprint(got, err); !strings.Contains(text, want) {
+				t.Fatalf("%q from %q: %s", spec, file, text)
+			}
+		}
+	}
+}
+
+// Twin: ts/test/trust.test.ts a-problem-in-a-mem-file-is-framed-there.
+func TestTrustAProblemInAMemFileIsFramedThere(t *testing.T) {
+	a := New()
+	a.Trust = &TrustOptions{IncludeMem: map[string]string{"/v/x.aontu": "k: 1\nm: number"}}
+	if _, err := a.Generate(`a: @"/v/x.aontu"`); nil == err || !strings.Contains(err.Error(), "/v/x.aontu:2:4\n") {
+		t.Fatalf("framed elsewhere: %v", err)
 	}
 }
 
@@ -504,6 +824,28 @@ func TestTrustDepthBudgetTripsUnifyCycle(t *testing.T) {
 		if want != code {
 			t.Fatalf("%q: code %q", src, code)
 		}
+	}
+}
+
+// Mirrors a-document-that-keeps-running-past-its-depth-ends in ts/test/trust.test.ts.
+func TestTrustADocumentThatKeepsRunningPastItsDepthEnds(t *testing.T) {
+	run := func(n int) (string, error) {
+		places := []string{}
+		for i := range n {
+			places = append(places, fmt.Sprintf("x%d: {&: {c: 1}, a: *$.x%d | {d: 2}}", i, i))
+		}
+		a := New()
+		a.Trust = &TrustOptions{Budget: TrustBudget{Depth: 60}}
+		out, err := a.Generate(strings.Join(places, "\n"))
+		got, _ := json.Marshal(out)
+		return string(got), err
+	}
+	if got, err := run(1); nil != err || `{"x0":{"a":{"c":1,"d":2}}}` != got {
+		t.Fatalf("got %s, %v", got, err)
+	}
+	if _, err := run(40); nil == err || !strings.Contains(err.Error(),
+		"[aontu/unify_cycle]: Cannot unify values at path $.x25\n") {
+		t.Fatalf("got %v", err)
 	}
 }
 

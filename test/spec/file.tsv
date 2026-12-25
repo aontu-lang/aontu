@@ -129,6 +129,18 @@ load-root-aontu-list	errc	b: 1\n@"__FIXTURES__/bare_list.aontu"	map
 load-root-aontu-list-expr	errc	b: 1\n@"__FIXTURES__/bare_list_expr.aontu"	map
 # A list without brackets has no position, whatever its first element.
 load-root-aontu-list-expr-frame	err	b: 1\n@"__FIXTURES__/bare_list_expr.aontu"	--> <no-file>:-1:-1
+# It keeps the file it was written in, so its frame shows that file's text.
+load-root-aontu-list-excerpt	err	b: 1\n@"__FIXTURES__/bare_list.aontu"	1, 2
+load-root-aontu-list-expr-excerpt	err	b: 1\n@"__FIXTURES__/bare_list_expr.aontu"	1 & number, 2
+# Loaded under a key, it is named before the map it meets, whatever its elements.
+load-key-aontu-list-meets-map	err	x: @"__FIXTURES__/bare_list.aontu"\nx: {a: 1}	different type.\n\n Cannot unify value: [1,2] with value: {"a":1}
+load-key-aontu-list-expr-meets-map	err	x: @"__FIXTURES__/bare_list_expr.aontu"\nx: {a: 1}	different type.\n\n Cannot unify value: [1,2] with value: {"a":1}
+# A bracketed list is placed at its `[`, in the file that writes it, and
+# an alias it declares is refused there.
+load-root-aontu-bracketed-list	errc	b: 1\n@"__FIXTURES__/bracketed_list.aontu"	map
+load-root-aontu-bracketed-list-frame	err	b: 1\n@"__FIXTURES__/bracketed_list.aontu"	bracketed_list.aontu:1:1
+load-root-aontu-bracketed-alias-list	errc	b: 1\n@"__FIXTURES__/bracketed_alias_list.aontu"	alias_not_toplevel
+load-root-aontu-bracketed-alias-list-frame	err	b: 1\n@"__FIXTURES__/bracketed_alias_list.aontu"	bracketed_alias_list.aontu:1:1
 load-root-json-scalar	errc	b: 1\n@"__FIXTURES__/scalar.json"	map
 load-root-text-in-a-file	err	x: @"__FIXTURES__/text_member.aontu"	at path $.x
 # A value that does meet a map as one is folded into it.
@@ -140,6 +152,8 @@ load-aontu-bare-list	gen	x:@"__FIXTURES__/bare_list.aontu"	{"x":[1,2]}
 load-aontu-bare-list-expr	gen	x:@"__FIXTURES__/bare_list_expr.aontu"	{"x":[1,2]}
 load-aontu-bare-list-spread	errc	x:@"__FIXTURES__/bare_list_spread.aontu"	no_scalar_unify
 load-aontu-bare-list-spread-path	err	x:@"__FIXTURES__/bare_list_spread.aontu"	at path $.x.0
+# ... and the spread of one an expression opens is framed in its file.
+load-aontu-bare-list-expr-spread-frame	err	x:@"__FIXTURES__/bare_list_expr_spread.aontu"	bare_list_expr_spread.aontu:1:19
 load-aontu-bare-punct	errc	x:@"__FIXTURES__/bare_punct_list.aontu"	bare_punct
 load-aontu-bare-punct-path	err	x:@"__FIXTURES__/bare_punct_list.aontu"	at path $.x.1
 # THE CONFIG FORMATS, over one payload so the table reads as one thing.
@@ -224,6 +238,10 @@ load-pkg-bytes-hex	gens	x:@"__FIXTURES__/pkgbytes/hello.aontu" y:encode($.x.v, "
 load-pkg-bytes-raw-hex	gens	x:@"__FIXTURES__/pkgbytes/raw.aontu" y:encode($.x.v, "hex")	{"x":{"v":"/wAB"},"y":"ff0001"}
 load-pkg-bytes-kind	gens	x:@"__FIXTURES__/pkgbytes/hello.aontu" x:v:bytes	{"x":{"v":"aGVsbG8="}}
 load-pkg-bytes-not-a-string	errc	x:@"__FIXTURES__/pkgbytes/hello.aontu" x:v:string	no_scalar_unify
+# The canonical text of a large file reads back, as `bytes()` reads a text
+# of any length: large.bin holds 159744 zero bytes and then each byte from
+# 00 to ff, 160000 in all.
+load-pkg-bytes-large-reads-back	gens	x: hide(@"__FIXTURES__/pkgbytes/large.aontu"), y: hide(bytes(encode($.x.v, "base64")) & $.x.v & len(160000)), n: 1	{"n":1}
 # A bytes include is no map either, so the root of a file refuses it.
 load-pkg-bytes-member	errc	x:@"__FIXTURES__/pkgbytes/member.aontu"	map
 load-pkg-bytes-member-path	err	x:@"__FIXTURES__/pkgbytes/member.aontu"	at path $.x
@@ -236,6 +254,24 @@ load-pkg-bytes-not-its-include	err	x:@"__FIXTURES__/pkgbytes/hello.bin"	extensio
 load-pkg-ext-both	errc	x:@"__FIXTURES__/pkgbothext/main.aontu"	package_ext
 load-pkg-ext-both-message	err	x:@"__FIXTURES__/pkgbothext/main.aontu"	package extensions: pkg.bytes_ext (md is in pkg.text_ext too)
 load-pkg-ext-both-table	gens	x:@"__FIXTURES__/pkgbothext/data.aontu"	{"x":{"conf":{"a":1}}}
+# AN EXTENSION NAME IS ASCII (ruling 147): ASCII whitespace around it is
+# trimmed, one leading dot dropped and ASCII letters lowercased, and
+# anything else refuses the list. Each package names md, bin or kmd
+# with a character a Unicode trim or lowercase would read away: U+FEFF
+# or U+0085 after it, U+0130 in it, U+00A0 around it, U+212A for its k.
+load-pkg-ext-feff	errc	x:@"__FIXTURES__/pkgextname/feff/main.aontu"	package_ext
+load-pkg-ext-feff-message	err	x:@"__FIXTURES__/pkgextname/feff/main.aontu"	package extensions: pkg.text_ext (not a list of extensions)
+load-pkg-ext-nel	errc	x:@"__FIXTURES__/pkgextname/nel/main.aontu"	package_ext
+load-pkg-ext-nel-message	err	x:@"__FIXTURES__/pkgextname/nel/main.aontu"	package extensions: pkg.text_ext (not a list of extensions)
+load-pkg-ext-idot	errc	x:@"__FIXTURES__/pkgextname/idot/main.aontu"	package_ext
+load-pkg-ext-idot-message	err	x:@"__FIXTURES__/pkgextname/idot/main.aontu"	package extensions: pkg.bytes_ext (not a list of extensions)
+load-pkg-ext-nbsp	errc	x:@"__FIXTURES__/pkgextname/nbsp/main.aontu"	package_ext
+load-pkg-ext-nbsp-message	err	x:@"__FIXTURES__/pkgextname/nbsp/main.aontu"	package extensions: pkg.text_ext (not a list of extensions)
+load-pkg-ext-kelvin	errc	x:@"__FIXTURES__/pkgextname/kelvin/main.aontu"	package_ext
+load-pkg-ext-kelvin-message	err	x:@"__FIXTURES__/pkgextname/kelvin/main.aontu"	package extensions: pkg.text_ext (not a list of extensions)
+# Vertical tab, form feed, tab, space, carriage return and newline are
+# trimmed around ".MD", and it reads as md.
+load-pkg-ext-ascii-space	gens	x:@"__FIXTURES__/pkgextname/ascii/main.aontu"	{"x":{"notes":"# Notes\\n"}}
 # Reading the package's own file leaves the paths of the document that
 # includes: a reference, in the file and after it, reads from its place.
 load-pkg-paths	gens	x:@"__FIXTURES__/pkgpaths/main.aontu"	{"x":{"p":{"q":{"a":1,"b":1},"s":2,"t":2}}}
@@ -317,3 +353,6 @@ load-operand-written-as-a-key-not-found	errc	@"__FIXTURES__/foo.aontu" : 1	multi
 load-operand-written-as-a-key-says-so	err	a: 1\n@"__FIXTURES__/foo.aontu" : 1	source not found: 
 load-operand-written-as-a-key-nested	errc	a: @"__FIXTURES__/foo.aontu" : 1	multisource_not_found
 load-operand-refusal-says-why	err	a:@3	@ takes the string right after it
+
+# A table named for what any JavaScript object has keeps its name.
+load-ext-toml-inherited-names	gens	x: @"__FIXTURES__/inherited_names.toml"	{"x":{"__proto__":{"a":1},"constructor":{"b":2}}}

@@ -224,6 +224,9 @@ function readRepo(rel) {
         const miss = run(['explain', 'aontu/nosuchcode']);
         Assert.equal(miss.code, 2);
         Assert.ok(miss.err.includes('no such error code `nosuchcode`'), miss.err);
+        const inherited = run(['explain', 'constructor']);
+        Assert.equal(inherited.code, 2);
+        Assert.ok(inherited.err.includes('no such error code `constructor`'), inherited.err);
     });
     (0, node_test_1.test)('explain-json', () => {
         const r = run(['explain', '--format', 'json', 'no_scalar_unify']);

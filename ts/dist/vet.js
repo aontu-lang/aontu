@@ -20,8 +20,10 @@ const ConjunctVal_1 = require("./val/ConjunctVal");
 const CloseFuncVal_1 = require("./val/CloseFuncVal");
 const OpenFuncVal_1 = require("./val/OpenFuncVal");
 const Val_1 = require("./val/Val");
+const SealVal_1 = require("./val/SealVal");
 const walk_1 = require("./walk");
 const BagVal_1 = require("./val/BagVal");
+const MapVal_1 = require("./val/MapVal");
 const utility_1 = require("./utility");
 const subsume_1 = require("./subsume");
 const query_1 = require("./query");
@@ -101,7 +103,7 @@ function siteOf(v, prov) {
         len: v.site.len,
         role,
         src: v.site.src,
-        value: v.canon,
+        value: (0, err_1.framed)(v),
     };
 }
 // The data site first — it is the thing to fix — then the schema site.
@@ -112,6 +114,12 @@ function sitesOf(nil, prov) {
     const secondary = siteOf(nil.secondary, prov);
     if (null != secondary) {
         sites.push(secondary);
+    }
+    // A sum of literals is made as it is read, at no place: beside no value of the data's the finding names it as written.
+    const sum = siteOf(prov.sums?.get(nil.path.join('\u0000')), prov);
+    const minted = sites.findIndex((s) => s.row < 0);
+    if (undefined !== sum && 0 <= minted && !sites.some((s) => 'data' === s.role)) {
+        sites[minted] = { ...sum, len: -1, src: '' };
     }
     return [
         ...sites.filter((s) => 'data' === s.role),
@@ -265,7 +273,6 @@ function throughResidue(v) {
     return (0, BagVal_1.sizingResidue)(v)?.bag ?? v;
 }
 const COVER_TEMPLATE = '&';
-// Is this value a bag with children to walk?
 function coverKids(v) {
     const out = [];
     if (true === v.isMap && null != v.peg) {
@@ -450,8 +457,6 @@ function vetCoverage(anchor, dataVal, coverageAt, root) {
         vacuous: 0 === checked && 0 < leaves,
     };
 }
-// The first failure a schema holds by key and index, but a written `nil`:
-// one built as the schema is read stands in its tree, not among its errors.
 // The maps and lists whose template holds a bare directive at its own level, beside a term.
 function directedTemplates(v) {
     const found = [];
@@ -481,24 +486,6 @@ function argumentForm(cj, ctx) {
     out._sid = (0, Val_1.spreadId)(cj);
     return out;
 }
-// Under a declaration, an elision counts only where that declaration wrote it.
-function nilWithin(v, decl) {
-    if (true === v?.isNil) {
-        return 'literal_nil' === v.why ||
-            ('elided_value' === v.why && undefined !== decl && decl !== v.declaredAt) ?
-            undefined : v;
-    }
-    const members = true === v?.isMap ?
-        Object.keys(v.peg).sort(keyorder_1.cmpCodePoint).map((k) => [v.peg[k], true === v.aliasKeys?.includes(k) ? k : decl]) :
-        true === v?.isList ? v.peg.map((m) => [m, decl]) : [];
-    for (const [m, d] of members) {
-        const held = nilWithin(m, d);
-        if (undefined !== held) {
-            return held;
-        }
-    }
-    return undefined;
-}
 function vet(schemaSrc, dataSrc, opts) {
     const options = opts ?? {};
     const at = '' === options.at ? undefined : options.at;
@@ -515,11 +502,14 @@ function vet(schemaSrc, dataSrc, opts) {
     // 1. The schema alone. If it does not stand up on its own, the data
     //    is never blamed for it.
     const schemaCtx = aontu.ctx({ collect: true });
+    schemaCtx.judged = true;
     const schemaVal = aontu.unify(schemaSrc, schemaOpts, schemaCtx);
-    const held = nilWithin(schemaVal);
-    // A name no declaration makes is refused wherever it's written, as generation refuses it (ruling 146).
+    let held = (0, walk_1.nilWithin)(schemaVal);
+    // As generation does (ruling 146), a name no declaration makes is refused
+    // wherever it's written, and before an elided value nothing reaches.
     if (0 === schemaCtx.err.length && undefined === held) {
         (0, alias_1.aliasErrors)(schemaCtx, schemaVal);
+        held = 0 < schemaCtx.err.length ? undefined : (0, walk_1.unreached)(schemaVal, schemaCtx._elided);
     }
     if (0 < schemaCtx.err.length || true === schemaVal?.isNil || undefined !== held) {
         const failure = 0 < schemaCtx.err.length ? schemaCtx.err[0] :
@@ -547,8 +537,7 @@ function vet(schemaSrc, dataSrc, opts) {
             };
         }
     }
-    // 3. Both documents get their provenance stamped BEFORE they meet, so
-    //    every site in the result knows which document it came from.
+    // 3. Both documents are stamped BEFORE they meet, so every site knows its own.
     const dataCtx = aontu.ctx({ collect: true });
     const dataVal = aontu.parse(dataSrc, dataOpts, dataCtx);
     if (0 < dataCtx.err.length || null == dataVal) {
@@ -576,7 +565,14 @@ function vet(schemaSrc, dataSrc, opts) {
         data: dataUrls,
         schemaUrl, schemaPath: options.schemaPath,
         dataUrl, dataPath: options.dataPath,
+        sums: new Map(),
     };
+    const anchored = null == at ? [] : atPath(at);
+    (0, utility_1.walkBagVals)(dataVal, (v, path) => {
+        if (true === v.isOp) {
+            prov.sums.set([...anchored, ...path].join('\u0000'), v);
+        }
+    });
     const rootLint = filedFindings([aontu.parse(schemaSrc, schemaOpts, aontu.ctx({ collect: true })), dataVal], prov);
     let coverage;
     if (true === options.coverage) {
@@ -624,9 +620,13 @@ function vet(schemaSrc, dataSrc, opts) {
             }
         }
     });
-    if (true === options.closed && (true === anchor.isMap || true === anchor.isList)) {
-        anchor.closed = true;
-    }
+    const shut = (v) => {
+        const bag = (0, SealVal_1.bagOf)(v);
+        if (true === options.closed && (true === bag.isMap || true === bag.isList)) {
+            bag.closed = true;
+        }
+    };
+    shut(anchor);
     const ctx = aontu.ctx({ collect: true });
     let meetAnchor = anchor;
     if (null == at) {
@@ -634,10 +634,7 @@ function vet(schemaSrc, dataSrc, opts) {
         const freshSchema = aontu.parse(schemaSrc, schemaOpts, meetCtx);
         if (0 === meetCtx.err.length && null != freshSchema) {
             meetAnchor = freshSchema;
-            if (true === options.closed &&
-                (true === meetAnchor.isMap || true === meetAnchor.isList)) {
-                meetAnchor.closed = true;
-            }
+            shut(meetAnchor);
             stampUrl(meetAnchor, schemaUrl);
             // A root meet or a template holding a bare directive settles before the data meets it, as a
             // key's does; beside a reference, which reads the data, the root's terms meet first as it's read.
@@ -650,7 +647,6 @@ function vet(schemaSrc, dataSrc, opts) {
     else {
         ;
         ctx._fixroot = schemaVal;
-        ctx.path = atPath(at);
     }
     const directed = directedTemplates(meetAnchor);
     if (0 < directed.length && !(0, ConjunctVal_1.holdsRef)(meetAnchor)) {
@@ -660,10 +656,16 @@ function vet(schemaSrc, dataSrc, opts) {
     }
     ;
     ctx._ownroot = schemaVal;
-    const pair = new ConjunctVal_1.ConjunctVal({ peg: [meetAnchor, dataVal] }, ctx);
-    const unified = aontu.unify(pair, undefined, ctx);
+    // The meet stands at its own address, so a path that leads into it finds it.
+    const pair = anchored.reduceRight((v, key) => new MapVal_1.MapVal({ peg: { [key]: v } }, ctx), new ConjunctVal_1.ConjunctVal({ peg: [meetAnchor, dataVal] }, ctx));
+    const unified = valAt(aontu.unify(pair, undefined, ctx), anchored);
     const seen = new Set();
-    const nils = (0, walk_1.collectNils)(unified, seen);
+    // A copy a reference took of an elision evaluation raised is that refusal again.
+    const elisionAt = (n) => n.declaredAt + '\u0000' + n.site.row + '\u0000' + n.site.col;
+    const raisedAt = new Set(ctx.err.map(elisionAt));
+    const again = (n) => 'elided_value' === n.why && undefined !== n.declaredAt &&
+        !ctx.err.includes(n) && raisedAt.has(elisionAt(n));
+    const nils = (0, walk_1.collectNils)(unified, seen).filter((n) => !again(n));
     for (const err of ctx.err) {
         if (true === err?.isNil && '|:trial-nil' !== err.why && !seen.has(err)) {
             seen.add(err);
@@ -678,7 +680,7 @@ function vet(schemaSrc, dataSrc, opts) {
     genCtx.root = unified;
     genCtx.probe = null != at;
     const generated = (0, genwrite_1.genPlain)(unified, genCtx);
-    for (const err of genCtx.err) {
+    for (const err of genCtx.err.filter((e) => !again(e))) {
         materialise(err, genCtx);
         findings.push(pointed(findingOf(err, prov), err.path));
     }
@@ -696,7 +698,6 @@ function vet(schemaSrc, dataSrc, opts) {
         }
         const ownGen = 0 === ownCtx.err.length ? (0, genwrite_1.genPlain)(own, genOwn) : undefined;
         // Under --at the paths are the anchor's, as every other finding's are.
-        const anchorPath = ctx.path ?? [];
         const towardCtx = genCtx.clone({ err: [], collect: true });
         const toward = undefined === ownGen ? undefined : (0, admission_1.genToward)(unified, towardCtx, ownGen);
         // Data the schema must complete at its root is filled there.
@@ -707,10 +708,10 @@ function vet(schemaSrc, dataSrc, opts) {
                 code: 'vet_filled',
                 class: (0, hints_1.codeClass)('vet_filled'),
                 severity: 'error',
-                path: pathText([...anchorPath, ...path]),
+                path: pathText([...anchored, ...path]),
                 message: 'The schema supplies this member, and the data does not carry it.',
                 sites: [siteOf(valAt(unified, path), prov)],
-            }, { why: 'vet_filled' }), [...anchorPath, ...path]));
+            }, { why: 'vet_filled' }), [...anchored, ...path]));
         }
     }
     findings.push(...lintFindings, ...rootLint);
@@ -745,6 +746,14 @@ function vet(schemaSrc, dataSrc, opts) {
             materialise(err, relCtx);
             findings.push(pointed(findingOf(err, prov), err.path));
         }
+    }
+    // An elided value the data writes where nothing generated reaches it.
+    const elided = ctx._elided;
+    if (undefined !== elided && !findings.some((f) => 'error' === f.severity)) {
+        const nil = elided[0];
+        nil.path = elided[1];
+        materialise(nil, ctx);
+        findings.push(pointed(findingOf(nil, prov), nil.path));
     }
     const keyed = findings.map((f, i) => ({ key: orderKey(f, i), finding: f }));
     keyed.sort((a, b) => a.key < b.key ? -1 : 1);

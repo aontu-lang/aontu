@@ -147,7 +147,7 @@ ok "proposal: unknown permission still refused (diagnostic: see note)"
 # neq() holds of the address until the path settles, and refuses this
 # one, so the element never generates.
 run wildcard 1 -- --include-root "$DIR" "$DIR/proposals/member-wildcard.aontu"
-has wildcard err '[aontu/listval_no_gen]'
+has wildcard err '[aontu/listval_required]'
 has wildcard err '$.roles.member.grants.3'
 ok "proposal: member+admin_all refused by the conditional role shape"
 

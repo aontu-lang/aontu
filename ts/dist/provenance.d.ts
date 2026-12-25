@@ -23,6 +23,7 @@ export declare const INNER_OF = "_innerOf";
 export declare function markSpread(v: any, seen?: Set<any>): void;
 type Contribution = WhyConjunct & {
     id: number;
+    lists: number[];
 };
 type PathRecord = {
     conjuncts: Contribution[];
@@ -32,8 +33,13 @@ type PathRecord = {
 export declare class Provenance {
     paths: Map<string, PathRecord>;
     containers: Map<number, any>;
+    private lists;
+    within(depth: number, list: number, unify: () => any): any;
+    moved(path: string[], list: number, kept: number[]): void;
+    joined(path: string[], list: number, into: number): void;
     writtenFrom(v: any): void;
     record(path: string[], a: any, b: any, out: any): void;
+    private recordAt;
     private contribute;
     stands(path: string[], v: any): void;
     at(path: string[]): WhyConjunct[];

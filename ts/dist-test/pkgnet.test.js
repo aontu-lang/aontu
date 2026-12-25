@@ -282,6 +282,11 @@ function lockOf(app) {
         const dropped = await run(w, http, 'sync', ['--frozen', app]);
         Assert.equal(dropped.code, 1);
         Assert.match(dropped.out, /lockfile would change: corp.example\/common: dropped/);
+        // A held package that no lock names is a change too.
+        Fs.unlinkSync(Path.join(app, 'aontu_meta', 'pkg-lock.aontu'));
+        const unlocked = await run(w, http, 'sync', ['--frozen', app]);
+        Assert.equal(unlocked.code, 1);
+        Assert.match(unlocked.out, /lockfile would change: corp.example\/service: unlocked/);
     });
     (0, node_test_1.test)('sync-replaces-a-vendor-tree-at-another-version', async () => {
         const w = world();
@@ -682,6 +687,13 @@ function lockOf(app) {
         Assert.match((await run(w, http, 'sync', [app])).out, /refused: file_manifest_mismatch: .* holds main.aontu, which the manifest does not list as served/);
         serve(good, (m) => { m.archive.files.push({ path: 'zzz.aontu', digest: 'sha256:' + 'a'.repeat(64), size: 1 }); });
         Assert.match((await run(w, http, 'sync', [app])).out, /refused: file_manifest_mismatch: .* lacks zzz.aontu, which the manifest lists/);
+        // Lists no publish could mint disagree with a manifest that lists none.
+        for (const lists of ['bytes_ext: ["tar.gz"]', 'text_ext: ["md"], bytes_ext: ["md"]']) {
+            serve([good[0], { path: 'pkg.aontu', data: new Uint8Array(Buffer.from('pkg: {path: "corp.example/service", version: "1.4.2", main: "main.aontu", ' +
+                        lists + '}\n')) }]);
+            Assert.match((await run(w, http, 'sync', [app])).out, /refused: manifest_invalid: the package file inside corp.example\/service 1.4.2 disagrees with the manifest/, lists);
+            Assert.ok(!Fs.existsSync((0, mod_1.cacheSeenDir)(Path.join(w.cache, 'aontu', 'pkg'), 'corp.example/service')), 'seen before it is verified: ' + lists);
+        }
         serve(good, (m) => { m.modules[0].canon = 'aon1-' + 'A'.repeat(43); });
         Assert.match((await run(w, http, 'sync', [app])).out, /refused: module_integrity: corp.example\/service 1.4.2 means aon1-.*, and the manifest pins aon1-A+/);
         serve([good[0], { path: 'pkg.aontu', data: new Uint8Array(Buffer.from('pkg: {path: "corp.example/service", version: "1.4.1", main: "main.aontu"}\n')) }]);
@@ -693,6 +705,10 @@ function lockOf(app) {
         Assert.match((await run(w, http, 'sync', [app])).out, /refused: archive_entry_forbidden: .* carries logo.png, which the allowlist does not admit/);
         serve([...good, logo], (m) => { m.bytes_ext = ['png']; });
         Assert.match((await run(w, http, 'sync', [app])).out, /refused: manifest_invalid: the package file inside corp.example\/service 1.4.2 disagrees with the manifest/);
+        // A name that is not ASCII widens nothing, though both files name it.
+        serve([good[0], { path: 'pkg.aontu', data: new Uint8Array(Buffer.from('pkg: {path: "corp.example/service", version: "1.4.2", main: "main.aontu", ' +
+                    'bytes_ext: ["PNG\\u00A0"]}\n')) }, logo], (m) => { m.bytes_ext = ['PNG\u00A0']; });
+        Assert.match((await run(w, http, 'sync', [app])).out, /refused: manifest_invalid: the manifest for corp.example\/service 1.4.2: bytes_ext \(not a list of extensions\)/);
         serve(good, (m) => { delete m.bytes_ext; });
         serve([{ path: 'main.aontu', data: new Uint8Array(Buffer.from('a: 1\na: 2\n')) }, good[1]]);
         Assert.match((await run(w, http, 'sync', [app])).out, /refused: module_integrity: corp.example\/service 1.4.2 means nothing \(it does not evaluate\)/);
@@ -757,6 +773,8 @@ function lockOf(app) {
             [(m) => { m.modules[0].main = 'other.aontu'; }, /modules names an entry the archive does not hold/],
             [(m) => { m.text_ext = 'md'; }, /^text_ext \(not a list of extensions\)$/],
             [(m) => { m.bytes_ext = ['a b']; }, /^bytes_ext \(not a list of extensions\)$/],
+            [(m) => { m.text_ext = ['md\u0085']; }, /^text_ext \(not a list of extensions\)$/],
+            [(m) => { m.bytes_ext = ['\u00A0png']; }, /^bytes_ext \(not a list of extensions\)$/],
             [(m) => { m.text_ext = ['md']; m.bytes_ext = ['.MD']; }, /^bytes_ext \(md is in text_ext too\)$/],
         ];
         for (const [edit, want] of cases) {
@@ -1523,6 +1541,9 @@ function lockOf(app) {
             Assert.equal(got.status, 200);
             Assert.equal(Buffer.from(got.body).toString(), 'xxxxxxxx');
             Assert.equal((await (0, pkg_net_1.defaultHttp)().post(mute.url + '/v1/publish', parts, 'tok')).status, 0);
+            Assert.equal((await (0, pkg_net_1.defaultHttp)().post(halt.url + '/v1/publish', parts, 'tok')).status, 0);
+            Assert.equal((await (0, pkg_net_1.defaultHttp)().get(':bad url')).status, 0);
+            Assert.equal((await (0, pkg_net_1.defaultHttp)().post(':bad url', parts, '')).status, 0);
             Assert.equal((await (0, pkg_net_1.defaultHttp)().post(moved.url + '/v1/publish', parts, 'tok')).status, 307);
             Assert.deepEqual(reached, []);
         }

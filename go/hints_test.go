@@ -285,6 +285,28 @@ func TestFullMessageBagTwin(t *testing.T) {
 	}
 }
 
+func TestFullMessageFoldRefusalOnceTwin(t *testing.T) {
+	_, err := New().Generate("x: join([a, 1, $.nope], \"-\")")
+	if err == nil {
+		t.Fatalf("expected error")
+	}
+	want := "[aontu/no_path]: Cannot resolve value at path $.x.2\n\nThe path reference could not be found.\n \nExamples:\n  a:1 b:$.a  -> a:1,b:1  # $.a is a valid path reference as a is a key of root ($).\n  a:$.b      -> nil      # $.b is not a valid path reference as there is no key b in root ($).\n\n Cannot resolve value: $.nope\n  \u001b[34m--> <no-file>:1:16\n\u001b[34m  1 | \u001b[0mx: join([a, 1, $.nope], \"-\")\n                     \u001b[34m^ value was: $.nope\u001b[0m\n\u001b[34m  2 | \u001b[0m\n\u001b[34m  3 | \u001b[0m\n"
+	if got := err.Error(); got != want {
+		t.Fatalf("full message mismatch\n want: %q\n got:  %q", want, got)
+	}
+}
+
+func TestFullMessageVariableSegmentOnceTwin(t *testing.T) {
+	_, err := New().Generate("K: $ba.r")
+	if err == nil {
+		t.Fatalf("expected error")
+	}
+	want := "[aontu/unknown_var]: Cannot unify values at path $.K\n\nUnknown variable reference. The variable has not been defined.\n\n Cannot unify value: $\"ba\" with value: any\n  \u001b[34m--> <no-file>:1:4\n\u001b[34m  1 | \u001b[0mK: $ba.r\n         \u001b[34m^ value was: $\"ba\"\u001b[0m\n\u001b[34m  2 | \u001b[0m\n\u001b[34m  3 | \u001b[0m\n\n Cannot unify value: any with value: $\"ba\"\n  \u001b[34m--> <no-file>:-1:-1\n\u001b[34m  1 | \u001b[0mK: $ba.r\n      \u001b[34m^ value was: any\u001b[0m\n\u001b[34m  2 | \u001b[0m\n\u001b[34m  3 | \u001b[0m\n"
+	if got := err.Error(); got != want {
+		t.Fatalf("full message mismatch\n want: %q\n got:  %q", want, got)
+	}
+}
+
 func TestFuncResidueFrame(t *testing.T) {
 	_, err := New().Generate("a:super(1)&integer")
 	if err == nil {

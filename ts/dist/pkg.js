@@ -767,6 +767,7 @@ function pkgManifest(root, options, against) {
         specificUrl: priorMain,
         generalPath: main,
         specificPath: priorMain,
+        trust: { ...options.trust, unpinned: true },
     };
     const gate = (0, subsume_1.subsume)(newSrc, priorSrc, urls);
     report.findings = gate.findings;

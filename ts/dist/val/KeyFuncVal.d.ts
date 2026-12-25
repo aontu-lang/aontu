@@ -7,6 +7,11 @@ declare class KeyFuncVal extends FuncBaseVal {
     make(_ctx: AontuContext, spec: ValSpec): Val;
     funcname(): string;
     staged: boolean;
+    due(ctx: AontuContext): boolean;
+    reads(ctx: AontuContext): {
+        here: string[];
+        at: number;
+    } | undefined;
     level(ctx: AontuContext): {
         here: string[];
         at: number;

@@ -24,6 +24,8 @@ class EachFuncVal extends FuncBaseVal {
   // is not settled merely by being `done` once.
   staged = true
 
+  chooses = true
+
   constructor(
     spec: ValSpec,
     ctx?: AontuContext

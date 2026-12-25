@@ -2,6 +2,8 @@
 
 package aontu
 
+import "slices"
+
 // propagateMarks copies type/hide marks from one Val to another (mirrors
 // propagateMarks in ts/src/utility.ts).
 func propagateMarks(from, to Val) {
@@ -39,6 +41,87 @@ func templateCopy(t Val) Val {
 	return clonePath(u, u.vpath())
 }
 
+// leadsOut: whether a path leads out of a template, its own or one in what it names, and so is read from each
+// member's place.
+func leadsOut(root, tmpl Val, named map[Val]bool, depth int) bool {
+	out := false
+	walkVals(tmpl, func(t Val) bool {
+		if out {
+			return false
+		}
+		kids := []Val{}
+		switch n := t.(type) {
+		case *RefVal:
+			if n.absolute {
+				var at Val
+				if to := n.plainRefPath(); nil != to {
+					at = childAt(root, to)
+				}
+				out = nil == at
+				if !out && !named[at] {
+					named[at] = true
+					out = leadsOut(root, at, named, 0)
+				}
+				return !out
+			}
+			level := depth - 1
+			out = 0 > level || slices.ContainsFunc(n.peg, func(step any) bool {
+				if "." == step {
+					level--
+				} else {
+					level++
+				}
+				return 0 > level
+			})
+			return !out
+		case *MapVal:
+			out = leadsOut(root, n.spread, named, 0)
+			for _, k := range n.keys {
+				kids = append(kids, n.peg[k])
+			}
+		case *ListVal:
+			out = leadsOut(root, n.spread, named, 0)
+			kids = n.peg
+		default:
+			return true
+		}
+		out = out || slices.ContainsFunc(kids, func(kid Val) bool { return leadsOut(root, kid, named, depth+1) })
+		return false
+	}, map[Val]bool{})
+	return out
+}
+
+// meetTemplates is one template of two, but where a path leads out of either: there both stand, and each member
+// reads them. However late they meet, each member makes a template's calls.
+func meetTemplates(ctx *Ctx, a, b Val) Val {
+	own, met := templateCopy(a), templateCopy(b)
+	if !leadsOut(ctx.root, own, map[Val]bool{}, 0) && !leadsOut(ctx.root, met, map[Val]bool{}, 0) {
+		return ctx.setTmpl(func() Val { return unite(ctx, own, met) })
+	}
+	terms := func(t Val) []Val {
+		if c, ok := t.(*ConjunctVal); ok {
+			return c.peg
+		}
+		return []Val{t}
+	}
+	all, known := terms(own), map[string]bool{}
+	for _, t := range all {
+		known[templateKey(t)] = true
+	}
+	had := len(all)
+	for _, t := range terms(met) {
+		if !known[templateKey(t)] {
+			all = append(all, t)
+		}
+	}
+	if had == len(all) {
+		return a
+	}
+	out := newConjunct(all)
+	out.path = cp(a.vpath())
+	return out
+}
+
 // unmarkedTemplate strips the marks around a spread's template (ruling
 // 39), through a meet and the other riders, caching what it rebuilds
 // since members record their template by identity.
@@ -56,6 +139,7 @@ func unmarkedTemplate(t Val) Val {
 			return fv
 		}
 		nf := *fv
+		nf.sid = spreadID(fv)
 		nf.peg = append([]Val{inner}, fv.peg[1:]...)
 		fv.unmarked = &nf
 		return fv.unmarked
@@ -76,47 +160,82 @@ func unmarkedTemplate(t Val) Val {
 	if !changed {
 		return cj
 	}
-	cj.unmarked = newConjunct(terms)
-	return cj.unmarked
+	unmarked := newConjunct(terms)
+	unmarked.sid = spreadID(cj)
+	cj.unmarked = unmarked
+	return unmarked
 }
 
-// walkMark sets or clears the type/hide marks on a Val and all of its
-// descendants (the walk used by type(), hide() and copy()).
-func walkMark(v Val, setType, typeVal, setHide, hideVal bool) {
-	walkMarkVals(v, func(n Val) {
-		if setType {
-			n.setMarkType(typeVal)
+// setMarks marks a Val and what it holds, but not a default's own value,
+// which an export writes as the definition gives it.
+func setMarks(v Val, typ, hide bool) {
+	walkMarked(v, false, func(n Val) {
+		if typ {
+			n.setMarkType(true)
 		}
-		if setHide {
-			n.setMarkHide(hideVal)
+		if hide {
+			n.setMarkHide(true)
+		}
+	})
+}
+
+// clearMarks lifts the marks of a Val and of all it holds, a default's
+// own value included.
+func clearMarks(v Val, typ, hide bool) {
+	walkMarkVals(v, func(n Val) {
+		// A marked call is left unmade, and stamped done; its copy has it to make.
+		if fv, ok := n.(*FuncVal); ok && DONE == fv.dc {
+			fv.dc = 0
+		}
+		if typ {
+			n.setMarkType(false)
+		}
+		if hide {
+			n.setMarkHide(false)
 		}
 	})
 }
 
 func walkMarkVals(v Val, fn func(Val)) {
+	walkMarked(v, true, fn)
+}
+
+func walkMarked(v Val, prefs bool, fn func(Val)) {
 	fn(v)
 	switch n := v.(type) {
 	case *MapVal:
 		for _, k := range n.keys {
-			walkMarkVals(n.peg[k], fn)
+			walkMarked(n.peg[k], prefs, fn)
 		}
 	case *ListVal:
 		for _, e := range n.peg {
-			walkMarkVals(e, fn)
+			walkMarked(e, prefs, fn)
 		}
 	case *ConjunctVal:
 		for _, t := range n.peg {
-			walkMarkVals(t, fn)
+			walkMarked(t, prefs, fn)
 		}
 	case *DisjunctVal:
 		for _, t := range n.peg {
-			walkMarkVals(t, fn)
+			walkMarked(t, prefs, fn)
 		}
 	case *PrefVal:
-		walkMarkVals(n.peg, fn)
+		if prefs {
+			walkMarked(n.peg, prefs, fn)
+		}
 	case *FuncVal:
 		for _, a := range n.peg {
-			walkMarkVals(a, fn)
+			walkMarked(a, prefs, fn)
+		}
+	case *PlusOpVal:
+		for _, a := range n.peg {
+			walkMarked(a, prefs, fn)
+		}
+	case *ConstraintVal:
+		if prefs && nil != n.pending {
+			for _, a := range n.pending.args {
+				walkMarked(a, prefs, fn)
+			}
 		}
 	}
 }

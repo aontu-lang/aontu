@@ -113,9 +113,12 @@ export const META_DIR = 'aontu_meta'
 export const VENDOR_DIR = 'vendor'
 
 
+// ASCII alone, where trim() and toLowerCase() read Unicode.
+const EXT_AS_WRITTEN = /^[ \t\n\r\f\v]*\.?([A-Za-z0-9]+)[ \t\n\r\f\v]*$/
+
 export function extName(raw: string): string | undefined {
-  const ext = raw.trim().replace(/^\./, '').toLowerCase()
-  return /^[a-z0-9]+$/.test(ext) ? ext : undefined
+  const m = EXT_AS_WRITTEN.exec(raw)
+  return null == m ? undefined : m[1].toLowerCase()
 }
 
 
@@ -143,19 +146,20 @@ export function packageReads(pkg: any, prefix = 'pkg.'): PackageReads {
 }
 
 
-export function projectRoots(from: string, fs: ModuleFs): string[] {
+// Under a root, a document outside it is in no project at all.
+export function projectRoots(
+  from: string, fs: ModuleFs, outside: (dir: string) => boolean = () => false,
+): string[] {
   const roots: string[] = []
-  let dir = from
-  for (; ;) {
+  for (let dir = from; !outside(dir); dir = pathDirname(dir)) {
     if (fs.existsSync(pathJoin(dir, PKG_FILE))) {
       roots.push(dir)
     }
-    const up = pathDirname(dir)
-    if (up === dir) {
-      return 0 < roots.length ? roots : [from]
+    if (pathDirname(dir) === dir) {
+      break
     }
-    dir = up
   }
+  return 0 < roots.length || outside(from) ? roots : [from]
 }
 
 
@@ -211,13 +215,14 @@ export function cacheSeenDir(cache: string, pkg: string): string {
 export type LockPins = { canon?: string, pkg?: string }
 
 
-export function lockEntry(root: string, key: string, fs: ModuleFs):
-  LockPins | undefined {
+export function lockEntry(root: string, key: string, fs: ModuleFs,
+  options?: ModuleOptions): LockPins | undefined {
   const file = pathJoin(root, META_DIR, LOCK_FILE)
   if (!fs.existsSync(file)) {
     return undefined
   }
 
+  confine(file, options)
   let lock: any
   try {
     lock = JSON.parse(lockJson(fs.readFileSync(file, 'utf8')))
@@ -239,7 +244,10 @@ export function lockEntry(root: string, key: string, fs: ModuleFs):
 
 // packageFile: the source is a package file, read by the table alone.
 export type ModuleEval =
-  (src: string, path: string, packageFile?: boolean) => { gen: any, hash: string }
+  (src: string, path: string, packageFile?: boolean, verified?: Verified) => { gen: any, hash: string }
+
+// Each file verified in an evaluation: its hash, and how deep, as the limit is on depth.
+export type Verified = Map<string, { hash: string, depth: number }>
 
 
 export const MODULE_MAX_DEPTH = 16
@@ -253,8 +261,37 @@ export type ModuleOptions = {
   eval: ModuleEval
   // How many module verifications deep this evaluation already is.
   depth?: number
+  verified?: Verified
   // Local mode: an import neither the lock nor a hash pins loads unchecked.
   unpinned?: boolean
+  root?: ModuleRoot
+}
+
+
+export type ModuleRoot = {
+  outside: (path: string) => boolean
+  deny: (path: string) => never
+}
+
+
+// A file inside the root whose real path leaves it is refused unread.
+function confine(file: string, options?: ModuleOptions): void {
+  if (options?.root?.outside(file)) {
+    options.root.deny(file)
+  }
+}
+
+
+// A project further out is not read once an inner one answers.
+function innermost<T>(roots: string[], answer: (root: string) => T | undefined):
+  T | undefined {
+  for (const root of roots) {
+    const found = answer(root)
+    if (undefined !== found) {
+      return found
+    }
+  }
+  return undefined
 }
 
 
@@ -289,7 +326,6 @@ export function refusePackageExt(refused: string, file: string): never {
 }
 
 
-// Resolve one module import against the local stores.
 export function resolveModule(
   ref: ModuleRef,
   fromDir: string,
@@ -311,15 +347,14 @@ export function resolveModule(
   // EVERY enclosing project, innermost first (see projectRoots): a
   // vendored package is a project inside a project, and its nested
   // imports have to reach the tree the consumer vendored them into.
-  const roots = projectRoots(fromDir, fs)
-  const locked = roots.map((r) => lockEntry(r, ref.path, fs))
-    .find((e) => null != e)
+  const roots = projectRoots(fromDir, fs, options.root?.outside)
+  const locked = innermost(roots, (r) => lockEntry(r, ref.path, fs, options))
   const expect = ref.hash ?? locked?.canon
   // The store is keyed by hash AND package path; an alias names its
   // package in the lockfile, else in the package file that declares it.
   const pkg = alias ?
-    (locked?.pkg ?? roots.map((r) => aliasTarget(r, ref.path, fs, options))
-      .find((p) => null != p)) : ref.path
+    (locked?.pkg ?? innermost(roots, (r) => aliasTarget(r, ref.path, fs, options))) :
+    ref.path
 
   if (alias && null == pkg) {
     refuse('module_missing',
@@ -355,6 +390,7 @@ export function resolveModule(
     refuse('module_missing',
       'module not fetched: ' + ref.path + ' (run: aontu sync)')
   }
+  confine(full, options)
   if (null == expect && true !== options.unpinned) {
     refuse('module_unpinned',
       'module not pinned: ' + ref.path + ' (run: aontu sync)')
@@ -366,12 +402,17 @@ export function resolveModule(
     // VERIFICATION IS ALWAYS LOCAL. The repository's manifest is a
     // claim; what decides is the hash of the module as it is on this
     // machine, recomputed now.
-    const got = options.eval(src, full).hash
-    if (got !== expect) {
+    const depth = options.depth ?? 0
+    let got = options.verified?.get(full)
+    if (null == got || got.depth < depth) {
+      got = { hash: options.eval(src, full, undefined, options.verified).hash, depth }
+    }
+    if (got.hash !== expect) {
       refuse('module_integrity',
         'module integrity: ' + ref.path +
-        ' expected ' + expect + ' got ' + got)
+        ' expected ' + expect + ' got ' + got.hash)
     }
+    options.verified?.set(full, got)
   }
 
   return { full, src }
@@ -382,6 +423,7 @@ type PackageSelf = { main: string, moved?: string }
 
 function packageSelf(file: string, fs: ModuleFs, options: ModuleOptions):
   PackageSelf {
+  confine(file, options)
   const gen: any = options.eval(fs.readFileSync(file, 'utf8'), file).gen
   const main = gen?.pkg?.main
   const moved = gen?.moved
@@ -399,6 +441,7 @@ function aliasTarget(
   if (!fs.existsSync(file)) {
     return undefined
   }
+  confine(file, options)
   const gen: any = options.eval(fs.readFileSync(file, 'utf8'), file).gen
   const pkg = gen?.dep?.[key]?.pkg
   return 'string' === typeof pkg && '' !== pkg ? pkg : undefined

@@ -6,6 +6,7 @@ exports.readGrammar = readGrammar;
 exports.recognise = recognise;
 exports.formatOf = formatOf;
 exports.grammarWhy = grammarWhy;
+exports.stopWhy = stopWhy;
 exports.isDefinedFormat = isDefinedFormat;
 exports.hex = hex;
 // A format's grammar, read and run by aontu itself (ADR-105): RFC 5234
@@ -682,6 +683,12 @@ function same(a, b, ci) {
 // A string that is one rule name names a format; any other is a grammar,
 // which defines a rule and so holds `=`.
 const RULE_NAME = /^[A-Za-z][A-Za-z0-9-]*$/;
+// Why a reader refuses a text it stops in at code point `stop`, which is
+// `cp`, or undefined at the text's end.
+function stopWhy(stop, cp) {
+    return undefined === cp ? 'the text ends too soon' :
+        'character ' + (stop + 1) + ', ' + hex(cp) + ', is not admitted';
+}
 // Why the grammars, met together, refuse s, or undefined where they admit it.
 function grammarWhy(gs, s) {
     const cps = [...s];
@@ -689,9 +696,7 @@ function grammarWhy(gs, s) {
         const stop = recognise(g, s);
         if (-1 !== stop) {
             return undefined === stop ? 'the step bound of ' + FORMAT_STEP_MAX + ' is reached' :
-                stop === cps.length ? 'the text ends too soon' :
-                    'character ' + (stop + 1) + ', ' + hex(cps[stop].codePointAt(0)) +
-                        ', is not admitted';
+                stopWhy(stop, cps[stop]?.codePointAt(0));
         }
     }
     return undefined;
@@ -718,5 +723,5 @@ const DEFINED_FORMATS = new Set(['date-time', 'date', 'time', 'duration', 'email
     'iri-reference', 'uuid', 'uri-template', 'json-pointer', 'relative-json-pointer', 'regex']);
 function isDefinedFormat(name) {
     return DEFINED_FORMATS.has(name);
-} /* node:coverage ignore next 13 */
+} /* node:coverage ignore next 14 */
 //# sourceMappingURL=formatgrammar.js.map

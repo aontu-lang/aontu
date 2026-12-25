@@ -73,7 +73,7 @@ func bindsLooser(text, looser string) bool {
 }
 
 func (o *PlusOpVal) Gen(ctx *Ctx) (any, error) {
-	return nil, residueWalkOn(ctx, o, "op")
+	return nil, residueWalkOn(ctx, o, "no_gen")
 }
 
 func (o *PlusOpVal) Unify(peer Val, ctx *Ctx) Val {
@@ -124,9 +124,15 @@ func (o *PlusOpVal) Unify(peer Val, ctx *Ctx) Val {
 				np := newPlusOp(newpeg[0], newpeg[1])
 				np.path, np.site = cp(o.path), o.site
 				return np
-			}, false)
+			}, "")
 		}
 	} else if isTop(peer) {
+		// The data may still narrow a kind, so a path that reads one is read again.
+		for i, arg := range o.peg {
+			if isRef(arg) && DONE == newpeg[i].Dc() && !isScalarVal(newpeg[i]) {
+				newpeg[i] = arg
+			}
+		}
 		np := newPlusOp(newpeg[0], newpeg[1])
 		np.path = cp(o.path)
 		o.sited(np)

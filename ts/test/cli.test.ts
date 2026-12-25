@@ -967,6 +967,22 @@ describe('cli-subsume', () => {
     Assert.equal('errors' in report, false)
   })
 
+  // Read from a file, a declaration keeps one name through every parse of it.
+  test('trim-leaves-an-alias-declaration-alone', () => {
+    const file = Path.join(Fs.mkdtempSync(Path.join(Os.tmpdir(), 'aontu-ta-')), 'doc.aontu')
+    for (const [src, want] of [
+      ['%Port = integer\nports: {web: %Port & 80}\n', []],
+      ['%Port = integer\nports: {web: 80}\n', []],
+      ['%Svc = {&: {proto: tcp}, web: {proto: tcp}}\nsvc: %Svc\n', []],
+      ['%Port = 80\nsvc: {&: {port: %Port}, web: {port: 80}}\n', ['$.svc.web.port']],
+    ] as [string, string[]][]) {
+      Fs.writeFileSync(file, src)
+      const r = vetCapture(() => Assert.equal(
+        runTrim(['--check', '--format', 'json', file]), want.length, src))
+      Assert.deepEqual(JSON.parse(r.out).redundant, want, src)
+    }
+  })
+
   test('trim-usage-errors-exit-2', () => {
     const f = subFiles('a:1', 'a:1')
     // Report-only: rewriting needs a format-preserving editor (G7),
@@ -1030,6 +1046,19 @@ describe('cli-subsume', () => {
     // ABSENT, not empty, on a run that stood up: the graph had
     // findings, and nothing stopped the graph being looked at.
     Assert.equal('errors' in report, false)
+  })
+
+  // Twin: TestARefusalInAnIncludedFileKeepsItsPlace in go/cmd/aontu/reaches_test.go.
+  test('a-refusal-in-an-included-file-keeps-its-place', () => {
+    const dir = Fs.mkdtempSync(Path.join(Os.tmpdir(), 'aontu-place-'))
+    const file = Path.join(dir, 'doc.aontu')
+    Fs.writeFileSync(file, 'k: 1\n@"./part.aontu"\n')
+    Fs.writeFileSync(Path.join(dir, 'part.aontu'), 'T: { a: length(1) }\n')
+    for (const args of [['relations'], ['reaches', 'a', 'b'], ['jsonschema'],
+      ['trim', '--check'], ['trace'], ['view', 'tree']]) {
+      const r = vetCapture(() => cliMainVet(['node', 'aontu', ...args, file]))
+      Assert.match(r.out + r.err, /part\.aontu:1:9/, args[0])
+    }
   })
 
   test('jsonschema-exports-the-model-and-names-what-it-cannot-carry', () => {
@@ -1727,6 +1756,7 @@ describe('cli-subsume', () => {
       [['tree'], /view needs a kind and a file/],
       [['tree', file, file], /view tree takes one file/],
       [['bogus', file], /unknown view kind bogus/],
+      [['constructor', file], /unknown view kind constructor/],
       [['tree', '--bogus', file], /unknown view option --bogus/],
       [['tree', '--as', 'png', file], /--as needs one of text, mermaid, dot, er, svg/],
       [['tree', '--as', 'dot', file], /view_profile_unknown/],
@@ -2012,6 +2042,37 @@ describe('cli-subsume', () => {
       'b: {}\n')
     const declared = vetCapture(() => runRelations([graph]))
     Assert.doesNotMatch(declared.err, /declares no relations/)
+
+    Fs.rmSync(dir, { recursive: true, force: true })
+  })
+
+
+  // Mirrors TestVacuityOfAPosetOfSeveralDocuments in go/cmd/aontu/run_test.go.
+  test('vacuity-of-a-poset-of-several-documents', () => {
+    const dir = Fs.mkdtempSync(Path.join(Os.tmpdir(), 'aontu-poset-'))
+    const doc = (name: string, src: string): string => {
+      const file = Path.join(dir, name + '.aontu')
+      Fs.writeFileSync(file, src + '\n')
+      return file
+    }
+    const g = doc('g', 'a: number')
+    const s = doc('s', 'a: 1')
+    const e = doc('e', '{}')
+
+    // The first document the most general: the order is drawn, and
+    // nothing is said of it.
+    const drawn = vetCapture(() => Assert.equal(runView(['poset', g, s]), 0))
+    Assert.equal(drawn.out,
+      '%% aontu subsumption poset  profile=defaults  documents=2  nodes=2\n' +
+      'graph BT\n  n0["g"]\n  n1["s"]\n  n1 --> n0\n')
+    Assert.equal(drawn.err, '')
+    const empty = vetCapture(() => Assert.equal(runView(['poset', e, s]), 0))
+    Assert.equal(empty.err, '')
+
+    // One document has no order to draw, whatever it declares.
+    const one = vetCapture(() => Assert.equal(runView(['poset', g]), 0))
+    Assert.match(one.out, /documents=1 {2}nodes=1/)
+    Assert.match(one.err, /^aontu: nothing to draw: /)
 
     Fs.rmSync(dir, { recursive: true, force: true })
   })

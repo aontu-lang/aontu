@@ -78,3 +78,16 @@ js-contains-a-second-count	jsonschema	a: [&: any] & contains(number) & contains(
 js-contains-with-no-container-is-a-loss	jsonschema	a: contains(number)	{"lossy":[{"construct":"contains","path":"$.a","reason":"JSON Schema applies contains to an array only and passes any other value, where the model refuses a scalar and counts a map's members"}],"schema":{"$schema":"https://json-schema.org/draft/2020-12/schema","properties":{"a":{"contains":{"type":"number"}}},"required":["a"],"type":"object"},"verdict":"lossy"}
 js-contains-over-a-map-is-a-loss	jsonschema	a: {&: any} & contains(number)	{"lossy":[{"construct":"contains","path":"$.a","reason":"JSON Schema counts only the items of an array, so a count of a map's members is DROPPED and the schema admits maps the model refuses"}],"schema":{"$schema":"https://json-schema.org/draft/2020-12/schema","properties":{"a":{"additionalProperties":{},"properties":{},"type":"object"}},"required":["a"],"type":"object"},"verdict":"lossy"}
 js-contains-an-excluded-count-is-a-loss	jsonschema	a: [&: any] & contains(number, neq(1))	{"lossy":[{"construct":"contains","path":"$.a","reason":"JSON Schema bounds a count of matching items only above and below, so an excluded count or a divisor is DROPPED"}],"schema":{"$schema":"https://json-schema.org/draft/2020-12/schema","properties":{"a":{"contains":{"type":"number"},"items":{},"minContains":0,"type":"array"}},"required":["a"],"type":"object"},"verdict":"lossy"}
+
+# A type() or hide() mark on the schema hides none of it.
+contains-type	gens	x: [{a: 1}] & contains(type({a: 1}))	{"x":[{"a":1}]}
+contains-type-refuses	errc	x: [{a: 2}] & contains(type({a: 1}))	constraint
+contains-type-counted	gens	x: [{a: 1}, {a: 2}] & contains(type({a: 1}), 1)	{"x":[{"a":1},{"a":2}]}
+
+# A schema that reads what a call makes waits for it, whichever is written first.
+contains-in-a-template-reads-a-sum	gens	x: [{v: 1}, 2] & contains({&: $.q})\nq: sum([0, 1])	{"q":1,"x":[{"v":1},2]}
+contains-in-a-template-reads-a-sum-written-first	gens	q: sum([0, 1])\nx: [{v: 1}, 2] & contains({&: $.q})	{"q":1,"x":[{"v":1},2]}
+contains-by-a-path-reads-a-sum	gens	x: [{v: 1}, 2] & contains($.p)\np: {&: $.q}\nq: sum([0, 1])	{"p":{},"q":1,"x":[{"v":1},2]}
+contains-by-a-path-reads-a-sum-written-first	gens	q: sum([0, 1])\nx: [{v: 1}, 2] & contains($.p)\np: {&: $.q}	{"p":{},"q":1,"x":[{"v":1},2]}
+contains-in-a-template-reads-a-named-call	gens	x: [{v: 1}, 2] & contains({&: maybe($.q)})\nq: %R\n%R = at([1], 0)	{"q":1,"x":[{"v":1},2]}
+contains-in-a-template-reads-a-named-call-written-first	gens	q: %R\n%R = at([1], 0)\nx: [{v: 1}, 2] & contains({&: maybe($.q)})	{"q":1,"x":[{"v":1},2]}

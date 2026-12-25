@@ -14,13 +14,9 @@ func (e *ExpectVal) superior() Val { return top() }
 
 func (e *ExpectVal) Canon() string { return CanonRiders(e.peg) }
 
-// Gen is unreachable: BagVal-level Gen intercepts an expect child (the
-// *_spread_required branch) before ever calling child.Gen, for
-// optional and required keys alike — the same interception order as TS
-// BagVal.gen, whose ExpectVal.gen is likewise dead code. Silent,
-// mirroring the FuncVal.Gen pattern for never-generated residue.
+// Gen: a bag reports its own; one a default holds fails as what it expects does.
 func (e *ExpectVal) Gen(ctx *Ctx) (any, error) {
-	return nil, nil
+	return e.peg.Gen(ctx)
 }
 
 func (e *ExpectVal) Unify(peer Val, ctx *Ctx) Val {
@@ -38,7 +34,6 @@ func (e *ExpectVal) Unify(peer Val, ctx *Ctx) Val {
 			}
 		}
 		if expectGenable(peeru) {
-			peeru.setDc(DONE)
 			return peeru
 		}
 		ne := &ExpectVal{peg: peeru, peer: acc, parent: e.parent, key: e.key}

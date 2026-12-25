@@ -104,18 +104,18 @@ argschemas: type(close({
 #  - metadata below for a tool with no argument schema -> [aontu/closed]
 #  - an argument schema with no metadata -> the packed stub's required
 #    fields stay unresolved and the registry does not generate.
-tools: close(pack($.argschemas, $.ToolSpec))
+tools: close(pack($.argschemas, $.ToolSpec & {
+  requires_approval: match(.side_effect, destructive, true, false)
+}))
 
-# requires_approval is derived from the side-effect class. We wanted
-# the match() once, in the template -- relative references inside a
-# pack/spread template do not resolve today (README, gaps 2 and 3) --
-# so the one-line rule is repeated per tool.
+# The template derives requires_approval from each entry's own
+# side_effect, so no entry states it, and one that contradicts the
+# rule is refused (bad/waived-approval.aontu).
 
 tools: {
   search_docs: {
     description: "Full-text search over the workspace documentation index."
     side_effect: readonly
-    requires_approval: match(.side_effect, destructive, true, false)
     rate_limit: { per_minute:120 burst:20 }
     allowed_roles: [admin operator analyst agent]
     timeout_ms: 5000
@@ -125,7 +125,6 @@ tools: {
   read_file: {
     description: "Read one workspace file below the sandbox root, capped by max_bytes."
     side_effect: readonly
-    requires_approval: match(.side_effect, destructive, true, false)
     rate_limit: { per_minute:240 burst:40 }
     allowed_roles: [admin operator analyst agent]
     timeout_ms: 2000
@@ -135,7 +134,6 @@ tools: {
   http_request: {
     description: "Fetch an https URL through the egress proxy; GET and HEAD only."
     side_effect: readonly
-    requires_approval: match(.side_effect, destructive, true, false)
     rate_limit: { per_minute:60 burst:10 }
     allowed_roles: [admin operator agent]
     timeout_ms: 30000
@@ -145,7 +143,6 @@ tools: {
   create_ticket: {
     description: "Open a tracker ticket in a named project on behalf of the agent."
     side_effect: write
-    requires_approval: match(.side_effect, destructive, true, false)
     rate_limit: { per_minute:30 burst:5 }
     allowed_roles: [admin operator agent]
     timeout_ms: 10000
@@ -155,7 +152,6 @@ tools: {
   send_email: {
     description: "Send mail to one internal corp.example recipient; no external delivery."
     side_effect: write
-    requires_approval: match(.side_effect, destructive, true, false)
     rate_limit: { per_minute:10 burst:2 }
     allowed_roles: [admin operator]
     timeout_ms: 15000
@@ -165,7 +161,6 @@ tools: {
   delete_records: {
     description: "Bulk-delete records from a governed dataset; dry_run must be explicit."
     side_effect: destructive
-    requires_approval: match(.side_effect, destructive, true, false)
     rate_limit: { per_minute:5 burst:1 }
     allowed_roles: [admin]
     timeout_ms: 60000

@@ -5,6 +5,7 @@ exports.aliasCycle = aliasCycle;
 exports.resultCycle = resultCycle;
 const aliasname_1 = require("./aliasname");
 const err_1 = require("./err");
+const utility_1 = require("./utility");
 const PrefVal_1 = require("./val/PrefVal");
 const walk_1 = require("./walk");
 // A path steps through these as through the value they hold.
@@ -296,7 +297,7 @@ function sources(v, out) {
 // Whether a place, or one its names lead to, lies beneath `at`: the
 // places that lead beneath `at` are found once for each `at`.
 function beneathFrom(g, at, from) {
-    if (at.length < from.length && at.every((step, i) => step === from[i])) {
+    if (at.length < from.length && (0, utility_1.under)(at, from)) {
         return true;
     }
     const id = at.join('\u0000');
@@ -409,7 +410,7 @@ function unguarded(g, term, from, source, out) {
     const asked = undefined !== g.by && true === v.isMatchFunc ? v.choice() : kids;
     kids.forEach((k, i) => {
         const at = !call ? from :
-            undefined === g.open || (0, PrefVal_1.landsElsewhere)(v, i) ? null : true === v.isConstraint ? from ?? v.path : from;
+            undefined === g.open || (0, PrefVal_1.landsElsewhere)(v, i) ? null : true === v.isConstraint && undefined === from ? v.path : from;
         const terms = asked.includes(k) ? [{ v: k, took }] : take(took, g.by(v), i, k);
         terms.forEach((t) => unguarded(g, t, at, source, out));
     });

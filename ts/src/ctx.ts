@@ -22,9 +22,7 @@ type AontuContextConfig = {
   err?: any[] // Omit<NilVal[], "push">
   explain?: any[] | boolean | null
 
-  // The provenance recorder (G7 phase 3), or absent for an
-  // uninstrumented run. Shared by reference down every descend, as the
-  // error list is, so one run has one record.
+  // The provenance recorder (G7 phase 3), or absent for an uninstrumented run.
   prov?: any
 
   reads?: Set<string>
@@ -52,7 +50,14 @@ class AontuContext {
   cc: number = -1
 
   settle: boolean = false
-  freeze: boolean = false
+  // A settling pass changed nothing: what still waits, waits for nothing.
+  still: boolean = false
+  // Only a copy reads what stands here: a declaration's body, or one a type() or a hide() marks.
+  aside: boolean = false
+  // Templates meet: what a path within them names stands at a member, not here.
+  tmpl: boolean = false
+  // A verdict is on the schema as written, so what only a copy reads counts in it too.
+  judged: boolean = false
   vars: Record<string, Val> = {}
   // The source of a value with no file, by its site's url: a binding's.
   texts?: Record<string, string>
@@ -63,6 +68,12 @@ class AontuContext {
 
   seenI: number
   seen: Record<string, number>
+  // The least level at which a definition met with a value ran past the depth budget in this pass.
+  tooDeep: Map<string, number>
+  // Whether a value read from this root leads back to the target it was read by.
+  ways: Map<Val, Map<string, boolean>>
+  // Each definition unfolded from this root, as it stood when it first was.
+  bodies: Map<string, Val>
 
   collect: boolean
 
@@ -71,16 +82,13 @@ class AontuContext {
   genat?: string[]
   plain?: boolean
 
-  // The provenance recorder (G7 phase 3), or undefined for an
-  // uninstrumented run. Inherited by every descended and cloned
-  // context through the prototype chain, so one run has one record.
+  // The provenance recorder: every descended and cloned context inherits it, so one run has one record.
   prov?: any
 
   // The read set (RENDER.0.md P7), or undefined for an uninstrumented
   // run. Inherited exactly as `prov` is.
   reads?: Set<string>
 
-  // errlist: Omit<NilVal[], "push">  // Nil error log of current unify.
   err: any[]
   explain: any[] | null
 
@@ -95,13 +103,21 @@ class AontuContext {
   _pathTrie: Map<number, Map<string, { idx: number, path: string[] }>>
   // Whether the container at a place is a map, as it unifies or a generator makes it.
   _keyed: Map<string, boolean>
+
+  // The first element of each list that could still be absent, by the list's place.
+  _undecided: Map<string, number>
+  // Each maybe() being read, and whether the read came back to it.
+  _asking: Map<string, boolean>
   _pathidxNext: { n: number }
 
-  _depth: { n: number }
+  // The recursion depth, how often it was refused, the last refusal, and the one each definition ran into.
+  _depth: { n: number, spent: number, cycles: number, cycle?: Val, of: Map<string, Val> }
 
   _fixroot: any
 
   _tableNames?: Set<string>
+
+  _elided?: [Val, string[]]
 
   _ownroot: any
 
@@ -114,6 +130,9 @@ class AontuContext {
 
   _besideAt?: Map<string, [Val | undefined, Val | undefined]>
 
+  // Set while a default's value is read, which one still to come could overrule.
+  _starred?: boolean
+
   // The other terms of a meet at a path, one of which is read apart from them.
   _restAt?: Map<string, Val[]>
 
@@ -125,9 +144,7 @@ class AontuContext {
   // This evaluation's admission trials, and their verdicts by key.
   _trials: { n: number, memo: Map<string, boolean>, range: number }
 
-  // The include manifest sink (G5, docs/trust.md): every include the
-  // resolver reads is recorded here as { path, capability, src }, and
-  // Aontu.parse() sorts and dedups it onto the result's `deps`.
+  // Every include the resolver reads (docs/trust.md), which Aontu.parse() puts in the result's `deps`.
   manifest: { path: string, capability: string, src?: string }[]
 
   loads: IncludeLoad[]
@@ -166,6 +183,9 @@ class AontuContext {
     this.texts = cfg.texts
     this.seenI = cfg.seenI ?? 0
     this.seen = cfg.seen ?? {}
+    this.tooDeep = new Map()
+    this.ways = new Map()
+    this.bodies = new Map()
 
     this.srcpath = cfg.srcpath ?? undefined
 
@@ -174,8 +194,10 @@ class AontuContext {
     this._pathmap = new Map()
     this._pathTrie = new Map()
     this._keyed = new Map()
+    this._undecided = new Map()
+    this._asking = new Map()
     this._pathidxNext = { n: 1 }  // 0 reserved for the root path
-    this._depth = { n: 0 }
+    this._depth = { n: 0, spent: 0, cycles: 0, of: new Map() }
     this._pathidx = 0
 
     this.manifest = []
@@ -184,9 +206,7 @@ class AontuContext {
     this.opts = DEFAULT_OPTS()
     this.addopts(cfg.opts)
 
-    // Budget defaults are the shared spec-visible constants
-    // (test/spec/budget.tsv pins the boundaries in both ports); the
-    // trust profile may lower or raise them, deterministically.
+    // The shared defaults, whose boundaries test/spec/budget.tsv pins; a trust profile may set its own.
     const budget = (this.opts as any).trust?.budget ?? {}
     this.budget = {
       passes: budget.passes ?? 9,
@@ -210,10 +230,18 @@ class AontuContext {
     const ctx = Object.create(this)
     ctx.path = cfg.path ?? this.path
     ctx.root = cfg.root ?? this.root
+    if (undefined !== cfg.root) {
+      ctx.ways = new Map()
+      ctx.bodies = new Map()
+    }
     ctx.var = Object.create(this.vars)
 
     ctx.collect = null != cfg.collect ? !!cfg.collect : ctx.collect
     ctx.err = cfg.err ?? ctx.err
+    // A trial's errors are read where it's made.
+    if (undefined !== cfg.err) {
+      ctx.aside = false
+    }
     ctx.explain = Array.isArray(cfg.explain) ? cfg.explain : ctx.explain
 
     ctx._pathstr = undefined
@@ -222,12 +250,6 @@ class AontuContext {
     }
 
     return ctx
-  }
-
-  // After a pass that changes nothing, one that makes the staged calls, then one that freezes the waiting defaults.
-  turn(same: boolean): void {
-    this.freeze = same && this.settle
-    this.settle = same && !this.freeze
   }
 
   holdArm(path: string[], arm: Val, peer?: Val, own?: boolean): AontuContext {
@@ -246,7 +268,11 @@ class AontuContext {
     return ctx
   }
 
-  holdRest(path: string[], rest: Val[]): AontuContext {
+  holdRest(path: string[], terms: Val[]): AontuContext {
+    const rest = terms.filter((t) => !t.isTop)
+    if (0 === rest.length) {
+      return this
+    }
     const ctx = Object.create(this)
     const key = path.join('\u0000')
     ctx._restAt = new Map(this._restAt).set(key, [...this._restAt?.get(key) ?? [], ...rest])
@@ -262,13 +288,32 @@ class AontuContext {
     return ctx
   }
 
+  setAside(tmpl: boolean = this.tmpl): AontuContext {
+    const ctx = Object.create(this)
+    ctx.aside = true
+    ctx.tmpl = tmpl
+    return ctx
+  }
+
+  starred(): AontuContext {
+    const ctx = Object.create(this)
+    ctx._starred = true
+    return ctx
+  }
+
   holds(keyed: boolean): void {
     this._keyed.set(this.pathstr, keyed)
   }
 
 
   keyedAt(path: string[]): boolean | undefined {
-    return this._keyed.get(path.map(p => p.replaceAll('.', '\\.')).join('.'))
+    return this._keyed.get(path.map(p => String(p).replaceAll('.', '\\.')).join('.'))
+  }
+
+  // Whether a list's element there may still move: one before it could be absent.
+  movesAt(path: string[], at: number): boolean {
+    return true !== this.still && 0 < this._undecided.size &&
+      (this._undecided.get(path.slice(0, at).join('\u0000')) ?? Infinity) < Number(path[at])
   }
 
 
@@ -333,9 +378,8 @@ class AontuContext {
       if (!this.err.includes(err)) {
         this.err.push(err)
       }
-      // NOTE: error message formatting is deferred to errmsg() / NilVal.gen.
-      // Many NilVals are transient (disjunct member trials, etc.) and never
-      // surface to the user — eager descErr was a major hot path.
+      // The message waits for errmsg() or NilVal.gen: most of these are
+      // transient, a trial's, and formatting each was a major hot path.
     }
   }
 
@@ -391,7 +435,7 @@ class AontuContext {
 
   get pathstr() {
     return this._pathstr ??
-      (this._pathstr = this.path.map(p => p.replaceAll('.', '\\.')).join('.'))
+      (this._pathstr = this.path.map(p => String(p).replaceAll('.', '\\.')).join('.'))
   }
 } /* node:coverage ignore next 8 */
 

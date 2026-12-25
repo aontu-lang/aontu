@@ -11,6 +11,7 @@ class ApplyFuncVal extends FuncBaseVal_1.FuncBaseVal {
         this.isApplyFunc = true;
         // Staged as each is: the one instance it makes is each's for [v].
         this.staged = true;
+        this.chooses = true;
     }
     funcname() {
         return 'apply';

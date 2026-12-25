@@ -3,6 +3,7 @@
 package aontu
 
 import (
+	"fmt"
 	"maps"
 	"math/big"
 	"regexp"
@@ -39,8 +40,10 @@ type RefVal struct {
 	filed     bool
 	froot     []string
 	fileDepth int
-	// waits: a path that waits for a call still to be made at its target's top, which a bag reports as it reports the call.
-	waits bool
+	// waits: the place of the call a path waits for, which a bag reports as it reports the call; reached: how far it got.
+	waits   string
+	reached []string
+	leads   *RefVal
 	// unbound: a relative path an emit's body writes as a spread, which the binding leaves to the node (ruling 146).
 	unbound bool
 }
@@ -85,6 +88,11 @@ func throughWrap(v Val) Val {
 
 func waitingWrap(t Val) bool { return t != throughWrap(t) }
 
+func keptCheck(t Val) bool {
+	c, ok := t.(*ConstraintVal)
+	return ok && "" != c.kept
+}
+
 func readsAsBag(t Val) bool {
 	switch throughWrap(t).(type) {
 	case *MapVal, *ListVal:
@@ -112,6 +120,15 @@ func declaration(cj *ConjunctVal, key string) Val {
 		}
 	}
 	return nil
+}
+
+func childAt(v Val, parts []string) Val {
+	for _, part := range parts {
+		if nil != v {
+			v = markedChild(v, part)
+		}
+	}
+	return v
 }
 
 // What answers for the members a held arm (Decls.armChosen) lacks: its peer and the other terms of the meets around it.
@@ -152,7 +169,7 @@ func heldMet(ctx *Ctx, mine Val, held heldArm, refpath []string, at int) Val {
 		theirs := r.below()
 		waits = waits || nil == theirs && r.lends() || nil != theirs && DONE != theirs.Dc()
 		if _, scalar := met.(*ScalarVal); nil != theirs && !scalar && DONE == met.Dc() && (DONE == theirs.Dc() || !within) {
-			if m := trialUnify(ctx, clonePath(met, nil), clonePath(theirs, nil)); nil != m {
+			if m := trialUnify(ctx, clonePath(met, met.vpath()), freshPeer(theirs)); nil != m {
 				met = m
 			}
 		}
@@ -161,6 +178,52 @@ func heldMet(ctx *Ctx, mine Val, held heldArm, refpath []string, at int) Val {
 		return met
 	}
 	return nil
+}
+
+// Whether a template may still give a member something at the rest of a path, so that the path waits
+// until the two have met.
+func gives(t Val, rest []string, root Val) bool {
+	if isTop(t) || 0 == len(rest) {
+		return !isTop(t)
+	}
+	some := func(a Val) bool { return gives(a, rest, root) }
+	member := func(spread Val) bool {
+		at := markedChild(t, rest[0])
+		if nil == at {
+			at = spread
+		}
+		return nil != at && gives(at, rest[1:], root)
+	}
+	switch n := t.(type) {
+	case *MapVal:
+		return member(n.spread)
+	case *ListVal:
+		return member(n.spread)
+	case *ConjunctVal:
+		return slices.ContainsFunc(n.peg, some)
+	case *DisjunctVal:
+		return slices.ContainsFunc(n.peg, some)
+	case *PrefVal:
+		return gives(n.peg, rest, root)
+	case *RefVal:
+		if to := n.plainRefPath(); nil != to {
+			if at := childAt(root, to); nil != at {
+				return gives(at, rest, nil)
+			}
+		}
+	case *ScalarVal, *ScalarKindVal, *MapKindVal, *ListKindVal:
+		return false
+	}
+	return true
+}
+
+// What the member holds there is read at once in the path's own place, or as a scalar.
+func (rv *RefVal) unmet(ctx *Ctx, bag, template, kid Val, refpath []string, pI int) bool {
+	rest := refpath[pI+1:]
+	there := childAt(kid, rest)
+	_, scalar := there.(*ScalarVal)
+	return nil != kid && nil != template && DONE != bag.Dc() && nil == sprOf(kid) && !ctx.still && !scalar &&
+		(nil == there || !slices.Equal(refpath, rv.path)) && gives(unmarkedTemplate(template), rest, ctx.root)
 }
 
 func (rv *RefVal) walkFrom(ctx *Ctx, root Val, refpath []string, arms bool) (Val, walkOutcome) {
@@ -175,6 +238,7 @@ func (rv *RefVal) walkFrom(ctx *Ctx, root Val, refpath []string, arms bool) (Val
 	}
 	for ; pI < len(refpath); pI++ {
 		part := refpath[pI]
+		rv.reached = refpath[:pI]
 		if arm, ok := armHeldAt(ctx, refpath, pI); arms && ok {
 			node, inArm, held, heldAt = arm.arm, true, arm, pI
 		}
@@ -192,7 +256,7 @@ func (rv *RefVal) walkFrom(ctx *Ctx, root Val, refpath []string, arms bool) (Val
 		if cj, ok := node.(*ConjunctVal); ok && isAlias && !pendingMarkWrapper(cj) {
 			decl := declaration(cj, part)
 			if nil == decl {
-				return nil, walkDefer
+				return node, walkDefer
 			}
 			node = decl
 			continue
@@ -208,36 +272,31 @@ func (rv *RefVal) walkFrom(ctx *Ctx, root Val, refpath []string, arms bool) (Val
 			// No term has it YET. Not a miss: the conjunct is still
 			// folding, and the member may arrive with the fold.
 			if 0 == len(kids) {
-				return nil, walkDefer
+				return node, walkDefer
 			}
-			if 1 == len(kids) {
-				node = kids[0]
-			} else {
-				node = newConjunct(kids)
-			}
+			node = termsHold(ctx, cj.peg, kids, part)
 			continue
 		}
-		// A meet can't fold while its rider or seal waits on this very member: each term answers.
-		if cj, ok := node.(*ConjunctVal); ok && slices.ContainsFunc(cj.peg, waitingWrap) {
+		// A meet can't fold while its rider, its seal or a check of its own waits on this very member: each term answers.
+		if cj, ok := node.(*ConjunctVal); ok && slices.ContainsFunc(cj.peg, func(t Val) bool { return waitingWrap(t) || keptCheck(t) }) {
 			kids := []Val{}
 			for _, t := range cj.peg {
 				if kid := markedChild(t, part); nil != kid {
 					kids = append(kids, kid)
 				}
 			}
-			if 0 == len(kids) || slices.ContainsFunc(cj.peg, func(t Val) bool { return !readsAsBag(t) }) {
-				return nil, walkDefer
+			if 0 == len(kids) || slices.ContainsFunc(cj.peg, func(t Val) bool { return !readsAsBag(t) && !keptCheck(t) }) {
+				return node, walkDefer
 			}
-			if 1 == len(kids) {
-				node = kids[0]
-			} else {
-				node = newConjunct(kids)
-			}
+			node = termsHold(ctx, cj.peg, kids, part)
 			continue
 		}
 		switch n := node.(type) {
 		case *MapVal:
 			node = n.peg[part]
+			if !inArm && !n.isAliasKey(part) && rv.unmet(ctx, n, n.spread, node, refpath, pI) {
+				return nil, walkDefer
+			}
 		case *ListVal:
 			idx, ok := listIndex(part)
 			if !ok || idx >= len(n.peg) {
@@ -245,12 +304,15 @@ func (rv *RefVal) walkFrom(ctx *Ctx, root Val, refpath []string, arms bool) (Val
 			} else {
 				node = n.peg[idx]
 			}
+			if !inArm && rv.unmet(ctx, n, n.spread, node, refpath, pI) {
+				return nil, walkDefer
+			}
 		default:
 			// A choice inside a held arm is read before the arm: wait for it.
 			_, dj := node.(*DisjunctVal)
 			_, pf := node.(*PrefVal)
 			if node.Dc() != DONE || inArm && (dj || pf) {
-				return nil, walkDefer
+				return node, walkDefer
 			}
 			node = nil
 		}
@@ -428,10 +490,15 @@ func (rv *RefVal) Unify(peer Val, ctx *Ctx) Val {
 		if name, ok := rv.aliasName(); ok {
 			found.setVia(rv.site.sp, rv.site.url, name)
 		}
-		call := ctx.callAt
-		ctx.callAt = nil
-		out = unite(ctx, found, peer)
-		ctx.callAt = call
+		// One to be asked again is asked once a pass.
+		if rec, ok := found.(*RecurseVal); ok && nil != rec.reask && isTop(peer) {
+			out = rec
+		} else {
+			call := ctx.callAt
+			ctx.callAt = nil
+			out = unite(ctx, found, peer)
+			ctx.callAt = call
+		}
 		if !rv.absolute && !out.Nil() {
 			if !isTop(peer) && !isConjunct(out) {
 				out = clonePath(out, cp(out.vpath()))
@@ -446,32 +513,157 @@ func (rv *RefVal) Unify(peer Val, ctx *Ctx) Val {
 	return out
 }
 
-func holdsReread(v Val) bool {
-	if nil != v.rereads() {
-		return true
+// residual is the recursion this path is, written where the path is.
+func (rv *RefVal) residual(target []string, unsure bool) *RecurseVal {
+	rec := newRecurse(target, rv.rxc)
+	rec.counts = rv.counts(0)
+	rec.site.sp, rec.site.spu, rec.site.url = rv.site.sp, rv.site.spu, rv.site.url
+	// The source excerpt travels too, so a report frames the `$`.
+	rec.site.src = rv.site.src
+	rec.path = cp(rv.path)
+	if unsure {
+		rec.reask = clonePath(rv, cp(rv.path)).(*RefVal)
+		rec.reask.site, rec.reask.template = rv.site, rv.template
+		rec.dc = 0
 	}
-	switch n := v.(type) {
-	case *MapVal:
-		for _, k := range n.keys {
-			if holdsReread(n.peg[k]) {
-				return true
-			}
+	return rec
+}
+
+// A path waits for a call, but one of those being made, with the paths it leads through.
+func (rv *RefVal) stalled(made ...string) bool {
+	seen := map[*RefVal]bool{}
+	for at := rv; nil != at && !seen[at]; at = at.leads {
+		if "" != at.waits {
+			return !slices.Contains(made, at.waits)
 		}
-	case *ListVal:
-		return slices.ContainsFunc(n.peg, holdsReread)
-	case *ConjunctVal:
-		return slices.ContainsFunc(n.peg, holdsReread)
-	case *DisjunctVal:
-		return slices.ContainsFunc(n.peg, holdsReread)
-	case *PrefVal:
-		return holdsReread(n.peg)
+		seen[at] = true
 	}
 	return false
 }
 
+// Which arguments a copy reads again: those of what waits in it, but at the top of a path's copy, where a call
+// is the place's own and reads there; and every one of a call made again.
+type rereadMode int
+
+const (
+	rereadWaits rereadMode = iota
+	rereadTop
+	rereadMade
+)
+
+func (m rereadMode) beneath() rereadMode {
+	if rereadTop == m {
+		return rereadWaits
+	}
+	return m
+}
+
+func holdsReread(v Val, mode rereadMode) bool {
+	if nil != v.rereads() {
+		return true
+	}
+	held := func(m rereadMode) func(Val) bool { return func(k Val) bool { return holdsReread(k, m) } }
+	switch n := v.(type) {
+	case *MapVal:
+		for _, k := range n.keys {
+			if holdsReread(n.peg[k], mode.beneath()) {
+				return true
+			}
+		}
+	case *ListVal:
+		return slices.ContainsFunc(n.peg, held(mode.beneath()))
+	case *ConjunctVal:
+		return slices.ContainsFunc(n.peg, held(mode))
+	case *DisjunctVal:
+		return slices.ContainsFunc(n.peg, held(mode))
+	case *PrefVal:
+		return holdsReread(n.peg, mode.beneath())
+	}
+	return slices.ContainsFunc(rereadArgs(v, mode), held(mode))
+}
+
+func rereadArgs(v Val, mode rereadMode) []Val {
+	made := rereadMade == mode
+	waits := DONE != v.Dc() && (rereadTop != mode || holder(v))
+	switch n := v.(type) {
+	case *FuncVal:
+		if made || foldFuncs[n.name] || waits {
+			return n.peg
+		}
+	case *PlusOpVal:
+		if made || waits {
+			return n.peg
+		}
+	case *ConstraintVal:
+		if nil != n.pending && (made || waits) {
+			return n.pending.args
+		}
+	}
+	return nil
+}
+
+// holder: a wrapper's value is its argument, as `copy`'s is.
+func holder(v Val) bool {
+	f, ok := v.(*FuncVal)
+	return ok && (wrapperFuncs[f.name] || "copy" == f.name)
+}
+
+// asRead: a path's copy keeps what its target read, but `key()` and its kind, and what a choice's own arm reads.
+func asRead(v Val, arm bool) {
+	if !slices.ContainsFunc(v.rereads(), placedCall) {
+		v.setRereads(nil)
+	}
+	switch n := v.(type) {
+	case *ConjunctVal:
+		for _, t := range n.peg {
+			asRead(t, arm)
+		}
+	case *DisjunctVal:
+		for _, t := range n.peg {
+			if t.isFromPlace() {
+				asRead(t, true)
+			}
+		}
+	case *PrefVal:
+		if arm || n.fromPlace {
+			asRead(n.peg, true)
+		}
+	}
+}
+
+// What a call reads by a path stays as its target reads it in every copy of the call; a member
+// the call answers is a copy itself, and takes its paths `back`.
+func asData(v Val, back bool) Val {
+	if !back && nil != v.rereads() {
+		v.setDataReads(v.rereads())
+		v.setRereads(nil)
+	} else if back && nil != v.dataReads() {
+		v.setRereads(v.dataReads())
+		v.setDataReads(nil)
+	}
+	kids := []Val{}
+	switch n := v.(type) {
+	case *MapVal:
+		for _, k := range n.keys {
+			kids = append(kids, n.peg[k])
+		}
+	case *ListVal:
+		kids = n.peg
+	case *ConjunctVal:
+		kids = n.peg
+	case *DisjunctVal:
+		kids = n.peg
+	case *PrefVal:
+		kids = []Val{n.peg}
+	}
+	for _, k := range kids {
+		asData(k, back)
+	}
+	return v
+}
+
 // A copy reads each relative path again where it stands (ruling 26); what holds one isn't settled.
-// Only a call made again (`made`) has its arguments read; a staged call's copy keeps its own.
-func rereadAt(v Val, path []string, made bool) Val {
+func rereadAt(v Val, path []string, mode rereadMode) Val {
 	if terms := v.rereads(); nil != terms {
 		again := make([]Val, len(terms))
 		for i, t := range terms {
@@ -481,7 +673,7 @@ func rereadAt(v Val, path []string, made bool) Val {
 			if r, ok := c.(*RefVal); ok {
 				r.again = true
 			}
-			again[i] = rereadAt(c, path, true)
+			again[i] = rereadAt(c, path, rereadMade)
 		}
 		out := again[0]
 		if 1 < len(again) {
@@ -490,42 +682,37 @@ func rereadAt(v Val, path []string, made bool) Val {
 			out = cj
 		}
 		out.setDc(0)
+		out.setFromPlace(v.isFromPlace())
 		return out
 	}
 	stale := false
-	kid := func(k Val, at []string) Val {
-		n := rereadAt(k, at, made)
+	kid := func(k Val, at []string, mode rereadMode) Val {
+		n := rereadAt(k, at, mode)
 		stale = stale || n != k || (DONE != n.Dc() && DONE == v.Dc())
 		return n
 	}
 	each := func(peg []Val) {
 		for i := range peg {
-			peg[i] = kid(peg[i], path)
+			peg[i] = kid(peg[i], path, mode)
 		}
 	}
 	switch n := v.(type) {
 	case *MapVal:
 		for _, k := range n.keys {
-			n.peg[k] = kid(n.peg[k], append(cp(path), k))
+			n.peg[k] = kid(n.peg[k], append(cp(path), k), mode.beneath())
 		}
 	case *ListVal:
 		for i := range n.peg {
-			n.peg[i] = kid(n.peg[i], append(cp(path), itoa(i)))
+			n.peg[i] = kid(n.peg[i], append(cp(path), itoa(i)), mode.beneath())
 		}
 	case *ConjunctVal:
 		each(n.peg)
 	case *DisjunctVal:
 		each(n.peg)
 	case *PrefVal:
-		n.peg = kid(n.peg, path)
-	case *FuncVal:
-		if made {
-			each(n.peg)
-		}
-	case *PlusOpVal:
-		if made {
-			each(n.peg)
-		}
+		n.peg = kid(n.peg, path, mode.beneath())
+	default:
+		each(rereadArgs(v, mode))
 	}
 	if stale {
 		v.setDc(0)
@@ -536,8 +723,13 @@ func rereadAt(v Val, path []string, made bool) Val {
 // liftCopy makes a copy an instance: its marks are cleared, and a type's
 // copy is sealed, since a type is a definition its own statements extend.
 func liftCopy(out Val, typed bool) Val {
+	// A type() or hide() that a mark left unmade, or that a move() takes, is read through.
+	for fv, ok := out.(*FuncVal); ok && ("type" == fv.name || "hide" == fv.name); fv, ok = out.(*FuncVal) {
+		typed = typed || "type" == fv.name
+		out = fv.peg[0]
+	}
 	dropMarkedElements(out)
-	walkMark(out, true, false, true, false)
+	clearMarks(out, true, true)
 	out = unwrapConstraintKind(out)
 	out = dropPendingMarkWrappers(out)
 	if typed {
@@ -567,41 +759,88 @@ func listIndex(part string) (int, bool) {
 	return idx, true
 }
 
-func markedChild(v Val, part string) Val {
-	v = throughWrap(v)
+// bagIn is the map or list a term holds, under a rider, a seal, a hide() or a type().
+func bagIn(t Val) Val {
+	v := throughWrap(t)
 	if fv, ok := v.(*FuncVal); ok && DONE != fv.dc &&
 		("hide" == fv.name || "type" == fv.name) && 0 < len(fv.peg) {
 		v = fv.peg[0]
 	}
-	switch n := v.(type) {
-	case *MapVal:
-		return n.peg[part]
-	case *ListVal:
-		idx, ok := listIndex(part)
-		if !ok || idx >= len(n.peg) {
-			return nil
-		}
-		return n.peg[idx]
+	switch v.(type) {
+	case *MapVal, *ListVal:
+		return v
 	}
 	return nil
 }
 
-// pendingCall: a call or an operation still to be made, alone or as a term
-// of a meet, which a place computes its own value by. A default is copied
+func markedChild(v Val, part string) Val {
+	switch n := bagIn(v).(type) {
+	case *MapVal:
+		return n.peg[part]
+	case *ListVal:
+		if idx, ok := listIndex(part); ok && idx < len(n.peg) {
+			return n.peg[idx]
+		}
+	}
+	return nil
+}
+
+// termsHold is what a meet's terms hold of a member, met as the place will meet it where each is known and settled.
+func termsHold(ctx *Ctx, terms, kids []Val, part string) Val {
+	if 1 == len(kids) {
+		return kids[0]
+	}
+	known := func(t Val) bool {
+		var template Val
+		switch n := bagIn(t).(type) {
+		case nil:
+			return keptCheck(t)
+		case *MapVal:
+			template = n.spread
+		case *ListVal:
+			template = n.spread
+		}
+		kid := markedChild(t, part)
+		return nil == template || (nil != kid && nil != sprOf(kid))
+	}
+	met := kids[0]
+	for i, t := range terms {
+		if !known(t) || (i < len(kids) && DONE != kids[i].Dc()) {
+			met = nil
+		}
+	}
+	for i := 1; i < len(kids) && nil != met; i++ {
+		met = trialUnify(ctx, clonePath(met, met.vpath()), clonePath(kids[i], kids[i].vpath()))
+	}
+	if nil != met {
+		return met
+	}
+	return newConjunct(kids)
+}
+
+// pendingCall: a call, an operation or a check still to be made, or a path
+// a meet holds, which a place computes its own value by. A default is copied
 // as it is written, and `key()` and its kind read where they stand, so a
 // copy makes those again. Mirrors pendingCall in ts/src/val/RefVal.ts.
 func pendingCall(v Val) bool {
 	switch n := v.(type) {
 	case *ConjunctVal:
 		for _, t := range n.peg {
-			if pendingCall(t) {
+			if path, ok := t.(*RefVal); ok {
+				if _, named := path.aliasKey(); !named {
+					return true
+				}
+			} else if pendingCall(t) {
 				return true
 			}
 		}
+	case *DisjunctVal:
+		return slices.ContainsFunc(n.peg, func(t Val) bool { return t.isFromPlace() && pendingCall(prefInnerPeg(t)) })
+	case *ConstraintVal:
+		return n.overKind || (nil != n.pending && "data" != n.kept)
 	case *FuncVal:
-		// A wrapper's value is its argument, as `copy`'s is: what a map holds there a copy reads again.
-		if (wrapperFuncs[n.name] || "copy" == n.name) && 0 < len(n.peg) {
-			return isRef(n.peg[0]) || pendingCall(n.peg[0])
+		if DONE != n.dc && holder(n) && 0 < len(n.peg) {
+			return isRef(n.peg[0]) || (!keepsChecks(n) && pendingCall(n.peg[0]))
 		}
 		return DONE != n.dc && "pref" != n.name && !placedCall(n)
 	case *PlusOpVal:
@@ -610,18 +849,55 @@ func pendingCall(v Val) bool {
 	return false
 }
 
+// readsOwnArm: whether a choice in what stands at a place, or a template there gives, holds a path into its own place,
+// which its arm answers there alone.
+func readsOwnArm(v Val, at []string) bool {
+	kid := func(k Val) bool { return readsOwnArm(k, k.vpath()) }
+	switch n := v.(type) {
+	case *DisjunctVal, *PrefVal:
+		return unreadWhich(v, func(r *RefVal) bool {
+			to := r.plainRefPath()
+			return (r.absolute || nil != r.froot) && len(at) < len(to) && hasPrefix(to, at)
+		})
+	case *ConjunctVal:
+		return DONE != n.dc && slices.ContainsFunc(n.peg, func(t Val) bool { return readsOwnArm(t, at) })
+	case *MapVal:
+		return DONE != n.dc && (nil != n.spread && readsOwnArm(n.spread, at) ||
+			slices.ContainsFunc(n.keys, func(k string) bool { return kid(n.peg[k]) }))
+	case *ListVal:
+		return DONE != n.dc && (nil != n.spread && readsOwnArm(n.spread, at) || slices.ContainsFunc(n.peg, kid))
+	}
+	return false
+}
+
+func callToCome(v Val) bool {
+	switch n := v.(type) {
+	case *ConjunctVal:
+		return slices.ContainsFunc(n.peg, callToCome)
+	case *FuncVal, *PlusOpVal:
+		return DONE != v.Dc()
+	}
+	return false
+}
+
 // placedCall: whether a value holds, at any depth, a call that reads where it
 // stands; a path aside, which a copy reads again by its own rule.
 func placedCall(v Val) bool {
-	switch n := v.(type) {
-	case *FuncVal:
-		if "relate" == n.name {
-			return true
-		}
-	case *PrefVal:
-		return placedCall(n.peg)
+	if n, ok := v.(*FuncVal); ok && "relate" == n.name {
+		return true
 	}
 	return pathFuncBy(v, placedCall, func(*RefVal) bool { return false })
+}
+
+// byPlace: the same, or a bare `close()` or `open()`, or a type, which seals its copies.
+func byPlace(v Val) bool {
+	found := placedCall(v)
+	walkVals(v, func(t Val) bool {
+		f, ok := t.(*FuncVal)
+		found = found || (ok && "type" == f.name) || bareDirective(t)
+		return !found
+	}, map[Val]bool{})
+	return found
 }
 
 // pendingMarkWrapper: is this value an unresolved type()/hide() call —
@@ -642,6 +918,50 @@ func pendingMarkWrapper(v Val) bool {
 	return false
 }
 
+func stuck(v Val) bool {
+	if cj, ok := v.(*ConjunctVal); ok {
+		return !slices.ContainsFunc(cj.peg, func(t Val) bool { return pendingMarkWrapper(t) && !stuck(t) })
+	}
+	f, ok := v.(*FuncVal)
+	return ok && (f.stuck || keepsChecks(f))
+}
+
+// keepsChecks: a type() or hide() that waits only for checks kept as written, which each copy reads again.
+func keepsChecks(f *FuncVal) bool {
+	return ("type" == f.name || "hide" == f.name) && holdsKept(f) && settledButChecks(f)
+}
+
+func holdsKept(v Val) bool {
+	return keptCheck(v) || slices.ContainsFunc(termsOf(v), holdsKept)
+}
+
+func settledButChecks(v Val) bool {
+	terms := termsOf(v)
+	return DONE == v.Dc() || keptCheck(v) ||
+		(nil != terms && !slices.ContainsFunc(terms, func(t Val) bool { return !settledButChecks(t) }))
+}
+
+// termsOf is what a map, a list, a meet, a rider, a mark or a seal holds, nil for any other value.
+func termsOf(v Val) []Val {
+	switch n := v.(type) {
+	case *MapVal:
+		out := make([]Val, 0, len(n.keys))
+		for _, k := range n.keys {
+			out = append(out, n.peg[k])
+		}
+		return out
+	case *ListVal:
+		return append([]Val{}, n.peg...)
+	case *ConjunctVal:
+		return n.peg
+	case *FuncVal:
+		if wrapperFuncs[n.name] {
+			return n.peg
+		}
+	}
+	return nil
+}
+
 // A copy takes `x` from a pending NESTED `hide(x)`/`type(x)`; a root
 // wrapper is left for the caller, which defers on it. So is an `each`'s
 // template, whose mark leaves every instance out of the list it makes.
@@ -657,6 +977,11 @@ func dropPendingMarkWrappers(v Val) Val {
 		dropEach(n.peg)
 	case *DisjunctVal:
 		dropEach(n.peg)
+	case *PrefVal:
+		if peg := dropMarkWrapper(n.peg); peg != n.peg {
+			n.peg = peg
+			n.resuper()
+		}
 	case *FuncVal:
 		if "each" == n.name && 2 == len(n.peg) {
 			n.peg[0] = dropMarkWrapper(n.peg[0])
@@ -672,18 +997,25 @@ func dropPendingMarkWrappers(v Val) Val {
 // copy drops the element where clearing the mark would show it.
 func dropMarkedElements(v Val) {
 	walkMarkVals(v, func(n Val) {
-		l, ok := n.(*ListVal)
-		if !ok {
-			return
+		if l, ok := n.(*ListVal); ok {
+			dropMarked(l)
 		}
-		kept := make([]Val, 0, len(l.peg))
-		for _, e := range l.peg {
-			if !markedElement(l, e) {
-				kept = append(kept, e)
-			}
-		}
-		l.peg = kept
 	})
+}
+
+func dropMarked(l *ListVal) {
+	l.peg = unhidden(l)
+}
+
+// unhidden is the elements of a list that no mark hides.
+func unhidden(l *ListVal) []Val {
+	kept := make([]Val, 0, len(l.peg))
+	for _, e := range l.peg {
+		if !markedElement(l, e) {
+			kept = append(kept, e)
+		}
+	}
+	return kept
 }
 
 func markedElement(l *ListVal, e Val) bool {
@@ -725,22 +1057,52 @@ func dropMarkWrapper(v Val) Val {
 }
 
 // A path written in a call's argument reads what the call holds, not the place around it.
-func (rv *RefVal) callHolds(ctx *Ctx) bool {
+func (rv *RefVal) callHolds(ctx *Ctx, pegged []any) bool {
 	if !rv.absolute || nil == ctx.callAt {
 		return false
 	}
-	parts := make([]string, 0, len(rv.peg))
-	for _, p := range rv.peg {
+	parts := make([]string, 0, len(pegged))
+	for _, p := range pegged {
 		if s, ok := p.(string); ok {
 			parts = append(parts, s)
 		}
 	}
 	at := heldFrom(ctx, parts)
-	if len(parts) != len(rv.peg) || at == len(parts) || !slices.Equal(ctx.callAt, parts[:at]) {
+	if len(parts) != len(pegged) || at == len(parts) || !slices.Equal(ctx.callAt, parts[:at]) {
 		return false
 	}
 	_, held := armHeldAt(ctx, parts, at)
 	return held
+}
+
+// counts is how its segments count a list's elements, the first `own` being its own place's.
+func (rv *RefVal) counts(own int) counts {
+	filed, froot := rv.filed, rv.froot
+	return func(at int) int {
+		switch {
+		case filed && at < len(froot) && "&" != froot[at]:
+			return countPlaced
+		case filed && at < len(froot) || !filed && at < own:
+			return countStands
+		}
+		return countWritten
+	}
+}
+
+// standingPeg is the segments as they are spelled, with each position as where its element stands.
+func (rv *RefVal) standingPeg(ctx *Ctx, pegged []any) []any {
+	path := make([]string, len(pegged))
+	for i, p := range pegged {
+		path[i], _ = p.(string)
+	}
+	to, _ := standingPath(ctx.root, path, rv.counts(0), false)
+	out := slices.Clone(pegged)
+	for i, seg := range to {
+		if seg != path[i] {
+			out[i] = seg
+		}
+	}
+	return out
 }
 
 // A path of a template's file read at no member: it reads where a name's use stands.
@@ -750,12 +1112,14 @@ func memberShort(v Val) bool {
 }
 
 func (rv *RefVal) find(ctx *Ctx, snap bool) Val {
-	if memberShort(rv) {
+	rv.waits, rv.leads = "", nil
+	if memberShort(rv) || (ctx.tmpl && !rv.absolute) {
 		return nil
 	}
 	pegged := rv.pegged()
+	stood := rv.standingPeg(ctx, pegged)
 	rooted := rv.absolute || rv.filed || 0 == len(rv.path)
-	if rooted && isPrefixPath(pegged, rv.path) && !rv.callHolds(ctx) {
+	if rooted && isPrefixPath(stood, rv.path) && !rv.callHolds(ctx, stood) {
 		degenerate := 0 == len(rv.path)
 		target := make([]string, 0, len(pegged))
 		for _, p := range pegged {
@@ -769,13 +1133,7 @@ func (rv *RefVal) find(ctx *Ctx, snap bool) Val {
 		if degenerate {
 			return makeNilErr(ctx, "path_cycle", rv, nil)
 		}
-		rec := newRecurse(target, rv.rxc)
-		rec.site.sp, rec.site.spu, rec.site.url = rv.site.sp, rv.site.spu, rv.site.url
-		// The source excerpt travels too, so reports frame the `$`
-		// exactly as TS's residual site does.
-		rec.site.src = rv.site.src
-		rec.path = cp(rv.path)
-		return rec
+		return rv.residual(target, false)
 	}
 
 	parts := make([]string, 0, len(rv.peg))
@@ -825,15 +1183,21 @@ func (rv *RefVal) find(ctx *Ctx, snap bool) Val {
 	}
 
 	scope := rv.scope(rv.path)
-	refpath, ontree := reduceDots(append(scope, parts...), rv.floor(scope))
+	written, ontree := reduceDots(append(scope, parts...), rv.floor(scope))
 	if !ontree {
 		return makeNilErr(ctx, "no_path", rv, nil)
+	}
+	own := keptOf(len(scope), parts)
+	refpath, stands := standingPath(ctx.root, written, rv.counts(own), false)
+	if !stands {
+		return absentAt(rv, rv.path)
 	}
 
 	node, outcome := rv.walkFrom(ctx, ctx.root, refpath, true)
 
-	if walkMissed == outcome && rv.absolute && nil != ctx.fixroot &&
+	if walkFound != outcome && rv.absolute && nil != ctx.fixroot &&
 		ctx.fixroot != ctx.root {
+		refpath, _ = standingPath(ctx.fixroot, written, rv.counts(own), false)
 		if fnode, fout := rv.walkFrom(ctx, ctx.fixroot, refpath, false); walkFound == fout {
 			node, outcome = fnode, fout
 		}
@@ -843,6 +1207,14 @@ func (rv *RefVal) find(ctx *Ctx, snap bool) Val {
 	case walkMissed:
 		return makeNilErr(ctx, "no_path", rv, nil)
 	case walkDefer:
+		if asksOnly(ctx, node, rv) {
+			return makeNilErr(ctx, "no_path", rv, nil)
+		}
+		// It stops on its way at a call still to be made, or at another path, and waits with it.
+		if callToCome(node) {
+			rv.waits = fmt.Sprintf("%q", rv.reached)
+		}
+		rv.leads, _ = node.(*RefVal)
 		return nil
 	}
 
@@ -871,17 +1243,16 @@ func (rv *RefVal) find(ctx *Ctx, snap bool) Val {
 		}
 	}
 
-	rv.waits = false
-	// A hide() or type() still to settle is waited for, unless it reaches back here: that never settles.
+	// A hide() or type() still to settle is waited for, unless it reaches back here, or the document stands still.
 	pending := !snap && !rv.hideFound && pendingMarkWrapper(node)
 	if !snap && ctx.argsnap && (pending || node.Dc() != DONE) {
 		return nil
 	}
 
 	if !snap {
-		target := make([]string, 0, len(rv.peg))
+		target := make([]string, 0, len(pegged))
 		alls := true
-		for _, p := range rv.peg {
+		for _, p := range pegged {
 			seg, ok := p.(string)
 			if !ok {
 				alls = false
@@ -889,25 +1260,25 @@ func (rv *RefVal) find(ctx *Ctx, snap bool) Val {
 			}
 			target = append(target, seg)
 		}
-		if alls && reachesRecurse(node, target, 0, ctx.root, map[string]bool{}, rv.template) {
-			rec := newRecurse(target, rv.rxc)
-			rec.site.sp, rec.site.spu, rec.site.url = rv.site.sp, rv.site.spu, rv.site.url
-			// The source excerpt travels too, so reports frame the `$`
-			// exactly as TS's residual site does.
-			rec.site.src = rv.site.src
-			rec.path = cp(rv.path)
-			return rec
+		// A check's own member that names the one it is met with copies it, and a path back in the copy is the recursion.
+		if alls && !slices.Equal(refpath, rv.path) {
+			back, unsure := leadsBack(ctx, rv, node, target)
+			if _, named := rv.aliasKey(); back || (unsure && (named || !pendingCall(node))) {
+				return rv.residual(target, unsure)
+			}
 		}
 	}
-	if pending {
-		rv.waits = true
+	if pending && !ctx.still && !stuck(node) {
+		rv.waits = fmt.Sprintf("%q", refpath)
 		return nil
 	}
 	// A path reads the value a place computes where the place stands (ruling 104), so it waits for it.
-	if _, named := rv.aliasKey(); !snap && !named && pendingCall(node) {
-		rv.waits = true
+	if _, named := rv.aliasKey(); !snap && !named && (pendingCall(node) || !ctx.still && readsOwnArm(node, node.vpath())) {
+		rv.waits = fmt.Sprintf("%q", refpath)
 		return nil
 	}
+
+	rv.leads, _ = node.(*RefVal)
 
 	// A ref carrying marks transfers them onto the found node in place,
 	// as TS RefVal.find assigns them to `out` before the clone.
@@ -922,7 +1293,7 @@ func (rv *RefVal) find(ctx *Ctx, snap bool) Val {
 	if rv.hideFound {
 		node.setMarkHide(true)
 	}
-	lifted := !ctx.argsnap || node.markedType() || node.markedHide()
+	lifted := !ctx.argsnap || ctx.argseen || node.markedType() || node.markedHide()
 	typed := node.markedType()
 	var out Val
 	staged := holdsStaged(node)
@@ -933,11 +1304,11 @@ func (rv *RefVal) find(ctx *Ctx, snap bool) Val {
 	}
 	// The copy stands at the reference's own place, whatever the target's depth,
 	// on arguments of its own: setting their paths would move the target's.
-	moved := len(rv.path) != len(node.vpath()) && !slices.Contains(node.vpath(), "&")
+	moved := (staged || len(rv.path) != len(node.vpath())) && !slices.Contains(node.vpath(), "&")
 	if r, ok := out.(*RefVal); ok && memberShort(node) {
 		r.again = true
 	}
-	if staged && moved {
+	if staged {
 		ownArgs(out)
 	}
 	if moved && (staged || len(rv.path) < len(node.vpath())) {
@@ -945,22 +1316,28 @@ func (rv *RefVal) find(ctx *Ctx, snap bool) Val {
 	}
 	out = undeclared(out)
 	// A path reads through a place that is a relative path; a name's use, and a place that holds `key()` or its kind, read it again (ruling 106).
-	if _, named := rv.aliasKey(); !named && !slices.ContainsFunc(out.rereads(), placedCall) {
-		out.setRereads(nil)
+	if _, named := rv.aliasKey(); !named {
+		asRead(out, false)
 	}
+	_, named := rv.aliasKey()
 	// A staged call's argument is a value read, with no place of its own.
-	if !ctx.argsnap && holdsReread(out) {
-		out = rereadAt(out, rv.path, false)
-	}
-	fixSeals(out)
-	if lifted {
-		if staged && !moved {
-			ownArgs(out)
+	if !ctx.argsnap {
+		mode := rereadWaits
+		if !named {
+			mode = rereadTop
 		}
+		if holdsReread(out, mode) {
+			out = rereadAt(out, rv.path, mode)
+		}
+	} else if !named {
+		asData(out, false)
+	}
+	fixSeals(out, !named)
+	if lifted {
 		out = liftCopy(out, typed && !rv.copyFound)
 	}
 	if rv.copyFound {
-		unsealTree(out)
+		out = plainCopy(out, !named)
 		forceRootPath(out, cp(rv.path))
 	} else if key, ok := rv.aliasKey(); ok {
 		// An alias's copy remembers it; copy() unseals, so may admit more.
@@ -971,6 +1348,10 @@ func (rv *RefVal) find(ctx *Ctx, snap bool) Val {
 	// A path reads what the data gives at its target (ruling 130).
 	if _, named := rv.aliasKey(); !named {
 		out.setThroughRec(unionVia(out.throughRec(), []string{strings.Join(refpath, "\x00")}))
+	}
+	// What a recursion's level reads is its definition's, not data.
+	if "" != rv.copied {
+		markCopied(out, rv.copied)
 	}
 	return out
 }
@@ -984,7 +1365,7 @@ func (rv *RefVal) chaseRefCycle(ctx *Ctx, ancestors map[string]bool) bool {
 	if rp == nil {
 		return false
 	}
-	key := strings.Join(rp, " ")
+	key := strings.Join(rp, "\x00")
 	if ancestors[key] { //coverage:ignore the alias-cycle rule refuses a cycle of paths before evaluation
 		return true
 	}
@@ -1231,6 +1612,20 @@ func reduceDots(path []string, floor int) ([]string, bool) {
 	return out, true
 }
 
+// keptOf is how many segments of a path's own place its parent steps leave.
+func keptOf(scope int, parts []string) int {
+	depth := scope
+	for _, p := range parts {
+		if "." == p {
+			depth--
+			scope = min(scope, depth)
+		} else {
+			depth++
+		}
+	}
+	return scope
+}
+
 // Not by spelling: a key can hold a dot, and each file can declare its own `%c`.
 func (rv *RefVal) sameAs(peer Val) bool {
 	pr, ok := peer.(*RefVal)
@@ -1317,7 +1712,10 @@ func (rv *RefVal) spelt(printed bool) string {
 }
 
 func (rv *RefVal) Gen(ctx *Ctx) (any, error) {
-	// Code mirrors TS RefVal.gen ('ref').
+	// The call's own error, where it waits for one.
+	if rv.stalled() {
+		return nil, residueWalkOn(ctx, rv, "no_gen")
+	}
 	return nil, residueWalkOn(ctx, rv, "ref")
 }
 

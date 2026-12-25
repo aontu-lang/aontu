@@ -8,6 +8,217 @@ each change affects.
 
 ## Unreleased
 
+### A rule over a record's own fields waits for the data
+
+**Breaking.** #1312, in both engines. A `must()` that compares two fields
+of its own map has nothing to compare while both are still kinds. 0.76.3
+let the check go there, and passed a record that breaks it. On `main` it
+was `must` before any data came, so `vet` called the schema an error.
+Each such check waits now for what the data give, wherever the rule is
+written: in place, in a `type()`, a `hide()` or a name, in a template, in
+an arm of a choice. With `R` for
+`{start: integer, end: integer} & must({end: min(.start)}, "ends early")`:
+
+| Schema | Data | 0.76.3 | Now |
+|---|---|---|---|
+| `v: R` | `{"v": {"start": 3, "end": 2}}` | `valid` | `invalid` (`must`) |
+| `T: type(R)`, `v: $.T` | `{"v": {"start": 1, "end": 2}}` | `incomplete` | `valid` |
+| the same | `{"v": {"start": 3, "end": 2}}` | `incomplete` | `invalid` (`must`) |
+| `lo: integer`, `v: {x: integer} & must({x: min($.lo)}, "m")` | `{"lo": 1, "v": {"x": 2}}` | `error` (`invalid-arg`) | `valid` |
+
+An evaluation answers alike:
+
+| Document | 0.76.3 | Now |
+|---|---|---|
+| `a: {x: 3, y: 2} & must({y: min(.x)}, "m")` | `{"a":{"x":3,"y":2}}` | `must` |
+| `%T = R`, `v: %T & {start: 3, end: 2}` | `{"v":{"end":2,"start":3}}` | `must` |
+| `T: type(R)`, `v: $.T & {start: 1, end: 2}` | `mapval_no_gen` | `{"v":{"end":2,"start":1}}` |
+| `T: type(R)`, `v: open($.T) & {name: "a", start: 1, end: 2}` | `mapval_no_gen` | `v` holds all three |
+| `p: {&: R, a: {start: 1, end: 2}}` | `no_path` | `{"p":{"a":{"end":2,"start":1}}}` |
+
+Rows: `must-own-place-*`, `*-rule-*`, `rule-over-*`,
+`documented-name-with-a-new-key` and `opened-type-with-a-new-key` of
+`test/spec/constraint-must.tsv`, and `vet-must-*`, `vet-opened-rule-*`
+and `vet-match-pattern-over-a-kind*` of `test/spec/vet.tsv`.
+
+### A seal closes a map or a list that has a check beside it
+
+**Breaking.** In both engines. A check beside a map or a list, such as
+`must()` or `contains()`, kept off the seal around the two, so
+`close()`, a `type()` and `vet --closed` left them open. They close now
+as they do without the check. "Before" is `main`; 0.76.3 answers the
+first as `main` does, and closes no type:
+
+| Document | Before | Now |
+|---|---|---|
+| `v: close({a: integer} & must({a: min(1)}, "m")) & {a: 1, b: 2}` | `{"v":{"a":1,"b":2}}` | `closed` |
+| `T: type({a: integer} & must({a: min(1)}, "m"))`, `v: $.T & {a: 1, b: 2}` | `{"v":{"a":1,"b":2}}` | `closed` |
+| `v: close([1] & contains(1)) & [1, 2]` | `{"v":[1,2]}` | `closed` |
+| `v: close({t: [&: {n: string}] & unique()}) & {t: [{n: "a", k: 1}]}` | `{"v":{"t":[{"k":1,"n":"a"}]}}` | `closed` |
+
+A seal reaches everything beneath it, so the last is what a schema with a
+list beside `unique()` meets: its template has to declare each key the
+elements hold, `[&: {n: string, k: integer}] & unique()`, or be open,
+`open([&: {n: string}]) & unique()`. An element there that isn't generated
+is `listval_required`, where it was `listval_no_gen`. Two of the use
+cases moved with it. To add members to such a type, open it,
+`open($.T) & {b: 2}`, or write it as a name, `%T = {…} & must(…)`, which
+seals nothing. In a pattern of
+`match` and a condition of `filter` the seal refuses a member it doesn't
+know, as in 0.76.3 and not on `main`. The canon of such a schema writes
+the seal where it acts, `close([…])&unique("n")`, so its hash changes.
+Rows: `seal-over-*`, `*-over-a-check*`, `open-beside-a-check-*` and
+`sealed-list-*` of `test/spec/seal.tsv`, `sealed-pack-list-*` of
+`test/spec/gen-close.tsv`, `sealed-rule-*` of
+`test/spec/constraint-must.tsv`, `semver-too-long` of
+`test/spec/aontu-system.tsv`, `*-refer-conjunct-behind-a-spread` of
+`test/spec/hcanon.tsv`, and `vet-closed-*`, `vet-seal-over-*`,
+`vet-type-over-*` and `vet-name-of-a-type-over-*` of
+`test/spec/vet.tsv`.
+
+### An arm whose path leads into the choice's own place finds nothing there
+
+In both engines, which now answer these as the definition does. In
+`x: {n: .n.a | 3}` the path asks for a member of the very place that the
+choice fills, and nothing else gives `n` one. The choice waited for that
+arm and was never made. The arm falls now, and the choice takes the next.
+"Before" is 0.76.3:
+
+| Document | Before | Now |
+|---|---|---|
+| `x: {n: .n.a \| 3}` | `disjunct_no_gen` | `{"x":{"n":3}}` |
+| `n: $.n.a \| {a: 1}` | `disjunct_no_gen` | `{"n":{"a":1}}` |
+| `n: *$.n.a \| 3` | `ref` | `{"n":3}` |
+| `x: {n: (*1 \| integer) & (maybe(.n.a) \| 3)}` | `disjunct_no_gen` | `{"x":{"n":1}}` |
+
+Outside a choice such a path still names nothing, `n: $.n.a` is `ref`.
+`x: {n: (*3 | integer) & (.n.a | 3)}` had lost its value on `main`, and
+has it as in 0.76.3. A published name, `%T: body`, keeps its member's
+paths and its own apart: `%T: *{n: .k} | {}` with
+`x: {&: %T, p: {k: 2}}` was `ref`, and `x.p` is `{"k":2,"n":2}`. Rows:
+`own-place-*` and `published-name-with-a-default-*` of
+`test/spec/pref.tsv`.
+
+### A map or a list whose calls wait refuses another kind at once
+
+In both engines, which now answer these as the definition does. A
+`type()`, a `hide()`, a `close()` or a `meta()` around a map waits while a
+call in it has nothing to read. It waited for a peer that is no map too,
+so an arm of a choice was never given up, and an evaluation could end
+with the clash unsaid. "Before" is 0.76.3:
+
+| Document | Before | Now |
+|---|---|---|
+| `v: (type({s: integer, e: match(.s, 1, 2, 3)}) \| integer) & 5` | `disjunct_no_gen` | `{"v":5}` |
+| `v: (close({s: integer, e: .s + 1}) \| integer) & 5` | `disjunct_no_gen` | `{"v":5}` |
+| `T: type({s: integer, e: .s + 1}) & 5` | `mapval_no_gen` | `map` |
+
+`vet --at` calls such data `invalid`, where a type with an operation had
+been `incomplete`. Rows: `arm-*-that-waits-with-*` and
+`arm-checked-type-with-a-scalar` of `test/spec/disjunct.tsv`,
+`marked-meet-map-with-*` and `marked-meet-list-with-*` of
+`test/spec/marks.tsv`, `sealed-*-that-waits-with-*` of
+`test/spec/seal.tsv`, and `vet-at-computed-*`, `vet-*checked-*-over-a-scalar`
+and `vet-computed-arm-over-a-scalar` of `test/spec/vet.tsv`.
+
+### `vet --at` meets the data where the schema's value stands
+
+In both engines. The data met a copy of the value that stood nowhere, so
+a call, an operation or a check in it read a member as the schema has it,
+a kind, and not as the data give it. A computed member was refused, and a
+wrong one could pass. With `--at '$.T'`:
+
+| Schema | Data | 0.76.3 | Now |
+|---|---|---|---|
+| `T: {s: integer, e: .s + 1}` | `{"s": 1, "e": 2}` | `invalid` | `valid` |
+| `T: type({s: integer, e: match(.s, 1, 2, 3)})` | `{"s": 1, "e": 2}` | `invalid` | `valid` |
+| the same | `{"s": 1, "e": 3}` | `valid` | `invalid` |
+| `T: type({s: integer, e: .s + 1})` | `{"s": 3}` | `incomplete` | `valid` |
+
+A member that is a path and nothing more, `e: .s`, still reads what the
+document declares, as the JSON Schema of such a value does. Rows:
+`vet-at-must-*`, `vet-at-match-*`, `vet-at-operation-*` and
+`vet-at-reads-*` of `test/spec/vet.tsv`. A path by position in an included file counts the
+file's own list, wherever the include stands: `rp-list-position*` of
+`test/spec/root-paths.tsv`.
+
+### A call in a marked map reads its members as the data give them
+
+In both engines, which now answer these as the definition does. A call in
+a `type()` or a `hide()` that meets more terms read its own member as the
+mark's map has it, a kind, so a path to what it makes named nothing. It
+reads the member as the terms make it:
+
+| Document | Before | Now |
+|---|---|---|
+| `T: type({s: integer, e: match(.s, 1, 2, 3)}) & {s: 1, e: 2}`, `v: $.T.e` | `mapval_no_gen` | `{"v":2}` |
+| `T: type({s: {&: {k: integer}}, e: filter(.s, {k: 1})}) & {s: {a: {k: 1}, b: {k: 2}}}`, `v: $.T.e` | `mapval_no_gen` | `{"v":{"a":{"k":1}}}` |
+
+Rows: `marked-meet-call-*` and `marked-meet-filter-*` of
+`test/spec/marks.tsv`, and `path-to-a-type-that-*` and
+`path-to-a-type-beside-an-empty-map` of `test/spec/seal.tsv`.
+
+### A finding on a call shows it as written, and stands at the member
+
+In both engines an error's frame, and the `value` of a site in a `vet`
+finding, show a call as its author wrote it, whichever call it is. A call
+over a list had shown what its paths read: `x: sum([$.b, 1])` with
+`b: *"a" | string` was framed as `sum([*"a"|string,1])`. In Go, a clash
+between a template's default and a member's is reported at the member, and
+its sites carry the source text, as TypeScript's do. Rows:
+`vet-template-default-*`, `vet-template-required-member-names-both`,
+`vet-refused-*`, `vet-call-beside-a-value-names-both` and
+`vet-match-over-a-default-in-a-type-names-the-match` of
+`test/spec/vet.tsv`.
+
+### A mark in a pattern, or on what a call reads, hides nothing from the call
+
+**Breaking.** In both engines, which now answer these as the definition
+does. A pattern of `match`, the condition of `filter`, and a schema of
+`must`, `when`, `nof`, `contains` or `rest` asks what a value holds, so a
+`type()` or `hide()` in one leaves nothing out, and a marked element of a
+list is no element there. `match` reads its scrutinee without a mark of
+the scrutinee's own.
+
+| Document | Before | Now |
+|---|---|---|
+| `x: match({a: 1}, {a: 1, b: type(integer)}, "all", "more")` | `"all"` | `"more"` |
+| `x: match({a: 1}, meta({a: type(1)}, {d: 1}), "all", "more")` | `"more"` | `"all"` |
+| `x: match([1], [1, hide(2)], "all", "more")` | `"more"` | `"all"` |
+| `x: match(type({a: 1}), *{a: 1}, "all", "more")` | `"more"` | `"all"` |
+| `x: match(hide([1]), *[2] \| "b", "all", "more")` | `"all"` | `"more"` |
+| `y: [hide(1), 2]`, `x: match($.y, [1, 2], "all", "more")` | `"all"` | `"more"` |
+| `x: filter({p: {a: 1}}, meta(type({a: 1}), {d: 1}))` | `{}` | `{"p":{"a":1}}` |
+| `x: filter({p: {a: 1}}, {a: type(1)})` | `{"p":{"a":1}}` | `{}` |
+| `x: {b: 1} & must({a: type(1)}, "m")` | `{"b":1}` | `must` |
+
+A mark stays where it is written, too. One on a call's argument, or on a
+value that meets the call, went to the call before the call was made, and
+a marked call is never made:
+
+| Document | Before | Now |
+|---|---|---|
+| `x: upper(hide(string) & match(1, 1, "a", "b"))`, `y: $.x` | `{"y":"A"}` | `{"x":"A","y":"A"}` |
+| `d: [1]`, `x: hide(list)`, `x: open(each($.d, _))`, `y: $.x` | `list` | `{"d":[1],"y":[1]}` |
+
+Five more had gone wrong on `main` alone, and answer as 0.76.3 does: a
+template that holds a `maybe()` ran out of passes; two defaults of one
+rank whose value is itself a choice clashed; a `match` lost the hidden
+members of a scrutinee read through a path or a name; a `match` that
+reads the map it stands in waited for ever against a bound, as in
+`x: {c: match($.x, min(1), 3, true), a: 2}`; and a choice that a path, a
+name or a call gives met a template's choice arm by arm, so
+`x: {&: *3 | "b", b: $.d}` with `d: *2 | 3` was `pref_rank_clash`.
+
+Rows: `match-pattern-*`, `match-hidden-*`, `match-typed-*` and
+`match-scrutinee-*` of `test/spec/gen-match.tsv`, `filter-condition-*`
+and `filter-member-*` of `test/spec/gen-filter.tsv`, `marked-meet-*` and
+`marked-argument-*` of `test/spec/marks.tsv`, `pref-twin-*` of
+`test/spec/pref.tsv`, `template-maybe-*` of `test/spec/maybe.tsv`,
+`match-own-*` of `test/spec/gen-match.tsv`, `spread-pref-path-*` and its
+kin of `test/spec/spread-pref.tsv`, and rows of the five checks in their
+own files.
+
 ### A path in an arm that names a place its own stands in is a recursion
 
 Both engines. Two maps that read each other are a recursion, and each
@@ -212,7 +423,7 @@ and `var-path-seg-written-twice-is-one-arm` and
 
 ### A default reads its value where it stands
 
-#1184, #1138 and #981. Both engines. `*v` is a default of what `v`
+#1184, #1138, #981 and #465. Both engines. `*v` is a default of what `v`
 gives, so a default over a call is one of what the call makes, one over
 a path is one of the value there, and one in a spread's template reads
 the instance it lands in. Both engines froze a default in the pass that
@@ -229,22 +440,1059 @@ when nothing is left to make. "Before" is `main` and 0.76.3 alike:
 | `m: {&: {k: integer, q: *.k}, p: {k: 2}}` | `no_path` | `q: 2` |
 | `m: {&: {k: integer, q: *.k \| integer}, p: {k: 2}}` | `mapval_spread_required` | `q: 2` |
 | `x: *{a: 1, b: maybe(.d)}` | `mapval_no_gen` | `{"x": {"a": 1}}` |
+| `x: *sum([1, 2]) \| number` | `no_gen` | `{"x": 3}` |
+| `b: *maybe($.gone) \| *1` | `conjunct` | `{"b": 1}` |
+| `x: {&: {k: *1 \| 2}}`, `x: {a: {k: maybe($.gone)}}` | `empty` | `{"x": {"a": {"k": 1}}}` |
+| `a: b: *key(0) \| "x"` | `{"a": {}}` | `{"a": {"b": "b"}}` |
+| `m: {&: {a: integer, b: *copy(.a) \| integer}, p: {a: 1}, q: {a: 2}}` | `m.q.b` is 1 | `m.q.b` is 2 |
+| `m: {&: {a: integer, b: *min(.a) \| string}, p: {a: 1, b: 2}}` | `no_scalar_unify` | `{"m": {"p": {"a": 1, "b": 2}}}` |
 
 The fourth row is a **breaking** change: a template's default that names
 a key of its instance wrote the arm beside it, with no error. The same
-default in a name's body already read the instance on `main`.
+default in a name's body already read the instance on `main`. `key()`
+under a default was never resolved: Go refused it, and TypeScript left
+the field out of the output with no error.
+
+Such a default meets another choice once its call is made. Until then the
+two are held, and a choice repeated is held once: each meet had
+multiplied the arms, so three templates with a default over a call, read
+through a path, never ended.
+
+A default beside checks over its siblings waits in a type, a name or a
+template for the use, which meets them all, and so does a default with no
+kind beside it. What the data gives in its stead meets the checks too. A
+path to a default reads the default's own paths where the path stands:
+
+| Document | Before | Now |
+|---|---|---|
+| `T: type({lo: integer, hi: integer, p: (*5 \| integer) & min(.lo) & max(.hi)})`, `x: $.T & {lo: 1, hi: 9}` | `invalid-arg` | `x.p` is 5 |
+| the same `T`, `x: $.T & {lo: 6, hi: 9, p: 7}` | `invalid-arg` | `x.p` is 7 |
+| `x: {lo: 1, p: *5 & min(.lo)} & {p: 7}` | `mapval_no_gen` | `x.p` is 7 |
+| `T: type({lo: integer, p: *5 & .lo})`, `x: $.T & {lo: 1}` | `x.p` is 5 | `x.p` is 1 |
+| `T: type({lo: integer, p: *5 \| *.lo})`, `x: $.T & {lo: 6}` | `x.p` is 5 | `disjunct_no_gen` |
+| `%T = {c: string, s: *{u: upper(..c)} \| any}`, `x: %T & {c: "a"}` | `x.s` is `"any"` | `x.s` is `{"u":"A"}` |
+| `x: {lo: 1, hi: *.lo \| integer, c: {d: ..hi, lo: 5}}` | `x.c.d` is 1 | `x.c.d` is 5 |
+| `x: {b: *.a \| integer} & {a?: integer}` | `ref` | `no_gen` |
 
 `vet` answers alike: a default over a call was `incomplete` or `invalid`
 for data the default allows. `vet` in TypeScript also answered `internal`
 on `main` for a document that is one default still waiting for a path,
-such as `*$.x`, and now answers `incomplete` as Go and 0.76.3 do.
+such as `*$.x`, and now answers `incomplete` as Go and 0.76.3 do. A
+default over an operation whose operand the data has still to give was
+`op`, a conflict, so a schema such as `k: {n: integer}`,
+`b: *($.k.n + 1) | integer` was `invalid` before any data. It is
+`no_gen`, as a default over a call that waits is, and the verdict is
+`incomplete`.
 
-A template prints its default as written, `&: {q: *$.z}` where it
-printed `&: {q: *3}`, so the canon and the hash of such a document
-change. Rows: `dr0` on in `test/spec/def-path.tsv` and in
+On `main`, Go read the data of `sum()` and its kin only once the call was
+due. A default over a conflict stood until then, so
+`y: *sum([1 & 2]) | (*1 | true)` was `disjunct_no_gen`, and of two errors
+in a document the engines could name a different one first. Go now reads
+the data at once, as TypeScript does, and `y` is 1.
+
+**The canon and the hash of a document whose template holds such a
+default change.** The template prints its default as written,
+`&: {q: *$.z}` where it printed `&: {q: *3}`. `aontu pkg refreeze`
+recomputes the canon pin a lock holds for such a package.
+
+Rows: `dr0` on in `test/spec/def-path.tsv` and in
 `test/spec/def-gen.tsv`, the `template-pref-` rows of
-`test/spec/maybe.tsv`, and `template-pref-copy-canon` in
-`test/spec/spread.tsv`.
+`test/spec/maybe.tsv` and `test/spec/spread.tsv`, `maybe-absent-*`,
+`maybe-present-*` and `template-default-*` of `test/spec/maybe.tsv`,
+`pref-over-*`, `arm-over-*`, `pref-waiting-*`, `pref-absent-*`,
+`*-default-beside-*`, `*-default-map-*`, `path-to-a-*default-*` and
+`default-over-an-*` of `test/spec/pref.tsv`, `type-choice-of-*` of
+`test/spec/disjunct.tsv`, `key-in-a-default*` of `test/spec/gen-key.tsv`,
+`spread-pref-a-*`, `spread-pref-an-*` and `spread-pref-reads-*` of
+`test/spec/spread-pref.tsv`, `fold-conflict-*` of `test/spec/agg.tsv`,
+and `vet-default-over-*` and `vet-copied-default-*` of
+`test/spec/vet.tsv`.
+
+### A copy of a choice keeps what its own place read
+
+Both engines. A path that copies a choice or a default now waits until
+the paths that lead from the choice into its own place are read. A copy
+taken before that dropped the arm that held such a path, or took another
+arm, with no error, and which it did followed the order of the lines.
+"Before" is `main`; 0.76.3 answers the first as `main` does and refuses
+the others:
+
+| Document | Before | Now |
+|---|---|---|
+| `y: $.x.p`, `x: {&: *{g: $.x.p.k} \| {}, p: {k: 1}}` | `y` is `{k: 1}` | `y` is `{g: 1, k: 1}` |
+| `y: $.p`, `p: (*{g: $.p.k} \| {}) & {k: 1}` | `y` is `{k: 1}` | `y` is `{g: 1, k: 1}` |
+| `p: (*{l: 1} \| {l: 2}) & {n: .l}`, `q: $.p` | `q` is `{l: 2, n: 2}` | `q` is `{l: 1, n: 1}` |
+
+Rows: `copy-*` of `test/spec/pref.tsv`.
+
+### A template that is a call is made for a member written as a kind
+
+In both engines, which now answer these as the definition does. The call
+was never made, with or without a default:
+
+| Document | Before | Now |
+|---|---|---|
+| `d: [1]`, `x: {&: sum($.d)}`, `x: {b: number}` | `mapval_no_gen` | `{"d": [1], "x": {"b": 1}}` |
+| `d: "a"`, `x: {&: maybe($.d)}`, `x: {b: string}` | `mapval_no_gen` | `{"d": "a", "x": {"b": "a"}}` |
+
+Rows: `spread-required-by-*` of `test/spec/spread-required.tsv`.
+
+### A template's calls are made at the members, however late another template meets it
+
+In both engines, which now answer these as the definition does. Where the
+other template came from a call, such as a `match()` or a `maybe()`, the
+calls of both were made where the templates stand, so a `key()` read the
+key of the map that holds the members, and a call that no member reads
+could refuse the document:
+
+| Document | Before | Now |
+|---|---|---|
+| `x: {&: {i: key()}} & match({a: 1}, {a: 1}, {&: {}})`, `x: {p: {}}` | `{"x":{"p":{"i":"x"}}}` | `{"x":{"p":{"i":"p"}}}` |
+| `x: {&: {i: match(key(), "p", 1, 2)}} & match({a: 1}, {a: 1}, {&: {}})`, `x: {p: {}}` | `{"x":{"p":{"i":2}}}` | `{"x":{"p":{"i":1}}}` |
+| `x: [&: key(0)] & match({a: 1}, {a: 1}, [&: string])`, `x: ["0", "1"]` | `scalar_value` | `{"x":["0","1"]}` |
+| `x: {&: {i: sum([1, 2])}} & match({a: 1}, {a: 1}, {&: {i: 4}})` | `scalar_value` | `{"x":{}}` |
+
+Rows: `template-*-late*` of `test/spec/list.tsv` and `map-template-*-late`
+of `test/spec/map.tsv`.
+
+### `move()` moves what a path names, and nothing that a call reads
+
+**Breaking.** In both engines, which now answer these as the definition
+does. `move()` hid every value its argument read, so what a call or a map
+inside the argument only read was lost from the output, and so was a map
+written in place under `close()`.
+
+| Document | Before | Now |
+|---|---|---|
+| `y: "b"`, `x: move(upper($.y))` | `{"x":"B"}` | `{"x":"B","y":"b"}` |
+| `y: 1`, `x: move($.y + 1)` | `{"x":2}` | `{"x":2,"y":1}` |
+| `x: move(close({a: 1}))` | `{}` | `{"x":{"a":1}}` |
+| `y: {a: 1}`, `x: move(close({b: $.y}))` | `{}` | `{"x":{"b":{"a":1}},"y":{"a":1}}` |
+
+A path under `meta()`, `deprecate()`, `type()`, `hide()`, `close()` or
+`open()` is moved as before. Rows: `move-through-*` and `move-of-*` of
+`test/spec/func.tsv`.
+
+### A call in a marked map is made where the map is read
+
+In both engines, which now answer these as the definition does. A map
+that is hidden or a type prints nothing, so the calls in it are left
+unmade there, and what reads the map makes them. A path to such a call
+was refused where another statement had marked the map and the call stood
+inside another call or a mark of its own, and `move()` of a map that
+waits for a call lost the value and said nothing:
+
+| Document | Before | Now |
+|---|---|---|
+| `d: [1]`, `x: type({})`, `x: {b: close(each($.d, _))}`, `y: $.x.b` | `mapval_no_gen` | `{"d":[1],"y":[1]}` |
+| `d: 1`, `x: type(any)`, `x: upper(match($.d, 1, "k", "j"))`, `y: $.x` | `scalar_value` | `{"d":1,"y":"K"}` |
+| `d: [4]`, `T: hide({b: sum($.d)})`, `x: move($.T)` | `{"d":[4]}` | `{"d":[4],"x":{"b":4}}` |
+| `d: [4]`, `T: type({b: sum($.d)})`, `x: move($.T) & {c: 1}` | `{"d":[4]}` | `closed` |
+
+Rows: `marked-map-*`, `marked-list-*` and `marked-value-*` of
+`test/spec/marks.tsv`, and `move-hidden-*`, `move-type-*` and
+`move-two-marks-*` of `test/spec/func.tsv`.
+
+### A copy makes the calls it holds where it stands
+
+**Breaking.** In both engines, which now answer these as the definition
+does. A copy reads each relative path again where the copy stands, and a
+call over such a path is made again there. A copy at its target's own
+depth left a call that still waited reading at the target, a copy taken
+once `match` or `filter` was made kept what it had made there, and a type
+whose member needs what only a use gives it was refused at every use, or
+had the member made from the kind alone.
+
+| Document | Before | Now |
+|---|---|---|
+| `T: {a: maybe(.k), k: *5 \| integer}`, `x: $.T & {k: 1}` | `x.a` is 5 | `x.a` is 1 |
+| `T: {a: each([..k], _), k: *5 \| integer}`, `x: $.T & {k: 1}` | `x.a` is `[5]` | `x.a` is `[1]` |
+| `T: {a: match(.k, 1, 2, 5, 6, 3), k: *5 \| integer}`, `x: $.T & {k: 1}` | `x.a` is 6 | `x.a` is 2 |
+| `T: {a: match(.n, 1, "hit", "miss"), n: *5 \| integer}`, `x: each([1], $.T)`, `x: [{n: 1}]` | `x.0.a` is `"miss"` | `x.0.a` is `"hit"` |
+| `T: {a: filter([1, 5, 6], ..n), n: *5 \| integer}`, `x: each([1], $.T)`, `x: [{n: 1}]` | `x.0.a` is `[1,6]` | `x.0.a` is `[1]` |
+| `T: type({a: filter([1, 5, 6], ..n), n: integer})`, `x: $.T & {n: 1}` | `x.a` is `[1,5,6]` | `x.a` is `[1]` |
+| `T: type({a: match(.k, 1, 2, 3), k: integer})`, `x: $.T & {k: 1}` | `x.a` is 3 | `x.a` is 2 |
+| `T: type({a: .k + 1, k: integer})`, `x: $.T & {k: 1}` | `mapval_no_gen` | `{"x":{"a":2,"k":1}}` |
+| `T: type({k: string, a: match(.k, "x", 1, 2)})`, `m: pack(["p", "q"], $.T) & {p: {k: "x"}, q: {k: "y"}}` | both `a` are 2 | `m.p.a` is 1, `m.q.a` is 2 |
+| `T: type({s: string, n: key(), r: .s + "-" + .n})`, `m: {a: $.T & {s: "x"}}` | `mapval_no_gen` | `m.a` is `{"n":"a","r":"x-a","s":"x"}` |
+| `people: {ann: {name: key(), greeting: "hi " + .name}}`, `first: $.people.ann.greeting` | `first` is `"hi ann"` | `first` is `"hi "` |
+| `t: type({n: any, x: maybe(.n.a)})`, `y: $.t & {n: {a: 1}}` | `scalar_kind` | `y.x` is 1 |
+| `t: {m: {k: maybe(..q)}}`, `y: {z: $.t.m, q: 2}` | `y.z` is `{}` | `y.z` is `{"k":2}` |
+| `t: {q: 1, m: {k: maybe(..q)}}`, `y: {z: match(.r, 2, $.t.m), r: 2}` | `y.z` is `{"k":1}` | `y.z` is `{}` |
+
+So a member that a type, a hidden map or a name computes from another is
+computed for each use, and for each member that `pack()`, `each()` or a
+map's template makes from it. 0.76.3 computed it once, with no data, so
+such a member was wrong and nothing said so.
+
+The last three rows are `maybe()`, which is read again too: one that finds
+nothing where it is written may find a value in the copy, and the reverse.
+In the row above them `first` stands at the top of the document, whose key
+is the empty text, and `first: $.people.ann.name` reads that key too. Give
+`name` as text, or write the `greeting` where the person stands, to read
+the person's own.
+
+Two more had gone wrong on `main` alone, and answer as 0.76.3 does. What
+a call reads by a path is data, and a copy of the call keeps it as it is
+read there: with `a: {k: 1, l: [..k]}` and `b: {s: sum($.a.l), k: 5}`, a
+copy of `$.b` that another call makes had 5 for `s`, and has 1. In
+TypeScript, a fold over a template and a `maybe()` waited for ever, as in
+`x: sum({&: min(0), a: maybe($.d)})`.
+
+Rows: `copy-same-depth-*`, `type-waits-for-its-use-*`, `late-copy-*`,
+`type-in-a-pack-*`, `type-in-an-each-*`, `hide-in-a-pack-*`,
+`type-key-*`, `hide-key-*`, `type-outer-path-*` and `copy-of-a-*` of
+`test/spec/ref.tsv`, `filter-condition-in-a-type*` of
+`test/spec/gen-filter.tsv`, `*-over-a-maybe*` of `test/spec/agg.tsv`, and
+`type-maybe-*`, `hide-maybe-*`, `maybe-in-a-late-copy*` and `maybe-over-*`
+of `test/spec/maybe.tsv`.
+
+### A sealed schema computes its members from the data beside it
+
+In both engines, which now answer these as the definition does.
+`close()`, `open()`, `meta()` and `deprecate()` around a map or a list
+waited for every call in it before they met what stands beside them. A
+call that only this data settles was never made, so a sealed schema
+could hold no computed member:
+
+| Document | Before | Now |
+|---|---|---|
+| `m: close({s: string, r: match(.s, "x", 1, 2)}) & {s: "x"}` | `mapval_no_gen` | `{"m":{"r":1,"s":"x"}}` |
+| `m: close(pack(["a"], {s: string, r: "h" + .s})) & {a: {s: "x"}}` | `mapval_no_gen` | `{"m":{"a":{"r":"hx","s":"x"}}}` |
+| `m: close({s: integer, r: match(.s, 1, {t: 1}, 2)}) & {s: 1, r: {u: 1}}` | `mapval_no_gen` | `closed` |
+
+The seal reaches what such a call makes, as it reaches the rest of the
+schema, and stops at an `open()` there. The JSON Schema of a sealed list
+closes a name its template holds for a member, as evaluation does. Rows:
+`sealed-schema-*`, `sealed-schemas-*`, `sealed-pack-*`, `sealed-name-*`,
+`opened-*`, `noted-*` and `seal-*-its-data-settles*` of
+`test/spec/seal.tsv`, `vet-sealed-*` and `vet-opened-*` of
+`test/spec/vet.tsv`, and `js-closed-list-spread-holding-*` of
+`test/spec/jsonschema.tsv`.
+
+### A type or a name joins two of its fields
+
+In both engines, which now answer these as the definition does. An
+operation that waited for one operand kept the kind it had read in the
+other, `integer` for a `port` still to come. So a member that joins two
+fields was refused in a type, a name or a sealed map, whatever the data
+gave:
+
+| Document | Before | Now |
+|---|---|---|
+| `%T = {host: string, port: integer, url: .host + ":" + .port}`, `y: %T & {host: "h", port: 80}` | `mapval_no_gen` | `y.url` is `"h:80"` |
+| `y: close({a: integer, b: integer, u: .a + 1 + .b})`, `y: {a: 1, b: 2}` | `mapval_no_gen` | `y.u` is 4 |
+| `%T = {a: any, b: any, u: .a + "-" + .b}`, `x: %T & {a: "p", b: "q"}` | `scalar_value` | `x.u` is `"p-q"` |
+
+An operation that waits beside a kind, a check, a map or a list is made
+first and then meets it. It was refused as written there, in a template,
+in a meet, and in the data that `vet` reads:
+
+| Document | Before | Now |
+|---|---|---|
+| `x: {b: .a + 1} & {b: (.a + 1) & integer} & {a: 1}` | `not-scalar-type` | `x.b` is 2 |
+| `x: {k: {a: 1}} & {&: {b: .a + 1}} & {&: {b: integer}}` | `not-scalar-type` | `x.k.b` is 2 |
+| the schema `x: min(3)` with the data `x: $.z + 1`, `z: 5` | invalid | valid |
+| the schema `l: [1, 2]` with the data `l: $.k + [2]`, `k: [1]` | invalid | valid |
+
+Where the schema refuses what such a sum makes, the finding's `actual` is
+the value made, `2` where it was `$.z+1`, and it still points at the sum
+in the data. A sum of two literals has a place there too, where the
+finding had named the schema for both sides.
+
+An operation that waits prints its paths as they are written,
+`.host+":"+.port` where it was `.host+":"+integer`, so the `hash` of a
+document that holds one changes. Rows: `name-joins-*`, `type-joins-*`,
+`hide-joins-*`, `sealed-*joins-*`, `template-name-joins-*`,
+`name-adds-three` and `name-checks-*` of `test/spec/ref.tsv`, and
+`vet-*-joins-*`, `vet-sum-*` and `vet-residual-op-keeps-its-document` of
+`test/spec/vet.tsv`.
+
+### A type or a name states a check or a call over its own fields
+
+In both engines, which now answer these as the definition does. A check
+beside a kind, `hi: integer & min(.lo)`, was refused where it's written
+if `lo` is still a kind there, and so was a call that takes a value.
+Only a template could hold either. In a `type()`, a `hide()` or a
+declared name it now waits, and each use makes it over its own fields:
+
+| Document | Before | Now |
+|---|---|---|
+| `%R = {lo: integer, hi: integer & min(.lo)}`, `r: %R & {lo: 3, hi: 4}` | `invalid-arg` | `{"r":{"hi":4,"lo":3}}` |
+| the same `%R`, `r: %R & {lo: 3, hi: 2}` | `invalid-arg` | `constraint` |
+| `t: type({c: string, u: upper(.c)})`, `x: $.t & {c: "a"}` | `func_arg` | `{"x":{"c":"a","u":"A"}}` |
+| `t: type({n: list, p: pack(.n, {v: 1})})`, `x: $.t & {n: ["a"]}` | `pack_data` | `x.p` is `{"a":{"v":1}}` |
+| `%T = {l: list, v: each(.l, {v: _})}`, `x: %T & {l: [1]}` | `scalar_kind` | `x.v` is `[{"v":1}]` |
+| `T: type({s: string, z: string, m: match(.z, upper(.s), 1, 2)})`, `x: $.T & {s: "a", z: "A"}` | `mapval_no_gen` | `x.m` is 1 |
+| `T: type({s: string, r: match(.s, "a", "b", "c") + "A"})`, `x: $.T & {s: "a"}` | `x.r` is `"cA"` | `x.r` is `"bA"` |
+| `%T = {c: string, v: match("A", (upper(.c) \| "z"), 1, 2)}`, `x: %T & {c: "a"}` | `x.v` is 2 | `x.v` is 1 |
+
+A map or a list in a pattern of `match`, or in the arguments of a check,
+reads its paths from the place of the call, whichever argument it is.
+`x: {b: 5} & match({k: 1}, {k: ..b}, {v: 2}, {v: 3})` with `b: 1` was
+`mapval_no_gen`, and `x` is `{"b":5,"v":2}`.
+
+What stands as output is refused as before, and so is a conflict between
+two values or two kinds, wherever it stands: with `a: 1`,
+`check: hide($.a & min(3))` is still an error. `aontu vet` judges the
+schema as written, so there a check beside a kind in a type or a name is
+still an `error`. Written alone, `hi: min(.lo)`, or in a template, it is
+judged with the data.
+
+Two answers had changed on `main` alone. A choice that loses an arm to a
+kind, or to a default the data may replace, makes that arm again in each
+copy: `t: type({lo: integer, hi: *9 | integer & min(.lo)})` with
+`x: $.t & {lo: 3, hi: 4}` was `empty`, and `hi` is 4 as in 0.76.3. A check
+that waits prints as written, `min(.lo)`, where it printed as
+`constraint()`, which nothing reads back.
+
+**Breaking**, on `main` already: a check in an arm of a choice is made,
+and one over a choice still to make is refused there as it is elsewhere.
+0.76.3 dropped the check with its arm, so
+`x: {lo: *1 | integer, hi: *9 | integer & min(.lo)}` took
+`{lo: 7, hi: 5}`, which is now `empty`. So is `{hi: 5}`, where `lo` is
+still the choice `*1 | integer`, until the data gives `lo` too. Two
+defaults that bound each other, `lo` with `max(.hi)` and `hi` with
+`min(.lo)`, are `empty` once the data gives both, except in a template,
+which checks each member.
+
+Rows: `*-check-over-*`, `*-hash-form*`, `copy-arm-*`, `ring-of-*`,
+`waiting-check-canon-*`, `*-over-a-call*`, `type-contains-a-call*`,
+`check-map-argument-*` and `type-each-with-a-check-*` of
+`test/spec/constraint-cross.tsv`, `*-call-over-*`, `*-each-over-*`,
+`*-fold-over-*` and `*-join-over-*` of `test/spec/ref.tsv`,
+`*match-pattern-*` and `type-match-*` of `test/spec/gen-match.tsv`,
+`type-fold-in-a-*` and `type-match-in-a-sum` of `test/spec/agg.tsv`, and `vet-*-check-*` of `test/spec/vet.tsv`.
+
+### A path waits for what a template gives the member it names
+
+**Breaking.** #691, in both engines, which now answer these as the
+definition does. A path to a member that had yet to meet its container's
+template read the member as it stood, so the answer turned on the order
+the statements are written in. Written first, the path was refused, or
+copied the member without what the template gives and said nothing. A
+template could not read a sibling it supplies itself, and a member could
+not read one the template gives it.
+
+| Document | Before | Now |
+|---|---|---|
+| `y: $.x.p`, `x: {&: {n: 1}, p: {}}` | `y` is `{}` | `y` is `{"n":1}` |
+| `y: $.x.p.n`, `x: {&: {n: 1}, p: {}}` | `no_path` | `y` is 1 |
+| `y: *{n: $.x.p.k} \| {}`, `x: {&: {k: 2}, p: {}}` | `y` is `{}` | `y` is `{"n":2}` |
+| `a: {k: {}, &: {v: .w, w: 1}}` | `no_path` | `{"a":{"k":{"v":1,"w":1}}}` |
+| `x: {&: {n: 1}, p: {m: .n}}` | `no_path` | `{"x":{"p":{"m":1,"n":1}}}` |
+| `m: {&: {e: [1], a: sum(.e)}, p: {k: 1}}` | `no_path` in TypeScript | `{"m":{"p":{"a":1,"e":[1],"k":1}}}` |
+
+So `first: $.people.ann.greeting` can stand above the map whose template
+builds each `greeting` from the `name` the data gives. A path beside a
+choice waits the same way for the choice's peers, where it read an arm
+before the data had met it:
+
+| Document | Before | Now |
+|---|---|---|
+| `p: (*{m: .h} \| {}) & {h: [1]}` | `ref` | `{"p":{"h":[1],"m":[1]}}` |
+| `p: (*{l: 1} \| {l: 2, k: 2}) & {k: {c: 1}, n: match(.l, 1, "one", "two")}` | `mapval_no_gen` | `p.n` is `"one"` |
+
+It waits for what the member still computes, too: a path, a call or a
+check that stands beside a kind or a map there. And where a map has more
+than one template, each member reads the paths that lead out of them:
+
+| Document | Before | Now |
+|---|---|---|
+| `x: {c: {d: ..a}, a: .b & {k: 1, l: .k}, b: {j: 2, i: .j}}` | `no_path` | `x.c.d` is `{"i":2,"j":2,"k":1,"l":1}` |
+| `x: {&: {&: {b: .a + 1}} & {&: {c: integer}}, m: {k: {a: 1, c: 1}}}` | `no_path` | `x.m.k` is `{"a":1,"b":2,"c":1}` |
+
+Four more had gone wrong on `main` alone. In Go, a `match` that chooses
+by a sibling, in a name's body, never settled where the name is used at
+the top of a document (#1278). A path that leads through another path to
+a value the data has still to settle was reported as naming nothing, so
+`aontu vet` called the schema `invalid` where it is `incomplete` (#1279).
+In TypeScript, `at()` over a member that a template supplies was
+`no_path`, as `sum()` and `join()` were in 0.76.3 (#1281). And a value
+tried against a schema was tried before the call the schema reads was
+made, where the trial is written first: `x: filter([1, 2, 3], min($.q))`
+with `q: sum([1, 1])` dropped every member. `filter()`, `match()`,
+`emit()` and `contains()` wait for what their conditions, patterns and
+schemas read.
+
+Rows: `path-at-a-*`, `path-to-a-*`, `path-in-a-template-*`,
+`*path-waits-*`, `copied-path-template-*`, `list-path-*`,
+`member-reads-*`, `template-reads-*`, `*-of-a-templates-member*`,
+`name-with-a-match-*` and `template-path-*` of `test/spec/ref.tsv`, with
+their kin in `test/spec/pref.tsv`, `test/spec/disjunct.tsv` and
+`test/spec/spread-pref.tsv`, `templates-meet-*` of
+`test/spec/spread.tsv`, `vet-path-through-*`, `vet-path-past-*` and
+`vet-default-over-a-path-*` of `test/spec/vet.tsv`, and
+`filter-condition-*`, `match-pattern-*-reads-a-sum*`,
+`emit-pattern-*-reads-a-sum*` and `contains-*-reads-*` of the
+`gen-filter`, `gen-match`, `gen-emit` and `constraint-contains` files.
+
+### An `emit()` waits for what its table, pieces and replacements read
+
+**Breaking.** In both engines, which now answer these as the definition
+does. A template's piece that reads what a call makes, and is written
+before that call, was placed before the call was made. A piece that
+comes to be a list splices into the output, and one placed too early
+nested instead. A `replace` value read that early was refused.
+
+| Document | Before | Now |
+|---|---|---|
+| `x: emit([0], {match: number, body: [filter($.l, above(1)), 9]})`, `l: each([1, 2, 3], _)` | `x` is `[[2,3],9]` | `x` is `[2,3,9]` |
+| `x: emit([0], {match: number, body: [match($.m, 1, [4, 5], 6), 9]})`, `m: sum([0, 1])` | `x` is `[[4,5],9]` | `x` is `[4,5,9]` |
+| `x: emit([0], {match: number, body: [maybe($.l.0), 9]})`, `l: each([[1], 2], _)` | `x` is `[[1],9]` | `x` is `[1,9]` |
+| `x: emit([0], {match: number, body: ["aXb"], replace: {X: $.q.0}})`, `q: each([1, 2], _)` | `replace_value` | `x` is `["a1b"]` |
+
+With the call written first, each was already as it is now. Three
+plainer shapes had gone wrong on `main` alone: a piece that is the path
+itself, `body: [$.l, 9]`, a replacement that is, `replace: {X: $.q}`, and
+a table a call makes, `emit([1], $.q)` with
+`q: each([1], {match: 1, body: ["x"]})`, which was `emit_table`.
+
+A check in a template's body reads the node, as every other value there
+does. The first two were `no_path` in 0.76.3, and in Go on `main`:
+
+| Document | Now |
+|---|---|
+| `x: emit([{a: 1}], {match: {a: number}, body: [{b: 5 & min(.a)}]})` | `{"x":[{"b":5}]}` |
+| `x: emit([{a: 1}], {match: {a: number}, body: [{b: must(.a, "m") & 1}]})` | `{"x":[{"b":1}]}` |
+| `x: emit([{a: 7}], {match: {a: number}, body: [{b: 5 & min(.a)}]})` | `constraint` |
+
+Rows: `emit-piece-*`, `emit-replacement-*`, `emit-table-*` and
+`emit-body-*` of `test/spec/gen-emit.tsv`.
+
+### A check in a copied body reads the copy's own siblings
+
+**Breaking.** #812, in both engines, which now answer these as the
+definition does. `must()`, `nof()`, `contains()`, `len()` and the bounds
+kept what they read where their body is written, when a name, a type or a
+path placed the body elsewhere. A bound was refused, and the others were
+dropped, so a document that breaks the rule was accepted. In a map
+spread's template, TypeScript read the check's paths at the template,
+where they name nothing.
+
+| Document | Before | Now |
+|---|---|---|
+| `t: type({a: integer, b: must(.a, "m")})`, `m: $.t & {a: 1, b: 2}` | `{"m":{"a":1,"b":2}}` | `must` |
+| `t: type({a: integer, b: min(.a)})`, `m: $.t & {a: 2, b: 3}` | `invalid-arg` | `{"m":{"a":2,"b":3}}` |
+| `%T = {a: integer, b: must(.a, "m")}`, `m: %T & {a: 1, b: 2}` | `mapval_no_gen` | `must` |
+| `m: {&: {a: integer, b: must(.a, "m")}, p: {a: 1, b: 1}}` | `no_path` in TypeScript | `{"m":{"p":{"a":1,"b":1}}}` |
+| `m: {&: {a: integer, b: min(.a)}, p: {a: $.s, b: 3}, q: {a: 1, b: 3}}`, `s: $.t`, `t: 5` | `m.p` is `{"a":5,"b":3}` | `constraint` |
+
+In the last row each member's check was asked with the last member's
+value.
+
+A rule over a record's own fields can now be stated once, in a type, a
+name or a template, and holds for every record. A document that such a
+rule refuses, and that 0.76.3 accepted, is refused here. One more had gone
+wrong on `main` alone, in TypeScript: a choice that holds a check over a
+path to nothing admitted what no arm holds, so
+`b: (when($.gone, 1, 2) | string) & 2` was `{"b":2}`, and is refused as
+in 0.76.3.
+
+Rows: `copied-check-*` and `waiting-check*` of
+`test/spec/constraint-cross.tsv`, `template-*-of-a-sibling-by-a-path` of
+`test/spec/spread.tsv`, and `vet-copied-check-*` of `test/spec/vet.tsv`.
+
+### A value that holds a written `nil` matches nothing
+
+**Breaking.** In both engines. A written `nil` takes no value, so a map
+or a list that holds one at a member it must have is no value, and
+matches no pattern of `match` and no condition of `filter`. `match` took
+such a value where the rest of it matched, and `filter` was refused or
+kept nothing:
+
+| Document | Before | Now |
+|---|---|---|
+| `x: match({a: 1, k: nil}, {a: 1}, 5, 6)` | 5 | 6 |
+| `x: match({k: nil}, {k: 2}, 5, 6)` | 5 | 6 |
+| `x: filter([{k: nil}, {k: 2}], {k: 2})` | `literal_nil` | `[{"k":2}]` |
+| `x: filter({a: {k: nil}, b: {k: 2}}, map)` | `{}` | `{"b":{"k":2}}` |
+| `x: filter([nil, 2], any)` | `[]` | `[2]` |
+
+Rows: `match-a-*-with-a*nil*` and `match-by-a-map-with-a-nil` of
+`test/spec/gen-match.tsv`, and `filter-a-*nil*` of
+`test/spec/gen-filter.tsv`.
+
+### A long chain written last to first has one limit, whatever its links
+
+**Breaking.** In both engines. Where each field reads the next one written
+below it, a pass of the evaluation resolves one link, and there are nine
+passes, so a chain of ten plain paths is `budget_passes`, as before. A
+link that is a call, an operation or a check, or a path beside a kind,
+read the field below it before that had its value. It waits for it now,
+and has the same limit:
+
+| Longest chain written last to first | Before | Now |
+|---|---|---|
+| plain paths, `$.next` | 9 | 9 |
+| `upper($.next)`, `$.next + 1`, `copy($.next)` | no limit | 9 |
+| `$.next & integer`, `min($.next) & 1`, `maybe($.next)` | no limit | 9 |
+| `match($.next, 1, 1, 2)` | 3 | 9 |
+
+Written first to last, a chain of any length resolves, in 0.76.3 and now.
+Write a longer chain in that order, or raise `trust.budget.passes`. Rows:
+`budget-chain-*` of `test/spec/budget.tsv`.
+
+### A definition that refers to itself behind a call works at any depth, in any order
+
+**Breaking.** In both engines. A definition may lead back to itself from
+inside a call, a check or a default, as in `maybe($.T)`,
+`match(.op, "neg", %E, integer)`, `copy($.T)`, `filter(.items, %T)`,
+`nof(1, $.T, string)` or `when({v: integer}, %T)`. Whether one did was
+read from the document as it stood at that moment, so the answer turned
+on the order of the statements, on a `type()` around the definition, and
+on how many levels the data has:
+
+| Document | Before | Now |
+|---|---|---|
+| `t: $.T & {n: {n: {v: 1}}}`, `T: {v?: integer, n?: match($.k, 1, $.T)}`, `k: 1` | `unify_cycle` | `t` is `{"n":{"n":{"v":1}}}` |
+| `A: {v?: integer, b?: maybe($.B)}`, `B: {w?: integer, a?: maybe($.A)}`, `t: $.A & {b: {a: {v: 1}}}` | `unify_cycle` | `t` is `{"b":{"a":{"v":1}}}` |
+| `T: type({v?: integer, n?: maybe($.W)})`, `W: type($.T)`, `t: $.T & {n: {v: 1}}` | `mapval_no_gen` | `t` is `{"n":{"v":1}}` |
+| `T: {v?: integer, n?: map & maybe($.T)}`, `t: $.T & {n: {v: 1}}` | `scalar_kind` | `t` is `{"n":{"v":1}}` |
+| `t: %T & {v: 1}`, `%T = {v?: integer, l?: filter([{v: 1}, {v: x}], %T)}` | did not end | `t` is `{"l":[{"v":1}],"v":1}` |
+| `%E = {op: string, arg?: match(.op, neg, %E, integer)}`, `e: %E & {op: neg, arg: {op: lit, arg: 5}}` | `not-scalar-type` | `e` is `{"arg":{"arg":5,"op":"lit"},"op":"neg"}` |
+
+So a schema for an expression tree checks each level by its own operator,
+however deep the tree. In TypeScript, write such a definition as a name:
+the parser still runs out of stack on `match(.op, neg, $.E, integer)`,
+where a path is the first argument and a later one too.
+
+A definition that extends itself gives its own fields to every level, and
+a value that breaks them is refused at any level:
+
+| Document | Before | Now |
+|---|---|---|
+| `%x = {side?: string, l?: {side: "l"} & %x}`, `y: %x & {l: {l: {}}}` | `unify_cycle` | `y.l.l.side` is `"l"` |
+| the same `%x`, `y: %x & {l: {l: {side: "r"}}}` | `unify_cycle` | `scalar_value` |
+
+And a definition is a recursion however far down the path back to it
+stands. One nine levels down or more was taken for a plain map, so a copy
+of it that meets nothing was `{}`. It is refused as
+`recursion_unexpanded`, as one of two levels is. Write `$.T & {}` for the
+empty one.
+
+A file that uses such a definition itself, `r: {a: 1, n?: $.r}` beside
+`d: $.r & {n: {}}`, may be included anywhere, where it was `no_path` below
+the top of the document that includes it.
+
+Rows: `recursion-behind-*`, `mutual-recursion-behind-*`,
+`expression-tree-*`, `extended-recursion-*`, `recursion-beside-a-kind*`,
+`recursion-ten-levels-*`, `recursion-through-a-*`,
+`recursion-in-a-*template*`, `copied-*-is-shown` and
+`canon-of-a-recursion-*` of `test/spec/recursion.tsv`, and
+`rp-recursion-*` of `test/spec/root-paths.tsv`.
+
+### `key()`, and a path by position, read where a list's element stands
+
+**Breaking.** #539, in both engines. A list holds no position for an
+element that is absent, or that its own `hide()` or `type()` leaves out,
+which is the entry "A list holds no position for a marked element or one
+that is absence" below. `key()` and `index()` behind an absent element
+still read the position the document writes, and read the one the element
+has in the list now.
+
+A path reads the element written at its position. That counts an element
+found absent, which a path to it reads as absent, and none that its own
+mark leaves out. A path that leads on through an absent element reads the
+list as it stands in the end:
+
+| Document | Before | Now |
+|---|---|---|
+| `x: [maybe($.z), {i: key()}]` | `{"x":[{"i":"1"}]}` | `{"x":[{"i":"0"}]}` |
+| `x: each([1], [hide("h"), key(0)])` | `{"x":[["1"]]}` | `{"x":[["0"]]}` |
+| `t: {n: [hide($.q), 2]} & {n: [2]}`, `q: sum([0, 1])` | `scalar_value` | `t` is `{"n":[2]}` |
+| `x: [maybe($.z), 5, 7]`, `y: $.x.1` | `y` is 5 | the same |
+| `x: [hide(7), 1, 2]`, `y: $.x.0` | `y` is 7 | `y` is 1 |
+| `x: [hide(7), 1, 2]`, `y: $.x.1` | `y` is 1 | `y` is 2 |
+| `x: [maybe($.z), {a: 5}]`, `y: $.x.0.a` | `no_path` | `y` is 5 |
+| `x: [maybe($.z), {a: 5}]`, `y: maybe($.x.0.a)` | no `y` | `y` is 5 |
+
+A `maybe()` that asks only for something below its own place finds
+nothing, and is absent: `x: [1, maybe($.x.1.k), 2]` was `ref`, and is
+`{"x":[1,2]}`.
+
+The mark counts wherever it is made: with the list, as in the `each()`
+above, by what a `match()` chooses, or over a path to what a call makes.
+Two lists that meet pair their elements once each knows which of its own
+stand.
+
+Rows: `key-*-an-absent-element*`, `key-behind-*` and their kin of
+`test/spec/gen-key.tsv`, `index-*-absent-element*` and
+`index-behind-*` of `test/spec/index.tsv`, `list-pairs-once-*` of
+`test/spec/list.tsv`, `position-*` of `test/spec/ref.tsv`,
+`maybe-of-a-member-of-its-own*` of `test/spec/maybe.tsv`, `rp-list-*` of
+`test/spec/root-paths.tsv`, and `why-*` of `test/spec/why.tsv`, where
+`aontu model why` names the sources of the element a position holds.
+
+### `model why` lists a call that waits as its author wrote it
+
+In TypeScript, which now answers as Go does. With `k: integer` and
+`x: match($.k, 2, {a: 5}, {a: 1})`, `aontu model why '$.x'` listed the
+call with what it had read of `$.k`, `match(integer,2,{"a":5},{"a":1})`.
+A template written inside another template has the role `spread`, as the
+outer one has.
+
+Rows: `why-of-a-*` of `test/spec/why.tsv`.
+
+### The hash form keeps what a `maybe()` waits for, and equal kinds fold in Go
+
+In both engines, the canonical text and the hash form of a `maybe()` over
+a call that still waits hold the call. They were `maybe()`, so
+`t: type({n: list, s: maybe(at(.n, 5))})` had the content hash of the
+type that asks for `at(.n, 6)`.
+
+In Go, a choice of two equal kinds, or of two equal maps that hold one,
+folds to a single arm. It was `map|map` where TypeScript wrote `map`, and
+the engines gave one document two content hashes.
+
+Rows: `waiting-*`, `equal-*`, `kinds-with-two-titles*` and
+`a-deprecated-kind-beside-a-plain-one*` of `test/spec/hcanon.tsv`.
+
+### A document that reads its own place is refused at once
+
+In both engines. A map whose template or member reads the map holds
+itself again at every level, and the depth budget ends that. Each level
+tried more than one meet, and each of those ran to the budget, so
+`x: {&: 3, a: $.x, c: $.x}` and `y: {&: *{a: 1}, c: $.y}` never ended,
+and `x: each({c: pack({&: {c: 1}, c: $.x}, _)}, _)` ended Go's process
+with a stack overflow. A meet refused as a cycle is not tried again, and
+each of these is refused in under a second. A choice whose other arm
+stands keeps it: `x: {&: {c: 1}, a: *$.x | {d: 2}}` is
+`{"x":{"a":{"c":1,"d":2}}}`, where it was `disjunct_no_gen`.
+
+Go no longer spends minutes on calls nested in each other's data, nor on
+a check whose argument reads the place of the check. A choice drops an
+arm that runs past the budget and tries the next as deep, so a document
+is refused once 100 meets have been refused for depth. Rows:
+`budget-depth-self-read-*` and its neighbours of `test/spec/budget.tsv`.
+
+### `copy()` copies what a call makes, and lifts seals and marks inside a choice
+
+In both engines, which now answer these as the definition does.
+
+- `copy()` and `open()` lift a seal inside a choice's arm and inside a
+  default, as they lift one inside a map. `open(close({b: 1}) | string) &
+  {c: 1}` was `empty`, and takes the key.
+- `x: copy($.y) & {c: 1}` takes the key wherever `y: close({b: 1})` is
+  written, and so does a copy of a name. It was `closed`, and lately only
+  where the copy was written first.
+- What a call makes in a copy is copied too: `copy({a: match(1, 1,
+  close({b: 1}), 2)}) & {a: {c: 1}}`, and a copy of a path to such a
+  value, take the key, which was `closed`. A call that still waits is
+  written `copy(match(...))` in canonical text, so the content hash of a
+  document tells it from the call alone.
+- A mark inside a default is lifted by `copy()` of a literal, by a
+  recursion's next level and by `relate()`. `copy(*type({a: 1}) | 2)` was
+  `{}` in TypeScript, and is `{"a":1}`. A path or a name lifts it too,
+  whether the mark is made yet or not: `t: $.u` with
+  `u: *type({x: 1})` was `{}`, and is `{"t":{"x":1}}`.
+
+Four more had gone wrong on `main` alone, and answer as 0.76.3 does where
+it could read them:
+
+- A call inside what `copy()` copies reads its own arguments as it does
+  anywhere else. `copy()` took `close()`, `hide()` and `type()` off them,
+  so `copy({r: match({a: 1, b: 2}, close({a: 1}), "all", "more")})` took
+  the first arm, a `filter` by a sealed map kept what it should drop, and
+  `copy({a: sum([1, hide(2)])})` came to 3.
+- A copy of a value that `open()` holds is held open too, which is most of
+  #1128's fifth item. With `y: open({b: 1})`, both engines sealed
+  `x: close({p: copy($.y)})` at `p`.
+- An element that `hide()` or `type()` marks is left out of a literal's
+  copy, as it is left out of a path's: `copy({a: [hide(1), 2]})` is
+  `{"a":[2]}`.
+- A path, or `at()`, that reads a choice a bare `close()` sealed copies it
+  sealed. With `y: close() & (*{b: 1} | string)`, `x: $.y & {c: 1}` took
+  the key, and is `empty`. In Go alone, `move()` of a literal dropped a
+  default's own value.
+
+Rows: `open-*`, `bare-open-*`, `copy-*`, `a-path-copies-*` and
+`at-copies-*` of `test/spec/seal.tsv`, and `copy-*`, `recursion-clears-*`,
+`relate-clears-*`, `path-lifts-*` and `move-keeps-*` of
+`test/spec/marks.tsv`.
+
+### A name every JavaScript object has is a name like any other
+
+In TypeScript alone, where `constructor`, `toString`, `__proto__` and
+their kind were read off the host's own objects. Go was right.
+
+- A call of such a name is `unknown_function`, and a variable of one
+  `unknown_var`. `constructor(1)` generated `{"peg":[1]}`, `toString()`
+  stopped the engine, and `$constructor` was `invalid_var_kind`.
+- `__proto__` is a key like another in a `pack` template, in an `emit`
+  body and in what a `match` reads. The first two were `internal`, and
+  the third took an arm the value did not fit.
+- An elided value under such a key is `elided_value`, as in 0.76.3. On
+  `main` it stopped the engine.
+- `aontu explain constructor` says there is no such code, and a view of
+  `kind: constructor` is refused as an unknown kind.
+
+Rows: `errc-func-named-*` and `errc-var-named-*` of
+`test/spec/error.tsv`, `value-elide-inherited*` of
+`test/spec/elision.tsv`, `emit-binds-a-proto-key`,
+`match-scrutinee-proto-key`, `place-in-a-proto-key`,
+`load-ext-toml-inherited-names` and `views-kind-is-no-inherited-name`.
+
+### An alias declaration is no key of its document
+
+- `aontu trim --check` stopped with a `TypeError` in TypeScript on a file
+  that declares a name, and it answers as Go does.
+- `aontu model get --keys`, `--types` and `--canon` at the root, and the
+  stanza `aontu agentsmd` writes, listed the declarations among the
+  document's keys, each engine under a different name. They list the
+  document's own keys, and a misspelled path is never answered with a
+  declaration.
+- Go wrote `"default": null` in a JSON Schema for a default inside
+  `type()` or `hide()`. It writes the default, as TypeScript does.
+
+Rows: `trim-alias-beside-a-redundant-entry`, `query-alias-*`,
+`agentsmd-aliases` and `export-default-*` of `test/spec/jsonschema.tsv`.
+
+### An anchored `vet` counts what a definition holds, and a long chain of keys is refused before the parse
+
+- `aontu vet --at` a definition inside `type()` or `hide()` counted none
+  of the members of a list or a map, in both engines: `len(min(1))`
+  refused every document, `unique()` admitted a repeat, and `contains()`
+  found nothing. It counts them now, as evaluating the definition does.
+- A chain of keys, `a: b: c: ...`, past twice the depth budget is
+  refused with `max_depth` before the parse, as nested brackets are. A
+  document of 20,000 keys, 40 kB, ran TypeScript out of memory and took
+  Go four seconds. The place is the key that passes the bound, where a
+  shorter chain is still placed at the first value past the budget.
+- TypeScript reads a file of a `{mem}` include profile by the name the
+  include writes, as Go does. With an entry path set, it found a file
+  only under its whole path. An include named as a property every
+  JavaScript object has, `@"constructor"`, is `multisource_not_found`
+  there, where it was `include_extension`.
+
+Rows: `vet-at-marked-bag-*`, `vet-at-hidden-map-over-its-bound` and
+`vet-at-path-template-*` of `test/spec/vet.tsv`, and
+`budget-parse-chain-*` of `test/spec/budget.tsv`.
+
+### A module is verified once in an evaluation, and its problems stand in its file
+
+Found bringing the package system to this engine, and in both engines
+unless one is named.
+
+- A pinned module is checked by evaluating it, and each level of a
+  closure was evaluated twice for every level above it, so a chain of
+  eight packages took 20 seconds in TypeScript and one of sixteen 90 in
+  Go. A module's hash is now remembered for one evaluation, and a level
+  costs one step. No answer changes, the depth limit's included.
+- `aontu pkg manifest --against` and `aontu publish` compared a package's
+  two versions under no trust profile. An import that no lockfile pins,
+  which the package verbs read everywhere else, had them answer
+  `verdict: error`, so a second version of such a package could not be
+  published, and a confined run read files outside its root. Both
+  versions are now read as the verb reads the rest, under its own
+  profile. A TypeScript host passes that profile as
+  `PkgToolOptions.trust`.
+- Go framed a problem inside an imported module, or inside a file held in
+  memory, at the importing document's line. It names the module's file
+  and line now, as TypeScript did. In `jsonschema`, `trim`, `relations`,
+  `reaches`, `view` and `trace`, Go placed a refusal inside an included
+  file at `-1:-1`, and places it where it is written.
+- TypeScript stops at a container that fails the size check it waits for,
+  as in `[] & len(min(1))`, and reports it, as Go does. It went on, and
+  reported only a later refusal when there was one.
+- The TypeScript type `TrustOptions` names `unpinned` and
+  `budget.alias`, two options the engine already read.
+
+Rows: `errc-container-check-raises*` of `test/spec/error.tsv` and
+`mod-frame-*` of `test/spec/mod.tsv`, with twin tests for the rest.
+
+### `aontu fmt` writes the same document for lists, elisions, declarations and long chains
+
+By ruling 147 of the language refinement plan, in both ports. A list
+without brackets keeps its spread at the top of a document and in
+parentheses: `1, &: string` is written as `1,` above `&: string`, and
+`a: (1, 2, &: number)` as it stands, where both were refused as
+`format_check`, and a map that is an element of a list at the top keeps
+its braces, so `{a:1}` above `{b:2}` is written as `{ a:1 }` above
+`{ b:2 }` rather than refused. A value that ends wanting an operand
+keeps a comma on its line when an entry follows it, so `a:, d: 4`,
+`%t =, d: 4` and `x: [%t =, 2]`, which were refused as `format_check`,
+are written with the comma where the entry after it would otherwise
+complete the value. A map whose only entry is an alias declaration keeps
+its braces, `z: { %m = 1 }`, as a one-key map in a list does before an
+element that opens with `(` or `.`, where both were refused as
+`format_check`, and a statement too wide for its line whose map holds a
+shorthand name or an export is written as a block, where both ports
+crashed. TypeScript formats a flat chain of 1,300 members with `&` or
+`|`, where it crashed with an uncaught `RangeError`, and both ports read
+a written `&` chain without re-flattening it at every `&`, so
+formatting or evaluating such a chain takes a few seconds where it took
+up to half a minute. The how-to and the trust contract say that the
+formatter counts a parenthesis as a level of its depth budget, so a
+value inside 1000 parentheses evaluates and is refused by `aontu fmt`
+as `max_depth`. Rows: `fmt-root-list-*`, `fmt-root-map*`,
+`fmt-parens-spread*`, `fmt-elided-*`, `fmt-*-elided-*`,
+`fmt-parens-operand-takes-the-comma`, `fmt-declaration-*`,
+`fmt-element-before-*`, `fmt-repeat-not-*` and
+`fmt-repeat-trails-join` of `test/spec/fmt.tsv`, with twin tests for
+the chain. The stored row
+`fmt-refuse-multi-document` moves from `error:format_check` to the
+formatted text, as `fmt-root-maps-keep-braces`.
+
+### A refusal prints once, and its frame, message and place answer alike
+
+By ruling 147 of the language refinement plan, in both ports.
+TypeScript printed a refusal again for each pass that met it, nine times
+for `K: $ba.r` and three for `x: join([a, 1, $.nope], "-")`, and prints
+it once, as Go does, because a reference whose variable segment is
+refused now refuses rather than waits and a fold keeps the arguments it
+drove once one of them is refused. Go printed the dotted path of a list
+without brackets, as in `a.b.c d:1`, as `.a.` followed by a NUL and
+`unspellable`, and prints `.a.b.c`, as TypeScript does. A reference in
+the spread of a parenthesised list, as in `a: (1, &: $.nope)`, is
+refused at `$.a.&` and framed at 1:11 in both, where TypeScript said
+`$.a` and Go framed it at `<no-file>:-1:-1`. An included list without
+brackets keeps its file in TypeScript, as in Go, so the frame of `1, 2`
+loaded beside `b: 1` shows `1, 2` where TypeScript showed `b: 1`, and a
+value with no position is framed at `<no-file>:-1:-1` in both whatever
+file it has. Go names an included list without brackets that opens with
+an expression, such as `1 & number, 2`, before the map it meets, as
+TypeScript does and as both did for `1, 2`. Go refuses `upper` and
+`lower` over a refused argument at the call as written, so
+`K: upper($x)` is `Cannot resolve value: upper($"x")` framed at 1:4,
+where Go said `Cannot resolve value: nil` at 1:10, both servers range
+the call at 0:3-0:8, and through an include the frame names the included
+file and the server stands at the include, as in TypeScript. Go paths an
+elided value in a spread's template under the `&` it is written in, so
+`b: {&: {x:}, a: {}}` and `b: [&: {x:}, {}]` are refused at `$.b.&.x`,
+where Go said `$.b.x`, and `vet` finds it there in both. A map or a list
+that a template holds, refused for its own elided spread, stands there
+too, so `b: {&: {x: [&:]}, a: {}}` is refused at `$.b.&.x` as it is
+without `a`, where both said `$.b.x`. `vet` finds an
+elided value a declaration writes at that declaration, where evaluation
+refuses it, however a reference reaches it, so data
+`%u =, %t = %u, k: 1` is found at `$.%u` and `%u = {a:}, %t = %u, k: 1`
+at `$.%u.a`, where both found `$.%t` and `$.%t.a`. TypeScript's `vet`
+sites an include refused before evaluation where its frame points, as
+Go's does, a missing include at its `@` (2:1 for
+`a: integer\n@"./nope.aontu"`) and an include of no source at its operand
+(2:5 for `a: integer\nb: @3`), where it sited both at -1:-1. Both servers
+say `Cannot resolve value` for a refusal raised with no operand, such as
+the elision in `%t =, k: 1` or a spent budget, where they said
+`Cannot resolve value: nil`, and the CLI's text does not change. An
+included data file's value carries its file in TypeScript, as in Go, so
+TypeScript's server places a conflict between it and the document's own
+value at the document's operand, 1:3-1:4 for `@"./data.json"\nq: 1`,
+as `docs/lsp.md` says, where it placed it at 0:0-0:1, and TypeScript's
+CLI shows the data file's text in that value's frame, as Go's does.
+
+### Elided values, spreads among arguments and unused declarations are refused
+
+By ruling 147 of the language refinement plan, in both ports. Four
+shapes that generated, or that the two ports answered differently, are
+refused.
+
+A spread written with no value in a list without brackets that stands
+in parentheses, or that opens with an expression, was dropped:
+`a: (1, &:, 2)` generated `{"a":[1,2]}` and `1 & number, &:` generated
+`[1]`. Each is `elided_value` at the list's path, framed where the
+spread's value was due, as `1, &:` is. Go panicked on
+`a: (1, &: 2, &:, 3)`, and framed the spread of such a list in an
+included file as `<no-file>`, where TypeScript framed it in that file.
+
+A spread among a call's arguments is no argument. TypeScript dropped
+it, so `x: upper(a, &: string)` generated `{"x":"A"}`, where Go refused
+it as `invalid-arg`, and `x: len(1, &: number)` was `mapval_no_gen` in
+TypeScript and `func_arity` in Go, which counted the spread as an
+argument. Both refuse such a call as `invalid-arg` at the call, before
+the arguments are counted, whichever built-in it names and wherever it
+stands, in a template, an arm or a declaration nothing uses as well. A
+name that is no built-in is still `unknown_function`. A spread after a
+value and a pair, as in `upper("a", b: 1, &: 2)`, stands among the
+arguments, where both ports dropped it and refused the pair's map as
+`func_arg`. Among pairs that open the arguments it is the map's
+template, as before.
+
+A declaration nothing uses is refused for any refusal the parse makes in
+its body, as `aontu vet` refuses it, with the same code at the same
+path, framed where the refusal stands: `%t = {a: 50%}`,
+`%t = {%u = 1}` and `%t = {x=y: 1}` generated `{}`, and are
+`bare_punct` at `$.%t.a`, `alias_not_toplevel` at `$.%t.%u` and
+`bare_punct` at `$.%t.x=y`. A used declaration is refused where its use
+generates it, as before. A value `type()` or `hide()` marks is refused
+the same way, as vet refused it: `t: type({a: 50%})` generated `{}` and
+is `bare_punct` at `$.t.a`.
+
+An elided value in a value nothing generates is refused at its own path,
+framed where its value was due: `t: type({x:})` and `t: hide({x:})`
+generated `{}`, and `t: {&: {x:}}` generated `{"t":{}}`; they are
+`elided_value` at `$.t.x`, `$.t.x` and `$.t.&.x`. So is one in a
+template no member takes in a list, a closed or typed map or under
+`maybe()`, in a branch a disjunction does not take, such as
+`a: *1 | {x:}` at `$.a.x`, in a result a `match()` does not take, in
+the schema of a trial such as `nof()` or `when()`, and in the template
+of a generator such as `each()` or `filter()`. A template's members
+stand under `&`, and a call's arguments where the call does. Of
+several, the least by path is reported, once the rest of the document
+generates. `aontu vet` refuses each the same way, whether the schema or
+the data writes it.
+
+A value the parse refuses in the custom expression of a `gen()` record,
+such as `upper(_, &: 1)`, `nosuch(_)` or an elided value, is
+`gen_custom` in both ports, as TypeScript refused it. Go dropped the
+member that held it, so `x: "a" & gen({custom: upper(_, &: 1)})`
+generated `{}` in Go.
+
+Rows: `list-bare-paren-spread-elided*` and `list-bare-expr-spread-elided*`
+of `test/spec/list.tsv`, `call-spread-*` of `test/spec/func.tsv`,
+`alias-declaration-unused-*` and `alias-declaration-used-*` of
+`test/spec/alias.tsv`, `elided-unreached-*` and
+`list-spread-elide-frame-loaded-bare*` of `test/spec/elision.tsv`,
+`load-aontu-bare-list-expr-spread-frame` of `test/spec/file.tsv`,
+`gen-custom-spread-among-arguments`, `gen-custom-elided*`,
+`gen-custom-unknown-function` and `gen-custom-bare-punct` of
+`test/spec/annotation-gen.tsv`, and
+`vet-schema-unused-declaration-refusal`, `vet-*-elided-in-*`,
+`vet-schema-spread-among-arguments` and `vet-schema-bare-list-spread-elided`
+of `test/spec/vet.tsv`, with three loaded documents in
+`test/spec/files`.
+
+### A module resolves from inside a confinement root alone
+
+By ruling 148 of the language refinement plan, in both ports. Under a
+`root` trust capability the walk for the projects a module resolves from
+looks no further than the root, as the walk for a package file does
+(`projectRoots` in `ts/src/mod.ts` and `go/mod.go`). A lockfile, an
+alias's declaration, or a vendored package above the root decided a
+confined answer, and is now as if absent. An alias declared only above
+the root resolved, and is now `module_missing`, "alias not declared". A
+lockfile above the root that pinned another canon-hash made the import
+`module_integrity`, and the import now resolves as it does with no
+lockfile there. A module vendored only above the root was read and then
+refused as `include_denied`, and is now `module_missing`, "module not
+fetched", with nothing read. A lockfile, a package file, or a module's
+entry inside the root whose real path is outside it is refused as
+`include_denied`, naming that file, before anything reads it; a lockfile
+or a package file linked outside was read before, and decided the answer
+(`confine` in `ts/src/mod.ts`, `moduleScope` in `go/mod.go`). A document
+with no package file between it and the root is a project of its own and
+resolves from the `aontu_meta/vendor/` beside it, as it does unconfined,
+and a document outside the root is in no project. The same tree inside
+the root resolves as before. Go evaluated a vendored package's file, an
+alias's package file, and a module checked against its pin with no trust
+profile, so an include written in one read outside the root where
+TypeScript refused it; Go evaluates them under the evaluation's whole
+profile now, as TypeScript does: its root, its local mode, and its
+budgets. A budget too small for a module refused the consumer in Go, as
+`max_depth` or `budget_passes`, where TypeScript answered that the
+module does not match its pin; both answer `module_integrity`. Without a
+trust profile nothing changes, and `none` and `mem` resolve no module.
+Both language servers confine to the workspace root and answer as the
+commands do. The trust contract and the packages and language references
+say so. Rows: `mod-no-package-file-*` of `test/spec/mod.tsv`, over the
+new fixture `test/spec/files/modnopkg/`. Twin tests in
+`ts/test/trust.test.ts` and `go/trust_test.go` cover each of these
+beside the same tree with nothing above the root, the tree moved inside
+the root, a vendored package file whose include the root confines, a
+module whose own import is not pinned under a root with and without
+local mode, a budget too small for a module, and a lockfile, a package
+file, a vendor folder, and a module's entry linked outside the root. The
+twins in `ts/test/mod.test.ts` and `go/mod_test.go` that pinned a module
+vendored above the root as read and then refused pin it as not fetched.
+No stored row moves.
+
+### A drawn poset gives no false notice, and an entry not yet saved reads its includes
+
+By ruling 147 of the language refinement plan, in both ports.
+`view poset` of several documents said `aontu: nothing to draw` on
+stderr while it drew their order, in both CLIs: the notice compares the
+figure with what the empty document draws, and emptying the first
+document can leave the order as it was, so `view poset g.aontu s.aontu`,
+holding `a: number` and `a: 1`, drew `s` below `g` and said nothing was
+drawn. The notice now judges a figure of one document, so a poset of one
+document keeps it, and no figure or exit code changes. TypeScript threw
+`aontu: unexpected error: ENOENT` at the first include of an entry whose
+`path` names a file not on disk, as
+`new Aontu({ path: '<dir>/none.aontu' }).generate('x: @"./y.aontu"')`
+did, where Go read `<dir>/y.aontu`. The entry's folder is now the base
+of its includes whether or not the file exists, and resolving them no
+longer reads the entry path, as in Go. Under
+`trust: { include: { root } }` such an entry inside the root reads as
+one that exists there does, and one outside keeps the refusal,
+`include_denied`. Beneath a folder not on disk an include is sought
+where it names, so `../y.aontu` is found and `./y.aontu` is
+`multisource_not_found`, and no package is sought, as in Go. In
+TypeScript a `base` that names a file finds nothing beside the file, as
+in Go, where it read the file's folder, and a `path` that names a folder
+reads includes beside that folder, as its module includes already did,
+where it read inside it. Neither language server met the defect, as each
+hands the engine a document's folder. Where a file stands at that
+folder's path, TypeScript's server handed the engine the file, and now
+lets the working directory stand, as Go's does and `docs/lsp.md` says.
+Stderr, the library's entry path and a server's folder are no row mode,
+so tests pin all three: `vacuity-of-a-poset-of-several-documents` in
+`ts/test/cli.test.ts`, `an-entry-not-yet-saved-reads-beside-it` and
+`relative-include-reads-from-the-document` in `ts/test/trust.test.ts`,
+and their Go twins.
+
+### An extension name is ASCII, and a consumer refuses a package file's lists that cannot be read
+
+By ruling 147 of the language refinement plan, in both ports. An
+extension that `--text-ext` or `--bytes-ext` names, or a package file's
+`pkg.text_ext` or `pkg.bytes_ext`, or a manifest's `text_ext` or
+`bytes_ext`, is ASCII letters and digits: ASCII whitespace around it is
+trimmed, one leading dot is dropped and its letters are lowercased, and
+anything else is no extension. TypeScript trimmed and lowercased by
+JavaScript's Unicode rules and Go by its own, so `md` followed by
+U+FEFF read as `md` in TypeScript and was refused in Go, while `md`
+followed by U+0085, and B, U+0130 and N, read as `md` and `bin` in Go
+and were refused in TypeScript; both read U+00A0 around a name, and the
+Kelvin sign U+212A as `k`. Each is now refused in both, where a name
+that is no extension was refused before: a usage error, exit 2, for a
+flag; `package_ext` at an include that needs a package file's lists,
+which `pkg manifest` and `publish` report as missing; and
+`manifest_invalid` for a manifest's lists, before the archive admits
+anything by them. A consumer also refuses as `manifest_invalid` an
+archive whose package file holds lists that `pkg manifest` refuses,
+such as `bytes_ext: ["tar.gz"]` or one extension in both lists, which
+both engines accepted beside a manifest that lists none. Rows:
+`load-pkg-ext-feff*`, `load-pkg-ext-nel*`, `load-pkg-ext-idot*`,
+`load-pkg-ext-nbsp*`, `load-pkg-ext-kelvin*` and
+`load-pkg-ext-ascii-space` of `test/spec/file.tsv`. Twin tests hold a
+vendored package to the rule in local mode, since nothing can pin a
+package whose own include is refused.
+
+### `bytes()` reads a text of any length
+
+By ruling 144 of the language refinement plan, in both ports.
+`bytes()` read base64, base64url and hex through the format reader,
+under its step bound of a million steps, so a valid text past about
+210,000 base64 characters, or 500,000 hex digits, was refused as
+`scalar_text`. So was the canonical text of a bytes include of a file
+past about 157,000 bytes, read back. The call decodes its text
+directly, with no step bound, in time linear in the text's length, and
+the canonical text of every value reads back. It admits exactly the
+texts the grammar of each encoding admits, and a refusal keeps its
+code, message and frame, but a long text is refused for what is wrong
+with it, such as `character 400001, %x21, is not admitted.`, where the
+step bound refused it first. `format()` of `base64`, `base64url` or
+`hex` reads its text the same way, since the definition holds it to
+the texts the call reads: a long valid text, `parse_failed` before, is
+admitted. Rows: `long-*` of `test/spec/bytes.tsv`, replacing
+`largest-value-read`, `past-the-step-bound` and
+`past-the-step-bound-message`, `load-pkg-bytes-large-reads-back` of
+`test/spec/file.tsv`, and the `*-a-long-text*` rows of
+`test/spec/format.tsv`.
+
+### The coverage page counts its rows and markers from the tree
+
+No engine changes. `docs/test-coverage.md` kept its counts by hand, and
+they had drifted: it gave the shared rows as 6329 cases across 121
+files, a tenth of the cases the tree holds in 170, and miscounted the
+marked Go sites. `ts/scripts/coverage-counts.cjs`
+now writes, between the page's markers, the cases of each
+`test/spec/*.tsv` file with their total, and each Go `//coverage:ignore`
+marker with its reason, read as `covmerge` reads one. `make build-ts`
+runs it, so the happy path refuses a page the tree has moved past, and
+`ts/test/docs.test.ts` fails on one. A marker that gives no reason
+stops the build. The page's counts of per-port tests, which only a run
+of the suite could keep, are gone, and `docs/contributing/testing.md`
+describes the generator beside the other generated copies.
 
 ### A relative path whose steps spell its own place reads the key beside it
 
@@ -2207,7 +3455,7 @@ open and the maintainer has since ruled sealed (#1182); a `match`
 reading its own place inside `close(v)`, beside a validator, or
 through a path's copy, where the definition and the engines part
 (#1183); a default that is a generator call, which neither engine
-resolves (#1184); a `pack` reading its own place (#1185); and
+resolved then (#1184); a `pack` reading its own place (#1185); and
 #1128's other items, a member that arrives by a path beneath the
 sealed place, a call whose value is a choice, and `copy(open(v))`.
 

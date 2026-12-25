@@ -135,3 +135,57 @@ filter-in-match-pattern-reads-the-root	gen	n: 1\nout: match([1], filter([1, 2], 
 # holds it otherwise is dropped.
 filter-condition-optional-member-absent	canon	x: filter([{a: integer}, {a: integer, b: 3}, {a: integer, b: 2}], {a: integer, b?: 2})	{"x":[{"a":integer},{"a":integer,"b":2}]}
 filter-condition-default-arm-unsettled	canon	x: filter([{a: integer}], {a: integer} | *{b: 1})	{"x":[{"a":integer}]}
+
+# A mark on the condition hides none of it, while a member's own mark in
+# the condition does, and a marked list element is none.
+filter-condition-type	gens	x: filter([1, "a"], type(integer))	{"x":[1]}
+filter-condition-hidden-map	gens	x: filter({p: {a: 1}, q: {a: 2}}, hide({a: 1}))	{"x":{"p":{"a":1}}}
+filter-condition-type-holding-a-member	gens	x: filter({p: {a: {b: 1}}, q: {a: {b: 2}}}, type({a: {b: 1}}))	{"x":{"p":{"a":{"b":1}}}}
+filter-condition-typed-member	gens	x: filter({p: {a: 1}}, {a: type(1)})	{"x":{}}
+filter-condition-hidden-member-absent	gens	x: filter({p: {a: 1}}, {a: 1, b: hide(2)})	{"x":{"p":{"a":1}}}
+filter-condition-hidden-member-present	gens	x: filter({p: {a: 1, b: 2}}, {a: 1, b: hide(2)})	{"x":{}}
+filter-condition-type-in-a-meet	gens	x: filter({p: {a: 1}, q: {a: 2}}, type({a: 1}) & {})	{"x":{"p":{"a":1}}}
+filter-condition-closed-type	gens	x: filter({p: {a: 1}, q: {a: 1, b: 2}}, close(type({a: 1})))	{"x":{"p":{"a":1}}}
+filter-condition-type-under-a-record	gens	x: filter({p: {a: 1}, q: {a: 2}}, meta(type({a: 1}), {d: 1}))	{"x":{"p":{"a":1}}}
+filter-condition-marked-twice	gens	x: filter({p: {a: 1}, q: {a: 2}}, hide(type({a: 1})))	{"x":{"p":{"a":1}}}
+filter-condition-type-holding-a-path	gens	k: 1\nx: filter({p: {a: 1}, q: {a: 2}}, type({a: $.k}))	{"k":1,"x":{"p":{"a":1}}}
+filter-condition-type-holding-a-marked-element	gens	x: filter({p: [1, 2], q: [1]}, type([1, hide(2)]))	{"x":{"q":[1]}}
+filter-condition-path-to-a-type	gens	x: filter({p: {a: 1}, q: {a: 2}}, $.T)\nT: type({a: 1})	{"x":{"p":{"a":1}}}
+
+# A member's default is a value data may still replace, so a condition
+# has to admit whatever else the member may be.
+filter-member-holding-a-default	gens	x: filter({p: {a: *1 | 2}, q: {a: 1}}, {a: 1})	{"x":{"q":{"a":1}}}
+filter-member-holding-a-default-its-kind	gens	x: filter({p: {a: *1 | 2}, q: {a: 1}}, {a: integer})	{"x":{"p":{"a":1},"q":{"a":1}}}
+filter-member-holding-a-default-element	gens	x: filter([[*1 | 2], [1]], [1])	{"x":[[1]]}
+filter-member-holding-a-default-below	gens	x: filter({p: {a: {b: *1 | 2}}, q: {a: {b: 1}}}, {a: {b: 1}})	{"x":{"q":{"a":{"b":1}}}}
+filter-member-holding-a-default-beside-the-condition	gens	x: filter({p: {a: 1, b: *2 | 3}, q: {a: 1}}, {a: 1})	{"x":{"p":{"a":1,"b":2},"q":{"a":1}}}
+filter-member-a-default-type-condition	gens	x: filter({p: {a: *1 | 2}, q: {a: 2}}, type({a: 1}))	{"x":{}}
+
+# A condition is read once the place its path names is made, a type's copy among them.
+filter-condition-in-a-type	gens	T: type({a: filter([1, 5, 6], ..n), n: *5 | integer})\nx: $.T & {n: 1}	{"x":{"a":[1],"n":1}}
+filter-condition-in-a-type-kind	gens	T: type({a: filter([1, 5, 6], ..n), n: integer})\nx: $.T & {n: 1}	{"x":{"a":[1],"n":1}}
+filter-condition-in-a-type-map	gens	T: type({a: filter({p: 1, q: 5}, ..k), k: *5 | integer})\nx: $.T & {k: 1}	{"x":{"a":{"p":1},"k":1}}
+filter-condition-in-a-type-made	gens	T: type({a: each(filter([1, 5], ..n), _), n: *5 | integer})\nx: $.T & {n: 1}	{"x":{"a":[1],"n":1}}
+filter-condition-beside-a-path	gens	x: {a: filter([1, 5, 6], ..n)} & $.y\ny: {n: 1}	{"x":{"a":[1],"n":1},"y":{"n":1}}
+
+# A template that is a path to a type or a hidden value still waiting waits with it.
+filter-over-a-template-that-is-a-type	errc	x: filter({&: $.y, c: open(integer), b?: {c: 3, b: true, a: 3}, a: {b: 3, a: true}}, 3)\ny: type((1 | "b"))	empty
+filter-over-a-template-that-is-hidden	errc	x: filter({&: $.z, c: $.y}, (copy(1) & hide("b")))\ny: boolean\nz: hide((*"a" | "a"))	empty
+
+# A member that holds a written nil is not kept, as it takes no value.
+filter-a-map-with-a-nil	gens	x: filter([{k: nil}, {k: 2}], {k: 2})	{"x":[{"k":2}]}
+filter-a-map-with-a-nil-by-a-kind	gens	x: filter({a: {k: nil}, b: {k: 2}}, map)	{"x":{"b":{"k":2}}}
+filter-a-list-with-a-nil	gens	x: filter([[nil], [2]], [2])	{"x":[[2]]}
+filter-a-nil	gens	x: filter([nil, 2], any)	{"x":[2]}
+
+# A condition that reads what a call makes waits for it, whichever is written first.
+filter-condition-reads-a-sum	gens	x: filter({a: {n: 1}, b: {n: 2}}, {n: $.q})\nq: sum([1, 1])	{"q":2,"x":{"b":{"n":2}}}
+filter-condition-reads-a-sum-written-first	gens	q: sum([1, 1])\nx: filter({a: {n: 1}, b: {n: 2}}, {n: $.q})	{"q":2,"x":{"b":{"n":2}}}
+filter-condition-is-what-a-filter-makes	gens	x: filter([{v: 1}, "k"], $.q)\nq: filter({v: 1, w: 2}, 1)	{"q":{"v":1},"x":[{"v":1}]}
+filter-condition-is-what-a-filter-makes-written-first	gens	q: filter({v: 1, w: 2}, 1)\nx: filter([{v: 1}, "k"], $.q)	{"q":{"v":1},"x":[{"v":1}]}
+filter-condition-in-a-template-reads-a-sum	gens	x: filter([{v: 1}, {v: 2}], {&: $.q})\nq: sum([1, 1])	{"q":2,"x":[{"v":2}]}
+filter-condition-in-a-template-reads-a-sum-written-first	gens	q: sum([1, 1])\nx: filter([{v: 1}, {v: 2}], {&: $.q})	{"q":2,"x":[{"v":2}]}
+filter-condition-in-a-bound-reads-a-sum	gens	x: filter([1, 2, 3], min($.q))\nq: sum([1, 1])	{"q":2,"x":[2,3]}
+filter-condition-in-a-bound-reads-a-sum-written-first	gens	q: sum([1, 1])\nx: filter([1, 2, 3], min($.q))	{"q":2,"x":[2,3]}
+filter-condition-by-a-path-reads-a-sum	gens	x: filter([{v: 1}, 2], $.p)\np: {&: $.q}\nq: sum([0, 1])	{"p":{},"q":1,"x":[{"v":1}]}
+filter-condition-by-a-path-reads-a-sum-written-first	gens	q: sum([0, 1])\nx: filter([{v: 1}, 2], $.p)\np: {&: $.q}	{"p":{},"q":1,"x":[{"v":1}]}

@@ -28,3 +28,18 @@ spread-required-list-elem	errc	m:[&:{r:string} {}]	mapval_spread_required
 peer-key-kind-required	errc	m:{x:1} m:{y:string}	mapval_spread_required
 spread-required-constraint	errc	m:{&:{r:min(0)} a:{}}	mapval_spread_required
 spread-required-via-ref	errc	q:{&:{r:string}} w:$.q w:{a:{}}	mapval_spread_required
+
+# A member written as a kind meets a template that is a call still to be
+# made, and the call is made for it, as it is where nothing asked for one.
+spread-required-by-a-sum	gens	x: {&: sum($.d)}\nx: {b: number}\nd: [1]	{"d":[1],"x":{"b":1}}
+spread-required-by-a-maybe	gens	x: {&: maybe($.d)}\nx: {b: string}\nd: "a"	{"d":"a","x":{"b":"a"}}
+spread-required-by-an-each	gens	x: {&: each($.d, _)}\nx: {b: list}\nd: [1]	{"d":[1],"x":{"b":[1]}}
+spread-required-by-a-filter	gens	x: {&: filter($.d, 1)}\nx: {b: map}\nd: {a: 1}	{"d":{"a":1},"x":{"b":{"a":1}}}
+spread-required-by-a-filter-that-is-no-text	errc	x: {&: filter($.d, 1)}\nx: {b: string}\nd: {a: 1}	map
+spread-required-by-a-match	gens	x: {&: match($.d, "a", 1, 2)}\nx: {b: number}\nd: "a"	{"d":"a","x":{"b":1}}
+spread-required-by-a-default-over-a-sum	gens	x: {&: *sum($.d) | number}\nx: {b: number}\nd: [1]	{"d":[1],"x":{"b":1}}
+spread-required-by-a-default-over-a-sum-written-after	gens	x: {b: number}\nx: {&: *sum([1]) | number}	{"x":{"b":1}}
+spread-required-by-a-default-over-a-maybe	gens	x: {&: *maybe($.d) | string}\nx: {b: string}\nd: "a"	{"d":"a","x":{"b":"a"}}
+spread-required-by-two-defaults	gens	x: {&: *sum([1]) | number}\nx: {&: *1 | number}\nx: {b: number}	{"x":{"b":1}}
+spread-required-by-two-defaults-one-absent	gens	x: {&: *maybe($.gone) | string}\nx: {&: *"a" | string}\nx: {b: string}	{"x":{"b":"a"}}
+spread-required-in-a-list-by-a-default-over-a-sum	gens	x: [&: *sum([1]) | number, number]	{"x":[1]}

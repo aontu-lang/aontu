@@ -14,6 +14,7 @@ const keyorder_1 = require("../keyorder");
 const members_1 = require("./members");
 const PlusOpVal_1 = require("./PlusOpVal");
 const operand_1 = require("./operand");
+const RefVal_1 = require("./RefVal");
 function bagChildren(data, ctx) {
     return (0, members_1.memberVals)(data, ctx);
 }
@@ -35,10 +36,7 @@ class AggFuncVal extends FuncBaseVal_1.FuncBaseVal {
         return null;
     }
     unify(peer, ctx) {
-        if (!this.foldReady(ctx, 1)) {
-            return this.residuate(peer, ctx);
-        }
-        return super.unify(peer, ctx);
+        return this.folded(ctx, 1, () => super.unify(peer, ctx)) ?? this.residuate(peer, ctx);
     }
     resolve(ctx, args) {
         const children = bagChildren(args?.[0], ctx);
@@ -115,10 +113,7 @@ class PickFuncVal extends FuncBaseVal_1.FuncBaseVal {
         return null;
     }
     unify(peer, ctx) {
-        if (!this.foldReady(ctx, 2)) {
-            return this.residuate(peer, ctx);
-        }
-        return super.unify(peer, ctx);
+        return this.folded(ctx, 2, () => super.unify(peer, ctx)) ?? this.residuate(peer, ctx);
     }
     resolve(ctx, args) {
         const children = bagChildren(args?.[0], ctx);
@@ -153,7 +148,7 @@ exports.PickFuncVal = PickFuncVal;
 // A member a fold answers is a value read, as a reference's copy is: its
 // own relative reads stay where it was read.
 function foldMember(ctx, v) {
-    const out = v.clone(ctx);
+    const out = (0, RefVal_1.asData)(v.clone(ctx), true);
     out.reread = undefined;
     return out;
 }
@@ -225,10 +220,7 @@ class SortFuncVal extends FuncBaseVal_1.FuncBaseVal {
         return null;
     }
     unify(peer, ctx) {
-        if (!this.foldReady(ctx, 3)) {
-            return this.residuate(peer, ctx);
-        }
-        return super.unify(peer, ctx);
+        return this.folded(ctx, 3, () => super.unify(peer, ctx)) ?? this.residuate(peer, ctx);
     }
     resolve(ctx, args) {
         const children = bagChildren(args?.[0], ctx);
@@ -323,10 +315,7 @@ class JoinFuncVal extends FuncBaseVal_1.FuncBaseVal {
         return null;
     }
     unify(peer, ctx) {
-        if (!this.foldReady(ctx, 2)) {
-            return this.residuate(peer, ctx);
-        }
-        return super.unify(peer, ctx);
+        return this.folded(ctx, 2, () => super.unify(peer, ctx)) ?? this.residuate(peer, ctx);
     }
     deferResolve(ctx, args) {
         const children = bagChildren(args?.[0], ctx);

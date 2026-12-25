@@ -122,13 +122,24 @@ func queryCall(v Val, view string) string {
 	return relateText(v)
 }
 
+// answeredKeys is what a map answers with: an alias declaration is none.
+func answeredKeys(m *MapVal) []string {
+	keys := make([]string, 0, len(m.keys))
+	for _, k := range m.keys {
+		if !m.isAliasKey(k) {
+			keys = append(keys, k)
+		}
+	}
+	sort.Strings(keys)
+	return keys
+}
+
 func queryProjectNode(v Val, view string, depth int) string {
 	text := func(t Val) string { return queryProject(t, view, depth-1) }
 	switch b := v.(type) {
 	case *MapVal:
 		var out strings.Builder
-		keys := append([]string(nil), b.keys...)
-		sort.Strings(keys)
+		keys := answeredKeys(b)
 		out.WriteString(queryCall(b, view))
 		out.WriteByte('{')
 		out.WriteString(spreadText(b.spread, 0 < len(keys), text))
@@ -195,9 +206,7 @@ func queryJunction(members []Val, sym, view string, depth int) string {
 func queryKeyList(v Val) string {
 	switch b := v.(type) {
 	case *MapVal:
-		keys := append([]string(nil), b.keys...)
-		sort.Strings(keys)
-		return strings.Join(keys, "\n")
+		return strings.Join(answeredKeys(b), "\n")
 	case *ListVal:
 		out := make([]string, len(b.peg))
 		for i := range b.peg {
@@ -316,8 +325,7 @@ func noPathFinding(root Val, path string) VetFinding {
 	have := []string{}
 	switch b := at.(type) {
 	case *MapVal:
-		have = append(have, b.keys...)
-		sort.Strings(have)
+		have = answeredKeys(b)
 	case *ListVal:
 		for j := range b.peg {
 			have = append(have, itoa(j))

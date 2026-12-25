@@ -140,17 +140,18 @@ const (
 	vendorDir = "vendor"
 )
 
-// extName is an extension as a flag or a package file names it: the
-// dot is optional, and case is not kept.
-func extName(raw string) string {
-	ext := strings.ToLower(strings.TrimPrefix(strings.TrimSpace(raw), "."))
-	if !extNameRe.MatchString(ext) {
+// ExtName is an extension as a flag or a package file names it, or ""
+// for none: the dot is optional, and case is not kept. It is ASCII
+// alone, where strings.TrimSpace and strings.ToLower read Unicode.
+func ExtName(raw string) string {
+	m := extNameRe.FindStringSubmatch(raw)
+	if nil == m {
 		return ""
 	}
-	return ext
+	return strings.ToLower(m[1])
 }
 
-var extNameRe = regexp.MustCompile(`^[a-z0-9]+$`)
+var extNameRe = regexp.MustCompile(`^[ \t\n\r\f\v]*\.?([A-Za-z0-9]+)[ \t\n\r\f\v]*$`)
 
 // PackageReads is the extensions a package file says its own includes
 // read as text and as bytes, or why they cannot be read.
@@ -176,7 +177,7 @@ func packageReads(pkg any, prefix string) PackageReads {
 			}
 			for _, e := range list {
 				s, _ := e.(string)
-				if ext := extName(s); "" != ext {
+				if ext := ExtName(s); "" != ext {
 					exts = append(exts, ext)
 					continue
 				}
@@ -197,34 +198,30 @@ func packageReads(pkg any, prefix string) PackageReads {
 // own includes read by the include table alone.
 func packageReadsOf(file string, sink *trustSink) PackageReads {
 	data, _ := os.ReadFile(file)
-	a := NewWithBase(filepath.Dir(file))
-	a.modDepth = sink.modDepth + 1
-	a.File = file
-	a.ModCache = sink.modCache
+	a := sink.modules.evaluator(file)
 	a.packageFile = true
-	a.Trust = &TrustOptions{IncludeRoot: sink.root, Unpinned: sink.modUnpinned}
 	v, _ := a.Unify(toValidSource(string(data)))
 	gen, _ := v.Gen(&Ctx{collect: true})
 	m, _ := gen.(map[string]any)
 	return packageReads(m["pkg"], "pkg.")
 }
 
-func projectRoots(from string) []string {
+// Under a root, a document outside it is in no project at all.
+func projectRoots(from, root string) []string {
+	outside := func(dir string) bool { return "" != root && outsideRoot(root, dir) }
 	roots := []string{}
-	dir := from
-	for {
+	for dir := from; !outside(dir); dir = filepath.Dir(dir) {
 		if _, err := os.Stat(filepath.Join(dir, pkgFile)); nil == err {
 			roots = append(roots, dir)
 		}
-		up := filepath.Dir(dir)
-		if up == dir {
-			if 0 == len(roots) {
-				return []string{from}
-			}
-			return roots
+		if filepath.Dir(dir) == dir {
+			break
 		}
-		dir = up
 	}
+	if 0 == len(roots) && !outside(from) {
+		return []string{from}
+	}
+	return roots
 }
 
 func lockJSON(text string) string {
@@ -256,9 +253,8 @@ type lockPins struct {
 	Pkg   string `json:"pkg"`
 }
 
-// lockEntry is what the lockfile at root pins for a key, or nil.
-func lockEntry(root, key string) *lockPins {
-	data, err := os.ReadFile(filepath.Join(root, metaDir, lockFile))
+func lockEntry(file, key string) *lockPins {
+	data, err := os.ReadFile(file)
 	if nil != err {
 		return nil
 	}
@@ -291,14 +287,56 @@ type moduleResult struct {
 	Src  string
 	Code string
 	Msg  string
+	// Denied is a file whose real path is outside the root.
+	Denied string
+}
+
+// moduleScope is what an evaluation's modules are read under: its trust
+// profile whole, that profile's root made absolute, and the user cache.
+type moduleScope struct {
+	trust    *TrustOptions
+	root     string
+	cache    string
+	depth    int
+	verified map[string]verifiedModule
+}
+
+// A file verified in an evaluation: its hash, and how deep, as the limit is on depth.
+type verifiedModule struct {
+	hash  string
+	depth int
+}
+
+// unpinned is local mode: an import nothing pins loads unchecked.
+func (s moduleScope) unpinned() bool {
+	return nil != s.trust && s.trust.Unpinned
+}
+
+// refused: file is there, and its real path leaves the root.
+func (s moduleScope) refused(file string) bool {
+	if "" == s.root {
+		return false
+	}
+	_, err := os.Stat(file)
+	return nil == err && outsideRoot(s.root, file)
+}
+
+// evaluator reads a module's own file standalone, under the same profile.
+func (s moduleScope) evaluator(file string) *Aontu {
+	a := NewWithBase(filepath.Dir(file))
+	a.modDepth = s.depth + 1
+	a.File = file
+	a.ModCache = s.cache
+	a.Trust = s.trust
+	a.verified = s.verified
+	return a
 }
 
 func refuseModule(code, msg string) moduleResult {
 	return moduleResult{Code: code, Msg: msg}
 }
 
-// resolveModule resolves one module import against the local stores.
-func resolveModule(ref ModuleRef, fromDir string, cache string, depth int, unpinned bool) moduleResult {
+func resolveModule(ref ModuleRef, fromDir string, scope moduleScope) moduleResult {
 	alias := isAlias(ref.Path)
 	if !alias {
 		if bad := validateModulePath(ref.Path); "" != bad {
@@ -306,7 +344,7 @@ func resolveModule(ref ModuleRef, fromDir string, cache string, depth int, unpin
 		}
 	}
 
-	if moduleMaxDepth <= depth {
+	if moduleMaxDepth <= scope.depth {
 		return refuseModule("module_depth",
 			"module depth: "+ref.Path+
 				" (verification nested past "+strconv.Itoa(moduleMaxDepth)+")")
@@ -315,10 +353,14 @@ func resolveModule(ref ModuleRef, fromDir string, cache string, depth int, unpin
 	// EVERY enclosing project, innermost first (see projectRoots): a
 	// vendored package is a project inside a project, and its nested
 	// imports have to reach the tree the consumer vendored them into.
-	roots := projectRoots(fromDir)
+	roots := projectRoots(fromDir, scope.root)
 	var locked *lockPins
 	for _, r := range roots {
-		if locked = lockEntry(r, ref.Path); nil != locked {
+		file := filepath.Join(r, metaDir, lockFile)
+		if scope.refused(file) {
+			return moduleResult{Denied: file}
+		}
+		if locked = lockEntry(file, ref.Path); nil != locked {
 			break
 		}
 	}
@@ -338,7 +380,11 @@ func resolveModule(ref ModuleRef, fromDir string, cache string, depth int, unpin
 			if "" != pkg {
 				break
 			}
-			pkg = aliasTarget(filepath.Join(r, pkgFile), ref.Path, depth, cache, unpinned)
+			file := filepath.Join(r, pkgFile)
+			if scope.refused(file) {
+				return moduleResult{Denied: file}
+			}
+			pkg = aliasTarget(file, ref.Path, scope)
 		}
 		if "" == pkg {
 			return refuseModule("module_missing",
@@ -350,8 +396,8 @@ func resolveModule(ref ModuleRef, fromDir string, cache string, depth int, unpin
 	for _, r := range roots {
 		stores = append(stores, moduleDir(filepath.Join(r, metaDir, vendorDir), ref.Path))
 	}
-	if "" != cache && "" != expect {
-		stores = append(stores, cacheStoreDir(cache, expect, pkg))
+	if "" != scope.cache && "" != expect {
+		stores = append(stores, cacheStoreDir(scope.cache, expect, pkg))
 	}
 
 	dir := ""
@@ -366,7 +412,11 @@ func resolveModule(ref ModuleRef, fromDir string, cache string, depth int, unpin
 			"module not fetched: "+ref.Path+" (run: aontu sync)")
 	}
 
-	self := packageSelfOf(filepath.Join(dir, pkgFile), depth, cache, unpinned)
+	file := filepath.Join(dir, pkgFile)
+	if scope.refused(file) {
+		return moduleResult{Denied: file}
+	}
+	self := packageSelfOf(file, scope)
 	if "" != self.moved {
 		return refuseModule("module_moved",
 			"module moved: "+ref.Path+" (now "+self.moved+
@@ -374,12 +424,15 @@ func resolveModule(ref ModuleRef, fromDir string, cache string, depth int, unpin
 	}
 
 	full := filepath.Join(dir, self.main)
+	if scope.refused(full) {
+		return moduleResult{Denied: full}
+	}
 	data, err := os.ReadFile(full)
 	if nil != err {
 		return refuseModule("module_missing",
 			"module not fetched: "+ref.Path+" (run: aontu sync)")
 	}
-	if "" == expect && !unpinned {
+	if "" == expect && !scope.unpinned() {
 		return refuseModule("module_unpinned",
 			"module not pinned: "+ref.Path+" (run: aontu sync)")
 	}
@@ -389,11 +442,17 @@ func resolveModule(ref ModuleRef, fromDir string, cache string, depth int, unpin
 		// VERIFICATION IS ALWAYS LOCAL. The repository's manifest is a
 		// claim; what decides is the hash of the module as it is on
 		// this machine, recomputed now.
-		got := moduleHash(src, full, depth, cache, unpinned)
-		if got != expect {
+		got, seen := scope.verified[full]
+		if !seen || got.depth < scope.depth {
+			got = verifiedModule{moduleHash(src, full, scope), scope.depth}
+		}
+		if got.hash != expect {
 			return refuseModule("module_integrity",
 				"module integrity: "+ref.Path+
-					" expected "+expect+" got "+got)
+					" expected "+expect+" got "+got.hash)
+		}
+		if nil != scope.verified {
+			scope.verified[full] = got
 		}
 	}
 
@@ -407,9 +466,9 @@ type packageSelfPins struct {
 
 // packageSelfOf reads the entry and the moved declaration of a package
 // file. The file is ORDINARY AONTU, read by the language itself.
-func packageSelfOf(file string, depth int, cache string, unpinned bool) packageSelfPins {
+func packageSelfOf(file string, scope moduleScope) packageSelfPins {
 	self := packageSelfPins{main: "main.aontu"}
-	m := evalPackageFile(file, depth, cache, unpinned)
+	m := evalPackageFile(file, scope)
 	if nil == m {
 		return self
 	}
@@ -422,8 +481,8 @@ func packageSelfOf(file string, depth int, cache string, unpinned bool) packageS
 	return self
 }
 
-func aliasTarget(file, key string, depth int, cache string, unpinned bool) string {
-	m := evalPackageFile(file, depth, cache, unpinned)
+func aliasTarget(file, key string, scope moduleScope) string {
+	m := evalPackageFile(file, scope)
 	if nil == m {
 		return ""
 	}
@@ -438,19 +497,12 @@ func aliasTarget(file, key string, depth int, cache string, unpinned bool) strin
 	return scalarString(entry.peg["pkg"])
 }
 
-func evalPackageFile(file string, depth int, cache string, unpinned bool) *MapVal {
+func evalPackageFile(file string, scope moduleScope) *MapVal {
 	data, err := os.ReadFile(file)
 	if nil != err {
 		return nil
 	}
-	a := NewWithBase(filepath.Dir(file))
-	a.modDepth = depth + 1
-	a.File = file
-	a.ModCache = cache
-	if unpinned {
-		a.Trust = &TrustOptions{Unpinned: true}
-	}
-	v, _ := a.Unify(toValidSource(string(data)))
+	v, _ := scope.evaluator(file).Unify(toValidSource(string(data)))
 	m, ok := v.(*MapVal)
 	if !ok {
 		return nil
@@ -467,15 +519,8 @@ func scalarString(v Val) string {
 	return s
 }
 
-func moduleHash(src string, path string, depth int, cache string, unpinned bool) string {
-	a := NewWithBase(filepath.Dir(path))
-	a.modDepth = depth + 1
-	a.File = path
-	a.ModCache = cache
-	if unpinned {
-		a.Trust = &TrustOptions{Unpinned: true}
-	}
-	v, _ := a.Unify(src)
+func moduleHash(src string, path string, scope moduleScope) string {
+	v, _ := scope.evaluator(path).Unify(src)
 	if nil == v { //coverage:ignore Unify always answers a Val
 		return ""
 	}

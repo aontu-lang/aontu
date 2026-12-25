@@ -9,15 +9,17 @@ import {
   resolve as pathResolve,
 } from 'node:path'
 
-import { descErr, getHint } from './err'
+import { descErr, framed, getHint } from './err'
 import { codeClass } from './hints'
 import { aliasPathSegment } from './aliasname'
 import { ConjunctVal, bareDirective, holdsRef, placeTerms, unmarkedTemplate } from './val/ConjunctVal'
 import { CloseFuncVal } from './val/CloseFuncVal'
 import { OpenFuncVal } from './val/OpenFuncVal'
 import { spreadId } from './val/Val'
-import { walkVals, collectNils } from './walk'
+import { bagOf } from './val/SealVal'
+import { walkVals, collectNils, nilWithin, unreached } from './walk'
 import { sizingResidue } from './val/BagVal'
+import { MapVal } from './val/MapVal'
 import { collectDeprecations, walkBagVals, deprecationMessage,
   includeOpts,
 } from './utility'
@@ -153,6 +155,8 @@ type Prov = {
   schemaPath?: string
   dataUrl?: string
   dataPath?: string
+  // Each sum the data writes, by its place.
+  sums?: Map<string, any>
 }
 
 
@@ -222,7 +226,7 @@ function siteOf(v: any, prov: Prov): VetSite | undefined {
     len: v.site.len,
     role,
     src: v.site.src,
-    value: v.canon,
+    value: framed(v),
   }
 }
 
@@ -236,6 +240,13 @@ function sitesOf(nil: any, prov: Prov): VetSite[] {
   const secondary = siteOf(nil.secondary, prov)
   if (null != secondary) {
     sites.push(secondary)
+  }
+
+  // A sum of literals is made as it is read, at no place: beside no value of the data's the finding names it as written.
+  const sum = siteOf(prov.sums?.get(nil.path.join('\u0000')), prov)
+  const minted = sites.findIndex((s) => s.row < 0)
+  if (undefined !== sum && 0 <= minted && !sites.some((s) => 'data' === s.role)) {
+    sites[minted] = { ...sum, len: -1, src: '' }
   }
 
   return [
@@ -434,7 +445,6 @@ export function throughResidue(v: any): any {
 const COVER_TEMPLATE = '&'
 
 
-// Is this value a bag with children to walk?
 function coverKids(v: any): { key: string, val: any }[] {
   const out: { key: string, val: any }[] = []
   if (true === v.isMap && null != v.peg) {
@@ -648,8 +658,6 @@ export function vetCoverage(
 }
 
 
-// The first failure a schema holds by key and index, but a written `nil`:
-// one built as the schema is read stands in its tree, not among its errors.
 // The maps and lists whose template holds a bare directive at its own level, beside a term.
 function directedTemplates(v: any): any[] {
   const found: any[] = []
@@ -684,27 +692,6 @@ function argumentForm(cj: any, ctx: any): any {
 }
 
 
-// Under a declaration, an elision counts only where that declaration wrote it.
-function nilWithin(v: any, decl?: string): any {
-  if (true === v?.isNil) {
-    return 'literal_nil' === v.why ||
-      ('elided_value' === v.why && undefined !== decl && decl !== v.declaredAt) ?
-      undefined : v
-  }
-  const members: [any, string | undefined][] = true === v?.isMap ?
-    Object.keys(v.peg).sort(cmpCodePoint).map((k) =>
-      [v.peg[k], true === v.aliasKeys?.includes(k) ? k : decl]) :
-    true === v?.isList ? v.peg.map((m: any) => [m, decl]) : []
-  for (const [m, d] of members) {
-    const held = nilWithin(m, d)
-    if (undefined !== held) {
-      return held
-    }
-  }
-  return undefined
-}
-
-
 export function vet(
   schemaSrc: string, dataSrc: string, opts?: VetOptions): VetReport {
   const options = opts ?? {}
@@ -724,11 +711,14 @@ export function vet(
   // 1. The schema alone. If it does not stand up on its own, the data
   //    is never blamed for it.
   const schemaCtx = aontu.ctx({ collect: true })
+  schemaCtx.judged = true
   const schemaVal: any = aontu.unify(schemaSrc, schemaOpts, schemaCtx)
-  const held = nilWithin(schemaVal)
-  // A name no declaration makes is refused wherever it's written, as generation refuses it (ruling 146).
+  let held = nilWithin(schemaVal)
+  // As generation does (ruling 146), a name no declaration makes is refused
+  // wherever it's written, and before an elided value nothing reaches.
   if (0 === schemaCtx.err.length && undefined === held) {
     aliasErrors(schemaCtx, schemaVal)
+    held = 0 < schemaCtx.err.length ? undefined : unreached(schemaVal, schemaCtx._elided)
   }
   if (0 < schemaCtx.err.length || true === schemaVal?.isNil || undefined !== held) {
     const failure: any =
@@ -759,8 +749,7 @@ export function vet(
     }
   }
 
-  // 3. Both documents get their provenance stamped BEFORE they meet, so
-  //    every site in the result knows which document it came from.
+  // 3. Both documents are stamped BEFORE they meet, so every site knows its own.
   const dataCtx = aontu.ctx({ collect: true })
   const dataVal: any = aontu.parse(dataSrc, dataOpts, dataCtx)
   if (0 < dataCtx.err.length || null == dataVal) {
@@ -788,7 +777,14 @@ export function vet(
     data: dataUrls,
     schemaUrl, schemaPath: options.schemaPath,
     dataUrl, dataPath: options.dataPath,
+    sums: new Map(),
   }
+  const anchored = null == at ? [] : atPath(at)
+  walkBagVals(dataVal, (v: any, path: string[]): void => {
+    if (true === v.isOp) {
+      prov.sums!.set([...anchored, ...path].join('\u0000'), v)
+    }
+  })
   const rootLint = filedFindings(
     [aontu.parse(schemaSrc, schemaOpts, aontu.ctx({ collect: true })), dataVal], prov)
 
@@ -841,9 +837,13 @@ export function vet(
     }
   })
 
-  if (true === options.closed && (true === anchor.isMap || true === anchor.isList)) {
-    anchor.closed = true
+  const shut = (v: Val): void => {
+    const bag = bagOf(v)
+    if (true === options.closed && (true === bag.isMap || true === bag.isList)) {
+      bag.closed = true
+    }
   }
+  shut(anchor)
 
   const ctx = aontu.ctx({ collect: true })
   let meetAnchor: any = anchor
@@ -852,10 +852,7 @@ export function vet(
     const freshSchema: any = aontu.parse(schemaSrc, schemaOpts, meetCtx)
     if (0 === meetCtx.err.length && null != freshSchema) {
       meetAnchor = freshSchema
-      if (true === options.closed &&
-        (true === meetAnchor.isMap || true === meetAnchor.isList)) {
-        meetAnchor.closed = true
-      }
+      shut(meetAnchor)
       stampUrl(meetAnchor, schemaUrl)
       // A root meet or a template holding a bare directive settles before the data meets it, as a
       // key's does; beside a reference, which reads the data, the root's terms meet first as it's read.
@@ -867,7 +864,6 @@ export function vet(
   }
   else {
     ; (ctx as any)._fixroot = schemaVal
-    ; (ctx as any).path = atPath(at)
   }
   const directed = directedTemplates(meetAnchor)
   if (0 < directed.length && !holdsRef(meetAnchor)) {
@@ -876,11 +872,18 @@ export function vet(
     }
   }
   ; (ctx as any)._ownroot = schemaVal
-  const pair = new ConjunctVal({ peg: [meetAnchor, dataVal] }, ctx)
-  const unified: any = aontu.unify(pair, undefined, ctx)
+  // The meet stands at its own address, so a path that leads into it finds it.
+  const pair: Val = anchored.reduceRight((v: Val, key: string) => new MapVal({ peg: { [key]: v } }, ctx),
+    new ConjunctVal({ peg: [meetAnchor, dataVal] }, ctx))
+  const unified: any = valAt(aontu.unify(pair, undefined, ctx), anchored)
 
   const seen = new Set<any>()
-  const nils: any[] = collectNils(unified, seen)
+  // A copy a reference took of an elision evaluation raised is that refusal again.
+  const elisionAt = (n: any): string => n.declaredAt + '\u0000' + n.site.row + '\u0000' + n.site.col
+  const raisedAt = new Set(ctx.err.map(elisionAt))
+  const again = (n: any): boolean => 'elided_value' === n.why && undefined !== n.declaredAt &&
+    !ctx.err.includes(n) && raisedAt.has(elisionAt(n))
+  const nils: any[] = collectNils(unified, seen).filter((n) => !again(n))
   for (const err of ctx.err) {
     if (true === err?.isNil && '|:trial-nil' !== err.why && !seen.has(err)) {
       seen.add(err)
@@ -897,7 +900,7 @@ export function vet(
   genCtx.root = unified
   genCtx.probe = null != at
   const generated = genPlain(unified, genCtx)
-  for (const err of genCtx.err) {
+  for (const err of genCtx.err.filter((e: any) => !again(e))) {
     materialise(err, genCtx)
     findings.push(pointed(findingOf(err, prov), err.path))
   }
@@ -916,7 +919,6 @@ export function vet(
     }
     const ownGen = 0 === ownCtx.err.length ? genPlain(own, genOwn) : undefined
     // Under --at the paths are the anchor's, as every other finding's are.
-    const anchorPath: string[] = (ctx as any).path ?? []
     const towardCtx = genCtx.clone({ err: [], collect: true })
     const toward = undefined === ownGen ? undefined : genToward(unified, towardCtx, ownGen)
     // Data the schema must complete at its root is filled there.
@@ -928,10 +930,10 @@ export function vet(
         code: 'vet_filled',
         class: codeClass('vet_filled'),
         severity: 'error',
-        path: pathText([...anchorPath, ...path]),
+        path: pathText([...anchored, ...path]),
         message: 'The schema supplies this member, and the data does not carry it.',
         sites: [siteOf(valAt(unified, path), prov) as VetSite],
-      }, { why: 'vet_filled' }), [...anchorPath, ...path]))
+      }, { why: 'vet_filled' }), [...anchored, ...path]))
     }
   }
 
@@ -968,6 +970,15 @@ export function vet(
       materialise(err, relCtx)
       findings.push(pointed(findingOf(err, prov), err.path))
     }
+  }
+
+  // An elided value the data writes where nothing generated reaches it.
+  const elided = ctx._elided
+  if (undefined !== elided && !findings.some((f) => 'error' === f.severity)) {
+    const nil: any = elided[0]
+    nil.path = elided[1]
+    materialise(nil, ctx)
+    findings.push(pointed(findingOf(nil, prov), nil.path))
   }
 
   const keyed = findings.map((f, i) => ({ key: orderKey(f, i), finding: f }))

@@ -11,7 +11,7 @@ import {
 } from '../type'
 
 import { AontuContext } from '../ctx'
-import { holds, rereadCall, rideOn, unite, unplaced, withDepth } from '../unify'
+import { driveArg, holds, readsKind, rereadCall, rideOn, unite, unplaced } from '../unify'
 
 
 import {
@@ -21,7 +21,7 @@ import {
   explainOpen,
 } from '../utility'
 
-import { makeNilErr, AontuError } from '../err'
+import { makeNilErr, overKind, AontuError } from '../err'
 import { sigRefuse } from '../siggate'
 
 import {
@@ -30,13 +30,19 @@ import {
 
 import { ConjunctVal } from '../val/ConjunctVal'
 import { FeatureVal } from '../val/FeatureVal'
+import { bagOf, plainCopy } from '../val/SealVal'
 import { bagMembers } from './members'
+import { repathInstance } from './Val'
+import { walkVals } from '../walk'
 import { hasPlace } from '../val/PlaceVal'
 
 
 // Did the meet ADD a key or narrow a leaf, or only constrain? MEMBERS,
 // not raw keys, so an unfilled optional is not something to add.
 function sameKids(a: any, b: any, ctx: AontuContext, admit: boolean): boolean {
+  if (admit && true === b?.isNil) {
+    return false
+  }
   if (admit && true === b?.isDisjunct && true !== a?.isDisjunct && Array.isArray(b.peg)) {
     return b.peg.some((arm: any) => sameKids(a, true === arm?.isPref ? arm.peg : arm, ctx, admit))
   }
@@ -80,15 +86,42 @@ function trialUnify(ctx: AontuContext, a: Val, b: Val, whole?: boolean): Val | u
 }
 
 
+// Whether `v`, or a path it reads where `at` is, waits for a call still to be made, but the one at `own` that asks or
+// one it feeds, so that a trial of `v` can't tell yet.
+function awaitsCall(ctx: AontuContext, v: Val, own: string[], at: string[] = own): boolean {
+  if (true === ctx.still || true === v.isScalar) {
+    return false
+  }
+  const made = [JSON.stringify(own), ...((ctx as any).feeds ?? [])]
+  const actx = ctx.clone({ path: at })
+  const inst = v.clone(actx, { dup: true })
+  repathInstance(inst, at)
+  let found = false
+  const asked = new Set<string>()
+  const seen = new Set()
+  const visit = (t: any): boolean => {
+    found ||= true === t.staged && !t.done && true !== ctx.settle
+    // Each place is asked once, or a definition that names itself would be read level after level.
+    const target = true === t.isRef ? (t.plainRefPath() ?? [t.canon]).join('\u0000') : undefined
+    if (undefined !== target && !asked.has(target)) {
+      asked.add(target)
+      const read = t.find(actx.clone({ path: t.path }))
+      found ||= t.stalled(made)
+      walkVals(read, visit, seen)
+    }
+    return !found
+  }
+  inTrial(actx, () => walkVals(inst, visit, seen))
+  return found
+}
+
+
 // The errors a trial makes, and the paths it leaves untaken, are its own.
 function inTrial<T>(ctx: AontuContext, trial: (err: any[]) => T): T {
   const savedErr = ctx.err
   const savedTrial = ctx._trialMode
-  // Restored by DELETION where they were inherited, for the reason
-  // DisjunctVal.unify's own sandbox gives at length: contexts are
-  // Object.create(parent) and cached per (parent, key), so writing
-  // these back leaves own properties that shadow the ancestor and make
-  // a later trial invisible to the value running inside it.
+  // Restored by deletion where they were inherited: contexts are cached per (parent, key), and a property
+  // written back would shadow the ancestor's, a later trial's among them.
   const ownErr = Object.prototype.hasOwnProperty.call(ctx, 'err')
   const ownTrial = Object.prototype.hasOwnProperty.call(ctx, '_trialMode')
   const trialErr: any[] = []
@@ -129,23 +162,53 @@ function inTrial<T>(ctx: AontuContext, trial: (err: any[]) => T): T {
 const WRAPPERS = new Set(['meta', 'deprecate', 'ident', 'type', 'hide', 'close', 'open'])
 
 
-// A rider, a mark or a seal around a container holding a hole: no call.
-function wrapsBag(v: any): boolean {
+// What a map, a list, a meet, a rider, a mark or a seal holds.
+const termsOf = (v: any): any[] | undefined =>
+  true === v.isMap || true === v.isList || true === v.isConjunct ? Object.values(v.peg) :
+    true === v.isFunc && WRAPPERS.has(v.funcname()) ? v.peg : undefined
+const keptCheck = (v: any): boolean => undefined !== v.kept
+const holdsKept = (v: any): boolean => keptCheck(v) || true === termsOf(v)?.some(holdsKept)
+const settledButChecks = (v: any): boolean =>
+  true === v.done || keptCheck(v) || true === termsOf(v)?.every(settledButChecks)
+
+
+// A type() or hide() that waits only for checks kept as written, which each copy reads again.
+const keepsChecks = (v: any): boolean =>
+  (true === v.isTypeFunc || true === v.isHideFunc) && holdsKept(v) && settledButChecks(v)
+
+
+// A rider, a mark or a seal around a container holding a hole, or, `waits`, around any: no call.
+// A mark over a call still to be made would leave it unmade.
+function wrapsBag(v: any, waits?: boolean): boolean {
   const inner = true === v?.isFunc && WRAPPERS.has(v.funcname()) ? v.peg[0] : undefined
-  return null != inner &&
-    (true === inner.isMap || true === inner.isList ? hasPlace(inner) : wrapsBag(inner))
+  const bag = bagOf(inner)
+  return null != inner && !(waits && (true === v.isTypeFunc || true === v.isHideFunc) && !keepsChecks(v)) &&
+    (true === bag.isMap || true === bag.isList ? true === waits || hasPlace(bag) : wrapsBag(inner, waits))
 }
 
 
-function wrapSettled(args: any[]): boolean {
+// No call in a wrapped map or list makes it another kind, so a peer of one refuses it while they wait.
+function offKind(ctx: AontuContext, v: any, peer: any): Val | undefined {
+  if (true === v?.isFunc && WRAPPERS.has(v.funcname())) {
+    return offKind(ctx, v.peg[0], peer)
+  }
+  const bag = bagOf(v)
+  const leaf = true === peer.isScalar || true === peer.isScalarKind
+  const why = true === bag?.isMap && (leaf || true === peer.isList || true === peer.isListKind) ? 'map' :
+    true === bag?.isList && (leaf || true === peer.isMap || true === peer.isMapKind) ? 'list' : undefined
+  return undefined === why ? undefined : makeNilErr(ctx, why, bag, peer)
+}
+
+
+function wrapSettled(args: any[], waits?: boolean): boolean {
   return args.slice(1).every((a: Val) => a.done) &&
-    (!wrapsBag(args[0]) || wrapSettled(args[0].peg))
+    (!wrapsBag(args[0], waits) || wrapSettled(args[0].peg, waits))
 }
 
 
 // An outer seal reaches the container once the wrappers inside resolve.
-function openWrap(ctx: AontuContext, v: any): Val {
-  return wrapsBag(v) ? v.resolve(ctx, [openWrap(ctx, v.peg[0]), ...v.peg.slice(1)]) : v
+function openWrap(ctx: AontuContext, v: any, waits?: boolean): Val {
+  return wrapsBag(v, waits) ? v.resolve(ctx, [openWrap(ctx, v.peg[0], waits), ...v.peg.slice(1)]) : v
 }
 
 
@@ -176,8 +239,17 @@ class FuncBaseVal extends FeatureVal {
   // A fold drives its own argument, and a copy still makes it again (ruling 26).
   folds = false
 
-  // An error's frame shows the arguments as written, not as driven.
+  // What the call makes doesn't tell what chose it: a copy knows it by the call alone (ruling 26).
+  chooses = false
+
+  // copy() took the call, so what it makes is a copy.
+  copyMade = false
+
+  // An error's frame shows the arguments as written, where a fold drives a list in place.
   written?: Val[]
+
+  // What a fold gave its data this pass, driven where a map or a list stands.
+  given?: Val[]
 
   constructor(
     spec: ValSpec,
@@ -195,36 +267,42 @@ class FuncBaseVal extends FeatureVal {
   }
 
 
-  make(ctx: AontuContext, _spec: ValSpec): Val {
-    return makeNilErr(ctx, 'func:' + this.funcname(), this, undefined, 'make')
+  make(ctx: AontuContext, spec: ValSpec): Val {
+    return this.chooses ? new (this as any).constructor(spec, ctx) :
+      makeNilErr(ctx, 'func:' + this.funcname(), this, undefined, 'make')
   }
 
 
-  // Whether this pass is one that makes a staged call.
-  due(ctx: AontuContext): boolean {
-    return ctx.settle
+  choice(): Val[] {
+    return this.peg.slice(0, 1)
   }
 
 
-  driveStagedArgs(ctx: AontuContext, count: number): boolean {
-    const TOP = top()
+  // Where `seen`, a path's copy shows its hidden members, as a copy anywhere else does.
+  driveStagedArgs(ctx: AontuContext, count: number, seen = false): boolean {
     let alldone = true
 
     const actx: AontuContext = feeding(ctx, this.path)
     ; (actx as any).argsnap = true
-    this.written ??= [...this.peg]
+    ; (actx as any).argseen = seen
+    this.written ??= this.peg.map((a: Val) => this.folds ? a.clone(ctx, { dup: true }) : a)
 
     for (let i = 0; i < count && i < this.peg.length; i++) {
       const arg: Val = this.peg[i]
       if (!arg.done) {
         // Charged to the depth budget, as FuncBaseVal's own arg loop is:
         // this recurses without going through `unite`.
-        this.peg[i] = withDepth(ctx, arg, TOP, () => arg.unify(TOP, actx))
+        this.peg[i] = driveArg(actx, arg)
       }
       alldone = alldone && true === this.peg[i].done
     }
 
     return alldone
+  }
+
+
+  due(ctx: AontuContext): boolean {
+    return ctx.settle
   }
 
 
@@ -234,16 +312,27 @@ class FuncBaseVal extends FeatureVal {
   }
 
 
-  // A fold that waits keeps the arguments it was written with: a copy of
-  // it moves, and a driven bag would carry its relative reads along.
-  foldReady(ctx: AontuContext, count: number): boolean {
+  // What a fold makes once its data is ready, if it is. It keeps the arguments it was written with: a copy
+  // of it moves, and a driven bag would carry its relative reads along. A refusal they raised while it waits
+  // is kept instead, or each pass would raise it again.
+  folded(ctx: AontuContext, count: number, make: () => Val): Val | undefined {
     const written = this.peg
+    const raised = ctx.err.length
+    let was = this.canon
     this.peg = written.map((a: Val) => a.clone(ctx, { dup: true }))
-    const ready = this.stagedReady(ctx, count)
-    if (!ready) {
+    this.given = [...this.peg]
+    let ready = this.stagedReady(ctx, count)
+    // The next pass starts over, and a template meets what a maybe() makes a turn later: so take the turns here.
+    for (let turn = 1; !ready && ctx.settle && turn < ctx.budget.passes &&
+      raised === ctx.err.length && was !== this.canon; turn++) {
+      was = this.canon
+      ready = this.stagedReady(ctx, count)
+    }
+    const out = ready ? make() : undefined
+    if (ready || raised === ctx.err.length || true === ctx._trialMode) {
       this.peg = written
     }
-    return ready
+    return out
   }
 
 
@@ -256,8 +345,13 @@ class FuncBaseVal extends FeatureVal {
   clone(ctx: AontuContext, spec?: ValSpec): Val {
     const out = super.clone(ctx, spec) as FuncBaseVal
     if (true === spec?.dup && Array.isArray(this.peg)) {
-      out.peg = this.peg.map((a: Val) => a.clone(ctx, { dup: true }))
+      out.peg = this.peg.map((a: Val) => a.clone(ctx, { dup: true, path: out.path }))
     }
+    // A fold that keeps a refusal is framed as written, pass after pass.
+    if (this.folds) {
+      out.written = this.written
+    }
+    out.copyMade = this.copyMade
     return out
   }
 
@@ -302,9 +396,9 @@ class FuncBaseVal extends FeatureVal {
       return this.residuate(peer, ctx)
     }
 
-    const through = !peer.isTop && !peer.isNil && this.id !== peer.id && wrapsBag(this)
+    const met = !peer.isTop && !peer.isNil && this.id !== peer.id
+    let through = met && wrapsBag(this)
 
-    const TOP = top()
     const te = ctx.explain && explainOpen(ctx, ctx.explain, 'Func:' + this.funcname(), this, peer)
 
 
@@ -323,8 +417,8 @@ class FuncBaseVal extends FeatureVal {
       else {
 
         let newpeg: Val[] = []
-        let newtype = this.mark.type
-        let newhide = this.mark.hide
+        // A mark on an argument stays there: a call marked before it's made would be left unmade.
+        const mark = { type: this.mark.type, hide: this.mark.hide }
 
         let pegprep = this.prepare(ctx, this.peg)
 
@@ -339,12 +433,11 @@ class FuncBaseVal extends FeatureVal {
 
             let newarg = arg
             if (!arg.done) {
-              const argctx = te ? ctx.clone({ explain: ec(te, 'ARG') }) : ctx
-              newarg = withDepth(ctx, arg, TOP, () => arg.unify(TOP, argctx))
+              const inctx = this.isTypeFunc || this.isHideFunc ? ctx.setAside() : ctx
+              const argctx = te ? inctx.clone({ explain: ec(te, 'ARG') }) : inctx
+              newarg = driveArg(argctx, arg)
               // The argument's riders ride its value, as a meet's do.
               newarg = newarg.isNil ? newarg : rideOn(argctx, newarg, arg, undefined)
-              newtype = newtype || newarg.mark.type
-              newhide = newhide || newarg.mark.hide
             }
             pegdone &&= this.argReady(newarg)
             newpeg.push(newarg)
@@ -355,20 +448,38 @@ class FuncBaseVal extends FeatureVal {
         const gone = this.forgives ? undefined :
           newpeg.find((a: Val) => true === (a as any).isAbsent)
 
-        if ((pegdone || (through && wrapSettled(newpeg))) &&
+        const off = met && !pegdone ? offKind(ctx, this, peer) : undefined
+        if (undefined !== off) {
+          explainClose(te, this)
+          return off
+        }
+
+        // What the document can't settle in a sealed or ridden bag waits for what the bag meets.
+        const waits = met && !pegdone && !through && ctx.settle && wrapsBag(this, true)
+        through ||= waits
+
+        if ((pegdone || (through && wrapSettled(newpeg, waits))) &&
           (undefined !== gone || !this.deferResolve(ctx, newpeg))) {
-          // THE SIGNATURE GATE (sketch/SIGNATURES.0.md): the
-          // driven arguments against the declared signature, before
-          // the builtin's own logic sees them. See siggate.ts for
-          // what the gate owns and what stays with the builtins.
+          // The signature gate (sketch/SIGNATURES.0.md): the driven arguments against the declared
+          // signature, before the builtin's own logic sees them.
           if (through) {
-            newpeg = [openWrap(ctx, newpeg[0]), ...newpeg.slice(1)]
+            newpeg = [openWrap(ctx, newpeg[0], waits), ...newpeg.slice(1)]
           }
           // A call over a key that waits for its place waits with it, as any value.
-          const waits = !newpeg.some((a: Val) => a.isNil) &&
+          const keyed = !newpeg.some((a: Val) => a.isNil) &&
             newpeg.some((a: Val) => holds(a, unplaced))
-          const resolved = gone ?? (waits ? waiting(ctx) :
+          let made = gone ?? (keyed ? waiting(ctx) :
             sigRefuse(ctx, this, newpeg) ?? this.resolve(ctx, newpeg))
+          // A call that finds as it's made that it still has to wait answers itself.
+          if (made === this) {
+            explainClose(te, this)
+            return this.residuate(peer, ctx)
+          }
+          if (made.isNil && readsKind(this.chooses ? newpeg.slice(0, 1) : newpeg)) {
+            made = overKind(ctx, made)
+          }
+          const resolved = this.copyMade && !made.isNil ?
+            plainCopy(made.clone(ctx, { dup: true }), false) : made
 
           // The TOP peer is DROPPED as the unit it is.
           out = resolved.done && peer.isTop ? resolved :
@@ -391,20 +502,26 @@ class FuncBaseVal extends FeatureVal {
               peer.path : this.path
           }
 
-          if (null !== pegprep || this.folds) {
-            out = rereadCall(ctx, out, newpeg, peer, () => {
-              const again = this.make(ctx, { peg: newpeg, mark: { type: newtype, hide: newhide } })
+          if (null !== pegprep || this.folds || this.chooses) {
+            out = rereadCall(ctx, out, this.chooses ? this.choice() : newpeg, peer, () => {
+              const again: any = this.make(ctx, { peg: newpeg, mark })
               again.path = this.path
+              again.site = this.site
+              again.copyMade = this.copyMade
               return again
-            }, WRAPPERS.has(this.funcname()))
+            }, WRAPPERS.has(this.funcname()) ? 'wraps' : this.chooses ? 'chooses' : this.folds ? 'folds' : undefined)
           }
 
           why += 'pegdone'
         }
         else if (peer.isTop) {
           this.notdone()
-          out = this.make(ctx, { peg: newpeg, mark: { type: newtype, hide: newhide } })
+          out = this.make(ctx, { peg: newpeg, mark })
 
+          ;(out as any).copyMade = this.copyMade
+          // Left as it was by a pass that makes what the document can: what the mark waits for isn't coming.
+          ;(out as any).stuck = ctx.settle && (this.isTypeFunc || this.isHideFunc) &&
+            newpeg[0]?.canon === this.peg[0]?.canon
           out.site.row = this.site.row
           out.site.col = this.site.col
           out.site.url = this.site.url
@@ -421,9 +538,7 @@ class FuncBaseVal extends FeatureVal {
         }
         else {
           this.notdone()
-          out = new ConjunctVal({
-            peg: [this, peer], mark: { type: newtype, hide: newhide }
-          }, ctx)
+          out = new ConjunctVal({ peg: [this, peer], mark }, ctx)
 
           out.site.row = this.site.row
           out.site.col = this.site.col
@@ -444,8 +559,12 @@ class FuncBaseVal extends FeatureVal {
 
 
   get canon() {
-    return '' +
-      this.funcname() + '(' + (this.peg.map((p: any) => p.canon).join(',')) + ')'
+    return this.copyMade ? 'copy(' + this.called + ')' : this.called
+  }
+
+
+  get called(): string {
+    return this.funcname() + '(' + (this.peg.map((p: any) => p.canon).join(',')) + ')'
   }
 
 
@@ -489,14 +608,18 @@ class FuncBaseVal extends FeatureVal {
   }
 
 
-} /* node:coverage ignore next 10 */
+} /* node:coverage ignore next 14 */
 
 
 export {
+  awaitsCall,
   trialUnify,
   inTrial,
   sameMembers,
   feeding,
   FuncBaseVal,
   WRAPPERS,
+  keptCheck,
+  keepsChecks,
+  offKind,
 }

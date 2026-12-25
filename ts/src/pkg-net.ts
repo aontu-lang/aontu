@@ -893,6 +893,7 @@ export async function acquire(ctx: AcquireCtx, pkg: string, asked: string | unde
   const mod = manifest.modules[0]
   const reads = packageReads(manifest)
   if (self.path !== pkg || self.version !== version || self.main !== mod.main ||
+    undefined !== self.reads.refused ||
     reads.text.join() !== self.reads.text.join() || reads.bytes.join() !== self.reads.bytes.join()) {
     rmSync(tmp, { recursive: true, force: true })
     refuse('manifest_invalid', 'the package file inside ' + pkg + ' ' + version +
@@ -1949,7 +1950,7 @@ export function defaultHttp(): PkgHttp {
     get: async (url: string) => {
       const quiet = new AbortController()
       const stall = setTimeout(() => quiet.abort(), REQUEST_LIMITS.stallMs)
-      try {
+      const read = async () => {
         const r = await fetch(url, { redirect: 'manual', signal: quiet.signal })
         stall.refresh()
         return {
@@ -1957,12 +1958,9 @@ export function defaultHttp(): PkgHttp {
           body: await readBounded(r, ARCHIVE_LIMITS.bytes, () => stall.refresh()),
         }
       }
-      catch {
-        return { status: 0, body: new Uint8Array() }
-      }
-      finally {
-        clearTimeout(stall)
-      }
+      return read()
+        .catch(() => ({ status: 0, body: new Uint8Array() }))
+        .finally(() => clearTimeout(stall))
     },
     post: async (url: string, parts: PublishParts, token: string) => {
       const form = new FormData()

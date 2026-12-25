@@ -8,8 +8,7 @@ import (
 	"strings"
 )
 
-// MapVal is an ordered map of string keys to child Vals. Insertion
-// order is preserved for canon output and generation.
+// MapVal is a map of string keys to child Vals; canon and generation keep the insertion order.
 type MapVal struct {
 	base
 	keys   []string
@@ -176,7 +175,7 @@ func snapshotRefSpread(cj *RefVal, ctx *Ctx) Val {
 		snap := clonePath(tgt, cp(cj.path))
 		// Clear TYPE marks on the snapshot: a type() template constrains
 		// values but must not make the destination type-invisible.
-		walkMark(snap, true, false, false, false)
+		clearMarks(snap, true, false)
 		snap = dropPendingMarkWrappers(snap)
 		ctx.snapmap[sk] = snap
 		return snap
@@ -286,6 +285,8 @@ func pathFuncBy(v Val, rec func(Val) bool, ref func(*RefVal) bool) bool {
 		}
 	case *PrefVal:
 		return rec(n.peg)
+	case *ExpectVal:
+		return rec(n.peg)
 	}
 	return false
 }
@@ -370,6 +371,7 @@ func (m *MapVal) Gen(ctx *Ctx) (any, error) {
 					nb.site.sp = ev.parent.pos()
 					nb.site.spu = ev.parent.posu()
 					nb.site.url = ev.parent.srcurl()
+					nb.site.src = ev.parent.srctext()
 					vb = nb
 				}
 				va = ev.peg
@@ -417,8 +419,7 @@ func (m *MapVal) Gen(ctx *Ctx) (any, error) {
 			}
 			return nil, err
 		}
-		// A JSON null child survives even when optional (`b?:null` keeps
-		// b: null); other nils and optional empties contribute nothing.
+		// A JSON null child survives even when optional; other nils and optional empties contribute nothing.
 		if cv == nil && (wroteNull(gctx) || gensNullAt(ctx, child, k)) {
 			out[k] = nil
 			continue
@@ -487,7 +488,7 @@ func heldRefuses(v Val, ctx *Ctx) bool {
 func genable(v Val) bool {
 	switch n := v.(type) {
 	case *RefVal:
-		return !n.waits
+		return !n.stalled()
 	case *ScalarVal, *MapVal, *ListVal, *PrefVal,
 		*DisjunctVal, *NilVal, *AbsentVal, *GraphAtomVal:
 		return true
@@ -498,10 +499,7 @@ func genable(v Val) bool {
 	// The recursive residual carries its own generation refusal
 	// (recursion_unexpanded), which names the schema and the site --
 	// the bag's generic residue error would bury both.
-	if isRecurse(v) {
-		return true
-	}
-	return false
+	return nil != unexpanded(v)
 }
 
 func sizingResidue(v Val) (*ConstraintVal, Val, bool) {
@@ -572,6 +570,10 @@ func (m *MapVal) Unify(peer Val, ctx *Ctx) Val {
 	if pc, ok := peer.(*ConstraintVal); ok {
 		return pc.Unify(m, ctx)
 	}
+	// A default tries its value and then its kind at every level, and each would drive the whole map.
+	if _, list := peer.(*ListVal); nil != ctx && ctx.trial && (list || isLeaf(peer)) {
+		return makeNilErr(ctx, "map", m, peer)
+	}
 	// A relate() peer drives for the same reason: the relation constraint
 	// rewrites this container leaf by leaf (RELATIONS.0.md §3.2).
 	if pr, ok := peer.(*RelateVal); ok {
@@ -604,8 +606,11 @@ func (m *MapVal) Unify(peer Val, ctx *Ctx) Val {
 		dbase = home
 	}
 
+	// A map met with its kind is the map met with nothing.
+	_, kind := peer.(*MapKindVal)
+	alone := kind || isTop(peer)
 	var out *MapVal
-	if isTop(peer) {
+	if alone {
 		out = m
 	} else {
 		out = newMap()
@@ -639,7 +644,7 @@ func (m *MapVal) Unify(peer Val, ctx *Ctx) Val {
 		if out.spread == nil {
 			out.spread = pm.spread
 		} else if pm.spread != nil && templateKey(out.spread) != templateKey(pm.spread) {
-			out.spread = unite(ctx, templateCopy(out.spread), templateCopy(pm.spread))
+			out.spread = meetTemplates(ctx, out.spread, pm.spread)
 		}
 		for _, ak := range pm.aliasKeys {
 			if !out.isAliasKey(ak) {
@@ -672,6 +677,7 @@ func (m *MapVal) Unify(peer Val, ctx *Ctx) Val {
 		}
 	}
 
+	sid := spreadID(spreadCj)
 	for _, k := range m.keys {
 		child := m.peg[k]
 		// Map marks ratchet onto children each pass (the
@@ -689,36 +695,34 @@ func (m *MapVal) Unify(peer Val, ctx *Ctx) Val {
 			cv = child
 			if DONE != child.Dc() && !ctx.tableNames[k] {
 				ctx.slot = kslot
-				cv = unite(ctx, child, top())
+				cv = ctx.setAside(func() Val { return unite(ctx, child, top()) })
 			}
 			// AN ELIDED VALUE IN A DECLARATION is refused there, used or not.
 			for _, e := range elisionsIn(cv, k) {
 				ctx.adderr(e)
 			}
-		} else if !isTop(spreadCj) && (isAbsent(child) || undecided(child)) {
-			cv = child
-			if !isAbsent(child) {
-				ctx.slot = kslot
-				cv = unite(ctx, child, top())
-				// Decided to be there: the template applies next pass.
-				if !isAbsent(cv) {
-					done = false
-				}
-			}
-		} else if !isTop(spreadCj) && sprOf(child) == spreadCj {
+		} else if !isTop(spreadCj) && sprOf(child) == sid {
 			if child.Dc() == DONE {
 				cv = child
 			} else {
 				ctx.slot = kslot
 				cv = unite(ctx, child, top())
 			}
-			setSprOn(cv, spreadCj)
+			setSprOn(cv, sid)
 		} else {
-			sc := spreadCloneFor(spreadCj, kslot, ctx)
-			ctx.slot = kslot
-			cv = unite(ctx, child, sc)
-			if !isTop(spreadCj) && !cv.Nil() {
-				setSprOn(cv, spreadCj)
+			// The template meets a member once it has decided.
+			if !isTop(spreadCj) && undecided(child) {
+				ctx.slot = kslot
+				child = unite(ctx, child, top())
+			}
+			cv = child
+			if isTop(spreadCj) || !(isAbsent(child) || undecided(child)) {
+				sc := spreadCloneFor(spreadCj, kslot, ctx)
+				ctx.slot = kslot
+				cv = unite(ctx, child, sc)
+				if !isTop(spreadCj) && !cv.Nil() {
+					setSprOn(cv, sid)
+				}
 			}
 		}
 		out.set(k, cv)
@@ -767,8 +771,8 @@ func (m *MapVal) Unify(peer Val, ctx *Ctx) Val {
 					uv = unite(ctx, ex, pc)
 				}
 				// A member the spread has met keeps its mark, as a list's element does.
-				if !isTop(spreadCj) && !uv.Nil() && (sprOf(ex) == spreadCj || sprOf(pc) == spreadCj) {
-					setSprOn(uv, spreadCj)
+				if !isTop(spreadCj) && !uv.Nil() && (sprOf(ex) == sid || sprOf(pc) == sid) {
+					setSprOn(uv, sid)
 				}
 			} else if !expectGenable(pc) && !pcIsOp && !pc.markedType() && !pc.markedHide() &&
 				!m.markedType() && !m.markedHide() && !pm.isAliasKey(pk) {
@@ -778,21 +782,20 @@ func (m *MapVal) Unify(peer Val, ctx *Ctx) Val {
 				}
 				uv = &ExpectVal{peg: peg, parent: m, key: pk}
 			} else {
-				ctx.slot = pkslot
-				uv = unite(ctx, pc, top())
+				uv = drivenMember(ctx, pc, pkslot)
 			}
 			// A spread on the receiving map also applies to peer keys —
 			// once per child, same apply-once discipline as the own-key
 			// loop (the peer-loop `_spr` stamp in TS MapVal.unify).
 			if m.spread != nil && undecided(uv) {
 				done = false
-			} else if m.spread != nil && !isAbsent(uv) && sprOf(uv) != spreadCj &&
+			} else if m.spread != nil && !isAbsent(uv) && (isTop(spreadCj) || sprOf(uv) != sid) &&
 				!out.isAliasKey(pk) {
 				sc := spreadCloneFor(spreadCj, pkslot, ctx)
 				ctx.slot = pkslot
 				uv = unite(ctx, uv, sc)
 				if !isTop(spreadCj) && !uv.Nil() {
-					setSprOn(uv, spreadCj)
+					setSprOn(uv, sid)
 				}
 			}
 			out.set(pk, uv)
@@ -800,13 +803,9 @@ func (m *MapVal) Unify(peer Val, ctx *Ctx) Val {
 				done = false
 			}
 		}
-	} else if !isTop(peer) {
+	} else if !alone {
 		ctx.slot = dbase
-		// The container KIND delegates to its own arm, exactly as a
-		// scalar delegates to a ScalarKindVal peer (PATHS.0.md).
-		if ck, ok := peer.(*MapKindVal); ok {
-			return ck.Unify(m, ctx)
-		}
+		// The container KIND delegates to its own arm, as a scalar does to its kind.
 		if ck, ok := peer.(*ListKindVal); ok {
 			return ck.Unify(m, ctx)
 		}

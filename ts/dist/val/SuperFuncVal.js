@@ -87,6 +87,7 @@ function superOf(ctx, v) {
         const out = new MapVal_1.MapVal({ peg }, ctx);
         out.optionalKeys = [...v.optionalKeys];
         out.closed = v.closed;
+        out.dirSealed = v.dirSealed;
         if (null != v.spread?.cj) {
             out.spread.cj = superTemplate(ctx, v.spread.cj);
         }
@@ -96,6 +97,7 @@ function superOf(ctx, v) {
         const peg = v.peg.map((e) => superOf(ctx, e));
         const out = new ListVal_1.ListVal({ peg }, ctx);
         out.closed = v.closed;
+        out.dirSealed = v.dirSealed;
         if (null != v.spread?.cj) {
             out.spread.cj = superTemplate(ctx, v.spread.cj);
         }

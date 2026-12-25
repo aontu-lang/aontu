@@ -131,7 +131,7 @@ type Node = {
   // A comment on the last line of this entry.
   trail?: string
 
-  // An argument: a comma stood before it (§3.6), rather than a space.
+  // An argument or a spread: a comma stood before it (§3.6).
   sep?: boolean
 
   // pair: the statements this one replaces, where the lawful tier
@@ -236,6 +236,7 @@ class Reader {
     // Nothing since the opener or the last comma: a comma here is an
     // empty element, which the parser reads as nil in a list.
     let gap = true
+    let comma = false
     for (;;) {
       const n = this.name(0)
       // The closer, or the end: the parser accepts a container the
@@ -260,6 +261,7 @@ class Reader {
           last = nil
         }
         gap = true
+        comma = true
         this.i++
         continue
       }
@@ -285,10 +287,14 @@ class Reader {
         continue
       }
       const e = this.entry()
+      if ('spread' === e.t) {
+        e.sep = comma
+      }
       body.push(e)
       last = e
       opener = false
       gap = false
+      comma = false
     }
     // A blank line before the closer is no paragraph break: nothing
     // follows it, and the layout would drop it anyway.
@@ -507,7 +513,16 @@ class Reader {
         this.i++
         continue
       }
-      const v = this.value()
+      // `&:` after an element is the list's spread; first, it opens a map.
+      let v: Node
+      if ('#E&' === n && '#CL' === this.name(1) && out.some((x) => 'note' !== x.t)) {
+        const at = this.T[this.i].sI
+        this.i += 2
+        v = { t: 'spread', value: this.value(), at }
+      }
+      else {
+        v = this.value()
+      }
       v.sep = comma
       out.push(v)
       gap = false
@@ -548,9 +563,14 @@ function unwrap(root: Node[]): Node[] {
 // ---------------------------------------------------------------------
 // The layout
 
+// `z: %m = 1` is `z: 1`: a declaration declares only inside braces.
+function chainable(node: Node): boolean {
+  return 'pair' === node.t && !node.alias
+}
+
 function chain(node: Node): Node {
   if ('map' !== node.t || undefined !== node.open || 1 !== node.body!.length ||
-    'pair' !== node.body![0].t) {
+    !chainable(node.body![0])) {
     return node
   }
   const p = node.body![0]
@@ -558,6 +578,42 @@ function chain(node: Node): Node {
     return p
   }
   return { ...p, trail: undefined === p.trail ? node.trail : p.trail + ' ' + node.trail }
+}
+
+// Braces stay before `(` or `.`, which would call the map or path into it.
+function entryOf(node: Node, next: Node | undefined): Node {
+  return undefined !== next && opensOnto(next) ? node : chain(node)
+}
+
+function opensOnto(node: Node): boolean {
+  switch (node.t) {
+    case 'paren':
+      return true
+    case 'atom':
+      return node.text!.startsWith('.')
+    case 'expr':
+      return 0 < node.items!.length && opensOnto(node.items![0])
+    default:
+      return false
+  }
+}
+
+// A value wanting an operand (`a:`, `%t =`, `1 &`) takes what follows
+// it, but for a comma.
+function endsOpen(node: Node): boolean {
+  switch (node.t) {
+    case 'pair':
+      return endsOpen(chain(node.value!))
+    case 'spread':
+      return endsOpen(node.value!)
+    case 'expr': {
+      const last = node.items![node.items!.length - 1]
+      return undefined === last || 'op' === last.t || 'prefix' === last.t ||
+        'note' === last.t || endsOpen(last)
+    }
+    default:
+      return false
+  }
 }
 
 function width(s: string): number {
@@ -599,12 +655,14 @@ function inline(node: Node, tight: boolean): string | undefined {
         return undefined
       }
       const parts: string[] = []
-      for (const e of node.body!) {
-        const s = inline('list' === node.t ? chain(e) : e, true)
+      const body = node.body!
+      for (let k = 0; k < body.length; k++) {
+        const e = 'list' === node.t ? entryOf(body[k], body[k + 1]) : body[k]
+        const s = inline(e, true)
         if (undefined === s) {
           return undefined
         }
-        parts.push(s)
+        parts.push(k + 1 < body.length && endsOpen(e) ? rtrim(s) + ',' : s)
       }
       if ('list' === node.t) {
         return '[' + parts.join(' ') + ']'
@@ -637,19 +695,20 @@ function inlineSeq(items: Node[]): string | undefined {
     if (undefined === s) {
       return undefined
     }
-    out += (0 === k ? '' : sepOf(items[k])) + s
+    out = 0 === k ? s : seqAfter(out, items[k]) + s
   }
   return out
+}
+
+// A comma hugs an argument left open: `(1 &, 2)`.
+function seqAfter(out: string, node: Node): string {
+  return node.sep ? rtrim(out) + ', ' : out + ' '
 }
 
 // A value that OPENS keeps the space after the colon (§3.2); `|` is
 // tight within a line and spaced where it leads one (§3.11, §7.7).
 const OPENS = '*{[('
 const TIGHT_OP = '|'
-
-function sepOf(node: Node): string {
-  return node.sep ? ', ' : ' '
-}
 
 // Binary operators spaced, prefixes and `|` tight (§3.11). An operand
 // is never directly after an operand: the reader ends a value there.
@@ -703,6 +762,10 @@ class Writer {
     this.line = this.fresh() ? this.line + s : rtrim(this.line) + TRAIL_GAP + s
   }
 
+  comma(): void {
+    this.line = (this.fresh() ? this.line : rtrim(this.line)) + ','
+  }
+
   // Nothing on the line yet but its indentation.
   fresh(): boolean {
     return '' === this.line.trim()
@@ -754,14 +817,19 @@ function rtrim(s: string): string {
 }
 
 
+// `after`: an entry follows the body, as after a statement's spelling before.
 function emitBody(
-  w: Writer, body: Node[], indent: number, stmt: Stmt | undefined, root?: boolean
+  w: Writer, body: Node[], indent: number, stmt: Stmt | undefined, root?: boolean,
+  after?: boolean
 ): void {
+  const next = following(body)
   let pending = false
   let count = 0
   let head = 0
   let noted = false
-  for (const node of body) {
+  let first = true
+  for (let k = 0; k < body.length; k++) {
+    const node = body[k]
     if ('blank' === node.t) {
       pending = 0 < count
       continue
@@ -779,17 +847,23 @@ function emitBody(
       continue
     }
     noted = false
+    const later = next[k]
+    const more = undefined !== later || true === after
     const from = w.mark()
     if (undefined !== stmt && 'pair' === node.t) {
-      emitStatement(w, node, indent, stmt, '')
+      emitStatement(w, node, indent, stmt, '', more)
     }
     else {
-      const e = chain(node)
-      emitValue(w, e, indent)
+      // A map at the root is a list element: a pair would make the root a
+      // map. `1 &: string` is no document, so the author's comma stays.
+      const e = root ? node : entryOf(node, later)
+      const listed = true === root && first && true === later?.sep && 'pair' !== e.t
+      emitValue(w, e, indent, (more && endsOpen(e)) || listed)
       if (undefined !== e.trail) {
         w.trail(e.trail)
       }
     }
+    first = false
     if (root && from < w.mark()) {
       w.gap(head)
       pending = true
@@ -797,44 +871,60 @@ function emitBody(
   }
 }
 
+function following(body: Node[]): (Node | undefined)[] {
+  const out: (Node | undefined)[] = []
+  let at: Node | undefined
+  for (let k = body.length - 1; 0 <= k; k--) {
+    out[k] = at
+    if ('comment' !== body[k].t && 'blank' !== body[k].t) {
+      at = body[k]
+    }
+  }
+  return out
+}
+
 // A value onto the current line: its one-line spelling when there is
 // one and it fits the budget, and otherwise its several-line form,
 // which for a scalar is the same text, too wide and unbreakable.
-function emitValue(w: Writer, node: Node, indent: number): void {
+function emitValue(w: Writer, node: Node, indent: number, comma = false): void {
   const s = inline(node, false)
-  if (undefined !== s && w.width() + width(s) <= BUDGET) {
+  if (undefined !== s && w.width() + width(s) + (comma ? 1 : 0) <= BUDGET) {
     w.text(s)
-    return
   }
-  switch (node.t) {
-    case 'pair': {
-      w.text(pairHead(node, false))
-      const v = chain(node.value!)
-      emitValue(w, v, indent)
-      if (undefined !== v.trail) {
-        w.trail(v.trail)
+  else {
+    switch (node.t) {
+      case 'pair': {
+        w.text(pairHead(node, false))
+        const v = chain(node.value!)
+        emitValue(w, v, indent, comma)
+        if (undefined !== v.trail) {
+          w.trail(v.trail)
+        }
+        return
       }
-      return
+      case 'spread':
+        w.text('&: ')
+        emitValue(w, node.value!, indent, comma)
+        return
+      case 'map':
+        emitBlock(w, '{', '}', node, indent, undefined)
+        break
+      case 'list':
+        emitBlock(w, '[', ']', node, indent, undefined)
+        break
+      case 'expr':
+        emitExpr(w, node.items!, indent)
+        break
+      case 'call':
+      case 'paren':
+        emitCall(w, node, indent)
+        break
+      default:
+        w.text(node.text!)
     }
-    case 'spread':
-      w.text('&: ')
-      emitValue(w, node.value!, indent)
-      return
-    case 'map':
-      emitBlock(w, '{', '}', node, indent, undefined)
-      return
-    case 'list':
-      emitBlock(w, '[', ']', node, indent, undefined)
-      return
-    case 'expr':
-      emitExpr(w, node.items!, indent)
-      return
-    case 'call':
-    case 'paren':
-      emitCall(w, node, indent)
-      return
-    default:
-      w.text(node.text!)
+  }
+  if (comma) {
+    w.comma()
   }
 }
 
@@ -849,8 +939,8 @@ function emitCall(w: Writer, node: Node, indent: number): void {
   const last = items[items.length - 1]
   if (0 < items.length && hugs(last)) {
     const head = inlineSeq(items.slice(0, -1))
-    const lead = '' === head ? '' : head + sepOf(last)
-    if (undefined !== head && ('' === head || w.width() + width(open + lead) <= BUDGET)) {
+    const lead = undefined === head || '' === head ? head : seqAfter(head, last)
+    if (undefined !== lead && ('' === lead || w.width() + width(open + lead) <= BUDGET)) {
       w.text(open + lead)
       emitValue(w, last, indent)
       w.text(')')
@@ -875,12 +965,9 @@ function emitCall(w: Writer, node: Node, indent: number): void {
       noted = true
       continue
     }
-    w.open(indent + 2, false)
-    emitValue(w, it, indent + 2)
     const next = items.slice(k + 1).find((x) => 'note' !== x.t)
-    if (undefined !== next && next.sep) {
-      w.text(',')
-    }
+    w.open(indent + 2, false)
+    emitValue(w, it, indent + 2, true === next?.sep)
     noted = false
   }
   w.open(indent, false)
@@ -980,7 +1067,7 @@ type Stmt = { meet: Meet, covered: boolean }
 
 function plainEntries(v: Node): Node[] | undefined {
   if ('pair' === v.t) {
-    return [v]
+    return chainable(v) ? [v] : undefined
   }
   if ('map' !== v.t || undefined !== v.open || v.body!.some((e) => 'include' === e.t)) {
     return undefined
@@ -1094,6 +1181,7 @@ type Line = {
   text?: string
   node?: Node
   trail?: string
+  open?: boolean
 }
 
 function repeatLines(entries: Node[], prefix: string, indent: number): Line[] | undefined {
@@ -1111,7 +1199,7 @@ function repeatLines(entries: Node[], prefix: string, indent: number): Line[] | 
       out.push({ t: 'comment', text: e.text })
       continue
     }
-    const trail = undefined === e.trail ? '' : TRAIL_GAP + e.trail
+    const trail = e.trail
     if ('spread' === e.t) {
       // The repeated spread entry is a one-entry map holding only a
       // spread, so by D1's exception it keeps its braces.
@@ -1119,13 +1207,17 @@ function repeatLines(entries: Node[], prefix: string, indent: number): Line[] | 
       if (undefined === s || !fits(indent, prefix + '{ &: ' + s + ' }')) {
         return undefined
       }
-      out.push({ t: 'text', text: prefix + '{ &: ' + s + ' }' + trail })
+      out.push({ t: 'text', text: prefix + '{ &: ' + s + ' }', trail })
       continue
+    }
+    // A declaration, a name or an export means what it does in its braces.
+    if (!chainable(e)) {
+      return undefined
     }
     const head = prefix + pairHead(e, false)
     const s = inline(chain(e.value!), false)
     if (undefined !== s && fits(indent, head + s)) {
-      out.push({ t: 'text', text: head + s + trail })
+      out.push({ t: 'text', text: head + s, trail, open: endsOpen(e) })
       continue
     }
     const sub = plainEntries(e.value!)
@@ -1140,17 +1232,11 @@ function repeatLines(entries: Node[], prefix: string, indent: number): Line[] | 
       out.push({ t: 'block', text: head, node: e.value!, trail })
       continue
     }
-    if ('' !== trail) {
-      // Onto the last line written for this entry -- and after the
-      // CLOSER where that line is a block, which is where the trailing
-      // comment of the entry the block came from also stands.
+    if (undefined !== trail) {
+      // Onto the last line written for this entry, after its CLOSER where
+      // that line is a block.
       const last = lines[lines.length - 1]
-      if ('block' === last.t) {
-        last.trail = (last.trail ?? '') + trail
-      }
-      else {
-        last.text += trail
-      }
+      last.trail = undefined === last.trail ? trail : last.trail + TRAIL_GAP + trail
     }
     out.push(...lines)
   }
@@ -1161,7 +1247,9 @@ function fits(indent: number, text: string): boolean {
   return indent + width(text) <= BUDGET
 }
 
-function emitStatement(w: Writer, p: Node, indent: number, stmt: Stmt, prefix: string): boolean {
+function emitStatement(
+  w: Writer, p: Node, indent: number, stmt: Stmt, prefix: string, more: boolean
+): boolean {
   const mark = w.mark()
   let rewritten = undefined !== p.orig
   const entries = plainEntries(p.value!)
@@ -1169,11 +1257,11 @@ function emitStatement(w: Writer, p: Node, indent: number, stmt: Stmt, prefix: s
   const s = undefined === entries ? undefined : inline(p.value!, false)
   if (undefined === entries) {
     w.text(prefix)
-    emitValue(w, p, indent)
+    emitValue(w, p, indent, more && endsOpen(p))
   }
-  else if (1 === entries.length && 'pair' === entries[0].t) {
-    rewritten = emitStatement(w, entries[0], indent, { meet: stmt.meet, covered: true }, head)
-      || rewritten
+  else if (1 === entries.length && chainable(entries[0])) {
+    rewritten = emitStatement(
+      w, entries[0], indent, { meet: stmt.meet, covered: true }, head, more) || rewritten
   }
   else if (undefined !== s && fits(indent, head + s)) {
     w.text(head + s)
@@ -1183,7 +1271,14 @@ function emitStatement(w: Writer, p: Node, indent: number, stmt: Stmt, prefix: s
     if (undefined !== lines) {
       let pending = false
       let count = 0
-      for (const line of lines) {
+      let last = 0
+      for (let k = 0; k < lines.length; k++) {
+        if ('text' === lines[k].t || 'block' === lines[k].t) {
+          last = k
+        }
+      }
+      for (let k = 0; k < lines.length; k++) {
+        const line = lines[k]
         if ('blank' === line.t) {
           pending = 0 < count
           continue
@@ -1199,9 +1294,12 @@ function emitStatement(w: Writer, p: Node, indent: number, stmt: Stmt, prefix: s
           // statements in turn, and the whole statement this repeat
           // belongs to is what carries the check, so they are covered.
           emitBlock(w, '{', '}', line.node!, indent, { meet: stmt.meet, covered: true })
-          if (undefined !== line.trail) {
-            w.text(line.trail)
-          }
+        }
+        if (line.open && (k < last || more)) {
+          w.comma()
+        }
+        if (undefined !== line.trail) {
+          w.trail(line.trail)
         }
       }
       rewritten = true
@@ -1215,7 +1313,7 @@ function emitStatement(w: Writer, p: Node, indent: number, stmt: Stmt, prefix: s
     w.trail(p.trail)
   }
   if (rewritten && !stmt.covered) {
-    const before = emitAt(p.orig ?? [p], indent)
+    const before = emitAt(p.orig ?? [p], indent, more)
     if (!stmt.meet(before, w.since(mark))) {
       w.replace(mark, before)
     }
@@ -1225,9 +1323,9 @@ function emitStatement(w: Writer, p: Node, indent: number, stmt: Stmt, prefix: s
 
 // The syntactic tier's spelling of some statements at an indentation:
 // a rewrite's spelling before.
-function emitAt(nodes: Node[], indent: number): string {
+function emitAt(nodes: Node[], indent: number, more: boolean): string {
   const w = new Writer()
-  emitBody(w, nodes, indent, undefined)
+  emitBody(w, nodes, indent, undefined, false, more)
   return w.finish()
 }
 

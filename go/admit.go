@@ -142,6 +142,8 @@ func trialCtx(ctx *Ctx) *Ctx {
 		t := *ctx
 		t.err = nil
 		t.untaken = nil
+		t.aside = false
+		t.dropped = false
 		trial = &t
 	}
 	trial.collect = true
@@ -229,10 +231,11 @@ func sealedMiss(pattern Val, own any) bool {
 		if !ok || nil != p.spread {
 			return false
 		}
-		if len(j) != len(p.peg) {
+		elements := unhidden(p)
+		if len(j) != len(elements) {
 			return true
 		}
-		for i, e := range p.peg {
+		for i, e := range elements {
 			if sealedMiss(e, j[i]) {
 				return true
 			}
@@ -251,7 +254,61 @@ func sealedMiss(pattern Val, own any) bool {
 func ownJSON(v Val, ctx *Ctx, path []string) (any, bool) {
 	gctx := trialCtx(ctx)
 	out, err := clonePath(v, path).Gen(gctx)
-	return out, nil == err && 0 == len(gctx.err)
+	return out, nil == err && 0 == len(gctx.err) && !gctx.dropped
+}
+
+var wraps = map[string]bool{"meta": true, "deprecate": true, "ident": true, "close": true, "open": true}
+
+// unmarkedTrial: a schema tried against a value is asked for whole, so a mark on it hides none of it. A
+// filter's condition loses its own marks, and any other trial (all) those of its members too, a marked
+// element being none.
+func unmarkedTrial(v Val, all bool) Val {
+	f, isFunc := v.(*FuncVal)
+	if isFunc && 1 == len(f.peg) && ("hide" == f.name || "type" == f.name) {
+		return unmarkedTrial(f.peg[0], all)
+	}
+	clearMarks(v, v.markedType(), v.markedHide())
+	each := func(peg []Val) {
+		for i := range peg {
+			peg[i] = unmarkedTrial(peg[i], all)
+		}
+	}
+	template := func(t Val) Val {
+		if nil == t {
+			return nil
+		}
+		return unmarkedTrial(instanceClone(t, t.vpath()), all)
+	}
+	switch n := v.(type) {
+	case *ConjunctVal:
+		each(n.peg)
+	case *FuncVal:
+		if wraps[n.name] && 0 < len(n.peg) {
+			n.peg[0] = unmarkedTrial(n.peg[0], all)
+		}
+	case *PrefVal:
+		if all {
+			n.peg = unmarkedTrial(n.peg, all)
+		}
+	case *DisjunctVal:
+		if all {
+			each(n.peg)
+		}
+	case *MapVal:
+		if all {
+			for _, k := range n.keys {
+				n.peg[k] = unmarkedTrial(n.peg[k], all)
+			}
+			n.spread = template(n.spread)
+		}
+	case *ListVal:
+		if all {
+			n.peg = unhidden(n)
+			each(n.peg)
+			n.spread = template(n.spread)
+		}
+	}
+	return v
 }
 
 // trialMeet runs the meet to a fixpoint as the document is, the calls
@@ -262,15 +319,16 @@ func trialMeet(tctx *Ctx, trial, value Val) Val {
 	if 0 == maxcc {
 		maxcc = 9
 	}
-	tctx.settle, tctx.freeze = false, false
-	tctx.cc = 0
+	tctx.settle, tctx.still = false, false
+	tctx.cc, tctx.tooDeep = 0, map[string]int{}
 	met := unite(tctx, trial, value)
 	last := ""
 	for cc := 1; cc < maxcc && DONE != met.Dc(); cc++ {
 		now := met.Canon()
-		tctx.turn(now == last)
+		tctx.still = tctx.settle && now == last
+		tctx.settle = now == last
 		last = now
-		tctx.cc = cc
+		tctx.cc, tctx.tooDeep = cc, map[string]int{}
 		met = unite(tctx, met, top())
 	}
 	return met
@@ -281,11 +339,17 @@ func trialMeet(tctx *Ctx, trial, value Val) Val {
 // position, trial and value in an evaluation; ok is false once the
 // trial budget is spent.
 func admitsSettled(ctx *Ctx, trial, value Val, own any, path []string) (admits, ok bool) {
+	return admitsAs(ctx, trial, value, own, path, false)
+}
+
+// admitsAs is admitsSettled for a trial that keeps the marks it has where
+// it is marked.
+func admitsAs(ctx *Ctx, trial, value Val, own any, path []string, marked bool) (admits, ok bool) {
 	if trial.Nil() {
 		return false, true
 	}
 	trials := ctx.trialsOf()
-	key := fmt.Sprintf("%q %q %q", path, trial.Canon(), value.Canon())
+	key := fmt.Sprintf("%q %q %q %t", path, trial.Canon(), value.Canon(), marked)
 	if known, seen := trials.memo[key]; seen {
 		return known, true
 	}
@@ -297,14 +361,19 @@ func admitsSettled(ctx *Ctx, trial, value Val, own any, path []string) (admits, 
 		return false, false
 	}
 	trials.n++
-	verdict := trialVerdict(ctx, trial, value, own, path)
+	verdict := trialVerdict(ctx, trial, value, own, path, marked)
 	trials.memo[key] = verdict
 	return verdict, true
 }
 
-func trialVerdict(ctx *Ctx, trial, value Val, own any, path []string) bool {
+func trialVerdict(ctx *Ctx, trial, value Val, own any, path []string, marked bool) bool {
 	tctx := trialCtx(ctx)
-	met := trialMeet(tctx, clonePath(trial, path), clonePath(value, path))
+	if marked {
+		trial = clonePath(trial, path)
+	} else {
+		trial = unmarkedTrial(instanceClone(trial, path), true)
+	}
+	met := trialMeet(tctx, trial, clonePath(value, path))
 	if met.Nil() || 0 < len(tctx.err) {
 		return false
 	}
@@ -339,7 +408,8 @@ func settledMeet(trial, value Val) (Val, bool) {
 // Admits reports whether `trial` admits `value`. Both are cloned: a Val
 // tree is single-use.
 func Admits(trial, value Val) bool {
-	met, held := settledMeet(trial, value)
+	value = unmarkedTrial(instanceClone(value, nil), false)
+	met, held := settledMeet(unmarkedTrial(instanceClone(trial, nil), true), value)
 	if !held {
 		return false
 	}

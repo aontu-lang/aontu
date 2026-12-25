@@ -55,3 +55,11 @@ key-keyword-optional	canon	list?: any	{"list"?:any}
 key-keyword-optional-in-braces	canon	a: {string?: integer} a: {}	{"a":{"string"?:integer}}
 key-keyword-optional-dive	canon	x: list?: 1	{"x":{"list"?:1}}
 key-keyword-optional-in-a-list	canon	[nil?: 1]	[{"nil"?:1}]
+
+# A template's own calls are each member's, however late another template meets it.
+map-template-key-with-a-template-that-arrives-late	gens	x: {&: {i: key()}} & match({a: 1}, {a: 1}, {&: {}})\nx: {p: {}, q: {}}	{"x":{"p":{"i":"p"},"q":{"i":"q"}}}
+map-template-keys-of-both-templates-that-meet-late	gens	x: {&: {i: key()}} & match({a: 1}, {a: 1}, {&: {j: key()}})\nx: {p: {}, q: {}}	{"x":{"p":{"i":"p","j":"p"},"q":{"i":"q","j":"q"}}}
+map-template-match-on-key-with-one-that-arrives-late	gens	x: {&: {i: match(key(), "p", 1, 2)}} & match({a: 1}, {a: 1}, {&: {}})\nx: {p: {}, q: {}}	{"x":{"p":{"i":1},"q":{"i":2}}}
+map-template-default-key-with-one-that-arrives-late	gens	x: {&: {i: *key() | string}} & match({a: 1}, {a: 1}, {&: {}})\nx: {p: {}, q: {i: "z"}}	{"x":{"p":{"i":"p"},"q":{"i":"z"}}}
+map-template-call-that-no-member-reads-with-one-that-arrives-late	gens	x: {&: {i: sum([1, 2])}} & match({a: 1}, {a: 1}, {&: {i: 4}})	{"x":{}}
+map-template-call-refuses-one-that-arrives-late	errc	x: {&: {i: sum([1, 2])}} & match({a: 1}, {a: 1}, {&: {i: 4}})\nx: {p: {}}	scalar_value

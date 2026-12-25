@@ -11,12 +11,14 @@ type TrustInclude = 'none' | 'system' | {
 type TrustBudget = {
     passes?: number;
     depth?: number;
+    alias?: number;
     trials?: number;
     range?: number;
 };
 type TrustOptions = {
     include?: TrustInclude;
     budget?: TrustBudget;
+    unpinned?: boolean;
 };
 type AontuOptions = {
     src?: string;

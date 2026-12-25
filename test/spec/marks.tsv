@@ -158,3 +158,97 @@ inline-spread-keeps-a-nested-hide	gens	a: { &: { n: key(), h: hide(key()) } b: {
 # so it still cannot be generated.
 hide-copy-of-top-leaves-its-source	errc	x: any, y: hide($.x)	mapval_no_gen
 type-copy-of-top-leaves-its-source	errc	x: any, y: type($.x)	mapval_no_gen
+
+# A copy clears the marks, and copy() of a literal the seals, inside a default too:
+# copy(), a recursion's next level and relate()'s template alike. What was hidden or
+# typed where it is written stays so there.
+copy-clears-a-mark-in-a-default	gens	x: copy({a: *{b: 1, h: hide(2), t: type(3)} | {}})	{"x":{"a":{"b":1,"h":2,"t":3}}}
+copy-clears-a-default-marked-itself	gens	x: copy({a: *hide({b: 1}) | {}, c: *type([1]) | []})	{"x":{"a":{"b":1},"c":[1]}}
+copy-clears-a-mark-in-a-default-in-a-default	gens	x: copy({a: *{b: *{c: 1, h: hide(3)} | {}} | {}})	{"x":{"a":{"b":{"c":1,"h":3}}}}
+copy-lifts-a-seal-in-a-default	gens	x: copy({a: *close({b: 1}) | string}) & {a: {c: 1}}	{"x":{"a":{"b":1,"c":1}}}
+copy-in-a-template-clears-each-default	gens	x: pack({p: 1, q: 2}, copy({a: *{b: 1, h: hide(2)} | {}}))	{"x":{"p":{"a":{"b":1,"h":2}},"q":{"a":{"b":1,"h":2}}}}
+copy-of-a-default-leaves-its-source-marked	gens	d: {a: *{b: 1, h: hide(2)} | {}}\nx: copy({y: $.d})	{"d":{"a":{"b":1}},"x":{"y":{"a":{"b":1,"h":2}}}}
+recursion-clears-a-mark-in-a-default	gens	t: {v: *{k: 1, h: hide(2)} | {k: integer}, next?: $.t}\nx: $.t & {next: {}}	{"t":{"v":{"k":1}},"x":{"next":{"v":{"h":2,"k":1}},"v":{"h":2,"k":1}}}
+relate-clears-a-mark-in-a-default	gens	d: {}\nt: {a: *{b: 1, h: hide(2)} | {}}\nx: relate($.t) & path($.d)\ny: relate({c: *{e: 1, h: hide(2)} | {}}) & path($.d)	{"d":{"a":{"b":1,"h":2},"c":{"e":1,"h":2}},"t":{"a":{"b":1}},"x":"$.d","y":"$.d"}
+move-keeps-a-default-written-in-it	gens	x: move({a: *{b: 1} | {b: integer}})	{"x":{"a":{"b":1}}}
+
+# A call in a copy leaves out what its arguments hide, as it does outside a copy.
+copy-of-a-sum-over-a-hidden-element	gens	x: copy({a: sum([1, hide(2)])})	{"x":{"a":1}}
+copy-of-a-join-over-a-hidden-element	gens	x: copy({a: join([hide("a"), "b"], "-")})	{"x":{"a":"b"}}
+copy-of-an-each-that-hides-what-it-makes	gens	x: copy({a: each([1, 2], hide(_))})	{"x":{"a":[]}}
+copy-of-a-match-that-makes-a-hidden-value	gens	x: copy({a: match(1, 1, hide(2), 3)})	{"x":{"a":2}}
+copy-of-a-literal-with-a-hidden-element	gens	x: copy({a: [hide(1), 2]})	{"x":{"a":[2]}}
+
+# A call keeps the mark its meet has, and is made all the same: the
+# answer carries the mark.
+marked-meet-with-a-filter	gens	d: {a: 1, b: "s"}\nx: hide({})\nx: open(filter($.d, integer))\ny: $.x	{"d":{"a":1,"b":"s"},"y":{"a":1}}
+marked-meet-with-an-each	gens	d: {a: 1, b: "s"}\nx: hide(list)\nx: open(each($.d, _))\ny: $.x	{"d":{"a":1,"b":"s"},"y":[1,"s"]}
+marked-meet-with-a-call-over-a-match	gens	d: {a: 1}\nx: hide(string) & upper(match($.d.a, 1, "k", "j"))\ny: $.x	{"d":{"a":1},"y":"K"}
+marked-meet-with-a-type-and-a-call	gens	q: {a: 1}\nx: type({b: 2})\nx: $.q\ny: $.x	{"q":{"a":1},"y":{"a":1,"b":2}}
+
+# A call that waits takes no mark from its arguments, nor from what it
+# meets.
+marked-argument-of-a-waiting-call	gens	x: open(hide([1]) & each([1], _))\ny: $.x	{"y":[1]}
+marked-argument-of-a-waiting-call-sealed	gens	x: close(hide([1]) & each([1], _))\ny: $.x	{"y":[1]}
+marked-argument-of-a-waiting-scalar-call	gens	x: upper(hide(string) & match(1, 1, "a", "b"))\ny: $.x	{"x":"A","y":"A"}
+marked-argument-of-a-waiting-hide	gens	x: hide(hide([{b: 2}]) & each([1], {a: _}))\ny: $.x	{"y":[{"a":1,"b":2}]}
+marked-argument-of-a-waiting-type	gens	x: type(hide([1]) & each([1], _))\ny: $.x	{"y":[1]}
+marked-argument-of-a-waiting-hide-over-a-match	gens	x: hide(hide({}) & match(1, 1, {a: 1}, 2))\ny: $.x.a	{"y":1}
+marked-meet-leaves-a-path-its-target	gens	x: hide(hide({}) & $.z)\ny: $.x\nz: match(1, 1, {a: 1}, 2)	{"y":{"a":1},"z":{"a":1}}
+
+# A mark another statement puts on a map leaves the calls in it unmade,
+# since nothing of the map is printed; what copies the map, or one member
+# of it, makes them where it stands.
+marked-map-copies-a-maybe	gens	x: type({})\nx: {b: maybe($.d)}\ny: $.x.b\nd: 1	{"d":1,"y":1}
+marked-map-copies-a-match	gens	x: type({})\nx: {b: match($.d, 1, 1, 2)}\ny: $.x.b\nd: 1	{"d":1,"y":1}
+marked-map-copies-a-sum	gens	x: type({})\nx: {b: sum($.d)}\ny: $.x.b\nd: [1]	{"d":[1],"y":1}
+marked-map-copies-an-each	gens	x: type({})\nx: {b: each($.d, _)}\ny: $.x.b\nd: [1]	{"d":[1],"y":[1]}
+marked-map-copies-an-each-with-the-map	gens	x: type({})\nx: {b: each($.d, _)}\ny: $.x\nd: [1]	{"d":[1],"y":{"b":[1]}}
+marked-map-copies-a-filter	gens	x: type({})\nx: {b: filter($.d, 1)}\ny: $.x.b\nd: {a: 1}	{"d":{"a":1},"y":{"a":1}}
+marked-map-copies-a-call-in-a-call	gens	x: type({})\nx: {b: upper(match($.d, 1, "k", "j"))}\ny: $.x.b\nd: 1	{"d":1,"y":"K"}
+marked-map-copies-a-call-under-a-close	gens	x: type({})\nx: {b: close(each($.d, _))}\ny: $.x.b\nd: [1]	{"d":[1],"y":[1]}
+marked-map-copies-a-call-under-a-copy	gens	x: type({})\nx: {b: copy(maybe($.d))}\ny: $.x.b\nd: [1]	{"d":[1],"y":[1]}
+marked-map-copies-a-call-under-a-meta	gens	x: type({})\nx: {b: meta(each($.d, _), {n: 1})}\ny: $.x.b\nd: [1]	{"d":[1],"y":[1]}
+marked-map-copies-a-call-under-its-own-mark	gens	x: type({})\nx: {b: hide(each($.d, _))}\ny: $.x.b\nd: [1]	{"d":[1],"y":[1]}
+marked-map-copies-a-call-under-two-marks	gens	x: type({})\nx: {b: hide(hide(each($.d, _)))}\ny: $.x.b\nd: [1]	{"d":[1],"y":[1]}
+marked-map-copies-a-default-over-a-call	gens	x: type({})\nx: {b: *sum($.d) | 2}\ny: $.x.b\nd: [1]	{"d":[1],"y":1}
+marked-map-copies-a-call-a-level-down	gens	x: type({})\nx: {b: {c: maybe($.d)}}\ny: $.x.b.c\nd: 1	{"d":1,"y":1}
+marked-map-copies-a-call-in-a-list	gens	x: type({})\nx: {b: [sum($.d)]}\ny: $.x.b.0\nd: [1]	{"d":[1],"y":1}
+marked-map-copies-a-call-the-template-met	gens	x: type({&: {a: 1}})\nx: {b: maybe($.d)}\ny: copy($.x.b)\nd: {a: 1}	{"d":{"a":1},"y":{"a":1}}
+marked-map-copies-a-call-of-a-hidden-map	gens	x: hide({&: 1})\nx: {b: maybe($.d)}\ny: $.x.b\nd: 1	{"d":1,"y":1}
+marked-map-copies-a-call-written-first	gens	x: {b: maybe($.d)}\nx: type({&: 1})\ny: $.x.b\nd: 1	{"d":1,"y":1}
+marked-list-copies-a-call	gens	x: type([&: 1])\nx: [maybe($.d)]\ny: $.x.0\nd: 1	{"d":1,"y":1}
+marked-value-copies-a-call	gens	x: hide(any)\nx: each($.d, _)\ny: $.x\nd: [1]	{"d":[1],"y":[1]}
+marked-value-copies-a-call-in-a-call	gens	x: type(any) & upper(match($.d, 1, "k", "j"))\ny: $.x\nd: 1	{"d":1,"y":"K"}
+marked-map-copies-a-call-from-data	gens	x: type({}) & {j: upper(match($.d.a, 1, "k", "j"))}\ny: $.x.j\nd: {a: 1}	{"d":{"a":1},"y":"K"}
+
+# A copy lifts a mark still to be made under a default as it lifts one that is made.
+copy-lifts-a-mark-under-a-default	gens	%T = {v?: integer, n?: *type(%U)}\n%U = {v?: integer}\nt: %T & {n: {v: 1}}	{"t":{"n":{"v":1}}}
+copy-lifts-a-mark-under-a-default-read-first	gens	t: %T & {n: {v: 1}}\n%T = {v?: integer, n?: *type(%U)}\n%U = {v?: integer}	{"t":{"n":{"v":1}}}
+path-lifts-a-mark-under-a-default	gens	u: type({n: *type({x: 1})})\nt: $.u.n	{"t":{"x":1}}
+path-lifts-a-mark-under-a-default-read-first	gens	t: $.u.n\nu: type({n: *type({x: 1})})	{"t":{"x":1}}
+
+# A call in a type() or hide() met with other terms reads a member as the terms meet it (#1312).
+marked-meet-call-reads-the-terms	gens	T: type({s: integer, e: match(.s, 1, 2, 3)}) & {s: 1, e: 2}\nv: $.T.e	{"v":2}
+marked-meet-call-reads-the-terms-hidden	gens	T: hide({s: integer, e: match(.s, 1, 2, 3)}) & {s: 1}\nv: $.T.e	{"v":2}
+marked-meet-call-reads-three-terms	gens	T: type({s: number, e: match(.s, 1, 2, 3)}) & {s: integer} & {s: 1}\nv: $.T.e	{"v":2}
+marked-meet-call-reads-over-a-default	gens	T: type({s: *3 | integer, e: match(.s, 1, 2, 3)}) & {s: 1}\nv: $.T.e	{"v":2}
+marked-meet-call-reads-a-map	gens	T: type({s: {k: integer}, e: match(.s, {k: 1}, 2, 3)}) & {s: {k: 1}}\nv: $.T.e	{"v":2}
+marked-meet-call-reads-below-a-map	gens	T: type({s: {k: integer}, e: match(.s.k, 1, 2, 3)}) & {s: {k: 1}}\nv: $.T.e	{"v":2}
+marked-meet-call-reads-a-list	gens	T: type([integer, match(.0, 1, 2, 3)]) & [1, 2]\nv: $.T.1	{"v":2}
+marked-meet-call-reads-from-the-root	gens	T: type({s: integer, e: match($.T.s, 1, 2, 3)})\nT: {s: 1, e: 2}\nv: $.T	{"v":{"e":2,"s":1}}
+marked-meet-filter-reads-the-terms	gens	T: type({s: {&: {k: integer}}, e: filter(.s, {k: 1})}) & {s: {a: {k: 1}, b: {k: 2}}}\nv: $.T.e	{"v":{"a":{"k":1}}}
+marked-meet-call-reads-a-conflict	errc	T: type({s: integer, e: match(.s, 1, 2, 3)}) & {s: "x"}\nv: $.T.e	mapval_no_gen
+marked-meet-call-waits-for-a-kind	gens	T: type({s: integer, e: match(.s, 1, 2, 3)}) & {t: 1}\nv: $.T.t	{"v":1}
+marked-meet-call-reads-a-template	gens	T: type({&: {n: *1 | integer}, a: {}, e: match(.a, {n: 1}, {n: 2}, {n: 3})}) & {a: {n: 1}}\nv: $.T.e	{"v":{"n":2}}
+marked-meet-call-reads-beside-a-template	gens	T: type({&: string, s: string, e: match(.s, "a", "x", "y")}) & {s: "b", t: "c"}\nv: $.T.e	{"v":"y"}
+marked-meet-call-reads-a-list-under-a-template	gens	T: type([&: integer, integer, match(.0, 1, 2, 3)]) & [1, 2, 5]\nv: $.T.1	{"v":2}
+
+marked-meet-map-with-a-scalar	errc	T: type({s: integer, e: match(.s, 1, 2, 3)}) & 5	map
+marked-meet-map-with-a-kind	errc	T: type({s: integer, e: match(.s, 1, 2, 3)}) & string	map
+marked-meet-map-with-a-list	errc	T: hide({s: integer, e: match(.s, 1, 2, 3)}) & [1]	map
+marked-meet-map-with-list	errc	T: type({s: integer, e: match(.s, 1, 2, 3)}) & list	map
+marked-meet-map-with-a-path-to-a-scalar	errc	T: type({s: integer, e: match(.s, 1, 2, 3)}) & $.q\nq: 5	map
+marked-meet-list-with-a-map	errc	T: type([integer, .0 + 1]) & {a: 1}	list
+marked-meet-list-with-map	errc	T: type([integer, .0 + 1]) & map	list
+marked-meet-list-with-a-scalar	errc	T: type([integer, .0 + 1]) & "a"	list

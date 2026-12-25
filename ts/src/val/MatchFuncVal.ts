@@ -11,12 +11,16 @@ import {
 } from '../ctx'
 
 import { makeNilErr } from '../err'
+import { driveArg, overOpen } from '../unify'
+import { holdsRecurse } from '../walk'
 import { top } from './top'
+import { keyTable } from './BagVal'
 import { prefInnerPeg, strictRefs, awaitedAt, placed } from './PrefVal'
-import { FuncBaseVal, feeding, inTrial, trialUnify, sameMembers } from './FuncBaseVal'
+import { FuncBaseVal, awaitsCall, feeding, inTrial, trialUnify, sameMembers } from './FuncBaseVal'
 import { readsPlace } from './ConstraintVal'
+import { byPlace } from './RefVal'
 import { subsumeNode, newPairs } from '../subsume'
-import { admitsSettled, ownJson, sealedMiss } from './admission'
+import { admitsSettled, ownJson, sealedMiss, unmarkedTrial } from './admission'
 import { noteUntaken } from './Val'
 
 
@@ -52,6 +56,10 @@ function defaulted(v: Val): boolean {
 }
 
 
+// What the document gives, rather than a kind or a default the data may replace.
+const given = (v: Val): boolean => generates(v) && !defaulted(v)
+
+
 function below(scrutinee: Val, pattern: Val): boolean {
   const state: any = { profile: 'values', findings: [], generalUrl: '', specificUrl: '', pairs: newPairs() }
   return 'yes' === subsumeNode(state, [], pattern, scrutinee)
@@ -64,7 +72,7 @@ function outputOf(v: any, own: any, ctx: AontuContext): Val {
     return v
   }
   const out: any = v.clone(ctx)
-  const peg: any = {}
+  const peg: any = keyTable()
   for (const k of Object.keys(out.peg)) {
     if (Object.prototype.hasOwnProperty.call(own, k)) {
       peg[k] = outputOf(out.peg[k], own[k], ctx)
@@ -99,6 +107,8 @@ class MatchFuncVal extends FuncBaseVal {
   isMatchFunc = true
 
   staged = true
+
+  chooses = true
 
   // What the match chooses by before a pattern is read, which each copy keeps (decision 158).
   private asks?: Val[]
@@ -138,7 +148,7 @@ class MatchFuncVal extends FuncBaseVal {
   }
 
 
-  // What the match chooses by, its scrutinee and each pattern.
+  // The scrutinee and each pattern.
   choice(): Val[] {
     return this.peg.filter((_: Val, i: number) => 0 === i || (1 === i % 2 && !this.defaultAt(i)))
   }
@@ -168,7 +178,15 @@ class MatchFuncVal extends FuncBaseVal {
 
 
   unify(peer: Val, ctx: AontuContext): Val {
-    return this.drive(peer, ctx) && ctx.settle ? super.unify(peer, ctx) : this.residuate(peer, ctx)
+    const out = this.drive(peer, ctx) && this.due(ctx) ? super.unify(peer, ctx) : undefined
+    // What holds a recursion is taken once the document settles, as maybe() takes it.
+    return undefined === out || (!ctx.settle && holdsRecurse(out)) ? this.residuate(peer, ctx) : out
+  }
+
+
+  // Nothing changes a scalar, so a match that chooses by one waits only in a default or read by place.
+  due(ctx: AontuContext): boolean {
+    return ctx.settle || (true === (this.peg[0] as any).isScalar && !ctx._starred && !byPlace(this))
   }
 
 
@@ -181,30 +199,29 @@ class MatchFuncVal extends FuncBaseVal {
   }
 
 
-  // The scrutinee and the PATTERNS are driven; the results are not
-  // (see the header), and the odd positions one at a time. A path to
-  // the match's own place reads the peer held there; a scrutinee waits,
-  // read again, until it generates a value or no data could change the
-  // arm it takes (ruling 87).
+  // The scrutinee and the PATTERNS are driven; the results are not (see the header), and the odd positions one at a
+  // time. A path to the match's own place reads the peer held there; a scrutinee waits, read again, until it generates
+  // a value or no data could change the arm it takes (ruling 87).
   private drive(peer: Val, ctx: AontuContext): boolean {
     const beside = ctx._besideAt?.get(this.path.join('\u0000'))
     const at = peer.isTop ? beside?.[0] ?? beside?.[1] : peer
     const held = undefined === at ? ctx : ctx.holdCall(this.path, at, beside?.[1])
     this.asks ??= this.choice().map((arg: Val) => arg.done ? arg : arg.clone(ctx, { dup: true }))
     const scrut = this.peg[0].done ? undefined : this.peg[0].clone(ctx, { dup: true })
-    let ready = this.driveStagedArgs(held, 1)
+    let ready = this.driveStagedArgs(held, 1, true)
     const open = ready && (!generates(this.peg[0]) || (!ctx.settle && defaulted(this.peg[0])))
     const last = this.peg.length - (this.hasDefault() ? 1 : 0)
     for (let i = 1; i < last; i += 2) {
       const arg: Val = this.peg[i]
       const own = readsPlace(arg, this.path)
       // A pattern reads as the scrutinee does, and one that reads the match's own place once that has settled.
-      if (!arg.done && (!own || ctx.settle || ctx.freeze)) {
+      if (!arg.done && (!own || ctx.settle)) {
         const pctx: any = feeding(own ? held : ctx, this.path)
         pctx.argsnap = true
-        this.peg[i] = arg.unify(top(), pctx)
+        const next = driveArg(pctx, arg.clone(ctx, { dup: true }))
+        this.peg[i] = overOpen(next) ? arg : next
       }
-      ready = ready && true === this.peg[i].done
+      ready = ready && true === this.peg[i].done && !awaitsCall(ctx, this.peg[i], this.path)
     }
     if (open && !(ready && this.certain(ctx))) {
       this.peg[0] = scrut ?? this.peg[0]
@@ -245,7 +262,10 @@ class MatchFuncVal extends FuncBaseVal {
 
 
   resolve(ctx: AontuContext, args: Val[]) {
-    const scrutinee: Val = effectiveScrutinee(args[0])
+    const read: Val = effectiveScrutinee(args[0])
+    // A pattern asks for the scrutinee whole, so a mark on it hides none of it.
+    const scrutinee: Val = read.mark.type || read.mark.hide ?
+      unmarkedTrial(read.clone(ctx, { dup: true }), ctx, false) : read
     const dflt: Val | undefined = this.hasDefault() ?
       args[args.length - 1] : undefined
     const last = args.length - (undefined === dflt ? 0 : 1)
@@ -268,9 +288,7 @@ class MatchFuncVal extends FuncBaseVal {
         continue
       }
 
-      // The trial is against CLONES: `unite` refines a bag in place
-      // against a TOP peer, and a pattern that failed must be
-      // untouched for the next document that reads its canon.
+      // Against clones: `unite` refines a bag in place, and a pattern that failed must stay as written.
       const met = trialUnify(ctx, scrutinee.clone(ctx), pattern.clone(ctx))
       if (undefined !== met && (sameMembers(scrutinee, met, ctx, true) || (open && below(args[0], pattern)))) {
         return this.taking(ctx, args, i + 1)
@@ -297,16 +315,19 @@ class KeyedFuncVal extends MatchFuncVal {
   }
 
 
-  get canon() {
+  get called() {
     const [, p, t, e] = this.peg
     return 'keyed(' + p.canon + ',' + t.canon + (true === e.isTop ? '' : ',' + e.canon) + ')'
   }
-} /* node:coverage ignore next 8 */
+} /* node:coverage ignore next 11 */
 
 
 
 export {
   MatchFuncVal,
   KeyedFuncVal,
+  defaulted,
+  generates,
+  given,
   heldToMatch,
 }

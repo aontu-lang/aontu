@@ -22,8 +22,6 @@ import {
   canonRiders,
 } from '../utility'
 
-import { makeNilErr } from '../err'
-
 import { Val } from './Val'
 import { FeatureVal } from './FeatureVal'
 
@@ -73,7 +71,9 @@ class ExpectVal extends FeatureVal {
       }
     }
 
-    out.dc = DONE
+    if (true === (out as any).isExpect) {
+      out.dc = DONE
+    }
 
     ctx.explain && explainClose(te, out)
 
@@ -81,18 +81,16 @@ class ExpectVal extends FeatureVal {
   }
 
 
-  gen(ctx: AontuContext) {
-    // Unresolved expect cannot be generated, so always an error. The
-    // CALL is the point -- it records the failure on ctx -- and there
-    // is no value to bind: generation answers nothing.
-    makeNilErr(
-      ctx,
-      'expect',
-      this.peg,
-      this.peer
-    )
+  // An instance holds its own copy: each member reads its paths where it stands.
+  clone(ctx: AontuContext, spec?: ValSpec): Val {
+    return super.clone(ctx, true === spec?.dup ?
+      { ...spec, peg: this.peg.clone(ctx, { dup: true }) } : spec)
+  }
 
-    return undefined
+
+  // A bag reports its own; one a default holds fails as what it expects does.
+  gen(ctx: AontuContext) {
+    return this.peg.gen(ctx)
   }
 
 

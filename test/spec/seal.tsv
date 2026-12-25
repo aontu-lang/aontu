@@ -206,3 +206,153 @@ seal-member-reads-a-sibling-another-term-can't-add	errc	a: close({x: .y}) & $.b\
 seal-member-reads-a-sibling-another-term-settles	gens	a: close({x: .y, y: integer}) & {y: 2}	{"a":{"x":2,"y":2}}
 seal-member-reads-a-sibling-beside-another-seal	gens	a: close({x: .y, y: 1}) & close({y: integer, x: integer})	{"a":{"x":1,"y":1}}
 rider-member-reads-a-sibling-another-term-gives	gens	a: meta({x: .y}, {}) & {y: 2}	{"a":{"x":2,"y":2}}
+
+# `open()` and `copy()` lift a seal inside a choice, a default and a meet as they lift one inside
+# a map, and a path copies a choice its place sealed as a sealed one.
+open-lifts-a-seal-in-a-choice	gens	x: open(close({b: 1}) | string) & {c: 1}	{"x":{"b":1,"c":1}}
+open-lifts-a-seal-in-a-default	gens	x: open({a: *close({b: 1}) | string}) & {a: {c: 1}}	{"x":{"a":{"b":1,"c":1}}}
+open-lifts-a-seal-in-a-default-in-a-default	gens	x: open(*{a: *close({b: 1}) | string} | string) & {a: {c: 1}}	{"x":{"a":{"b":1,"c":1}}}
+open-lifts-a-seal-in-an-element's-choice	gens	x: open([close({b: 1}) | string]) & [{c: 1}]	{"x":[{"b":1,"c":1}]}
+bare-open-lifts-a-seal-in-a-choice	gens	x: open() & {a: close({b: 1}) | string} & {a: {c: 1}}	{"x":{"a":{"b":1,"c":1}}}
+open-of-a-path-lifts-a-seal-in-a-default	gens	y: {a: *close({b: 1}) | string}\nx: open($.y) & {a: {c: 1}}	{"x":{"a":{"b":1,"c":1}},"y":{"a":{"b":1}}}
+open-of-a-path-leaves-its-source-sealed	errc	y: {a: *close({b: 1}) | string}\nx: open($.y)\nz: $.y & {a: {c: 1}}	empty
+open-holds-a-choice-under-close	gens	x: close({a: open(close({b: 1}) | string) & {b: 1}}) & {a: {c: 1}}	{"x":{"a":{"b":1,"c":1}}}
+open-holds-a-choice-and-close-the-rest	errc	x: close({a: {k: open(*close({b: 1}) | string)}}) & {a: {z: 1}}	closed
+copy-of-a-path-lifts-a-seal-in-a-default	gens	y: *close({b: 1}) | string\nx: copy($.y) & {c: 1}	{"x":{"b":1,"c":1},"y":{"b":1}}
+copy-of-a-name-lifts-a-seal-in-a-choice	gens	%Y = close({b: 1}) | string\nx: copy(%Y) & {b: 1, c: 1}	{"x":{"b":1,"c":1}}
+a-path-copies-a-choice-its-place-seals	errc	y: close() & (*{b: 1} | string)\nx: $.y & {c: 1}	empty
+a-path-copies-a-choice-its-place-seals-beneath	errc	y: {a: close()} & {a: *{b: 1} | string}\nx: $.y & {a: {c: 1}}	empty
+a-path-copies-a-choice-its-place-seals-narrows	gens	y: close() & (*{b: 1} | string)\nx: $.y & {b: 1}	{"x":{"b":1},"y":{"b":1}}
+at-copies-a-choice-its-place-seals	errc	y: {k: close() & (*{b: 1} | string)}\nx: at($.y, k) & {c: 1}	empty
+
+# `copy()` of a path or a name lifts the seals of what its source comes to, wherever the source is
+# written and however late it is made. A source that waits for the copy is copied as it stands.
+copy-of-a-path-before-its-source	gens	x: copy($.y) & {c: 1}\ny: close({b: 1})	{"x":{"b":1,"c":1},"y":{"b":1}}
+copy-of-a-path-before-a-seal-in-its-source	gens	x: copy($.y) & {a: [{c: 1}]}\ny: {a: [close({b: 1})]}	{"x":{"a":[{"b":1,"c":1}]},"y":{"a":[{"b":1}]}}
+copy-of-a-path-before-the-path-its-source-reads	gens	x: copy($.y) & {a: {c: 1}}\ny: {a: $.z}\nz: close({b: 1})	{"x":{"a":{"b":1,"c":1}},"y":{"a":{"b":1}},"z":{"b":1}}
+copy-of-a-name-before-its-declaration	gens	x: copy(%Y) & {a: {c: 1}}\n%Y = {a: close({b: 1})}	{"x":{"a":{"b":1,"c":1}}}
+copy-before-a-generator-in-its-source	gens	x: copy($.y) & {a: {k: {c: 1}}}\ny: {a: pack({k: 1}, close({b: 1}))}	{"x":{"a":{"k":{"b":1,"c":1}}},"y":{"a":{"k":{"b":1}}}}
+copy-after-a-generator-in-its-source	gens	y: {a: pack({k: 1}, close({b: 1}))}\nx: copy($.y) & {a: {k: {c: 1}}}	{"x":{"a":{"k":{"b":1,"c":1}}},"y":{"a":{"k":{"b":1}}}}
+copy-before-a-match-in-its-source	gens	x: copy($.y) & {a: {c: 1}}\ny: {a: match(1, 1, close({b: 1}), 2)}	{"x":{"a":{"b":1,"c":1}},"y":{"a":{"b":1}}}
+copy-after-a-match-in-its-source	gens	y: {a: match(1, 1, close({b: 1}), 2)}\nx: copy($.y) & {a: {c: 1}}	{"x":{"a":{"b":1,"c":1}},"y":{"a":{"b":1}}}
+copy-before-a-maybe-in-its-source	gens	x: copy($.y) & {a: {c: 1}}\ny: {a: maybe(close({b: 1}))}	{"x":{"a":{"b":1,"c":1}},"y":{"a":{"b":1}}}
+copy-before-a-source-held-open	gens	x: close(copy($.y)) & {a: {c: 1}}\ny: {a: open({b: 1})}	{"x":{"a":{"b":1,"c":1}},"y":{"a":{"b":1}}}
+copy-of-a-source-that-reads-the-copy	gens	x: copy($.y)\ny: {a: $.x.b, b: 1}	{"x":{"a":1,"b":1},"y":{"a":1,"b":1}}
+copy-of-a-name-that-reads-the-copy	gens	%Y = {a: $.x.c, c: integer}\nx: copy(%Y) & {c: 2}	{"x":{"a":2,"c":2}}
+
+# `copy()` copies what each call in its argument makes, and the call reads its own arguments as it
+# does outside a copy. A waiting call is written as the copy it is.
+copy-of-a-match-on-a-sealed-pattern	gens	x: copy({r: match({a: 1, b: 2}, close({a: 1}), "all", "more")})	{"x":{"r":"more"}}
+copy-of-a-filter-by-a-sealed-condition	gens	x: copy({r: filter({p: {a: 1}, q: {a: 1, b: 2}}, close({a: 1}))})	{"x":{"r":{"p":{"a":1}}}}
+copy-of-a-check-against-a-sealed-value	gens	x: copy({n: {b: 1, c: 2} & nof(0, close({b: 1}))})	{"x":{"n":{"b":1,"c":2}}}
+copy-of-what-a-call-seals	gens	x: copy({a: match(1, 1, close({b: 1}), 2)}) & {a: {c: 1}}	{"x":{"a":{"b":1,"c":1}}}
+copy-of-a-call-that-makes-a-bare-close	gens	x: copy({a: match(1, 1, {b: close()}, 2)}) & {a: {b: {c: 1}}}	{"x":{"a":{"b":{"c":1}}}}
+copy-beside-the-same-call	errc	k: 1\nx: copy({a: match($.k, 1, close({b: 1}), 2)}) & {a: match($.k, 1, close({b: 1}), 2)} & {a: {c: 1}}	closed
+copy-after-the-same-call	errc	k: 1\nx: {a: match($.k, 1, close({b: 1}), 2)} & copy({a: match($.k, 1, close({b: 1}), 2)}) & {a: {c: 1}}	closed
+copy-of-a-waiting-call-canon	canon	x: copy({a: match(.k, 1, close({b: 1}), 2), k: integer})	{"x":{"a":copy(match(.k,1,close({"b":1}),2)),"k":integer}}
+copy-of-a-check-canon	canon	x: copy(%T)\n%T = {m: parse("r = %x61")}	{"x":{"m":parse("r = %x61")}}
+copy-of-a-chain-of-names	gens	%A = copy(%B)\n%B = copy(%C)\n%C = copy(%D)\n%D = copy(%E)\n%E = copy(%F)\n%F = {x: .n + 1, n: integer}\na: %A & {n: 1}	{"a":{"n":1,"x":2}}
+
+# A bare `close()` in what a call takes seals where the copy of the call stands.
+copy-of-a-call-that-seals-its-place	verdict	x: copy({a: match(1, 1, close() & {b: 1}, 2)})	{"x": {"a": {"b": 1, "c": 2}}}	{"verdict":"invalid"}
+copy-of-a-path-to-a-call-that-seals-its-place	verdict	k: 1\ny: {a: match($.k, 1, close() & {b: 1}, 2)}\nx: copy($.y)	{"x": {"a": {"b": 1, "c": 2}}}	{"verdict":"invalid"}
+copy-of-a-pref-that-seals-its-place	verdict	x: copy(pref(close() & {b: 1}))	{"x": {"b": 1, "c": 2}}	{"verdict":"invalid"}
+copy-of-a-super-that-seals-its-place	verdict	x: copy(super(close() & {b: 1}))	{"x": {"b": 1, "c": 2}}	{"verdict":"invalid"}
+copy-of-a-super-that-seals-its-list	verdict	x: copy(super(close() & [1]))	{"x": [1, 2]}	{"verdict":"invalid"}
+copy-of-a-super-of-a-sealed-map	verdict	x: copy(super(close({b: 1})))	{"x": {"b": 1, "c": 2}}	{"verdict":"valid"}
+
+# A copy of what `open()` holds is held too, so a seal around the copy stops at it.
+copy-of-a-literal-held-open	gens	x: close(copy({a: open({b: 1})})) & {a: {c: 1}}	{"x":{"a":{"b":1,"c":1}}}
+copy-of-a-path-held-open	gens	y: open({b: 1})\nx: close({p: copy($.y)}) & {p: {c: 1}}	{"x":{"p":{"b":1,"c":1}},"y":{"b":1}}
+copy-of-a-path-held-open-before-its-source	gens	x: close({p: copy($.y)}) & {p: {c: 1}}\ny: open({b: 1})	{"x":{"p":{"b":1,"c":1}},"y":{"b":1}}
+copy-held-open-under-a-bare-close	gens	x: close() & {p: copy(open({b: 1}))} & {p: {c: 1}}	{"x":{"p":{"b":1,"c":1}}}
+copy-held-open-and-its-place-sealed	errc	x: close({p: copy({q: open({b: 1})})}) & {p: {r: 1}}	closed
+
+# copy() leaves out the seal a bare close() makes at its target's place.
+copy-of-a-path-beside-a-bare-close	gens	x: copy($.y) & {a: {c: 1, d: 1}}\ny: {a: close() & $.z}\nz: {c: 1}	{"x":{"a":{"c":1,"d":1}},"y":{"a":{"c":1}},"z":{"c":1}}
+copy-of-a-path-to-a-hidden-bare-close	gens	x: copy($.y) & {a: {c: 1}}\ny: hide({a: close()})	{"x":{"a":{"c":1}}}
+
+# A sealed schema the document can't settle alone meets the data beside it.
+sealed-schema-over-its-data	gens	m: close({s: string, r: match(.s, "x", 1, 2)}) & {s: "x"}	{"m":{"r":1,"s":"x"}}
+sealed-schema-over-its-data-in-a-later-statement	gens	m: close({s: string, r: match(.s, "x", 1, 2)})\nm: {s: "x"}	{"m":{"r":1,"s":"x"}}
+sealed-schema-over-another-key	errc	m: close({s: string, r: match(.s, "x", 1, 2)}) & {s: "x", t: 1}	closed
+sealed-schema-over-a-value-its-match-refuses	errc	m: close({s: string, r: match(.s, "x", 1, 2)}) & {s: "x", r: 2}	scalar_value
+sealed-schema-unmet	errc	S: close({s: string, r: match(.s, "x", 1, 2)})	mapval_no_gen
+sealed-schema-met-with-a-key-alone	errc	m: close({s: string, r: match(.s, "x", 1, 2)}) & {t: 1}	closed
+sealed-schema-in-a-name	gens	%S = close({s: string, r: match(.s, "x", 1, 2)})\nm: %S & {s: "x"}	{"m":{"r":1,"s":"x"}}
+sealed-name-over-its-data	gens	%S = {s: string, r: match(.s, "x", 1, 2)}\nm: close(%S) & {s: "x"}	{"m":{"r":1,"s":"x"}}
+sealed-schema-in-a-type	gens	S: type(close({s: string, r: match(.s, "x", 1, 2)}))\nm: $.S & {s: "x"}	{"m":{"r":1,"s":"x"}}
+sealed-schema-over-an-operation	gens	m: close({s: string, r: "h" + .s}) & {s: "x"}	{"m":{"r":"hx","s":"x"}}
+sealed-schema-over-a-copy-of-its-data	gens	m: close({s: string, r: match(.s, "x", 1, 2)}) & $.d\nd: {s: "x"}	{"d":{"s":"x"},"m":{"r":1,"s":"x"}}
+sealed-schema-of-a-member	gens	m: close({a: {s: string, r: match(.s, "x", 1, 2)}}) & {a: {s: "x"}}	{"m":{"a":{"r":1,"s":"x"}}}
+sealed-schema-of-a-member-over-another-key	errc	m: close({a: {s: string, r: match(.s, "x", 1, 2)}}) & {a: {s: "x", t: 1}}	closed
+sealed-schema-of-a-list	gens	m: close([{s: string, r: match(.s, "x", 1, 2)}]) & [{s: "x"}]	{"m":[{"r":1,"s":"x"}]}
+sealed-schema-of-a-list-over-another-element	errc	m: close([{s: string, r: match(.s, "x", 1, 2)}]) & [{s: "x"}, 1]	closed
+sealed-schemas-meet	gens	m: close({s: string, r: match(.s, "x", 1, 2)}) & close({s: "x", r: 1})	{"m":{"r":1,"s":"x"}}
+sealed-schemas-meet-with-other-keys	errc	m: close({s: string, r: match(.s, "x", 1, 2)}) & close({s: "x"}) & {r: 1}	closed
+opened-schema-over-its-data	gens	m: open({s: string, r: match(.s, "x", 1, 2)}) & {s: "x", t: 1}	{"m":{"r":1,"s":"x","t":1}}
+opened-seal-over-its-data	gens	m: open(close({s: string, r: match(.s, "x", 1, 2)})) & {s: "x", t: 1}	{"m":{"r":1,"s":"x","t":1}}
+noted-schema-over-its-data	gens	m: meta({s: string, r: match(.s, "x", 1, 2)}, {a: 1}) & {s: "x"}	{"m":{"r":1,"s":"x"}}
+noted-seal-over-another-key	errc	m: meta(close({s: string, r: match(.s, "x", 1, 2)}), {a: 1}) & {s: "x", t: 1}	closed
+sealed-pack-over-its-data	gens	m: close(pack(["a"], {s: string, r: match(.s, "x", 1, 2)})) & {a: {s: "x"}}	{"m":{"a":{"r":1,"s":"x"}}}
+sealed-pack-of-a-name-over-its-data	gens	%T = {s: string, r: match(.s, "x", 1, 2)}\nm: close(pack(["a", "b"], %T)) & {a: {s: "x"}, b: {s: "y"}}	{"m":{"a":{"r":1,"s":"x"},"b":{"r":2,"s":"y"}}}
+
+# The seal reaches the value of a member that data settles.
+seal-reaches-a-match-its-data-settles	errc	m: close({s: integer, r: match(.s, 1, {t: 1}, 2)}) & {s: 1, r: {u: 1}}	closed
+seal-reaches-a-match-its-data-settles-in-a-list	errc	m: close([{s: integer, r: match(.s, 1, {t: 1}, 2)}]) & [{s: 1, r: {u: 1}}]	closed
+seal-narrows-a-match-its-data-settles	gens	m: close({s: integer, r: match(.s, 1, {t: integer}, 2)}) & {s: 1, r: {t: 3}}	{"m":{"r":{"t":3},"s":1}}
+seal-reaches-below-a-match-its-data-settles	errc	m: close({s: integer, r: match(.s, 1, {t: {v: 1}}, 2)}) & {s: 1, r: {t: {u: 1}}}	closed
+seal-reaches-a-list-its-data-settles	errc	m: close({s: integer, r: match(.s, 1, [1], 2)}) & {s: 1, r: [1, 2]}	closed
+seal-stops-at-an-open-match-its-data-settles	gens	m: close({s: integer, r: open(match(.s, 1, {t: 1}, 2))}) & {s: 1, r: {u: 1}}	{"m":{"r":{"t":1,"u":1},"s":1}}
+seal-stops-at-an-open-result-its-data-settles	gens	m: close({s: integer, r: match(.s, 1, open({t: 1}), 2)}) & {s: 1, r: {u: 1}}	{"m":{"r":{"t":1,"u":1},"s":1}}
+
+# A close() with nothing in it seals where the copy of its call stands, which copy() then opens.
+copy-of-a-match-result-with-a-bare-close	gens	y: {a: match(1, 1, close() & {b: 1}, 2)}\nx: copy($.y) & {a: {b: 1, c: 2}}	{"x":{"a":{"b":1,"c":2}},"y":{"a":{"b":1}}}
+copy-of-a-bare-close	gens	y: {a: close() & {b: 1}}\nx: copy($.y) & {a: {b: 1, c: 2}}	{"x":{"a":{"b":1,"c":2}},"y":{"a":{"b":1}}}
+copy-of-a-closed-match-result	gens	y: {a: match(1, 1, close({b: 1}), 2)}\nx: copy($.y) & {a: {b: 1, c: 2}}	{"x":{"a":{"b":1,"c":2}},"y":{"a":{"b":1}}}
+
+# A seal acts on the map or the list a check stands beside as on one with no check.
+seal-over-a-check	errc	v: close({s: integer} & must({s: min(0)}, "m")) & {s: 1, z: 3}	closed
+seal-over-a-check-met	gens	v: close({s: integer} & must({s: min(0)}, "m")) & {s: 1}	{"v":{"s":1}}
+seal-over-a-check-written-first	errc	v: close(must({s: min(0)}, "m") & {s: integer}) & {s: 1, z: 3}	closed
+seal-over-a-when	errc	v: close({s: integer} & when({s: 5}, {z: 1})) & {s: 1, z: 3}	closed
+seal-over-a-rest	errc	v: close({s: integer} & rest(integer)) & {s: 1, z: 3}	closed
+seal-over-a-contains	errc	v: close([integer] & contains(1)) & [1, 2]	closed
+seal-over-a-check-in-a-member	errc	v: close({p: {s: integer} & must({s: min(0)}, "m")}) & {p: {s: 1, z: 3}}	closed
+seal-over-a-check-in-an-element	errc	v: close([{s: integer} & must({s: min(0)}, "m")]) & [{s: 1, z: 3}]	closed
+seal-over-a-check-beside-a-template	errc	v: close({&: {s: integer} & must({s: min(0)}, "m"), p: {}}) & {p: {s: 1, z: 3}}	closed
+seal-over-a-template-and-a-check	errc	v: close([&: {s: integer}] & must([{s: min(0)}], "m")) & [{s: 1, z: 3}]	closed
+seal-over-a-template-and-a-check-met	gens	v: close([&: {s: integer}] & must([{s: min(0)}], "m")) & [{s: 1}]	{"v":[{"s":1}]}
+seal-over-a-check-two-deep	errc	v: close({p: {q: {s: integer} & must({s: min(0)}, "m")} & must({q: map}, "n")}) & {p: {q: {s: 1}, z: 1}}	closed
+seal-over-a-check-two-deep-met	gens	v: close({p: {q: {s: integer} & must({s: min(0)}, "m")} & must({q: map}, "n")}) & {p: {q: {s: 1}}}	{"v":{"p":{"q":{"s":1}}}}
+seal-over-a-check-that-waits	errc	v: close({s: integer, k: integer} & must({s: min(.k)}, "m")) & {s: 1, k: 0, z: 3}	closed
+seal-over-a-check-that-waits-met	gens	v: close({s: integer, k: integer} & must({s: min(.k)}, "m")) & {s: 1, k: 0}	{"v":{"k":0,"s":1}}
+open-over-a-check-under-a-seal	gens	v: close({p: open({s: integer} & must({s: min(0)}, "m")), q: 1}) & {p: {s: 1, z: 3}}	{"v":{"p":{"s":1,"z":3},"q":1}}
+open-beside-a-check-under-a-seal	gens	v: close({p: open({s: integer}) & must({s: min(0)}, "m")}) & {p: {s: 1, z: 3}}	{"v":{"p":{"s":1,"z":3}}}
+open-of-a-seal-over-a-check	gens	v: open(close({s: integer} & must({s: min(0)}, "m"))) & {s: 1, z: 3}	{"v":{"s":1,"z":3}}
+seal-over-an-open-beside-a-check	errc	v: close(open({s: integer} & must({s: min(0)}, "m"))) & {s: 1, z: 3}	closed
+copy-of-a-seal-over-a-check	gens	v: copy(close({s: integer} & must({s: min(0)}, "m"))) & {s: 1, z: 3}	{"v":{"s":1,"z":3}}
+path-to-a-seal-over-a-check	errc	T: close({s: integer} & must({s: min(0)}, "m")) & {s: 1}\nv: $.T & {z: 3}	closed
+path-to-a-type-over-a-check	errc	T: type({s: integer, e: integer} & must({e: min(0)}, "m"))\nv: $.T & {s: 1, e: 2, z: 3}	closed
+path-to-a-type-over-a-check-met	gens	T: type({s: integer, e: integer} & must({e: min(0)}, "m"))\nv: $.T & {s: 1, e: 2}	{"v":{"e":2,"s":1}}
+path-to-a-type-over-a-check-in-a-member	errc	T: type({p: {s: integer} & must({s: min(0)}, "m")})\nv: $.T & {p: {s: 1, z: 3}}	closed
+path-to-a-type-over-a-check-that-waits	errc	T: type({s: integer, e: integer} & must({e: min(.s)}, "m"))\nv: $.T & {s: 1, e: 2, z: 3}	closed
+path-to-a-type-in-a-map-over-a-check	gens	T: {p: type({s: integer} & must({s: min(0)}, "m"))}\nv: $.T & {p: {s: 1, z: 3}}	{"T":{},"v":{"p":{"s":1,"z":3}}}
+name-of-a-type-over-a-check	errc	%T: type({s: integer, e: integer} & must({e: min(0)}, "m"))\nv: %T & {s: 1, e: 2, z: 3}	closed
+match-on-a-seal-over-a-check	gens	v: match({s: 1, z: 1}, close({s: integer} & must({s: min(0)}, "m")), "in", "out")	{"v":"out"}
+match-on-a-seal-over-a-check-met	gens	v: match({s: 1}, close({s: integer} & must({s: min(0)}, "m")), "in", "out")	{"v":"in"}
+default-sealed-over-a-check	errc	v: *close({s: 1} & must({s: min(0)}, "m")) | string\nv: {z: 3}	empty
+arm-sealed-over-a-check	gens	v: close({s: 1} & must({s: min(0)}, "m")) | {s: 1, z: integer}\nv: {z: 3}	{"v":{"s":1,"z":3}}
+# A type with no check in it is copied once it has met its own template and its other terms.
+path-to-a-type-that-meets-its-template	gens	x: $.q\nq: type({&: {k: 1}, a: {}})	{"x":{"a":{"k":1}}}
+path-to-a-type-that-meets-its-template-in-a-list	gens	x: $.q\nq: type([&: {k: 1}, {}])	{"x":[{"k":1}]}
+path-to-a-type-that-leaves-an-element-out	gens	y: $.x.0\nx: type([type(5), 1, 2])	{"y":1}
+path-to-a-type-beside-an-empty-map	errc	y: $.x & {b: "a"}\nx: type({})\nx: {}	closed
+
+sealed-map-that-waits-with-a-scalar	errc	v: close({s: integer, e: match(.s, 1, 2, 3)}) & 5	map
+sealed-list-that-waits-with-a-map	errc	v: open([integer, .0 + 1]) & {a: 1}	list
+
+sealed-list-beside-unique-refuses-a-key	errc	d: close({env: [&: {name: string}] & unique()}) & {env: [{name: "a", value: "b"}]}	closed
+sealed-list-beside-unique-takes-its-keys	gens	d: close({env: [&: {name: string, value: string}] & unique()}) & {env: [{name: "a", value: "b"}]}	{"d":{"env":[{"name":"a","value":"b"}]}}
+sealed-list-opened-beside-unique	gens	d: close({env: open([&: {name: string}]) & unique()}) & {env: [{name: "a", value: "b"}]}	{"d":{"env":[{"name":"a","value":"b"}]}}
+sealed-list-beside-unique-wants-its-element	errc	d: close({env: unique() & [&: string]}) & {env: [string]}	listval_required

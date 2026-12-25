@@ -84,6 +84,19 @@ func TestDiagnosticsNameTheAttempt(t *testing.T) {
 	}
 }
 
+// Twin: ts/test/lsp.test.ts elision-names-no-value. An elision raised
+// where a declaration writes it says what one found in the tree says:
+// it has no value to name.
+func TestDiagnosticsElisionNamesNoValue(t *testing.T) {
+	for _, src := range []string{"%t =, k: 1", "x:, k: 1"} {
+		d := Diagnostics(src)
+		if 1 != len(d) || "elided_value" != d[0].Code ||
+			"Cannot resolve value" != strings.Split(d[0].Message, "\n")[0] {
+			t.Errorf("%q: want one elided_value diagnostic with no value named, got %+v", src, d)
+		}
+	}
+}
+
 // Twin: ts/test/lsp.test.ts alias-budget-is-a-diagnostic. The editor
 // checks on each keystroke, so a ladder too big to expand is turned
 // away here too; evaluating it instead takes tens of seconds.
@@ -119,7 +132,7 @@ func TestDiagnosticsApplyTheTrustBudgets(t *testing.T) {
 		want   string
 	}{
 		{"a1:$.a2 a2:$.a3 a3:$.a4 a4:1", aontu.TrustBudget{Passes: 1},
-			"[{\"range\":{\"start\":{\"line\":0,\"character\":0},\"end\":{\"line\":0,\"character\":1}},\"severity\":1,\"code\":\"budget_passes\",\"source\":\"aontu\",\"message\":\"Cannot resolve value: nil\\nThe evaluation budget of 1 fixpoint passes was spent before\\nthe model converged; still refining: $.a1 $.a2.\\nThis is the evaluator giving up, not a contradiction in the model:\\nraising the budget helps only a model that is still converging --\\na genuine cycle never converges at any budget.\"}]"},
+			"[{\"range\":{\"start\":{\"line\":0,\"character\":0},\"end\":{\"line\":0,\"character\":1}},\"severity\":1,\"code\":\"budget_passes\",\"source\":\"aontu\",\"message\":\"Cannot resolve value\\nThe evaluation budget of 1 fixpoint passes was spent before\\nthe model converged; still refining: $.a1 $.a2.\\nThis is the evaluator giving up, not a contradiction in the model:\\nraising the budget helps only a model that is still converging --\\na genuine cycle never converges at any budget.\"}]"},
 		{"a: nof(1, 1, 2, 3) & 2", aontu.TrustBudget{Trials: 2},
 			"[{\"range\":{\"start\":{\"line\":0,\"character\":21},\"end\":{\"line\":0,\"character\":22}},\"severity\":1,\"code\":\"trial_budget\",\"source\":\"aontu\",\"message\":\"Cannot unify value: 2 with value: nof(1,1,2,3)\\nThe admission trials of this evaluation reached their budget of\\n2. Each nof(), when() and contains() tries its trial schemas\\nagainst a settled value, once for each position, schema and value,\\nand a document that needs more trials is refused rather than\\nevaluated without bound. Restructure the trial schemas, or raise\\ntrust.budget.trials (docs/trust.md).\"}]"},
 		{"a:{b:{c:{d:{e:1}}}}", aontu.TrustBudget{Depth: 3},
@@ -553,6 +566,10 @@ func TestDiagnosticsRefusalInAnIncludeStandsAtTheInclude(t *testing.T) {
 			"./unknown.aontu:2:4: Cannot unify value: $\"x\" with value: any"},
 		{"b: 1\n@\"./one.aontu\"\n@\"./data.json\"", 1, 0, "scalar_value",
 			"./one.aontu:2:4: Cannot unify value: 1 with value: 2"},
+		// A data file's value has its file and no place in it: a conflict
+		// with the document's own value stands at the document's operand.
+		{"@\"./data.json\"\nq: 1", 1, 3, "scalar_value", "Cannot unify value: 2 with value: 1"},
+		{"q: 1\nv: 0\n@\"./data.json\"", 0, 3, "scalar_value", "Cannot unify value: 1 with value: 2"},
 		// What evaluation finds in the file names the file too.
 		{"b: 1\n@\"./var.aontu\"", 1, 0, "unknown_var",
 			"./var.aontu:2:4: Cannot unify value: $\"ba\" with value: any"},
@@ -606,6 +623,40 @@ func TestDiagnosticsRefusalInAnIncludeStandsAtTheInclude(t *testing.T) {
 	if full, _ := got[0].([]any)[4].(string); !strings.HasSuffix(full, named) ||
 		!filepath.IsAbs(strings.TrimSuffix(full, named)) {
 		t.Errorf("no folder: %v", got)
+	}
+}
+
+// Twin: ts/test/lsp.test.ts refused-argument-refuses-the-call.
+// A call over a refused argument is refused as written, where it is
+// written, and in the file that writes it.
+func TestDiagnosticsRefusedArgumentRefusesTheCall(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "up.aontu"), []byte("c: 3\nK: upper($x)\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	at := func(src string) []any {
+		out := []any{}
+		for _, d := range DiagnosticsTrust(src, nil, nil, dir) {
+			first, _, _ := strings.Cut(d.Message, "\n")
+			out = append(out, []any{d.Code, d.Range.Start.Line, d.Range.Start.Character,
+				d.Range.End.Character - d.Range.Start.Character, first})
+		}
+		return out
+	}
+	for _, c := range []struct {
+		src  string
+		want []any
+	}{
+		{"K: upper($x)", []any{
+			[]any{"invalid-arg", 0, 3, 5, "Cannot resolve value: upper($\"x\")"},
+			[]any{"unknown_var", 0, 9, 1, "Cannot unify value: $\"x\" with value: any"}}},
+		{"b: 1\n@\"./up.aontu\"", []any{
+			[]any{"invalid-arg", 1, 0, 1, "./up.aontu:2:4: Cannot resolve value: upper($\"x\")"},
+			[]any{"unknown_var", 1, 0, 1, "./up.aontu:2:10: Cannot unify value: $\"x\" with value: any"}}},
+	} {
+		if got := at(c.src); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("%q:\n got %v\nwant %v", c.src, got, c.want)
+		}
 	}
 }
 
@@ -932,6 +983,10 @@ func TestTrustLspRelativeIncludeReadsFromTheDocument(t *testing.T) {
 	}
 	if !hasCode(open(wide, "file:///nowhere/doc.aontu", text), "multisource_not_found") {
 		t.Fatal("a document with no folder read an include")
+	}
+	under := fileURI(filepath.Join(root, "in.aontu", "doc.aontu"))
+	if !hasCode(open(wide, under, "a: @\"../in.aontu\"\n"), "multisource_not_found") {
+		t.Fatal("a document beneath a file read an include")
 	}
 }
 

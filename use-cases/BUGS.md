@@ -3335,7 +3335,7 @@ figures draw 9 and 3 `grants` edges respectively). Use-case 05 does
 not pin a figure for that reason. Fix: `refer()`'s link mark must
 survive every meet the checked scalar takes part in, in both ports.
 
-### 72. An alias reached through a root-spliced include strands a `must()` at the use site, in TypeScript only [major]
+### 72. An alias reached through a root-spliced include strands a `must()` at the use site, in TypeScript only [FIXED, both ports answer in 0.76.3]
 
 Found 2026-09-02 while putting `%` aliases to work in the use cases.
 `use-cases/10-data-model/domain.aontu` writes its vocabulary out at every
@@ -3378,8 +3378,12 @@ short of settling. On the real document the same shape strands three
 `must()`s and duplicates one of them three times in the residue, which
 suggests the alias reference is unified more than once.
 
-Effect: the vocabulary of use case 10 stays written out, and its
-comment now names this entry rather than only gap 6. Fix: settle the
+**Fixed.** Both ports generate the document in 0.76.3, and since
+2026-12-23 `use-cases/10-data-model/domain.aontu` states its vocabulary
+as aliases, with the same hash as the file that wrote it out.
+
+Effect, while it stood: the vocabulary of use case 10 stayed written
+out, and its comment named this entry. Fix then proposed: settle the
 alias reference before the spread template is applied, or let the
 relative-argument constraint take one more round after it. Whichever
 port is right, they must agree — a document that generates in one and

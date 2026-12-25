@@ -2,7 +2,7 @@
         install install-ts install-go \
         publish publish-go check-go-major tags-go reset cov cov-ts cov-go sig \
         helpdoc aontu formats formatgen unicodegen vocabularies metaschemas prose \
-        prose-counts comments hooks quick
+        prose-counts comments hooks quick coverage-counts
 
 all: build test
 
@@ -121,9 +121,17 @@ cov-go:
 	cd go && rm -rf covdata bin coverage-unit.out coverage-main.out
 
 # TypeScript (canonical implementation, package lives in ts/)
-build-ts: sig helpdoc aontu formats vocabularies metaschemas
+build-ts: sig helpdoc aontu formats vocabularies metaschemas coverage-counts
 	cd ts && npm run build
 	node ts/scripts/figures.cjs
+
+# Write the counts docs/test-coverage.md states -- the cases of each
+# shared spec file, and each Go coverage marker with its reason -- from
+# the tree, between the page's coverage-counts markers. A count written
+# by hand goes stale with the first row added; ts/test/docs.test.ts
+# fails on a page this would change, as the happy path does.
+coverage-counts:
+	node ts/scripts/coverage-counts.cjs
 
 # Regenerate the build-time-inlined copies of the BUILT-IN aontu:
 # MODELS -- the models the `aontu:` scheme serves -- from the canonical

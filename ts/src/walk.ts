@@ -2,6 +2,7 @@
 
 
 import { cmpCodePoint } from './keyorder'
+import { aliasPathSegment } from './aliasname'
 
 
 export function walkVals(
@@ -65,11 +66,19 @@ export function settledTrials(v: any): any[] {
 }
 
 
-function trialSchemas(v: any): any[] {
+export function trialSchemas(v: any): any[] {
   const atom = v.pending?.atom
   return 'nof' === atom ? v.pending.args.slice(1) :
     'when' === atom || 'rest' === atom ? v.pending.args :
       'contains' === atom ? v.pending.args.slice(0, 1) : settledTrials(v)
+}
+
+
+// A template's path is read at its members, so what it holds may still be a recursion.
+export function holdsRecurse(v: any): boolean {
+  let found = false
+  walkVals(v, (e: any) => !(found ||= true === e.isRecurse || holdsReference(e.spread?.cj)), new Set())
+  return found
 }
 
 
@@ -106,8 +115,7 @@ export function collectNils(root: any, seen: Set<any>): any[] {
     if (true === v.isMatchFunc) {
       v.peg.slice(1).forEach((arm: any) => walked.add(arm))
     }
-    // A written `nil` under an optional key nobody supplied is no
-    // finding.
+    // A written `nil` under an optional key nobody supplied is no finding.
     if (true === v.isMap) {
       for (const k of v.optionalKeys) {
         if (true === v.peg[k]?.isNil && 'literal_nil' === v.peg[k].why) {
@@ -146,6 +154,76 @@ export function elisionsIn(v: any, key: string): any[] {
     true === v?.isList ? v.peg : []
   return members.flatMap((m) => elisionsIn(m, key))
 }
+
+// Under a declaration, an elision counts only where that declaration wrote it.
+export function nilWithin(v: any, decl?: string): any {
+  if (true === v?.isNil) {
+    return 'literal_nil' === v.why ||
+      ('elided_value' === v.why && undefined !== decl && decl !== v.declaredAt) ?
+      undefined : v
+  }
+  const members: [any, string | undefined][] = true === v?.isMap ?
+    Object.keys(v.peg).sort(cmpCodePoint).map((k) =>
+      [v.peg[k], true === v.aliasKeys?.includes(k) ? k : decl]) :
+    true === v?.isList ? v.peg.map((m: any) => [m, decl]) : []
+  for (const [m, d] of members) {
+    const held = nilWithin(m, d)
+    if (undefined !== held) {
+      return held
+    }
+  }
+  return undefined
+}
+
+
+// Every value written elided, at the path it is written at, and of several
+// the least: a template's members stand under `&`, a call's arguments where
+// the call does. The walk keeps its own stack, as a document may nest deeper
+// than the host's.
+export function elidedIn(root: any): [any, string[]] | undefined {
+  let least: [any, string[]] | undefined = undefined
+  const seen = new Set<any>()
+  const stack: [any, string[]][] = [[root, []]]
+  while (0 < stack.length) {
+    const [v, path] = stack.pop() as [any, string[]]
+    if (true !== v?.isVal || seen.has(v)) {
+      continue
+    }
+    seen.add(v)
+    const peg: any = v.peg
+    if (true === v.isNil) {
+      if ('elided_value' === v.why && (undefined === least ||
+        cmpCodePoint(path.join('\x00'), least[1].join('\x00')) < 0)) {
+        least = [v, path]
+      }
+    }
+    else if (true === v.isMap) {
+      Object.keys(peg).forEach((k) => stack.push([peg[k], [...path, aliasPathSegment(k)]]))
+    }
+    else if (true === v.isList) {
+      peg.forEach((e: any, i: number) => stack.push([e, [...path, '' + i]]))
+    }
+    else {
+      // A trial's schemas wait as written until it is built.
+      [v.pending?.args ?? peg].flat().forEach((c: any) => stack.push([c, path]))
+    }
+    stack.push([v.spread?.cj, [...path, '&']])
+  }
+  return least
+}
+
+
+// What generation never reaches is refused all the same: first what vet
+// refuses a schema for, then any value written elided.
+export function unreached(v: any, elided?: [any, string[]]): any {
+  const held = nilWithin(v)
+  if (undefined === held && undefined !== elided) {
+    elided[0].path = elided[1]
+    return elided[0]
+  }
+  return held
+}
+
 
 // A declaration that lands under a key takes its elisions with it.
 export function landElisions(v: any, from: string, to: string): void {

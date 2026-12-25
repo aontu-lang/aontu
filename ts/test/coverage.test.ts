@@ -178,7 +178,7 @@ describe('coverage-expectval', () => {
     // A second non-top peer unites with the stored peer.
     e.unify(new IntegerVal({ peg: 1 }), ctx)
 
-    Assert.equal(e.gen(ctx), undefined)
+    Assert.equal(e.gen(ctx), 1)
     Assert.ok(e.inspection(0).includes('key='))
   })
 })
@@ -369,6 +369,22 @@ describe('coverage-ctx-explain', () => {
     Assert.ok(!v.isNil)
     Assert.ok(0 < ctx.explain.length)
     Assert.ok(0 < formatExplain(ctx.explain).length)
+  })
+
+  test('a-trace-changes-no-answer', () => {
+    const { Aontu } = require('../dist/aontu')
+    for (const src of [
+      'x: {&: {k: 1}, a: maybe($.gone), b: {c: sum($.c)}}\nc: each([1], _)',
+      'x: [&: number, maybe($.gone), maybe($.s)]\ns: sum([1])',
+      'a: upper($.b)\nb: "q"',
+      'p: *$.q | integer\nq: 1',
+    ]) {
+      const a0 = new Aontu()
+      const ctx = a0.ctx()
+      ctx.explain = []
+      Assert.equal(a0.unify(src, undefined, ctx).canon, new Aontu().unify(src).canon)
+      Assert.ok(0 < ctx.explain.length)
+    }
   })
 
   test('ctx-find-and-path-caches', () => {

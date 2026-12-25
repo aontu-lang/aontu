@@ -1,0 +1,5 @@
+pkg: {
+  path: "corp.example/kelvin"
+  main: "kelvin.aontu"
+  text_ext: ["\u212AMD"]
+}

@@ -492,7 +492,11 @@ carrying the same `no_path` finding `get` and `why` give, including
 the "did you mean" note when a near key exists. An empty path,
 `--at ''`, names no anchor, so `vet` reads the document as it does with
 no `--at`, as `aontu jsonschema --at ''` does. To anchor at the root,
-write `--at '$'`.
+write `--at '$'`. The data meets the value at that address, so a call,
+an operation or a check there reads its members from the data: under
+`T: {s: integer, e: .s + 1}`, `--at '$.T'` admits `{"s": 1, "e": 2}` and
+refuses `{"s": 1, "e": 3}`. A member that is a path and nothing more
+reads what the document declares.
 
 **Relative `@"file"` loads inside either document** resolve from that
 document's own directory, exactly as they do for `aontu <file>`.
@@ -925,8 +929,11 @@ aontu trim --check [--format text|json] <file.aontu>
   up without that entry.
 - Candidates are map entries at every depth; **list elements are not
   candidates** (removing one shifts every later index: a different
-  document, not the same one minus a redundancy). A child of a
-  redundant parent is skipped: removing the parent already covers it.
+  document, not the same one minus a redundancy). Nor is an
+  [alias](reference-language.md#aliases-) declaration, or an entry inside
+  one: a definition says what every use must hold, whether or not today's
+  uses hold it anyway. A child of a redundant parent is skipped: removing
+  the parent already covers it.
 - `--check` is **required**: trim only reports, and `aontu trim f.aontu`
   doing something other than trimming silently would be worse than
   saying so. It is not blocked on the machinery
@@ -2722,10 +2729,13 @@ aontu fmt < in.aontu > out.aontu
 | `--profile <f>` | a profile file, whose `template.ext` names the extensions it marks and `template.marker` the marker |
 
 - **The form.** Two-space indentation. `key: value`, the colon tight
-  to the key. No commas between entries (a call's argument list keeps
-  them). Braces only where the language needs them: a one-pair map is a
-  chain, `a: b: c: 1`, and a one-key map in a list is a pair element,
-  `[a:1 b:2]`. A container on one line when it fits 80 columns, padded
+  to the key. No commas between entries (a call's argument list and a
+  parenthesis keep theirs), but for two: the comma after a value that
+  ends wanting an operand, `a:,`, which the entry on the next line
+  would otherwise complete, and the one between the first element of a
+  root list and its spread, `1,` above `&: string`. Braces only where the language needs them: a one-pair
+  map is a chain, `a: b: c: 1`, and a one-key map in a list is a pair
+  element, `[a:1 b:2]`. A container on one line when it fits 80 columns, padded
   inside braces and with the colons tight, `{ a:1 b:2 }`, and as a
   block when it does not. Keys bare where they can be; a single-quoted
   string double-quoted unless it holds a double quote; numbers as
@@ -3359,7 +3369,7 @@ refuses at the first check that does not hold:
    rules (at most 32 elements, none a name a platform reserves such as
    `con` or `nul`), and nothing outside the allowlist and the
    extensions the manifest lists is present, and the package file
-   lists those extensions too;
+   lists those extensions too, in lists that `pkg manifest` accepts;
 5. the module, evaluated standalone with its own dependencies at the
    minima it declares, means what the manifest's canon-hash pins.
 
@@ -4082,8 +4092,8 @@ into a context.
 | Option     | Type        | Purpose |
 |------------|-------------|---------|
 | `src`      | `string`    | Source text (usually passed positionally instead). |
-| `path`     | `string`    | Path of the entry file (for `@"…"` relative resolution and error sites). |
-| `base`     | `string`    | Base path for the resolver. |
+| `path`     | `string`    | Path of the entry file, for error sites. Its folder is the base of the entry's relative `@"…"` includes, whether or not the file is on disk. |
+| `base`     | `string`    | Base folder of the entry's relative `@"…"` includes, where `path` is not given. |
 | `resolver` | `Resolver`  | Custom source resolver for `@"…"` loading. |
 | `fs`       | `typeof fs` | Filesystem implementation: for example a `memfs` volume for tests. |
 | `collect`  | `boolean`   | Collect errors onto `result.err` instead of throwing. |

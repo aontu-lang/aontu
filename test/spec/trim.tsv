@@ -28,3 +28,6 @@ trim-spread-changes-doc	trim	a:{b:{c:{deep:9}},&:{b:{c:{deep:9}}}}	{"redundant":
 # (trim-nested-covered-once: $.a.m.b covers $.a.m.b.c).
 trim-unparseable-error	trim	a:]	{"errors":[{"class":"parse","code":"syntax","path":"$","severity":"error","sites":[{"col":3,"file":"","len":-1,"role":"data","row":1,"src":"","value":"nil"}]}],"redundant":[],"verdict":"error"}
 trim-nested-covered-once	trim	a:{&:{b:{c:1}}, m:{b:{c:1}}, n:{other:2}}	{"redundant":["$.a.m.b"],"verdict":"redundant"}
+
+# An alias declaration, and what it holds, is no candidate.
+trim-alias-beside-a-redundant-entry	trim	%Port = 80\nsvc: {&: {port: %Port}, web: {port: 80}}	{"redundant":["$.svc.web.port"],"verdict":"redundant"}

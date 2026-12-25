@@ -16,9 +16,10 @@ import { namesKind } from '../siggate'
 import { isEscVariant, escapeText } from '../escape'
 import { cmpCodePoint } from '../keyorder'
 import { top } from './top'
+import { keyTable } from './BagVal'
 import { ListVal } from './ListVal'
 import { StringVal } from './StringVal'
-import { FuncBaseVal, feeding, trialUnify, sameMembers } from './FuncBaseVal'
+import { FuncBaseVal, awaitsCall, feeding, trialUnify, sameMembers } from './FuncBaseVal'
 import { repathInstance } from './Val'
 import type { EmitOrigin } from './Val'
 import { boundArgStart, fillPlace, rebuild } from './PlaceVal'
@@ -239,7 +240,7 @@ function unpref(v: any): any {
 // The reference a body named that the node could not answer, kept by
 // the walk so `resolve` can report the first one against the node it
 // was tried on -- and a refusal a replacement raised.
-type Fail = { ref?: string, code?: string, details?: Record<string, string> }
+type Fail = { ref?: string, code?: string, details?: Record<string, string>, waits?: boolean }
 
 
 // Every relative reference in `v` replaced by the field of `node` it
@@ -284,7 +285,7 @@ function bindNode(v: any, node: Val, ctx: AontuContext, fail: Fail): Val {
 
   if (null != peg && 'object' === typeof peg) {
     let changed = false
-    const out: Record<string, Val> = {}
+    const out: Record<string, Val> = keyTable()
     for (const k of Object.keys(peg)) {
       const c = peg[k]
       // No isVal guard, for the reason fillPlace gives: a slot holding
@@ -365,6 +366,13 @@ function settleSpliced(ctx: AontuContext, v: any, at: string[]): Val {
 }
 
 
+// A piece that waits for a call it reads may still be a list, which splices.
+function unsplit(ctx: AontuContext, v: any): boolean {
+  return true === v.isList ? v.peg.some((el: Val) => unsplit(ctx, el)) :
+    !v.done && true !== v.isMap && awaitsCall(ctx, v, v.path)
+}
+
+
 function splice(v: Val, out: Val[]): void {
   if (true === (v as any)?.isList) {
     for (const el of (v as any).peg as Val[]) {
@@ -384,6 +392,8 @@ class EmitFuncVal extends FuncBaseVal {
   // conjunct, an include or a spread can still merge nodes into it,
   // and pieces emitted from the half-merged bag would be missing.
   staged = true
+
+  chooses = true
 
   constructor(
     spec: ValSpec,
@@ -413,8 +423,26 @@ class EmitFuncVal extends FuncBaseVal {
     if (!this.stagedReady(ctx, 1)) {
       return this.residuate(peer, ctx)
     }
+    const table = this.table(ctx)
+    const templates = tableTemplates(table)
+    // A table that a path or a name reads may be one still to be made.
+    if (isRefusal(templates) ? true === this.peg[1]?.isRef && !table.done && true !== ctx.still :
+      templates.some((t) => awaitsCall(ctx, t.match, this.path))) {
+      return this.residuate(peer, ctx)
+    }
 
     return super.unify(peer, ctx)
+  }
+
+
+  table(ctx: AontuContext): any {
+    // A name's table is read as written, as one written in place is.
+    let table: any = this.peg[1]
+    if (true === table?.isRef) {
+      table = table.find(ctx) ?? table
+    }
+    // One that a rule of its own names is read again for the rule's node.
+    return (true === table?.isRecurse ? table.level(ctx) : undefined) ?? table
   }
 
 
@@ -425,12 +453,7 @@ class EmitFuncVal extends FuncBaseVal {
     }
     ctx.holds(false)
 
-    // A name's table is read as written, as one written in place is.
-    let table: any = args?.[1]
-    if (true === table?.isRef) {
-      table = table.find(ctx) ?? table
-    }
-
+    const table = this.table(ctx)
     const templates = tableTemplates(table)
     if (isRefusal(templates)) {
       return this.refuse(ctx, templates)
@@ -466,6 +489,9 @@ class EmitFuncVal extends FuncBaseVal {
           ref: fail.ref,
           value: node.canon,
         })
+      }
+      if (true === fail.waits) {
+        return this
       }
       if (undefined !== fail.code) {
         return this.refuse(ctx, { code: fail.code, details: fail.details })
@@ -530,6 +556,7 @@ class EmitFuncVal extends FuncBaseVal {
       const v: any = unpref(inst.peg[key])
       const text = plusText(v)
       if (undefined === text) {
+        fail.waits = awaitsCall(ctx, v, this.path)
         fail.code = 'replace_value'
         fail.details = { key: quoted(key), value: String(v?.canon) }
         return undefined
@@ -567,6 +594,11 @@ class EmitFuncVal extends FuncBaseVal {
       piece = settleSpliced(elctx, piece, this.path)
       if (!piece.done) {
         piece = unite(elctx, piece, top(), 'emit')
+      }
+
+      if (unsplit(feeding(elctx, this.path), piece)) {
+        fail.waits = true
+        return
       }
 
       const at = out.length

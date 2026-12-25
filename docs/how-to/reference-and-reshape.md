@@ -62,7 +62,8 @@ The addressing and reshaping vocabulary, in full:
 - `key()`: the key the current value is stored under.
 - `copy($.x)`: a deep copy, `type`/`hide` marks cleared.
 - `move($.x)`: a reference that relocates: the source is dropped
-  from the output, along with any unresolved optional keys.
+  from the output, along with any unresolved optional keys. What a call
+  in the argument reads stays, so `move(upper($.x))` leaves `x`.
 
 The last one reshapes in the strict sense: the value leaves its old
 address:

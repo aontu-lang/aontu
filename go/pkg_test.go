@@ -725,6 +725,8 @@ func TestPkgManifestCarriesTheDeclaredExtensions(t *testing.T) {
 		`, bytes_ext: "png"`:                    "pkg.bytes_ext (not a list of extensions)",
 		`, bytes_ext: [1]`:                      "pkg.bytes_ext (not a list of extensions)",
 		`, text_ext: ["a b"]`:                   "pkg.text_ext (not a list of extensions)",
+		`, text_ext: ["md\uFEFF"]`:              "pkg.text_ext (not a list of extensions)",
+		`, bytes_ext: ["\u212Apng"]`:            "pkg.bytes_ext (not a list of extensions)",
 	} {
 		bad := PkgManifestOf(declares(lists), "", nil)
 		if "error" != bad.Verdict || "["+why+"]" != fmt.Sprint(bad.Missing) {
@@ -858,6 +860,28 @@ func TestPkgManifestHasNoMajorToBumpPastTheGate(t *testing.T) {
 	next := pkgPublishable(t, "2.0.0", modSource+"region: string\n")
 	if r := PkgManifestOf(next, prior, nil); "breaking" != r.Verdict {
 		t.Fatalf("verdict %q", r.Verdict)
+	}
+}
+
+// Twin: ts/test/pkg.test.ts the-gate-reads-as-the-verb-does.
+func TestPkgManifestGateReadsAsTheVerbDoes(t *testing.T) {
+	src := "c: @\"corp.example/common\"\n"
+	version := func(v, src string) string {
+		dir := pkgPublishable(t, v, src)
+		common := filepath.Join(dir, "aontu_meta", "vendor", "corp.example", "common")
+		write(t, filepath.Join(common, "pkg.aontu"), "pkg: {path: \"corp.example/common\"}\n")
+		write(t, filepath.Join(common, "main.aontu"), "close({name: string})\n")
+		return dir
+	}
+	next := version("1.1.0", src)
+	if r := PkgManifestOf(next, version("1.0.0", src), nil); "ok" != r.Verdict {
+		t.Fatalf("verdict %q findings %+v", r.Verdict, r.Findings)
+	}
+
+	part := pkgPublishable(t, "1.0.0", "c: @\"./part.aontu\"\n")
+	write(t, filepath.Join(part, "part.aontu"), "a: 1\n")
+	if r := PkgManifestOf(next, part, &PkgOptions{Trust: &TrustOptions{IncludeRoot: next}}); "error" != r.Verdict {
+		t.Fatalf("verdict %q findings %+v", r.Verdict, r.Findings)
 	}
 }
 

@@ -14,6 +14,8 @@ type ConjunctVal struct {
 	peg []Val
 	// waits: a residual's meet before its definition has assembled.
 	waits bool
+	// left: what a kind refused, left as written for the copies: no progress.
+	left bool
 	// unmarked: this spread template without its marks (unmarkedTemplate).
 	unmarked Val
 	// chained: one step of an `&` chain as the parser read it, no parenthesis around it yet.
@@ -23,6 +25,14 @@ type ConjunctVal struct {
 	// clash: the bare open() and the close() one chain writes: a conflict where it stands.
 	clash []Val
 	own   bool
+}
+
+// waitingMeet is the meet of a value that waits with its peer, standing where the value is written.
+func waitingMeet(v, peer Val, path []string) *ConjunctVal {
+	held := newConjunct([]Val{v, peer})
+	held.path = cp(path)
+	held.site.sp, held.site.spu, held.site.url, held.site.src = v.pos(), v.posu(), v.srcurl(), v.srctext()
+	return held
 }
 
 func newConjunct(terms []Val) *ConjunctVal {
@@ -175,6 +185,9 @@ func (c *ConjunctVal) Gen(ctx *Ctx) (any, error) {
 		}
 		return settled.Gen(ctx)
 	}
+	if rec := unexpanded(c); nil != rec {
+		return rec.Gen(ctx)
+	}
 
 	// An unresolved conjunct is not a concrete value. Code mirrors TS
 	// ConjunctVal.gen ('conjunct').
@@ -191,6 +204,10 @@ func (c *ConjunctVal) Unify(peer Val, ctx *Ctx) Val {
 	// The conjunct's members are driven at the conjunct's own location
 	// (TS folds with the same undescended ctx).
 	slot := ctx.slot
+	at := c.path
+	if 0 == len(at) {
+		at = slot
+	}
 
 	var carried []Val
 	c.peg = norm(c.peg, &carried, isTop(peer))
@@ -211,23 +228,23 @@ func (c *ConjunctVal) Unify(peer Val, ctx *Ctx) Val {
 			lit = terms[i]
 		}
 	}
-	// A default that settles or freezes does so with what the rest of the meet may supply in view.
+	// A default that settles does so with what the rest of the meet may supply in view.
 	apart := func(before, after []Val, a, b Val) Val {
 		meet := func() Val {
 			ctx.slot = slot
 			return unite(ctx, a, b)
 		}
-		if !ctx.settle && !ctx.freeze {
+		if !ctx.settle {
 			return meet()
 		}
-		return ctx.holdRest(c.path, slices.Concat(before, after), meet)
+		return ctx.holdRest(at, slices.Concat(before, after), meet)
 	}
 	upeer := make([]Val, len(terms))
 	for i, t := range terms {
 		if t.Dc() == DONE && isTop(peer) {
 			upeer[i] = t
 		} else if (nil != data || nil != lit) && (ownTerms(t) || chooses(t)) {
-			upeer[i] = ctx.holdBeside(c.path, data, lit, func() Val { return apart(terms[:i], terms[i+1:], t, peer) })
+			upeer[i] = ctx.holdBeside(at, data, lit, func() Val { return apart(terms[:i], terms[i+1:], t, peer) })
 		} else {
 			upeer[i] = apart(terms[:i], terms[i+1:], t, peer)
 		}
@@ -282,7 +299,7 @@ func (c *ConjunctVal) Unify(peer Val, ctx *Ctx) Val {
 		_, _, residue := sizingResidue(val)
 		cj, ok := val.(*ConjunctVal)
 		moved := residue && !sameTerms(cj, u0, u1)
-		if ok && !moved && (!t0dj && !t1dj || sameTerms(cj, u0, u1)) {
+		if ok && !moved && (cj.left || !t0dj && !t1dj || sameTerms(cj, u0, u1)) {
 			// A conjunct answer is no progress, unless it is a sizing
 			// residue of other terms: a decided disjunction or one level
 			// of an expanded recursion is the meet so far.
@@ -309,7 +326,7 @@ func (c *ConjunctVal) Unify(peer Val, ctx *Ctx) Val {
 		// still-refining node by this path, so a pathless wrapper
 		// reported `$` where TypeScript reports the node's location.
 		nc.path = cp(c.path)
-		nc.site.sp, nc.site.spu, nc.site.url = c.site.sp, c.site.spu, c.site.url
+		nc.site.sp, nc.site.spu, nc.site.url, nc.site.src = c.site.sp, c.site.spu, c.site.url, c.site.src
 		nc.own = c.own
 		out = nc
 	}
@@ -358,9 +375,7 @@ func (c *ConjunctVal) unheld(t, other Val) Val {
 func (c *ConjunctVal) apart(terms []Val, peer Val, ctx *Ctx) Val {
 	if slices.ContainsFunc(terms, pending) {
 		c.own = true
-		out := newConjunct([]Val{c, peer})
-		out.path = cp(c.path)
-		out.site.sp, out.site.spu, out.site.url = c.site.sp, c.site.spu, c.site.url
+		out := waitingMeet(c, peer, c.path)
 		out.setDc(c.dc + 1)
 		return out
 	}
@@ -421,7 +436,7 @@ func selects(t Val) bool {
 	return isFunc && "match" == f.name && DONE != f.Dc()
 }
 
-// chooses: a selection, or a choice with one in an arm: each reads what stands beside it.
+// chooses: a selection or a must that waits, or a choice or a wrapper with one in it: each reads what stands beside it.
 func chooses(t Val) bool {
 	switch n := t.(type) {
 	case *DisjunctVal:
@@ -430,8 +445,12 @@ func chooses(t Val) bool {
 		return slices.ContainsFunc(n.peg, chooses)
 	case *PrefVal:
 		return chooses(n.peg)
+	case *ConstraintVal:
+		return nil != n.pending && "must" == n.pending.atom
+	case *FuncVal:
+		return selects(t) || (wrapperFuncs[n.name] && 0 < len(n.peg) && chooses(n.peg[0]))
 	}
-	return selects(t)
+	return false
 }
 
 func closes(t Val) bool {
@@ -488,10 +507,18 @@ func pending(t Val) bool {
 }
 
 func holdsRef(v Val) bool {
+	return holdsPath(v, func(*RefVal) bool { return true })
+}
+
+func holdsRelative(v Val) bool {
+	return holdsPath(v, func(rv *RefVal) bool { return !rv.absolute })
+}
+
+func holdsPath(v Val, is func(*RefVal) bool) bool {
 	found := false
 	walkVals(v, func(t Val) bool {
-		_, isRef := t.(*RefVal)
-		found = found || isRef
+		rv, isRef := t.(*RefVal)
+		found = found || (isRef && is(rv))
 		return !found
 	}, map[Val]bool{})
 	return found
@@ -523,7 +550,7 @@ func landed(t Val, lift bool) []Val {
 		arg = newConjunct(rest)
 	}
 	call := newFunc(f.name, []Val{arg})
-	call.site, call.path, call.mtype, call.mhide = f.site, f.path, f.mtype, f.mhide
+	call.site, call.path, call.mtype, call.mhide, call.copyMade = f.site, f.path, f.mtype, f.mhide, f.copyMade
 	return append(dirs, call)
 }
 
@@ -559,7 +586,7 @@ func norm(terms []Val, carried *[]Val, lift bool) []Val {
 	sort.SliceStable(expand, func(i, j int) bool {
 		return expand[i].cjo() < expand[j].cjo()
 	})
-	// A repeated waiting match adds nothing, nor a residual met again.
+	// A repeated waiting match or default adds nothing, nor a residual met again.
 	seen := map[string]bool{}
 	out := expand[:0]
 	for _, t := range expand {
@@ -568,6 +595,8 @@ func norm(terms []Val, carried *[]Val, lift bool) []Val {
 			key = f.Canon()
 		} else if r, ok := t.(*RecurseVal); ok {
 			key = "\x00" + strings.Join(r.target, "\x00")
+		} else if waitsDefault(t) && !rides(t) {
+			key = t.Canon()
 		}
 		if "" != key {
 			if seen[key] {

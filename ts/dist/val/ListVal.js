@@ -9,11 +9,14 @@ const utility_1 = require("../utility");
 const err_1 = require("../err");
 const top_1 = require("./top");
 const ConjunctVal_1 = require("./ConjunctVal");
+const RefVal_1 = require("./RefVal");
 const BagVal_1 = require("./BagVal");
 const Val_1 = require("./Val");
 const provenance_1 = require("../provenance");
 const PathVal_1 = require("./PathVal");
 const rider_1 = require("../rider");
+const leftOut = (list, e) => (e.mark.hide && !list.mark.hide) || (e.mark.type && !list.mark.type);
+const mayLeave = (e) => (0, BagVal_1.undecided)(e, true);
 // The elements a list holds a position for: none for absence, nor for
 // one its own mark leaves out, a mark the list doesn't carry. Undefined
 // while an element is undecided, since its answer moves every position
@@ -22,17 +25,35 @@ function standing(list, peg) {
     const out = [];
     for (const key in peg) {
         const e = peg[key];
-        if ((0, BagVal_1.undecided)(e) || true === e.isHideFunc || true === e.isTypeFunc) {
+        if (mayLeave(e)) {
             return undefined;
         }
-        if (true !== e.isAbsent
-            && !(e.mark.hide && !list.mark.hide) && !(e.mark.type && !list.mark.type)) {
+        if (true !== e.isAbsent && !leftOut(list, e)) {
             out.push(e);
         }
     }
     return out;
 }
-function placed(list, kept, ctx) {
+const count = (n) => Array.from({ length: n }, (_, i) => i);
+function numbered(list, peg, was) {
+    let at = 0;
+    const to = peg.map((e) => leftOut(list, e) ? undefined : e.isAbsent ? -1 : at++);
+    const [paths, files] = was ?? [count(peg.length), count(peg.length)];
+    return [paths.flatMap((i) => 0 > i ? i : to[i] ?? []), files.map((i) => to[i] ?? -1)];
+}
+// A meet's: a position the lists met count apart is the meet's own.
+function numberedMeet(mine, len, theirs, plen) {
+    return undefined === mine && undefined === theirs ? undefined : [0, 1].map((how) => {
+        const left = mine?.[how] ?? count(len);
+        const right = theirs?.[how] ?? count(plen);
+        return count(Math.max(left.length, right.length)).map((at) => {
+            const [a, b] = [left[at] ?? -1, right[at] ?? -1];
+            return 0 > a || 0 > b || a === b ? Math.max(a, b) : at;
+        });
+    });
+}
+function placed(list, from, kept, ctx) {
+    ctx.prov?.moved(ctx.path, list.teller, kept.map((e) => from.indexOf(e)));
     return kept.map((e, i) => {
         if (String(e.path[e.path.length - 1]) === String(i)) {
             return e;
@@ -41,6 +62,35 @@ function placed(list, kept, ctx) {
         (0, Val_1.repathInstance)(moved, [...list.path, i]);
         return moved;
     });
+}
+// A list's elements where it keeps them: each that could be absent answers first, and moves those after it.
+function askedFirst(list, ctx, spread_cj) {
+    const asked = list.peg.map(mayLeave);
+    const was = list.was;
+    if (!asked.includes(true)) {
+        return { own: list.peg, asked, was };
+    }
+    const answers = new Set();
+    const own = list.peg.map((e, i) => {
+        if (!asked[i]) {
+            return e;
+        }
+        (0, utility_1.propagateMarks)(list, e);
+        const keyctx = ctx.descend('' + i);
+        let out = (0, unify_1.unite)(keyctx, e, (0, top_1.top)(), 'list-own');
+        if (undefined !== e._spr) {
+            out._spr = e._spr;
+        }
+        // The template may still refuse what its own mark leaves out.
+        if (!spread_cj.isTop && out._spr !== (0, Val_1.spreadId)(spread_cj) && leftOut(list, out)) {
+            out = (0, unify_1.unite)(keyctx, out, spread_cj.spreadClone(keyctx), 'list-own');
+        }
+        answers.add(out);
+        return out;
+    });
+    const kept = standing(list, own);
+    return undefined === kept || kept.length === own.length ? { own, asked, was } :
+        { own: placed(list, own, kept, ctx), asked: kept.map((e) => answers.has(e)), was: numbered(list, own, was) };
 }
 class ListVal extends BagVal_1.BagVal {
     constructor(spec, ctx) {
@@ -68,7 +118,14 @@ class ListVal extends BagVal_1.BagVal {
     }
     // NOTE: order of keys is not preserved!
     // not possible in any case - consider {a,b} unify {b,a}
+    get teller() {
+        return this.told ?? this.id;
+    }
     unify(peer, ctx) {
+        return undefined === ctx.prov ? this.met(peer, ctx) :
+            ctx.prov.within(ctx.path.length, this.teller, () => this.met(peer, ctx));
+    }
+    met(peer, ctx) {
         ctx.holds(false);
         const declared = (0, BagVal_1.templateDeclares)(this);
         if (undefined !== declared) {
@@ -84,6 +141,9 @@ class ListVal extends BagVal_1.BagVal {
         if (true === peer.isConstraint) {
             return peer.unify(this, ctx);
         }
+        if (true === ctx._trialMode && (true === peer.isMap || true === peer.isScalar || true === peer.isScalarKind)) {
+            return (0, err_1.makeNilErr)(ctx, 'list', this, peer);
+        }
         if (true === ctx._trialMode && true === peer.isList
             && null == this.spread.cj && null == peer.spread.cj) {
             const mineNow = standing(this, this.peg);
@@ -95,9 +155,12 @@ class ListVal extends BagVal_1.BagVal {
         const te = ctx.explain && (0, utility_1.explainOpen)(ctx, ctx.explain, 'List', this, peer);
         let done = true;
         let exit = false;
+        // A list met with its kind is the list met with nothing.
+        const alone = peer.isTop || true === peer.isListKind;
         // NOTE: not a clone! needs to be constructed.
-        let out = (peer.isTop ? this : new ListVal({ peg: [] }, ctx));
-        out.copied = peer.isTop || this.copied === peer.copied ? this.copied : undefined;
+        let out = (alone ? this : new ListVal({ peg: [] }, ctx));
+        out.copied = alone || this.copied === peer.copied ? this.copied : undefined;
+        out.told = this.teller;
         out.closed = this.closed;
         out.dirSealed = this.dirSealed && (true !== peer.closed || true === peer.dirSealed);
         // A member any term holds open stays open, whichever side holds it.
@@ -121,7 +184,7 @@ class ListVal extends BagVal_1.BagVal {
                 out.relroot = out.relroot || peer.relroot;
                 out.spread.cj = null == out.spread.cj ? peer.spread.cj : (null == peer.spread.cj ? out.spread.cj :
                     (0, BagVal_1.templateKey)(out.spread.cj) === (0, BagVal_1.templateKey)(peer.spread.cj) ? out.spread.cj :
-                        (0, unify_1.unite)(te ? ctx.clone({ explain: (0, utility_1.ec)(te, 'SPR') }) : ctx, (0, ConjunctVal_1.templateCopy)(out.spread.cj, ctx), (0, ConjunctVal_1.templateCopy)(peer.spread.cj, ctx), 'list-peer'));
+                        (0, RefVal_1.meetTemplates)(out.spread.cj, peer.spread.cj, te ? ctx.clone({ explain: (0, utility_1.ec)(te, 'SPR') }) : ctx, 'list-peer'));
             }
         }
         if (!exit) {
@@ -134,23 +197,32 @@ class ListVal extends BagVal_1.BagVal {
             if (fixed) {
                 out.spread.cj = undefined;
             }
+            const { own, asked, was } = askedFirst(this, ctx, spread_cj);
+            if (out.was !== was) {
+                out.was = was;
+                out.counted = undefined;
+            }
+            if (alone) {
+                out.peg = own;
+            }
+            const open = own.findIndex(mayLeave);
+            if (0 <= open || 0 < ctx._undecided.size) {
+                ctx._undecided.set(ctx.path.join('\u0000'), 0 <= open ? open : Infinity);
+            }
             // Always unify children first
-            for (let key in this.peg) {
+            for (let key in own) {
                 const keyctx = ctx.descend(key);
-                const child = this.peg[key];
+                const child = own[key];
                 (0, utility_1.propagateMarks)(this, child);
                 let oval;
-                if (!spread_cj.isTop && (child.isAbsent || (0, BagVal_1.undecided)(child))) {
-                    oval = child.isAbsent ? child :
-                        (0, unify_1.unite)(te ? keyctx.clone({ explain: (0, utility_1.ec)(te, 'PEG:' + key) }) : keyctx, child, TOP, 'list-own');
-                    // Decided to be there: the template applies next pass.
-                    done = done && oval.isAbsent;
-                }
-                else if (!spread_cj.isTop
+                if (!spread_cj.isTop
                     && child._spr === (0, Val_1.spreadId)(spread_cj)) {
-                    oval = child.done ? child :
+                    oval = child.done || asked[key] ? child :
                         (0, unify_1.unite)(te ? keyctx.clone({ explain: (0, utility_1.ec)(te, 'PEG:' + key) }) : keyctx, child, TOP, 'list-own');
                     oval._spr = (0, Val_1.spreadId)(spread_cj);
+                }
+                else if ((0, BagVal_1.undecided)(child) || (spread_cj.isTop ? asked[key] : child.isAbsent)) {
+                    oval = child;
                 }
                 else if (!spread_cj.isTop && peer instanceof ListVal
                     && peer.peg[key]?._spr === (0, Val_1.spreadId)(spread_cj)) {
@@ -183,24 +255,31 @@ class ListVal extends BagVal_1.BagVal {
             }
             const mine = standing(this, out.peg);
             if (undefined !== mine && mine.length !== Object.keys(out.peg).length) {
-                out.peg = placed(out, mine, ctx);
+                out.was = numbered(this, out.peg, was);
+                out.counted = undefined;
+                out.peg = placed(out, out.peg, mine, ctx);
             }
             const allowedKeys = this.closed ? Object.keys(out.peg) : [];
             let bad = undefined;
             if (peer instanceof ListVal) {
                 let upeer = peer.done ? peer : (0, unify_1.unite)(te ? ctx.clone({ explain: (0, utility_1.ec)(te, 'PER') }) : ctx, peer, TOP, 'list-peer-list');
-                // Pairing by position waits until each list knows which of its
-                // elements stand, which a `maybe` knows only once the tree settles.
+                // Pairing by position waits until each list knows which of its elements stand: a maybe() knows once the tree
+                // settles, a hide() or type() once what it marks is made.
                 const theirs = standing(upeer, upeer.peg);
-                if ((undefined === mine || undefined === theirs) && !ctx.settle) {
+                const marks = !ctx.still && true !== ctx._trialMode &&
+                    [...out.peg, ...upeer.peg].some((e) => mayLeave(e) && !(0, BagVal_1.undecided)(e));
+                if ((undefined === mine || undefined === theirs) && (!ctx.settle || marks)) {
                     out.dc = this.dc + 1;
                     const held = new ConjunctVal_1.ConjunctVal({ peg: [out, upeer] }, ctx);
                     held.dc = out.dc;
+                    held.waits = true;
                     ctx.explain && (0, utility_1.explainClose)(te, held);
                     return held;
                 }
-                const peerpeg = undefined === theirs || theirs.length === Object.keys(upeer.peg).length ?
-                    upeer.peg : placed(upeer, theirs, ctx);
+                const stand = undefined === theirs || theirs.length === Object.keys(upeer.peg).length;
+                const peerpeg = stand ? upeer.peg : placed(upeer, upeer.peg, theirs, ctx);
+                ctx.prov?.joined(ctx.path, upeer.teller, this.teller);
+                out.was = numberedMeet(out.was, out.peg.length, stand ? upeer.was : numbered(upeer, upeer.peg, upeer.was), peerpeg.length);
                 if (upeer.closed && null == upeer.spread.cj && !(0, SealVal_1.takes)(upeer, this) &&
                     peerpeg.length < out.peg.length) {
                     bad = (0, err_1.makeNilErr)(ctx, 'closed', out.peg[peerpeg.length], undefined);
@@ -250,7 +329,6 @@ class ListVal extends BagVal_1.BagVal {
                             oval._spr = (0, Val_1.spreadId)(spread_cj);
                         }
                     }
-                    (0, utility_1.propagateMarks)(this, oval);
                     done = (done && type_1.DONE === oval.dc);
                 }
             }
@@ -282,40 +360,6 @@ class ListVal extends BagVal_1.BagVal {
         ctx.explain && (0, utility_1.explainClose)(te, out);
         return out;
     }
-    spreadClone(ctx) {
-        // B1: share directly when the spread tree has no path-dependent
-        // leaves. See MapVal.spreadClone for rationale.
-        if (!this.isPathDependent)
-            return this;
-        let allScalarKind = true;
-        for (let key in this.peg) {
-            if (!this.peg[key]?.isScalarKind) {
-                allScalarKind = false;
-                break;
-            }
-        }
-        if (!allScalarKind) {
-            // A full instance (`dup`), paths normalised to the
-            // destination: see Val.spreadClone and repathInstance.
-            const out = this.clone(ctx, { dup: true });
-            (0, Val_1.repathInstance)(out, out.path);
-            return out;
-        }
-        let out = super.clone(ctx);
-        for (let entry of Object.entries(this.peg)) {
-            out.peg[entry[0]] = entry[1];
-        }
-        // Must create a new spread object to avoid mutating the original.
-        out.spread = {
-            cj: this.spread.cj ? this.spread.cj.spreadClone(ctx) : undefined,
-        };
-        out.closed = this.closed;
-        out.opened = this.opened;
-        out.dirSealed = this.dirSealed;
-        out.isData = this.isData;
-        out.optionalKeys = [...this.optionalKeys];
-        return out;
-    }
     clone(ctx, spec) {
         let out = super.clone(ctx, spec);
         // The instantiation flag descends with the mark: a
@@ -330,12 +374,14 @@ class ListVal extends BagVal_1.BagVal {
                 }) : entry[1];
         }
         if (this.spread.cj) {
-            out.spread.cj = this.spread.cj.clone(ctx, childspec);
+            out.spread.cj = this.spread.cj.clone(ctx, { ...childspec, path: [...out.path, '&'] });
         }
         out.closed = this.closed;
         out.opened = this.opened;
         out.dirSealed = this.dirSealed;
         out.isData = this.isData;
+        out.was = this.was;
+        out.told = this.told;
         out.optionalKeys = [...this.optionalKeys];
         return out;
     }

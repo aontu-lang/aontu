@@ -1,8 +1,11 @@
 import type { Val, ValSpec } from '../type';
 import { AontuContext } from '../ctx';
 import { FeatureVal } from './FeatureVal';
-declare function dropPendingMarkWrappers(v: Val): Val;
-declare function liftCopy(v: Val, typed: boolean): Val;
+declare function holdsReread(v: any, made?: boolean): boolean;
+declare const reads: (v: any) => boolean;
+declare function asData(v: any, back?: boolean): Val;
+declare function byPlace(v: Val): boolean;
+declare function meetTemplates(a: Val, b: Val, ctx: AontuContext, why: string): Val;
 declare function member(v: any, part: any): any;
 declare function landPaths(tmpl: Val, base: string[]): void;
 declare function landsOnly(tmpl: Val): boolean;
@@ -15,7 +18,8 @@ declare class RefVal extends FeatureVal {
     expansion: Val | undefined;
     rxc: number;
     lands: boolean;
-    waits: boolean;
+    waits: string | undefined;
+    leads: RefVal | undefined;
     template: boolean;
     prefix: boolean;
     copyFound: boolean;
@@ -31,9 +35,12 @@ declare class RefVal extends FeatureVal {
     }, ctx?: AontuContext);
     append(part: any): void;
     unify(peer: Val, ctx: AontuContext): Val;
+    stalled(made?: string[]): boolean;
     find(ctx: AontuContext, snap?: boolean): import("./NilVal").NilVal | Val | undefined;
+    private residual;
     detectRefCycle(ctx: AontuContext): boolean;
     plainRefPath(at?: string[]): string[] | undefined;
+    counts(own: number): (at: number) => number | undefined;
     scope(at?: string[]): string[];
     samePath(peer: any): boolean;
     same(peer: any): boolean;
@@ -46,4 +53,4 @@ declare class RefVal extends FeatureVal {
     gen(ctx: AontuContext): undefined;
     inspection(): string;
 }
-export { dropPendingMarkWrappers, landPaths, landedAt, landsOnly, liftCopy, member, RefVal, };
+export { asData, byPlace, holdsReread, landPaths, landedAt, landsOnly, member, meetTemplates, reads, RefVal, };

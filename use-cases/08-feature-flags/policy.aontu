@@ -11,10 +11,9 @@ defs: hide({
 })
 
 # RULE: expired flags must be disabled -- in the catalog and in every
-# effective view.  Expressed as "the set of violations is empty":
-# a per-flag must() cannot live in the shared Flag definition, because
-# a relative reference inside a referenced def or a spread template
-# does not rebind to the instance (README, "Gaps").
+# effective view.  Expressed as "the set of violations is empty", so
+# each view is audited as it stands once its overlays have met, and a
+# finding names every flag that breaks the rule.
 #
 # HONESTY NOTE: this audit sees only CONCRETE enablement.  filter()
 # judges children before preferences resolve, so an expired flag

@@ -13,8 +13,8 @@ import {
 import { makeNilErr } from '../err'
 import { restRefuse } from '../siggate'
 import { FuncBaseVal } from './FuncBaseVal'
-import { liftCopy, member } from './RefVal'
-import { fixSeals } from './SealVal'
+import { asData, member } from './RefVal'
+import { fixSeals, liftCopy } from './SealVal'
 import { throughWrap } from './RecurseVal'
 import { operandOf } from './operand'
 
@@ -57,11 +57,7 @@ class AtFuncVal extends FuncBaseVal {
 
 
   unify(peer: Val, ctx: AontuContext): Val {
-    if (!this.foldReady(ctx, this.peg.length)) {
-      return this.residuate(peer, ctx)
-    }
-
-    return super.unify(peer, ctx)
+    return this.folded(ctx, this.peg.length, () => super.unify(peer, ctx)) ?? this.residuate(peer, ctx)
   }
 
 
@@ -84,8 +80,8 @@ class AtFuncVal extends FuncBaseVal {
       }
     }
 
-    const out = node.clone(ctx, { dup: true })
-    fixSeals(out)
+    const out = asData(node.clone(ctx, { dup: true }), true)
+    fixSeals(out, true)
     return this.place(liftCopy(out, true === node.mark.type))
   }
 } /* node:coverage ignore next 5 */

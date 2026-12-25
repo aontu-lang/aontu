@@ -18,36 +18,34 @@ class KeyFuncVal extends FuncBaseVal_1.FuncBaseVal {
     funcname() {
         return 'key';
     }
-    // The path the level is read in and its place there, or the refusal of a bad level.
+    // A list's position is read once no element before it could be absent.
+    due(ctx) {
+        if (!super.due(ctx) || 0 === ctx._undecided.size) {
+            return super.due(ctx);
+        }
+        const place = this.reads(ctx);
+        return undefined === place || !ctx.movesAt(place.here, place.at);
+    }
+    // The path the level is read in and its place there: a bad level has none.
+    reads(ctx) {
+        const arg = this.peg?.[0];
+        // A level far outside the path simply misses, whatever its kind, so Number() here needs no bound of its own.
+        const move = null == arg ? 1 : arg.isInteger || arg.isBigInteger ? Number(arg.peg) : undefined;
+        if (undefined === move) {
+            return undefined;
+        }
+        const here = this.path.every((seg) => 'string' === typeof seg) ? this.path : ctx.path;
+        return { here, at: here.length - (1 + move) };
+    }
+    // That place, and whether it waits, or the refusal of a bad level.
     level(ctx) {
-        const argval = this.peg?.[0];
-        let move = 1;
-        if (null != argval) {
-            if (argval.isInteger) {
-                move = argval.peg;
-            }
-            else if (argval.isBigInteger) {
-                // A level far outside the path simply misses, exactly as an
-                // out-of-range plain integer already does, so Number() here needs
-                // no bound of its own.
-                move = Number(argval.peg);
-            }
-            else {
-                return (0, err_1.makeNilErr)(ctx, 'key_level', this);
-            }
+        const place = this.reads(ctx);
+        if (undefined === place) {
+            return (0, err_1.makeNilErr)(ctx, 'key_level', this);
         }
-        let positioned = true;
-        for (const seg of this.path) {
-            if ('string' !== typeof seg) {
-                positioned = false;
-                break;
-            }
-        }
-        const here = positioned ? this.path : ctx.path;
-        const at = here.length - (1 + move);
+        const { here, at } = place;
         // A key that climbs out of a declaration's body waits for the use that places it.
-        const waits = at <= 0 && true === ctx.root?.aliasKeys?.includes(here[0]);
-        return { here, at, waits };
+        return { here, at, waits: at <= 0 && true === ctx.root?.aliasKeys?.includes(here[0]) };
     }
     resolve(ctx, _args) {
         const level = this.level(ctx);

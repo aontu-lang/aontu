@@ -9,4 +9,5 @@ export declare function towardMember(ctx: AontuContext, key: string | number): A
 export declare function armAdmits(arm: Val, ctx: AontuContext, own: any): boolean;
 export declare function sealedMiss(pattern: any, own: any): boolean;
 export declare function ownJson(value: Val, ctx: AontuContext): any;
-export declare function admitsSettled(ctx: AontuContext, trial: Val, value: Val, own: any, path: string[]): boolean | undefined;
+export declare function unmarkedTrial(v: any, ctx: AontuContext, all: boolean): Val;
+export declare function admitsSettled(ctx: AontuContext, trial: Val, value: Val, own: any, path: string[], marked?: boolean): boolean | undefined;

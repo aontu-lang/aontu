@@ -252,6 +252,8 @@ func TestReplJSONLIsReachableOverAPipe(t *testing.T) {
 	}
 }
 
+var notASCII = []string{"md\uFEFF", "md\u0085", "b\u0130n", "\u00A0md\u00A0", "\u212Amd"}
+
 func TestRunTextExtFlag(t *testing.T) {
 	dir := t.TempDir()
 	if err := os.WriteFile(filepath.Join(dir, "doc.md"),
@@ -280,8 +282,8 @@ func TestRunTextExtFlag(t *testing.T) {
 	}
 
 	// Every way of spelling it wrong is a usage error rather than a
-	// flag that quietly does nothing.
-	for _, bad := range []string{"", ".", "md,", "a b", "md,,sql"} {
+	// flag that quietly does nothing, a name that is not ASCII too.
+	for _, bad := range append([]string{"", ".", "md,", "a b", "md,,sql"}, notASCII...) {
 		errw.Reset()
 		if code := run([]string{"--text-ext", bad, entry},
 			nil, &out, &errw, true); code != 2 ||
@@ -329,7 +331,7 @@ func TestRunTextExtOnVerbs(t *testing.T) {
 		t.Fatalf("verb repeated: %d %q", code, out.String())
 	}
 
-	for _, bad := range []string{"", ".", "md,", "a b"} {
+	for _, bad := range append([]string{"", ".", "md,", "a b"}, notASCII...) {
 		errw.Reset()
 		if code := run([]string{"model", "get", "$.doc", "--text-ext", bad, entry},
 			nil, &out, &errw, true); code != 2 ||
@@ -361,6 +363,7 @@ func TestRunBytesExtFlag(t *testing.T) {
 	for _, args := range [][]string{
 		{"--bytes-ext", "png", "-c", entry},
 		{"--bytes-ext", ".PNG", "-c", entry},
+		{"--bytes-ext", "\v\f\t .PNG \r\n", "-c", entry},
 		{"model", "get", "$.logo", "--bytes-ext", "png", entry},
 	} {
 		var out, errw bytes.Buffer
@@ -372,7 +375,7 @@ func TestRunBytesExtFlag(t *testing.T) {
 
 	// It has the limits of --text-ext ...
 	for _, road := range [][]string{{}, {"model", "get", "$.logo"}} {
-		for _, bad := range []string{"", ".", "png,", "a b", "png,,wasm"} {
+		for _, bad := range append([]string{"", ".", "png,", "a b", "png,,wasm"}, notASCII...) {
 			var out, errw bytes.Buffer
 			args := append(append([]string{}, road...), "--bytes-ext", bad, entry)
 			if code := run(args, nil, &out, &errw, true); code != 2 ||
@@ -601,6 +604,48 @@ func TestVacuitySignals(t *testing.T) {
 	if _, errs, _ = say("relations", graph); strings.Contains(
 		errs, "declares no relations") {
 		t.Errorf("a declaring document was called vacuous: %q", errs)
+	}
+}
+
+// Mirrors vacuity-of-a-poset-of-several-documents in ts/test/cli.test.ts.
+func TestVacuityOfAPosetOfSeveralDocuments(t *testing.T) {
+	dir := t.TempDir()
+	doc := func(name, src string) string {
+		file := filepath.Join(dir, name+".aontu")
+		if err := os.WriteFile(file, []byte(src+"\n"), 0o644); nil != err {
+			t.Fatal(err)
+		}
+		return file
+	}
+	g := doc("g", "a: number")
+	s := doc("s", "a: 1")
+	e := doc("e", "{}")
+	view := func(args ...string) (string, string) {
+		t.Helper()
+		var out, errw bytes.Buffer
+		if code := run(append([]string{"view", "poset"}, args...),
+			strings.NewReader(""), &out, &errw, false); 0 != code {
+			t.Fatalf("view poset %v: exit %d", args, code)
+		}
+		return out.String(), errw.String()
+	}
+
+	// The first document the most general: the order is drawn, and
+	// nothing is said of it.
+	out, errs := view(g, s)
+	if "%% aontu subsumption poset  profile=defaults  documents=2  nodes=2\n"+
+		"graph BT\n  n0[\"g\"]\n  n1[\"s\"]\n  n1 --> n0\n" != out || "" != errs {
+		t.Errorf("drawn: %q %q", out, errs)
+	}
+	if _, errs = view(e, s); "" != errs {
+		t.Errorf("empty first: %q", errs)
+	}
+
+	// One document has no order to draw, whatever it declares.
+	out, errs = view(g)
+	if !strings.Contains(out, "documents=1  nodes=1") ||
+		!strings.HasPrefix(errs, "aontu: nothing to draw: ") {
+		t.Errorf("one: %q %q", out, errs)
 	}
 }
 

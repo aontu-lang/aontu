@@ -2807,6 +2807,7 @@ function pkgToolOptions(trust: TrustArg, entryRoot: string): PkgToolOptions {
   const rooted = null != (opts.trust as any)?.include?.root
   return {
     ...(rooted ? {} : { cache: modCacheDir() }),
+    trust: opts.trust,
     eval: (src: string, path: string) => {
       const a0 = new Aontu(opts)
       const ctx = a0.ctx({ collect: true })
@@ -3880,6 +3881,7 @@ function runView(argv: string[]): number {
 
   // A flag that takes a value, read into `opts` by name.
   const valued: Record<string, keyof ViewOptions> = {
+    __proto__: null as any,
     '--as': 'as', '--at': 'at', '--order': 'order', '--group-by': 'groupBy',
     '--label': 'label', '--sets': 'sets', '--member': 'member',
     '--universe': 'universe', '--profile': 'profile', '--views': 'views',
@@ -3888,10 +3890,12 @@ function runView(argv: string[]): number {
     '--from': 'from', '--to': 'to', '--size': 'size',
   }
   const flagged: Record<string, keyof ViewOptions> = {
+    __proto__: null as any,
     '--closure': 'closure', '--ghosts': 'ghosts', '--counts': 'counts',
     '--collapse': 'collapse', '--split-roots': 'splitRoots',
   }
   const counted: Record<string, keyof ViewOptions> = {
+    __proto__: null as any,
     '--max-rows': 'maxRows', '--max-cols': 'maxCols',
     '--min-degree': 'minDegree', '--min-size': 'minSize',
     '--depth': 'depth', '--budget': 'budget',
@@ -4084,7 +4088,9 @@ function runView(argv: string[]): number {
   }
   const report = view(srcs[0], { ...viewOpts, ...OPERAND })
 
-  if ('error' !== report.verdict && null != report.text) {
+  // A poset of several documents draws their order, which emptying the
+  // first of them can leave as it was.
+  if (1 === files.length && 'error' !== report.verdict && null != report.text) {
     const bare = view('{}', viewOpts)
     if ('error' !== bare.verdict && bare.text === report.text) {
       vacuous('nothing to draw',

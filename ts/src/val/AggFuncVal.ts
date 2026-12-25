@@ -22,6 +22,7 @@ import { cmpCodePoint } from '../keyorder'
 import { memberVals } from './members'
 import { plusText } from './PlusOpVal'
 import { operandOf, textOf } from './operand'
+import { asData } from './RefVal'
 
 
 type AggOp = 'sum' | 'least' | 'greatest'
@@ -66,11 +67,7 @@ class AggFuncVal extends FuncBaseVal {
 
 
   unify(peer: Val, ctx: AontuContext): Val {
-    if (!this.foldReady(ctx, 1)) {
-      return this.residuate(peer, ctx)
-    }
-
-    return super.unify(peer, ctx)
+    return this.folded(ctx, 1, () => super.unify(peer, ctx)) ?? this.residuate(peer, ctx)
   }
 
 
@@ -171,11 +168,7 @@ class PickFuncVal extends FuncBaseVal {
 
 
   unify(peer: Val, ctx: AontuContext): Val {
-    if (!this.foldReady(ctx, 2)) {
-      return this.residuate(peer, ctx)
-    }
-
-    return super.unify(peer, ctx)
+    return this.folded(ctx, 2, () => super.unify(peer, ctx)) ?? this.residuate(peer, ctx)
   }
 
 
@@ -219,7 +212,7 @@ class PickFuncVal extends FuncBaseVal {
 // A member a fold answers is a value read, as a reference's copy is: its
 // own relative reads stay where it was read.
 function foldMember(ctx: AontuContext, v: Val): Val {
-  const out: any = v.clone(ctx)
+  const out: any = asData(v.clone(ctx), true)
   out.reread = undefined
   return out
 }
@@ -319,11 +312,7 @@ class SortFuncVal extends FuncBaseVal {
 
 
   unify(peer: Val, ctx: AontuContext): Val {
-    if (!this.foldReady(ctx, 3)) {
-      return this.residuate(peer, ctx)
-    }
-
-    return super.unify(peer, ctx)
+    return this.folded(ctx, 3, () => super.unify(peer, ctx)) ?? this.residuate(peer, ctx)
   }
 
 
@@ -461,11 +450,7 @@ class JoinFuncVal extends FuncBaseVal {
 
 
   unify(peer: Val, ctx: AontuContext): Val {
-    if (!this.foldReady(ctx, 2)) {
-      return this.residuate(peer, ctx)
-    }
-
-    return super.unify(peer, ctx)
+    return this.folded(ctx, 2, () => super.unify(peer, ctx)) ?? this.residuate(peer, ctx)
   }
 
 

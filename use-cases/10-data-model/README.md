@@ -187,10 +187,11 @@ The one-file models in `gaps/` each evaluate on their own:
   fails rather than being skipped. Two customers with the same ledger
   id are refused with `[aontu/constraint]` at `$.customers`.
 - `spread-cross-field.aontu` states `gross = net + tax` once, as a
-  `must()` in the invoice bag spread. The relative references inside
-  the `must()` argument do not resolve against each record there, and
-  the file is refused with `[aontu/no_path]`; `seed.aontu` writes that
-  `must()` on each invoice record, where the same references resolve.
+  `must()` in the invoice bag spread, and the relative references
+  inside it read the fields of each record. `seed.aontu` writes that
+  `must()` on each invoice record instead: in the `Invoice` type it
+  waits for a record, and `aontu subsume reporting.aontu domain.aontu`
+  would be `undecided`.
 - `list-length-template.aontu` attaches `len(min(1) & max(50))` to a
   list template. A sizing atom is read from the merged container, and
   here that is the template list itself, with no members, so the file
@@ -280,8 +281,9 @@ rounds them, and `--canon` keeps the `0d` prefix and the exact value.
     `[aontu/unexpected]`, exit 1.
 18. `gaps/float-mix.aontu` is refused with `[aontu/exact_float_mix]`,
     exit 1.
-19. `gaps/spread-cross-field.aontu` is refused with `[aontu/no_path]`,
-    exit 1.
+19. `gaps/spread-cross-field.aontu` evaluates with `"grossCents": 119`,
+    and `bad/spread-cross-field.aontu`, which adds a record whose gross
+    is 120, is refused with `[aontu/must]` at that record, exit 1.
 20. `gaps/list-length-template.aontu` is refused with
     `[aontu/constraint]`, exit 1.
 21. `gaps/unique-by-field.aontu` is refused with `[aontu/constraint]` at

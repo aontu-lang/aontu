@@ -4,6 +4,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.codeClasses = exports.hints = void 0;
 exports.codeClass = codeClass;
 const hints = {
+    __proto__: null,
     scalar_value: 'Literal scalar values of the same kind can only unify if they are\n' +
         'exactly equal.' +
         '\n \nExamples:\n' +
@@ -541,7 +542,7 @@ const hints = {
     'constraint_kind': 'Type mismatch: expected a constraint (min, max, re, len, relate, ...)\nbut got a different type.',
     // Argument errors
     'arg': 'Missing required argument. A function requires an argument but none was provided.',
-    'invalid-arg': 'Invalid argument provided. The argument does not match the expected type or format.',
+    'invalid-arg': 'Invalid argument provided. The argument does not match the expected type\nor format, or is no argument at all: a spread among a call\'s arguments is\nrefused before they are counted.\n \nExamples:\n  upper("a")         -> "A"    # One argument, which upper takes;\n  upper("a", &: 1)   -> nil    # ... but a spread is no argument.',
     'key_level': 'The argument to key() is a LEVEL: how many steps up the path to look, where 0 is the key of the value itself and the default 1 is its parent. It must therefore be an integer -- `key(2)`, or `key(0d2)` for the exact leaf. A float, a decimal, a string, a boolean, a map or a list is not a level. A level beyond the top of the path is not an error; it yields the empty string.',
     'index_not_position': 'index() answers the position of a list element as an integer, and the level it names here is not one: it is a map\'s key, or a level past the top of the path. Its argument is the LEVEL key() takes, where 0 is the value itself and the default 1 is its parent. key() reads a map\'s key, as text.',
     'no_first_arg': 'Missing first argument. The function requires a first argument but none was provided.',
@@ -803,6 +804,7 @@ const hints = {
 };
 exports.hints = hints;
 const codeClasses = {
+    __proto__: null,
     // parse -- the source text is malformed or unusable
     parse: 'parse',
     syntax: 'parse',

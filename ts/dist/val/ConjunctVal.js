@@ -3,16 +3,18 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.ConjunctVal = exports.bareDirective = void 0;
 exports.norm = norm;
+exports.pends = pends;
+exports.waitsDefault = waitsDefault;
 exports.sealsMade = sealsMade;
 exports.holdsRef = holdsRef;
 exports.placeTerms = placeTerms;
-exports.templateCopy = templateCopy;
 exports.unmarkedTemplate = unmarkedTemplate;
 const type_1 = require("../type");
 const err_1 = require("../err");
 const unify_1 = require("../unify");
 const rider_1 = require("../rider");
 const err_2 = require("../err");
+const FuncBaseVal_1 = require("./FuncBaseVal");
 const JunctionVal_1 = require("./JunctionVal");
 const SealVal_1 = require("./SealVal");
 const BagVal_1 = require("./BagVal");
@@ -27,6 +29,8 @@ class ConjunctVal extends JunctionVal_1.JunctionVal {
         this.isGenable = true;
         this.cjo = 40000;
         this.waits = false;
+        // What a kind refused, left as written for the copies: no progress.
+        this.left = false;
         // Made by `&`: `written` while no parenthesis is around it yet, `infix` whatever is.
         this.written = false;
         this.infix = false;
@@ -35,16 +39,6 @@ class ConjunctVal extends JunctionVal_1.JunctionVal {
         this.mark.hide = !!spec.mark?.hide;
         this.peg = (Array.isArray(this.peg) ? this.peg : [])
             .filter((p) => null != p && p.isVal);
-        this.peg?.map((v) => {
-            (0, utility_1.propagateMarks)(this, v);
-            return v;
-        });
-    }
-    // NOTE: mutation!
-    append(peer) {
-        super.append(peer);
-        (0, utility_1.propagateMarks)(this, peer);
-        return this;
     }
     same(peer) {
         const within = (a, b) => a.every((t) => b.some((u) => this.samePart(t, u)));
@@ -77,22 +71,19 @@ class ConjunctVal extends JunctionVal_1.JunctionVal {
         const data = this.peg.find((t) => true === t.isData);
         const lit = this.peg.some(chooses) ? this.peg.find((t) => isBag(t) && true !== t.isData) : undefined;
         const beside = undefined === data && undefined === lit ? ctx : ctx.holdBeside(this.path, data, lit);
-        // A default that settles or freezes does so with what the rest of the meet may supply in view.
-        const apart = (at, rest) => at.settle || at.freeze ? at.holdRest(this.path, rest()) : at;
+        // A default that settles does so with what the rest of the meet may supply in view.
+        const apart = (at, rest) => at.settle ? at.holdRest(this.path, rest()) : at;
         for (let vI = 0; vI < this.peg.length; vI++) {
-            this.peg[vI].mark.type = newtype;
-            this.peg[vI].mark.hide = newhide;
             const octx = apart(true === this.peg[vI].own || chooses(this.peg[vI]) ? beside : ctx, () => this.peg.filter((_, i) => i !== vI));
             upeer[vI] = (this.peg[vI].done && peer.isTop) ? this.peg[vI] :
                 (0, unify_1.unite)(te ? octx.clone({ explain: (0, utility_1.ec)(te, 'OWN') }) : octx, this.peg[vI], peer, 'cj-own');
-            upeer[vI].mark.type = newtype = newtype || upeer[vI].mark.type;
-            upeer[vI].mark.hide = newhide = newhide || upeer[vI].mark.hide;
+            newtype = newtype || upeer[vI].mark.type;
+            newhide = newhide || upeer[vI].mark.hide;
             if (upeer[vI].isNil) {
                 return upeer[vI];
             }
         }
         upeer = norm(upeer, carried, false);
-        // console.log('CONJUNCT-UPEER', this.id, upeer.map((v: Val) => v.canon))
         // Unify terms against each other
         let outvals = [];
         let val;
@@ -103,8 +94,6 @@ class ConjunctVal extends JunctionVal_1.JunctionVal {
             let t1 = upeer[pI + 1];
             if (null == t1) {
                 outvals.push(t0);
-                newtype = this.mark.type || t0.mark.type;
-                newhide = this.mark.hide || t0.mark.hide;
             }
             // Can't unite with a RefVal, unless also a RefVal with same path.
             // else if (t0 instanceof RefVal && !(t1 instanceof RefVal)) {
@@ -135,14 +124,14 @@ class ConjunctVal extends JunctionVal_1.JunctionVal {
                 const u0 = this.unheld(t0, t1, ctx);
                 const u1 = this.unheld(t1, t0, ctx);
                 val = (0, unify_1.unite)(apart(te ? ctx.clone({ explain: (0, utility_1.ec)(te, 'DEF') }) : ctx, () => [...outvals, ...upeer.slice(pI + 2)]), u0, u1, 'cj-peer-t0t1');
-                newtype = this.mark.type || val.mark.type;
-                newhide = this.mark.hide || val.mark.hide;
+                newtype = newtype || val.mark.type;
+                newhide = newhide || val.mark.hide;
                 // A conjunct answer is no progress, unless it is a sizing residue
                 // of other terms: a decided disjunction or one level of an
                 // expanded recursion is the meet so far.
                 const moved = undefined !== (0, BagVal_1.sizingResidue)(val) && !sameTerms(val, u0, u1);
                 if (val.isConjunct && !moved &&
-                    (!(t0.isDisjunct || t1.isDisjunct) || sameTerms(val, u0, u1))) {
+                    (true === val.left || !(t0.isDisjunct || t1.isDisjunct) || sameTerms(val, u0, u1))) {
                     open = open || true === val.waits;
                     outvals.push(t0);
                     t0 = t1;
@@ -211,8 +200,11 @@ class ConjunctVal extends JunctionVal_1.JunctionVal {
     gen(ctx) {
         const residue = (0, BagVal_1.sizingResidue)(this);
         if (undefined !== residue && null == residue.con.pending) {
-            const settled = residue.con.settleContainer(residue.bag, ctx);
-            return true === settled?.isNil ? undefined : settled.gen(ctx);
+            return residue.con.settleContainer(residue.bag, ctx).gen(ctx);
+        }
+        const recursion = (0, BagVal_1.unexpanded)(this);
+        if (undefined !== recursion) {
+            return recursion.gen(ctx);
         }
         // Unresolved conjunct cannot be generated, so always an error.
         let nil = (0, err_1.makeNilErr)(ctx, 'conjunct', this, // (formatPath(this.peg, this.absolute) as any),
@@ -235,9 +227,10 @@ const bareDirective = (t) => (true === t.isCloseFunc || true === t.isOpenFunc) &
 exports.bareDirective = bareDirective;
 const isBag = (t) => true === t.isMap || true === t.isList;
 const closes = (t) => true === t.isSeal && t.closed;
-// A selection, or a choice with one in an arm: each reads what stands beside it.
-const chooses = (t) => (true === t.isMatchFunc && true !== t.done) ||
-    ((true === t.isDisjunct || true === t.isConjunct) && t.peg.some(chooses)) || (true === t.isPref && chooses(t.peg));
+// A selection or a must that waits, or a choice or a wrapper with one in it: each reads what stands beside it.
+const chooses = (t) => (true === t.isMatchFunc && true !== t.done) || 'must' === t.pending?.atom ||
+    ((true === t.isDisjunct || true === t.isConjunct) && t.peg.some(chooses)) || (true === t.isPref && chooses(t.peg)) ||
+    (true === t.isFunc && FuncBaseVal_1.WRAPPERS.has(t.funcname()) && t.peg.slice(0, 1).some(chooses));
 const bagOrDrives = (t) => isBag(t) || true === t.isSeal || true === t.isTop || (0, unify_1.drives)(t);
 // A path or a call whose value is still to come, which a seal at its place waits for (ruling 121).
 const pending = (t) => true === t.isRef || (true === t.isFunc && !bareDirective(t) && type_1.DONE !== t.dc);
@@ -256,16 +249,15 @@ function sealsMade(ctx, child) {
 }
 // A bare directive still to fold, or a bag one sealed.
 const sealish = (t) => true === t.isSeal || bareDirective(t) || true === t.dirSealed;
-function holdsRef(v) {
+// Where `driven`, a staged call is read as it came to stand: a fold that waits shows its arguments as written.
+function holdsRef(v, relative = false, driven = false) {
     let found = false;
     const seen = new Set();
     const visit = (t) => {
-        found = found || true === t.isRef;
-        // A default's value is its peg, which the walk reads as a key table.
-        if (!found && true === t.peg?.isVal) {
-            (0, walk_1.walkVals)(t.peg, visit, seen);
-        }
-        return !found;
+        found = found || (true === t.isRef && !(relative && t.absolute));
+        const args = driven && true === t.staged ? t.given ?? t.written : undefined;
+        args?.forEach((a) => (0, walk_1.walkVals)(a, visit, seen));
+        return !found && undefined === args;
     };
     (0, walk_1.walkVals)(v, visit, seen);
     return found;
@@ -286,6 +278,7 @@ function landed(t, lift) {
             });
             call.site = t.site;
             call.path = t.path;
+            call.copyMade = t.copyMade;
             return [...inner.filter(lifts), call];
         }
     }
@@ -298,6 +291,14 @@ function placeTerms(t) {
 // Normalize Conjunct:
 // - flatten child conjuncts
 // - consistent sorting of terms
+function pends(v) {
+    return true !== v.done && (true === v.isRef || true === v.isFunc || true === v.isConjunct);
+}
+// A default whose value is a call still to be made.
+function waitsDefault(v) {
+    return true === v.isPref ? (true === v.peg.isPref ? waitsDefault(v.peg) : pends(v.peg)) :
+        true === v.isDisjunct && v.peg.some(waitsDefault);
+}
 function norm(terms, carried, lift) {
     let expand = [];
     for (const t of terms) {
@@ -325,13 +326,12 @@ function norm(terms, carried, lift) {
     if (!sorted) {
         expand.sort((a, b) => a.cjo - b.cjo);
     }
-    // console.log('NORM', expand.map(t => t.canon).join(', '))
-    // A repeated waiting match adds nothing, nor a residual met again.
+    // A repeated waiting match or default adds nothing, nor a residual met again.
     const seen = new Set();
     return expand.filter((t) => {
         const key = true === t.isRecurse ?
             '\u0000' + t.target.join('\u0000') :
-            true === t.isMatchFunc && true !== t.done ? t.canon : undefined;
+            (true === t.isMatchFunc && true !== t.done) || (waitsDefault(t) && !(0, rider_1.rides)(t)) ? t.canon : undefined;
         return undefined === key || seen.size !== seen.add(key).size;
     });
 }
@@ -359,10 +359,5 @@ function unmarkedTemplate(cj, ctx) {
         }
     }
     return t._unmarked;
-}
-// Every member a template reaches shares it, so it meets another as a copy.
-function templateCopy(cj, ctx) {
-    const t = unmarkedTemplate(cj, ctx);
-    return t.clone(ctx, { path: t.path });
-} /* node:coverage ignore next 12 */
+} /* node:coverage ignore next 14 */
 //# sourceMappingURL=ConjunctVal.js.map

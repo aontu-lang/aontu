@@ -149,8 +149,9 @@ func TestKeyFuncDriverDeeper(t *testing.T) {
 func TestUpperLowerKindDefaultArm(t *testing.T) {
 	ctx := &Ctx{root: newMap()}
 	barg := newScalar(KindBoolean, true)
-	out := upperLower(ctx, []Val{barg}, true)
-	if nv, ok := out.(*NilVal); !ok || "invalid-arg" != nv.why {
+	f := newFunc("upper", []Val{barg})
+	out := upperLower(ctx, f, []Val{barg}, true)
+	if nv, ok := out.(*NilVal); !ok || "invalid-arg" != nv.why || Val(f) != nv.primary {
 		t.Fatalf("boolean operand: %v", out)
 	}
 }

@@ -387,7 +387,7 @@ func order(ctx *Ctx, f *FuncVal, base []string, data, key, dir Val) Val {
 // A member a fold answers is a value read, as a reference's copy is: its
 // own relative reads stay where it was read.
 func foldMember(v Val, at []string) Val {
-	out := clonePath(v, at)
+	out := asData(clonePath(v, at), true)
 	out.setRereads(nil)
 	return out
 }

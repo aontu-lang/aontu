@@ -7,7 +7,8 @@ import * as Fs from 'node:fs'
 import * as Path from 'node:path'
 
 import { FORMAT_GRAMMARS, FORMAT_LIBRARY } from '../dist/formatgrammars'
-import { readGrammar, recognise, formatOf, FORMAT_STEP_MAX } from '../dist/formatgrammar'
+import { readGrammar, recognise, formatOf, grammarWhy, FORMAT_STEP_MAX } from '../dist/formatgrammar'
+import { encodedWhy } from '../dist/encode'
 import { Aontu } from '../dist/aontu'
 
 
@@ -63,7 +64,8 @@ describe('formatgrammar', () => {
     Assert.equal(recognise(g as any, 'a'.repeat(1000)), -1)
   })
 
-  // A scalar type's call reads its text the same way, under the same bound.
+  // A scalar type's call reads its text the same way, under the same
+  // bound, but for an encoding, which its decoder reads.
   test('a string past the step bound is refused, never admitted', () => {
     const long = 'a'.repeat(FORMAT_STEP_MAX)
     for (const [src, why, text] of [
@@ -76,6 +78,38 @@ describe('formatgrammar', () => {
       Assert.throws(() => a.generate(src, undefined, a.ctx()),
         (e: any) => why === e.errs()[0].why && String(e.errs()[0].msg).includes(text))
     }
+  })
+
+  test('an encoding reads what its grammar reads, and refuses it alike', () => {
+    const chars: [string, string[]][] = [
+      ['base64', ['A', 'E', 'B', '/', '=', '-', '!', '\u{1F600}']],
+      ['base64url', ['A', 'E', 'B', '_', '=', '+', ' ', 'é']],
+      ['hex', ['0', 'f', 'F', 'g', '=', ' ', 'é', '\u{1F600}']],
+    ]
+    const differ: string[] = []
+    for (const [name, cs] of chars) {
+      const gs = formatOf(name)[0]?.gs as any
+      const each = (text: string, left: number): void => {
+        if (encodedWhy(text, name) !== grammarWhy(gs, text)) {
+          differ.push(name + ' ' + JSON.stringify(text))
+        }
+        for (const c of 0 < left ? cs : []) {
+          each(text + c, left - 1)
+        }
+      }
+      each('', 6)
+    }
+    Assert.deepEqual(differ, [])
+  })
+
+  test('an encoding reads a text past the step bound', () => {
+    const long = 'QUJD'.repeat(100000)
+    Assert.equal(grammarWhy(formatOf('base64')[0]?.gs as any, long),
+      'the step bound of ' + FORMAT_STEP_MAX + ' is reached')
+    Assert.equal(encodedWhy(long, 'base64'), undefined)
+    Assert.equal(encodedWhy(long + '!', 'base64'), 'character 400001, %x21, is not admitted')
+    Assert.equal(encodedWhy(long + 'Q', 'base64url'), 'the text ends too soon')
+    Assert.equal(encodedWhy('4142'.repeat(150000), 'hex'), undefined)
   })
 
 })

@@ -3,8 +3,8 @@
 #
 # The model is column-oriented (one map per attribute, keyed by service)
 # rather than row-oriented (one map per service) because a pack template
-# cannot project a field out of its source row: _.field is unspellable
-# and relative references inside a pack template do not resolve
+# cannot name a field of its source row: _.field is unspellable, and a
+# relative reference reads the child the template makes, not the row
 # (probes/hole-member-access.aontu, probes/ref-in-pack-template.aontu).
 # Drift between columns is caught: an extra key is refused by the sealed
 # deploy set ([aontu/closed]), a missing version leaves image: string

@@ -230,6 +230,9 @@ describe('helpdoc', () => {
     const miss = run(['explain', 'aontu/nosuchcode'])
     Assert.equal(miss.code, 2)
     Assert.ok(miss.err.includes('no such error code `nosuchcode`'), miss.err)
+    const inherited = run(['explain', 'constructor'])
+    Assert.equal(inherited.code, 2)
+    Assert.ok(inherited.err.includes('no such error code `constructor`'), inherited.err)
   })
 
   test('explain-json', () => {

@@ -55,9 +55,9 @@ func TestTowerRankDirect(t *testing.T) {
 
 func TestExpectValContracts(t *testing.T) {
 	e := &ExpectVal{peg: newScalarKind(KindString)}
-	v, err := e.Gen(nil)
-	if v != nil || err != nil {
-		t.Fatalf("ExpectVal.Gen must be silent, got %v %v", v, err)
+	v, err := e.Gen(&Ctx{})
+	if ae, ok := err.(*AontuError); nil != v || !ok || "no_gen" != ae.Code {
+		t.Fatalf("ExpectVal.Gen must fail as what it expects, got %v %v", v, err)
 	}
 	if _, ok := e.superior().(*TopVal); !ok {
 		t.Fatalf("ExpectVal.superior must be top")
@@ -324,7 +324,7 @@ func TestPlusOpGen(t *testing.T) {
 	o := newPlusOp(numberVal(1, "1", -1), numberVal(2, "2", -1))
 	_, err := o.Gen(nil)
 	ae, ok := err.(*AontuError)
-	if !ok || ae.Code != "op" {
+	if !ok || ae.Code != "no_gen" {
 		t.Fatalf("PlusOp.Gen: %v", err)
 	}
 	// primStr/primFloat defaults.
@@ -542,9 +542,9 @@ func TestResiduePathsAndErrmsg(t *testing.T) {
 	if c.errmsg() == "" {
 		t.Fatalf("errmsg must render")
 	}
-	// walkMark's list arm.
+	// setMarks's list arm.
 	lv := &ListVal{peg: []Val{newInteger(1)}}
-	walkMark(lv, false, true, false, false)
+	setMarks(lv, true, false)
 }
 
 // plusAdd's string arms and operate's default fallthrough are only

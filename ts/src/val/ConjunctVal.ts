@@ -21,9 +21,10 @@ import {
 } from '../err'
 
 
+import { WRAPPERS } from './FuncBaseVal'
 import { JunctionVal } from './JunctionVal'
 import { SealVal } from './SealVal'
-import { sizingResidue } from './BagVal'
+import { sizingResidue, unexpanded } from './BagVal'
 import { spreadId } from './Val'
 import { walkVals } from '../walk'
 
@@ -31,7 +32,6 @@ import {
   explainOpen,
   ec,
   explainClose,
-  propagateMarks,
 } from '../utility'
 
 
@@ -45,6 +45,8 @@ class ConjunctVal extends JunctionVal {
   isGenable = true
   cjo = 40000
   waits = false
+  // What a kind refused, left as written for the copies: no progress.
+  left = false
   // Made by `&`: `written` while no parenthesis is around it yet, `infix` whatever is.
   written = false
   infix = false
@@ -61,25 +63,12 @@ class ConjunctVal extends JunctionVal {
     this.mark.hide = !!spec.mark?.hide
     this.peg = (Array.isArray(this.peg) ? this.peg : [])
       .filter((p: Val) => null != p && p.isVal)
-    this.peg?.map((v: Val) => {
-      propagateMarks(this, v)
-      return v
-    })
   }
-
-  // NOTE: mutation!
-  append(peer: Val): ConjunctVal {
-    super.append(peer)
-    propagateMarks(this, peer)
-    return this
-  }
-
 
   same(peer: any): boolean {
     const within = (a: Val[], b: Val[]) => a.every((t) => b.some((u) => this.samePart(t, u)))
     return true === peer?.isConjunct && within(this.peg, peer.peg) && within(peer.peg, this.peg)
   }
-
 
   unify(peer: Val, ctx: AontuContext): Val {
     peer = peer ?? top()
@@ -117,22 +106,17 @@ class ConjunctVal extends JunctionVal {
     const data = this.peg.find((t: any) => true === t.isData)
     const lit = this.peg.some(chooses) ? this.peg.find((t: any) => isBag(t) && true !== t.isData) : undefined
     const beside = undefined === data && undefined === lit ? ctx : ctx.holdBeside(this.path, data, lit)
-    // A default that settles or freezes does so with what the rest of the meet may supply in view.
-    const apart = (at: AontuContext, rest: () => Val[]) =>
-      at.settle || at.freeze ? at.holdRest(this.path, rest()) : at
+    // A default that settles does so with what the rest of the meet may supply in view.
+    const apart = (at: AontuContext, rest: () => Val[]) => at.settle ? at.holdRest(this.path, rest()) : at
 
     for (let vI = 0; vI < this.peg.length; vI++) {
-      this.peg[vI].mark.type = newtype
-      this.peg[vI].mark.hide = newhide
-
       const octx = apart(true === (this.peg[vI] as any).own || chooses(this.peg[vI]) ? beside : ctx,
         () => this.peg.filter((_: Val, i: number) => i !== vI))
       upeer[vI] = (this.peg[vI].done && peer.isTop) ? this.peg[vI] :
         unite(te ? octx.clone({ explain: ec(te, 'OWN') }) : octx, this.peg[vI], peer, 'cj-own')
 
-      upeer[vI].mark.type = newtype = newtype || upeer[vI].mark.type
-      upeer[vI].mark.hide = newhide = newhide || upeer[vI].mark.hide
-
+      newtype = newtype || upeer[vI].mark.type
+      newhide = newhide || upeer[vI].mark.hide
 
       if (upeer[vI].isNil) {
         return upeer[vI]
@@ -140,7 +124,6 @@ class ConjunctVal extends JunctionVal {
     }
 
     upeer = norm(upeer, carried, false)
-    // console.log('CONJUNCT-UPEER', this.id, upeer.map((v: Val) => v.canon))
 
     // Unify terms against each other
 
@@ -158,8 +141,6 @@ class ConjunctVal extends JunctionVal {
 
       if (null == t1) {
         outvals.push(t0)
-        newtype = this.mark.type || t0.mark.type
-        newhide = this.mark.hide || t0.mark.hide
       }
 
       // Can't unite with a RefVal, unless also a RefVal with same path.
@@ -197,15 +178,15 @@ class ConjunctVal extends JunctionVal {
         const u1 = this.unheld(t1, t0, ctx)
         val = unite(apart(te ? ctx.clone({ explain: ec(te, 'DEF') }) : ctx,
           () => [...outvals, ...upeer.slice(pI + 2)]), u0, u1, 'cj-peer-t0t1')
-        newtype = this.mark.type || val.mark.type
-        newhide = this.mark.hide || val.mark.hide
+        newtype = newtype || val.mark.type
+        newhide = newhide || val.mark.hide
 
         // A conjunct answer is no progress, unless it is a sizing residue
         // of other terms: a decided disjunction or one level of an
         // expanded recursion is the meet so far.
         const moved = undefined !== sizingResidue(val) && !sameTerms(val, u0, u1)
         if (val.isConjunct && !moved &&
-          (!(t0.isDisjunct || t1.isDisjunct) || sameTerms(val, u0, u1))) {
+          (true === (val as any).left || !(t0.isDisjunct || t1.isDisjunct) || sameTerms(val, u0, u1))) {
           open = open || true === (val as any).waits
           outvals.push(t0)
           t0 = t1
@@ -293,8 +274,11 @@ class ConjunctVal extends JunctionVal {
   gen(ctx?: AontuContext) {
     const residue = sizingResidue(this)
     if (undefined !== residue && null == residue.con.pending) {
-      const settled: any = residue.con.settleContainer(residue.bag, ctx)
-      return true === settled?.isNil ? undefined : settled.gen(ctx)
+      return residue.con.settleContainer(residue.bag, ctx).gen(ctx)
+    }
+    const recursion = unexpanded(this)
+    if (undefined !== recursion) {
+      return recursion.gen(ctx)
     }
 
     // Unresolved conjunct cannot be generated, so always an error.
@@ -332,9 +316,10 @@ const isBag = (t: any): boolean => true === t.isMap || true === t.isList
 
 const closes = (t: any): boolean => true === t.isSeal && t.closed
 
-// A selection, or a choice with one in an arm: each reads what stands beside it.
-const chooses = (t: any): boolean => (true === t.isMatchFunc && true !== t.done) ||
-  ((true === t.isDisjunct || true === t.isConjunct) && t.peg.some(chooses)) || (true === t.isPref && chooses(t.peg))
+// A selection or a must that waits, or a choice or a wrapper with one in it: each reads what stands beside it.
+const chooses = (t: any): boolean => (true === t.isMatchFunc && true !== t.done) || 'must' === t.pending?.atom ||
+  ((true === t.isDisjunct || true === t.isConjunct) && t.peg.some(chooses)) || (true === t.isPref && chooses(t.peg)) ||
+  (true === t.isFunc && WRAPPERS.has(t.funcname()) && t.peg.slice(0, 1).some(chooses))
 
 const bagOrDrives = (t: any): boolean => isBag(t) || true === t.isSeal || true === t.isTop || drives(t)
 
@@ -361,16 +346,15 @@ function sealsMade(ctx: AontuContext, child: Val): Val {
 const sealish = (t: any): boolean =>
   true === t.isSeal || bareDirective(t) || true === t.dirSealed
 
-function holdsRef(v: any): boolean {
+// Where `driven`, a staged call is read as it came to stand: a fold that waits shows its arguments as written.
+function holdsRef(v: any, relative = false, driven = false): boolean {
   let found = false
   const seen = new Set()
   const visit = (t: any): boolean => {
-    found = found || true === t.isRef
-    // A default's value is its peg, which the walk reads as a key table.
-    if (!found && true === t.peg?.isVal) {
-      walkVals(t.peg, visit, seen)
-    }
-    return !found
+    found = found || (true === t.isRef && !(relative && t.absolute))
+    const args = driven && true === t.staged ? t.given ?? t.written : undefined
+    args?.forEach((a: Val) => walkVals(a, visit, seen))
+    return !found && undefined === args
   }
   walkVals(v, visit, seen)
   return found
@@ -393,6 +377,7 @@ function landed(t: any, lift: boolean): Val[] {
       })
       call.site = t.site
       call.path = t.path
+      call.copyMade = t.copyMade
       return [...inner.filter(lifts), call]
     }
   }
@@ -409,6 +394,18 @@ function placeTerms(t: any): Val[] {
 // Normalize Conjunct:
 // - flatten child conjuncts
 // - consistent sorting of terms
+function pends(v: any): boolean {
+  return true !== v.done && (true === v.isRef || true === v.isFunc || true === v.isConjunct)
+}
+
+
+// A default whose value is a call still to be made.
+function waitsDefault(v: any): boolean {
+  return true === v.isPref ? (true === v.peg.isPref ? waitsDefault(v.peg) : pends(v.peg)) :
+    true === v.isDisjunct && v.peg.some(waitsDefault)
+}
+
+
 function norm(terms: Val[], carried: Val[], lift: boolean): Val[] {
 
   let expand: Val[] = []
@@ -441,14 +438,13 @@ function norm(terms: Val[], carried: Val[], lift: boolean): Val[] {
     expand.sort((a: Val, b: Val) => a.cjo - b.cjo)
   }
 
-  // console.log('NORM', expand.map(t => t.canon).join(', '))
 
-  // A repeated waiting match adds nothing, nor a residual met again.
+  // A repeated waiting match or default adds nothing, nor a residual met again.
   const seen = new Set<string>()
   return expand.filter((t: any) => {
     const key: string | undefined = true === t.isRecurse ?
       '\u0000' + t.target.join('\u0000') :
-      true === t.isMatchFunc && true !== t.done ? t.canon : undefined
+      (true === t.isMatchFunc && true !== t.done) || (waitsDefault(t) && !rides(t)) ? t.canon : undefined
     return undefined === key || seen.size !== seen.add(key).size
   })
 }
@@ -478,23 +474,17 @@ function unmarkedTemplate(cj: Val, ctx: AontuContext): Val {
     }
   }
   return t._unmarked
-}
-
-
-// Every member a template reaches shares it, so it meets another as a copy.
-function templateCopy(cj: Val, ctx: AontuContext): Val {
-  const t = unmarkedTemplate(cj, ctx)
-  return t.clone(ctx, { path: t.path })
-} /* node:coverage ignore next 12 */
+} /* node:coverage ignore next 14 */
 
 
 export {
   norm,
+  pends,
+  waitsDefault,
   bareDirective,
   sealsMade,
   holdsRef,
   placeTerms,
   ConjunctVal,
-  templateCopy,
   unmarkedTemplate,
 }

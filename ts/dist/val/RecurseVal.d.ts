@@ -1,25 +1,35 @@
 import type { Val, ValSpec } from '../type';
 import { AontuContext } from '../ctx';
 import { FeatureVal } from './FeatureVal';
+type Counts = (at: number) => number | undefined;
 declare class RecurseVal extends FeatureVal {
     isRecurse: boolean;
     isGenable: boolean;
     cjo: number;
     target: string[];
+    counts: Counts;
     xc: number;
+    reask: Val | undefined;
     constructor(spec: ValSpec, ctx?: AontuContext);
     clone(ctx: AontuContext, spec?: ValSpec): Val;
+    private asked;
+    private beside;
     private body;
+    level(ctx: AontuContext): Val | undefined;
     unify(peer: Val, ctx: AontuContext): Val;
     get targetSpelling(): string;
     get canon(): string;
     gen(ctx: AontuContext): undefined;
 }
 declare function walkTarget(root: any, target: string[]): Val | undefined;
+export declare function standingPath(root: any, path: string[], counts: Counts, final?: boolean): string[] | undefined;
+export declare function standsNow(root: any, path: string[], counts: Counts): string[];
 export declare function throughWrap(v: any): any;
 declare function unmarked(v: any): any;
 export declare function throughRider(v: any): any;
 export declare function declaration(cj: any, key: string): Val | undefined;
+declare function markCopied(level: Val, target: string): void;
 declare function bumpRecurse(v: any, xc: number): void;
-declare function containsRecurseOf(v: any, target: string[], d: number, root?: any, seen?: Set<string>, links?: boolean): boolean;
-export { RecurseVal, bumpRecurse, containsRecurseOf, unmarked, walkTarget, };
+declare function containsRecurseOf(v: any, target: string[], root?: any, links?: boolean): boolean;
+declare function leadsBack(ctx: AontuContext, ref: any, v: Val, target: string[]): boolean | undefined;
+export { RecurseVal, bumpRecurse, containsRecurseOf, leadsBack, markCopied, unmarked, walkTarget, };

@@ -15,6 +15,8 @@ type DisjunctVal struct {
 	base
 	peg         []Val
 	prefsRanked bool
+	// lostArm: an arm was lost to a kind, so a copy may have it.
+	lostArm bool
 }
 
 func newDisjunct(members []Val) *DisjunctVal {
@@ -46,13 +48,16 @@ func (d *DisjunctVal) Unify(peer Val, ctx *Ctx) Val {
 	// per unite).
 	slot := ctx.slot
 
+	// Reading an arm can change it in place.
+	var written *DisjunctVal
+	if nil == d.rereads() && slices.ContainsFunc(d.peg, readsPlaceBy) {
+		written = cloneAt(d, cp(d.path), true).(*DisjunctVal)
+	}
+
 	// An arm that isn't read yet is read, the peer held, before the disjunction meets the peer:
 	// a default that reaches the arm stands as the arm it is whenever it settles (ruling 89).
-	if !isTop(peer) && slices.ContainsFunc(d.peg, pends) && !d.readArms(peer, ctx) {
-		cj := newConjunct([]Val{d, peer})
-		cj.path = cp(d.path)
-		cj.site.sp, cj.site.spu, cj.site.url = d.site.sp, d.site.spu, d.site.url
-		return cj
+	if !isTop(peer) && slices.ContainsFunc(d.peg, pends) && !d.readArms(peer, ctx, written) {
+		return waitingMeet(d, peer, d.path)
 	}
 
 	if !d.prefsRanked {
@@ -61,6 +66,12 @@ func (d *DisjunctVal) Unify(peer Val, ctx *Ctx) Val {
 		if ranked := d.rankPrefs(ctx); nil != ranked && ranked.Nil() {
 			return ranked
 		}
+	}
+
+	// What a path or a call gives meets the whole choice: arm by arm, each default would stand alone.
+	if DONE != peer.Dc() && (isRef(peer) || isVar(peer) || isFunc(peer)) {
+		ctx.slot = slot
+		return peer.Unify(d, ctx)
 	}
 
 	done := true
@@ -96,6 +107,7 @@ func (d *DisjunctVal) Unify(peer Val, ctx *Ctx) Val {
 		}
 		return out
 	}
+	lost := d.lostArm
 	oval := make([]Val, len(d.peg))
 	for i, m := range d.peg {
 		// Try the member against peer in isolation: a failed trial
@@ -109,19 +121,23 @@ func (d *DisjunctVal) Unify(peer Val, ctx *Ctx) Val {
 		ctx.trial = true
 		ctx.untaken = nil
 		ctx.slot = slot
+		placed := m.isFromPlace() || (!isTop(peer) && !readsPlaceBy(m))
 		r := ctx.holdArm(d.path, prefInnerPeg(m), member, false, func() Val { return unite(ctx, m, freshPeer(member)) })
 		// An arm's path into its own place that names nothing fails the arm, once all has settled.
-		failed := len(ctx.err) > 0 || r.Nil() || holdsUnmetNil(r) ||
-			(ctx.freeze && nil != strayIn(ctx, r, d.path))
+		errs := ctx.err
+		failed := len(errs) > 0 || r.Nil() || holdsUnmetNil(r) ||
+			(ctx.settle && !ctx.aside && nil != strayIn(ctx, r, d.path))
 		ctx.err = saved
 		ctx.trial = savedTrial
 		ctx.untaken = savedUntaken
 		if failed {
 			oval[i] = nil
+			lost = d.lose(written, errs) || lost
 		} else {
 			if m.isParentType() {
 				r = parentMarked(r, true)
 			}
+			r.setFromPlace(placed)
 			oval[i] = r
 			if r.Dc() != DONE {
 				done = false
@@ -143,14 +159,17 @@ func (d *DisjunctVal) Unify(peer Val, ctx *Ctx) Val {
 		// in generate.go).
 		inner := prefInnerPeg(d.peg[gI].(*PrefVal))
 		ctx.slot = slot
-		met := ctx.holdArm(d.path, inner, peer, false, func() Val {
-			return trialUnify(ctx, instanceClone(inner, cp(d.path)), instanceClone(peer, cp(d.path)))
+		var errs []*NilVal
+		met := ctx.holdArm(d.path, inner, member, false, func() (out Val) {
+			errs = inTrial(ctx, func() { out = unite(ctx, instanceClone(inner, cp(d.path)), instanceClone(peer, cp(d.path))) })
+			return out
 		})
-		if nil == met {
+		if 0 < len(errs) || met.Nil() {
 			oval[gI] = nil
+			lost = d.lose(written, errs) || lost
 		} else if unread(met) {
 			// Its gate can't answer yet, so the arm stands with no parent type to fall back on, where paths can read it.
-			wait = !ctx.freeze
+			wait = !ctx.still
 			if p, ok := oval[gI].(*PrefVal); ok && isBag(peer) {
 				oval[gI] = p.armAlone()
 			} else {
@@ -171,10 +190,7 @@ func (d *DisjunctVal) Unify(peer Val, ctx *Ctx) Val {
 
 	// The last arm left is no choice, so while its gate can't answer the meet is tried again.
 	if wait && (waits || 1 == len(res)) {
-		cj := newConjunct([]Val{d, peer})
-		cj.path = cp(d.path)
-		cj.site.sp, cj.site.spu, cj.site.url = d.site.sp, d.site.spu, d.site.url
-		return cj
+		return waitingMeet(d, peer, d.path)
 	}
 
 	switch len(res) {
@@ -189,7 +205,9 @@ func (d *DisjunctVal) Unify(peer Val, ctx *Ctx) Val {
 		return res[0]
 	case 0:
 		ctx.slot = slot
-		return makeNilErr(ctx, "empty", d, peer)
+		out := makeNilErr(ctx, "empty", d, peer)
+		out.overKind = lost
+		return out
 	}
 	out := newDisjunct(res)
 	if annotated {
@@ -249,8 +267,27 @@ func (d *DisjunctVal) admitsToward(ctx *Ctx) bool {
 	return false
 }
 
+// An arm that reads its place by a path, which another place may answer otherwise.
+func readsPlaceBy(v Val) bool {
+	return holdsReread(v, rereadWaits) || (DONE != v.Dc() && holdsRelative(v))
+}
+
+// lose: a copy makes again, where it lands, an arm lost to the kind a path read here (ruling 26).
+func (d *DisjunctVal) lose(written *DisjunctVal, errs []*NilVal) bool {
+	over := lostToKind(errs)
+	if over && nil != written {
+		written.lostArm = true
+		d.setRereads([]Val{written})
+	}
+	return over
+}
+
+func lostToKind(errs []*NilVal) bool {
+	return slices.ContainsFunc(errs, func(e *NilVal) bool { return e.overKind })
+}
+
 // readArms reads each arm that isn't read yet; false where one still waits.
-func (d *DisjunctVal) readArms(peer Val, ctx *Ctx) bool {
+func (d *DisjunctVal) readArms(peer Val, ctx *Ctx, written *DisjunctVal) bool {
 	slot := ctx.slot
 	arms := make([]Val, 0, len(d.peg))
 	for _, m := range d.peg {
@@ -263,28 +300,47 @@ func (d *DisjunctVal) readArms(peer Val, ctx *Ctx) bool {
 		ctx.trial = true
 		ctx.untaken = nil
 		ctx.slot = slot
+		stray := false
 		r := ctx.holdRest(d.path, []Val{peer}, func() Val {
-			return ctx.holdArm(d.path, prefInnerPeg(m), peer, false, func() Val { return unite(ctx, m, top()) })
+			return ctx.holdArm(d.path, prefInnerPeg(m), peer, false, func() Val {
+				if why, bag := offKind(prefInnerPeg(m), peer); "" != why {
+					return makeNilErr(ctx, why, bag, peer)
+				}
+				read := unite(ctx, m, top())
+				stray = ctx.settle && !ctx.aside && nil != strayIn(ctx, read, d.path)
+				return read
+			})
 		})
-		failed := len(ctx.err) > 0 || r.Nil()
+		errs := ctx.err
 		ctx.err, ctx.trial, ctx.untaken = saved, savedTrial, savedUntaken
-		if failed {
+		if 0 < len(errs) || r.Nil() || stray {
+			d.lostArm = d.lose(written, errs) || d.lostArm
 			continue
 		}
+		r.setFromPlace(m.isFromPlace())
 		arms = append(arms, flatArms(r)...)
 	}
 	ctx.slot = slot
 	d.peg = arms
 	d.prefsRanked = false
-	return !slices.ContainsFunc(arms, pends)
+	// An arm that waits for a check alone meets the peer as it is, once all has settled.
+	return !slices.ContainsFunc(arms, func(v Val) bool {
+		cj, meets := v.(*ConjunctVal)
+		return pends(v) && !(ctx.settle && meets && !slices.ContainsFunc(cj.peg, pends))
+	})
 }
 
 // A default's parent type is no arm of the disjunction the default reaches (ruling 89).
 func flatArms(v Val) []Val {
-	if dj, ok := v.(*DisjunctVal); ok {
-		return slices.DeleteFunc(slices.Clone(dj.peg), Val.isParentType)
+	dj, ok := v.(*DisjunctVal)
+	if !ok {
+		return []Val{v}
 	}
-	return []Val{v}
+	arms := slices.DeleteFunc(slices.Clone(dj.peg), Val.isParentType)
+	for _, m := range arms {
+		m.setFromPlace(v.isFromPlace())
+	}
+	return arms
 }
 
 func pends(v Val) bool {
@@ -402,6 +458,7 @@ func (d *DisjunctVal) rankPrefs(ctx *Ctx) Val {
 	}
 
 	// Only the defaults the rank rule picks fold: foldArms in spec/Aontu/Meet.lean.
+	slot := ctx.slot
 	at := -1
 	written := append([]Val{}, d.peg...)
 	folds := false
@@ -417,6 +474,7 @@ func (d *DisjunctVal) rankPrefs(ctx *Ctx) Val {
 
 		// Twins that differ in their output records do not fold into one.
 		var folded Val
+		ctx.slot = slot
 		if sameRec(pref, d.peg[at]) {
 			folded = pref.Unify(d.peg[at], ctx)
 		} else {
@@ -427,12 +485,12 @@ func (d *DisjunctVal) rankPrefs(ctx *Ctx) Val {
 		}
 		d.peg[at] = folded
 		// The arms the fold stands for stay at rank 0, so the disjunction admits no wider.
-		d.peg[vI] = prefInnerPeg(written[vI])
+		d.peg[vI] = unranked(written[vI])
 		folds = true
 	}
 
 	if folds {
-		d.peg = append(d.peg[:at+1], append([]Val{prefInnerPeg(written[at])}, d.peg[at+1:]...)...)
+		d.peg = append(d.peg[:at+1], append([]Val{unranked(written[at])}, d.peg[at+1:]...)...)
 	}
 	kept := d.peg[:0]
 	for _, p := range d.peg {
@@ -449,6 +507,21 @@ func (d *DisjunctVal) rankPrefs(ctx *Ctx) Val {
 		}
 	}
 	return nil
+}
+
+// unranked is the arm preferring nothing, however deep its disjunctions go: `Val.unranked` in spec/Aontu/Meet.lean.
+func unranked(v Val) Val {
+	arm := prefInnerPeg(v)
+	d, ok := arm.(*DisjunctVal)
+	if !ok {
+		return arm
+	}
+	out := newDisjunct(make([]Val, len(d.peg)))
+	out.site = d.site
+	for i, a := range d.peg {
+		out.peg[i] = unranked(a)
+	}
+	return out
 }
 
 // genAlike reads the members plain first: values that differ stay apart,
@@ -500,19 +573,19 @@ func dedup(vals []Val, ranked bool) []Val {
 			vp, vok := v.(*PrefVal)
 			// Twin defaults leave the value at rank 0 beside the default, as the fold does.
 			if !ranked && eok && vok && ep.rank == vp.rank && valSame(prefInnerPeg(ep), prefInnerPeg(vp)) && sameRec(e, v) {
-				vals = append(vals[:vI+1], append([]Val{prefInnerPeg(ep)}, vals[vI+1:]...)...)
+				vals = append(vals[:vI+1], append([]Val{unranked(ep)}, vals[vI+1:]...)...)
 			}
 			if valSame(e, v) && sameRec(e, v) {
 				dup = true
-				out[eI] = keepRiders(e, v, true)
+				out[eI] = eitherRead(keepRiders(e, v, true), e, v)
 				break
 			}
 			if eok && vok && valSame(prefInnerPeg(ep), prefInnerPeg(vp)) && sameRec(e, v) {
 				dup = true
 				if vp.rank < ep.rank {
-					out[eI] = keepRiders(v, e, true)
+					out[eI] = eitherRead(keepRiders(v, e, true), e, v)
 				} else {
-					out[eI] = keepRiders(e, v, true)
+					out[eI] = eitherRead(keepRiders(e, v, true), e, v)
 				}
 				break
 			}
@@ -521,9 +594,9 @@ func dedup(vals []Val, ranked bool) []Val {
 			if ranked && eok != vok && valSame(prefInnerPeg(e), prefInnerPeg(v)) && sameRec(e, v) {
 				dup = true
 				if vok {
-					out[eI] = keepRiders(v, e, true)
+					out[eI] = eitherRead(keepRiders(v, e, true), e, v)
 				} else {
-					out[eI] = keepRiders(e, v, true)
+					out[eI] = eitherRead(keepRiders(e, v, true), e, v)
 				}
 				break
 			}
@@ -532,6 +605,32 @@ func dedup(vals []Val, ranked bool) []Val {
 			out = append(out, v)
 		}
 	}
+	return out
+}
+
+// eitherRead: arms alike where the choice stands may read apart in a copy, so the one kept stands for each there.
+func eitherRead(kept, a, b Val) Val {
+	if !holdsReread(a, rereadWaits) && !holdsReread(b, rereadWaits) {
+		return kept
+	}
+	written := make([]Val, 2)
+	for i, v := range []Val{a, b} {
+		switch terms := rereadTerms(v); len(terms) {
+		case 0:
+			written[i] = v
+		case 1:
+			written[i] = terms[0]
+		default:
+			cj := newConjunct(terms)
+			rankedPlace(v, &cj.base)
+			written[i] = cj
+		}
+	}
+	either := newDisjunct(written)
+	rankedPlace(a, &either.base)
+	out := clonePath(kept, cp(kept.vpath()))
+	out.setRereads([]Val{either})
+	out.setFromPlace(a.isFromPlace() && b.isFromPlace())
 	return out
 }
 
@@ -623,6 +722,23 @@ func valSame(a, b Val) bool {
 		}
 		return false
 	}
+	switch ak := a.(type) {
+	case *MapKindVal:
+		_, ok := b.(*MapKindVal)
+		return ok
+	case *ListKindVal:
+		_, ok := b.(*ListKindVal)
+		return ok
+	case *EmptyVal:
+		_, ok := b.(*EmptyVal)
+		return ok
+	case *SealVal:
+		bk, ok := b.(*SealVal)
+		return ok && ak.closed == bk.closed
+	case *ConstraintKindVal:
+		bk, ok := b.(*ConstraintKindVal)
+		return ok && (nil == ak.held) == (nil == bk.held) && (nil == ak.held || valSame(ak.held, bk.held))
+	}
 	if ap, ok := a.(*PrefVal); ok {
 		if bp, ok := b.(*PrefVal); ok {
 			return valSame(ap.peg, bp.peg)
@@ -694,8 +810,6 @@ func valSame(a, b Val) bool {
 	case *FuncVal:
 		p, ok := b.(*FuncVal)
 		return ok && n.name == p.name && n.arrives == p.arrives && slices.EqualFunc(n.peg, p.peg, samePart)
-	case *MapKindVal, *ListKindVal, *ConstraintKindVal, *EmptyVal, *SealVal:
-		return a.Canon() == b.Canon()
 	}
 	return false
 }
@@ -743,7 +857,25 @@ func (a rankedArm) kind() armKind {
 	return armWritten
 }
 
+// waitsDefault: a default whose value is a call still to be made.
+func waitsDefault(v Val) bool {
+	switch n := v.(type) {
+	case *PrefVal:
+		return pends(prefInnerPeg(n))
+	case *DisjunctVal:
+		return slices.ContainsFunc(n.peg, waitsDefault)
+	}
+	return false
+}
+
+// With such a default the two are held, and meet once it's made: arm by arm, each meet before that would multiply the arms.
 func meetRanked(ctx *Ctx, a, b Val) Val {
+	if !ctx.still && (waitsDefault(a) || waitsDefault(b)) {
+		cj := newConjunct([]Val{a, b})
+		rankedPlace(a, &cj.base)
+		cj.waits = true
+		return cj
+	}
 	arms := meetArms(ctx, a, b, armValue, armValue)
 	if 0 == len(arms) {
 		return makeNilErr(ctx, "empty", a, b)

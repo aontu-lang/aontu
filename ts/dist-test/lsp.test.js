@@ -92,6 +92,14 @@ const lsp_server_1 = require("../dist/lsp-server");
             Assert.deepEqual((0, lsp_1.computeDiagnostics)(src).map((d) => d.message.split('\n')[0]), [first], src);
         }
     });
+    // Twin: go/lsp/lsp_test.go TestDiagnosticsElisionNamesNoValue. An
+    // elision raised where a declaration writes it says what one found in
+    // the tree says: it has no value to name.
+    (0, node_test_1.test)('elision-names-no-value', () => {
+        for (const src of ['%t =, k: 1', 'x:, k: 1']) {
+            Assert.deepEqual((0, lsp_1.computeDiagnostics)(src).map((d) => [d.code, d.message.split('\n')[0]]), [['elided_value', 'Cannot resolve value']], src);
+        }
+    });
     // Twin: go/lsp/lsp_test.go TestDiagnosticsAliasBudget. The editor
     // unifies on each keystroke, so a ladder too big to expand is turned
     // away here too; evaluating it instead takes tens of seconds.
@@ -112,7 +120,7 @@ const lsp_server_1 = require("../dist/lsp-server");
     (0, node_test_1.test)('diagnostics-apply-the-trust-budgets', () => {
         for (const [src, budget, want] of [
             ["a1:$.a2 a2:$.a3 a3:$.a4 a4:1", { passes: 1 },
-                "[{\"range\":{\"start\":{\"line\":0,\"character\":0},\"end\":{\"line\":0,\"character\":1}},\"severity\":1,\"code\":\"budget_passes\",\"source\":\"aontu\",\"message\":\"Cannot resolve value: nil\\nThe evaluation budget of 1 fixpoint passes was spent before\\nthe model converged; still refining: $.a1 $.a2.\\nThis is the evaluator giving up, not a contradiction in the model:\\nraising the budget helps only a model that is still converging --\\na genuine cycle never converges at any budget.\"}]"],
+                "[{\"range\":{\"start\":{\"line\":0,\"character\":0},\"end\":{\"line\":0,\"character\":1}},\"severity\":1,\"code\":\"budget_passes\",\"source\":\"aontu\",\"message\":\"Cannot resolve value\\nThe evaluation budget of 1 fixpoint passes was spent before\\nthe model converged; still refining: $.a1 $.a2.\\nThis is the evaluator giving up, not a contradiction in the model:\\nraising the budget helps only a model that is still converging --\\na genuine cycle never converges at any budget.\"}]"],
             ["a: nof(1, 1, 2, 3) & 2", { trials: 2 },
                 "[{\"range\":{\"start\":{\"line\":0,\"character\":21},\"end\":{\"line\":0,\"character\":22}},\"severity\":1,\"code\":\"trial_budget\",\"source\":\"aontu\",\"message\":\"Cannot unify value: 2 with value: nof(1,1,2,3)\\nThe admission trials of this evaluation reached their budget of\\n2. Each nof(), when() and contains() tries its trial schemas\\nagainst a settled value, once for each position, schema and value,\\nand a document that needs more trials is refused rather than\\nevaluated without bound. Restructure the trial schemas, or raise\\ntrust.budget.trials (docs/trust.md).\"}]"],
             ["a:{b:{c:{d:{e:1}}}}", { depth: 3 },
@@ -292,6 +300,10 @@ const lsp_server_1 = require("../dist/lsp-server");
                     './unknown.aontu:2:4: Cannot unify value: $"x" with value: any'],
                 ['b: 1\n@"./one.aontu"\n@"./data.json"', 1, 0, 'scalar_value',
                     './one.aontu:2:4: Cannot unify value: 1 with value: 2'],
+                // A data file's value has its file and no place in it: a conflict
+                // with the document's own value stands at the document's operand.
+                ['@"./data.json"\nq: 1', 1, 3, 'scalar_value', 'Cannot unify value: 2 with value: 1'],
+                ['q: 1\nv: 0\n@"./data.json"', 0, 3, 'scalar_value', 'Cannot unify value: 1 with value: 2'],
                 // What evaluation finds in the file names the file too.
                 ['b: 1\n@"./var.aontu"', 1, 0, 'unknown_var',
                     './var.aontu:2:4: Cannot unify value: $"ba" with value: any'],
@@ -323,6 +335,28 @@ const lsp_server_1 = require("../dist/lsp-server");
             const [[, , , , full]] = at('@"' + (0, srcpath_1.srcPath)(dir) + '/conf.aontu"\nb: 1', undefined);
             const named = 'conf.aontu:2:8: ' + conflict;
             Assert.ok(full.endsWith(named) && Path.isAbsolute(full.slice(0, -named.length)), full);
+        }
+        finally {
+            Fs.rmSync(dir, { recursive: true, force: true });
+        }
+    });
+    // Twin: go/lsp/lsp_test.go TestDiagnosticsRefusedArgumentRefusesTheCall.
+    // A call over a refused argument is refused as written, where it is
+    // written, and in the file that writes it.
+    (0, node_test_1.test)('refused-argument-refuses-the-call', () => {
+        const dir = Fs.mkdtempSync(Path.join(Os.tmpdir(), 'aontu-refused-arg-'));
+        try {
+            Fs.writeFileSync(Path.join(dir, 'up.aontu'), 'c: 3\nK: upper($x)\n');
+            const at = (src) => (0, lsp_1.computeDiagnostics)(src, { base: dir }).map((d) => [d.code, d.range.start.line, d.range.start.character,
+                d.range.end.character - d.range.start.character, d.message.split('\n')[0]]);
+            Assert.deepEqual(at('K: upper($x)'), [
+                ['invalid-arg', 0, 3, 5, 'Cannot resolve value: upper($"x")'],
+                ['unknown_var', 0, 9, 1, 'Cannot unify value: $"x" with value: any'],
+            ]);
+            Assert.deepEqual(at('b: 1\n@"./up.aontu"'), [
+                ['invalid-arg', 1, 0, 1, './up.aontu:2:4: Cannot resolve value: upper($"x")'],
+                ['unknown_var', 1, 0, 1, './up.aontu:2:10: Cannot unify value: $"x" with value: any'],
+            ]);
         }
         finally {
             Fs.rmSync(dir, { recursive: true, force: true });
@@ -679,6 +713,8 @@ const lsp_server_1 = require("../dist/lsp-server");
         // Not a builtin call, or no call at all: no help.
         open('x: notafunc(1)');
         Assert.equal(help(0, 13), null);
+        open('x: constructor(1)');
+        Assert.equal(help(0, 16), null);
         open('x: 1');
         Assert.equal(help(0, 4), null);
         // A zero-argument builtin still answers, with no active slot.
