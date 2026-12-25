@@ -22,6 +22,24 @@ type AontuContextConfig = {
     opts?: AontuOptions;
     deps?: Record<string, any>;
 };
+type Met = {
+    pass: any;
+    root: any;
+    path: any[];
+    trial: boolean;
+    places: string[];
+    errs: any[];
+    end: number;
+    view: any[];
+};
+type Reading = {
+    root: any;
+    asked: number;
+    met?: Met;
+    val?: Val;
+    errs?: any[];
+    back?: Val;
+};
 declare class AontuContext {
     root?: Val;
     path: string[];
@@ -68,6 +86,7 @@ declare class AontuContext {
     };
     _depth: {
         n: number;
+        reach: number;
         spent: number;
         cycles: number;
         cycle?: Val;
@@ -79,10 +98,14 @@ declare class AontuContext {
     _ownroot: any;
     _armAt?: Map<string, [Val, Val | undefined, boolean]>;
     _meetsHeld?: boolean;
+    _apart?: boolean;
     _callAt?: string;
     _besideAt?: Map<string, [Val | undefined, Val | undefined]>;
     _starred?: boolean;
     _restAt?: Map<string, Val[]>;
+    _read: string[];
+    taken: Map<string, Reading[]>;
+    _around?: any[];
     budget: {
         passes: number;
         revisits: number;
@@ -103,12 +126,25 @@ declare class AontuContext {
     }[];
     loads: IncludeLoad[];
     _trialMode?: boolean;
+    _tried?: boolean;
     _matchRead?: boolean;
     _toward?: {
         v: any;
     };
     _childCache?: Map<string, AontuContext>;
     constructor(cfg: AontuContextConfig);
+    begins(cc: number): void;
+    get tries(): boolean;
+    readsAt(path: any[]): void;
+    metSince(from: number, errs?: any[]): Met;
+    metAgain(met?: Met): boolean;
+    refuses(): void;
+    refusedSince(from: number): boolean;
+    stands(cycle: any): boolean;
+    around(own: any[]): any[];
+    asks(at: string): boolean;
+    asksBack(at: string): void;
+    private view;
     clone(cfg: {
         root?: Val;
         path?: string[];
@@ -133,4 +169,4 @@ declare class AontuContext {
     get pathidx(): number;
     get pathstr(): string;
 }
-export { AontuContext, AontuContextConfig };
+export { AontuContext, AontuContextConfig, Met, Reading };

@@ -73,6 +73,7 @@ import Oracle.RelativeSteps
 import Oracle.DefaultsRead
 import Oracle.ArmsBeside
 import Oracle.ReadsBack
+import Oracle.DefaultReadings
 
 /-!
 # The oracle
@@ -433,6 +434,7 @@ def main (args : List String) : IO UInt32 := do
     defaultGenRows
     armsBesideGenRows
     readsBackGenRows
+    defaultReadingsGenRows
     IO.println "# A filter keeps a child each of whose values its condition admits, whatever"
     IO.println "# ranks the meet stacks on a preferred arm (ruling 51, #963), in rows fr0 on."
     writeRows "fr" (filterRankDocs.map fun v => ([], v))
@@ -688,6 +690,7 @@ def main (args : List String) : IO UInt32 := do
     defaultReadRows
     armsBesideRows
     readsBackRows
+    defaultReadingsRows
     pathRows "dp" dataPathCases
     pathRows "mv" (moveCases ++ moveReadCases ++ moveListCases)
     pathRows "rn" roundCases

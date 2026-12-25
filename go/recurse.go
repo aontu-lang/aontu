@@ -357,11 +357,12 @@ func (r *RecurseVal) Unify(peer Val, ctx *Ctx) Val {
 		// past the depth budget with the same value: where a level is tried twice, each would double the work.
 		trials := ctx.trialsOf()
 		if refused := trials.cycleOf[key]; nil != refused {
-			if slices.Contains(ctx.err, refused) {
+			if ctx.stands(refused) {
 				return refused
 			}
 			if past, seen := ctx.tooDeep[key+"\x00"+peer.Canon()]; seen && past <= r.xc {
 				trials.cycles++
+				ctx.readsAt(refusedMark)
 				return makeNilErr(ctx, "unify_cycle", r, peer)
 			}
 		}

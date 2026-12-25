@@ -2,7 +2,7 @@
 
 import { inspect } from 'node:util'
 
-import type { AontuContext } from '../ctx'
+import type { AontuContext, Met } from '../ctx'
 
 import {
   Site
@@ -203,6 +203,8 @@ abstract class Val {
   err: any[] = EMPTY_ERR
   explain: any[] | null = null
 
+  _met?: Met
+
   // Lazy uh: only allocated on first push in MapVal/ListVal.unify.
   uh?: number[]
 
@@ -292,6 +294,7 @@ abstract class Val {
     if (null != this.link) {
       out.link = this.link
     }
+    out._met = this._met
     if (null != this.linkto) {
       out.linkto = this.linkto
     }

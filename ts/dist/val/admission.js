@@ -173,9 +173,7 @@ function unmarkedTrial(v, ctx, all) {
 function trialMeet(tctx, trial, value) {
     tctx.settle = false;
     tctx.still = false;
-    tctx.seen = {};
-    tctx.tooDeep = new Map();
-    tctx.cc = 0;
+    tctx.begins(0);
     let met = (0, unify_1.unite)(tctx, trial, value.clone(tctx), 'nof');
     let last = '';
     for (let cc = 1; cc < tctx.budget.passes && type_1.DONE !== met.dc; cc++) {
@@ -183,9 +181,7 @@ function trialMeet(tctx, trial, value) {
         tctx.still = tctx.settle && now === last;
         tctx.settle = now === last;
         last = now;
-        tctx.seen = {};
-        tctx.tooDeep = new Map();
-        tctx.cc = cc;
+        tctx.begins(cc);
         met = (0, unify_1.unite)(tctx, met, (0, top_1.top)(), 'nof');
     }
     return met;

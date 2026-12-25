@@ -23,6 +23,9 @@ declare class PrefVal extends FeatureVal {
     narrowed?: Val;
     alone?: Val;
     sole?: boolean;
+    tried?: [Val, Val | undefined, any[]];
+    absent?: boolean;
+    before?: Val;
     constructor(spec: ValSpec, ctx?: AontuContext);
     get superpeg(): Val;
     set superpeg(gate: Val);
@@ -37,9 +40,9 @@ declare class PrefVal extends FeatureVal {
     armAlone(ctx: AontuContext): Val;
     private stand;
     private meetPref;
-    private meetArm;
+    meetArm(ctx: AontuContext, arm: Val, peer: Val): [Val | undefined, any[]];
     unify(peer: Val, ctx: AontuContext): Val;
-    same(peer: Val): boolean;
+    same(peer: any): boolean;
     clone(ctx: AontuContext, spec?: ValSpec): Val;
     get canon(): string;
     gen(ctx?: AontuContext): any;

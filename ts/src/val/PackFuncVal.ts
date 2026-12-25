@@ -91,9 +91,7 @@ function readKey(ctx: AontuContext, k: Val, member: Val, key: string): Val {
   kctx.settle = false
   kctx.still = false
   for (let cc = 0; DONE !== out.dc && cc < kctx.budget.passes; cc++) {
-    kctx.seen = {}
-    kctx.tooDeep = new Map()
-    kctx.cc = cc
+    kctx.begins(cc)
     out = unite(kctx, out, top(), 'pack')
     const now = out.canon
     if (kctx.still && now === last) {

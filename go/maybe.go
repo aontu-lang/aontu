@@ -30,8 +30,7 @@ func absentAt(v Val, place []string) *AbsentVal {
 
 func (a *AbsentVal) Canon() string { return "maybe()" }
 
-//coverage:ignore-block the interface requires it; nothing asks an absence for a supertype
-func (a *AbsentVal) superior() Val { return a }
+func (a *AbsentVal) superior() Val { return top() }
 
 func (a *AbsentVal) Gen(ctx *Ctx) (any, error) { return nil, nil }
 
@@ -114,7 +113,7 @@ func asksOnly(ctx *Ctx, v Val, path *RefVal) bool {
 func forgiving(ctx *Ctx, f *FuncVal, base []string, arg Val) (Val, []*NilVal, bool) {
 	at := askedAt(f, base)
 	if ctx.isAsking(at) {
-		ctx.asking[at] = true
+		ctx.asksBack(at)
 		cycle := makeNilErr(nil, "unify_cycle", arg, top())
 		return cycle, []*NilVal{cycle}, true
 	}
@@ -141,7 +140,7 @@ func forgive(ctx *Ctx, f *FuncVal, base []string, arg Val) Val {
 
 	n, failed := out.(*NilVal)
 	r, waits := out.(*RefVal)
-	if failed && "reference" == codeClass(n.why) ||
+	if failed && "reference" == codeClass(n.why) && "path_cycle" != n.why ||
 		waits && ctx.still && strayHeld(ctx, r.plainRefPath()) {
 		return absentAt(f, base)
 	}

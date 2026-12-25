@@ -199,9 +199,7 @@ export function unmarkedTrial(v: any, ctx: AontuContext, all: boolean): Val {
 function trialMeet(tctx: any, trial: Val, value: Val): any {
   tctx.settle = false
   tctx.still = false
-  tctx.seen = {}
-  tctx.tooDeep = new Map()
-  tctx.cc = 0
+  tctx.begins(0)
   let met: any = unite(tctx, trial, value.clone(tctx), 'nof')
   let last = ''
   for (let cc = 1; cc < tctx.budget.passes && DONE !== met.dc; cc++) {
@@ -209,9 +207,7 @@ function trialMeet(tctx: any, trial: Val, value: Val): any {
     tctx.still = tctx.settle && now === last
     tctx.settle = now === last
     last = now
-    tctx.seen = {}
-    tctx.tooDeep = new Map()
-    tctx.cc = cc
+    tctx.begins(cc)
     met = unite(tctx, met, top(), 'nof')
   }
   return met

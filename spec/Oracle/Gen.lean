@@ -15,9 +15,8 @@ empty map or list and so is absent (decision 19 of the design note's
 data among them; and defaults of one rank folded into their meet (ruling
 41), in a disjunction and in a meet of two preferences, and the default
 of the lower rank where two of different ranks meet, whichever side
-either is written on. No value here splits the ports
-(#348) or writes a `nil` under an optional key, where the engines
-answer `error` and the definition drops the key. -/
+either is written on. No value here writes a `nil` under an optional
+key, where the engines answer `error` and the definition drops the key. -/
 def genVals : List Val :=
   [int 1, .pref 1 (int 1), .pref 1 .integer, .integer, .any, .pref 1 (.lit .null),
     .or [(0, int 1), (0, int 2)], .or [(1, int 1), (0, int 2)], .or [(0, int 1), (1, int 2)],

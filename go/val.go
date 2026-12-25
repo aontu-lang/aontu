@@ -5,7 +5,6 @@ package aontu
 import (
 	"fmt"
 	"os"
-	"slices"
 	"strconv"
 	"strings"
 	"unicode/utf16"
@@ -92,11 +91,11 @@ type Val interface {
 	isUnplaced() bool
 	setUnplaced(bool)
 	isParentType() bool
+	metBy(Val) *met
+	setMet(Val, *met)
 	setParentType(bool)
 	isFromPlace() bool
 	setFromPlace(bool)
-	drivenAt(ctx *Ctx, at []string) bool
-	setDriven(ctx *Ctx, at []string)
 	setRereads(terms []Val)
 	dataReads() []Val
 	setDataReads(terms []Val)
@@ -198,22 +197,18 @@ type base struct {
 	parentType bool
 	// fromPlace: what this arm reads again came from its place's other terms, and nothing from its choice.
 	fromPlace bool
-	// driven: the pass, counted from one, and the place a meet with top gave this value at.
-	driven  int
-	drivenP []string
-	drivenH *int
+	// met: what this value, and no other its struct is copied to, read when it last met top.
+	met   *met
+	metOf Val
 }
 
-func (b *base) drivenAt(ctx *Ctx, at []string) bool {
-	return b.driven == ctx.cc+1 && b.drivenH == ctx.heldNow && slices.Equal(b.drivenP, at)
-}
-
-func (b *base) setDriven(ctx *Ctx, at []string) {
-	b.driven, b.drivenP, b.drivenH = 0, at, nil
-	if nil != ctx {
-		b.driven, b.drivenH = ctx.cc+1, ctx.heldNow
+func (b *base) metBy(v Val) *met {
+	if v != b.metOf {
+		return nil
 	}
+	return b.met
 }
+func (b *base) setMet(v Val, m *met) { b.metOf, b.met = v, m }
 
 func (b *base) setVpath(p []string) { b.path = p }
 

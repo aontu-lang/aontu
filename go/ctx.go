@@ -101,8 +101,167 @@ type Ctx struct {
 	// The other terms of a meet at a path, one of which is read apart from them.
 	restAt map[string][]Val
 
-	// Which of these is held now, for the memo of a pass.
+	// Which of these is held now.
 	heldNow *int
+
+	// A default read as it stands alone.
+	apart bool
+
+	// The places read so far, in order, and what the paths of this pass read.
+	log  *[]string
+	pass *passReads
+}
+
+// What a value read when it met top in a pass, and what was held above that: with the same held there, it stands.
+type met struct {
+	pass    *passReads
+	root    Val
+	at, own []string
+	trial   bool
+	places  []string
+	errs    []*NilVal
+	end     int
+	view    []any
+}
+
+// One reading of a written path at a place, still being made while `met` is unset, and the maybe()s it began under.
+type reading struct {
+	root  Val
+	asked map[string]bool
+	met   *met
+	val   Val
+	errs  []*NilVal
+	back  *NilVal
+}
+
+// What the paths of a pass read, by the path as written and its place.
+type passReads struct{ taken map[readingKey][]*reading }
+
+type readingKey struct {
+	ref               *RefVal
+	mtype, mhide      bool
+	hideFound, copied bool
+	template          bool
+	rxc               int
+	at, own           string
+}
+
+const refusedMark = "\x04"
+
+// Whether a refused cycle is recorded where the errors go now.
+func (c *Ctx) stands(cycle *NilVal) bool {
+	stands := slices.Contains(c.err, cycle)
+	if stands {
+		c.readsAt(refusedMark)
+	}
+	return stands
+}
+
+// The refused cycles a reading that gathers its own errors begins with, since they stand around it.
+func (c *Ctx) around() []*NilVal {
+	return slices.DeleteFunc(slices.Clone(c.err), func(e *NilVal) bool {
+		return "unify_cycle" != e.why && (nil == c.trials || e != c.trials.cycle)
+	})
+}
+
+func (c *Ctx) begins(cc int) {
+	c.cc, c.tooDeep, c.pass = cc, map[string]int{}, &passReads{taken: map[readingKey][]*reading{}}
+	if nil == c.log {
+		c.log = &[]string{}
+	}
+}
+
+func (c *Ctx) readsAt(path string) {
+	if nil != c.log {
+		*c.log = append(*c.log, path)
+	}
+}
+
+// How far the log of places read has come.
+func (c *Ctx) mark() int {
+	if nil == c.log {
+		c.begins(c.cc)
+	}
+	return len(*c.log)
+}
+
+// What was read from a point on, each place once, and the errors recorded. A refused cycle depends on how deep it was
+// met, so what met one is kept for no more than who asks next, with all the same held.
+func (c *Ctx) metSince(from int, at, own []string, errs []*NilVal) *met {
+	seen, places := map[string]bool{}, []string{refusedMark}
+	if !c.refusedSince(from) {
+		places = []string{}
+		for _, to := range (*c.log)[from:] {
+			if !seen[to] {
+				seen[to] = true
+				places = append(places, to)
+			}
+		}
+		*c.log = append((*c.log)[:from], places...)
+	}
+	return &met{c.pass, c.root, at, own, nil == c.untaken, places, slices.Clone(errs), len(*c.log), c.view(places)}
+}
+
+func (c *Ctx) refusedSince(from int) bool { return slices.Contains((*c.log)[from:], refusedMark) }
+
+func isRefused(places []string) bool { return 0 < len(places) && refusedMark == places[0] }
+
+func (c *Ctx) metAgain(m *met, at, own []string) bool {
+	if nil == m || m.pass != c.pass || m.root != c.root || !slices.Equal(m.at, at) || !slices.Equal(m.own, own) ||
+		m.trial && nil != c.untaken || isRefused(m.places) && m.end != len(*c.log) ||
+		slices.ContainsFunc(m.errs, func(e *NilVal) bool { return !slices.Contains(c.err, e) }) ||
+		!slices.Equal(m.view, c.view(m.places)) {
+		return false
+	}
+	if isRefused(m.places) {
+		return true
+	}
+	*c.log = append(*c.log, m.places...)
+	for _, to := range m.places {
+		if at, back := strings.CutPrefix(to, "\x03"); back && c.isAsking(at) {
+			c.asking[at] = true
+		}
+	}
+	return true
+}
+
+// What a reading of these places depends on beside the tree: how the context reads, and what is held above them, or all
+// that is held where a refused cycle stands for them.
+func (c *Ctx) view(places []string) []any {
+	above := func(key string) bool {
+		return "" == key ||
+			slices.ContainsFunc(places, func(to string) bool { return strings.HasPrefix(to, key+"\x00") })
+	}
+	out := []any{c.settle, c.still, c.aside, c.tmpl, c.judged, c.starred, c.apart, c.argsnap, c.argseen, c.checkArg,
+		strings.Join(c.callAt, "\x00"), c.meetsHeld, c.matchRead, strings.Join(c.feeds, "\x00")}
+	if isRefused(places) {
+		return append(out, c.heldNow)
+	}
+	for _, to := range places {
+		if at, asks := strings.CutPrefix(to, "\x02"); asks {
+			_, asking := c.asking[at]
+			out = append(out, asking)
+		}
+	}
+	for _, key := range slices.Sorted(maps.Keys(c.armAt)) {
+		if above(key) {
+			out = append(out, key, c.armAt[key])
+		}
+	}
+	for _, key := range slices.Sorted(maps.Keys(c.restAt)) {
+		if above(key) {
+			out = append(out, key)
+			for _, term := range c.restAt[key] {
+				out = append(out, term)
+			}
+		}
+	}
+	for _, key := range slices.Sorted(maps.Keys(c.besideAt)) {
+		if slices.Contains(places, "\x01"+key) {
+			out = append(out, key, c.besideAt[key])
+		}
+	}
+	return out
 }
 
 // The data a place's own terms are held apart from, and a literal among them.
@@ -157,9 +316,9 @@ func (c *Ctx) setTmpl(fn func() Val) Val {
 }
 
 func (c *Ctx) holdStar(fn func() Val) Val {
-	saved, was := c.starred, c.heldNow
-	c.starred, c.heldNow = true, new(int)
-	defer func() { c.starred, c.heldNow = saved, was }()
+	saved := c.starred
+	c.starred = true
+	defer func() { c.starred = saved }()
 	return fn()
 }
 
@@ -181,7 +340,8 @@ func (c *Ctx) holdRest(path []string, terms []Val, fn func() Val) Val {
 }
 
 func (c *Ctx) holdBeside(path []string, data, lit Val, fn func() Val) Val {
-	saved := c.besideAt
+	saved, was := c.besideAt, c.heldNow
+	c.heldNow = new(int)
 	key := strings.Join(path, "\x00")
 	if nil == data {
 		data = saved[key].data
@@ -194,7 +354,7 @@ func (c *Ctx) holdBeside(path []string, data, lit Val, fn func() Val) Val {
 		c.besideAt = map[string]besideTerms{}
 	}
 	c.besideAt[key] = besideTerms{data, lit}
-	defer func() { c.besideAt = saved }()
+	defer func() { c.besideAt, c.heldNow = saved, was }()
 	return fn()
 }
 
@@ -296,8 +456,15 @@ func (c *Ctx) holds(at []string, keyed bool) {
 }
 
 func (c *Ctx) isAsking(at string) bool {
+	c.readsAt("\x02" + at)
 	_, asking := c.asking[at]
 	return asking
+}
+
+// asksBack: what the maybe() at a place asks has led back to it.
+func (c *Ctx) asksBack(at string) {
+	c.readsAt("\x03" + at)
+	c.asking[at] = true
 }
 
 func (c *Ctx) undecidedFrom(place []string, at int) {

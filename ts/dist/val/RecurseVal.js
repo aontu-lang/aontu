@@ -52,6 +52,13 @@ class RecurseVal extends FeatureVal_1.FeatureVal {
         out.dc = this.dc;
         return out;
     }
+    sameTarget(peer) {
+        return true === peer?.isRecurse && this.target.length === peer.target.length &&
+            this.target.every((s, i) => s === peer.target[i]);
+    }
+    same(peer) {
+        return this.sameTarget(peer) && (undefined === this.reask) === (undefined === peer.reask);
+    }
     // What the path comes to now: this recursion again, or a value that doesn't lead back.
     asked(ctx) {
         const path = this.reask;
@@ -118,8 +125,7 @@ class RecurseVal extends FeatureVal_1.FeatureVal {
             return undefined === this.reask ? this : this.asked(ctx);
         }
         // The same fixpoint twice is one fixpoint.
-        if (true === p.isRecurse && this.target.length === p.target.length
-            && this.target.every((s, i) => s === p.target[i])) {
+        if (this.sameTarget(p)) {
             return undefined === this.reask ? this : peer;
         }
         // A disjunction distributes over the residual, branch by branch.
@@ -141,11 +147,12 @@ class RecurseVal extends FeatureVal_1.FeatureVal {
             // past the depth budget with the same value: where a level is tried twice, each would double the work.
             const refused = ctx._depth.of.get(key);
             if (undefined !== refused) {
-                if (ctx.err.includes(refused)) {
+                if (ctx.stands(refused)) {
                     return refused;
                 }
                 if ((ctx.tooDeep.get(key + '\u0000' + peer.canon) ?? Infinity) <= this.xc) {
                     ctx._depth.cycles++;
+                    ctx.refuses();
                     return (0, err_1.makeNilErr)(ctx, 'unify_cycle', this, peer);
                 }
             }

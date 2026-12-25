@@ -731,6 +731,7 @@ class ConstraintVal extends FeatureVal_1.FeatureVal {
     }
     // The map, list or scalar a must stands beside: the one it meets, or what its meet holds, with what stands beside that.
     placed(ctx, peer) {
+        ctx.readsAt(['\u0001' + this.path.join('\u0000')]);
         const [data, lit] = ctx._besideAt?.get(this.path.join('\u0000')) ?? [];
         const at = null == peer || peer.isTop ? lit ?? data : peer;
         return true !== at?.isMap && true !== at?.isList && true !== at?.isScalar ? undefined :

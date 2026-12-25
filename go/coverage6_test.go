@@ -37,3 +37,24 @@ func TestWrapSettledWaitsOnTheWrappersOtherArguments(t *testing.T) {
 		t.Fatalf("meta({}, $.r): settled while $.r waits")
 	}
 }
+
+// A meet made during evaluation holds no path, so where it stands is said.
+func TestReadsOwnArmByThePlaceItStandsAt(t *testing.T) {
+	arm := newDisjunct([]Val{&RefVal{absolute: true, peg: []any{"v", "x"}}, newInteger(1)})
+	meet := newConjunct([]Val{arm, newScalarKind(KindInteger)})
+	if !readsOwnArm(meet, []string{"v"}) || readsOwnArm(meet, []string{"w"}) {
+		t.Fatalf("$.v.x | 1 beside integer: reads its own place at $.v alone")
+	}
+}
+
+// Each maybe() asked since a reading began is led back to where that reading is, so what it read stands for nothing yet.
+func TestMaybeReadsNothingFromAReadingThatLeadsBack(t *testing.T) {
+	out, err := New().UnifyVars("c: maybe(.v)\na: *maybe(.b) | 2\nb: .a | integer\nv: maybe($.b) | number", nil)
+	if nil != err {
+		t.Fatal(err)
+	}
+	m := out.(*MapVal)
+	if c, v := m.peg["c"].Canon(), m.peg["v"].Canon(); c != v {
+		t.Fatalf("c: maybe(.v) reads %s, and v holds %s", c, v)
+	}
+}

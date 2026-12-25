@@ -292,6 +292,7 @@ class FuncBaseVal extends FeatureVal {
       if (!arg.done) {
         // Charged to the depth budget, as FuncBaseVal's own arg loop is:
         // this recurses without going through `unite`.
+        arg._met = undefined
         this.peg[i] = driveArg(actx, arg)
       }
       alldone = alldone && true === this.peg[i].done
@@ -481,8 +482,8 @@ class FuncBaseVal extends FeatureVal {
           const resolved = this.copyMade && !made.isNil ?
             plainCopy(made.clone(ctx, { dup: true }), false) : made
 
-          // The TOP peer is DROPPED as the unit it is.
-          out = resolved.done && peer.isTop ? resolved :
+          // The TOP peer is DROPPED as the unit it is, and what a waiting maybe() read isn't driven twice.
+          out = peer.isTop && (resolved.done || true === (this as any).waits) ? resolved :
             unite(te ? ctx.clone({ explain: ec(te, 'PEG') }) : ctx,
               resolved, peer, 'func-' + this.funcname() + '/' + this.id)
           propagateMarks(this, out)

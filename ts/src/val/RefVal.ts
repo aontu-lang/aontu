@@ -18,7 +18,7 @@ import {
   DONE,
 } from '../type'
 
-import { AontuContext } from '../ctx'
+import { AontuContext, type Reading } from '../ctx'
 import { landedName } from '../aliasname'
 
 import { makeNilErr } from '../err'
@@ -489,6 +489,22 @@ import { unionVia } from '../rider'
 import { undeclared } from './IdentFuncVal'
 
 
+// A copy of a reading, its calls' arguments standing where they do.
+function placedCopy(v: Val, ctx: AontuContext): Val {
+  const out = v.clone(ctx, { dup: true, path: v.path })
+  repathInstance(out, out.path)
+  return out
+}
+
+
+// A reading begun, whose meet with top is still to be made in `rctx`, or what it found without one.
+type Begun = { found?: Val, rctx?: any, mine?: Reading, again?: boolean, from?: number }
+
+
+const recorded = (ctx: AontuContext, errs: any[]): void =>
+  errs.filter((e) => !ctx.err.includes(e)).forEach((e) => ctx.err.push(e))
+
+
 class RefVal extends FeatureVal {
   isRef = true
   isGenable = true
@@ -524,6 +540,9 @@ class RefVal extends FeatureVal {
 
   // A relative path an emit's body writes as a spread, which the binding leaves to the node (ruling 146).
   unbound: boolean = false
+
+  // The path as written that this is a copy of.
+  written: number = this.id
 
   constructor(
     spec: {
@@ -628,11 +647,13 @@ class RefVal extends FeatureVal {
 
     if (this.id !== peer.id) {
 
-      let found: Val | undefined = this.lands ? undefined : this.find(ctx)
+      // The meet is made here, not where a reading begins or ends: a recursion takes this frame at every level.
+      const begun = this.lands ? undefined : this.begin(ctx, te)
 
       // `?? this` makes resolved non-nullish, so an unresolved reference
       // takes the RefVal arm below rather than a separate null arm.
-      const resolved = found ?? this
+      const resolved = (undefined === begun?.rctx ? begun?.found :
+        this.end(ctx, begun, unite(begun.rctx, begun.found as Val, top(), 'ref'))) ?? this
 
       // A path a copy reads again resolves here; any other reference found waits for its own place.
       if (resolved instanceof RefVal && (resolved === this || true !== (resolved as any).again)) {
@@ -653,19 +674,8 @@ class RefVal extends FeatureVal {
         }
       }
       else {
-        // A NAME IS WHERE THE VALUE ENTERED THIS PATH; find() answers
-        // a clone, so the use travels with it.
-        const aname = this.aliasName
-        if (undefined !== aname) {
-          resolved.site.via = {
-            row: this.site.row, col: this.site.col,
-            url: this.site.url, src: this.site.src, name: aname,
-          }
-        }
-        // One to be asked again is asked once a pass.
         const rctx = undefined === ctx._callAt ? ctx : Object.assign(Object.create(ctx), { _callAt: undefined })
-        out = peer.isTop && undefined !== (resolved as any).reask ? resolved :
-          unite(te ? rctx.clone({ explain: ec(te, 'RES') }) : rctx, resolved, peer, 'ref')
+        out = peer.isTop ? resolved : unite(te ? rctx.clone({ explain: ec(te, 'MET') }) : rctx, resolved, peer, 'ref')
         if (!this.absolute && !out.isNil) {
           const kept: any = peer.isTop || true === out.isConjunct ? out :
             out.clone(ctx, { path: out.path })
@@ -679,6 +689,71 @@ class RefVal extends FeatureVal {
 
 
     explainClose(te, out)
+    return out
+  }
+
+
+  private readingKey(ctx: AontuContext): string {
+    return [this.written, this.mark.type, this.mark.hide, this.mark._hide_found, this.copyFound, this.rxc,
+      this.template, ctx.path.length, ...ctx.path, ...this.path].join('\u0000')
+  }
+
+
+  // What it names, met with top where it stands. The copies of a written path share that: what a second reading at a
+  // place makes is kept for the pass, and one met inside its own reading leads back with no key between: a cycle, both.
+  private begin(ctx: AontuContext, te: any): Begun {
+    const key = this.readingKey(ctx)
+    const here = ctx.taken.get(key) ?? []
+    const open = here.find((r) => undefined === r.met && r.root === ctx.root)
+    if (undefined !== open) {
+      // Each maybe() asked since is led back to, too.
+      Array.from(ctx._asking.keys()).slice(open.asked).forEach((at) => ctx.asksBack(at))
+      open.back = makeNilErr(ctx, 'path_cycle', this)
+      return { found: open.back }
+    }
+    const was = here.find((r) => ctx.metAgain(r.met))
+    if (undefined !== was?.val) {
+      recorded(ctx, was.errs as any[])
+      this.waits = this.leads = undefined
+      return { found: was.val.isNil ? was.val : placedCopy(was.val, ctx) }
+    }
+
+    const from = ctx._read.length
+    const found: any = this.find(ctx)
+    if (null == found || (found instanceof RefVal && true !== (found as any).again)) {
+      return { found }
+    }
+    // A NAME IS WHERE THE VALUE ENTERED THIS PATH; find() answers a clone, so the use travels with it.
+    const aname = this.aliasName
+    if (undefined !== aname) {
+      found.site.via = {
+        row: this.site.row, col: this.site.col,
+        url: this.site.url, src: this.site.src, name: aname,
+      }
+    }
+    // One to be asked again is asked once a pass.
+    if (found.done || undefined !== found.reask) {
+      return { found: found.done ? unite(ctx, found, top(), 'ref') : found }
+    }
+    const mine: Reading = was ?? { root: ctx.root, asked: 0 }
+    mine.met = mine.back = undefined
+    mine.asked = ctx._asking.size
+    ctx.taken.set(key, undefined === was ? here.concat(mine) : here)
+    const err: any[] = []
+    const rctx: any = Object.assign(Object.create(te ? ctx.clone({ explain: ec(te, 'RES') }) : ctx),
+      { _callAt: undefined, err, _around: ctx.around(err) })
+    return { found, rctx, mine, again: undefined !== was, from }
+  }
+
+
+  private end(ctx: AontuContext, begun: Begun, read: Val): Val {
+    const [mine, err] = [begun.mine as Reading, begun.rctx.err]
+    const out: Val = err.find((e: any) => e === mine.back) ?? read
+    recorded(ctx, err)
+    if (begun.again) {
+      Object.assign(mine, { val: out.isNil ? out : placedCopy(out, ctx), errs: err })
+    }
+    mine.met = ctx.metSince(begun.from as number)
     return out
   }
 
@@ -731,6 +806,7 @@ class RefVal extends FeatureVal {
     let pI = 0
 
     if (isprefixpath) {
+      ctx.readsAt(pegged)
       let degenerate = 0 === this.path.length
       let target: string[] = []
       for (let i = 0; i < spelled.length && !degenerate; i++) {
@@ -805,6 +881,7 @@ class RefVal extends FeatureVal {
       }
       refpath = there
 
+      ctx.readsAt(refpath)
       let node: any = ctx.root
 
       let nopath = offtop
@@ -1197,6 +1274,7 @@ class RefVal extends FeatureVal {
     out.fdepth = this.fdepth
     out.unbound = this.unbound
     out.froot = landing(this, out.path)
+    out.written = this.written
     return out
   }
 

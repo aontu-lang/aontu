@@ -6,7 +6,7 @@ import {
   AontuContext,
 } from '../dist/ctx'
 
-import { Aontu } from '../dist/aontu'
+import { Aontu, vet } from '../dist/aontu'
 
 
 import { expect } from './expect'
@@ -107,6 +107,12 @@ describe('val-pref', function() {
     expect(G('*lower(1.1)&2.5')).equal(2.5)
     expect(() => G('*lower(1.1)&2')).throws(/Cannot unify/)
     expect(() => G('*lower(1.1)&a')).throws(/Cannot unify/)
+  })
+
+
+  test('copy-leaves-its-original', () => {
+    const t = 't: *(*{r: min(1)} | {}) & when(1, 1, *{y: .z}) & {z: integer}\n'
+    expect(vet(t + 'v: $.t\n', '{}').verdict).equal(vet(t, '{}').verdict)
   })
 
 

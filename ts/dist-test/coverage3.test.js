@@ -607,6 +607,23 @@ function capture(fn) {
         Assert.equal(a0.unify(src, undefined, ctx).canon, plain.canon);
         Assert.ok(0 < ctx.explain.length);
     });
+    (0, node_test_1.test)('waiting-path-explain-arms', () => {
+        const explained = (src) => {
+            const a0 = A();
+            const ctx = a0.ctx();
+            ctx.explain = [];
+            const v = a0.unify(src, undefined, ctx);
+            Assert.ok(0 < ctx.explain.length);
+            return v.canon;
+        };
+        Assert.equal(explained('a:$.c b:$.c&{e:1} c:{d:$.f} f:1+1'), '{"a":{"d":2},"b":{"d":2,"e":1},"c":{"d":2},"f":2}');
+        Assert.equal(explained('s:{&:$.c k:{}} c:{d:1}'), '{"c":{"d":1},"s":{&:$.c,"k":{"d":1}}}');
+    });
+    // Each maybe() asked since a reading began is led back to where that reading is, so what it read stands for nothing yet.
+    (0, node_test_1.test)('maybe-in-a-reading-that-leads-back', () => {
+        const v = A().unify('c: maybe(.v)\na: *maybe(.b) | 2\nb: .a | integer\nv: maybe($.b) | number');
+        Assert.equal(v.peg.c.canon, v.peg.v.canon);
+    });
     (0, node_test_1.test)('debug-mode-cycle-key', () => {
         // debug builds the human-readable seen key instead of the path index.
         const v = A().unify('a:1 b:$.a c:{d:*2|3}', { debug: true });

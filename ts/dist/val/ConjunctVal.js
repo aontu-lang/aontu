@@ -60,6 +60,12 @@ class ConjunctVal extends JunctionVal_1.JunctionVal {
                 return alone;
             }
         }
+        // A value and its checks meet a disjunction as one: term by term, each would take every arm.
+        if (true === peer.isDisjunct && 1 < this.peg.length && !this.peg.some(unify_1.drives)) {
+            const out = peer.unify(this, ctx);
+            (0, utility_1.explainClose)(te, out);
+            return out;
+        }
         // Unify each term of conjunct against peer
         let upeer = [];
         let newtype = this.mark.type || peer.mark.type;

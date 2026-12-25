@@ -149,11 +149,11 @@ that a fresh count would change.
 
 <!-- coverage-counts:begin shared -->
 
-The suite holds **70,032 cases across 170 files**:
+The suite holds **70,475 cases across 170 files**:
 
 | File | Cases | File | Cases |
 |------|------:|------|------:|
-| `def-path.tsv` | 16,020 | `defaults-order.tsv` | 100 |
+| `def-path.tsv` | 16,437 | `defaults-order.tsv` | 100 |
 | `def-fragment.tsv` | 15,216 | `gen-key.tsv` | 100 |
 | `def-call.tsv` | 5,964 | `why.tsv` | 96 |
 | `def-bounds.tsv` | 4,563 | `rel.tsv` | 92 |
@@ -163,7 +163,7 @@ The suite holds **70,032 cases across 170 files**:
 | `def-verdict.tsv` | 1,194 | `gen-join.tsv` | 80 |
 | `def-choice.tsv` | 1,144 | `constraint-bound.tsv` | 76 |
 | `def-alias.tsv` | 1,089 | `num.tsv` | 76 |
-| `def-gen.tsv` | 682 | `constraint-when.tsv` | 75 |
+| `def-gen.tsv` | 699 | `constraint-when.tsv` | 75 |
 | `def-subsume-docs.tsv` | 656 | `jsonschema-upgrade.tsv` | 75 |
 | `annotation-gen.tsv` | 612 | `optional.tsv` | 73 |
 | `jsonschema-import.tsv` | 555 | `constraint-contains.tsv` | 72 |
@@ -187,9 +187,9 @@ The suite holds **70,032 cases across 170 files**:
 | `errcodes.tsv` | 218 | `views.tsv` | 51 |
 | `constraint-re.tsv` | 203 | `name-kind.tsv` | 50 |
 | `marks.tsv` | 203 | `op-chars.tsv` | 49 |
-| `path.tsv` | 199 | `outer.tsv` | 49 |
-| `constraint-cross.tsv` | 198 | `gen-pack.tsv` | 42 |
-| `maybe.tsv` | 198 | `map.tsv` | 41 |
+| `maybe.tsv` | 201 | `outer.tsv` | 49 |
+| `path.tsv` | 199 | `gen-pack.tsv` | 42 |
+| `constraint-cross.tsv` | 198 | `map.tsv` | 41 |
 | `relation.tsv` | 192 | `patch.tsv` | 41 |
 | `root-paths.tsv` | 192 | `deprecate.tsv` | 40 |
 | `gen-emit.tsv` | 189 | `scalar.tsv` | 40 |
@@ -218,10 +218,10 @@ The suite holds **70,032 cases across 170 files**:
 | `refer.tsv` | 122 | `incomplete.tsv` | 11 |
 | `number-model.tsv` | 120 | `tlog.tsv` | 11 |
 | `gen-filter.tsv` | 119 | `gen-spread.tsv` | 9 |
-| `version.tsv` | 113 | `agentsmd.tsv` | 8 |
-| `query.tsv` | 110 | `container-path.tsv` | 7 |
-| `agg.tsv` | 109 | `comment.tsv` | 6 |
-| `disjunct.tsv` | 109 | `aontu-scheme.tsv` | 4 |
+| `disjunct.tsv` | 115 | `agentsmd.tsv` | 8 |
+| `version.tsv` | 113 | `container-path.tsv` | 7 |
+| `query.tsv` | 110 | `comment.tsv` | 6 |
+| `agg.tsv` | 109 | `aontu-scheme.tsv` | 4 |
 | `constraint-length.tsv` | 108 | `include-trust.tsv` | 4 |
 | `elision.tsv` | 105 | `divergent.tsv` | 0 |
 | `encode.tsv` | 105 | `signature.tsv` | 0 |
@@ -340,7 +340,7 @@ marker stopped working.
 
 <!-- coverage-counts:begin go -->
 
-In the Go sources `make cov-go` measures, 130 sites carry a `//coverage:ignore` marker, two of them `ignore-block` markers over a block:
+In the Go sources `make cov-go` measures, 129 sites carry a `//coverage:ignore` marker, one of them an `ignore-block` marker over a block:
 
 | Site | Why it cannot be reached, as the marker says |
 |------|--------------------------|
@@ -369,7 +369,6 @@ In the Go sources `make cov-go` measures, 130 sites carry a `//coverage:ignore` 
 | `lang.go` × 10 | `makeLang cannot fail — see mustMakeLang`; `plugin registration cannot fail` (× 4); `allDigits above already vetted the run`; `the literal regex already vetted the digits`; `both callers pass a signed digit run`; `both callers pass unsigned digit runs`; `langForBase cannot fail — see makeLang` |
 | `listval.go` × 2 | `no caller: superOf lifts a bag child by child`; `the pairing above waits until each element has decided` |
 | `mapval.go` × 1 | `no caller: superOf lifts a bag child by child` |
-| `maybe.go` × 1 | `the interface requires it; nothing asks an absence for a supertype` |
 | `members.go` × 1 | `an unmarked list drops a marked element as it unifies (ruling 18), before any call reads it` |
 | `mod.go` × 1 | `Unify always answers a Val` |
 | `nom.go` × 2 | `arity {1,3} is refused at parse`; `a name with words styles in every style` |

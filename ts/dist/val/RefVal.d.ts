@@ -28,6 +28,7 @@ declare class RefVal extends FeatureVal {
     froot: string[] | undefined;
     fdepth: number;
     unbound: boolean;
+    written: number;
     constructor(spec: {
         peg: any[];
         absolute?: boolean;
@@ -35,6 +36,9 @@ declare class RefVal extends FeatureVal {
     }, ctx?: AontuContext);
     append(part: any): void;
     unify(peer: Val, ctx: AontuContext): Val;
+    private readingKey;
+    private begin;
+    private end;
     stalled(made?: string[]): boolean;
     find(ctx: AontuContext, snap?: boolean): import("./NilVal").NilVal | Val | undefined;
     private residual;

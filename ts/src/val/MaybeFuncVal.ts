@@ -109,7 +109,7 @@ class MaybeFuncVal extends FuncBaseVal {
     while (true === arg.isMaybeFunc) {
       arg = arg.peg[0]
     }
-    return ctx._asking.has(this.askedAt) && true === arg.isRef && arg.site.url === path.site.url &&
+    return ctx.asks(this.askedAt) && true === arg.isRef && arg.site.url === path.site.url &&
       arg.site.row === path.site.row && arg.site.col === path.site.col
   }
 
@@ -117,17 +117,17 @@ class MaybeFuncVal extends FuncBaseVal {
   // What the argument comes to, and whether it read this place: a cycle, which a choice drops with its arm.
   private read(ctx: AontuContext, arg: Val, sink: Val[]): { out: Val, back: boolean } {
     const at = this.askedAt
-    if (ctx._asking.has(at)) {
-      ctx._asking.set(at, true)
+    if (ctx.asks(at)) {
+      ctx.asksBack(at)
       sink.push(makeNilErr(undefined, 'unify_cycle', arg, top()))
       return { out: sink[0], back: true }
     }
     ctx._asking.set(at, false)
     // Cloned rather than swapped and restored, the own-property hazard trialUnify documents at length.
     const actx = ctx.clone({ err: sink, collect: true })
-    ;(actx as any)._trialMode = false
+    actx._tried = ctx.tries
+    actx._trialMode = false
     actx.aside = ctx.aside
-    actx.judged = ctx.judged || true === ctx._trialMode
     const out = unite(actx, arg, top(), 'maybe')
     const back = true === ctx._asking.get(at)
     ctx._asking.delete(at)
@@ -144,8 +144,8 @@ class MaybeFuncVal extends FuncBaseVal {
       return this.place(new AbsentVal({}, ctx))
     }
 
-    // ONLY a missing referent: a conflict inside the argument stays an error.
-    if (out.isNil && 'reference' === (out as any).class) {
+    // ONLY a missing referent: a conflict inside the argument, or a cycle, stays an error.
+    if (out.isNil && 'reference' === (out as any).class && 'path_cycle' !== (out as any).why) {
       return this.place(new AbsentVal({}, ctx))
     }
 

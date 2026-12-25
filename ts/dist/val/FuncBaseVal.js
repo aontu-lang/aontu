@@ -220,6 +220,7 @@ class FuncBaseVal extends FeatureVal_1.FeatureVal {
             if (!arg.done) {
                 // Charged to the depth budget, as FuncBaseVal's own arg loop is:
                 // this recurses without going through `unite`.
+                arg._met = undefined;
                 this.peg[i] = (0, unify_1.driveArg)(actx, arg);
             }
             alldone = alldone && true === this.peg[i].done;
@@ -371,8 +372,8 @@ class FuncBaseVal extends FeatureVal_1.FeatureVal {
                     }
                     const resolved = this.copyMade && !made.isNil ?
                         (0, SealVal_1.plainCopy)(made.clone(ctx, { dup: true }), false) : made;
-                    // The TOP peer is DROPPED as the unit it is.
-                    out = resolved.done && peer.isTop ? resolved :
+                    // The TOP peer is DROPPED as the unit it is, and what a waiting maybe() read isn't driven twice.
+                    out = peer.isTop && (resolved.done || true === this.waits) ? resolved :
                         (0, unify_1.unite)(te ? ctx.clone({ explain: (0, utility_1.ec)(te, 'PEG') }) : ctx, resolved, peer, 'func-' + this.funcname() + '/' + this.id);
                     (0, utility_1.propagateMarks)(this, out);
                     // A conflict with a template that arrives keeps its own place (ruling 119).

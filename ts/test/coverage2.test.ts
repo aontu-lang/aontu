@@ -38,7 +38,7 @@ import { RefVal } from '../dist/val/RefVal'
 import { ConjunctVal } from '../dist/val/ConjunctVal'
 import { DisjunctVal } from '../dist/val/DisjunctVal'
 import { PrefVal } from '../dist/val/PrefVal'
-import { ScalarKindVal } from '../dist/val/ScalarKindVal'
+import { ScalarKindVal, Integer } from '../dist/val/ScalarKindVal'
 import { FuncBaseVal } from '../dist/val/FuncBaseVal'
 import { KeyFuncVal } from '../dist/val/KeyFuncVal'
 import { IndexFuncVal } from '../dist/val/IndexFuncVal'
@@ -352,6 +352,47 @@ describe('coverage2-unify', () => {
     const ctx = makeCtx()
     const out = unite(ctx, new Boom({ peg: 1 }), new IntegerVal({ peg: 1 }), 'test')
     Assert.equal(out.isNil, true)
+    Assert.equal(ctx._depth.reach, 100)
+  })
+
+  test('depth-reach-after-a-range-error', () => {
+    class Boom extends IntegerVal {
+      unify(): any { throw new RangeError('kaboom') }
+    }
+    const ctx = makeCtx()
+    ctx._depth.n = 500
+    unite(ctx, new Boom({ peg: 1 }), new IntegerVal({ peg: 1 }), 'test')
+    Assert.equal(ctx._depth.reach, 461)
+    const at = (n: number): any => {
+      ctx._depth.n = n
+      ctx.err = []
+      return unite(ctx, new IntegerVal({ peg: 1 }), new ScalarKindVal({ peg: Integer }), 'test')
+    }
+    Assert.equal(at(461).why, 'unify_cycle')
+    Assert.equal(at(460).canon, '1')
+  })
+
+  test('refused-cycle-stands', () => {
+    const ctx = makeCtx()
+    const at = (n: number): any => {
+      ctx._depth.n = n
+      return unite(ctx, new IntegerVal({ peg: 1 }), new ScalarKindVal({ peg: Integer }), 'test')
+    }
+    const cycle = at(1000)
+    Assert.equal(cycle.why, 'unify_cycle')
+    Assert.equal(at(30), cycle)
+    Assert.equal(at(0).canon, '1')
+    // A reading that gathers its errors apart is refused by the cycle that stands around it.
+    const own: any[] = []
+    ctx._around = ctx.around(own)
+    ctx.err = own
+    Assert.equal(at(30), cycle)
+    // Once a hundred are refused, so is every meet, which counts for none at the budget.
+    ctx.err = []
+    Assert.equal(at(30).canon, '1')
+    ctx._depth.spent = 100
+    Assert.equal(at(0).why, 'unify_cycle')
+    Assert.equal(ctx._depth.cycles, 1)
   })
 
   test('unify-cycle-counter', () => {

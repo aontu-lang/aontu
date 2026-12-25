@@ -272,6 +272,9 @@ maybe-of-its-own-place-in-a-template	gens	x: {&: {n: maybe(.n) | 3}, p: {n: inte
 maybe-of-a-maybe-that-reads-it-back	gens	x: {n: integer & (maybe(.m) | 3), m: maybe(.n)}	{"x":{"m":3,"n":3}}
 maybe-of-a-maybe-that-reads-it-back-in-a-type	gens	t: type({n: maybe(.m) | 3, m: maybe(.n)})\nx: {p: $.t & {}}	{"x":{"p":{"m":3,"n":3}}}
 maybe-of-a-maybe-that-reads-it-back-given-one	gens	x: {&: {n: maybe(.m), m: maybe(.n)}, p: {n: 1}}	{"x":{"p":{"m":1,"n":1}}}
+maybe-of-a-maybe-that-reads-it-back-as-a-default	gens	x: {a: (*maybe($.x.v) | integer) & 1, v: maybe(.a)}	{"x":{"a":1,"v":1}}
+maybe-of-a-sum-that-reads-it-back-given-both	gens	x: {c: maybe(.b), v: (.c + 0) & 1, b: (*$.x.v | integer) & 1}	{"x":{"b":1,"c":1,"v":1}}
+maybe-of-sums-that-read-it-back-as-defaults	verdict	c: *maybe(.b) | number\nb: *($.c + 0) | number\na: *(.c + 0) | 1	{}	{"verdict":"incomplete"}
 maybe-inside-a-maybe	gens	x: {a: 1, b: maybe(maybe(.a)), c: maybe(maybe(.z))}	{"x":{"a":1,"b":1}}
 
 # A maybe() whose question comes back to it finds nothing there.

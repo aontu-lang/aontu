@@ -6,6 +6,7 @@ const type_1 = require("./type");
 const MapVal_1 = require("./val/MapVal");
 const ListVal_1 = require("./val/ListVal");
 const err_1 = require("./err");
+const REFUSED = '\u0004';
 class AontuContext {
     constructor(cfg) {
         this.cc = -1;
@@ -48,7 +49,7 @@ class AontuContext {
         this._undecided = new Map();
         this._asking = new Map();
         this._pathidxNext = { n: 1 }; // 0 reserved for the root path
-        this._depth = { n: 0, spent: 0, cycles: 0, of: new Map() };
+        this._depth = { n: 0, reach: Infinity, spent: 0, cycles: 0, of: new Map() };
         this._pathidx = 0;
         this.manifest = [];
         this.loads = [];
@@ -65,6 +66,79 @@ class AontuContext {
             range: budget.range ?? 100000,
         };
         this._trials = { n: 0, memo: new Map(), range: 0 };
+        this._read = [];
+        this.taken = new Map();
+    }
+    begins(cc) {
+        this.cc = cc;
+        this.seen = {};
+        this.tooDeep = new Map();
+        this.taken = new Map();
+    }
+    get tries() {
+        return true === this._trialMode || true === this._tried;
+    }
+    readsAt(path) {
+        this._read.push(path.join('\u0000'));
+    }
+    // What was read from a point on, each place once, and the errors recorded. A refused cycle depends on how deep it was
+    // met, so what met one is kept for no more than who asks next, with all the same held.
+    metSince(from, errs = []) {
+        const refused = this.refusedSince(from);
+        const places = refused ? [REFUSED] : [...new Set(this._read.splice(from))];
+        refused || places.forEach((to) => this._read.push(to));
+        return {
+            pass: this.taken, root: this.root, path: this.path, trial: this.tries, places, errs,
+            end: this._read.length, view: this.view(places),
+        };
+    }
+    metAgain(met) {
+        const refused = REFUSED === met?.places[0];
+        const same = undefined !== met && met.pass === this.taken && met.root === this.root && sameItems(met.path, this.path) &&
+            (!met.trial || this.tries) && met.errs.every((e) => this.err.includes(e)) &&
+            (!refused || met.end === this._read.length) && sameItems(met.view, this.view(met.places));
+        if (same && !refused) {
+            met.places.forEach((to) => this._read.push(to));
+            met.places.filter((to) => to.startsWith('\u0003') && this._asking.has(to.slice(1)))
+                .forEach((to) => this._asking.set(to.slice(1), true));
+        }
+        return same;
+    }
+    refuses() {
+        this._read.push(REFUSED);
+    }
+    refusedSince(from) {
+        return this._read.includes(REFUSED, from);
+    }
+    // Whether a refused cycle is recorded here, or around the reading that gathers its errors here.
+    stands(cycle) {
+        const stands = this.err.includes(cycle) || this._around?.[0] === this.err && this._around.includes(cycle);
+        stands && this.refuses();
+        return stands;
+    }
+    around(own) {
+        return [own, ...(this._around?.[0] === this.err ? this._around.slice(1) : []),
+            ...this.err.filter((e) => e === this._depth.cycle || 'unify_cycle' === e.why)];
+    }
+    // Whether the maybe() at a place is being asked.
+    asks(at) {
+        this._read.push('\u0002' + at);
+        return this._asking.has(at);
+    }
+    // What the maybe() at a place asks has led back to it.
+    asksBack(at) {
+        this._read.push('\u0003' + at);
+        this._asking.set(at, true);
+    }
+    // What reading these places depends on beside the tree: how the context reads, and what is held above them, or at all.
+    view(places) {
+        const it = this;
+        const reads = [it.settle, it.still, it.aside, it.tmpl, it.judged, it._starred, it._apart, it.argsnap, it.argseen,
+            it.checkArg, it._callAt, it._meetsHeld, it._matchRead, it.feeds?.join('\u0000')];
+        return REFUSED === places[0] ? [...reads, this._armAt, this._restAt, this._besideAt] : [...reads,
+            ...places.filter((to) => to.startsWith('\u0002')).map((to) => this._asking.has(to.slice(1))),
+            ...heldAbove(this._armAt, places), ...heldAbove(this._restAt, places),
+            ...[...(this._besideAt ?? [])].filter(([key]) => places.includes('\u0001' + key)).flat(2)];
     }
     clone(cfg) {
         const ctx = Object.create(this);
@@ -99,7 +173,6 @@ class AontuContext {
     holdCall(path, arm, peer) {
         const ctx = this.holdArm(path, arm, peer, true);
         ctx._callAt = this._callAt ?? path.join('\u0000');
-        ctx.cc = undefined;
         return ctx;
     }
     holdRest(path, terms) {
@@ -241,6 +314,10 @@ class AontuContext {
         return this._pathstr ??
             (this._pathstr = this.path.map(p => String(p).replaceAll('.', '\\.')).join('.'));
     }
-} /* node:coverage ignore next 8 */
+}
 exports.AontuContext = AontuContext;
+const sameItems = (a, b) => a === b || (a.length === b.length && a.every((v, i) => v === b[i]));
+function heldAbove(held, places) {
+    return [...(held ?? [])].filter(([key]) => places.some((to) => '' === key || to.startsWith(key + '\u0000'))).flat(2);
+} /* node:coverage ignore next 9 */
 //# sourceMappingURL=ctx.js.map

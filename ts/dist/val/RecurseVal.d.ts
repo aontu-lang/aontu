@@ -12,6 +12,8 @@ declare class RecurseVal extends FeatureVal {
     reask: Val | undefined;
     constructor(spec: ValSpec, ctx?: AontuContext);
     clone(ctx: AontuContext, spec?: ValSpec): Val;
+    private sameTarget;
+    same(peer: any): boolean;
     private asked;
     private beside;
     private body;
