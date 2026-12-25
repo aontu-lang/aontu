@@ -1245,14 +1245,11 @@ func superOf(path []string, v Val, arm liftArm) Val {
 		}
 
 	case *ConjunctVal:
-		if nil == arm {
-			break
-		}
 		terms := make([]Val, len(tv.peg))
 		for i, t := range tv.peg {
 			terms[i] = superOf(path, t, arm)
 		}
-		if out := newConjunct(terms); besideRecursion(out) {
+		if out := newConjunct(terms); nil != arm && besideRecursion(out) {
 			return liftAt(path, tv, out)
 		}
 

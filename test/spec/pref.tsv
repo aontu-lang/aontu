@@ -305,6 +305,9 @@ pref-lone-recursive-elements-partial	verdict	%t = {k: 1, c: [&: %t]}\nx: *{a: %t
 pref-lone-recursive-elements-refuse	verdict	%t = {k: 1, c: [&: %t]}\nx: *{a: %t}	{"x":{"a":{"k":2,"c":[{"k":"s","c":[]}]}}}	{"verdict":"invalid"}
 pref-lone-recursive-elements-refuse-no-fill	verdict	%t = {k: 1, c: [&: %t]}\nx: *{a: %t}	{"x":{"a":{"k":2,"c":[{"k":"s","c":[]}]}}}	{"opts":{"noFill":true},"verdict":"invalid"}
 pref-lone-recursive-elements-refuse-partial	verdict	%t = {k: 1, c: [&: %t]}\nx: *{a: %t}	{"x":{"a":{"k":2,"c":[{"k":"s","c":[]}]}}}	{"opts":{"partial":true},"verdict":"invalid"}
+pref-lone-recursive-not-the-elements	verdict	x: *{a: [&: %u]}\n%u = {k: 1}	{"x":{"a":[{"k":1}]}}	{"verdict":"valid"}
+pref-lone-recursive-not-the-elements-no-fill	verdict	x: *{a: [&: %u]}\n%u = {k: 1}	{"x":{"a":[{"k":1}]}}	{"opts":{"noFill":true},"verdict":"valid"}
+pref-lone-recursive-not-the-elements-partial	verdict	x: *{a: [&: %u]}\n%u = {k: 1}	{"x":{"a":[{"k":1}]}}	{"opts":{"partial":true},"verdict":"valid"}
 pref-lone-recursive-elements-of-a-second-name	verdict	x: *{a: [&: %u]}\n%u = {t: %t}\n%t = {k: 1, b?: %t}	{"x":{"a":[{"t":{"k":2}}]}}	{"verdict":"valid"}
 pref-lone-recursive-elements-of-a-second-name-no-fill	verdict	x: *{a: [&: %u]}\n%u = {t: %t}\n%t = {k: 1, b?: %t}	{"x":{"a":[{"t":{"k":2}}]}}	{"opts":{"noFill":true},"verdict":"valid"}
 pref-lone-recursive-elements-of-a-second-name-partial	verdict	x: *{a: [&: %u]}\n%u = {t: %t}\n%t = {k: 1, b?: %t}	{"x":{"a":[{"t":{"k":2}}]}}	{"opts":{"partial":true},"verdict":"valid"}
@@ -395,6 +398,7 @@ pref-lone-recursive-super-of-a-lift	canon	N: type({k: 1, b?: $.N})\ny: *{a: $.N}
 pref-lone-recursive-subsume	subsume	%t = {k: 1, b?: %t}\nx: *{a: %t}	%s = {k: integer, b?: %s}\nx: {a: %s}	{"findings":[],"opts":{"profile":"values"},"verdict":"subsumes"}
 pref-lone-recursive-subsume-back	subsume	%s = {k: integer, b?: %s}\nx: {a: %s}	%t = {k: 1, b?: %t}\nx: *{a: %t}	{"findings":[],"opts":{"profile":"values"},"verdict":"subsumes"}
 pref-lone-recursive-subsume-other	subsume	%t = {k: 1, b?: %t}\nx: *{a: %t}	%t = {k: "s", b?: %t}\nx: *{a: %t}	{"findings":[{"actual":"string","class":"compat","code":"compat_narrowed","expected":"integer","message":"the general kind does not admit the specific kind","path":"$.x.a.k","severity":"error","sites":[{"col":10,"file":"general","len":1,"role":"general","row":1,"src":"1","value":"integer"},{"col":10,"file":"specific","len":3,"role":"specific","row":1,"src":"\\"s\\"","value":"string"}]}],"opts":{"profile":"values"},"verdict":"does_not_subsume"}
+pref-lone-recursive-subsume-elements	subsume	%t = {k: 1, c?: [&: %t]}\nx: *{a: %t}	%s = {k: integer, c?: [&: %s]}\nx: {a: %s}	{"findings":[],"opts":{"profile":"values"},"verdict":"subsumes"}
 # Lone preferences of one rank met at one place read as one value
 # (ruling 53), so a path in one reads what another holds.
 pref-lone-defaults-meet	gen	x: (*{a: 1, b: .c}) & (*{c: 2})	{"x":{"a":1,"b":2,"c":2}}
