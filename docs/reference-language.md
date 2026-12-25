@@ -10197,11 +10197,25 @@ generator over such a field wait the same way, such as `upper(.c)` where
 What two values or two kinds refuse doesn't wait. A document that holds
 `%T = {a: 1, b: .a & 2}` is an error, whether or not anything uses `%T`.
 
-`aontu vet` judges the body of a type, a hidden map or a name as it's
-written, so there the `hi` of `%Range` is an `error` whatever the data
-gives. A bound that stands alone, `hi: min(.lo)`, one in a template or
-an arm, and a [`must`](#band-b-must) beside the map are judged with the
-data.
+`aontu vet` has data still to come, so there each check over a field with
+no value waits for the data, wherever the schema writes it: beside a
+kind, in a type, a hidden map or a name, in a template or in an arm. For
+`r: {lo: integer, hi: integer & min(.lo)}`:
+
+| Data | `vet` | `--no-fill` | `--partial` |
+|---|---|---|---|
+| `{"r": {"lo": 3, "hi": 4}}` | `valid` | `valid` | `valid` |
+| `{"r": {"lo": 3, "hi": 2}}` | `invalid` | `invalid` | `invalid` |
+| `{"r": {"hi": 4}}` | `incomplete` | `incomplete` | `valid` |
+
+A choice with no default, an `any`, a bound and an optional field hold no
+value yet either. A field with a default holds one, so `vet` refuses a
+check over it whatever the data, as the output does.
+
+The schema is still an `error`, whatever the data, where no data can mend
+it. `hi: integer & min(.name)` with `name: string` is one, since a string
+bounds no integer, and so is a cycle. A call over such a field,
+`upper(.c)`, isn't a check, and `vet` refuses it where the output does.
 
 The definition reads a bound over a term as the bound itself once each
 argument reads as a number or a string, by `bndOf` in

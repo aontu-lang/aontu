@@ -168,7 +168,7 @@ function holds(v, mark) {
     return mark(v) || Object.keys(kids).some((k) => holds(kids[k], mark));
 }
 // Whether a bound in it is over a value still a kind, or, with `nils`, over a default too.
-const overOpen = (v, nils) => holds(v, (n) => true === n.overKind && (true === nils || true !== n.isNil));
+const overOpen = (v, nils) => holds(v, (n) => 'data' === n.kept || (true === n.overKind && (true === nils || true !== n.isNil)));
 exports.overOpen = overOpen;
 // A disjunction a meet or a call leaves ranks its defaults as a written one does (foldArms in
 // spec/Aontu/Meet.lean), in a spread's template too (ruling 90). A copy is ranked.

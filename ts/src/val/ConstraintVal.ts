@@ -45,16 +45,17 @@ import { makeNilErr, overKind } from '../err'
 import { namesKind } from '../siggate'
 import { formatOf, grammarWhy } from '../formatgrammar'
 import { encodedWhy, isEncodeName } from '../encode'
-import { scalarType } from '../scalartype'
+import { SCALAR_TYPES, scalarType } from '../scalartype'
 import type { ScalarType } from '../scalartype'
 import type { Grammar } from '../formatgrammar'
 import { compilePattern, patternMatches, exportForm, ecmaWhy } from '../regex'
 import type { Inst } from '../regex'
 import { codeClass } from '../hints'
+import { walkVals } from '../walk'
 
 import { FeatureVal } from './FeatureVal'
 import { awaitsCall, trialUnify } from './FuncBaseVal'
-import { effectiveScrutinee, generates } from './MatchFuncVal'
+import { defaulted, effectiveScrutinee, generates } from './MatchFuncVal'
 import { genPlain } from './genwrite'
 import { Site } from '../site'
 
@@ -63,6 +64,7 @@ import {
   BigInteger,
   Float,
   Integer,
+  Null,
   Path,
 } from './ScalarKindVal'
 
@@ -588,6 +590,17 @@ function byValue(atom: string, args: any[]): any[] {
   return args.map((a, i) => undefined === at || at.includes(i) ? operandOf(a) : a)
 }
 
+// The kinds an atom reads and admits; one that names none here reads any that orders, and admits what it read.
+const TEXT = ['string', 'path']
+const ARG_KINDS: Record<string, string[]> = {
+  re: ['string'], format: ['string'], unique: ['string'], must: ['string'],
+  mulof: ['number'], len: ['number'], nof: ['number'], contains: ['number'],
+}
+const PEER_KINDS: Record<string, string[] | undefined> = {
+  re: TEXT, format: TEXT, unique: ['bag'], contains: ['bag'], must: undefined, nof: undefined,
+  len: [...TEXT, 'bag', ...SCALAR_TYPES.filter((t) => t.size).map((t) => t.name)],
+}
+
 // What a cover record of rest() may hold: the condition on the whole
 // value, and the trial schemas of the keys and members it evaluates.
 const COVER_KEYS = ['if', 'keys', 'members']
@@ -624,8 +637,10 @@ class ConstraintVal extends FeatureVal {
   invalidWhy?: string
   overKind?: boolean
 
-  // Why a must's condition stays as written, for a copy of its place to read again: it reads the place, or a kind.
+  // Why a check stays as written, for a copy of its place to read again: it reads the place, or a kind.
   kept?: 'place' | 'data'
+  // What a check that waits for the data may still admit.
+  admits?: string[]
   // The call as written, where a kind refused it.
   asked?: string
   nonEmpty?: boolean
@@ -985,12 +1000,31 @@ class ConstraintVal extends FeatureVal {
   }
 
 
+  // Whether the data may still give the values a check was refused for want of, and one the peer takes.
+  private awaitsData(atom: string, written: any[], read: any[], peer: any): boolean {
+    this.admits = undefined
+    if (!written.some(readsField) || read.some((a) => generates(a) && defaulted(a))) {
+      return false
+    }
+    const need = ARG_KINDS[atom]
+    const over = read.map((a) => undefined === need ? orders(mayBe(a)) : narrow(mayBe(a), need))
+      .reduce(narrow, undefined)
+    const admits = atom in PEER_KINDS ? PEER_KINDS[atom] : over
+    if (0 === over?.length || 0 === narrow(admits, mayBe(peer))?.length) {
+      return false
+    }
+    this.admits = admits
+    return true
+  }
+
+
   private settle(peer: Val, ctx: AontuContext): Val {
     const pend = this.pending as { atom: string, args: any[] }
 
     let settled = true
     let moved = false
-    const args: any[] = []
+    let args: any[] = []
+    this.kept = 'must' === pend.atom ? this.kept : undefined
     for (const [i, arg] of pend.args.entries()) {
       let next = arg
       if ('rest' === pend.atom && 0 < i) {
@@ -1001,7 +1035,8 @@ class ConstraintVal extends FeatureVal {
         next = trialArg(ctx, arg, this.path)
       }
       else if (true !== arg?.done) {
-        next = 'must' === pend.atom && 0 === i ? this.condition(ctx, arg, peer) : driveArg(ctx, arg)
+        next = 'must' === pend.atom && 0 === i ? this.condition(ctx, arg, peer) :
+          driveArg(ctx, ctx.awaits ? arg.clone(ctx, { dup: true }) : arg)
       }
       settled = settled && true === next?.done && !starWaits(next) && !awaitsCall(ctx, next, this.path)
       moved = moved || next?.canon !== arg?.canon
@@ -1014,6 +1049,23 @@ class ConstraintVal extends FeatureVal {
       again.pending = { atom: pend.atom, args }
       return again
     }
+
+    const values = (from: any[]): any[] => atomArgs(pend.atom, from)
+      .filter((_a, i) => VALUE_ARGS[pend.atom]?.includes(i) ?? true)
+    const held = ctx.awaits && values(args).some((a) => 'data' === a.kept)
+    if (held || (ctx.awaits && settled && readsKind(values(args)) &&
+      null != new ConstraintVal({ peg: args, atom: pend.atom }, ctx).invalid)) {
+      if (this.awaitsData(pend.atom, values(pend.args), values(args), peer)) {
+        this.kept = 'data'
+        this.cjo = LATE_CJO
+        args = pend.args
+        settled = moved = false
+      }
+      else if (held) {
+        return this.settle(peer, ctx.asWritten())
+      }
+    }
+    this.kept = ctx.awaits && args.some((a) => overOpen(a)) ? 'data' : this.kept
 
     if (settled) {
       // The residual the atom always meant, at this atom's site: a bound's
@@ -1057,6 +1109,10 @@ class ConstraintVal extends FeatureVal {
     // a meet beside another waiting atom sees no progress, not a new term.
     const built = moved ? new ConstraintVal({ peg: args, atom: pend.atom }, ctx) : this
     const again = null == built.pending ? waiting() : built
+    if (ctx.awaits) {
+      again.kept = this.kept
+      again.admits = this.admits
+    }
     again.path = this.path
     again.site.row = this.site.row
     again.site.col = this.site.col
@@ -1972,6 +2028,55 @@ function readsPlace(v: any, place: string[]): boolean {
     return null != at && under(place, at)
   }
   return heldVals(v).some((c: any) => true === c?.isVal && readsPlace(c, place))
+}
+
+
+// A path to a field, whose value the data may give, unlike a name's.
+function readsField(v: any): boolean {
+  let found = false
+  walkVals(v, (t: any) => {
+    found ||= true === t.isRef && undefined === t.aliasKey
+    return !found
+  }, new Set())
+  return found
+}
+
+
+// The kinds a value may still turn out to be; undefined where it may be any.
+function mayBe(v: any): string[] | undefined {
+  if (true === v.isPref) {
+    return mayBe(v.peg)
+  }
+  if (true === v.isDisjunct) {
+    const arms = v.peg.map(mayBe)
+    return arms.includes(undefined) ? undefined : arms.flat()
+  }
+  if (true === v.isConjunct) {
+    return v.peg.map(mayBe).reduce(narrow, undefined)
+  }
+  if (true === v.isMap || true === v.isList || true === v.isContainerKind) {
+    return ['bag']
+  }
+  if (true === v.isConstraint) {
+    return v.admits ?? (true === v.pathKind ? ['path'] : null == v.domain ? undefined : [v.domain])
+  }
+  if (true === v.isScalarKind) {
+    const typed = scalarType(v.peg)?.name
+    return [typed ?? (String === v.peg ? 'string' : Path === v.peg ? 'path' :
+      Boolean === v.peg || Null === v.peg ? 'none' : 'number')]
+  }
+  return true === v.isScalar ? [true === v.isPath ? 'path' : leafDomain(v) ?? 'none'] : undefined
+}
+
+
+function narrow(a: string[] | undefined, b: string[] | undefined): string[] | undefined {
+  return undefined === a ? b : undefined === b ? a : a.filter((k) => b.includes(k))
+}
+
+
+// Text and a path order against each other, and a truth, a null, a map and a list against nothing.
+function orders(kinds: string[] | undefined): string[] | undefined {
+  return kinds?.flatMap((k) => TEXT.includes(k) ? TEXT : 'none' === k || 'bag' === k ? [] : [k])
 }
 
 

@@ -33,6 +33,7 @@ const encode_1 = require("../encode");
 const scalartype_1 = require("../scalartype");
 const regex_1 = require("../regex");
 const hints_1 = require("../hints");
+const walk_1 = require("../walk");
 const FeatureVal_1 = require("./FeatureVal");
 const FuncBaseVal_1 = require("./FuncBaseVal");
 const MatchFuncVal_1 = require("./MatchFuncVal");
@@ -404,6 +405,16 @@ function byValue(atom, args) {
     const at = VALUE_ARGS[atom];
     return args.map((a, i) => undefined === at || at.includes(i) ? (0, operand_1.operandOf)(a) : a);
 }
+// The kinds an atom reads and admits; one that names none here reads any that orders, and admits what it read.
+const TEXT = ['string', 'path'];
+const ARG_KINDS = {
+    re: ['string'], format: ['string'], unique: ['string'], must: ['string'],
+    mulof: ['number'], len: ['number'], nof: ['number'], contains: ['number'],
+};
+const PEER_KINDS = {
+    re: TEXT, format: TEXT, unique: ['bag'], contains: ['bag'], must: undefined, nof: undefined,
+    len: [...TEXT, 'bag', ...scalartype_1.SCALAR_TYPES.filter((t) => t.size).map((t) => t.name)],
+};
 // What a cover record of rest() may hold: the condition on the whole
 // value, and the trial schemas of the keys and members it evaluates.
 const COVER_KEYS = ['if', 'keys', 'members'];
@@ -737,11 +748,28 @@ class ConstraintVal extends FeatureVal_1.FeatureVal {
         return true !== at?.isMap && true !== at?.isList && true !== at?.isScalar ? undefined :
             undefined === data || data === at ? at : (0, FuncBaseVal_1.trialUnify)(ctx, at.clone(ctx), data.clone(ctx)) ?? at;
     }
+    // Whether the data may still give the values a check was refused for want of, and one the peer takes.
+    awaitsData(atom, written, read, peer) {
+        this.admits = undefined;
+        if (!written.some(readsField) || read.some((a) => (0, MatchFuncVal_1.generates)(a) && (0, MatchFuncVal_1.defaulted)(a))) {
+            return false;
+        }
+        const need = ARG_KINDS[atom];
+        const over = read.map((a) => undefined === need ? orders(mayBe(a)) : narrow(mayBe(a), need))
+            .reduce(narrow, undefined);
+        const admits = atom in PEER_KINDS ? PEER_KINDS[atom] : over;
+        if (0 === over?.length || 0 === narrow(admits, mayBe(peer))?.length) {
+            return false;
+        }
+        this.admits = admits;
+        return true;
+    }
     settle(peer, ctx) {
         const pend = this.pending;
         let settled = true;
         let moved = false;
-        const args = [];
+        let args = [];
+        this.kept = 'must' === pend.atom ? this.kept : undefined;
         for (const [i, arg] of pend.args.entries()) {
             let next = arg;
             if ('rest' === pend.atom && 0 < i) {
@@ -752,7 +780,8 @@ class ConstraintVal extends FeatureVal_1.FeatureVal {
                 next = trialArg(ctx, arg, this.path);
             }
             else if (true !== arg?.done) {
-                next = 'must' === pend.atom && 0 === i ? this.condition(ctx, arg, peer) : (0, unify_1.driveArg)(ctx, arg);
+                next = 'must' === pend.atom && 0 === i ? this.condition(ctx, arg, peer) :
+                    (0, unify_1.driveArg)(ctx, ctx.awaits ? arg.clone(ctx, { dup: true }) : arg);
             }
             settled = settled && true === next?.done && !starWaits(next) && !(0, FuncBaseVal_1.awaitsCall)(ctx, next, this.path);
             moved = moved || next?.canon !== arg?.canon;
@@ -764,6 +793,22 @@ class ConstraintVal extends FeatureVal_1.FeatureVal {
             again.pending = { atom: pend.atom, args };
             return again;
         };
+        const values = (from) => atomArgs(pend.atom, from)
+            .filter((_a, i) => VALUE_ARGS[pend.atom]?.includes(i) ?? true);
+        const held = ctx.awaits && values(args).some((a) => 'data' === a.kept);
+        if (held || (ctx.awaits && settled && (0, unify_1.readsKind)(values(args)) &&
+            null != new ConstraintVal({ peg: args, atom: pend.atom }, ctx).invalid)) {
+            if (this.awaitsData(pend.atom, values(pend.args), values(args), peer)) {
+                this.kept = 'data';
+                this.cjo = LATE_CJO;
+                args = pend.args;
+                settled = moved = false;
+            }
+            else if (held) {
+                return this.settle(peer, ctx.asWritten());
+            }
+        }
+        this.kept = ctx.awaits && args.some((a) => (0, unify_1.overOpen)(a)) ? 'data' : this.kept;
         if (settled) {
             // The residual the atom always meant, at this atom's site: a bound's
             // stands against the top unless it reads a choice, and another atom's
@@ -803,6 +848,10 @@ class ConstraintVal extends FeatureVal_1.FeatureVal {
         // a meet beside another waiting atom sees no progress, not a new term.
         const built = moved ? new ConstraintVal({ peg: args, atom: pend.atom }, ctx) : this;
         const again = null == built.pending ? waiting() : built;
+        if (ctx.awaits) {
+            again.kept = this.kept;
+            again.admits = this.admits;
+        }
         again.path = this.path;
         again.site.row = this.site.row;
         again.site.col = this.site.col;
@@ -1595,6 +1644,47 @@ function readsPlace(v, place) {
         return null != at && (0, utility_1.under)(place, at);
     }
     return heldVals(v).some((c) => true === c?.isVal && readsPlace(c, place));
+}
+// A path to a field, whose value the data may give, unlike a name's.
+function readsField(v) {
+    let found = false;
+    (0, walk_1.walkVals)(v, (t) => {
+        found ||= true === t.isRef && undefined === t.aliasKey;
+        return !found;
+    }, new Set());
+    return found;
+}
+// The kinds a value may still turn out to be; undefined where it may be any.
+function mayBe(v) {
+    if (true === v.isPref) {
+        return mayBe(v.peg);
+    }
+    if (true === v.isDisjunct) {
+        const arms = v.peg.map(mayBe);
+        return arms.includes(undefined) ? undefined : arms.flat();
+    }
+    if (true === v.isConjunct) {
+        return v.peg.map(mayBe).reduce(narrow, undefined);
+    }
+    if (true === v.isMap || true === v.isList || true === v.isContainerKind) {
+        return ['bag'];
+    }
+    if (true === v.isConstraint) {
+        return v.admits ?? (true === v.pathKind ? ['path'] : null == v.domain ? undefined : [v.domain]);
+    }
+    if (true === v.isScalarKind) {
+        const typed = (0, scalartype_1.scalarType)(v.peg)?.name;
+        return [typed ?? (String === v.peg ? 'string' : ScalarKindVal_1.Path === v.peg ? 'path' :
+                Boolean === v.peg || ScalarKindVal_1.Null === v.peg ? 'none' : 'number')];
+    }
+    return true === v.isScalar ? [true === v.isPath ? 'path' : leafDomain(v) ?? 'none'] : undefined;
+}
+function narrow(a, b) {
+    return undefined === a ? b : undefined === b ? a : a.filter((k) => b.includes(k));
+}
+// Text and a path order against each other, and a truth, a null, a map and a list against nothing.
+function orders(kinds) {
+    return kinds?.flatMap((k) => TEXT.includes(k) ? TEXT : 'none' === k || 'bag' === k ? [] : [k]);
 }
 function conflictNil(n) {
     return 'literal_nil' !== n.why;

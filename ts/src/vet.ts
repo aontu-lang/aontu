@@ -4,6 +4,7 @@
 import type { HostVars, TrustOptions, Val } from './type'
 
 import { sharedEngine } from './engine'
+import { overOpen } from './unify'
 import {
   dirname, isAbsolute, join as pathJoin, relative as pathRelative,
   resolve as pathResolve,
@@ -712,6 +713,7 @@ export function vet(
   //    is never blamed for it.
   const schemaCtx = aontu.ctx({ collect: true })
   schemaCtx.judged = true
+  schemaCtx.awaits = true
   const schemaVal: any = aontu.unify(schemaSrc, schemaOpts, schemaCtx)
   let held = nilWithin(schemaVal)
   // As generation does (ruling 146), a name no declaration makes is refused
@@ -811,8 +813,9 @@ export function vet(
           generalUrl: schemaUrl, specificUrl: schemaUrl,
           groot: schemaVal, sroot: schemaVal, pairs: newPairs(),
         }
+        // An alternative that waits for the data may yet admit the default.
         const admitted = rest.some(
-          (m: any) => 'yes' === subsumeNode(state, path, m, d))
+          (m: any) => overOpen(m) || 'yes' === subsumeNode(state, path, m, d))
         if (!admitted && 0 < rest.length) {
           lintFindings.push(pointed({
             code: 'pref_not_instance',
@@ -846,6 +849,7 @@ export function vet(
   shut(anchor)
 
   const ctx = aontu.ctx({ collect: true })
+  ctx.awaits = true
   let meetAnchor: any = anchor
   if (null == at) {
     const meetCtx = aontu.ctx({ collect: true })
@@ -858,7 +862,9 @@ export function vet(
       // key's does; beside a reference, which reads the data, the root's terms meet first as it's read.
       meetAnchor.own = placeTerms(meetAnchor).some(bareDirective)
       if ((meetAnchor.own || 0 < directedTemplates(meetAnchor).length) && !holdsRef(meetAnchor)) {
-        meetAnchor = aontu.unify(meetAnchor, undefined, aontu.ctx({ collect: true }))
+        const ownCtx = aontu.ctx({ collect: true })
+        ownCtx.awaits = true
+        meetAnchor = aontu.unify(meetAnchor, undefined, ownCtx)
       }
     }
   }
@@ -907,6 +913,7 @@ export function vet(
 
   if (true === options.noFill && undefined !== generated) {
     const ownCtx: any = aontu.ctx({ collect: true })
+    ownCtx.awaits = true
     const ownVal: any = aontu.parse(dataSrc, dataOpts, ownCtx)
     stampUrl(ownVal, dataUrl)
     const own: any = aontu.unify(ownVal, undefined, ownCtx)

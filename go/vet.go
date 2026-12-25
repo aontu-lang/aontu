@@ -416,7 +416,7 @@ func filledFindings(generated any, unified Val, dataSrc string,
 	ownA.ExactNumbers = options.ExactNumbers
 	parsed, _ := ownA.Parse(dataSrc)
 	stampURL(parsed, prov.dataURL)
-	ownCtx := (&Ctx{root: parsed, vars: hostVals(options.HostVars), src: dataSrc,
+	ownCtx := (&Ctx{root: parsed, awaits: true, vars: hostVals(options.HostVars), src: dataSrc,
 		collect: true}).budgeted(options.Trust)
 	own := unifyRoot(parsed, ownCtx)
 	if 0 < len(ownCtx.err) {
@@ -679,7 +679,7 @@ func Vet(schemaSrc, dataSrc string, opts *VetOptions) VetReport {
 			Findings:  []VetFinding{pointed(parseFinding(schemaURL, VetRoleSchema, perr), nil)},
 		}
 	}
-	schemaCtx := (&Ctx{root: schemaParsed, judged: true, vars: hostVals(options.HostVars),
+	schemaCtx := (&Ctx{root: schemaParsed, judged: true, awaits: true, vars: hostVals(options.HostVars),
 		src: schemaSrc, collect: true}).budgeted(options.Trust)
 	filed := filedPaths(schemaParsed)
 	schemaVal := unifyRoot(schemaParsed, schemaCtx)
@@ -750,7 +750,8 @@ func Vet(schemaSrc, dataSrc string, opts *VetOptions) VetReport {
 				}
 				admitted := false
 				for _, m := range rest {
-					if subYes == subsumeNode(st, path, m, def) {
+					// An alternative that waits for the data may yet admit the default.
+					if overOpen(m, false) || subYes == subsumeNode(st, path, m, def) {
 						admitted = true
 						break
 					}
@@ -862,7 +863,8 @@ func Vet(schemaSrc, dataSrc string, opts *VetOptions) VetReport {
 				cj.own = directs
 			}
 			if (directs || 0 < len(directedTemplates(meetAnchor))) && !holdsRef(meetAnchor) {
-				meetAnchor = unifyRoot(meetAnchor, &Ctx{root: meetAnchor, vars: hostVals(options.HostVars), src: schemaSrc, collect: true})
+				meetAnchor = unifyRoot(meetAnchor, &Ctx{root: meetAnchor, vars: hostVals(options.HostVars), src: schemaSrc, collect: true,
+					awaits: true})
 			}
 		}
 	}
@@ -877,7 +879,7 @@ func Vet(schemaSrc, dataSrc string, opts *VetOptions) VetReport {
 	pair := newConjunct([]Val{meetAnchor, dataVal})
 	pair.path = anchored
 	root := addressed(pair, anchored)
-	ctx := (&Ctx{root: root, vars: hostVals(options.HostVars), src: dataSrc,
+	ctx := (&Ctx{root: root, awaits: true, vars: hostVals(options.HostVars), src: dataSrc,
 		collect: true}).budgeted(options.Trust)
 	if "" != options.At {
 		ctx.fixroot = schemaVal

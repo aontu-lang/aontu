@@ -6,6 +6,44 @@ package (`ts/`, npm `aontu`) and the Go module (`go/`,
 entries before it carry two numbers, and entries note which implementation
 each change affects.
 
+## Unreleased
+
+### `vet` lets a check wait for the data
+
+Both engines (ruling 163). `aontu vet` refused a schema for a check that
+reads a field with no value yet, such as `hi: integer & min(.lo)` beside
+`lo: integer`, before it read any data. Whether it did depended on where
+the check stood: beside a kind it was an `error`, in a template or in an
+arm it was judged with the data. Every check waits now, wherever the
+schema writes it: `min`, `max`, `above`, `below`, `neq`, `mulof`, `len`,
+`re`, `format`, `unique`, `contains`, `nof`, `when` and `must`.
+
+For `r: {lo: integer, hi: integer & min(.lo)}`:
+
+| Data | 0.77.1 | Now |
+|---|---|---|
+| `{"r": {"lo": 3, "hi": 4}}` | `error` | `valid` |
+| `{"r": {"lo": 3, "hi": 2}}` | `error` | `invalid` |
+| `{"r": {"hi": 4}}` | `error` | `incomplete`, and `valid` under `--partial` |
+
+The same schema in a `type()`, a `hide()` or a declared name answers the
+same, used or not, and so do these:
+
+| Schema | Data | 0.77.1 | Now |
+|---|---|---|---|
+| `r: {lo: integer, hi: min(.lo)}` | `{"r": {"hi": 4}}` | `invalid` | `incomplete` |
+| `r: {lo: 1 \| 3, hi: min(.lo)}` | `{"r": {"lo": 1, "hi": 2}}` | `error` | `valid` |
+| `r: {p: string, s: string & re(.p)}` | `{"r": {"p": "a", "s": "a"}}` | `error` | `valid` |
+
+What no data can mend is an `error` still: two values or two kinds that
+conflict, a check over a field that can only hold the wrong kind, such as
+`integer & min(.name)` beside `name: string`, and a cycle. So is a check
+over a field with a default, such as `lo: *1 | integer`. Evaluation, the JSON Schema
+export, `subsume` and `breaking` answer as before.
+
+Rows: `vet-check-waits-*`, `vet-check-refused-*` and
+`vet-check-findings-*` in `test/spec/vet.tsv`.
+
 ## 0.77.1 — 2026-12-25
 
 The defects found in 0.77.0, fixed in both engines, and the first

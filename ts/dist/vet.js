@@ -12,6 +12,7 @@ exports.coverThrough = coverThrough;
 exports.vetCoverage = vetCoverage;
 exports.vet = vet;
 const engine_1 = require("./engine");
+const unify_1 = require("./unify");
 const node_path_1 = require("node:path");
 const err_1 = require("./err");
 const hints_1 = require("./hints");
@@ -503,6 +504,7 @@ function vet(schemaSrc, dataSrc, opts) {
     //    is never blamed for it.
     const schemaCtx = aontu.ctx({ collect: true });
     schemaCtx.judged = true;
+    schemaCtx.awaits = true;
     const schemaVal = aontu.unify(schemaSrc, schemaOpts, schemaCtx);
     let held = (0, walk_1.nilWithin)(schemaVal);
     // As generation does (ruling 146), a name no declaration makes is refused
@@ -596,7 +598,8 @@ function vet(schemaSrc, dataSrc, opts) {
                     generalUrl: schemaUrl, specificUrl: schemaUrl,
                     groot: schemaVal, sroot: schemaVal, pairs: (0, subsume_1.newPairs)(),
                 };
-                const admitted = rest.some((m) => 'yes' === (0, subsume_1.subsumeNode)(state, path, m, d));
+                // An alternative that waits for the data may yet admit the default.
+                const admitted = rest.some((m) => (0, unify_1.overOpen)(m) || 'yes' === (0, subsume_1.subsumeNode)(state, path, m, d));
                 if (!admitted && 0 < rest.length) {
                     lintFindings.push(pointed({
                         code: 'pref_not_instance',
@@ -628,6 +631,7 @@ function vet(schemaSrc, dataSrc, opts) {
     };
     shut(anchor);
     const ctx = aontu.ctx({ collect: true });
+    ctx.awaits = true;
     let meetAnchor = anchor;
     if (null == at) {
         const meetCtx = aontu.ctx({ collect: true });
@@ -640,7 +644,9 @@ function vet(schemaSrc, dataSrc, opts) {
             // key's does; beside a reference, which reads the data, the root's terms meet first as it's read.
             meetAnchor.own = (0, ConjunctVal_1.placeTerms)(meetAnchor).some(ConjunctVal_1.bareDirective);
             if ((meetAnchor.own || 0 < directedTemplates(meetAnchor).length) && !(0, ConjunctVal_1.holdsRef)(meetAnchor)) {
-                meetAnchor = aontu.unify(meetAnchor, undefined, aontu.ctx({ collect: true }));
+                const ownCtx = aontu.ctx({ collect: true });
+                ownCtx.awaits = true;
+                meetAnchor = aontu.unify(meetAnchor, undefined, ownCtx);
             }
         }
     }
@@ -686,6 +692,7 @@ function vet(schemaSrc, dataSrc, opts) {
     }
     if (true === options.noFill && undefined !== generated) {
         const ownCtx = aontu.ctx({ collect: true });
+        ownCtx.awaits = true;
         const ownVal = aontu.parse(dataSrc, dataOpts, ownCtx);
         stampUrl(ownVal, dataUrl);
         const own = aontu.unify(ownVal, undefined, ownCtx);

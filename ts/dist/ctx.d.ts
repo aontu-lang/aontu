@@ -50,6 +50,7 @@ declare class AontuContext {
     aside: boolean;
     tmpl: boolean;
     judged: boolean;
+    awaits: boolean;
     vars: Record<string, Val>;
     texts?: Record<string, string>;
     src?: string;
@@ -157,6 +158,7 @@ declare class AontuContext {
     holdRest(path: string[], terms: Val[]): AontuContext;
     holdBeside(path: string[], data?: Val, lit?: Val): AontuContext;
     setAside(tmpl?: boolean): AontuContext;
+    asWritten(): AontuContext;
     starred(): AontuContext;
     holds(keyed: boolean): void;
     keyedAt(path: string[]): boolean | undefined;
