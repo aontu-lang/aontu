@@ -57,6 +57,100 @@ document that does not parse, `$`. Rows: `vet-at-data-refusal-*` in
 `test/spec/vet.tsv`, where six rows of a closed key under an anchor
 move.
 
+### An operation prints a refusal once
+
+Both engines (ruling 158 of the language refinement plan). An operation
+whose operand is refused kept its operands as written and drove them
+again on every pass, so each pass printed the refusal again. It is that
+refusal now, and it is printed once. An operand that the parser refuses
+gives its own code too, where the operation answered `mapval_no_gen`,
+and `vet` no longer adds a `mapval_no_gen` for the operation beside the
+refusal in the data. A written `nil` is no refusal, so `1 + nil` stays
+`mapval_no_gen`.
+
+| Document | 0.77.1 | Now |
+|---|---|---|
+| `x: $foo + 1` | `unknown_var`, nine times | `unknown_var` |
+| `a:(1+$.zz)&2` | `no_path`, eighteen times | `no_path` |
+| `x: $foo + $bar` | `unknown_var` for each, nine times | `unknown_var` for each |
+| `x: 1 + 50%` | `mapval_no_gen` | `bare_punct` |
+
+A call over such an operation refuses its argument as it refuses any
+other refused one: `x: upper("a" + $foo)` prints `unknown_var` and then
+`invalid-arg`, as `x: upper($foo)` does.
+
+Rows: `plus-refused-operand*` in `test/spec/plus.tsv` and
+`vet-operator-refusal-*` in `test/spec/vet.tsv`. The row
+`edge-decimal-budget-sum` of `test/spec/edge.tsv` moves from
+`mapval_no_gen` to `decimal_budget`.
+
+### A value the parse refuses is refused where nothing generates it
+
+Both engines (ruling 152 of the language refinement plan). Ruling 147
+refused an elided value in a value nothing generates and let every other
+refusal of the parse pass there. Each one is refused now, with its own
+code at its own place: in a template no member takes, a branch not
+taken, a generator's template, a value `type()` or `hide()` marks, and
+the body of an unused name. A refusal reached by generation comes first,
+then the least by path. Evaluation and `vet` refuse, `vet` in the schema
+and in the data. The canonical form, `hash` and `fmt` generate nothing
+and answer as they did, and so do the language servers. A written `nil`
+stays a value.
+
+| Document | 0.77.1 | Now |
+|---|---|---|
+| `t: {&: {a: 50%}}` | `{"t":{}}` | `bare_punct` at `$.t.&.a` |
+| <code>a: *1 &#124; 1e999</code> | `{"a":1}` | `not_number` at `$.a` |
+| `a: each([], $1)` | `{"a":[]}` | `var_name` at `$.a` |
+
+A key in the engine's own namespace is refused at that key wherever it
+stands in both engines, where TypeScript named the map that holds it, and
+an alias declared in a template that `type()` or `hide()` marks is
+refused in both, where TypeScript let it pass.
+
+Rows: `refused-unreached-*` of `test/spec/elision.tsv` and
+`vet-refused-*` of `test/spec/vet.tsv`.
+
+### A check whose argument is refused answers `invalid-arg`
+
+Both engines (ruling 153 of the language refinement plan). A constraint
+call with a value the parse refuses in an argument, at any depth, is
+refused where the call stands, once, whether the check is built as it is
+read or waits for a reference. `nof`, `when`, `rest` and `contains` read
+the refused value as one that admits nothing, and an elided one answered
+`elided_value` after the document generated. The canonical form and
+`hash` refuse such a document as they refuse a conflict, and write the
+check as it stands where nothing evaluates it.
+
+| Document | 0.77.1 | Now |
+|---|---|---|
+| `a: 1 & nof(0, 50%)` | `{"a":1}` | `invalid-arg` at `$.a` |
+| `a: 1 & nof(0, {x:})` | `elided_value` at `$.a.x` | `invalid-arg` at `$.a` |
+| `a: neq(50%)` | `mapval_no_gen` | `invalid-arg` at `$.a` |
+
+Rows: `refused-argument-*` of `test/spec/elision.tsv`. The rows
+`elided-unreached-trial`, `elided-unreached-trial-path` and
+`elided-unreached-when-path` move to the check's answer.
+
+### A refused value in a custom expression is reported as itself
+
+Both engines (ruling 154 of the language refinement plan). A value the
+engine refuses where it is written, inside the `custom` of a `gen()`
+record, answered `gen_custom` at the field. It answers its own code now,
+framed at its own place, at the field's path, then `custom`, then its
+place in the expression, also where nothing generates the field.
+
+| Document | 0.77.1 | Now |
+|---|---|---|
+| `v: 1 & gen({custom: {b: 50%}})` | `gen_custom` at `$.v` | `bare_punct` at `$.v.custom.b` |
+| `v: 1 & gen({custom: })` | `gen_custom` at `$.v` | `elided_value` at `$.v.custom` |
+
+Rows: `gen-custom-refused-*` of `test/spec/annotation-gen.tsv`. The rows
+`gen-custom-elided`, `gen-custom-elided-member`,
+`gen-custom-elided-element`, `gen-custom-bare-punct`,
+`gen-custom-unknown-function` and `gen-custom-spread-among-arguments`
+move from `gen_custom` to the value's own code.
+
 ## 0.77.1 — 2026-12-25
 
 The defects found in 0.77.0, fixed in both engines, and the first

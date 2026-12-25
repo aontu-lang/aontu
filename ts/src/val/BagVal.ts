@@ -20,6 +20,7 @@ import { empty, pendingMarkWrapper, repathInstance } from './Val'
 import { towardMember } from './admission'
 
 import { Val } from './Val'
+import { unmarkedTemplate } from './ConjunctVal'
 import { NilVal } from './NilVal'
 import { FeatureVal } from './FeatureVal'
 import { ExpectVal } from './ExpectVal'
@@ -325,8 +326,9 @@ export function putKey(out: any, key: string, val: any): void {
 
 
 // A template stands below the root, so a declaration in it is refused there.
-export function templateDeclares(bag: any): Val | undefined {
-  const t = bag.spread?.cj
+export function templateDeclares(bag: any, ctx: AontuContext): Val | undefined {
+  const cj = bag.spread?.cj
+  const t: any = undefined === cj ? undefined : unmarkedTemplate(cj, ctx)
   if (true !== t?.isMap) {
     return undefined
   }

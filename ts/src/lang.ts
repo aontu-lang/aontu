@@ -114,7 +114,7 @@ import { ListVal } from './val/ListVal'
 import { MapVal } from './val/MapVal'
 import { keyTable } from './val/BagVal'
 import { repathInstance } from './val/Val'
-import { landElisions, walkVals } from './walk'
+import { landElisions, refusedIn, walkVals } from './walk'
 import { AontuContext } from './ctx'
 import { descErr } from './err'
 import { NilVal } from './val/NilVal'
@@ -1071,6 +1071,9 @@ help isolate the syntax error.`,
     if (null == funcval) {
       val.refusedCall = { name: fname, args }
     }
+    else if (true === val.isConstraint && args.some((a: any) => undefined !== refusedIn(a))) {
+      val.refuseArg()
+    }
 
     return val
   }
@@ -1624,7 +1627,7 @@ help isolate the syntax error.`,
           return undefined
         }
 
-        const reservedRefusals: Val[] = []
+        const reservedRefusals: [string, Val][] = []
         for (const { key, tkn, why, details } of
           (r.u.aontu_key_refusals ?? []) as any[]) {
           const en: any = siteAt(addsite(new NilVal({ why }), r, ctx), tokenSite(tkn))
@@ -1634,7 +1637,7 @@ help isolate the syntax error.`,
           en.path = [...(r.k?.path ?? []), key]
           // A RESERVED KEY WAITS: its name is where the marks are kept.
           if ('reserved_key' === why) {
-            reservedRefusals.push(en)
+            reservedRefusals.push([key, en])
           }
           else {
             mo[key] = en
@@ -1780,25 +1783,27 @@ help isolate the syntax error.`,
         const deferred = mo[MERGE_KEY]
         delete mo[MERGE_KEY]
 
-        const merge = 0 < reservedRefusals.length ?
-          [...(deferred ?? []), ...reservedRefusals] : deferred
+        const refuseReserved = (map: any): void =>
+          reservedRefusals.forEach(([key, en]) => { map.peg[key] = en })
 
-        if (merge) {
+        if (deferred) {
           let mop = { ...mo }
 
           let mopv = addsite(new MapVal({ peg: mop }), r, ctx) as MapVal
           mopv.optionalKeys = optionalKeys
           mopv.aliasKeys = aliasKeys
           mopv.exportKeys = exportKeys
+          refuseReserved(mopv)
 
           r.node =
-            addsite(new ConjunctVal({ peg: [mopv, ...merge] }), r, ctx)
+            addsite(new ConjunctVal({ peg: [mopv, ...deferred] }), r, ctx)
         }
         else {
           r.node = addsite(new MapVal({ peg: mo }), r, ctx)
           r.node.optionalKeys = optionalKeys
           r.node.aliasKeys = aliasKeys
           r.node.exportKeys = exportKeys
+          refuseReserved(r.node)
         }
         if (landsFile) {
           for (const m of declaringMaps(r.node)) {

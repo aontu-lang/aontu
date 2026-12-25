@@ -809,6 +809,9 @@ help isolate the syntax error.`,
         if (null == funcval) {
             val.refusedCall = { name: fname, args };
         }
+        else if (true === val.isConstraint && args.some((a) => undefined !== (0, walk_1.refusedIn)(a))) {
+            val.refuseArg();
+        }
         return val;
     };
     // AN OPERATOR'S RESULT STANDS WHERE IT IS WRITTEN: a prefix's at its own
@@ -1289,7 +1292,7 @@ help isolate the syntax error.`,
                 en.path = [...(r.k?.path ?? []), key];
                 // A RESERVED KEY WAITS: its name is where the marks are kept.
                 if ('reserved_key' === why) {
-                    reservedRefusals.push(en);
+                    reservedRefusals.push([key, en]);
                 }
                 else {
                     mo[key] = en;
@@ -1429,22 +1432,23 @@ help isolate the syntax error.`,
             //  Handle defered conjuncts, e.g. `{x:1 @"foo"}`
             const deferred = mo[MERGE_KEY];
             delete mo[MERGE_KEY];
-            const merge = 0 < reservedRefusals.length ?
-                [...(deferred ?? []), ...reservedRefusals] : deferred;
-            if (merge) {
+            const refuseReserved = (map) => reservedRefusals.forEach(([key, en]) => { map.peg[key] = en; });
+            if (deferred) {
                 let mop = { ...mo };
                 let mopv = addsite(new MapVal_1.MapVal({ peg: mop }), r, ctx);
                 mopv.optionalKeys = optionalKeys;
                 mopv.aliasKeys = aliasKeys;
                 mopv.exportKeys = exportKeys;
+                refuseReserved(mopv);
                 r.node =
-                    addsite(new ConjunctVal_1.ConjunctVal({ peg: [mopv, ...merge] }), r, ctx);
+                    addsite(new ConjunctVal_1.ConjunctVal({ peg: [mopv, ...deferred] }), r, ctx);
             }
             else {
                 r.node = addsite(new MapVal_1.MapVal({ peg: mo }), r, ctx);
                 r.node.optionalKeys = optionalKeys;
                 r.node.aliasKeys = aliasKeys;
                 r.node.exportKeys = exportKeys;
+                refuseReserved(r.node);
             }
             if (landsFile) {
                 for (const m of declaringMaps(r.node)) {

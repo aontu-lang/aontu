@@ -206,7 +206,7 @@ class Aontu {
             }
             else {
                 ac._tableNames = (0, PlaceVal_1.tableNames)(pval);
-                ac._elided = (0, walk_1.elidedIn)(pval);
+                ac._refused = (0, walk_1.refusedIn)(pval);
                 let uni = new unify_1.Unify(pval, this.lang, ac, src);
                 errs = uni.err;
                 // Never nullish: Unify.res starts as the root Val, unite() returns a
@@ -243,7 +243,7 @@ class Aontu {
                     if (!uval.isNil && 0 === ac.err.length) {
                         (0, alias_1.aliasErrors)(ac, uval);
                         (0, relation_1.relationErrors)(ac, uval);
-                        const held = 0 < ac.err.length ? undefined : (0, walk_1.unreached)(uval, ac._elided);
+                        const held = 0 < ac.err.length ? undefined : (0, walk_1.unreached)(uval, ac._refused);
                         if (undefined !== held) {
                             ac.adderr(held);
                         }

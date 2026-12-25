@@ -200,7 +200,7 @@ edge-plus-chain	gens	a:1+2+3	{"a":6}
 edge-plus-nil	errc	a:nil+1	mapval_no_gen
 edge-unary-plus	gens	a:+5	{"a":5}
 edge-neg-hex	gens	a:-0xFF	{"a":-255}
-edge-decimal-budget-sum	errc	a:0d1e5000+0d1e-5000	mapval_no_gen
+edge-decimal-budget-sum	errc	a:0d1e5000+0d1e-5000	decimal_budget
 edge-bigdec-trailing	canon	a:0d1.50	{"a":0d1.5}
 edge-neg-zero	canon	a:-0.0	{"a":0.0}
 edge-bool-null-self	canon	b:true&true c:null&null	{"b":true,"c":null}

@@ -17,7 +17,7 @@ import { CloseFuncVal } from './val/CloseFuncVal'
 import { OpenFuncVal } from './val/OpenFuncVal'
 import { spreadId } from './val/Val'
 import { bagOf } from './val/SealVal'
-import { walkVals, collectNils, nilWithin, unreached } from './walk'
+import { walkVals, collectNils, nilWithin, refusedIn, unreached } from './walk'
 import { sizingResidue, templateDeclares } from './val/BagVal'
 import { MapVal } from './val/MapVal'
 import { collectDeprecations, walkBagVals, deprecationMessage,
@@ -136,13 +136,17 @@ const DEFAULT_DATA_URL = 'data'
 function stampUrl(v: any, url: string, seen?: Set<string>): Set<string> {
   const urls = seen ?? new Set<string>()
   urls.add(url)
-  walkVals(v, (n: any) => {
+  const seenVals = new Set<any>()
+  const stamp = (n: any): boolean => {
     if (null == n.site.url || '' === n.site.url) {
       n.site.url = url
     }
     urls.add(n.site.url)
+    // The refused value of a custom expression, which the walk passes by.
+    undefined !== n.refusal && walkVals(n.refusal[0], stamp, seenVals)
     return true
-  }, new Set())
+  }
+  walkVals(v, stamp, seenVals)
   return urls
 }
 
@@ -291,7 +295,7 @@ function anchorRefusals(data: any, anchored: string[], ctx: any): Anchored {
   const refused = new Map<string, any[]>()
   walkVals(data, (v: any) => {
     if (true === v.isNil || (0 < v.path.length &&
-      undefined !== (v.aliasDeclarationsAreRooted?.(ctx) ?? templateDeclares(v)))) {
+      undefined !== (v.aliasDeclarationsAreRooted?.(ctx) ?? templateDeclares(v, ctx)))) {
       v.path = [...anchored, ...v.path]
       refused.set(writtenKey(v, [v.why]), v.path)
     }
@@ -749,10 +753,10 @@ export function vet(
   const schemaVal: any = aontu.unify(schemaSrc, schemaOpts, schemaCtx)
   let held = nilWithin(schemaVal)
   // As generation does (ruling 146), a name no declaration makes is refused
-  // wherever it's written, and before an elided value nothing reaches.
+  // wherever it's written, and before a refused value nothing reaches.
   if (0 === schemaCtx.err.length && undefined === held) {
     aliasErrors(schemaCtx, schemaVal)
-    held = 0 < schemaCtx.err.length ? undefined : unreached(schemaVal, schemaCtx._elided)
+    held = 0 < schemaCtx.err.length ? undefined : unreached(schemaVal, schemaCtx._refused)
   }
   if (0 < schemaCtx.err.length || true === schemaVal?.isNil || undefined !== held) {
     const failure: any =
@@ -919,6 +923,7 @@ export function vet(
   // The meet stands at its own address, so a path that leads into it finds it.
   const pair: Val = anchored.reduceRight((v: Val, key: string) => new MapVal({ peg: { [key]: v } }, ctx),
     new ConjunctVal({ peg: [meetAnchor, dataVal] }, ctx))
+  const unreachedRefusal = refusedIn(dataVal)
   const unified: any = valAt(aontu.unify(pair, undefined, ctx), anchored)
 
   const seen = new Set<any>()
@@ -1017,12 +1022,12 @@ export function vet(
     }
   }
 
-  // An elided value the data writes where nothing generated reaches it.
-  const elided = ctx._elided
-  if (undefined !== elided && !findings.some((f) => 'error' === f.severity)) {
-    const nil: any = elided[0]
-    nil.path = elided[1]
-    findings.push(refusalOf(nil, ctx))
+  // A refused value the data writes where nothing generated reaches it.
+  if (undefined !== unreachedRefusal && !findings.some((f) => 'error' === f.severity)) {
+    const nil: any = unreachedRefusal[0]
+    nil.path = [...anchored, ...unreachedRefusal[1]]
+    materialise(nil, ctx)
+    findings.push(pointed(findingOf(nil, prov), nil.path))
   }
 
   const keyed = findings.map((f, i) => ({ key: orderKey(f, i), finding: f }))
