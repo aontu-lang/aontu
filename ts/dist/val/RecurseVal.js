@@ -124,12 +124,15 @@ class RecurseVal extends FeatureVal_1.FeatureVal {
     // One level of the definition, once it has assembled, as its own path copies it here.
     level(ctx) {
         const body = this.body(ctx);
-        if (undefined === body) {
+        if (undefined === body || (undefined !== this.rel && (0, RefVal_1.pendingCall)(body))) {
             return undefined;
         }
-        const level = (0, IdentFuncVal_1.undeclared)((0, SealVal_1.liftCopy)(body.clone(ctx, { dup: true, path: [...ctx.path] }), false));
+        const level = (0, IdentFuncVal_1.undeclared)(body.clone(ctx, { dup: true, path: [...ctx.path] }));
         (0, Val_1.repathInstance)(level, level.path);
-        return (0, RefVal_1.rereadAt)(ctx, level, ctx.path, undefined, undefined === this.rel);
+        if (undefined !== this.rel) {
+            (0, RefVal_1.asRead)(level);
+        }
+        return (0, SealVal_1.liftCopy)((0, RefVal_1.rereadAt)(ctx, level, ctx.path, undefined, undefined === this.rel), false);
     }
     unify(peer, ctx) {
         const p = peer;
@@ -465,6 +468,11 @@ function leadsAs(ref, target) {
 // One by a call that may answer without this path is undefined until a settled pass changes nothing.
 function leadsBack(ctx, ref, v, target) {
     const rel = leadsAs(ref, target);
+    // A place still to assemble that the path stands in is one it leads back to.
+    if (undefined !== rel && target.length < ref.path.length && target.every((s, i) => s === '' + ref.path[i]) &&
+        (0, RefVal_1.pendingCall)(v)) {
+        return true;
+    }
     const key = [ref.template, rel?.canon, ...target].join('\u0000');
     let of = ctx.ways.get(v);
     if (undefined === of) {

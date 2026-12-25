@@ -92,19 +92,21 @@ func (r *RecurseVal) body(ctx *Ctx) Val {
 // level is one level of the definition, once it has assembled, as its own path copies it here.
 func (r *RecurseVal) level(ctx *Ctx) Val {
 	bodyv := r.body(ctx)
-	if nil == bodyv {
+	if nil == bodyv || (nil != r.rel && pendingCall(bodyv)) {
 		return nil
 	}
-	level := undeclared(liftCopy(instanceClone(bodyv, cp(r.path)), false))
+	level := undeclared(instanceClone(bodyv, cp(r.path)))
 	forceRootPath(level, cp(r.path))
 	// A body that sits deeper than this place takes its paths from the place, as a copy does.
 	if at := bodyv.vpath(); len(r.path) < len(at) && !slices.Contains(at, "&") {
 		setPaths(level, cp(r.path))
 	}
+	mode := rereadBack
 	if nil != r.rel {
-		return rereadAt(level, cp(r.path), rereadWaits)
+		asRead(level, false)
+		mode = rereadWaits
 	}
-	return rereadAt(level, cp(r.path), rereadBack)
+	return liftCopy(rereadAt(level, cp(r.path), mode), false)
 }
 
 // asked is what the path comes to now: this recursion again, or a value that doesn't lead back.
@@ -618,6 +620,10 @@ func leadsBack(ctx *Ctx, rv *RefVal, v Val, target []string) (back, unsure bool)
 	from := ""
 	if rv.isRelative() && !rv.spells(target) {
 		rel, from = rv, rv.Canon()
+		// A place still to assemble that the path stands in is one it leads back to.
+		if len(target) < len(rv.path) && slices.Equal(target, rv.path[:len(target)]) && pendingCall(v) {
+			return true, false
+		}
 	}
 	key := wayKey{ctx.root, v, strings.Join(target, "\x00"), rv.template, from}
 	if open, known := ctx.ways[key]; known {

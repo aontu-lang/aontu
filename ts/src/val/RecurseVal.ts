@@ -26,7 +26,7 @@ import { unite } from '../unify'
 import { propagateMarks, walkPrefs } from '../utility'
 import { trialSchemas } from '../walk'
 import { liftCopy } from './SealVal'
-import { rereadAt } from './RefVal'
+import { rereadAt, asRead, pendingCall } from './RefVal'
 import { repathInstance } from './Val'
 
 
@@ -149,12 +149,15 @@ class RecurseVal extends FeatureVal {
   // One level of the definition, once it has assembled, as its own path copies it here.
   level(ctx: AontuContext): Val | undefined {
     const body = this.body(ctx)
-    if (undefined === body) {
+    if (undefined === body || (undefined !== this.rel && pendingCall(body))) {
       return undefined
     }
-    const level = undeclared(liftCopy(body.clone(ctx, { dup: true, path: [...ctx.path] } as any), false))
+    const level = undeclared(body.clone(ctx, { dup: true, path: [...ctx.path] } as any))
     repathInstance(level, level.path)
-    return rereadAt(ctx, level, ctx.path, undefined, undefined === this.rel)
+    if (undefined !== this.rel) {
+      asRead(level)
+    }
+    return liftCopy(rereadAt(ctx, level, ctx.path, undefined, undefined === this.rel), false)
   }
 
 
@@ -558,6 +561,11 @@ function leadsAs(ref: any, target: string[]): any {
 // One by a call that may answer without this path is undefined until a settled pass changes nothing.
 function leadsBack(ctx: AontuContext, ref: any, v: Val, target: string[]): boolean | undefined {
   const rel = leadsAs(ref, target)
+  // A place still to assemble that the path stands in is one it leads back to.
+  if (undefined !== rel && target.length < ref.path.length && target.every((s, i) => s === '' + ref.path[i]) &&
+    pendingCall(v)) {
+    return true
+  }
   const key = [ref.template, rel?.canon, ...target].join('\u0000')
   let of = ctx.ways.get(v)
   if (undefined === of) {

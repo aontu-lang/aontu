@@ -2,9 +2,11 @@ import type { Val, ValSpec } from '../type';
 import { AontuContext } from '../ctx';
 import { FeatureVal } from './FeatureVal';
 declare function holdsReread(v: any, made?: boolean): boolean;
+declare function asRead(v: any, arm?: boolean): void;
 declare const reads: (v: any) => boolean;
 declare function asData(v: any, back?: boolean): Val;
 declare function rereadAt(ctx: AontuContext, v: any, path: string[], made?: boolean, back?: boolean): Val;
+declare function pendingCall(v: any): boolean;
 declare function byPlace(v: Val): boolean;
 declare function meetTemplates(a: Val, b: Val, ctx: AontuContext, why: string): Val;
 declare function member(v: any, part: any): any;
@@ -58,4 +60,4 @@ declare class RefVal extends FeatureVal {
     gen(ctx: AontuContext): undefined;
     inspection(): string;
 }
-export { asData, byPlace, holdsReread, landPaths, landedAt, landsOnly, member, meetTemplates, reads, rereadAt, RefVal, };
+export { asData, byPlace, holdsReread, landPaths, landedAt, landsOnly, member, meetTemplates, reads, asRead, pendingCall, rereadAt, RefVal, };
