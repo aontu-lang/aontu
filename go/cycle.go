@@ -428,7 +428,7 @@ func (g *cycleGraph) makes(path []string) []cycleEdge {
 	if !ok {
 		for _, term := range (&cycleWalk{g: g}).termsAt(path, nil) {
 			for _, source := range cycleSources(term.v, nil) {
-				out = g.unguarded(cycleTerm{v: source}, true, true, out)
+				out = g.unguarded(cycleTerm{v: source}, 0, true, out)
 			}
 		}
 		out = slices.DeleteFunc(out, func(e cycleEdge) bool { return !g.beneathFrom(path, e.to) })
@@ -444,7 +444,7 @@ func (g *cycleGraph) read(path []string) []cycleEdge {
 		w := &cycleWalk{g: g, open: g.open, seen: map[*RefVal]map[string]bool{}}
 		terms := w.termsAt(path, nil)
 		for _, term := range append(terms, w.passed...) {
-			out = g.unguarded(term, true, false, out)
+			out = g.unguarded(term, 0, false, out)
 		}
 		g.reads[id] = out
 	}
@@ -498,23 +498,12 @@ func (g *cycleGraph) beneathFrom(at, from []string) bool {
 	return led[strings.Join(from, "\x00")]
 }
 
-// The place a reference names, or none where it can't say statically:
-// a variable step, or a relative path whose place depends on where a
-// call or a template stands.
-func cycleTarget(ref *RefVal, placed bool) ([]string, bool) {
-	if !ref.absolute && !placed {
-		return nil, false
+// The place a reference names, or none where a variable step, or where a call or a template stands, decides it.
+func cycleTarget(ref *RefVal, below int) []string {
+	if below < 0 && !ref.absolute {
+		return nil
 	}
-	parts := make([]string, 0, len(ref.peg))
-	for _, p := range ref.peg {
-		s, ok := p.(string)
-		if !ok {
-			return nil, false
-		}
-		parts = append(parts, s)
-	}
-	scope := ref.scope(ref.path)
-	return reduceDots(append(scope, parts...), ref.floor(scope))
+	return ref.pathBelow(below)
 }
 
 // A walk to a place. Once the tree settles, a step reads through a path to what it names, once each under the same
@@ -573,7 +562,7 @@ func (w *cycleWalk) bags(t cycleTerm) []cycleTerm {
 			out = append(out, u)
 			continue
 		}
-		if to, ok := cycleTarget(ref, true); ok {
+		if to := cycleTarget(ref, 0); nil != to {
 			for _, t := range w.termsAt(to, u.took) {
 				out = append(out, w.bags(t)...)
 			}
@@ -661,16 +650,16 @@ func cycleTake(took []cycleTook, by, at int, v Val) []cycleTerm {
 	return []cycleTerm{{v, took}}
 }
 
-// The places a term reads with no key and no element between, where `placed` says a relative path in it still stands
-// where it is written. Only a trial's count and branches are read, so `contains` keeps its member term and `rest` all
-// but a cover's `if`, as the definition reads them.
-func (g *cycleGraph) unguarded(t cycleTerm, placed, source bool, out []cycleEdge) []cycleEdge {
-	var kids, choice []Val
+// The places a term reads with no key and no element between, a relative path in it as many children below where it is
+// written as `below` says, or nowhere the walk can say. Only a trial's count and branches are read, so `contains`
+// keeps its member term and `rest` all but a cover's `if`, as the definition reads them.
+func (g *cycleGraph) unguarded(t cycleTerm, below int, source bool, out []cycleEdge) []cycleEdge {
+	var kids, results []Val
 	call := true
 	f, _ := t.v.(*FuncVal)
 	switch n := t.v.(type) {
 	case *RefVal:
-		if to, ok := cycleTarget(n, placed); ok {
+		if to := cycleTarget(n, below); nil != to {
 			out = append(out, cycleEdge{n, to, t.took})
 		}
 		return out
@@ -679,16 +668,16 @@ func (g *cycleGraph) unguarded(t cycleTerm, placed, source bool, out []cycleEdge
 	case *FuncVal:
 		if opened := (&cycleWalk{open: g.open}).opens(n); nil != opened {
 			for _, c := range opened.choice {
-				out = g.unguarded(cycleTerm{c, t.took}, placed && !opened.own, source, out)
+				out = g.unguarded(cycleTerm{c, t.took}, below, source, out)
 			}
 			for _, r := range g.taken(n, t.took, opened) {
-				out = g.unguarded(r, placed, source, out)
+				out = g.unguarded(r, below, source, out)
 			}
 			return out
 		}
 		kids = cycleCallArgs(n, source)
 		if "match" == n.name {
-			choice, _ = matchParts(n.peg)
+			_, results = matchParts(n.peg)
 		}
 	default:
 		kids, call = cycleJoined(t.v), false
@@ -696,12 +685,19 @@ func (g *cycleGraph) unguarded(t cycleTerm, placed, source bool, out []cycleEdge
 	for i, k := range kids {
 		if nil != k {
 			terms := []cycleTerm{{k, t.took}}
-			if nil != g.by && nil != f && "match" == f.name && !slices.Contains(choice, k) {
+			result := slices.Contains(results, k)
+			if result && nil != g.by {
 				terms = cycleTake(t.took, g.by(f), i, k)
 			}
-			here := placed && (!call || (nil != g.open && !landsElsewhere(t.v, i)))
+			at := below
+			// What a condition in a source reads from its child is still to be refused beneath the place (ruling 141).
+			if result && nil == g.open || source && landsElsewhere(t.v, i) {
+				at = -1
+			} else if call {
+				at = argBelow(t.v, i, below)
+			}
 			for _, term := range terms {
-				out = g.unguarded(term, here, source, out)
+				out = g.unguarded(term, at, source, out)
 			}
 		}
 	}

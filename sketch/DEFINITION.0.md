@@ -5056,7 +5056,37 @@ until the phase that encodes it lands.
    **Ruled 2026-12-10 (the project's owner): a cycle.** A call whose
    argument names its own place is a cycle, as `pack` over its whole
    place is, and as `%T = match(%T, integer, 1, 2)` is in all three.
-   The definition moves for `match` and `apply`.
+   The definition moves for `match` and `apply`. **Built 2026-12-25** in
+   all three. The definition's own half: `Val.dropSelf` leaves out a
+   `match` or a `must` that reads beneath its place, as decisions 63, 76
+   and 85 have it, and no longer one that names the whole place, whose
+   value waits for the term itself, so the alias-cycle rule finds it
+   (`Val.readInto`), in a recursive name's body too (`Decls.callsMade`).
+   A `filter`'s condition that names the `filter`'s place counts among
+   them. The engines' half is the path from the call: the search before
+   evaluation followed a path from the top into every argument, operand
+   and condition, and a relative one nowhere, since it couldn't say where
+   a call reads it from. It can now (`argPlace` in
+   `ts/src/val/PrefVal.ts`, `argBelow` in `go/pref.go`): from the call's
+   own place, or, in a `filter`'s condition, from the child it's tried
+   on, a step beneath it. So `x: {n: maybe(.n) | 3}` is the cycle
+   `x: {n: maybe($.x.n) | 3}` was, and two fields that bound each other
+   by relative paths are one, which moves seventeen rows both engines had
+   pinned: the definition calls each an `error`. The definition also
+   waits for a path before it decides by it, as both engines do: a
+   `filter` whose condition writes one (#1282), a `match` whose pattern
+   does, and a trial that reads one keep their term as written until a
+   round reads the path (`Val.unread`), so a cycle the result closes is
+   the schema's. Rows `oc0` on of `test/spec/def-path.tsv` and of
+   `test/spec/def-gen.tsv` hold it. What the walk still reads as before:
+   a relative path in a `match`'s result before evaluation (decision
+   143), one in the condition of a generator's source (decision 141),
+   and the calls of a spread's template, which only evaluation follows
+   (#1322). A `filter` whose condition names its place in an arm of a
+   choice through a member beside it, `a: filter([1], ..b | 1)` with
+   `b: .a`, is a cycle in both engines and none in the definition, which
+   writes such a condition out where the copy stands, until decision 139
+   is built (#1228).
 
 141. **A generator's source that holds a member reading beneath its
    place.** Raised by #1230 while building ruling 134.
@@ -5089,8 +5119,7 @@ until the phase that encodes it lands.
    subject and patterns, unless one of those reads beneath the `match`'s
    own place, which the data supplies (decisions 63 and 85). One in a
    result that names its own whole place is a cycle, as it is where the
-   schema writes it on its own, though not yet by a relative path
-   (decision 140). A path that steps through another path reads what
+   schema writes it on its own (decision 140). A path that steps through another path reads what
    that one names. A template in a result meets its members once the data
    takes the result (decision 124), so a cycle through one is the data's.
    The walk starts at the document's root whatever it is, a list, a rider

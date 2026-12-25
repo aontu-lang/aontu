@@ -8,6 +8,47 @@ each change affects.
 
 ## Unreleased
 
+### A call that names its own place is a cycle, whichever way the path is written
+
+Both engines and the definition (ruling 140, #1229). A reference that
+reaches itself with no key and no element between names no definition,
+and the engines refuse it before evaluation, as `path_cycle`. They
+followed a path from the top so into the arguments of a call, an
+operation or a check, but not a relative path. Evaluation found some of
+those, and missed one beside another term, in an arm of a choice, in a
+check, and inside a sealed or a marked map (#1272). Each is `path_cycle`
+now, as the same document with its path written from the top was already:
+
+| Document | 0.77.0 | Now |
+|---|---|---|
+| `x: {lo: *1 \| integer & max(.hi), hi: *9 \| integer & min(.lo)}` | `{"x": {"hi": 9, "lo": 1}}` | `path_cycle` |
+| `x: {n: maybe(.n) \| 3}` | `{"x": {"n": 3}}` | `path_cycle` |
+| `a: filter([1, 2], ..a)` | `{"a": []}` | `path_cycle` |
+| `r: hide({b: upper(.b)})` | `{}` | `path_cycle` |
+| `a: {t: 1} & match(.a, {t: 1}, {y: 2})` | `mapval_no_gen` | `path_cycle` |
+
+A `filter`'s condition reads a relative path from the child it tries, so
+`..a` there names the `filter`'s own place, and `..b` the field beside
+it. Two fields that bound each other are such a cycle, as they were with
+`max($.x.hi)` and `min($.x.lo)`. A `must` beside the map holds the rule,
+since it reads both fields: `must({hi: min(.lo)}, "hi is below lo")`.
+
+The definition moves where both engines stood. It resolved a `match` and
+an `apply` over their own whole place, `a: {t: 1} & match($.a, {t: 1},
+{y: 2})`, and a `filter` whose condition names the `filter`'s place,
+`a: filter([1, 2], $.a)`. Each is the schema's error now. It also
+decided a `filter` by its condition, and a `match` by its pattern,
+before it had read a path that either one holds, so it missed a cycle
+the result closes (#1282): `x: match(filter([1, 2], $.k), close([2]),
+$.x, 1)` beside `k: 2` was `valid`. Both wait for the path now, as they
+do in the engines. So does a check over a call that holds one: with
+`b: 1` and `c: $.a` beside it, `a: must(copy($.b), "m")` was an `error`
+and is `incomplete`.
+
+Rows: `oc0` on in `test/spec/def-path.tsv` and in
+`test/spec/def-gen.tsv`. Thirteen rows of `test/spec/maybe.tsv` and four
+of `test/spec/constraint-cross.tsv` move.
+
 ### A default inside another judges its own paths
 
 Both engines. A path in a default that names nothing there is the
@@ -49,9 +90,8 @@ forgiven:
 |---|---|---|
 | `x: {n: maybe(.n)}` | `{"x": {}}` | `path_cycle` |
 | `a: maybe(.b)`, `b: maybe(.a)` | `{}` | `path_cycle` |
-| `x: {n: maybe(.n) \| 3}` | `{"x": {"n": 3}}` | the same |
 
-Both 0.76.3 builds answer the first and the last as 0.77.0 does.
+Both 0.76.3 builds answer the first as 0.77.0 does.
 
 Within a pass, both engines now read a default's value once, and keep
 what a path reads at a place. The definition doesn't change. Rows: `dd0`

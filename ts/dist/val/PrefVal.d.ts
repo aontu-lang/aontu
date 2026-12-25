@@ -3,6 +3,7 @@ import { AontuContext } from '../ctx';
 import { FeatureVal } from './FeatureVal';
 declare function prefInnerPeg(v: Val): Val;
 declare function landsElsewhere(n: any, i: number): boolean;
+declare function argPlace(n: any, i: number, at: string[]): string[] | null;
 declare function strictRefs(v: Val, found: (ref: any, at: any[]) => void, base?: [number, any[]], top?: boolean, tmpl?: boolean, waits?: (match: any, tmpl?: boolean) => void): void;
 declare function restTerms(ctx: AontuContext, to: any[]): [any, any[]][];
 declare const lends: (term: any, parts: any[]) => boolean;
@@ -48,4 +49,4 @@ declare class PrefVal extends FeatureVal {
     gen(ctx?: AontuContext): any;
 }
 declare function prefText(v: any, text: (peg: Val) => string, lent?: boolean): string;
-export { PrefVal, prefInnerPeg, prefText, strayIn, strayHeld, restTerms, lends, freshPeer, readsOwnArm, strictRefs, strictStray, landsElsewhere, namesNothing, awaitedAt, placed, };
+export { PrefVal, prefInnerPeg, prefText, strayIn, strayHeld, restTerms, lends, freshPeer, readsOwnArm, strictRefs, strictStray, argPlace, landsElsewhere, namesNothing, awaitedAt, placed, };

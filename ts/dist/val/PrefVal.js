@@ -11,6 +11,7 @@ exports.freshPeer = freshPeer;
 exports.readsOwnArm = readsOwnArm;
 exports.strictRefs = strictRefs;
 exports.strictStray = strictStray;
+exports.argPlace = argPlace;
 exports.landsElsewhere = landsElsewhere;
 exports.namesNothing = namesNothing;
 exports.awaitedAt = awaitedAt;
@@ -54,6 +55,10 @@ function strayRef(v, which, at) {
 function landsElsewhere(n, i) {
     return true === n.isRelateFunc ||
         (0 < i && (true === n.isEachFunc || true === n.isPackFunc || true === n.isEmitFunc || true === n.isFilterFunc));
+}
+// The place an argument of a call at `at` reads from: there, the child a filter's condition is tried on, or none to say.
+function argPlace(n, i, at) {
+    return !landsElsewhere(n, i) ? at : true === n.isFilterFunc ? [...at, '&'] : null;
 }
 // The paths of a term nothing evaluates that still have to name something: none at the top of maybe(), a rider's value
 // there but no default's, none in a filter's condition, and no relative one in a generator's, emit's or link's template.
@@ -572,5 +577,5 @@ function prefText(v, text, lent = false) {
     const inner = true === peg.isPref && '' === (0, rider_1.riderText)('', peg) &&
         !peg.mark.type && !peg.mark.hide ? prefText(peg, text, narrowed) : text(peg);
     return '*' + (0, PlusOpVal_1.grouped)(inner, narrowed ? '|+' : '&|+');
-} /* node:coverage ignore next 19 */
+} /* node:coverage ignore next 20 */
 //# sourceMappingURL=PrefVal.js.map

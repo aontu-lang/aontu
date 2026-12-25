@@ -192,8 +192,7 @@ function cycleIn(s, follow) {
         }
         return undefined;
     };
-    // A cycle is reported where the document first reaches it, as the
-    // engines report one they meet while evaluating.
+    // A cycle is reported where the document first reaches it, as the engines report one they meet while evaluating.
     for (; s.at < s.from.length; s.at++) {
         let found = enter(s.from[s.at]);
         while (undefined === found && 0 < stack.length) {
@@ -397,7 +396,7 @@ function unguarded(g, term, from, source, out) {
     }
     const opened = g.open?.(v);
     if (undefined !== opened) {
-        opened.choice.forEach((c) => unguarded(g, { v: c, took }, opened.own ? null : from, source, out));
+        opened.choice.forEach((c) => unguarded(g, { v: c, took }, undefined === from ? v.path : from, source, out));
         taken(term, opened, g.by).forEach((r) => unguarded(g, r, from, source, out));
         return out;
     }
@@ -405,11 +404,13 @@ function unguarded(g, term, from, source, out) {
         true === v.isFunc ? callArgs(v, source) :
             Array.isArray(v.peg) ? v.peg : [v.peg];
     const call = true === v.isConstraint || true === v.isFunc;
-    const asked = undefined !== g.by && true === v.isMatchFunc ? v.choice() : kids;
+    const asked = true === v.isMatchFunc ? v.choice() : kids;
     kids.forEach((k, i) => {
-        const at = !call ? from :
-            undefined === g.open || (0, PrefVal_1.landsElsewhere)(v, i) ? null : true === v.isConstraint && undefined === from ? v.path : from;
-        const terms = asked.includes(k) ? [{ v: k, took }] : take(took, g.by(v), i, k);
+        const result = !asked.includes(k);
+        // What a condition in a source reads from its child is still to be refused beneath the place (ruling 141).
+        const unread = result && undefined === g.open || source && (0, PrefVal_1.landsElsewhere)(v, i);
+        const at = !call || null === from ? from : unread ? null : (0, PrefVal_1.argPlace)(v, i, from ?? v.path);
+        const terms = result && undefined !== g.by ? take(took, g.by(v), i, k) : [{ v: k, took }];
         terms.forEach((t) => unguarded(g, t, at, source, out));
     });
     return out;

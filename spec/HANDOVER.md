@@ -50,8 +50,8 @@ ADR-105 in [`ADR.md`](../ADR.md).
   1,442 theorems, none resting on `sorry`. The oracle is `Oracle.lean`
   and 74 modules in `spec/Oracle/`, 19,061 lines.
 - **The thirteen rulings of 2026-12-10**, decisions 139 to 151: 142 and
-  145 to 151 are built and merged, 143 is begun, and 139, 140, 141, and
-  144 aren't started.
+  145 to 151 are built and merged, 143 is begun, 140 is built since, and
+  139, 141, and 144 aren't started.
 - **Two rulings of 2026-12-17**, decisions 157 and 158: 158 is built,
   and 157, which isn't started, comes next. #1246, yes: a relative path
   inside a list element that a mark leaves out,
@@ -88,10 +88,6 @@ What's left, each in an issue or a ruling of its own:
   its own place, `x: match($.k, 2, {b: integer} & match($.x.b, 1, {c: 1},
   {c: 2}), {c: 3})`, which both engines answer as decision 63 rules:
   `Val.dropSelf` doesn't look inside a selection's results (#1183).
-- A `match` that names its own whole place by a relative path,
-  `b: match(.b, 1, 3, 4)`, is still no cycle in all three. Ruling 140
-  makes it one, so its pull request makes `Val.dropSelf` drop only a
-  reading beneath the place, and look inside results.
 
 ## Ruling 158: built
 
@@ -106,9 +102,6 @@ What's left, each in an issue of its own:
 
 - A generator over a waiting `match` is a cycle in the definition
   whichever result closes it, since no call over one reads yet (#1203).
-- A cycle through a `filter` whose condition names a path is `valid` in
-  the definition, which reads the condition before the path (#1282). The
-  engines' row for one is in `test/spec/budget.tsv`.
 - A `match` in a result that reads its own place still stands there for
   every result in both engines, where the definition takes the result
   its own `b: 1` picks in `{b: 1} & match(1, $.x.b, {c: 1}, {c: $.y})`
@@ -159,8 +152,8 @@ no existing row moves. Against the definition:
 | `a: match(0, $.b, 1, 2)`, `b: $.a` | `valid`, `incomplete`, `valid` | `error` | `incomplete` |
 
 Six more cases agree in all three already, with the diff and without
-it. The sixth row is ruling 140's, which moves the definition to the
-engines' `error`, and the seventh is #1248. The last two read a path in
+it. The sixth row is ruling 140's, which has since moved the definition
+to the engines' `error`, and the seventh is #1248. The last two read a path in
 a pattern, which the definition answers and both engines, with the
 diff, wait on. That's an engine defect to file, outside ruling 143.
 
@@ -174,7 +167,6 @@ they answer `path_cycle`, since the search runs on every tree.
 | Ruling | Issue | What moves |
 |---|---|---|
 | 139 | #1228 | the definition: a cycle in any arm of a choice is the schema's error, an arm that fails included; both engines stand, and #1255, their half below the top, can go with it |
-| 140 | #1229 | the definition: a `match` or an `apply` over its own whole place is a cycle, as `pack` is |
 | 141 | #1230 | the definition and both engines: a generator's source that reads beneath the generator's place anywhere, its members included, is a cycle |
 | 144 | #1233 | the definition: a named `emit` table is `valid` as the inline one is; both engines read a path into the node, in a named table, from the node |
 | 157 | #1246 | the definition, as above |
@@ -196,7 +188,8 @@ they answer `path_cycle`, since the search runs on every tree.
   pattern where the subject is settled, which both engines refuse.
 - **#1271, #1272:** both engines leave a `match` waiting inside
   `deprecate(…)`, `close(…)`, `open(…)` or a mark where the data has
-  settled it, and miss some path cycles there.
+  settled it, and miss a path cycle there that runs through a spread that
+  is a path.
 - **#1273, #1274:** the definition misses a cycle through a spread that
   is a path at a member a `match` supplies, and is `incomplete` on
   `hide(…)` or `type(…)` around a whole document.

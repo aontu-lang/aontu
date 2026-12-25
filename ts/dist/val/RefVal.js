@@ -961,8 +961,8 @@ class RefVal extends FeatureVal_1.FeatureVal {
         return rec;
     }
     detectRefCycle(ctx) {
-        const chase = (ref, ancestors) => {
-            const rp = ref.plainRefPath();
+        const chase = (ref, ancestors, at) => {
+            const rp = ref.plainRefPath(at);
             if (null == rp) {
                 return false;
             }
@@ -985,12 +985,11 @@ class RefVal extends FeatureVal_1.FeatureVal {
             }
             else if (node.isFunc && Array.isArray(node.peg)) {
                 // Nothing reads a match's result before it's taken.
-                for (const arg of node.isMatchFunc ? node.choice() : node.peg) {
-                    if (null != arg && arg.isRef && chase(arg, ancestors)) {
-                        found = true;
-                        break;
-                    }
-                }
+                const args = node.isMatchFunc ? node.choice() : node.peg;
+                found = args.some((arg, i) => {
+                    const at = (0, PrefVal_1.argPlace)(node, i, rp);
+                    return true === arg?.isRef && (arg.absolute || null !== at) && chase(arg, ancestors, at);
+                });
             }
             ancestors.delete(key);
             return found;

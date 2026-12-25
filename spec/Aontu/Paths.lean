@@ -2316,12 +2316,23 @@ schema's own tree reads it (`Decls.ownPlace`). -/
 def Decls.bodyRoots (ds : Decls) (ns : List String) : List Val :=
   ns.map ds.ownPlace
 
+/-- Whether the terms `vs` a selection or a `must` tries read into the
+place `here`: a member of it, or the place under a key or an element,
+which the rest of the document settles (decisions 63, 76 and 85). Where
+one reads the place with no key and no element between, as `$.a` does at
+`a`, they close a cycle, which the alias-cycle rule refuses (decision
+140). -/
+def Val.readInto (here : List Seg) (vs : List Val) : Bool :=
+  !vs.any (fun v => v.pathsToAliases.unguardedRefs.contains (pathName here)) &&
+    vs.any fun v => v.paths.any here.isPrefixOf
+
 mutual
 /-- The term with each selection whose scrutinee or a pattern, and each
-`must` whose condition, holds a path into the place it stands at read as
-`any`, at any depth of maps, lists, meets, disjunctions, preferences and
-riders: what the rest of the document holds there, which such a path
-reads, without the term's own arms (decisions 63, 76 and 85). -/
+`must` whose condition, reads into the place it stands at
+(`Val.readInto`) read as `any`, at any depth of maps, lists, meets,
+disjunctions, preferences and riders: what the rest of the document
+holds there, which such a path reads, without the term's own arms
+(decisions 63, 76 and 85). -/
 def Val.dropSelf (here : List Seg) : Val → Val
   | .map fs spread closed => .map (selfDropFields here fs) spread closed
   | .list items spread closed => .list (selfDropItems here 0 items) spread closed
@@ -2331,9 +2342,8 @@ def Val.dropSelf (here : List Seg) : Val → Val
   | .ride k v r => .ride k (v.dropSelf here) r
   | .link v t => .link (v.dropSelf here) t
   | .select s arms d =>
-    if s.paths.any here.isPrefixOf || arms.any (fun a => a.1.paths.any here.isPrefixOf) then .any
-    else .select s arms d
-  | .must c m => if c.paths.any here.isPrefixOf then .any else .must c m
+    if Val.readInto here (s :: arms.map (·.1)) then .any else .select s arms d
+  | .must c m => if Val.readInto here [c] then .any else .must c m
   | v => v
 
 def selfDropFields (here : List Seg) : List (String × Bool × Val) → List (String × Bool × Val)
@@ -2370,10 +2380,13 @@ copy of one placed where a use stands (`isCopyOf`), read where no place
 is yet (`Decls.readU`), its calls and its selections made, so that each
 unfolding of the name, at a meet or by the checker, holds them made, as
 both ports make them wherever the body stands. One that waits on a
-reference, a hole or what the data writes stays as written. -/
+reference, a hole or what the data writes stays as written, and so does
+the whole body of a name that refers to itself with no key and no element
+between, so that the alias-cycle rule finds it there (decision 140). -/
 def Decls.callsMade (ds : Decls) : Decls :=
   ds.map fun d =>
-    if ds.recursiveB d.1 || ds.any (fun e => isCopyOf e.1 d.1 && ds.recursiveB e.1) then (d.1, ds.readU d.2)
+    if !ds.unguardedB d.1 &&
+        (ds.recursiveB d.1 || ds.any (fun e => isCopyOf e.1 d.1 && ds.recursiveB e.1)) then (d.1, ds.readU d.2)
     else d
 
 /-- The schema's own tree, with the bodies' own places: the normal form

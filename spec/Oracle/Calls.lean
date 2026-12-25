@@ -719,6 +719,10 @@ theorem filterSources_generate : ∀ x ∈ filterSources,
 
 theorem filterSources_wf : ∀ x ∈ filterSources, x.1.wf = true := by decide
 
+theorem filterSources_read : ∀ x ∈ filterSources, ∀ k, (expandF [] k x.2.1).unread = false := by
+  simp only [filterSources, List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq]
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;> intro k <;> rcases k with _ | _ | _ | _ | k <;> rfl
+
 theorem dataArg_term (ds : Decls) (j : Data) : ds.dataArg j.term = j.term := by
   cases j <;> rfl
 
@@ -733,10 +737,10 @@ theorem filterCases_readable : ∀ c ∈ filterCases, (Decls.readR [] (vetDoc c)
   refine readR_call_checkableA (.inr ⟨_, _, rfl⟩)
     (fun k => by cases k <;> simp only [expandF, dataArg_term, Val.filled, expandF_term, hw]) fun k => ?_
   cases k with
-  | zero => exact resolveD_filter_checkableA hj hn
+  | zero => exact resolveD_filter_checkableA (filterSources_read _ hm 0) hj hn
   | succ k =>
     simp only [expandF, dataArg_term, expandF_term]
-    exact resolveD_filter_checkableA hj hn
+    exact resolveD_filter_checkableA (filterSources_read _ hm k) hj hn
 
 /-- A `filter` in an `each` template binds its own hole, and its source
 reads the template's member. The condition is arithmetic, so the reading
