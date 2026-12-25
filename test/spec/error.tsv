@@ -157,3 +157,12 @@ errc-func-named-to-string	errc	x: toString()	unknown_function
 errc-func-named-proto	errc	x: __proto__(1)	unknown_function
 errc-var-named-constructor	errc	x: $constructor	unknown_var
 errc-var-named-proto	errc	x: $__proto__	unknown_var
+
+# What a call answers stands where the call is written. Of a conflict's
+# two halves the one written later leads, in a document with no file
+# too, and one with a place leads over one with none.
+errm-frame-super-in-a-template	err	x: {&: 1, c: super(true)}	--> <no-file>:1:14
+errm-frame-move-of-a-choice	err	x: move((1 | 3))	--> <no-file>:1:4
+errm-frame-later-half-leads	err	x: {&: (true | 1), c: $.x}	has no valid alternatives.\n\n Cannot unify value: $.x with value: true|1
+errm-frame-half-with-a-place-leads	err	s: 5\np: $.s + 1\np: 7	(kinds: Integer & Float).\n\n Cannot unify value: 7 with value: 6
+errm-frame-half-with-a-place-leads-in-a-file	err	@"__FIXTURES__/placeless_half.aontu"	(kinds: Integer & Float).\n\n Cannot unify value: "a" with value: 2

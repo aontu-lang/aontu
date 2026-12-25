@@ -288,7 +288,7 @@ const makeIntegerVal = (v, c) => new IntegerVal_1.IntegerVal({ peg: v }, c);
         (0, expect_1.expect)(i11.site).include({
             col: 1,
             row: 1,
-            url: undefined,
+            url: '',
         });
     });
     (0, node_test_1.it)('integer', () => {

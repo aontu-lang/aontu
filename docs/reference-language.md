@@ -3756,7 +3756,9 @@ Example: `content("export const N = 1\n")`
 Deep copy of a value or referenced node. It clears the `type` and
 `hide` marks and any seal, at every depth, in a choice and a default
 too, of any argument, a literal's as a reference's, so the copy is
-visible and open. What `open()` holds stays held in the copy. A call in
+visible and open. What `open()` holds stays held in the copy, and a seal
+written in a spread's template still closes each member that the
+template reaches. A call in
 the argument reads its own arguments as it does outside a copy, and what
 it makes is copied. The definition holds it (`callTerm` in
 `spec/Aontu/Verdict.lean`), rows cp0 on of `test/spec/def-path.tsv`.
@@ -6807,6 +6809,11 @@ A check or a call [over a field that's still a
 kind](#cross-field-bounds-and-residuation) waits in a marked member too:
 `t: type({ lo:integer hi:integer & min(.lo) })` generates `{}`.
 
+A mark hides no error. A conflict in a marked value, or a path in it
+that names nothing, is refused with the meet written inside the mark or
+beside it: `type({ s:integer u:.t }) & { s:"a" }` is `no_scalar_unify`,
+as `type({ s:integer u:.t } & { s:"a" })` is.
+
 A meet carries the marks of both its sides, whichever side's value it
 answers, so a mark met with `any` marks the value it meets:
 
@@ -6822,15 +6829,17 @@ b: integer & hide(integer)
 A spread copies its template to each member without the marks written
 around it, which belong to the template and not to its members. A mark
 on a field of the template belongs to that field, so each member's
-field takes it:
+field takes it. A copy lifts it with the other marks, for the members it
+copies and for those the use adds:
 
 ```aontu
 a: { &: hide({ n:1 }) } & { x: {} }
 b: { &: { n:hide(1) m:2 } } & { y: {} }
+c: $.b & { z: {} }
 ```
 
 ```json
-{"a":{"x":{"n":1}},"b":{"y":{"m":2}}}
+{"a":{"x":{"n":1}},"b":{"y":{"m":2}},"c":{"y":{"m":2,"n":1},"z":{"m":2,"n":1}}}
 ```
 
 **A type is a definition, and its instances are closed.** The

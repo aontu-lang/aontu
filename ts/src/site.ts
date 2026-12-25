@@ -20,7 +20,7 @@ type ViaSite = {
 // WHERE AN INCLUDE LOADED a value another file wrote: the key it stands
 // under is written there, though the value keeps its own file's site.
 type LoadSite = {
-  row: number, col: number, url?: string,
+  row: number, col: number, url: string,
 }
 
 type IncludeLoad = {

@@ -16,7 +16,7 @@ type ViaSite = {
 type LoadSite = {
     row: number;
     col: number;
-    url?: string;
+    url: string;
 };
 type IncludeLoad = {
     path: string;

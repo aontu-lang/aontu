@@ -404,7 +404,7 @@ describe('val-basic', function() {
     expect((i11 as any).site).include({
       col: 1,
       row: 1,
-      url: undefined,
+      url: '',
     })
   })
 

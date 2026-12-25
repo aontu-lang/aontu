@@ -66,7 +66,7 @@ class NilVal extends Val {
         nil.secondary = bv
 
         let bv_loc_wins =
-          (nil.site.url === bv.site.url) && (
+          (nil.site.url === bv.site.url || ('' === nil.site.url && 0 > nil.site.row)) && (
             (nil.site.row < bv.site.row) ||
             (nil.site.row === bv.site.row && nil.site.col < bv.site.col)
           )

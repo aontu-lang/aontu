@@ -235,11 +235,11 @@ function hitsOf(src, root) {
             continue;
         }
         seen.add(v);
-        const at = '' === (v.site?.url ?? '') ? siteOffset(starts, v) : -1;
+        const at = '' === v.site.url ? siteOffset(starts, v) : -1;
         // A value another file wrote has its key where this document
         // loaded it.
-        const load = v.site?.load;
-        const from = 0 > at && null != load && '' === (load.url ?? '') ?
+        const load = v.site.load;
+        const from = 0 > at && null != load && '' === load.url ?
             siteOffset(starts, { site: load }) : at;
         const span = 0 <= from && 0 < path.length ?
             keySpan(src, from, path[path.length - 1]) : undefined;
@@ -445,7 +445,7 @@ function findVal(src, root, take) {
     const starts = lineStarts(src);
     let found;
     cursorWalk(root, (v, path) => {
-        found = '' === (v.site?.url ?? '') && take(v, siteOffset(starts, v)) ?
+        found = '' === v.site.url && take(v, siteOffset(starts, v)) ?
             { val: v, path } : undefined;
         return undefined !== found;
     });
@@ -595,9 +595,9 @@ function symbolTree(src, root) {
             continue;
         }
         seen.add(v);
-        const at = '' === (v.site?.url ?? '') ? siteOffset(starts, v) : -1;
-        const load = v.site?.load;
-        const from = 0 > at && null != load && '' === (load.url ?? '') ?
+        const at = '' === v.site.url ? siteOffset(starts, v) : -1;
+        const load = v.site.load;
+        const from = 0 > at && null != load && '' === load.url ?
             siteOffset(starts, { site: load }) : at;
         const name = path[path.length - 1];
         const span = 0 > from || undefined === name ? undefined :
@@ -648,7 +648,7 @@ function readsOf(src, root, path, texts) {
         if (true !== v.isRef || JSON.stringify(v.plainRefPath()?.map(String)) !== want) {
             return false;
         }
-        const file = v.site.url ?? '';
+        const file = v.site.url;
         // A file with no text recorded reads as empty.
         const text = '' === file ? src : [texts[file]].join('');
         const starts = lineStarts(text);
@@ -853,9 +853,9 @@ function renameAt(src, pos, name, opts) {
     const keyFile = new Map();
     for (const e of entries) {
         const v = e.v;
-        const url = v.site?.url ?? '';
-        const load = v.site?.load;
-        const from = '' !== url && null != load ? placeOf(load.url ?? '', load) : placeOf(url, v.site);
+        const url = v.site.url;
+        const load = v.site.load;
+        const from = '' !== url && null != load ? placeOf(load.url, load) : placeOf(url, v.site);
         keyFile.set(e, from);
         const ktext = text(from.file);
         const span = undefined === ktext || 0 > from.off || 0 === e.path.length ? undefined :
@@ -894,7 +894,7 @@ function renameAt(src, pos, name, opts) {
     const last = P[P.length - 1];
     const named = 'cannot rename ' + P.join('.');
     const refuse = (why) => ({ refused: named + ': ' + why });
-    const placeOfEntry = (e) => placeOf(e.v.site?.url ?? '', e.v.site);
+    const placeOfEntry = (e) => placeOf(e.v.site.url, e.v.site);
     if (true !== opts?.prepare) {
         if ('' === name) {
             return refuse('the new name is empty');
@@ -914,7 +914,7 @@ function renameAt(src, pos, name, opts) {
     const reads = refs.filter((r) => r.reads.length >= P.length && same(r.reads.slice(0, P.length), P));
     const calls = entries.filter((e) => true === e.v.isFunc);
     const steps = entries.filter((e) => e.step && same(e.path, P));
-    const ats = atReads(P, calls, (v) => placeOf(v.site?.url ?? '', v.site), text, where);
+    const ats = atReads(P, calls, (v) => placeOf(v.site.url, v.site), text, where);
     const refusal = firstWhy(written.filter((k) => '%' === text(k.file)?.[k.off])
         .map((k) => ({ ...k, why: 'the key at ' + where(k) + ' also declares the alias %' + last }))) ??
         firstWhy(calls.filter((e) => GENERATORS.includes(callName(e)) && !isPattern(e) && prefixOf(e.path, P))
@@ -1144,7 +1144,7 @@ function nameQuotes(src, starts, entries) {
                 named.push(['esc', 1, t.peg.esc]);
         }
         for (const [name, i, a] of named) {
-            const off = (0, siggate_1.namesKind)(name, i, a) && '' === (a.site.url ?? '') ? siteOffset(starts, a) : -1;
+            const off = (0, siggate_1.namesKind)(name, i, a) && '' === a.site.url ? siteOffset(starts, a) : -1;
             if (0 > off || src.slice(off, off + a.canon.length) !== a.canon) {
                 continue;
             }
@@ -1191,10 +1191,10 @@ function actionsAt(src, range, opts) {
         const P = named[0];
         const steps = entries.filter((e) => e.step && same(e.path, P));
         const keyAt = (e) => {
-            const load = e.v.site?.load;
-            const url = e.v.site?.url ?? '';
+            const load = e.v.site.load;
+            const url = e.v.site.url;
             const off = '' === url ? siteOffset(starts, e.v) :
-                null != load && '' === (load.url ?? '') ? siteOffset(starts, { site: load }) : -1;
+                null != load && '' === load.url ? siteOffset(starts, { site: load }) : -1;
             return 0 > off ? -1 : keySpan(src, off, P[P.length - 1])?.[0] ?? -1;
         };
         const keys = new Set(entries.filter((e) => same(e.path, P)).map(keyAt).filter((k) => 0 <= k));

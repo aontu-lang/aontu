@@ -129,12 +129,19 @@ const LIFTED = ['hide', 'type', 'close', 'copy'];
 // What copy() makes of a value: no mark and no seal, each reference in it the copy's, and what each call in
 // it makes a copy too. A bare close() seals its own place, which a path's copy leaves; open() holds a copy.
 function plainCopy(v, path) {
+    return copied(v, path)[0];
+}
+// With whether it lifted a seal, and whether a member has to meet its template again: a seal written in a
+// template stays, so a member that took it from there takes it in the copy too.
+function copied(v, path) {
     while (1 === v.peg?.length && true === v.isFunc && LIFTED.includes(v.funcname())) {
         v = v.peg[0];
     }
     if (path && (true === v.isCloseFunc || (true === v.isSeal && v.closed))) {
-        return (0, top_1.top)();
+        return [(0, top_1.top)(), false, false];
     }
+    let opened = false;
+    let again = false;
     if (true === v.isList) {
         v.peg = v.peg.filter((e) => !markedElement(v, e));
     }
@@ -148,16 +155,25 @@ function plainCopy(v, path) {
         v.copyMade = !(0, ConjunctVal_1.bareDirective)(v) && (true !== v.isParseFunc || 1 < v.peg.length);
     }
     else if (true === v.isPref) {
-        v.peg = plainCopy(v.peg, path);
+        [v.peg, opened, again] = copied(v.peg, path);
     }
     else if (true === v.isJunction || true === v.isMap || true === v.isList) {
+        const sealed = true === v.closed;
         v.closed = !path && true === v.dirSealed;
         v.dirSealed = v.closed;
+        opened = sealed && !v.closed;
         for (const key of Object.keys(v.peg)) {
-            v.peg[key] = plainCopy(v.peg[key], path);
+            const [kid, lifted, within] = copied(v.peg[key], path);
+            const meets = lifted && !sealed && undefined !== kid._spr;
+            kid._spr = meets ? undefined : kid._spr;
+            v.peg[key] = kid;
+            opened ||= lifted;
+            again ||= meets || within;
         }
+        liftSpread(v);
     }
-    return v;
+    v.dc = again ? 0 : v.dc;
+    return [v, opened, again];
 }
 // A copy takes `x` from a pending NESTED `hide(x)`/`type(x)`; a root
 // wrapper is left for the caller, which defers on it. So is an `each`'s
@@ -166,9 +182,12 @@ function dropPendingMarkWrappers(v) {
     return (0, utility_1.walk)(v, (key, val, parent) => {
         const held = undefined === key || (true === parent?.isEachFunc && 1 === Number(key));
         const out = held ? val : withinMarks(val);
-        if (true === out.isPref && out.peg !== withinMarks(out.peg)) {
-            out.peg = dropPendingMarkWrappers(withinMarks(out.peg));
-            out.resuper();
+        if (true === out.isPref) {
+            const peg = dropPendingMarkWrappers(withinMarks(out.peg));
+            if (peg !== out.peg) {
+                out.peg = peg;
+                out.resuper();
+            }
         }
         return out;
     });
@@ -193,24 +212,30 @@ function liftCopy(v, typed) {
     for (; true === out.isTypeFunc || true === out.isHideFunc; out = out.peg[0]) {
         typed ||= true === out.isTypeFunc;
     }
-    out = dropMarkedElements(out);
-    // The copy carries a held constraint without its type.
-    out = (0, utility_1.walkPrefs)(out, (_key, val) => {
+    out = liftMarks(out);
+    if (typed) {
+        sealTree(out, true);
+    }
+    return out;
+}
+// A member the copy meets with its template takes the template's marks.
+function liftSpread(bag) {
+    if (null != bag.spread?.cj) {
+        bag.spread.cj = liftMarks(withinMarks(bag.spread.cj));
+    }
+}
+function liftMarks(v) {
+    return dropPendingMarkWrappers((0, utility_1.walkPrefs)(dropMarkedElements(v), (_key, val) => {
         // A marked call is left unmade, and stamped done; its copy has it to make.
         if (true === val.isFunc && val.done) {
             val.dc = 0;
         }
         val.mark.type = false;
         val.mark.hide = false;
-        const held = val.held;
-        return true === val.isConstraintKind && null != held ?
-            held : val;
-    });
-    out = dropPendingMarkWrappers(out);
-    if (typed) {
-        sealTree(out, true);
-    }
-    return out;
+        liftSpread(val);
+        // The copy carries a held constraint without its type.
+        return true === val.isConstraintKind && null != val.held ? val.held : val;
+    }));
 }
 // A copy stands at another place, so a seal its target's place made is a seal of the value there.
 function fixSeals(v, path) {

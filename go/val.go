@@ -825,7 +825,7 @@ func makeNilErr(ctx *Ctx, why string, a, b Val) *NilVal {
 		n.site.sp = a.pos()
 		if b != nil {
 			n.secondary = b
-			if srcid(a) == srcid(b) && b.pos() > a.pos() {
+			if (srcid(a) == srcid(b) || ("" == srcid(a) && 0 > a.pos())) && b.pos() > a.pos() {
 				n.primary = b
 				n.secondary = a
 				n.site.sp = b.pos()

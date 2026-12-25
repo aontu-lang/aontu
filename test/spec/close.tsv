@@ -25,3 +25,8 @@ close-drops-an-optional-key-at-depth	gens	a: close({ x:{ b:1 } }) & { x?:{ a?:2 
 close-list-element-drops-an-optional-key	gens	a: close([{ b:1 }]) & [&: { a?: number }]	{"a":[{"b":1}]}
 close-type-instance-drops-an-optional-key	gens	T: type({ b:number })\nx: $.T & { a?: string } & { b:1 }	{"x":{"b":1}}
 close-a-dropped-key-keeps-its-own-conflict	errc	a: close({ b:1 }) & { a?: 1 & 2 }	scalar_value
+
+# An `any` has a place, as every written value does.
+close-names-an-any-it-refuses	err	x: close({k: 1}) & {m: any}	at path $.x.m
+close-names-an-any-it-refuses-written-first	err	x: {m: any} & close({k: 1})	at path $.x.m
+close-names-an-element-it-refuses-for-an-any	err	x: close([1]) & [1, any]	at path $.x.1
