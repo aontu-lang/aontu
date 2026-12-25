@@ -6908,7 +6908,11 @@ read it. `Output` in
 term's visible part, `Val.visible`, in which a marked member of a map is
 optional and holds anything: the output leaves the member out, and the
 member still meets the data at its key. Without the fill, `vet` asks
-the data to be an instance of the schema's visible part. A reference
+the data to be an instance of the schema's visible part. A trial beside
+a marked member reads it, as a `match` does: `nof(1, {a: 1, z: 2})`
+admits `{a: 1, z: hide(2)}` in the definition (`Val.told`) and in both
+engines, while `contains`, `rest`, `len` and `unique` try the members the
+output holds. A reference
 reads a body with its marks cleared at every depth, `Val.unmark` in
 [`spec/Aontu/Names.lean`](../spec/Aontu/Names.lean), and a reference to
 a name whose body carries `type()` meets the copy with `Val.restrict`

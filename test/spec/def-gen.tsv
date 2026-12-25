@@ -601,6 +601,15 @@ ba77	gens	"v": ((*(1)) & (gen({"as": "string"}))) & (2)	{"v":"2"}
 ba78	gens	"x": (({"t": "p", "h": (integer) & (gen({"as": "string"}))}) | ({"t": "q", "h": integer})) & ({"t": "q", "h": 1})	{"x":{"h":1,"t":"q"}}
 ba79	gens	"x": match(1, 1, ((({"b": .k, "k": integer}) | ("s")) & (({"c": 1}) | ("t"))) & (({"k": 1}) | ({"k": "a"})))	{"x":{"b":1,"c":1,"k":1}}
 ba80	gens	"z": *(1) | (integer), "q.b": match($.z, 1, {"a": 1}, {"a": 2}), "q": {"b": match($.z, 1, {"c": 3}, {"c": 4})}, "x": ($."q.b") & ($.q.b)	{"q":{"b":{"c":3}},"q.b":{"a":1},"x":{"a":1,"c":3},"z":1}
+# What a document writes whose trial reads a member hide() leaves out, in rows
+# hm0 on.
+hm0	gens	"x": ({"a": 1, "z": hide(2)}) & (nof(1, {"a": 1, "z": 2}))	{"x":{"a":1}}
+hm1	gens	"x": ({"a": 1, "z": hide(2)}) & (must({"z": 2}, "m"))	{"x":{"a":1}}
+hm2	gens	"x": ({"a": 1, "z": hide(2)}) & (when({"z": 2}, {"a": integer}))	{"x":{"a":1}}
+hm3	gens	"x": ({"a": 1, "z": hide(2)}) & (len(1))	{"x":{"a":1}}
+hm4	gens	"x": {"p": {"a": 1, "z": hide(2)}, &: nof(1, {"a": 1, "z": 2})}	{"x":{"p":{"a":1}}}
+hm5	gens	"x": {"p": {"a": 1, "z": hide(2)}, &: {"z": 2}}	{"x":{"p":{"a":1}}}
+hm6	gens	%c = {"a": 1, "z": hide(2)}\n"x": (%c) & (nof(1, {"a": 1, "z": 2}))	{"x":{"a":1,"z":2}}
 # What maps that read each other write in an arm and in a default, in rows rb0 on,
 # and what a check and a `match` at the document's root write, in rows rb4 on.
 rb0	gens	"x": (({"a": {"b"?: $.x.c, "e"?: $.x.c}, "c": {"d"?: $.x.a, "f"?: $.x.a}}) | (1)) & ({"a": {"b": {}}})	{"x":{"a":{"b":{}},"c":{}}}

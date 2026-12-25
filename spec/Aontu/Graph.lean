@@ -305,7 +305,7 @@ since a hidden edge is an edge. None where the document doesn't
 generate, so a document that waits has no graph to judge (ruling 73). -/
 def Decls.genForm (ds : Decls) (S : Val) (j : Data) : Option Val :=
   let F := ds.readD S j
-  let N := (normaliseD F.1 (F.1.readJ F.2 j)).staged F.1
+  let N := F.1.formJ F.2 j
   if (genD F.1 N.visible).isSome then some N else none
 
 /-- The graph a document writes beside data breaks an atom: it

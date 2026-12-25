@@ -6674,136 +6674,48 @@ refuses it. A trial or a size still reads a leaf, so an address it
 refuses leaves nothing to single out, which reads `incomplete`
 (decision 23 of the design note's §7). -/
 
-/-- What reads a leaf and leaves a map or a list unread: any map, any
-list, or what `v` admits. -/
-def Val.onLeaves (v : Val) : Val := .or [(0, .mapKind), (0, .listKind), (0, v)]
-
-mutual
-/-- A term with its trials and sizes unread on a map or a list: each
-`contains`, `rest` and `unique`, a selection and a `filter` as `any`,
-and each `len`, `nof`, `must` and `when` read on a leaf alone. -/
-def Val.untried : Val → Val
-  | .contains _ _ | .rest _ _ | .select _ _ _ | .filter _ _ | .unique _ => .any
-  | .len c => (Val.len c).onLeaves
-  | .nof n cs => (Val.nof n cs).onLeaves
-  | .must c m => (Val.must c m).onLeaves
-  | .when c y n => (Val.when c y n).onLeaves
-  | .map fs spread closed => .map (untriedFields fs) (untriedSpread spread) closed
-  | .list items spread closed => .list (untriedItems items) (untriedSpread spread) closed
-  | .or arms => .or (untriedArms arms)
-  | .pref r x => .pref r x.untried
-  | .meet a b => .meet a.untried b.untried
-  | .ride k v r => .ride k v.untried r
-  | .link v lt => .link v.untried lt
-  | v => v
-
-def untriedFields : List (String × Bool × Val) → List (String × Bool × Val)
-  | [] => []
-  | (k, o, v) :: fs => (k, o, v.untried) :: untriedFields fs
-
-def untriedItems : List Val → List Val
-  | [] => []
-  | v :: vs => v.untried :: untriedItems vs
-
-def untriedSpread : Option Val → Option Val
-  | none => none
-  | some s => some s.untried
-
-def untriedArms : List (ℕ × Val) → List (ℕ × Val)
-  | [] => []
-  | (r, a) :: as => (r, a.untried) :: untriedArms as
-end
-
-theorem mem_untriedFields {fs : List (String × Bool × Val)} {k : String} {o : Bool} {w : Val} :
-    (k, o, w) ∈ untriedFields fs ↔ ∃ v, (k, o, v) ∈ fs ∧ w = v.untried :=
-  mem_mapFields rfl fun _ _ _ _ => rfl
-
-theorem mem_untriedItems {items : List Val} {w : Val} :
-    w ∈ untriedItems items ↔ ∃ v, v ∈ items ∧ w = v.untried :=
-  mem_mapItems rfl fun _ _ => rfl
-
-theorem untriedSpread_eq {spread : Option Val} {t : Val} :
-    untriedSpread spread = some t ↔ ∃ s, spread = some s ∧ t = s.untried :=
-  mapSpread_eq rfl fun _ => rfl
-
-theorem mem_untriedArms {arms : List (ℕ × Val)} {r : ℕ} {b : Val} :
-    (r, b) ∈ untriedArms arms ↔ ∃ a, (r, a) ∈ arms ∧ b = a.untried :=
-  mem_mapArms rfl fun _ _ _ => rfl
-
-/-- A term the checker can read stays one with its trials unread. -/
-theorem onLeaves_checkableA {v : Val} (h : v.CheckableA) : v.onLeaves.CheckableA := by
-  refine .or fun r b hm => ?_
-  simp only [List.mem_cons, Prod.mk.injEq, List.mem_nil_iff, or_false] at hm
-  rcases hm with ⟨-, rfl⟩ | ⟨-, rfl⟩ | ⟨-, rfl⟩
-  · exact .mapKind
-  · exact .listKind
-  · exact h
-
-theorem untried_checkableA {v : Val} (h : v.CheckableA) : v.untried.CheckableA := by
-  induction h with
-  | unique | contains _ _ _ _ | rest _ _ _ _ _ _ _ _ => exact .any
-  | len hc _ => exact onLeaves_checkableA (.len hc)
-  | nof hn hcs _ _ => exact onLeaves_checkableA (.nof hn hcs)
-  | must hc _ => exact onLeaves_checkableA (.must hc)
-  | when hc ht he _ _ _ => exact onLeaves_checkableA (.when hc ht he)
-  | @map fs spread closed _ _ ihf ihs =>
-    refine .map ?_ ?_
-    · intro k o w hm
-      obtain ⟨v, hv, rfl⟩ := mem_untriedFields.mp hm
-      exact ihf k o v hv
-    · intro t ht
-      obtain ⟨s, hs, rfl⟩ := untriedSpread_eq.mp ht
-      exact ihs s hs
-  | @list items spread closed _ _ ihi ihs =>
-    refine .list ?_ ?_
-    · intro w hm
-      obtain ⟨v, hv, rfl⟩ := mem_untriedItems.mp hm
-      exact ihi v hv
-    · intro t ht
-      obtain ⟨s, hs, rfl⟩ := untriedSpread_eq.mp ht
-      exact ihs s hs
-  | @or arms _ ih =>
-    refine .or fun r b hm => ?_
-    obtain ⟨a, ha, rfl⟩ := mem_untriedArms.mp hm
-    exact ih r a ha
-  | pref _ ih => exact .pref ih
-  | meet _ _ iha ihb => exact .meet iha ihb
-  | ride _ ih => exact .ride ih
-  | link _ ht ih _ => exact .link ih ht
-  | call h _ => simp only [Val.untried]; exact .call h
-  | formatTyped h => simp only [Val.untried]; exact .formatTyped h
-  | _ => simp only [Val.untried]; constructor
-
 /-- A refusal at generation: with its trials and sizes unread, the term
-singles out a value that it, read whole, refuses. -/
+singles out a value that it, read whole, refuses, a member left out of
+the output that gives no value read as absent (`Val.seen`). -/
 def RefusedAt (ds : Decls) (root : Data) (v : Val) : Prop :=
-  ∃ c, Gen ds.envE root v.untried c ∧ Refuses ds.envE root v c
+  ∃ c, Gen ds.envE root (v.untried.seen ds false) c ∧ Refuses ds.envE root (v.seen ds false) c
 
 /-- Whether a term refuses the value it gives with its trials unread,
 computed. -/
 def refusedAt (ds : Decls) (v : Val) : Bool :=
-  match genD ds v.untried with
-  | some c => !checkR ds v c
+  match genD ds (v.untried.seen ds false) with
+  | some c => !checkR ds (v.seen ds false) c
   | none => false
 
 theorem refusedAt_iff {ds : Decls} {root : Data} (hg : ds.Guarded) (hb : ∀ d, d ∈ ds → d.2.CheckableA)
     {v : Val} (hv : v.CheckableA) : refusedAt ds v = true ↔ RefusedAt ds root v := by
-  have hgen : ∀ c, genD ds v.untried = some c ↔ Gen ds.envE root v.untried c :=
-    fun c => genWith_iff (untried_checkableA hv) (fun _ j hw _ => checkR_iff hg hb hw j) c
+  have hgen : ∀ c, genD ds (v.untried.seen ds false) = some c ↔ Gen ds.envE root (v.untried.seen ds false) c :=
+    fun c => genWith_iff (seen_checkableA (untried_checkableA hv)) (fun _ j hw _ => checkR_iff hg hb hw j) c
   unfold refusedAt
   constructor
   · intro h
     split at h
     · rename_i c hc
-      exact ⟨c, (hgen c).mp hc, (checkR_iff hg hb hv c).mp (by simpa using h)⟩
+      exact ⟨c, (hgen c).mp hc, (checkR_iff hg hb (seen_checkableA hv) c).mp (by simpa using h)⟩
     · exact nomatch h
   · rintro ⟨c, hc, hr⟩
     rw [(hgen c).mpr hc]
     simp only
-    rw [(checkR_iff hg hb hv c).mpr hr]
+    rw [(checkR_iff hg hb (seen_checkableA hv) c).mpr hr]
     rfl
 
 /-! ## The verdict -/
+
+/-- What a schema reads as against the data: its normal form, staged,
+with each trial beside a member left out of the output answered
+(`Val.told`). -/
+def Decls.formJ (ds : Decls) (S : Val) (j : Data) : Val := ((normaliseD ds (ds.readJ S j)).staged ds).told ds
+
+/-- What the data as written is held to without the fill: the schema's
+normal form, staged, less each trial beside a member left out of the
+output (`Val.untold`), which the data doesn't show and `Decls.formJ`
+answers. -/
+def Decls.formS (ds : Decls) (S : Val) : Val := ((normaliseD ds (ds.readR S)).staged ds).untold
 
 /-- Whether the schema read against the data fails: dead, or holding a
 call the reading could not make, where the data's value lies outside
@@ -6823,44 +6735,45 @@ declare, where its names break the alias-cycle rule, where an
 staged, does not stand, a hole that nothing binds among what doesn't
 (ruling 34); `invalid` where the schema read against the data
 (`Decls.readJ`), staged (`Val.staged`) so that a conflict the meet finds
-is `nil` and an arm holding one drops, fails, dead or holding a call the
+is `nil` and an arm holding one drops, with each trial beside a member
+left out answered (`Decls.formJ`), fails, dead or holding a call the
 data leaves it unable to make (`Val.fails`), or refuses, read whole, the
 value it gives
 with its trials and sizes unread; `valid` where it singles out a
 value, and without the fill where the data as written is an instance of
-the visible part of the schema's normal form, staged, too, or where
+the visible part of the schema's normal form too (`Decls.formS`), or where
 `--partial` lets the unresolved pass; and `incomplete` otherwise. -/
 def Vet (m : Mode) (ds : Decls) (S : Val) (j : Data) : Verdict → Prop
   | .error => ¬ ds.Declares S ∨ ¬ ds.Guarded ∨ ds.illFormedR S = true
   | .invalid =>
     ds.Declares S ∧ ds.Guarded ∧ ds.illFormedR S = false ∧
-      (((normaliseD ds (ds.readJ S j)).staged ds).fails = true ∨
-        RefusedAt ds j ((normaliseD ds (ds.readJ S j)).staged ds))
+      ((ds.formJ S j).fails = true ∨
+        RefusedAt ds j (ds.formJ S j))
   | .valid =>
     ds.Declares S ∧ ds.Guarded ∧ ds.illFormedR S = false ∧
-      ((normaliseD ds (ds.readJ S j)).staged ds).fails = false ∧
-      ¬ RefusedAt ds j ((normaliseD ds (ds.readJ S j)).staged ds) ∧
+      (ds.formJ S j).fails = false ∧
+      ¬ RefusedAt ds j (ds.formJ S j) ∧
       (m.lax = true ∨
-        ∃ j', Gen ds.envE j ((normaliseD ds (ds.readJ S j)).staged ds).visible j' ∧
-          (m.fill = true ∨ Admits ds.envE j ((normaliseD ds (ds.readR S)).staged ds).visible j))
+        ∃ j', Gen ds.envE j (ds.formJ S j).visible j' ∧
+          (m.fill = true ∨ Admits ds.envE j (ds.formS S).visible j))
   | .incomplete =>
     ds.Declares S ∧ ds.Guarded ∧ ds.illFormedR S = false ∧
-      ((normaliseD ds (ds.readJ S j)).staged ds).fails = false ∧
-      ¬ RefusedAt ds j ((normaliseD ds (ds.readJ S j)).staged ds) ∧
+      (ds.formJ S j).fails = false ∧
+      ¬ RefusedAt ds j (ds.formJ S j) ∧
       m.lax = false ∧
-      ¬ ∃ j', Gen ds.envE j ((normaliseD ds (ds.readJ S j)).staged ds).visible j' ∧
-        (m.fill = true ∨ Admits ds.envE j ((normaliseD ds (ds.readR S)).staged ds).visible j)
+      ¬ ∃ j', Gen ds.envE j (ds.formJ S j).visible j' ∧
+        (m.fill = true ∨ Admits ds.envE j (ds.formS S).visible j)
 
 /-- The verdict, computed. -/
 def vet (m : Mode) (ds : Decls) (S : Val) (j : Data) : Verdict :=
   if !(ds.declaresB S && ds.guardedB) then .error
   else if ds.illFormedR S then .error
-  else if ((normaliseD ds (ds.readJ S j)).staged ds).fails then .invalid
-  else if refusedAt ds ((normaliseD ds (ds.readJ S j)).staged ds) then .invalid
+  else if (ds.formJ S j).fails then .invalid
+  else if refusedAt ds (ds.formJ S j) then .invalid
   else if m.lax then .valid
   else
-    match genD ds ((normaliseD ds (ds.readJ S j)).staged ds).visible with
-    | some _ => if m.fill || checkR ds ((normaliseD ds (ds.readR S)).staged ds).visible j then .valid else .incomplete
+    match genD ds (ds.formJ S j).visible with
+    | some _ => if m.fill || checkR ds (ds.formS S).visible j then .valid else .incomplete
     | none => .incomplete
 
 section
@@ -7124,33 +7037,34 @@ theorem vet_sound {m : Mode} {ds : Decls} {S : Val} {j : Data} (hb : ∀ d, d �
     obtain ⟨hdB, hgB⟩ := hok
     have hD := Decls.declaresB_iff.mp hdB
     have hG := Decls.guardedB_iff.mp hgB
-    have hS' : ((normaliseD ds (ds.readR S)).staged ds).visible.CheckableA :=
-      (staged_checkableA (ds := ds) (normaliseD_checkableA hb hS)).visible
-    have hM' := staged_checkableA (ds := ds) (normaliseD_checkableA hb (readJ_checkableA hb hS j))
+    have hS' : (ds.formS S).visible.CheckableA :=
+      (untold_checkableA (staged_checkableA (ds := ds) (normaliseD_checkableA hb hS))).visible
+    have hM' : (ds.formJ S j).CheckableA :=
+      told_checkableA (staged_checkableA (ds := ds) (normaliseD_checkableA hb (readJ_checkableA hb hS j)))
     cases hi : ds.illFormedR S with
     | true => exact .inr (.inr hi)
     | false =>
       rw [if_neg Bool.false_ne_true]
-      cases hd : ((normaliseD ds (ds.readJ S j)).staged ds).fails with
+      cases hd : (ds.formJ S j).fails with
       | true => exact ⟨hD, hG, hi, .inl hd⟩
       | false =>
         rw [if_neg Bool.false_ne_true]
-        cases hr : refusedAt ds ((normaliseD ds (ds.readJ S j)).staged ds) with
+        cases hr : refusedAt ds (ds.formJ S j) with
         | true => exact ⟨hD, hG, hi, .inr ((refusedAt_iff hG hb hM').mp hr)⟩
         | false =>
           rw [if_neg Bool.false_ne_true]
-          have hnr : ¬ RefusedAt ds j ((normaliseD ds (ds.readJ S j)).staged ds) := fun h => by
+          have hnr : ¬ RefusedAt ds j (ds.formJ S j) := fun h => by
             rw [(refusedAt_iff hG hb hM').mpr h] at hr
             exact nomatch hr
           cases hp : m.lax with
           | true => exact ⟨hD, hG, hi, hd, hnr, .inl hp⟩
           | false =>
             rw [if_neg Bool.false_ne_true]
-            cases ho : genD ds ((normaliseD ds (ds.readJ S j)).staged ds).visible with
+            cases ho : genD ds (ds.formJ S j).visible with
             | some j' =>
-              have hout : Gen ds.envE j ((normaliseD ds (ds.readJ S j)).staged ds).visible j' :=
+              have hout : Gen ds.envE j (ds.formJ S j).visible j' :=
                 (genWith_iff hM'.visible (fun _ j hw _ => checkR_iff hG hb hw j) j').mp ho
-              cases hc : (m.fill || checkR ds ((normaliseD ds (ds.readR S)).staged ds).visible j) with
+              cases hc : (m.fill || checkR ds (ds.formS S).visible j) with
               | true =>
                 rw [if_pos rfl]
                 refine ⟨hD, hG, hi, hd, hnr, .inr ⟨j', hout, ?_⟩⟩
@@ -7168,7 +7082,7 @@ theorem vet_sound {m : Mode} {ds : Decls} {S : Val} {j : Data} (hb : ∀ d, d �
             | none =>
               refine ⟨hD, hG, hi, hd, hnr, hp, ?_⟩
               rintro ⟨j', hout, -⟩
-              have hg' : genD ds ((normaliseD ds (ds.readJ S j)).staged ds).visible = some j' :=
+              have hg' : genD ds (ds.formJ S j).visible = some j' :=
                 (genWith_iff hM'.visible (fun _ j hw _ => checkR_iff hG hb hw j) j').mpr hout
               rw [hg'] at ho
               exact nomatch ho
@@ -7252,10 +7166,11 @@ theorem vetText_iff {m : Mode} {ds : Decls} {S : Val} {t : DataText}
 /-! ## What the verdicts say -/
 
 /-- Without the fill, `valid` is `Instance`: the data as written is an
-instance of the visible part of the schema as read. -/
+instance of the visible part of the schema as read, less the trials
+beside a member left out (`Decls.formS`), which that data doesn't show. -/
 theorem vet_strict_valid_instance {m : Mode} {ds : Decls} {S : Val} {j : Data} (hf : m.fill = false)
     (hp : m.lax = false) (hj : j.WellFormed) (h : Vet m ds S j .valid) :
-    Instance ds.envE ((normaliseD ds (ds.readR S)).staged ds).visible j := by
+    Instance ds.envE (ds.formS S).visible j := by
   obtain ⟨-, -, -, -, -, hp' | ⟨_, -, hf' | hA⟩⟩ := h
   · rw [hp] at hp'
     exact nomatch hp'
@@ -7267,7 +7182,7 @@ theorem vet_strict_valid_instance {m : Mode} {ds : Decls} {S : Val} {j : Data} (
 is an instance of the visible part of the schema met with the data. -/
 theorem vet_valid_filled {m : Mode} {ds : Decls} {S : Val} {j : Data} (hp : m.lax = false)
     (h : Vet m ds S j .valid) :
-    ∃ j', Gen ds.envE j ((normaliseD ds (ds.readJ S j)).staged ds).visible j' ∧ Admits ds.envE j ((normaliseD ds (ds.readJ S j)).staged ds).visible j' := by
+    ∃ j', Gen ds.envE j (ds.formJ S j).visible j' ∧ Admits ds.envE j (ds.formJ S j).visible j' := by
   obtain ⟨-, -, -, -, -, hp' | ⟨j', hout, -⟩⟩ := h
   · rw [hp] at hp'
     exact nomatch hp'
@@ -7278,9 +7193,9 @@ data, the conflicts the meet finds read (`Val.staged`), refuses the data
 as written, or, its trials and sizes unread, the value it would single
 out, or holds a call the data leaves the reading unable to make. -/
 theorem vet_invalid_refuses {m : Mode} {ds : Decls} {S : Val} {j : Data} (h : Vet m ds S j .invalid) :
-    Refuses ds.envE j ((normaliseD ds (ds.readJ S j)).staged ds) j ∨
-      RefusedAt ds j ((normaliseD ds (ds.readJ S j)).staged ds) ∨
-      ((normaliseD ds (ds.readJ S j)).staged ds).illFormed = true := by
+    Refuses ds.envE j (ds.formJ S j) j ∨
+      RefusedAt ds j (ds.formJ S j) ∨
+      (ds.formJ S j).illFormed = true := by
   obtain ⟨-, -, -, hd | hr⟩ := h
   · rcases Bool.or_eq_true_iff.mp hd with hd | hi
     · exact .inl (dead_refuses _ hd j)
