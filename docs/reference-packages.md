@@ -166,6 +166,7 @@ a kind no value has replaced, or an include that isn't there or that
 the trust profile denies. The message names the file, then the code and
 the message of what is wrong in it:
 
+<!-- test: skip the message alone, of a file at a path a reader does not have -->
 ```text
 package file does not evaluate: /app/aontu_meta/vendor/corp.example/x/pkg.aontu (scalar_value: Cannot unify values at path $.pkg.main)
 ```

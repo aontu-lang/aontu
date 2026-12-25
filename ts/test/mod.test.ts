@@ -263,6 +263,7 @@ describe('mod', () => {
       'scalar_value: Cannot unify values at path $.n')
     Assert.equal(read('@"alias:x"'), own)
     Assert.equal(read('@"./logo.png"'), own)
+    Assert.equal(read('@"logo.png"'), own)
     Assert.equal(read('@"./local.aontu"'), '{"x":{"v":3}}')
     Assert.equal(read('@"corp.example/x"'), '{"x":{"v":1}}')
   })

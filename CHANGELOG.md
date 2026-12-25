@@ -76,7 +76,9 @@ Go too, and a hidden `pkg` is not a declaration there.
 `pkg tidy`, `verify`, `refreeze`, `tree`, `manifest` and `why` gained
 the `refusal` field that `sync` and `publish` reported.
 
-Rows: `load-pkg-invalid-*` in `test/spec/file.tsv`.
+Rows: `load-pkg-invalid-*` in `test/spec/file.tsv`, and
+`mod-file-does-not-evaluate` in `test/spec/mod.tsv`, whose fixture
+answered from the default entry before.
 
 ### The importing project's lockfile answers for the whole closure
 

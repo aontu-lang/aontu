@@ -280,6 +280,7 @@ func TestAPackageFileThatDoesNotEvaluateRefusesTheImport(t *testing.T) {
 	own := refused(filepath.Join(dir, "pkg.aontu"), "scalar_value: Cannot unify values at path $.n")
 	check(read(`@"alias:x"`), own)
 	check(read(`@"./logo.png"`), own)
+	check(read(`@"logo.png"`), own)
 	check(read(`@"./local.aontu"`), `{"x":{"v":3}}`)
 	check(read(`@"corp.example/x"`), `{"x":{"v":1}}`)
 }
