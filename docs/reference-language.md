@@ -10172,8 +10172,9 @@ What two values or two kinds refuse doesn't wait. A document that holds
 
 `aontu vet` judges the body of a type, a hidden map or a name as it's
 written, so there the `hi` of `%Range` is an `error` whatever the data
-gives. A bound that stands alone, `hi: min(.lo)`, and one in a template
-or an arm are judged with the data.
+gives. A bound that stands alone, `hi: min(.lo)`, one in a template or
+an arm, and a [`must`](#band-b-must) beside the map are judged with the
+data.
 
 The definition reads a bound over a term as the bound itself once each
 argument reads as a number or a string, by `bndOf` in
@@ -10335,6 +10336,22 @@ can retract it. On failure the author's message is attached to the nil
 (`NilVal.details`). `must` never participates in emptiness or
 subsumption, and any report including one states that the check was
 evaluate-only: the channel for domain rules beyond the algebra.
+
+A path in `c` reads the fields of the value under trial, so one `must`
+beside a map holds a rule over two of them:
+
+```aontu
+%Range = { start:integer end:integer } & must({ end:min(.start) }, "ends early")
+night: %Range & { start:22 end:30 }
+```
+
+```json
+{"night":{"end":30,"start":22}}
+```
+
+With `end: 20` there, `night` is refused, as `must`. The check waits
+until the data gives both fields, wherever the rule is written, and so
+does `aontu vet`.
 
 A conflict anywhere in `c` makes the document an error, as one
 anywhere in a schema does, since both engines read `c` as they build

@@ -492,7 +492,11 @@ carrying the same `no_path` finding `get` and `why` give, including
 the "did you mean" note when a near key exists. An empty path,
 `--at ''`, names no anchor, so `vet` reads the document as it does with
 no `--at`, as `aontu jsonschema --at ''` does. To anchor at the root,
-write `--at '$'`.
+write `--at '$'`. The data meets the value at that address, so a call,
+an operation or a check there reads its members from the data: under
+`T: {s: integer, e: .s + 1}`, `--at '$.T'` admits `{"s": 1, "e": 2}` and
+refuses `{"s": 1, "e": 3}`. A member that is a path and nothing more
+reads what the document declares.
 
 **Relative `@"file"` loads inside either document** resolve from that
 document's own directory, exactly as they do for `aontu <file>`.

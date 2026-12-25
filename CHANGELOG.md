@@ -8,6 +8,139 @@ each change affects.
 
 ## Unreleased
 
+### A rule over a record's own fields waits for the data
+
+**Breaking.** #1312, in both engines. A `must()` that compares two fields
+of its own map has nothing to compare while both are still kinds. 0.76.3
+let the check go there, and passed a record that breaks it. On `main` it
+was `must` before any data came, so `vet` called the schema an error.
+Each such check waits now for what the data give, wherever the rule is
+written: in place, in a `type()`, a `hide()` or a name, in a template, in
+an arm of a choice. With `R` for
+`{start: integer, end: integer} & must({end: min(.start)}, "ends early")`:
+
+| Schema | Data | 0.76.3 | Now |
+|---|---|---|---|
+| `v: R` | `{"v": {"start": 3, "end": 2}}` | `valid` | `invalid` (`must`) |
+| `T: type(R)`, `v: $.T` | `{"v": {"start": 1, "end": 2}}` | `incomplete` | `valid` |
+| the same | `{"v": {"start": 3, "end": 2}}` | `incomplete` | `invalid` (`must`) |
+| `lo: integer`, `v: {x: integer} & must({x: min($.lo)}, "m")` | `{"lo": 1, "v": {"x": 2}}` | `error` (`invalid-arg`) | `valid` |
+
+An evaluation answers alike:
+
+| Document | 0.76.3 | Now |
+|---|---|---|
+| `a: {x: 3, y: 2} & must({y: min(.x)}, "m")` | `{"a":{"x":3,"y":2}}` | `must` |
+| `%T = R`, `v: %T & {start: 3, end: 2}` | `{"v":{"end":2,"start":3}}` | `must` |
+| `T: type(R)`, `v: $.T & {start: 1, end: 2}` | `mapval_no_gen` | `{"v":{"end":2,"start":1}}` |
+| `T: type(R)`, `v: open($.T) & {name: "a", start: 1, end: 2}` | `mapval_no_gen` | `v` holds all three |
+| `p: {&: R, a: {start: 1, end: 2}}` | `no_path` | `{"p":{"a":{"end":2,"start":1}}}` |
+
+Rows: `must-own-place-*`, `*-rule-*`, `rule-over-*`,
+`documented-name-with-a-new-key` and `opened-type-with-a-new-key` of
+`test/spec/constraint-must.tsv`, and `vet-must-*`, `vet-opened-rule-*`
+and `vet-match-pattern-over-a-kind*` of `test/spec/vet.tsv`.
+
+### A seal closes a map or a list that has a check beside it
+
+**Breaking.** In both engines. A check beside a map or a list, such as
+`must()` or `contains()`, kept off the seal around the two, so
+`close()`, a `type()` and `vet --closed` left them open. They close now
+as they do without the check. "Before" is `main`; 0.76.3 answers the
+first as `main` does, and closes no type:
+
+| Document | Before | Now |
+|---|---|---|
+| `v: close({a: integer} & must({a: min(1)}, "m")) & {a: 1, b: 2}` | `{"v":{"a":1,"b":2}}` | `closed` |
+| `T: type({a: integer} & must({a: min(1)}, "m"))`, `v: $.T & {a: 1, b: 2}` | `{"v":{"a":1,"b":2}}` | `closed` |
+| `v: close([1] & contains(1)) & [1, 2]` | `{"v":[1,2]}` | `closed` |
+
+To add members to such a type, open it, `open($.T) & {b: 2}`, or write it
+as a name, `%T = {…} & must(…)`, which seals nothing. In a pattern of
+`match` and a condition of `filter` the seal refuses a member it doesn't
+know, as in 0.76.3 and not on `main`. The canon of such a schema writes
+the seal where it acts, `close([…])&unique("n")`, so its hash changes.
+Rows: `seal-over-*`, `*-over-a-check*` and `open-beside-a-check-*` of
+`test/spec/seal.tsv`, `sealed-rule-*` of
+`test/spec/constraint-must.tsv`, `semver-too-long` of
+`test/spec/aontu-system.tsv`, `*-refer-conjunct-behind-a-spread` of
+`test/spec/hcanon.tsv`, and `vet-closed-*`, `vet-seal-over-*`,
+`vet-type-over-*` and `vet-name-of-a-type-over-*` of
+`test/spec/vet.tsv`.
+
+### An arm whose path leads into the choice's own place finds nothing there
+
+In both engines, which now answer these as the definition does. In
+`x: {n: .n.a | 3}` the path asks for a member of the very place that the
+choice fills, and nothing else gives `n` one. The choice waited for that
+arm and was never made. The arm falls now, and the choice takes the next.
+"Before" is 0.76.3:
+
+| Document | Before | Now |
+|---|---|---|
+| `x: {n: .n.a \| 3}` | `disjunct_no_gen` | `{"x":{"n":3}}` |
+| `n: $.n.a \| {a: 1}` | `disjunct_no_gen` | `{"n":{"a":1}}` |
+| `n: *$.n.a \| 3` | `ref` | `{"n":3}` |
+| `x: {n: (*1 \| integer) & (maybe(.n.a) \| 3)}` | `disjunct_no_gen` | `{"x":{"n":1}}` |
+
+Outside a choice such a path still names nothing, `n: $.n.a` is `ref`.
+`x: {n: (*3 | integer) & (.n.a | 3)}` had lost its value on `main`, and
+has it as in 0.76.3. A published name, `%T: body`, keeps its member's
+paths and its own apart: `%T: *{n: .k} | {}` with
+`x: {&: %T, p: {k: 2}}` was `ref`, and `x.p` is `{"k":2,"n":2}`. Rows:
+`own-place-*` and `published-name-with-a-default-*` of
+`test/spec/pref.tsv`.
+
+### `vet --at` meets the data where the schema's value stands
+
+In both engines. The data met a copy of the value that stood nowhere, so
+a call, an operation or a check in it read a member as the schema has it,
+a kind, and not as the data give it. A computed member was refused, and a
+wrong one could pass. With `--at '$.T'`:
+
+| Schema | Data | 0.76.3 | Now |
+|---|---|---|---|
+| `T: {s: integer, e: .s + 1}` | `{"s": 1, "e": 2}` | `invalid` | `valid` |
+| `T: type({s: integer, e: match(.s, 1, 2, 3)})` | `{"s": 1, "e": 2}` | `invalid` | `valid` |
+| the same | `{"s": 1, "e": 3}` | `valid` | `invalid` |
+| `T: type({s: integer, e: .s + 1})` | `{"s": 3}` | `incomplete` | `valid` |
+
+A member that is a path and nothing more, `e: .s`, still reads what the
+document declares, as the JSON Schema of such a value does. Rows:
+`vet-at-must-*`, `vet-at-match-*`, `vet-at-operation-*` and
+`vet-at-reads-*` of `test/spec/vet.tsv`. A path by position in an included file counts the
+file's own list, wherever the include stands: `rp-list-position*` of
+`test/spec/root-paths.tsv`.
+
+### A call in a marked map reads its members as the data give them
+
+In both engines, which now answer these as the definition does. A call in
+a `type()` or a `hide()` that meets more terms read its own member as the
+mark's map has it, a kind, so a path to what it makes named nothing. It
+reads the member as the terms make it:
+
+| Document | Before | Now |
+|---|---|---|
+| `T: type({s: integer, e: match(.s, 1, 2, 3)}) & {s: 1, e: 2}`, `v: $.T.e` | `mapval_no_gen` | `{"v":2}` |
+| `T: type({s: {&: {k: integer}}, e: filter(.s, {k: 1})}) & {s: {a: {k: 1}, b: {k: 2}}}`, `v: $.T.e` | `mapval_no_gen` | `{"v":{"a":{"k":1}}}` |
+
+Rows: `marked-meet-call-*` and `marked-meet-filter-*` of
+`test/spec/marks.tsv`, and `path-to-a-type-that-*` and
+`path-to-a-type-beside-an-empty-map` of `test/spec/seal.tsv`.
+
+### A finding on a call shows it as written, and stands at the member
+
+In both engines an error's frame, and the `value` of a site in a `vet`
+finding, show a call as its author wrote it, whichever call it is. A call
+over a list had shown what its paths read: `x: sum([$.b, 1])` with
+`b: *"a" | string` was framed as `sum([*"a"|string,1])`. In Go, a clash
+between a template's default and a member's is reported at the member, and
+its sites carry the source text, as TypeScript's do. Rows:
+`vet-template-default-*`, `vet-template-required-member-names-both`,
+`vet-refused-*`, `vet-call-beside-a-value-names-both` and
+`vet-match-over-a-default-in-a-type-names-the-match` of
+`test/spec/vet.tsv`.
+
 ### A mark in a pattern, or on what a call reads, hides nothing from the call
 
 **Breaking.** In both engines, which now answer these as the definition
