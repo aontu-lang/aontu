@@ -6,6 +6,28 @@ package (`ts/`, npm `aontu`) and the Go module (`go/`,
 entries before it carry two numbers, and entries note which implementation
 each change affects.
 
+## Unreleased
+
+### The formatter puts two spaces between joined trailing comments
+
+Both engines (ruling 156). Where a map loses its braces, the comment
+behind its closer joins the one on the entry inside. The formatter wrote
+two spaces between them where a statement repeats its key, and one where
+a map became a chain or two statements merged. It writes two on every
+path now, at each joint where three or more comments meet. The text of
+each comment is untouched, and the document means what it did.
+
+| Document | 0.77.1 | Now |
+|---|---|---|
+| `a: [`, `{ b: 1 # inner`, `} # outer`, `]` | `b: 1  # inner # outer` | `b: 1  # inner  # outer` |
+| `s: { a: 1 # y`, `} # x`, `s: b: 2` | `s: a: 1  # y # x` | `s: a: 1  # y  # x` |
+
+`fmt --check` reports a file that holds such a map, as it did, and
+passes a file that 0.77.1 formatted: comments already joined are one
+comment, whose text stays. Rows: `fmt-trails-join-*` in
+`test/spec/fmt.tsv`, where `fmt-comment-chain-merge` and
+`fmt-merge-trails-join` move.
+
 ## 0.77.1 — 2026-12-25
 
 The defects found in 0.77.0, fixed in both engines, and the first
