@@ -16,11 +16,12 @@ export type LockEntry = {
     pkg?: string;
 };
 export type PkgTidyReport = {
-    verdict: 'ok' | 'missing' | 'error';
+    verdict: 'ok' | 'missing' | 'error' | 'refused';
     lock: LockEntry[];
     missing: string[];
     unevaluable: string[];
     forbidden: string[];
+    refusal?: PkgRefusalReport;
 };
 export type PkgMismatch = {
     key: string;
@@ -29,11 +30,12 @@ export type PkgMismatch = {
     got: string;
 };
 export type PkgVerifyReport = {
-    verdict: 'ok' | 'mismatch' | 'unlocked' | 'missing';
+    verdict: 'ok' | 'mismatch' | 'unlocked' | 'missing' | 'refused';
     verified: string[];
     mismatched: PkgMismatch[];
     unlocked: string[];
     missing: string[];
+    refusal?: PkgRefusalReport;
 };
 export type PkgVendorReport = {
     verdict: 'ok' | 'missing';
@@ -41,7 +43,7 @@ export type PkgVendorReport = {
     missing: string[];
 };
 export type PkgRefreezeReport = {
-    verdict: 'ok' | 'missing' | 'error';
+    verdict: 'ok' | 'missing' | 'error' | 'refused';
     repinned: {
         key: string;
         from: string;
@@ -50,6 +52,7 @@ export type PkgRefreezeReport = {
     unchanged: string[];
     missing: string[];
     unevaluable: string[];
+    refusal?: PkgRefusalReport;
 };
 export type PkgTreeNode = {
     key: string;
@@ -57,13 +60,15 @@ export type PkgTreeNode = {
     deps: string[];
 };
 export type PkgTreeReport = {
-    verdict: 'ok' | 'missing';
+    verdict: 'ok' | 'missing' | 'refused';
     root: string;
     nodes: PkgTreeNode[];
     missing: string[];
+    refusal?: PkgRefusalReport;
 };
-export type PkgToolEval = (src: string, path: string) => {
-    gen: any;
+export type PkgToolEval = (src: string, path: string, packageFile?: true) => {
+    gen?: any;
+    failed?: string;
     hash: string;
     canon: string;
     ok: boolean;
@@ -74,6 +79,23 @@ export type PkgToolOptions = {
     eval: PkgToolEval;
     trust?: TrustOptions;
 };
+export type PkgRefusalReport = {
+    code: string;
+    message: string;
+    pkg?: string;
+};
+export declare class PkgRefusal extends Error {
+    code: string;
+    pkg?: string;
+    constructor(code: string, message: string, pkg?: string);
+}
+type Refusable = {
+    verdict: string;
+    refusal?: PkgRefusalReport;
+};
+export declare function refusable<R extends Refusable>(empty: R, run: () => R): R;
+export declare function refusedAs<R extends Refusable>(report: R, e: unknown): R;
+export declare function packageFileGen(file: string, options: PkgToolOptions): any;
 export type Dependency = {
     v: string;
     pkg?: string;
@@ -158,11 +180,13 @@ export type PkgManifest = {
     bytes_ext?: string[];
 };
 export type PkgManifestReport = {
-    verdict: 'ok' | 'breaking' | 'undecided' | 'error';
+    verdict: 'ok' | 'breaking' | 'undecided' | 'error' | 'refused';
     manifest?: PkgManifest;
     missing: string[];
     forbidden: string[];
     findings: any[];
+    refusal?: PkgRefusalReport;
 };
 export declare function pkgManifest(root: string, options: PkgToolOptions, against?: string): PkgManifestReport;
 export declare function manifestText(m: PkgManifest, options: PkgToolOptions, extra?: Record<string, any>): string;
+export {};

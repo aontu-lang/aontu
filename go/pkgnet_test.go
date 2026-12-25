@@ -934,6 +934,12 @@ func TestPkgBytesBeforeMeaningRefusals(t *testing.T) {
 	refusedWith(t, w.sync(app, false).Refusal, "module_integrity", `means aon1-.*, and the manifest pins aon1-A+`)
 	serve([]ZipEntry{good[0], {Path: "pkg.aontu", Data: []byte("pkg: {path: \"corp.example/service\", version: \"1.4.1\", main: \"main.aontu\"}\n")}}, none)
 	refusedWith(t, w.sync(app, false).Refusal, "manifest_invalid", `package file inside corp.example/service 1.4.2 disagrees`)
+	serve([]ZipEntry{good[0], {Path: "pkg.aontu", Data: []byte("pkg: {path: \"corp.example/service\", version: \"1.4.2\", main: 1 & 2}\n")}}, none)
+	refusedWith(t, w.sync(app, false).Refusal, "package_invalid", `^package file does not evaluate: corp.example/service 1.4.2/pkg.aontu `+
+		`\(scalar_value: Cannot unify values at path \$.pkg.main\)$`)
+	if left, _ := os.ReadDir(filepath.Join(w.cache, "tmp")); 0 != len(left) {
+		t.Fatalf("left unpacked: %v", left)
+	}
 	// A file only the manifest's lists admit, which the package file
 	// inside must name too.
 	logo := ZipEntry{Path: "logo.png", Data: []byte{0x89, 0x50, 0x4e, 0x47}}
@@ -1436,6 +1442,80 @@ func TestPkgPublishGatesAndRefusals(t *testing.T) {
 	if 0 != DefaultHTTP().Get(":bad url").Status || 0 != DefaultHTTP().Post(":bad url", PublishParts{}, "").Status {
 		t.Fatal("a bad url answers")
 	}
+}
+
+// Twin: ts/test/pkgnet.test.ts every-verb-refuses-a-broken-package-file.
+func TestPkgEveryVerbRefusesABrokenPackageFile(t *testing.T) {
+	w := newNetWorld(t)
+	w.mustPublish(w.publisher("service", "1.4.2", netService, ""))
+	app := w.consumer("\"corp.example/service\": {v: \"1.4.2\"}", "")
+	if r := w.sync(app, false); "ok" != r.Verdict {
+		t.Fatalf("sync: %+v", r)
+	}
+	dep := filepath.Join(app, "aontu_meta", "vendor", "corp.example", "service")
+	own, theirs := filepath.Join(app, "pkg.aontu"), filepath.Join(dep, "pkg.aontu")
+	ownText, theirText := mustRead(t, own), mustRead(t, theirs)
+	refused := func(verb, verdict string, refusal *PkgRefusalReport, file string) {
+		t.Helper()
+		want := "package_invalid: package file does not evaluate: " + file +
+			" (scalar_value: Cannot unify values at path $.n)"
+		if "refused" != verdict || want != refusalText(refusal) {
+			t.Errorf("%s: %s %s", verb, verdict, refusalText(refusal))
+		}
+	}
+	verbs := func(file string) {
+		t.Helper()
+		tidy := PkgTidy(app, w.opts)
+		refused("tidy", tidy.Verdict, tidy.Refusal, file)
+		verify := PkgVerify(app, w.opts)
+		refused("verify", verify.Verdict, verify.Refusal, file)
+		tree := PkgTree(app, w.opts)
+		refused("tree", tree.Verdict, tree.Refusal, file)
+		sync := w.sync(app, false)
+		refused("sync", sync.Verdict, sync.Refusal, file)
+		why := PkgWhy(app, w.opts, "corp.example/service")
+		refused("why", why.Verdict, why.Refusal, file)
+	}
+
+	write(t, own, ownText+"n: 1 & 2\n")
+	verbs(own)
+	manifest := PkgManifestOf(app, "", w.opts)
+	refused("manifest", manifest.Verdict, manifest.Refusal, own)
+	outdated := PkgOutdated(app, w.opts, w.http, SyncArgs{})
+	refused("outdated", outdated.Verdict, outdated.Refusal, own)
+	published := w.publish(app)
+	refused("publish", published.Verdict, published.Refusal, own)
+	get, _ := PkgGet(app, w.opts, w.http, "corp.example/service", ChangeArgs{Mode: "get"})
+	refused("get", get.Verdict, get.Refusal, own)
+	remove, _ := PkgRemove(app, w.opts, w.http, "corp.example/service", SyncArgs{})
+	refused("remove", remove.Verdict, remove.Refusal, own)
+	if ownText+"n: 1 & 2\n" != mustRead(t, own) || "none" != get.Change || "none" != remove.Change {
+		t.Fatal("the package file changed")
+	}
+	write(t, own, ownText)
+
+	write(t, theirs, theirText+"n: 1 & 2\n")
+	verbs(theirs)
+	refreeze := PkgRefreeze(app, w.opts)
+	refused("refreeze", refreeze.Verdict, refreeze.Refusal, theirs)
+	// A gate reads the prior version's own file.
+	gate := PkgManifestOf(w.publisher("service", "1.4.3", netService, ""), dep, w.opts)
+	refused("against", gate.Verdict, gate.Refusal, theirs)
+}
+
+// Twin: ts/test/pkgnet.test.ts publish-names-a-broken-predecessor. It
+// imports a package the archive does not carry, so its package file
+// evaluates in its own project and not in the next one's.
+func TestPkgPublishNamesABrokenPredecessor(t *testing.T) {
+	w := newNetWorld(t)
+	prior := w.publisher("service", "1.4.2", netService,
+		"dep: {\"corp.example/exts\": {v: \"1.0.0\"}}\nn: @\"corp.example/exts\"\n")
+	exts := filepath.Join(prior, "aontu_meta", "vendor", "corp.example", "exts")
+	write(t, filepath.Join(exts, "pkg.aontu"), "pkg: {path: \"corp.example/exts\", version: \"1.0.0\"}\n")
+	write(t, filepath.Join(exts, "main.aontu"), "[\"md\"]\n")
+	w.mustPublish(prior)
+	refusedWith(t, w.publish(w.publisher("service", "1.4.3", netService, "")).Refusal, "package_invalid",
+		`^package file does not evaluate: corp.example/service 1.4.2/pkg.aontu \(module_missing: module not fetched: corp.example/exts \(run: aontu sync\)\)$`)
 }
 
 func TestPkgPublishReadsThePredecessor(t *testing.T) {

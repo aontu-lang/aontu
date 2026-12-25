@@ -424,8 +424,12 @@ func TestTrustRootReadsAModuleFileConfined(t *testing.T) {
 		"pkg: { path: \"corp.example/x\", main: @\""+srcPath(dir)+"/entry.txt\" }\n")
 	trustPut(t, root, "aontu_meta/vendor/corp.example/x/main.aontu", "w: \"main\"\n")
 	trustPut(t, root, "aontu_meta/vendor/corp.example/x/alt.aontu", "w: \"alt\"\n")
+	want := "[aontu/package_invalid]: package file does not evaluate: " +
+		filepath.Join(root, "aontu_meta/vendor/corp.example/x/pkg.aontu") +
+		" (include_denied: include denied: " + filepath.Join(dir, "entry.txt") +
+		" (capability: root:" + root + "))"
 	if got := trustAnswer(t, root, &TrustOptions{IncludeRoot: root},
-		trustPinned("corp.example/x", `w: "main"`)); `{"x":{"w":"main"}}` != got {
+		trustPinned("corp.example/x", `w: "main"`)); want != got {
 		t.Fatalf("confined: %s", got)
 	}
 	if got := trustAnswer(t, root, nil, trustPinned("corp.example/x", `w: "alt"`)); `{"x":{"w":"alt"}}` != got {
@@ -445,15 +449,20 @@ func TestTrustModuleFilesReadUnderTheWholeProfile(t *testing.T) {
 		"pkg: { path: \"corp.example/a\", main: @\""+srcPath(dir)+"/entry.txt\" }\n")
 	trustPut(t, root, vendored+"a/main.aontu", "b: @\"corp.example/b\"\n")
 	trustPut(t, root, vendored+"a/alt.aontu", "w: \"alt\"\n")
+	trustPut(t, root, vendored+"d/pkg.aontu", "pkg: { path: \"corp.example/d\" }\n")
+	trustPut(t, root, vendored+"d/main.aontu", "b: @\"corp.example/b\"\n")
 	trustPut(t, root, vendored+"b/pkg.aontu", "pkg: { path: \"corp.example/b\" }\n")
 	trustPut(t, root, vendored+"b/main.aontu", "c: upper(\"b\")\n")
 	trustPut(t, root, vendored+"exts/pkg.aontu", "pkg: { path: \"corp.example/exts\" }\n")
 	trustPut(t, root, vendored+"exts/main.aontu", "[\"png\"]\n")
 	trustPut(t, root, "logo.png", "x")
 
-	a, b := trustPinned("corp.example/a", `b: c: "B"`), trustPinned("corp.example/b", `c: "B"`)
+	d, b := trustPinned("corp.example/d", `b: c: "B"`), trustPinned("corp.example/b", `c: "B"`)
 	logo := `x: @"./logo.png"`
-	const integrity = "[aontu/module_integrity]: module integrity: corp.example/"
+	refused := func(file, cause string) string {
+		return "[aontu/package_invalid]: package file does not evaluate: " +
+			filepath.Join(root, file) + " (" + cause + ")"
+	}
 	for _, c := range []struct {
 		src   string
 		trust TrustOptions
@@ -461,16 +470,20 @@ func TestTrustModuleFilesReadUnderTheWholeProfile(t *testing.T) {
 	}{
 		// A module's own import needs its pin, or local mode, and its package
 		// file reads nothing outside the root in local mode either.
-		{a, TrustOptions{IncludeRoot: root}, integrity + "a expected "},
-		{a, TrustOptions{IncludeRoot: root, Unpinned: true}, `{"x":{"b":{"c":"B"}}}`},
-		{a, TrustOptions{Unpinned: true}, integrity + "a expected "},
+		{d, TrustOptions{IncludeRoot: root}, "[aontu/module_integrity]: module integrity: corp.example/d expected "},
+		{d, TrustOptions{IncludeRoot: root, Unpinned: true}, `{"x":{"b":{"c":"B"}}}`},
+		{`x: @"corp.example/a"`, TrustOptions{IncludeRoot: root, Unpinned: true},
+			refused(vendored+"a/pkg.aontu", "include_denied: include denied: "+
+				filepath.Join(dir, "entry.txt")+" (capability: root:"+root+")")},
 		{`x: @"corp.example/a"`, TrustOptions{Unpinned: true}, `{"x":{"w":"alt"}}`},
 		// So does a package file read for its lists.
-		{logo, TrustOptions{IncludeRoot: root}, "[aontu/include_extension]"},
+		{logo, TrustOptions{IncludeRoot: root}, refused("pkg.aontu",
+			"module_unpinned: module not pinned: corp.example/exts (run: aontu sync)")},
 		{logo, TrustOptions{IncludeRoot: root, Unpinned: true}, `{"x":"eA=="}`},
-		// A module that spends a budget means something else than its pin.
+		// And so does the budget.
 		{b, TrustOptions{IncludeRoot: root}, `{"x":{"c":"B"}}`},
-		{b, TrustOptions{IncludeRoot: root, Budget: TrustBudget{Depth: 1}}, integrity + "b expected "},
+		{b, TrustOptions{IncludeRoot: root, Budget: TrustBudget{Depth: 1}},
+			refused(vendored+"b/pkg.aontu", "max_depth: Cannot resolve value at path $")},
 	} {
 		if got := trustAnswer(t, root, &c.trust, c.src); !strings.HasPrefix(got, c.want) {
 			t.Errorf("%s under %+v: %s", c.src, c.trust, got)

@@ -8503,6 +8503,10 @@ dep: "corp.example/schemas/common": v: "1.0.0"
 publish: public
 ```
 
+A `pkg.aontu` that does not evaluate refuses the import that reads it,
+as [`package_invalid`](reference-packages.md#what-pkgaontu-declares),
+and is never read as declaring nothing.
+
 `aontu_meta/pkg-lock.aontu` is machine-written in **canonical form**: a
 line for each entry, sorted by key, so a diff names the packages that
 moved, and (its leaves being scalars) the whole is valid JSON.

@@ -698,6 +698,10 @@ function lockOf(app) {
         Assert.match((await run(w, http, 'sync', [app])).out, /refused: module_integrity: corp.example\/service 1.4.2 means aon1-.*, and the manifest pins aon1-A+/);
         serve([good[0], { path: 'pkg.aontu', data: new Uint8Array(Buffer.from('pkg: {path: "corp.example/service", version: "1.4.1", main: "main.aontu"}\n')) }]);
         Assert.match((await run(w, http, 'sync', [app])).out, /refused: manifest_invalid: the package file inside corp.example\/service 1.4.2 disagrees with the manifest/);
+        serve([good[0], { path: 'pkg.aontu', data: new Uint8Array(Buffer.from('pkg: {path: "corp.example/service", version: "1.4.2", main: 1 & 2}\n')) }]);
+        Assert.ok((await run(w, http, 'sync', [app])).out.includes('\nrefused: package_invalid: package file does not evaluate: corp.example/service 1.4.2/pkg.aontu ' +
+            '(scalar_value: Cannot unify values at path $.pkg.main)\n'));
+        Assert.deepEqual(Fs.readdirSync(Path.join(w.cache, 'aontu', 'pkg', 'tmp')), []);
         // A file only the manifest's lists admit, which the package file
         // inside must name too.
         const logo = { path: 'logo.png', data: new Uint8Array([0x89, 0x50, 0x4e, 0x47]) };
@@ -1163,6 +1167,60 @@ function lockOf(app) {
         const untok = await run(w, answer(200, ''), 'publish', ['--yes', '--key', w.key, '--token', token, '--write', 'https://write.example', pub]);
         Assert.equal(untok.code, 0);
         Assert.equal(JSON.parse(Buffer.from(posted.parts.manifest).toString('utf8')).publisher, undefined);
+    });
+    // Twin: go/pkgnet_test.go TestPkgEveryVerbRefusesABrokenPackageFile.
+    (0, node_test_1.test)('every-verb-refuses-a-broken-package-file', async () => {
+        const w = world();
+        const http = (0, pkg_net_1.dirHttp)(w.repo);
+        await publish(w, publisher(w, 'service', '1.4.2', SERVICE));
+        const app = consumer(w, '"corp.example/service": {v: "1.4.2"}');
+        Assert.equal((await run(w, http, 'sync', [app])).code, 0);
+        const dep = Path.join(app, 'aontu_meta', 'vendor', 'corp.example', 'service');
+        const own = Path.join(app, 'pkg.aontu');
+        const main = Path.join(dep, 'main.aontu');
+        const [ownText, depText] = [own, Path.join(dep, 'pkg.aontu')].map((f) => Fs.readFileSync(f, 'utf8'));
+        const refused = async (verb, args, file) => {
+            const r = await run(w, http, verb, args);
+            Assert.equal(r.code, 1, verb + r.out + r.err);
+            Assert.match(r.out, /^verdict: refused\n/);
+            Assert.ok(r.out.endsWith('refused: package_invalid: package file does not evaluate: ' + file +
+                ' (scalar_value: Cannot unify values at path $.n)\n'), verb + r.out);
+        };
+        const verbs = [
+            ['pkg', ['tidy', app]], ['pkg', ['verify', app]], ['pkg', ['tree', app]],
+            ['sync', [app]], ['why', ['corp.example/service', app]],
+        ];
+        Fs.writeFileSync(own, ownText + 'n: 1 & 2\n');
+        for (const [verb, args] of [...verbs, ['pkg', ['manifest', app]], ['pkg', ['outdated', app]],
+            ['publish', [app]], ['get', ['corp.example/service', app]], ['add', ['corp.example/other', app]],
+            ['remove', ['corp.example/service', app]]]) {
+            await refused(verb, args, own);
+        }
+        Assert.equal(Fs.readFileSync(own, 'utf8'), ownText + 'n: 1 & 2\n');
+        Fs.writeFileSync(own, ownText);
+        Fs.writeFileSync(Path.join(dep, 'pkg.aontu'), depText + 'n: 1 & 2\n');
+        for (const [verb, args] of [...verbs, ['pkg', ['refreeze', app]]]) {
+            await refused(verb, args, Path.join(dep, 'pkg.aontu'));
+        }
+        // A gate reads the prior version's own file.
+        await refused('pkg', ['manifest', '--against', dep, publisher(w, 'service', '1.4.3', SERVICE)], Path.join(dep, 'pkg.aontu'));
+        Assert.ok(Fs.existsSync(main));
+    });
+    // Twin: go/pkgnet_test.go TestPkgPublishNamesABrokenPredecessor.
+    (0, node_test_1.test)('publish-names-a-broken-predecessor', async () => {
+        // It imports a package the archive does not carry, so its package
+        // file evaluates in its own project and not in the next one's.
+        const w = world();
+        const prior = publisher(w, 'service', '1.4.2', SERVICE, 'dep: {"corp.example/exts": {v: "1.0.0"}}\nn: @"corp.example/exts"\n');
+        write(prior, {
+            'aontu_meta/vendor/corp.example/exts/pkg.aontu': 'pkg: {path: "corp.example/exts", version: "1.0.0"}\n',
+            'aontu_meta/vendor/corp.example/exts/main.aontu': '["md"]\n',
+        });
+        Assert.equal((await publish(w, prior)).code, 0);
+        const next = await publish(w, publisher(w, 'service', '1.4.3', SERVICE));
+        Assert.equal(next.code, 1);
+        Assert.ok(next.out.includes('refused: package_invalid: package file does not evaluate: ' +
+            'corp.example/service 1.4.2/pkg.aontu (module_missing: module not fetched: corp.example/exts (run: aontu sync))'), next.out);
     });
     (0, node_test_1.test)('publish-reads-the-predecessor-it-can-reach', async () => {
         const w = world();

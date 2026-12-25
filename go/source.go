@@ -96,6 +96,9 @@ func fileResolver(spec multisource.PathSpec, opts *multisource.MultiSourceOption
 				res.Found = true
 				return res
 			}
+			if widens(ext) && "" != reads.invalid {
+				out = refuseModule("package_invalid", reads.invalid)
+			}
 			if "" != includeFormat(ext, reads) {
 				out = refuseModule("module_local", localFileMsg(ref.Path))
 			}
@@ -166,9 +169,8 @@ func fileResolver(spec multisource.PathSpec, opts *multisource.MultiSourceOption
 				res.Found = true
 				return res
 			}
-			if widens(ext) && "" != reads.Refused {
-				recordModErr(sink, "package_ext", "package extensions: "+reads.Refused+
-					", in "+filepath.Join(sink.packageOf(specDir(spec)), pkgFile))
+			if code, why := reads.refusal(filepath.Join(sink.packageOf(specDir(spec)), pkgFile)); widens(ext) && "" != code {
+				recordModErr(sink, code, why)
 				res.Kind = deniedKind
 				res.Found = true
 				return res
@@ -262,6 +264,18 @@ func includeFormat(ext string, reads PackageReads) string {
 // widens says whether a package file's list may widen the table by ext.
 func widens(ext string) bool {
 	return "" == includeKinds[ext] && "js" != ext && "" != ext && withdrawnExt != ext
+}
+
+// refusal is why the lists of the package file cannot be read, as its
+// code and its message, or "".
+func (r PackageReads) refusal(file string) (code, why string) {
+	switch {
+	case "" != r.invalid:
+		return "package_invalid", r.invalid
+	case "" != r.Refused:
+		return "package_ext", "package extensions: " + r.Refused + ", in " + file
+	}
+	return "", ""
 }
 
 // textKind and bytesKind name a widened extension's reading, so the

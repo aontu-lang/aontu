@@ -232,6 +232,7 @@ twenty rows have no such section and carry no link.
 | `pack_data` | 0.53.0 | The first argument to `pack()` is not a bag. ([Generating children: `pack` and `each`](reference-language.md#generating-children-pack-and-each)) |
 | `pack_key` | 0.53.0 | A list packed by `pack()` holds an element that is not a string, or its third argument answers a key that is not one. ([Generating children: `pack` and `each`](reference-language.md#generating-children-pack-and-each)) |
 | `package_ext` | 0.77.0 | A package's `pkg.aontu` whose `text_ext` or `bytes_ext` is no list of extensions, or names an extension in both, met by an include that needs them. ([What pkg.aontu declares](reference-packages.md#what-pkgaontu-declares)) |
+| `package_invalid` | 0.77.2 | A `pkg.aontu` that does not evaluate, read to find a package's entry, the package an alias names or the lists an include needs. ([What pkg.aontu declares](reference-packages.md#what-pkgaontu-declares)) |
 | `parse` | 0.51.0 | The outer wrapper for a source that could not be turned into a document; the inner error carries the code that explains it. |
 | `parse_arg` | 0.63.0 | `parse()` was given something other than a grammar string and a text string. ([Grammars: `abnf()` and `parse()`](reference-language.md#grammars-abnf-and-parse)) |
 | `parse_bad_src` | 0.51.0 | The source handed in for parsing is not a non-empty string. |

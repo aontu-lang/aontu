@@ -302,7 +302,10 @@ function firstCode(fn) {
         put(w.root, 'aontu_meta/vendor/corp.example/x/pkg.aontu', `pkg: { path: "corp.example/x", main: @"${(0, srcpath_1.srcPath)(w.dir)}/entry.txt" }\n`);
         put(w.root, 'aontu_meta/vendor/corp.example/x/main.aontu', 'w: "main"\n');
         put(w.root, 'aontu_meta/vendor/corp.example/x/alt.aontu', 'w: "alt"\n');
-        Assert.equal(answer(w.root, pinned('corp.example/x', 'w: "main"'), { trust: { include: { root: w.root } } }), '{"x":{"w":"main"}}');
+        const file = Path.join(w.root, 'aontu_meta/vendor/corp.example/x/pkg.aontu');
+        Assert.equal(answer(w.root, pinned('corp.example/x', 'w: "main"'), { trust: { include: { root: w.root } } }), '[aontu/package_invalid]: package file does not evaluate: ' + file +
+            ' (include_denied: include denied: ' + Path.join(w.dir, 'entry.txt') +
+            ' (capability: root:' + w.root + '))');
         Assert.equal(answer(w.root, pinned('corp.example/x', 'w: "alt"'), {}), '{"x":{"w":"alt"}}');
     });
     // A module's own files are read under the whole profile: the root, local
@@ -318,6 +321,8 @@ function firstCode(fn) {
         put(w.root, vendored + 'a/pkg.aontu', `pkg: { path: "corp.example/a", main: @"${(0, srcpath_1.srcPath)(w.dir)}/entry.txt" }\n`);
         put(w.root, vendored + 'a/main.aontu', 'b: @"corp.example/b"\n');
         put(w.root, vendored + 'a/alt.aontu', 'w: "alt"\n');
+        put(w.root, vendored + 'd/pkg.aontu', 'pkg: { path: "corp.example/d" }\n');
+        put(w.root, vendored + 'd/main.aontu', 'b: @"corp.example/b"\n');
         put(w.root, vendored + 'b/pkg.aontu', 'pkg: { path: "corp.example/b" }\n');
         put(w.root, vendored + 'b/main.aontu', 'c: upper("b")\n');
         put(w.root, vendored + 'exts/pkg.aontu', 'pkg: { path: "corp.example/exts" }\n');
@@ -325,20 +330,22 @@ function firstCode(fn) {
         put(w.root, 'logo.png', 'x');
         // A module's own import needs its pin, or local mode, and its package
         // file reads nothing outside the root in local mode either.
-        const a = pinned('corp.example/a', 'b: c: "B"');
-        const integrity = /^\[aontu\/module_integrity\]: module integrity: corp.example\/a expected /;
-        Assert.match(at(a, { include: root }), integrity);
-        Assert.equal(at(a, { include: root, unpinned: true }), '{"x":{"b":{"c":"B"}}}');
-        Assert.match(at(a, { unpinned: true }), integrity);
+        const d = pinned('corp.example/d', 'b: c: "B"');
+        Assert.match(at(d, { include: root }), /^\[aontu\/module_integrity\]: module integrity: corp.example\/d expected /);
+        Assert.equal(at(d, { include: root, unpinned: true }), '{"x":{"b":{"c":"B"}}}');
+        const refused = (file, cause) => '[aontu/package_invalid]: package file does not evaluate: ' +
+            Path.join(w.root, file) + ' (' + cause + ')';
+        Assert.equal(at('x: @"corp.example/a"', { include: root, unpinned: true }), refused(vendored + 'a/pkg.aontu', 'include_denied: include denied: ' +
+            Path.join(w.dir, 'entry.txt') + ' (capability: root:' + w.root + ')'));
         Assert.equal(at('x: @"corp.example/a"', { unpinned: true }), '{"x":{"w":"alt"}}');
         // So does a package file read for its lists.
         const logo = 'x: @"./logo.png"';
-        Assert.match(at(logo, { include: root }), /^\[aontu\/include_extension\]/);
+        Assert.equal(at(logo, { include: root }), refused('pkg.aontu', 'module_unpinned: module not pinned: corp.example/exts (run: aontu sync)'));
         Assert.equal(at(logo, { include: root, unpinned: true }), '{"x":"eA=="}');
-        // A module that spends a budget means something else than its pin.
+        // And so does the budget.
         const b = pinned('corp.example/b', 'c: "B"');
         Assert.equal(at(b, { include: root }), '{"x":{"c":"B"}}');
-        Assert.match(at(b, { include: root, budget: { depth: 1 } }), /^\[aontu\/module_integrity\]: module integrity: corp.example\/b expected /);
+        Assert.equal(at(b, { include: root, budget: { depth: 1 } }), refused(vendored + 'b/pkg.aontu', 'max_depth: Cannot resolve value at path $'));
     });
     (0, node_test_1.test)('root-miss-is-not-found-not-denied', () => {
         const w = world();

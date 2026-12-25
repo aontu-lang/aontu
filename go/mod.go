@@ -160,7 +160,8 @@ type PackageReads struct {
 	Bytes   []string
 	Refused string
 	// denied is a package file whose real path is outside the root.
-	denied string
+	denied  string
+	invalid string
 }
 
 // packageReads reads the lists from a package file's generated pkg
@@ -194,15 +195,11 @@ func packageReads(pkg any, prefix string) PackageReads {
 	return PackageReads{Text: lists[0], Bytes: lists[1]}
 }
 
-// packageReadsOf evaluates the package file at file for its lists, its
-// own includes read by the include table alone.
 func packageReadsOf(file string, sink *trustSink) PackageReads {
-	data, _ := os.ReadFile(file)
-	a := sink.modules.evaluator(file)
-	a.packageFile = true
-	v, _ := a.Unify(toValidSource(string(data)))
-	gen, _ := v.Gen(&Ctx{collect: true})
-	m, _ := gen.(map[string]any)
+	m, invalid := packageFileGen(file, sink.modules, true)
+	if "" != invalid {
+		return PackageReads{invalid: invalid}
+	}
 	return packageReads(m["pkg"], "pkg.")
 }
 
@@ -235,7 +232,6 @@ func lockJSON(text string) string {
 	return strings.Join(out, "\n")
 }
 
-// The user cache's trees.
 func cacheStoreDir(cache, hash, pkg string) string {
 	return moduleDir(filepath.Join(cache, "store", hash), pkg)
 }
@@ -384,7 +380,11 @@ func resolveModule(ref ModuleRef, fromDir string, scope moduleScope) moduleResul
 			if scope.refused(file) {
 				return moduleResult{Denied: file}
 			}
-			pkg = aliasTarget(file, ref.Path, scope)
+			target, invalid := aliasTarget(file, ref.Path, scope)
+			if "" != invalid {
+				return refuseModule("package_invalid", invalid)
+			}
+			pkg = target
 		}
 		if "" == pkg {
 			return refuseModule("module_missing",
@@ -416,7 +416,10 @@ func resolveModule(ref ModuleRef, fromDir string, scope moduleScope) moduleResul
 	if scope.refused(file) {
 		return moduleResult{Denied: file}
 	}
-	self := packageSelfOf(file, scope)
+	self, invalid := packageSelfOf(file, scope)
+	if "" != invalid {
+		return refuseModule("package_invalid", invalid)
+	}
 	if "" != self.moved {
 		return refuseModule("module_moved",
 			"module moved: "+ref.Path+" (now "+self.moved+
@@ -464,59 +467,60 @@ type packageSelfPins struct {
 	moved string
 }
 
-// packageSelfOf reads the entry and the moved declaration of a package
-// file. The file is ORDINARY AONTU, read by the language itself.
-func packageSelfOf(file string, scope moduleScope) packageSelfPins {
+func packageSelfOf(file string, scope moduleScope) (packageSelfPins, string) {
 	self := packageSelfPins{main: "main.aontu"}
-	m := evalPackageFile(file, scope)
-	if nil == m {
-		return self
+	gen, invalid := packageFileGen(file, scope, false)
+	pkg, _ := gen["pkg"].(map[string]any)
+	if main, _ := pkg["main"].(string); "" != main {
+		self.main = main
 	}
-	if pkg, ok := m.peg["pkg"].(*MapVal); ok {
-		if main := scalarString(pkg.peg["main"]); "" != main {
-			self.main = main
-		}
-	}
-	self.moved = scalarString(m.peg["moved"])
-	return self
+	self.moved, _ = gen["moved"].(string)
+	return self, invalid
 }
 
-func aliasTarget(file, key string, scope moduleScope) string {
-	m := evalPackageFile(file, scope)
-	if nil == m {
-		return ""
+func aliasTarget(file, key string, scope moduleScope) (pkg, invalid string) {
+	if _, err := os.Stat(file); nil != err {
+		return "", ""
 	}
-	dep, ok := m.peg["dep"].(*MapVal)
-	if !ok {
-		return ""
-	}
-	entry, ok := dep.peg[key].(*MapVal)
-	if !ok {
-		return ""
-	}
-	return scalarString(entry.peg["pkg"])
+	gen, invalid := packageFileGen(file, scope, false)
+	dep, _ := gen["dep"].(map[string]any)
+	entry, _ := dep[key].(map[string]any)
+	pkg, _ = entry["pkg"].(string)
+	return pkg, invalid
 }
 
-func evalPackageFile(file string, scope moduleScope) *MapVal {
-	data, err := os.ReadFile(file)
+// packageFileGen is what a package file generates, or why it is refused;
+// read for its lists, under the include table alone.
+func packageFileGen(file string, scope moduleScope, lists bool) (map[string]any, string) {
+	data, _ := os.ReadFile(file)
+	a := scope.evaluator(file)
+	a.packageFile = lists
+	gen, err := a.Generate(toValidSource(string(data)))
 	if nil != err {
-		return nil
+		return nil, packageInvalid(file, err)
 	}
-	v, _ := scope.evaluator(file).Unify(toValidSource(string(data)))
-	m, ok := v.(*MapVal)
-	if !ok {
-		return nil
-	}
-	return m
+	m, _ := gen.(map[string]any)
+	return m, ""
 }
 
-func scalarString(v Val) string {
-	sv, ok := v.(*ScalarVal)
-	if !ok || KindString != sv.kind {
-		return ""
+func packageInvalid(file string, err error) string {
+	return "package file does not evaluate: " + file + " (" + failureText(err, file) + ")"
+}
+
+var codeMarkerRe = regexp.MustCompile(`^\[aontu/([^\]]*)\]`)
+
+// failureText is the first error in one line: its code, its message, and
+// the place of one that stopped the parse.
+func failureText(err error, file string) string {
+	place := ""
+	if ae, isAontu := err.(*AontuError); isAontu && 0 < ae.Row && "budget" != codeClass(ae.Code) {
+		place = " at "
+		if "" != ae.url && file != ae.url {
+			place += ae.url + ":"
+		}
+		place += strconv.Itoa(ae.Row) + ":" + strconv.Itoa(ae.Col)
 	}
-	s, _ := sv.peg.(string)
-	return s
+	return codeMarkerRe.ReplaceAllString(headline(err.Error()), "$1") + place
 }
 
 func moduleHash(src string, path string, scope moduleScope) string {

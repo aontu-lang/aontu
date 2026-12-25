@@ -79,9 +79,6 @@ const upgrade_1 = require("./upgrade");
 Object.defineProperty(exports, "upgrade", { enumerable: true, get: function () { return upgrade_1.upgrade; } });
 const VERSION = '0.77.1';
 exports.VERSION = VERSION;
-function genQuiet(val, aontu) {
-    return val.gen(aontu.ctx({ collect: true }));
-}
 class Aontu {
     constructor(popts) {
         this.opts = popts ?? {};
@@ -93,7 +90,7 @@ class Aontu {
                     exactNumbers: undefined,
                     textExt: undefined,
                     bytesExt: undefined,
-                    packageFile,
+                    packageFile: 'lists' === packageFile,
                     mod: {
                         // Never absent: the assignment this closure is part of has
                         // already run by the time it is called.
@@ -105,8 +102,11 @@ class Aontu {
                     hostVars: undefined,
                 });
                 const ctx = inner.ctx({ collect: true });
-                const val = inner.unify(src, { path }, ctx);
-                return { gen: genQuiet(val, inner), hash: (0, hcanon_1.canonHash)(val) };
+                if (undefined !== packageFile) {
+                    const gen = inner.generate(src, { path }, ctx);
+                    return { gen, failed: (0, err_1.failureText)(ctx, path) };
+                }
+                return { hash: (0, hcanon_1.canonHash)(inner.unify(src, { path }, ctx)) };
             }),
         };
         this.lang = new lang_1.Lang(this.opts);

@@ -3,6 +3,7 @@
 package aontu
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -117,8 +118,9 @@ func TestAPackageListFromAnUnpinnedImportNeedsLocalMode(t *testing.T) {
 		}
 	}
 	_, err := modGen(t, New(), main)
-	if ae, isAontu := err.(*AontuError); !isAontu || "include_extension" != ae.Code {
-		t.Fatalf("want include_extension, got %v", err)
+	if ae, isAontu := err.(*AontuError); !isAontu || "package_invalid" != ae.Code ||
+		!strings.Contains(ae.Msg, "(module_unpinned: module not pinned: corp.example/exts ") {
+		t.Fatalf("want package_invalid, got %v", err)
 	}
 	local := New()
 	local.Trust = &TrustOptions{Unpinned: true}
@@ -126,6 +128,68 @@ func TestAPackageListFromAnUnpinnedImportNeedsLocalMode(t *testing.T) {
 		"map[x:map[logo:eA==]]" != fmt.Sprint(got) {
 		t.Fatalf("local mode: %v %v", got, err)
 	}
+}
+
+// Twin: ts/test/mod.test.ts a-package-file-that-does-not-evaluate-refuses-the-import.
+func TestAPackageFileThatDoesNotEvaluateRefusesTheImport(t *testing.T) {
+	dir, err := filepath.EvalSymlinks(t.TempDir())
+	if nil != err {
+		t.Fatal(err)
+	}
+	put := func(file, src string) { write(t, filepath.Join(dir, file), src) }
+	app := "pkg: {path: \"corp.example/app\"}\n"
+	x := "aontu_meta/vendor/corp.example/x/"
+	vendored := filepath.Join(dir, "aontu_meta", "vendor", "corp.example", "x")
+	put(x+"main.aontu", "v: 1\n")
+	put(x+"name.aontu", "a: 1\nb: ]\n")
+	put("local.aontu", "v: 3\n")
+	put("logo.png", "x")
+	read := func(src string) string {
+		put("main.aontu", "x: "+src+"\n")
+		a := New()
+		a.Trust = &TrustOptions{Unpinned: true}
+		out, err := a.Generate("@\"" + srcPath(filepath.Join(dir, "main.aontu")) + "\"")
+		if nil != err {
+			return headline(err.Error())
+		}
+		text, _ := json.Marshal(out)
+		return string(text)
+	}
+	refused := func(file, cause string) string {
+		return "[aontu/package_invalid]: package file does not evaluate: " + file + " (" + cause + ")"
+	}
+	check := func(got, want string) {
+		t.Helper()
+		if want != got {
+			t.Errorf("want %s\ngot  %s", want, got)
+		}
+	}
+
+	put("pkg.aontu", app)
+	for _, c := range [][2]string{
+		{"pkg: {main: 1 & 2}\n", "scalar_value: Cannot unify values at path $.pkg.main"},
+		{"pkg: {version: string}\n", "mapval_no_gen: Cannot resolve value at path $.pkg.version"},
+		{"pkg: {main: ]}\n", "unexpected: unexpected character(s): ] at 1:13"},
+		{"pkg: {main: @\"./name.aontu\"}\n", "unexpected: unexpected character(s): ] at DIR/name.aontu:2:4"},
+	} {
+		put(x+"pkg.aontu", c[0])
+		check(read(`@"corp.example/x"`), refused(filepath.Join(vendored, "pkg.aontu"),
+			strings.Replace(c[1], "DIR", srcPath(vendored), 1)))
+	}
+	// A file that evaluates and declares no entry has the default one.
+	for _, src := range []string{"", "1\n", "pkg: 1\n"} {
+		put(x+"pkg.aontu", src)
+		check(read(`@"corp.example/x"`), `{"x":{"v":1}}`)
+	}
+
+	// The project's own file answers for an alias and for the lists, and
+	// for nothing that needs neither.
+	put("pkg.aontu", app+"dep: {\"alias:x\": {v: \"1.0.0\", pkg: \"corp.example/x\"}}\nn: 1 & 2\n")
+	own := refused(filepath.Join(dir, "pkg.aontu"), "scalar_value: Cannot unify values at path $.n")
+	check(read(`@"alias:x"`), own)
+	check(read(`@"./logo.png"`), own)
+	check(read(`@"./local.aontu"`), `{"x":{"v":3}}`)
+	check(read(`@"corp.example/x"`), `{"x":{"v":1}}`)
 }
 
 // Twin: ts/test/mod.test.ts a-vendored-packages-extensions-are-ascii.
@@ -354,24 +418,23 @@ func TestPackageSelfShapes(t *testing.T) {
 		"other: 1\n",
 		"pkg: 1\n",
 		"pkg: {main: 1}\n",
-		"pkg: {main: string}\n", // ... nor is a kind
-		"pkg: {main: \"\"}\n",   // ... and an empty name is no name
+		"pkg: {main: \"\"}\n", // ... and an empty name is no name
 		"moved: 1\n",
 	} {
 		file := filepath.Join(dir, "pkg.aontu")
 		write(t, file, src)
-		if got := packageSelfOf(file, moduleScope{}); "main.aontu" != got.main || "" != got.moved {
+		if got, _ := packageSelfOf(file, moduleScope{}); "main.aontu" != got.main || "" != got.moved {
 			t.Fatalf("want the default entry for %q, got %+v", src, got)
 		}
 	}
 
 	write(t, filepath.Join(dir, "pkg.aontu"),
 		"pkg: {main: \"other.aontu\"}\nmoved: \"corp.example/new\"\n")
-	got := packageSelfOf(filepath.Join(dir, "pkg.aontu"), moduleScope{})
+	got, _ := packageSelfOf(filepath.Join(dir, "pkg.aontu"), moduleScope{})
 	if "other.aontu" != got.main || "corp.example/new" != got.moved {
 		t.Fatalf("want the declared entry and destination, got %+v", got)
 	}
-	if got := packageSelfOf(filepath.Join(dir, "gone.aontu"), moduleScope{}); "main.aontu" != got.main {
+	if got, _ := packageSelfOf(filepath.Join(dir, "gone.aontu"), moduleScope{}); "main.aontu" != got.main {
 		t.Fatalf("missing file: %+v", got)
 	}
 }

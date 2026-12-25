@@ -149,7 +149,7 @@ that a fresh count would change.
 
 <!-- coverage-counts:begin shared -->
 
-The suite holds **70,909 cases across 170 files**:
+The suite holds **70,917 cases across 170 files**:
 
 | File | Cases | File | Cases |
 |------|------:|------|------:|
@@ -184,7 +184,7 @@ The suite holds **70,909 cases across 170 files**:
 | `bytes.tsv` | 228 | `constraint-mulof.tsv` | 54 |
 | `subsume.tsv` | 228 | `range.tsv` | 52 |
 | `types.tsv` | 220 | `gen-pack-key.tsv` | 51 |
-| `errcodes.tsv` | 218 | `views.tsv` | 51 |
+| `errcodes.tsv` | 219 | `views.tsv` | 51 |
 | `constraint-re.tsv` | 203 | `name-kind.tsv` | 50 |
 | `marks.tsv` | 203 | `op-chars.tsv` | 49 |
 | `maybe.tsv` | 201 | `outer.tsv` | 49 |
@@ -197,8 +197,8 @@ The suite holds **70,909 cases across 170 files**:
 | `gen-match.tsv` | 178 | `def-custom.tsv` | 38 |
 | `place.tsv` | 173 | `aontu-system.tsv` | 37 |
 | `budget.tsv` | 163 | `super.tsv` | 35 |
-| `str.tsv` | 161 | `var.tsv` | 35 |
-| `file.tsv` | 155 | `template.tsv` | 34 |
+| `file.tsv` | 162 | `var.tsv` | 35 |
+| `str.tsv` | 161 | `template.tsv` | 34 |
 | `uri.tsv` | 155 | `reach.tsv` | 31 |
 | `ipv6.tsv` | 150 | `root-addresses.tsv` | 31 |
 | `email.tsv` | 149 | `def-gaps.tsv` | 28 |

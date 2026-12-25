@@ -9,6 +9,7 @@ exports.localFileExt = localFileExt;
 exports.escapeElem = escapeElem;
 exports.moduleDir = moduleDir;
 exports.extName = extName;
+exports.packageInvalid = packageInvalid;
 exports.packageReads = packageReads;
 exports.projectRoots = projectRoots;
 exports.lockJson = lockJson;
@@ -21,6 +22,7 @@ exports.lockEntry = lockEntry;
 exports.refuseLocalFile = refuseLocalFile;
 exports.refusePackageExt = refusePackageExt;
 exports.resolveModule = resolveModule;
+exports.refusePackageFile = refusePackageFile;
 const node_path_1 = require("node:path");
 // A package path is `<domain>/<path>` and carries no major (ADR-111).
 const MODULE_RE = /^([a-z0-9][a-z0-9-]*(?:\.[a-z0-9][a-z0-9-]*)+(?:\/[A-Za-z0-9._-]+)*)(?:#(aon1-[A-Za-z0-9_-]+))?$/;
@@ -95,6 +97,10 @@ const EXT_AS_WRITTEN = /^[ \t\n\r\f\v]*\.?([A-Za-z0-9]+)[ \t\n\r\f\v]*$/;
 function extName(raw) {
     const m = EXT_AS_WRITTEN.exec(raw);
     return null == m ? undefined : m[1].toLowerCase();
+}
+// Why a package file cannot say what it declares.
+function packageInvalid(file, failed) {
+    return 'package file does not evaluate: ' + file + ' (' + failed + ')';
 }
 exports.NO_READS = { text: [], bytes: [] };
 // A manifest restates the lists at its top level, with no prefix.
@@ -204,7 +210,7 @@ function innermost(roots, answer) {
 }
 exports.MODULE_REFUSAL_CODES = new Set([
     'module_path', 'module_missing', 'module_integrity', 'module_depth',
-    'module_local', 'module_moved', 'module_unpinned',
+    'module_local', 'module_moved', 'module_unpinned', 'package_invalid',
 ]);
 function refuse(code, message) {
     const err = new Error(message);
@@ -285,9 +291,19 @@ function resolveModule(ref, fromDir, fs, options) {
     }
     return { full, src };
 }
-function packageSelf(file, fs, options) {
+function refusePackageFile(failed, file) {
+    return refuse('package_invalid', packageInvalid(file, failed));
+}
+function packageFileGen(file, fs, options) {
     confine(file, options);
-    const gen = options.eval(fs.readFileSync(file, 'utf8'), file).gen;
+    const { gen, failed } = options.eval(fs.readFileSync(file, 'utf8'), file, 'whole');
+    if (failed) {
+        refusePackageFile(failed, file);
+    }
+    return gen;
+}
+function packageSelf(file, fs, options) {
+    const gen = packageFileGen(file, fs, options);
     const main = gen?.pkg?.main;
     const moved = gen?.moved;
     return {
@@ -300,8 +316,7 @@ function aliasTarget(root, key, fs, options) {
     if (!fs.existsSync(file)) {
         return undefined;
     }
-    confine(file, options);
-    const gen = options.eval(fs.readFileSync(file, 'utf8'), file).gen;
+    const gen = packageFileGen(file, fs, options);
     const pkg = gen?.dep?.[key]?.pkg;
     return 'string' === typeof pkg && '' !== pkg ? pkg : undefined;
 }

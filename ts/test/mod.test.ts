@@ -131,9 +131,66 @@ describe('mod', () => {
     Fs.writeFileSync(main, 'logo: @"./logo.png"\n')
     const src = 'x: @"' + srcPath(main) + '"'
     Assert.throws(() => new Aontu().generate(src),
-      (err: any) => 'include_extension' === err.errs()[0].why)
+      (err: any) => 'package_invalid' === err.errs()[0].why &&
+        err.message.includes('(module_unpinned: module not pinned: corp.example/exts '))
     const local = new Aontu({ trust: { unpinned: true } } as any)
     Assert.deepEqual(local.generate(src), { x: { logo: 'eA==' } })
+  })
+
+
+  // Twin: go/mod_test.go TestAPackageFileThatDoesNotEvaluateRefusesTheImport.
+  test('a-package-file-that-does-not-evaluate-refuses-the-import', () => {
+    const dir = Fs.realpathSync(Fs.mkdtempSync(Path.join(Os.tmpdir(), 'aontu-mod-')))
+    const put = (file: string, src: string): void => {
+      Fs.mkdirSync(Path.dirname(Path.join(dir, file)), { recursive: true })
+      Fs.writeFileSync(Path.join(dir, file), src)
+    }
+    const app = 'pkg: {path: "corp.example/app"}\n'
+    const x = 'aontu_meta/vendor/corp.example/x/'
+    const vendored = Path.join(dir, 'aontu_meta', 'vendor', 'corp.example', 'x')
+    put(x + 'main.aontu', 'v: 1\n')
+    put(x + 'name.aontu', 'a: 1\nb: ]\n')
+    put('local.aontu', 'v: 3\n')
+    put('logo.png', 'x')
+    const read = (src: string): string => {
+      put('main.aontu', 'x: ' + src + '\n')
+      try {
+        return JSON.stringify(new Aontu({ trust: { unpinned: true } } as any)
+          .generate('@"' + srcPath(Path.join(dir, 'main.aontu')) + '"'))
+      }
+      catch (err: any) {
+        return String(err.message).split('\n')[0]
+      }
+    }
+    const refused = (file: string, cause: string): string =>
+      '[aontu/package_invalid]: package file does not evaluate: ' + file + ' (' + cause + ')'
+
+    put('pkg.aontu', app)
+    for (const [src, cause] of [
+      ['pkg: {main: 1 & 2}\n', 'scalar_value: Cannot unify values at path $.pkg.main'],
+      ['pkg: {version: string}\n', 'mapval_no_gen: Cannot resolve value at path $.pkg.version'],
+      ['pkg: {main: ]}\n', 'unexpected: unexpected character(s): ] at 1:13'],
+      ['pkg: {main: @"./name.aontu"}\n', 'unexpected: unexpected character(s): ] at DIR/name.aontu:2:4'],
+    ]) {
+      put(x + 'pkg.aontu', src)
+      Assert.equal(read('@"corp.example/x"'), refused(
+        Path.join(vendored, 'pkg.aontu'), cause.replace('DIR', srcPath(vendored))))
+    }
+    // A file that evaluates and declares no entry has the default one.
+    for (const src of ['', '1\n', 'pkg: 1\n']) {
+      put(x + 'pkg.aontu', src)
+      Assert.equal(read('@"corp.example/x"'), '{"x":{"v":1}}')
+    }
+
+    // The project's own file answers for an alias and for the lists, and
+    // for nothing that needs neither.
+    put('pkg.aontu', app + 'dep: {"alias:x": {v: "1.0.0", pkg: "corp.example/x"}}\nn: 1 & 2\n')
+    const own = refused(Path.join(dir, 'pkg.aontu'),
+      'scalar_value: Cannot unify values at path $.n')
+    Assert.equal(read('@"alias:x"'), own)
+    Assert.equal(read('@"./logo.png"'), own)
+    Assert.equal(read('@"./local.aontu"'), '{"x":{"v":3}}')
+    Assert.equal(read('@"corp.example/x"'), '{"x":{"v":1}}')
   })
 
 

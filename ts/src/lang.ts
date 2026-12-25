@@ -49,7 +49,7 @@ import {
 import { AONTU_SOURCES, AONTU_SCHEME, AONTU_MODELS } from './aontumodel'
 import {
   parseModuleRef, resolveModule, modCacheDir, MODULE_REFUSAL_CODES,
-  localFileExt, refuseLocalFile, refusePackageExt, PKG_FILE, NO_READS,
+  localFileExt, refuseLocalFile, refusePackageExt, refusePackageFile, PKG_FILE, NO_READS,
   packageReads,
 } from './mod'
 import type { PackageReads } from './mod'
@@ -2813,8 +2813,9 @@ function makeModelResolver(options: any) {
       if (null != rootDir && outsideRoot(rootDir, file)) {
         deny(file)
       }
-      known.set(dir, packageReads(options.mod.eval(
-        modFs(ctx).readFileSync(file, 'utf8'), file, true).gen?.pkg))
+      const { gen, failed } =
+        options.mod.eval(modFs(ctx).readFileSync(file, 'utf8'), file, 'lists')
+      known.set(dir, failed ? { ...NO_READS, failed } : packageReads(gen?.pkg))
     }
     return known.get(dir) as PackageReads
   }
@@ -2841,12 +2842,20 @@ function makeModelResolver(options: any) {
     }
   }
 
+  // An extension only the lists could name asks for the package file, which failed.
+  const needed = (ctx: any, reads: PackageReads, ext: string, from: string): void => {
+    if (widens(ext) && undefined !== reads.failed) {
+      refusePackageFile(reads.failed, pathJoin(packageOf(ctx, from) as string, PKG_FILE))
+    }
+  }
+
   // The gate every leg that RESOLVES A NAME passes through. The aontu:
   // and module legs do not: both state `kind: 'aontu'` because what they
   // serve is Aontu source by construction, not by its spelling.
   const gateExtension = (ctx: any, res: any, full: string, from: string): void => {
     const ext = extKindOf(full)
     const exts = widening(ctx, from, full)
+    needed(ctx, exts, ext, from)
     if (widens(ext) && undefined !== exts.refused) {
       refusePackageExt(exts.refused, pathJoin(packageOf(ctx, from) as string, PKG_FILE))
     }
@@ -2983,6 +2992,7 @@ function makeModelResolver(options: any) {
       const ext = localFileExt(modref.path)
       if (undefined !== ext) {
         const exts = widening(ctx, from, from)
+        needed(ctx, exts, ext, from)
         if (undefined !== includeFormat(ext, exts.text, exts.bytes)) {
           refuseLocalFile(modref.path)
         }

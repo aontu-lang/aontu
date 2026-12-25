@@ -123,7 +123,12 @@ export function extName(raw: string): string | undefined {
 
 
 // What a package file says its includes read as text and as bytes.
-export type PackageReads = { text: string[], bytes: string[], refused?: string }
+export type PackageReads = { text: string[], bytes: string[], refused?: string, failed?: string }
+
+// Why a package file cannot say what it declares.
+export function packageInvalid(file: string, failed: string): string {
+  return 'package file does not evaluate: ' + file + ' (' + failed + ')'
+}
 
 export const NO_READS: PackageReads = { text: [], bytes: [] }
 
@@ -242,9 +247,13 @@ export function lockEntry(root: string, key: string, fs: ModuleFs,
 }
 
 
-// packageFile: the source is a package file, read by the table alone.
+// A package file, evaluated for its lists by the include table alone, or whole.
+export type PackageFile = 'lists' | 'whole'
+
+// A module's hash, or what a package file generates and why it failed.
 export type ModuleEval =
-  (src: string, path: string, packageFile?: boolean, verified?: Verified) => { gen: any, hash: string }
+  (src: string, path: string, packageFile?: PackageFile, verified?: Verified) =>
+    { gen?: any, hash?: string, failed?: string }
 
 // Each file verified in an evaluation: its hash, and how deep, as the limit is on depth.
 export type Verified = Map<string, { hash: string, depth: number }>
@@ -304,7 +313,7 @@ export type ModuleFound = {
 
 export const MODULE_REFUSAL_CODES: ReadonlySet<string> = new Set([
   'module_path', 'module_missing', 'module_integrity', 'module_depth',
-  'module_local', 'module_moved', 'module_unpinned',
+  'module_local', 'module_moved', 'module_unpinned', 'package_invalid',
 ])
 
 
@@ -405,7 +414,7 @@ export function resolveModule(
     const depth = options.depth ?? 0
     let got = options.verified?.get(full)
     if (null == got || got.depth < depth) {
-      got = { hash: options.eval(src, full, undefined, options.verified).hash, depth }
+      got = { hash: options.eval(src, full, undefined, options.verified).hash as string, depth }
     }
     if (got.hash !== expect) {
       refuse('module_integrity',
@@ -419,12 +428,26 @@ export function resolveModule(
 }
 
 
+export function refusePackageFile(failed: string, file: string): never {
+  return refuse('package_invalid', packageInvalid(file, failed))
+}
+
+
+function packageFileGen(file: string, fs: ModuleFs, options: ModuleOptions): any {
+  confine(file, options)
+  const { gen, failed } = options.eval(fs.readFileSync(file, 'utf8'), file, 'whole')
+  if (failed) {
+    refusePackageFile(failed, file)
+  }
+  return gen
+}
+
+
 type PackageSelf = { main: string, moved?: string }
 
 function packageSelf(file: string, fs: ModuleFs, options: ModuleOptions):
   PackageSelf {
-  confine(file, options)
-  const gen: any = options.eval(fs.readFileSync(file, 'utf8'), file).gen
+  const gen: any = packageFileGen(file, fs, options)
   const main = gen?.pkg?.main
   const moved = gen?.moved
   return {
@@ -441,8 +464,7 @@ function aliasTarget(
   if (!fs.existsSync(file)) {
     return undefined
   }
-  confine(file, options)
-  const gen: any = options.eval(fs.readFileSync(file, 'utf8'), file).gen
+  const gen: any = packageFileGen(file, fs, options)
   const pkg = gen?.dep?.[key]?.pkg
   return 'string' === typeof pkg && '' !== pkg ? pkg : undefined
 }

@@ -51,7 +51,9 @@ the root is as if absent. A document with no package file between it
 and the root is a project of its own, and its imports resolve from the
 `aontu_meta/vendor/` beside it. A lockfile, a package file, or a
 module's entry inside the root whose real path is outside the root is
-denied before anything reads it.
+denied before anything reads it. A package file is evaluated under the
+same profile, so one that includes a file outside the root does not
+evaluate, and an import that reads it is refused as `package_invalid`.
 A few names are served under every capability but `none`, because they
 are BUNDLED with the engine: `@"aontu:system"` and `@"aontu:view"`, the
 [system and view vocabularies](reference-language.md#the-bundled-vocabularies),

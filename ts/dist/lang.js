@@ -2315,7 +2315,8 @@ function makeModelResolver(options) {
             if (null != rootDir && outsideRoot(rootDir, file)) {
                 deny(file);
             }
-            known.set(dir, (0, mod_1.packageReads)(options.mod.eval(modFs(ctx).readFileSync(file, 'utf8'), file, true).gen?.pkg));
+            const { gen, failed } = options.mod.eval(modFs(ctx).readFileSync(file, 'utf8'), file, 'lists');
+            known.set(dir, failed ? { ...mod_1.NO_READS, failed } : (0, mod_1.packageReads)(gen?.pkg));
         }
         return known.get(dir);
     };
@@ -2340,12 +2341,19 @@ function makeModelResolver(options) {
             bytes: [...own.bytes, ...flags.bytes.filter((e) => !named.includes(e))],
         };
     };
+    // An extension only the lists could name asks for the package file, which failed.
+    const needed = (ctx, reads, ext, from) => {
+        if (widens(ext) && undefined !== reads.failed) {
+            (0, mod_1.refusePackageFile)(reads.failed, (0, node_path_1.join)(packageOf(ctx, from), mod_1.PKG_FILE));
+        }
+    };
     // The gate every leg that RESOLVES A NAME passes through. The aontu:
     // and module legs do not: both state `kind: 'aontu'` because what they
     // serve is Aontu source by construction, not by its spelling.
     const gateExtension = (ctx, res, full, from) => {
         const ext = extKindOf(full);
         const exts = widening(ctx, from, full);
+        needed(ctx, exts, ext, from);
         if (widens(ext) && undefined !== exts.refused) {
             (0, mod_1.refusePackageExt)(exts.refused, (0, node_path_1.join)(packageOf(ctx, from), mod_1.PKG_FILE));
         }
@@ -2462,6 +2470,7 @@ function makeModelResolver(options) {
             const ext = (0, mod_1.localFileExt)(modref.path);
             if (undefined !== ext) {
                 const exts = widening(ctx, from, from);
+                needed(ctx, exts, ext, from);
                 if (undefined !== includeFormat(ext, exts.text, exts.bytes)) {
                     (0, mod_1.refuseLocalFile)(modref.path);
                 }

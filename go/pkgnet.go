@@ -169,12 +169,8 @@ func strList(v any) []string {
 // both.
 func repoConfig(root string, opts *PkgOptions, over RepoOverrides) RepoConfig {
 	repo := map[string]any{}
-	if data, err := os.ReadFile(filepath.Join(root, pkgFile)); nil == err {
-		if gen, ok := evalPkg(toValidSource(string(data)), filepath.Join(root, pkgFile), opts).gen.(map[string]any); ok {
-			if r, ok := gen["repo"].(map[string]any); ok {
-				repo = r
-			}
-		}
+	if r, ok := pkgFileGen(filepath.Join(root, pkgFile), opts)["repo"].(map[string]any); ok {
+		repo = r
 	}
 
 	trust := map[string]TrustEntry{"*": {Signer: "forge", Inclusion: "required"}}
@@ -1040,7 +1036,11 @@ func acquire(ctx *acquireCtx, pkg, asked string, depth int) *acquired {
 	writeTree(tmp, entries)
 	_ = os.WriteFile(filepath.Join(tmp, metaDir, "manifest.aontu"), manifestBytes, 0o600)
 	_ = os.WriteFile(filepath.Join(tmp, metaDir, "proof.aontu"), proofBytes, 0o600)
-	self := packageSelf(tmp, ctx.opts)
+	var self PackageSelf
+	if ref := catchRefusal(func() { self = packageSelf(tmp, ctx.opts) }); nil != ref {
+		_ = os.RemoveAll(tmp)
+		refuse(ref.Code, unpackedAs(ref.Message, tmp, pkg, version), pkg)
+	}
 	mods, _ := manifest["modules"].([]any)
 	mod, _ := mods[0].(map[string]any)
 	main, _ := mod["main"].(string)
@@ -1130,6 +1130,12 @@ func manifestDeps(manifest map[string]any) map[string]Dependency {
 		out[k] = Dependency{V: ver, Pkg: pkg}
 	}
 	return out
+}
+
+// unpackedAs names a tree unpacked under a random name by its package
+// instead.
+func unpackedAs(message, tmp, pkg, version string) string {
+	return strings.ReplaceAll(message, tmp+string(filepath.Separator), pkg+" "+version+"/")
 }
 
 type PkgSyncReport struct {
@@ -1425,14 +1431,11 @@ func EditDeps(root string, edit DepEdit, opts *PkgOptions) string {
 		after = strings.Join(lines, "\n")
 	}
 	_ = os.WriteFile(file, []byte(after), 0o600)
-	deps := declaredDeps(file, opts)
-	_, declared := deps[edit.Key]
-	held := evalPkg(toValidSource(after), file, opts).ok
-	if "remove" == edit.Op {
-		held = held && !declared
-	} else {
-		held = held && declared && deps[edit.Key].V == edit.V
-	}
+	held := false
+	_ = catchRefusal(func() {
+		dep, declared := declaredDeps(file, opts)[edit.Key]
+		held = declared == ("remove" != edit.Op) && ("remove" == edit.Op || dep.V == edit.V)
+	})
 	if !held {
 		_ = os.WriteFile(file, []byte(before), 0o600)
 		return "the edit to " + pkgFile + " did not take; edit it by hand"
@@ -1467,6 +1470,18 @@ func ParsePkgSpec(spec string) (pkg, version, bad string) {
 	return pkg, version, ""
 }
 
+// projectDeps is what the project declares, or the refused report.
+func projectDeps(root string, opts *PkgOptions) (map[string]Dependency, *PkgChangeReport) {
+	var declared map[string]Dependency
+	ref := catchRefusal(func() { declared = declaredDeps(filepath.Join(root, pkgFile), opts) })
+	if nil == ref {
+		return declared, nil
+	}
+	report := PkgChangeReport{PkgSyncReport: emptySync(), Change: "none"}
+	report.Verdict, report.Refusal = "refused", ref.report()
+	return nil, &report
+}
+
 // PkgGet is `aontu add` and `aontu get`: a dependency declared or
 // raised, then a sync. `add` refuses what is already declared and
 // names `get`. A non-empty usage answer is the caller's to print.
@@ -1475,7 +1490,10 @@ func PkgGet(root string, opts *PkgOptions, http PkgHTTP, spec string, args Chang
 	if "" != bad {
 		return PkgChangeReport{}, bad
 	}
-	declared := declaredDeps(filepath.Join(root, pkgFile), opts)
+	declared, refused := projectDeps(root, opts)
+	if nil != refused {
+		return *refused, ""
+	}
 	have, has := declared[pkg]
 	if "add" == args.Mode && has {
 		return PkgChangeReport{}, pkg + " is already a dependency at " + have.V + " (aontu get raises it)"
@@ -1573,7 +1591,10 @@ func settled(root string, before snapshotOf, sync PkgSyncReport, change string) 
 
 // PkgRemove is `aontu remove`: the pair of `add`.
 func PkgRemove(root string, opts *PkgOptions, http PkgHTTP, pkg string, args SyncArgs) (PkgChangeReport, string) {
-	declared := declaredDeps(filepath.Join(root, pkgFile), opts)
+	declared, refused := projectDeps(root, opts)
+	if nil != refused {
+		return *refused, ""
+	}
 	if _, has := declared[pkg]; !has {
 		return PkgChangeReport{}, pkg + " is not a dependency of this project"
 	}
@@ -1587,14 +1608,23 @@ func PkgRemove(root string, opts *PkgOptions, http PkgHTTP, pkg string, args Syn
 }
 
 type PkgWhyReport struct {
-	Paths   [][]string `json:"paths"`
-	Pkg     string     `json:"pkg"`
-	Verdict string     `json:"verdict"`
+	Paths   [][]string        `json:"paths"`
+	Pkg     string            `json:"pkg"`
+	Refusal *PkgRefusalReport `json:"refusal,omitempty"`
+	Verdict string            `json:"verdict"`
 }
 
 // PkgWhy is `aontu why`: every chain of dependencies from the project
 // to a package, read from the lock and the package files in the store.
 func PkgWhy(root string, opts *PkgOptions, pkg string) PkgWhyReport {
+	var report PkgWhyReport
+	if ref := catchRefusal(func() { report = whyOf(root, opts, pkg) }); nil != ref {
+		report = PkgWhyReport{Paths: [][]string{}, Pkg: pkg, Refusal: ref.report(), Verdict: "refused"}
+	}
+	return report
+}
+
+func whyOf(root string, opts *PkgOptions, pkg string) PkgWhyReport {
 	locked := readLock(root)
 	self := packageSelf(root, opts)
 	rootKey := self.Path
@@ -1846,7 +1876,7 @@ func PkgPublish(root string, opts *PkgOptions, http PkgHTTP, args PublishArgs) P
 		Findings: local.Findings, Against: args.Against,
 	}
 	if "ok" != local.Verdict {
-		report.Verdict = local.Verdict
+		report.Verdict, report.Refusal = local.Verdict, local.Refusal
 		return report
 	}
 	m := local.Manifest
@@ -1907,7 +1937,10 @@ func PkgPublish(root string, opts *PkgOptions, http PkgHTTP, args PublishArgs) P
 		report.Against = m.Package + " " + newest.version
 		report.Findings = gate.Findings
 		if "ok" != gate.Verdict {
-			report.Verdict = gate.Verdict
+			report.Verdict, report.Refusal = gate.Verdict, gate.Refusal
+			if nil != gate.Refusal {
+				report.Refusal.Message = unpackedAs(gate.Refusal.Message, tmp, m.Package, newest.version)
+			}
 			gated = true
 		}
 	}); nil != ref {

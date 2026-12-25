@@ -17,7 +17,7 @@ import {
 } from 'node:fs'
 import { createServer } from 'node:http'
 import type { Server, IncomingMessage, ServerResponse } from 'node:http'
-import { join as pathJoin, dirname as pathDirname } from 'node:path'
+import { join as pathJoin, dirname as pathDirname, sep as pathSep } from 'node:path'
 
 import {
   isAlias, moduleDir, escapeElem, cacheStoreDir,
@@ -28,11 +28,13 @@ import {
   declaredDeps, versionCompare, usableKey, readLock, lockChanges, packageSelf,
   archiveOf, archiveAdmits, archiveExts, pkgManifest, manifestText, pkgVerify, pkgResolve,
   vendorCopy, copyTree, writeLock, targetOf, relPathError, MANIFEST_SCHEMA, VERSION_RE, ARCHIVE_LIMITS,
+  PkgRefusal, packageFileGen, refusable, refusedAs,
 } from './pkg'
 import type {
   PkgToolOptions, LockEntry, Dependency, PkgManifest, PkgManifestReport,
-  PkgMismatch, ArchiveFile,
+  PkgMismatch, ArchiveFile, PkgRefusalReport, PackageSelf,
 } from './pkg'
+export { PkgRefusal } from './pkg'
 import { unzipCanonical, sha256Hex, cmpBytes } from './pkg-zip'
 
 
@@ -87,21 +89,6 @@ export type RepoConfig = {
 
 export type PkgEvent = { code: string, message: string }
 
-export type PkgRefusalReport = { code: string, message: string, pkg?: string }
-
-
-export class PkgRefusal extends Error {
-  code: string
-  pkg?: string
-  constructor(code: string, message: string, pkg?: string) {
-    super(message)
-    this.code = code
-    if (null != pkg) {
-      this.pkg = pkg
-    }
-  }
-}
-
 function refuse(code: string, message: string, pkg?: string): never {
   throw new PkgRefusal(code, message, pkg)
 }
@@ -139,8 +126,7 @@ export type RepoOverrides = { base?: string[], write?: string }
 export function repoConfig(root: string, options: PkgToolOptions,
   overrides: RepoOverrides = {}): RepoConfig {
   const file = pathJoin(root, PKG_FILE)
-  const gen: any = existsSync(file) ?
-    options.eval(readFileSync(file, 'utf8'), file).gen : undefined
+  const gen: any = existsSync(file) ? packageFileGen(file, options) : undefined
   const repo: any = gen?.repo ?? {}
   const strs = (v: any): string[] =>
     Array.isArray(v) ? v.filter((s: any) => 'string' === typeof s) : []
@@ -889,7 +875,16 @@ export async function acquire(ctx: AcquireCtx, pkg: string, asked: string | unde
   writeTree(tmp, entries)
   writeFileSync(pathJoin(tmp, META_DIR, 'manifest.aontu'), manifestBytes)
   writeFileSync(pathJoin(tmp, META_DIR, 'proof.aontu'), proofBytes)
-  const self = packageSelf(tmp, ctx.options)
+  let self: PackageSelf
+  try {
+    self = packageSelf(tmp, ctx.options)
+  }
+  catch (e: any) {
+    rmSync(tmp, { recursive: true, force: true })
+    e.message = unpackedAs(e.message, tmp, pkg, version)
+    e.pkg = pkg
+    throw e
+  }
   const mod = manifest.modules[0]
   const reads = packageReads(manifest)
   if (self.path !== pkg || self.version !== version || self.main !== mod.main ||
@@ -947,6 +942,12 @@ export async function acquire(ctx: AcquireCtx, pkg: string, asked: string | unde
 }
 
 
+// A tree unpacked under a random name is named by its package instead.
+function unpackedAs(message: string, tmp: string, pkg: string, version: string): string {
+  return message.split(tmp + pathSep).join(pkg + ' ' + version + '/')
+}
+
+
 export type PkgSyncReport = {
   verdict: 'ok' | 'frozen' | 'refused' | 'missing' | 'error' | 'mismatch' | 'unlocked'
   fetched: string[]
@@ -974,16 +975,6 @@ function emptySync(): PkgSyncReport {
     forbidden: [], mismatched: [], unlocked: [], changes: [], events: [],
   }
 }
-
-function refused(report: PkgSyncReport, e: unknown): PkgSyncReport {
-  if (!(e instanceof PkgRefusal)) {
-    throw e
-  }
-  report.verdict = 'refused'
-  report.refusal = { code: e.code, message: e.message, ...(null == e.pkg ? {} : { pkg: e.pkg }) }
-  return report
-}
-
 
 function makeCtx(root: string, options: PkgToolOptions, http: PkgHttp,
   args: SyncArgs): AcquireCtx {
@@ -1034,7 +1025,7 @@ export async function pkgSync(root: string, options: PkgToolOptions, http: PkgHt
     ctx = makeCtx(root, options, http, args)
   }
   catch (e) {
-    return refused(report, e)
+    return refusedAs(report, e)
   }
 
   const previous = readLock(root)
@@ -1092,7 +1083,7 @@ export async function pkgSync(root: string, options: PkgToolOptions, http: PkgHt
   catch (e) {
     report.events = ctx.events
     report.fetched = ctx.fetched.sort(cmpBytes)
-    return refused(report, e)
+    return refusedAs(report, e)
   }
 
   report.events = ctx.events
@@ -1206,14 +1197,22 @@ export function editDeps(root: string, edit: DepEdit, options: PkgToolOptions):
     after = lines.join('\n')
   }
   writeFileSync(file, after)
-  const deps = declaredDeps(file, options)
-  const held = options.eval(after, file).ok &&
-    ('remove' === edit.op ? null == deps[edit.key] : deps[edit.key]?.v === edit.v)
-  if (!held) {
+  if (!editHeld(file, edit, options)) {
     writeFileSync(file, before)
     return 'the edit to ' + PKG_FILE + ' did not take; edit it by hand'
   }
   return undefined
+}
+
+
+function editHeld(file: string, edit: DepEdit, options: PkgToolOptions): boolean {
+  try {
+    const v = declaredDeps(file, options)[edit.key]?.v
+    return ('remove' === edit.op ? undefined : edit.v) === v
+  }
+  catch {
+    return false
+  }
 }
 
 
@@ -1245,7 +1244,13 @@ export async function pkgGet(root: string, options: PkgToolOptions, http: PkgHtt
     return parsed
   }
   const { pkg } = parsed
-  const declared = declaredDeps(pathJoin(root, PKG_FILE), options)
+  let declared: Record<string, Dependency>
+  try {
+    declared = declaredDeps(pathJoin(root, PKG_FILE), options)
+  }
+  catch (e) {
+    return refusedAs({ ...emptySync(), change: 'none' }, e)
+  }
   const have = declared[pkg]
   if ('add' === args.mode && null != have) {
     return pkg + ' is already a dependency at ' + have.v + ' (aontu get raises it)'
@@ -1262,7 +1267,7 @@ export async function pkgGet(root: string, options: PkgToolOptions, http: PkgHtt
     }
   }
   catch (e) {
-    const report: PkgChangeReport = { ...refused(emptySync(), e), change: 'none' }
+    const report: PkgChangeReport = { ...refusedAs(emptySync(), e), change: 'none' }
     report.events = ctx?.events ?? []
     return report
   }
@@ -1340,7 +1345,13 @@ function settled(root: string, before: Snapshot, sync: PkgSyncReport, change: st
 // `aontu remove`: the pair of `add`.
 export async function pkgRemove(root: string, options: PkgToolOptions, http: PkgHttp,
   pkg: string, args: SyncArgs): Promise<PkgChangeReport | string> {
-  const declared = declaredDeps(pathJoin(root, PKG_FILE), options)
+  let declared: Record<string, Dependency>
+  try {
+    declared = declaredDeps(pathJoin(root, PKG_FILE), options)
+  }
+  catch (e) {
+    return refusedAs({ ...emptySync(), change: 'none' }, e)
+  }
   if (null == declared[pkg]) {
     return pkg + ' is not a dependency of this project'
   }
@@ -1355,14 +1366,19 @@ export async function pkgRemove(root: string, options: PkgToolOptions, http: Pkg
 
 
 export type PkgWhyReport = {
-  verdict: 'ok' | 'missing'
+  verdict: 'ok' | 'missing' | 'refused'
   pkg: string
   paths: string[][]
+  refusal?: PkgRefusalReport
 }
 
 // `aontu why`: every chain of dependencies from the project to a
 // package, read from the lock and the package files in the store.
 export function pkgWhy(root: string, options: PkgToolOptions, pkg: string): PkgWhyReport {
+  return refusable({ verdict: 'ok', pkg, paths: [] }, () => whyOf(root, options, pkg))
+}
+
+function whyOf(root: string, options: PkgToolOptions, pkg: string): PkgWhyReport {
   const locked = readLock(root)
   const self = packageSelf(root, options)
   const rootKey = '' === self.path ? '.' : self.path
@@ -1564,6 +1580,9 @@ export async function pkgPublish(root: string, options: PkgToolOptions, http: Pk
   }
   if ('ok' !== local.verdict) {
     report.verdict = local.verdict
+    if (null != local.refusal) {
+      report.refusal = local.refusal
+    }
     return report
   }
   const m = local.manifest as PkgManifest
@@ -1574,7 +1593,7 @@ export async function pkgPublish(root: string, options: PkgToolOptions, http: Pk
     config = repoConfig(root, options, args)
   }
   catch (e) {
-    return refusedPublish(report, e)
+    return refusedAs(report, e)
   }
   const target = args.to ?? config.write
   report[null == args.to ? 'write' : 'to'] = target
@@ -1615,17 +1634,23 @@ export async function pkgPublish(root: string, options: PkgToolOptions, http: Pk
         report.findings = gate.findings
         if ('ok' !== gate.verdict) {
           report.verdict = gate.verdict
+          if (null != gate.refusal) {
+            report.refusal = {
+              ...gate.refusal,
+              message: unpackedAs(gate.refusal.message, tmp, m.package, newest.version),
+            }
+          }
           return report
         }
       }
     }
   }
   catch (e) {
-    return refusedPublish(report, e)
+    return refusedAs(report, e)
   }
 
   if (null == args.to && 'public' !== m.publish && !isLoopback(target)) {
-    return refusedPublish(report, new PkgRefusal('not_public',
+    return refusedAs(report, new PkgRefusal('not_public',
       m.package + ' does not declare publish: public; nothing is uploaded', m.package))
   }
 
@@ -1643,7 +1668,7 @@ export async function pkgPublish(root: string, options: PkgToolOptions, http: Pk
       report.signer = keyIdFromPem(readFileSync(args.key, 'utf8'))
     }
     catch (e) {
-      return refusedPublish(report, e)
+      return refusedAs(report, e)
     }
   }
   if (true !== args.yes) {
@@ -1671,21 +1696,11 @@ export async function pkgPublish(root: string, options: PkgToolOptions, http: Pk
     }
   }
   catch (e) {
-    return refusedPublish(report, e)
+    return refusedAs(report, e)
   }
   report.verdict = 'sent'
   return report
 }
-
-function refusedPublish(report: PkgPublishReport, e: unknown): PkgPublishReport {
-  if (!(e instanceof PkgRefusal)) {
-    throw e
-  }
-  report.verdict = 'refused'
-  report.refusal = { code: e.code, message: e.message, ...(null == e.pkg ? {} : { pkg: e.pkg }) }
-  return report
-}
-
 
 export type PkgOutdatedEntry = {
   key: string
@@ -1713,7 +1728,7 @@ export async function pkgOutdated(root: string, options: PkgToolOptions, http: P
     ctx = makeCtx(root, options, http, args)
   }
   catch (e) {
-    return refusedOutdated(report, e)
+    return refusedAs(report, e)
   }
   const locked = readLock(root)
   try {
@@ -1743,7 +1758,7 @@ export async function pkgOutdated(root: string, options: PkgToolOptions, http: P
   }
   catch (e) {
     report.events = ctx.events
-    return refusedOutdated(report, e)
+    return refusedAs(report, e)
   }
   report.events = ctx.events
   return report
@@ -1796,16 +1811,6 @@ async function movesWith(ctx: AcquireCtx, locked: Record<string, LockEntry>, key
     .filter((k) => k !== key && selected[k] !== locked[k]?.v)
     .map((k) => k + ' ' + (null == locked[k] ? 'unlocked' : locked[k].v) + ' -> ' + selected[k])
 }
-
-function refusedOutdated(report: PkgOutdatedReport, e: unknown): PkgOutdatedReport {
-  if (!(e instanceof PkgRefusal)) {
-    throw e
-  }
-  report.verdict = 'refused'
-  report.refusal = { code: e.code, message: e.message, ...(null == e.pkg ? {} : { pkg: e.pkg }) }
-  return report
-}
-
 
 // THE LOCAL REGISTRY AND PROXY (`aontu pkg serve`): the directory
 // layout served verbatim; with upstreams, fetched on a miss and kept.

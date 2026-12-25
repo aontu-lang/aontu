@@ -43,6 +43,41 @@ Rows: `load-name-*` in `test/spec/file.tsv`. The searches of
 `node_modules` are in the twin tests of `ts/test/trust.test.ts` and
 `go/trust_test.go`, since a shared fixture can't hold that folder.
 
+### A package file that does not evaluate refuses the import
+
+Both engines (ruling 157). A `pkg.aontu` with an error in it was read as
+declaring what could be read of it, or nothing: an import of the package
+fell back to `main.aontu` where the file had named another entry, an
+alias was reported as not declared, and `aontu sync` could resolve a
+project with no dependencies. The import is refused now, under a new
+code, `package_invalid`, whose message names the file and what is wrong
+in it:
+
+```text
+package file does not evaluate: /app/aontu_meta/vendor/corp.example/x/pkg.aontu (scalar_value: Cannot unify values at path $.pkg.main)
+```
+
+| A `pkg.aontu` that does not evaluate | 0.77.1 | Now |
+|---|---|---|
+| a package's, naming its entry | the entry where it could be read, else `main.aontu` | `package_invalid` |
+| the project's, for an alias | `module_missing` | `package_invalid` |
+| the project's, for its `text_ext` and `bytes_ext` | the lists where they could be read, else `include_extension` | `package_invalid` |
+| either, read by a package verb | whatever could be read of it | `verdict: refused`, exit 1 |
+
+**A file with a kind left in it, `version: string`, does not evaluate**,
+and neither does one with an include the trust profile denies. Run
+`aontu pkg.aontu` to see what a package file answers. An include that
+needs nothing from the file reads as before.
+
+The two engines read a package file the same way now, by what it
+generates: a default, `main: *"o.aontu" | string`, names its value in
+Go too, and a hidden `pkg` is not a declaration there.
+
+`pkg tidy`, `verify`, `refreeze`, `tree`, `manifest` and `why` gained
+the `refusal` field that `sync` and `publish` reported.
+
+Rows: `load-pkg-invalid-*` in `test/spec/file.tsv`.
+
 ## 0.77.1 — 2026-12-25
 
 The defects found in 0.77.0, fixed in both engines, and the first

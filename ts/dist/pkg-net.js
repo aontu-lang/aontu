@@ -1,7 +1,7 @@
 "use strict";
 /* Copyright (c) 2025 Richard Rodger, MIT License */
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.REQUEST_LIMITS = exports.relPathError = exports.PkgRefusal = exports.SIGNATURE_ENCODING = exports.ARCHIVE_MAX_FILE_BYTES = exports.ARCHIVE_MAX_FILES = exports.ARCHIVE_MAX_UNPACKED = exports.ARCHIVE_MAX_BYTES = exports.LIMITS = exports.CLOSURE_MAX = exports.COOLDOWN_HOURS = exports.PUBLISH_PATH = exports.DEFAULT_WRITE = exports.DEFAULT_BASE = void 0;
+exports.REQUEST_LIMITS = exports.relPathError = exports.SIGNATURE_ENCODING = exports.ARCHIVE_MAX_FILE_BYTES = exports.ARCHIVE_MAX_FILES = exports.ARCHIVE_MAX_UNPACKED = exports.ARCHIVE_MAX_BYTES = exports.LIMITS = exports.CLOSURE_MAX = exports.COOLDOWN_HOURS = exports.PUBLISH_PATH = exports.DEFAULT_WRITE = exports.DEFAULT_BASE = exports.PkgRefusal = void 0;
 exports.isLoopback = isLoopback;
 exports.baseAdmitted = baseAdmitted;
 exports.repoConfig = repoConfig;
@@ -50,6 +50,8 @@ const node_path_1 = require("node:path");
 const mod_1 = require("./mod");
 const pkg_1 = require("./pkg");
 Object.defineProperty(exports, "relPathError", { enumerable: true, get: function () { return pkg_1.relPathError; } });
+var pkg_2 = require("./pkg");
+Object.defineProperty(exports, "PkgRefusal", { enumerable: true, get: function () { return pkg_2.PkgRefusal; } });
 const pkg_zip_1 = require("./pkg-zip");
 exports.DEFAULT_BASE = 'https://pkg.aontu.dev';
 exports.DEFAULT_WRITE = 'https://publish.aontu.dev';
@@ -68,18 +70,8 @@ const CANON_RE = /^aon1-[A-Za-z0-9_-]{43}$/;
 const KEY_ID_RE = /^ed25519:[A-Za-z0-9_-]{43}$/;
 const SIG_RE = /^[A-Za-z0-9_-]{86}$/;
 const PATTERN_RE = /^\*$|^[a-z0-9.-]+$|^[a-z0-9.-]+\/[A-Za-z0-9._/-]+$|^[a-z0-9.-]+\/\*$|^[a-z0-9.-]+\/[A-Za-z0-9._/-]+\/\*$/;
-class PkgRefusal extends Error {
-    constructor(code, message, pkg) {
-        super(message);
-        this.code = code;
-        if (null != pkg) {
-            this.pkg = pkg;
-        }
-    }
-}
-exports.PkgRefusal = PkgRefusal;
 function refuse(code, message, pkg) {
-    throw new PkgRefusal(code, message, pkg);
+    throw new pkg_1.PkgRefusal(code, message, pkg);
 }
 function isLoopback(url) {
     let u;
@@ -107,8 +99,7 @@ function baseAdmitted(url) {
 // the defaults where it is silent, and the command line over both.
 function repoConfig(root, options, overrides = {}) {
     const file = (0, node_path_1.join)(root, mod_1.PKG_FILE);
-    const gen = (0, node_fs_1.existsSync)(file) ?
-        options.eval((0, node_fs_1.readFileSync)(file, 'utf8'), file).gen : undefined;
+    const gen = (0, node_fs_1.existsSync)(file) ? (0, pkg_1.packageFileGen)(file, options) : undefined;
     const repo = gen?.repo ?? {};
     const strs = (v) => Array.isArray(v) ? v.filter((s) => 'string' === typeof s) : [];
     const trust = {
@@ -731,7 +722,16 @@ async function acquire(ctx, pkg, asked, depth) {
     writeTree(tmp, entries);
     (0, node_fs_1.writeFileSync)((0, node_path_1.join)(tmp, mod_1.META_DIR, 'manifest.aontu'), manifestBytes);
     (0, node_fs_1.writeFileSync)((0, node_path_1.join)(tmp, mod_1.META_DIR, 'proof.aontu'), proofBytes);
-    const self = (0, pkg_1.packageSelf)(tmp, ctx.options);
+    let self;
+    try {
+        self = (0, pkg_1.packageSelf)(tmp, ctx.options);
+    }
+    catch (e) {
+        (0, node_fs_1.rmSync)(tmp, { recursive: true, force: true });
+        e.message = unpackedAs(e.message, tmp, pkg, version);
+        e.pkg = pkg;
+        throw e;
+    }
     const mod = manifest.modules[0];
     const reads = (0, mod_1.packageReads)(manifest);
     if (self.path !== pkg || self.version !== version || self.main !== mod.main ||
@@ -785,19 +785,15 @@ async function acquire(ctx, pkg, asked, depth) {
     ctx.fetched.push(pkg + ' ' + version);
     return out;
 }
+// A tree unpacked under a random name is named by its package instead.
+function unpackedAs(message, tmp, pkg, version) {
+    return message.split(tmp + node_path_1.sep).join(pkg + ' ' + version + '/');
+}
 function emptySync() {
     return {
         verdict: 'ok', fetched: [], lock: [], vendored: [], missing: [], unevaluable: [],
         forbidden: [], mismatched: [], unlocked: [], changes: [], events: [],
     };
-}
-function refused(report, e) {
-    if (!(e instanceof PkgRefusal)) {
-        throw e;
-    }
-    report.verdict = 'refused';
-    report.refusal = { code: e.code, message: e.message, ...(null == e.pkg ? {} : { pkg: e.pkg }) };
-    return report;
 }
 function makeCtx(root, options, http, args) {
     return {
@@ -841,7 +837,7 @@ async function pkgSync(root, options, http, args = {}) {
         ctx = makeCtx(root, options, http, args);
     }
     catch (e) {
-        return refused(report, e);
+        return (0, pkg_1.refusedAs)(report, e);
     }
     const previous = (0, pkg_1.readLock)(root);
     const selected = {};
@@ -897,7 +893,7 @@ async function pkgSync(root, options, http, args = {}) {
     catch (e) {
         report.events = ctx.events;
         report.fetched = ctx.fetched.sort(pkg_zip_1.cmpBytes);
-        return refused(report, e);
+        return (0, pkg_1.refusedAs)(report, e);
     }
     report.events = ctx.events;
     report.fetched = ctx.fetched.sort(pkg_zip_1.cmpBytes);
@@ -992,14 +988,20 @@ function editDeps(root, edit, options) {
         after = lines.join('\n');
     }
     (0, node_fs_1.writeFileSync)(file, after);
-    const deps = (0, pkg_1.declaredDeps)(file, options);
-    const held = options.eval(after, file).ok &&
-        ('remove' === edit.op ? null == deps[edit.key] : deps[edit.key]?.v === edit.v);
-    if (!held) {
+    if (!editHeld(file, edit, options)) {
         (0, node_fs_1.writeFileSync)(file, before);
         return 'the edit to ' + mod_1.PKG_FILE + ' did not take; edit it by hand';
     }
     return undefined;
+}
+function editHeld(file, edit, options) {
+    try {
+        const v = (0, pkg_1.declaredDeps)(file, options)[edit.key]?.v;
+        return ('remove' === edit.op ? undefined : edit.v) === v;
+    }
+    catch {
+        return false;
+    }
 }
 // A `<pkg>[@<version>]` argument.
 function parsePkgSpec(spec) {
@@ -1022,7 +1024,13 @@ async function pkgGet(root, options, http, spec, args) {
         return parsed;
     }
     const { pkg } = parsed;
-    const declared = (0, pkg_1.declaredDeps)((0, node_path_1.join)(root, mod_1.PKG_FILE), options);
+    let declared;
+    try {
+        declared = (0, pkg_1.declaredDeps)((0, node_path_1.join)(root, mod_1.PKG_FILE), options);
+    }
+    catch (e) {
+        return (0, pkg_1.refusedAs)({ ...emptySync(), change: 'none' }, e);
+    }
     const have = declared[pkg];
     if ('add' === args.mode && null != have) {
         return pkg + ' is already a dependency at ' + have.v + ' (aontu get raises it)';
@@ -1038,7 +1046,7 @@ async function pkgGet(root, options, http, spec, args) {
         }
     }
     catch (e) {
-        const report = { ...refused(emptySync(), e), change: 'none' };
+        const report = { ...(0, pkg_1.refusedAs)(emptySync(), e), change: 'none' };
         report.events = ctx?.events ?? [];
         return report;
     }
@@ -1104,7 +1112,13 @@ function settled(root, before, sync, change) {
 }
 // `aontu remove`: the pair of `add`.
 async function pkgRemove(root, options, http, pkg, args) {
-    const declared = (0, pkg_1.declaredDeps)((0, node_path_1.join)(root, mod_1.PKG_FILE), options);
+    let declared;
+    try {
+        declared = (0, pkg_1.declaredDeps)((0, node_path_1.join)(root, mod_1.PKG_FILE), options);
+    }
+    catch (e) {
+        return (0, pkg_1.refusedAs)({ ...emptySync(), change: 'none' }, e);
+    }
     if (null == declared[pkg]) {
         return pkg + ' is not a dependency of this project';
     }
@@ -1119,6 +1133,9 @@ async function pkgRemove(root, options, http, pkg, args) {
 // `aontu why`: every chain of dependencies from the project to a
 // package, read from the lock and the package files in the store.
 function pkgWhy(root, options, pkg) {
+    return (0, pkg_1.refusable)({ verdict: 'ok', pkg, paths: [] }, () => whyOf(root, options, pkg));
+}
+function whyOf(root, options, pkg) {
     const locked = (0, pkg_1.readLock)(root);
     const self = (0, pkg_1.packageSelf)(root, options);
     const rootKey = '' === self.path ? '.' : self.path;
@@ -1267,6 +1284,9 @@ async function pkgPublish(root, options, http, args) {
     };
     if ('ok' !== local.verdict) {
         report.verdict = local.verdict;
+        if (null != local.refusal) {
+            report.refusal = local.refusal;
+        }
         return report;
     }
     const m = local.manifest;
@@ -1276,7 +1296,7 @@ async function pkgPublish(root, options, http, args) {
         config = repoConfig(root, options, args);
     }
     catch (e) {
-        return refusedPublish(report, e);
+        return (0, pkg_1.refusedAs)(report, e);
     }
     const target = args.to ?? config.write;
     report[null == args.to ? 'write' : 'to'] = target;
@@ -1316,16 +1336,22 @@ async function pkgPublish(root, options, http, args) {
                 report.findings = gate.findings;
                 if ('ok' !== gate.verdict) {
                     report.verdict = gate.verdict;
+                    if (null != gate.refusal) {
+                        report.refusal = {
+                            ...gate.refusal,
+                            message: unpackedAs(gate.refusal.message, tmp, m.package, newest.version),
+                        };
+                    }
                     return report;
                 }
             }
         }
     }
     catch (e) {
-        return refusedPublish(report, e);
+        return (0, pkg_1.refusedAs)(report, e);
     }
     if (null == args.to && 'public' !== m.publish && !isLoopback(target)) {
-        return refusedPublish(report, new PkgRefusal('not_public', m.package + ' does not declare publish: public; nothing is uploaded', m.package));
+        return (0, pkg_1.refusedAs)(report, new pkg_1.PkgRefusal('not_public', m.package + ' does not declare publish: public; nothing is uploaded', m.package));
     }
     const full = { ...m, published: timestamp(now()) };
     if (null != args.token) {
@@ -1341,7 +1367,7 @@ async function pkgPublish(root, options, http, args) {
             report.signer = keyIdFromPem((0, node_fs_1.readFileSync)(args.key, 'utf8'));
         }
         catch (e) {
-            return refusedPublish(report, e);
+            return (0, pkg_1.refusedAs)(report, e);
         }
     }
     if (true !== args.yes) {
@@ -1364,17 +1390,9 @@ async function pkgPublish(root, options, http, args) {
         }
     }
     catch (e) {
-        return refusedPublish(report, e);
+        return (0, pkg_1.refusedAs)(report, e);
     }
     report.verdict = 'sent';
-    return report;
-}
-function refusedPublish(report, e) {
-    if (!(e instanceof PkgRefusal)) {
-        throw e;
-    }
-    report.verdict = 'refused';
-    report.refusal = { code: e.code, message: e.message, ...(null == e.pkg ? {} : { pkg: e.pkg }) };
     return report;
 }
 // `aontu pkg outdated`: for every locked package, the newest selectable
@@ -1386,7 +1404,7 @@ async function pkgOutdated(root, options, http, args = {}) {
         ctx = makeCtx(root, options, http, args);
     }
     catch (e) {
-        return refusedOutdated(report, e);
+        return (0, pkg_1.refusedAs)(report, e);
     }
     const locked = (0, pkg_1.readLock)(root);
     try {
@@ -1416,7 +1434,7 @@ async function pkgOutdated(root, options, http, args = {}) {
     }
     catch (e) {
         report.events = ctx.events;
-        return refusedOutdated(report, e);
+        return (0, pkg_1.refusedAs)(report, e);
     }
     report.events = ctx.events;
     return report;
@@ -1466,14 +1484,6 @@ async function movesWith(ctx, locked, key, pkg, newest) {
     return Object.keys(selected).sort(pkg_zip_1.cmpBytes)
         .filter((k) => k !== key && selected[k] !== locked[k]?.v)
         .map((k) => k + ' ' + (null == locked[k] ? 'unlocked' : locked[k].v) + ' -> ' + selected[k]);
-}
-function refusedOutdated(report, e) {
-    if (!(e instanceof PkgRefusal)) {
-        throw e;
-    }
-    report.verdict = 'refused';
-    report.refusal = { code: e.code, message: e.message, ...(null == e.pkg ? {} : { pkg: e.pkg }) };
-    return report;
 }
 // THE LOCAL REGISTRY AND PROXY (`aontu pkg serve`): the directory
 // layout served verbatim; with upstreams, fetched on a miss and kept.

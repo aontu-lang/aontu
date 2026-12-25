@@ -53,6 +53,7 @@ import type {
   PkgRefreezeReport, PkgTreeReport, PkgToolOptions,
 } from './pkg'
 import { modCacheDir, PKG_FILE, LOCK_FILE, META_DIR, extName } from './mod'
+import { failureText } from './err'
 import { VET_MAX_ERRORS } from './vet'
 import type {
   VetReport, VetFinding, VetVerdict, VetCoverage,
@@ -2752,7 +2753,8 @@ function runPkg(argv: string[], servers: Servers): number | Promise<number> {
   io.out(('json' === args.format ?
     exactJSON({ aontu: { version: version(), verb: 'pkg ' + sub }, ...report },
       2) :
-    pkgText(sub, report)) + '\n')
+    ('refused' === report.verdict ? 'verdict: refused' : pkgText(sub, report)) +
+    refusalLine(report)) + '\n')
 
   return PKG_EXIT[report.verdict]
 }
@@ -2805,13 +2807,16 @@ function pkgToolOptions(trust: TrustArg, entryRoot: string): PkgToolOptions {
   return {
     ...(rooted ? {} : { cache: modCacheDir() }),
     trust: opts.trust,
-    eval: (src: string, path: string) => {
+    eval: (src: string, path: string, packageFile?: true) => {
       const a0 = new Aontu(opts)
       const ctx = a0.ctx({ collect: true })
+      if (packageFile) {
+        const gen = a0.generate(src, { path }, ctx)
+        return { gen, failed: failureText(ctx, path), hash: '', canon: '', ok: true, spent: '' }
+      }
       const val: any = a0.unify(src, { path }, ctx)
       const first: string = ctx.err[0]?.why ?? ''
       return {
-        gen: val.gen(a0.ctx({ collect: true })),
         hash: canonHash(val),
         canon: val.canon,
         // The same question `aontu hash` asks before it will answer:
@@ -2844,6 +2849,12 @@ function pkgUnlockedLines(unlocked: string[]): string[] {
 
 function pkgForbiddenLines(forbidden: string[]): string[] {
   return forbidden.map((f) => f + ': not admitted in a package')
+}
+
+
+function refusalLine(report: any): string {
+  return null == report.refusal ? '' :
+    '\nrefused: ' + report.refusal.code + ': ' + report.refusal.message
 }
 
 
@@ -3070,7 +3081,7 @@ async function runPackageVerb(verb: string, argv: string[], servers: Servers):
 function pkgReportText(verb: string, fmt: SubsumeFormat, report: any): string {
   return 'json' === fmt ?
     exactJSON({ aontu: { version: version(), verb }, ...report }, 2) :
-    pkgNetText(verb, report)
+    pkgNetText(verb, report) + refusalLine(report)
 }
 
 
@@ -3079,9 +3090,6 @@ function pkgNetText(verb: string, report: any): string {
   const tail = (): void => {
     for (const e of report.events ?? []) {
       lines.push(e.code + ': ' + e.message)
-    }
-    if (null != report.refusal) {
-      lines.push('refused: ' + report.refusal.code + ': ' + report.refusal.message)
     }
   }
 
