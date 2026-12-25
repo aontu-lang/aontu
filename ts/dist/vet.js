@@ -44,13 +44,17 @@ const DEFAULT_DATA_URL = 'data';
 function stampUrl(v, url, seen) {
     const urls = seen ?? new Set();
     urls.add(url);
-    (0, walk_1.walkVals)(v, (n) => {
+    const seenVals = new Set();
+    const stamp = (n) => {
         if (null == n.site.url || '' === n.site.url) {
             n.site.url = url;
         }
         urls.add(n.site.url);
+        // The refused value of a custom expression, which the walk passes by.
+        undefined !== n.refusal && (0, walk_1.walkVals)(n.refusal[0], stamp, seenVals);
         return true;
-    }, new Set());
+    };
+    (0, walk_1.walkVals)(v, stamp, seenVals);
     return urls;
 }
 function displayFile(url, label, path) {
@@ -506,10 +510,10 @@ function vet(schemaSrc, dataSrc, opts) {
     const schemaVal = aontu.unify(schemaSrc, schemaOpts, schemaCtx);
     let held = (0, walk_1.nilWithin)(schemaVal);
     // As generation does (ruling 146), a name no declaration makes is refused
-    // wherever it's written, and before an elided value nothing reaches.
+    // wherever it's written, and before a refused value nothing reaches.
     if (0 === schemaCtx.err.length && undefined === held) {
         (0, alias_1.aliasErrors)(schemaCtx, schemaVal);
-        held = 0 < schemaCtx.err.length ? undefined : (0, walk_1.unreached)(schemaVal, schemaCtx._elided);
+        held = 0 < schemaCtx.err.length ? undefined : (0, walk_1.unreached)(schemaVal, schemaCtx._refused);
     }
     if (0 < schemaCtx.err.length || true === schemaVal?.isNil || undefined !== held) {
         const failure = 0 < schemaCtx.err.length ? schemaCtx.err[0] :
@@ -658,6 +662,7 @@ function vet(schemaSrc, dataSrc, opts) {
     ctx._ownroot = schemaVal;
     // The meet stands at its own address, so a path that leads into it finds it.
     const pair = anchored.reduceRight((v, key) => new MapVal_1.MapVal({ peg: { [key]: v } }, ctx), new ConjunctVal_1.ConjunctVal({ peg: [meetAnchor, dataVal] }, ctx));
+    const refused = (0, walk_1.refusedIn)(dataVal);
     const unified = valAt(aontu.unify(pair, undefined, ctx), anchored);
     const seen = new Set();
     // A copy a reference took of an elision evaluation raised is that refusal again.
@@ -747,11 +752,10 @@ function vet(schemaSrc, dataSrc, opts) {
             findings.push(pointed(findingOf(err, prov), err.path));
         }
     }
-    // An elided value the data writes where nothing generated reaches it.
-    const elided = ctx._elided;
-    if (undefined !== elided && !findings.some((f) => 'error' === f.severity)) {
-        const nil = elided[0];
-        nil.path = elided[1];
+    // A refused value the data writes where nothing generated reaches it.
+    if (undefined !== refused && !findings.some((f) => 'error' === f.severity)) {
+        const nil = refused[0];
+        nil.path = [...anchored, ...refused[1]];
         materialise(nil, ctx);
         findings.push(pointed(findingOf(nil, prov), nil.path));
     }

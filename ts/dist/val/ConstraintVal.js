@@ -484,6 +484,13 @@ class ConstraintVal extends FeatureVal_1.FeatureVal {
             this.notdone();
         }
     }
+    // A refused value among the arguments refuses the check where it stands, built or waiting.
+    refuseArg() {
+        this.refusedArg = true;
+        this.invalid = 'invalid-arg';
+        this.pending = undefined;
+        this.dc = 0;
+    }
     fromAtom(atom, args) {
         const bad = (why) => {
             this.invalid = why;
@@ -1394,6 +1401,7 @@ class ConstraintVal extends FeatureVal_1.FeatureVal {
         }
         out.cjo = this.cjo;
         out.invalid = this.invalid;
+        out.refusedArg = this.refusedArg;
         out.invalidWhy = this.invalidWhy;
         out.overKind = this.overKind;
         out.asked = this.asked;

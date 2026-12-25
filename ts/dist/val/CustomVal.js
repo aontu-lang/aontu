@@ -12,6 +12,11 @@ class CustomVal extends ScalarVal_1.ScalarVal {
         super({ peg: spec.peg, kind: Custom }, ctx);
         this.isCustom = true;
     }
+    clone(ctx, spec) {
+        const out = super.clone(ctx, spec);
+        out.refusal = this.refusal;
+        return out;
+    }
     get canon() {
         return this.peg;
     }

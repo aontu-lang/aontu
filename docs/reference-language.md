@@ -3613,6 +3613,12 @@ c: ["x"] + each(["y"], _)
 A list with a scalar is not a sum: in either order it stays an
 unresolved `+` and does not generate (`mapval_no_gen` at the field).
 
+**A `+` over a refused operand is that refusal.** The document reports
+it once, with the code and the place of the operand, so
+`x: 1 + $nosuch` answers `unknown_var` and `x: 1 + 50%` answers
+`bare_punct`. A written `nil` is no refusal, and `1 + nil` does not
+generate (`mapval_no_gen`).
+
 **A path into a `+` that waits names nothing.** A `+` that waits
 supplies no member and no element, whatever its operands are, so a path
 that reads a step into one is the schema's error (`no_path`), even where
@@ -7621,6 +7627,12 @@ it does not, a bigdecimal stays exact, and any other number is a
 float. A float that writes no fraction, such as `2.0`, is the integer
 `2` to the expression.
 
+A value in the expression that the engine refuses where it is written,
+such as an elided value or the bare `50%`, is refused with its own code
+and framed there. Its path is the field's, then `custom`, then its
+place in the expression, so `v: 1 & gen({custom: {b: 50%}})` fails at
+`$.v.custom.b`, wherever the call stands.
+
 The expression stands alone. It reads the hole and nothing else of the
 document, so a reference in it names nothing, and `key()` is not the
 member's key. It is written in the `gen` call's own map: a hole in a
@@ -9206,18 +9218,30 @@ document leaves the value out. An elided value in an alias
 declaration is refused too, even where nothing uses the name, as
 [Aliases](#aliases-) describes.
 
-The engine refuses an elided value wherever the document writes it,
-even in a value nothing generates. That includes a value `type()` or
-`hide()` marks, a template no member takes, a branch a disjunction
-does not take, a result a `match` does not take, the schema of a trial,
-and the template of a generator. Generation refuses an elided value it
-reaches. The engine refuses one it does not reach once the rest of the
-document generates, at the elided value's own path, framed where its
-value was due. A template's members stand under `&` in that path, and
-a call's arguments stand where the call does. Of several, the engine
-reports the least by path. So `t: {&: {x:}}` fails at `$.t.&.x`, and
-`a: *1 | {x:}` at `$.a.x`. `aontu vet` refuses them the same way in the
-schema and in the data.
+**A value the parse refuses is refused wherever it is written.** The
+engine refuses it even in a value nothing generates. The rule covers an
+elided value and every other value the parse gives an error code, such
+as `50%` (`bare_punct`) or `1e999` (`not_number`). It holds in a value
+`type()` or `hide()` marks, a template no member takes, a branch a
+disjunction does not take, a result a `match` does not take, and the
+template of a generator. Generation refuses such a value where it
+reaches one. The engine refuses one it does not reach once the rest of
+the document generates, with its own code at its own path, framed where
+it stands, or where its value was due when it is elided. A template's
+members stand under `&` in that path, and a call's arguments stand
+where the call does. Of several, the engine reports the least by path.
+So `t: {&: {x:}}` fails at `$.t.&.x`, and `a: *1 | {x: 50%}` at
+`$.a.x`. `aontu vet` refuses them the same way in the schema and in the
+data. A written `nil` is a value and not a refusal of the parse, so
+`a: *1 | nil` gives `1`. The canonical form, `aontu hash` and
+`aontu fmt` generate nothing, and refuse none of these.
+
+**A refused value in a check's argument refuses the check.** A
+constraint call such as `nof`, `when`, `rest`, `contains`, `must` or
+`neq` answers `invalid-arg` where the call stands when an argument holds
+a value the parse refuses, at any depth. The document reports that once,
+and not the value's own code. So `a: 1 & nof(0, {x: 50%})` fails at
+`$.a`, as it does in a template no member takes.
 
 Three things that look similar are not elisions and keep working: an
 explicit `a:null`, a colon chain (`a: b:1`, whose value is the nested

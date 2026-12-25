@@ -686,9 +686,9 @@ func Vet(schemaSrc, dataSrc string, opts *VetOptions) VetReport {
 	schemaCtx.root = schemaVal
 	held := nilWithin(schemaVal, "")
 	// As generation does (ruling 146), a name no declaration makes is refused
-	// wherever it's written, and before an elided value nothing reaches.
+	// wherever it's written, and before a refused value nothing reaches.
 	if 0 == len(schemaCtx.err) && nil == held && nil == aliasErrors(schemaCtx, schemaVal) {
-		held = unreached(schemaVal, schemaCtx.elided)
+		held = unreached(schemaVal, schemaCtx.refused)
 	}
 	if 0 < len(schemaCtx.err) || schemaVal.Nil() || nil != held {
 		failure, _ := schemaVal.(*NilVal)
@@ -883,6 +883,7 @@ func Vet(schemaSrc, dataSrc string, opts *VetOptions) VetReport {
 		ctx.fixroot = schemaVal
 	}
 	ctx.ownroot = schemaVal
+	refused := refusedIn(dataVal)
 	settled := unifyRoot(root, ctx)
 	ctx.root = settled
 	unified := valAt(settled, anchored)
@@ -973,12 +974,12 @@ func Vet(schemaSrc, dataSrc string, opts *VetOptions) VetReport {
 		}
 	}
 
-	// An elided value the data writes where nothing generated reaches it.
-	if nil != ctx.elided && !slices.ContainsFunc(findings, func(f VetFinding) bool {
+	// A refused value the data writes where nothing generated reaches it.
+	if nil != refused && !slices.ContainsFunc(findings, func(f VetFinding) bool {
 		return "error" == f.Severity
 	}) {
-		n := ctx.elided.nil
-		n.path = ctx.elided.path
+		n := refused.nil
+		n.path = append(cp(anchored), refused.path...)
 		findings = append(findings, pointed(findingOf(n, prov, sources), n.pathSegments()))
 	}
 

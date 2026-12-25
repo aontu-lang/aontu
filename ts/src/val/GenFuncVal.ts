@@ -19,6 +19,7 @@ import { MapVal } from './MapVal'
 import { isData } from './MetaFuncVal'
 import { StringVal } from './StringVal'
 import { top } from './top'
+import { refusedIn } from '../walk'
 
 
 class GenFuncVal extends FuncBaseVal {
@@ -61,6 +62,13 @@ class GenFuncVal extends FuncBaseVal {
     const rec: any = true === spec.isString ? spec.place(new MapVal({
       peg: { form: new StringVal({ peg: spec.peg }, ctx) },
     }, ctx)) : spec
+    const refused = rec.peg?.custom?.refusal
+    if (undefined !== refused) {
+      const nil: any = refused[0].clone(ctx, { path: [...this.path, 'custom', ...refused[1]] })
+      nil.ownPlace = true
+      ctx.adderr(nil)
+      return nil
+    }
     if (true !== rec.isMap || !isData(rec)) {
       return makeNilErr(ctx, 'func_arg', this, spec, undefined, {
         func: 'gen',
@@ -87,7 +95,9 @@ function kept(record: any, own: any, ctx?: AontuContext): any {
     return record
   }
   const out: any = own ?? record.clone(ctx as AontuContext)
-  out.peg.custom = custom.place(new CustomVal({ peg: custom.canon }, ctx))
+  const text = new CustomVal({ peg: custom.canon }, ctx)
+  text.refusal = refusedIn(custom)
+  out.peg.custom = custom.place(text)
   return out
 }
 

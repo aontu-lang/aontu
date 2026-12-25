@@ -419,6 +419,7 @@ type NilVal struct {
 	// A call the parser refused, kept as written for the hole walk.
 	refusedCall *FuncVal
 	declaredAt  string
+	ownPlace    bool // stands where it's written, whatever call it comes through
 	// overKind: refused over what is still a kind.
 	overKind bool
 }

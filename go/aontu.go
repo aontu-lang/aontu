@@ -280,7 +280,7 @@ func (a *Aontu) GenerateVars(src string, vars map[string]Val) (any, error) {
 	if rerr := relationErrors(ctx, res); nil != rerr {
 		return nil, rerr
 	}
-	if held := unreached(res, ctx.elided); nil != held {
+	if held := unreached(res, ctx.refused); nil != held {
 		ctx.adderr(held)
 		return nil, genErr(ctx, nil)
 	}

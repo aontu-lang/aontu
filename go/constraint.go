@@ -502,6 +502,8 @@ type ConstraintVal struct {
 	// so emptiness carries the news instead.
 	clash   bool
 	invalid string // why-code when the atom's arguments were unusable
+	// refusedArg marks a check with a value the parser refused among its arguments.
+	refusedArg bool
 	// nonEmpty met a string kind; emptyOk met `empty()` or
 	// `string & empty()`, and no plain `string`.
 	nonEmpty bool
@@ -661,6 +663,12 @@ func cmpConstraintVal(domain string, a, b *ScalarVal) int {
 // arguments are phase 4 (residuation).
 func newConstraint(atom string, args []Val, sp int) *ConstraintVal {
 	return makeConstraint(atom, args, sp)
+}
+
+// refuseArg: a refused value among the arguments refuses the check where it stands, built or waiting.
+func (c *ConstraintVal) refuseArg() {
+	c.refusedArg, c.invalid, c.pending = true, "invalid-arg", nil
+	c.dc = 0
 }
 
 func makeConstraint(atom string, args []Val, sp int) *ConstraintVal {
