@@ -29,20 +29,26 @@ two time limits that runs had reached.
   file's lists (finding 126), and step 22 accepting a package whose own
   lists admit its files. Its pull request lists six points for a
   decision, and changes none of them.
-- **`aontu-lang/mod`** says in `PROOF-CONTRACT.md` how a client's
-  acquire and sync read a package's extension lists, by #14 there, which
-  is the second half of ruling 149.
+- **`aontu-lang/mod`**: #14 there says in `PROOF-CONTRACT.md` how a
+  client's acquire and sync read a package's extension lists, the second
+  half of ruling 149. It merges once GitHub has a runner for its last
+  macOS check.
 
 What is left, in the order to take it:
 
 1. **Release the next patch version**, once the maintainer says so. It
-   brings the packages that 0.77.0 went without. Check first that the
+   brings the packages that 0.77.0 went without, and should hold a fix
+   for finding 241, a conflict that 0.77.0 loses. Check first that the
    daily run's `Release packages` job is green.
 2. **Build what the answers to
    [the questions put and not answered](#put-and-not-answered) rule.**
    Nothing else in the plan can start before someone outside it moves.
-   Eleven issues ask for rulings too: #1228 to #1230, #1232, #1233,
-   #1246, #1275, #1289, #1291, #1304 and #1315.
+   Five issues ask for a ruling too: #1275, #1289, #1291, #1304 and
+   #1315, each with a recommendation. Six more still say so in their
+   titles, but are ruled in `sketch/DEFINITION.0.md` and wait to be
+   built: #1228, #1229 and #1230 by its decisions 139 to 141, #1232 and
+   #1233 by 143 and 144, and #1246 by 157. The definition's own work
+   takes those in turn.
 3. **After a release of `@tabnas/expr` past 0.6.4**: raise the pins,
    which closes IS3 and the rest of C6, then the input and output tasks.
 4. **CG5**, with access to `aontu-lang/web`.
@@ -726,8 +732,8 @@ Each was found on the way to something else, and none is in an issue.
    the lists yet; and its Worker pins an engine release that does not
    read the lists, so a file only the lists admit waits on the release
    of 0.77.0.
-   Fixed: aontu-lang/system#42, aontu-lang/mod#14 and
-   aontu-lang/system#43, in that order.
+   Fixed: aontu-lang/system#42, aontu-lang/system#43 and
+   aontu-lang/mod#14.
 93. **Module resolution under a confinement root reads above the
    root.** The walk for a project's root climbs to the filesystem
    root in both engines, so an alias declared only in a `pkg.aontu`
@@ -1456,10 +1462,15 @@ turned up, on the engines it leaves. The two engines answer each alike.
     more terms, and 0.76.3 and the definition refuse it:
     `v: hide({s: integer, u: min(.t)}) & {s: 1}`,
     `v: type({s: integer, u: .t}) & {s: "a"}` and
-    `T: type({s: integer, e: .s}) & map` are `{}` in the engines. It is
-    question 16's subject. `v: type({s: integer, u: upper(.w), w:
-    string}) & {s: "a"}` is `{}` in the definition too, and was
-    `func_arg`. And what a path gives a type doesn't reach a call in it
+    `T: type({s: integer, e: .s}) & map` are `{}` in the engines, and
+    `vet` calls each valid. In the second a conflict is lost with the
+    member, `integer` met with `"a"`. A defect of 0.77.0 for the first
+    two, since a conflict that nothing reads is refused (question 16 of
+    the last section), as both engines do once the second term or the
+    waiting member is taken away. In the third `e` is what `s` is, and
+    the engines' answer reads right.
+    `v: type({s: integer, u: upper(.w), w: string}) & {s: "a"}` is `{}`
+    in the definition too, and was `func_arg`. And what a path gives a type doesn't reach a call in it
     there: `T: type({s: integer, e: match(.s, 1, 2, 3)}) & $.q`, with
     `q: {s: 1}` and `v: $.T.e`, is 3 in the definition and in 0.76.3, and
     2 in the engines, as it is with `{s: 1}` in place of `$.q`.
@@ -1666,7 +1677,8 @@ maintainer on 2026-12-23. The answers become rulings 151 onward in the
 plan. Each carries a recommendation.
 
 Sixteen follow, the last six found after the first ten were put. The
-sixth is built as recommended, and the others need a ruling:
+sixth is built as recommended, 14 and 16 turned out to be decided
+already, and the others need a ruling:
 
 1. **TypeScript's extra include searches** (findings 99, 100 and 131).
    Go's answer, that an include reads only the file its path names,
@@ -1728,9 +1740,12 @@ sixth is built as recommended, and the others need a ruling:
     answer, since `match` reads hidden members too, and the definition
     moves.
 14. **Whether a path to a member of a type is a closed instance**
-    (finding 179). Recommended: it is, the engines' answer: a type that
-    holds a library of definitions is used that way (#770), and the
-    definition moves.
+    (finding 179). Decided: it is, the engines' answer, by decision 67
+    of `sketch/DEFINITION.0.md`, under which the seal holds for an
+    instance taken outside the block. The definition is still to move:
+    for `type: type({A: {k: "x" | "y"}})` with
+    `v: $.type.A & {k: "y", n: 2}`, which #770 lists as `closed`, it
+    writes `v` with its `n`.
 15. **Whether `vet` lets a check wait for the data.** As a schema,
     `r: {lo: integer, hi: integer & min(.lo)}` is an `error` whatever
     the data gives, in the definition and both engines, and so in a
@@ -1739,11 +1754,12 @@ sixth is built as recommended, and the others need a ruling:
     `vet` a `must()` beside the map, `{…} & must({hi: min(.lo)}, "m")`
     (#1312). Recommended: `vet` lets it wait too, in all three, after
     0.77.0.
-16. **A conflict in a body that nothing reads** (finding 202): refused,
-    as the engines and 0.76.3 have it, or left out, as in the
-    definition's generation. Recommended: refused, since a hidden check
-    that fails and says nothing is worse than an error, and the
-    definition moves.
+16. **A conflict in a body that nothing reads** (finding 202).
+    Decided: refused. Decision 17 says so of a name's body, and the
+    definition's verdict is `error` for one in a hidden value and in a
+    type too, as `vet` answers in both engines. Only what the definition
+    writes for such a document (`outputW` in `spec/Aontu/Writing.lean`)
+    doesn't ask the verdict first.
 
 The choices settled in the building:
 
