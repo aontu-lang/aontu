@@ -134,14 +134,10 @@ function asData(v: any, back = false): Val {
 }
 
 
-// Whether a value is a relative path that leads back, alone or beside what it waits with.
-const holdsBack = (v: any): boolean => true === v.isConjunct ? v.peg.some(holdsBack) : undefined !== v.rel
-
-
 // A copy reads each relative path again where it stands (ruling 26), and a call made again (`made`) its arguments.
 // `back` reads only what leads back so.
 function rereadAt(ctx: AontuContext, v: any, path: string[], made?: boolean, back = false): Val {
-  const terms: Val[] | undefined = !back || holdsBack(v) ? v.reread : undefined
+  const terms: Val[] | undefined = !back || undefined !== v.rel ? v.reread : undefined
   if (undefined !== terms) {
     const again = terms.map((t: Val) => {
       const c: any = t.clone(ctx, { path, dup: true })

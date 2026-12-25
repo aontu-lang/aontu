@@ -102,12 +102,10 @@ function asData(v, back = false) {
     kids.forEach((k) => asData(k, back));
     return v;
 }
-// Whether a value is a relative path that leads back, alone or beside what it waits with.
-const holdsBack = (v) => true === v.isConjunct ? v.peg.some(holdsBack) : undefined !== v.rel;
 // A copy reads each relative path again where it stands (ruling 26), and a call made again (`made`) its arguments.
 // `back` reads only what leads back so.
 function rereadAt(ctx, v, path, made, back = false) {
-    const terms = !back || holdsBack(v) ? v.reread : undefined;
+    const terms = !back || undefined !== v.rel ? v.reread : undefined;
     if (undefined !== terms) {
         const again = terms.map((t) => {
             const c = t.clone(ctx, { path, dup: true });

@@ -149,7 +149,7 @@ that a fresh count would change.
 
 <!-- coverage-counts:begin shared -->
 
-The suite holds **70,999 cases across 170 files**:
+The suite holds **71,001 cases across 170 files**:
 
 | File | Cases | File | Cases |
 |------|------:|------|------:|
@@ -174,15 +174,15 @@ The suite holds **70,999 cases across 170 files**:
 | `ref.tsv` | 406 | `sort.tsv` | 62 |
 | `alias.tsv` | 402 | `rest.tsv` | 60 |
 | `number-tower.tsv` | 395 | `gen-each.tsv` | 59 |
-| `recursion.tsv` | 363 | `number-cross-product.tsv` | 59 |
+| `recursion.tsv` | 366 | `number-cross-product.tsv` | 59 |
 | `edge.tsv` | 347 | `graph.tsv` | 58 |
 | `seal.tsv` | 305 | `mod.tsv` | 58 |
 | `fmt.tsv` | 274 | `upgrade.tsv` | 58 |
 | `format.tsv` | 267 | `arith.tsv` | 57 |
 | `func.tsv` | 260 | `defaults.tsv` | 55 |
 | `constraint-product.tsv` | 256 | `keyed.tsv` | 55 |
-| `subsume.tsv` | 229 | `constraint-mulof.tsv` | 54 |
-| `bytes.tsv` | 228 | `range.tsv` | 52 |
+| `bytes.tsv` | 228 | `constraint-mulof.tsv` | 54 |
+| `subsume.tsv` | 228 | `range.tsv` | 52 |
 | `types.tsv` | 220 | `gen-pack-key.tsv` | 51 |
 | `errcodes.tsv` | 218 | `views.tsv` | 51 |
 | `constraint-re.tsv` | 203 | `name-kind.tsv` | 50 |

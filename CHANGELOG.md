@@ -35,8 +35,7 @@ the way to write one that repeats. A path is printed as it was written,
 `..t`, where the canonical form showed `$...t`.
 
 Rows: the `relative-recursion` rows in `test/spec/vet.tsv`,
-`test/spec/recursion.tsv`, `test/spec/subsume.tsv` and
-`test/spec/jsonschema.tsv`.
+`test/spec/recursion.tsv` and `test/spec/jsonschema.tsv`.
 
 ## 0.77.1 — 2026-12-25
 

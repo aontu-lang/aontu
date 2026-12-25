@@ -752,11 +752,8 @@ func asData(v Val, back bool) Val {
 	return v
 }
 
-// holdsBack is whether a value is a relative path that leads back, alone or beside what it waits with.
+// holdsBack is whether a value is a relative path that leads back.
 func holdsBack(v Val) bool {
-	if cj, ok := v.(*ConjunctVal); ok {
-		return slices.ContainsFunc(cj.peg, holdsBack)
-	}
 	r, ok := v.(*RecurseVal)
 	return ok && nil != r.rel
 }

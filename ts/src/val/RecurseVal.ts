@@ -506,8 +506,8 @@ function waysBack(v: Val, target: string[], root?: any, links = false, rel?: any
       }
       const at: string[] | undefined = true === v.isRecurse ? v.target :
         undefined !== rel && isRelative(v) ? v.plainRefPath() : namedPlace(v)
-      const spelt: any[] = undefined === rel ? v.target ?? peg : at ?? []
-      if ((undefined === rel || (past && path?.samePath(rel))) && spelt.length === target.length &&
+      const spelt: any[] | undefined = undefined === rel ? v.target ?? peg : at
+      if ((undefined === rel || (past && path?.samePath(rel))) && spelt?.length === target.length &&
         spelt.every((s: any, i: number) => s === target[i])) {
         const here = writtenAt(v)
         if (inside) {

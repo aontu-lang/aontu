@@ -2681,7 +2681,7 @@ used through a path, and a spread's template. Take this template, whose
 optional `k` names the template one map up:
 
 ```aontu
-t: type({v: integer, k?: ..t})
+t: type({ v:integer k?:..t })
 x: $.t
 ```
 
@@ -2697,10 +2697,15 @@ At `x.k` the path `..t` names `$.t`. At `x.k.k` it names `$.x.t`, and
 
 The answers are the same under `--no-fill`, and under `--partial`
 except for the last, which is `valid`. Evaluation refuses the second
-and the third documents with the same code. A member the data leaves out
-isn't followed, so the first level alone passes. For a template that
-repeats at any depth, name it from the top, `k?: $.t`, or declare it,
+and the third documents with the same code. A level opens only where the
+data writes it, and its paths are read as it opens, so the first
+document passes and the second doesn't. For a template that repeats at
+any depth, name it from the top, `k?: $.t`, or declare it,
 `%T = {v: integer, k?: %T}`.
+
+[Subsumption](#recursive-positions) and the JSON Schema export find no
+one definition in the relative form, since its levels differ, and answer
+`undecided` and `lossy` there.
 
 **A recursive position read in its own place copies the data there.**
 In `a: {b: {c?: $.a.b}}`, the data at `a.b` is part of what `$.a.b`

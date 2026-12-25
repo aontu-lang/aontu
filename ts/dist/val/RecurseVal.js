@@ -421,8 +421,8 @@ function waysBack(v, target, root, links = false, rel) {
             }
             const at = true === v.isRecurse ? v.target :
                 undefined !== rel && isRelative(v) ? v.plainRefPath() : namedPlace(v);
-            const spelt = undefined === rel ? v.target ?? peg : at ?? [];
-            if ((undefined === rel || (past && path?.samePath(rel))) && spelt.length === target.length &&
+            const spelt = undefined === rel ? v.target ?? peg : at;
+            if ((undefined === rel || (past && path?.samePath(rel))) && spelt?.length === target.length &&
                 spelt.every((s, i) => s === target[i])) {
                 const here = writtenAt(v);
                 if (inside) {
