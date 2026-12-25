@@ -4,15 +4,14 @@
 # aontu, <id>.aontu, and once in CUE, <id>.cue, to say the same thing.
 # Each aontu answer is what both engines give (the parity probe), and
 # the rows of test/spec/cue.tsv and test/spec/comprehension.tsv hold
-# it. The CUE answers of t1 to t7 are read from the source and the
-# tests of CUE's time package at each release, not from a run of cue.
-# The CUE answers are `cue export --out json` from v0.17.1 and
-# v0.18.0-rc.4 (`cue eval` beside `aontu -c` for the canon probes);
-# "same" in the last column is the first release's answer. A selected
-# probe answers with only the members it is about. relation reads the
-# two first answers: same, differs, both refuse, or the one that
-# refuses. Columns:
-# id<TAB>title<TAB>mode<TAB>members<TAB>relation<TAB>aontu<TAB>cue-0.17.1<TAB>cue-0.18.0-rc.4
+# it. The CUE answers are `cue export --out json` from v0.17.1 and
+# v0.18.1 (`cue eval` beside `aontu -c` for the canon probes), a map's
+# members sorted and an error cut to its first two lines, and
+# admin/scripts/cue-corpus.cjs holds them. "same" in the last column is
+# the first release's answer. A selected probe answers with only the
+# members it is about. relation reads the two first answers: same,
+# differs, both refuse, or the one that refuses. Columns:
+# id<TAB>title<TAB>mode<TAB>members<TAB>relation<TAB>aontu<TAB>cue-0.17.1<TAB>cue-0.18.1
 s1	equal scalars meet	gen		same	ok {"a":1}	ok {"a":1}	same
 s2	different scalars conflict	gen		both refuse	ERR [aontu/scalar_value]: Cannot unify values at path $.a	ERR a: conflicting values 2 and 1: ¦ ./p.cue:1:4	same
 s3	int meets float of same value	gen		both refuse	ERR [aontu/scalar_kind]: Cannot unify values at path $.a	ERR a: conflicting values 1 and 1.0 (mismatched types int and float): ¦ ./p.cue:1:4	same

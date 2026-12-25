@@ -1,75 +1,68 @@
 # Handover: the lang refinement plan
 
 Where the work on [the lang refinement plan](../sketch/LANG-REFINEMENT-PLAN.0.md)
-stands on 2026-12-25, after rulings 126 to 150 were made and all of
-them built but the release, and what whoever takes it on needs to know.
-Read [the first section](#start-here-the-work-in-flight) first, for
-what is left and the order to finish in. The plan is the design: its
-parts, its rulings and its order. This note is the state of the work
-against it, what waits on whom, and what was learned building it. It is
-a snapshot: the plan's progress notes, [`CHANGELOG.md`](../CHANGELOG.md)
-and the merged pull requests stay current, and this note does not.
+stands on 2026-12-25, with rulings 126 to 150 built and 0.77.0
+released, and what whoever takes it on needs to know. Read
+[the first section](#start-here-what-is-left) first, for what is left
+and what each of it waits on. The plan is the design: its parts, its
+rulings and its order. This note is the state of the work against it,
+what waits on whom, and what was learned building it. It is a snapshot:
+the plan's progress notes, [`CHANGELOG.md`](../CHANGELOG.md) and the
+merged pull requests stay current, and this note does not.
 
-## Start here: the work in flight
+## Start here: what is left
 
-Everything the rulings asked of the engines is merged. #1270, the last
-of it, holds rulings 144, 147 and 148 with the findings they settle,
-the coverage page's counts, the problems found bringing the package
-system to this engine (findings 142 to 146 and 149 to 151), a default
-over a waiting call (#1184) with what the definition's answers showed
-beside it (findings 152 to 165, 171, 172 and 188 to 194), and a rule
-over a record's own fields, which waits for the data now (#1312), with
-the seals, the arms and the `vet --at` it touches. Findings 195 to 247
-are what stands.
+Nothing of this work is in flight. Every ruling is built, and 0.77.0 is
+released with it, on npm and as the tags `v0.77.0` and `go/v0.77.0`.
+#1270 is the last change to what a document means, and #1317 dates the
+changelog, whose entry for 0.77.0 opens with what a project moving from
+0.76 meets. Findings 195 to 247 are what stands.
 
-The pull request that carries this note dates the changelog for 0.77.0,
-and the release of ruling 150 is cut from its merge. What is left after
-it is the package system's move to 0.77.0, the client's text of ruling
-149, and [the questions put and not answered](#put-and-not-answered).
+0.77.0 has no binaries, Linux packages, image or release page. The
+packager needed a newer Go than its job allows, and failed after both
+tags were out. The pull request that carries this note fixes the script,
+builds the same packages in the daily run, builds CG3, and raises the
+two time limits that runs had reached.
 
-### The package system and the client
+- **`aontu-lang/system`** is on 0.77.0, by #43 there: the
+  specification, the Worker on the engine's own reading of a package
+  file's lists (finding 126), and step 22 accepting a package whose own
+  lists admit its files. Its pull request lists six points for a
+  decision, and changes none of them.
+- **`aontu-lang/mod`**: #14 there says in `PROOF-CONTRACT.md` how a
+  client's acquire and sync read a package's extension lists, the second
+  half of ruling 149. It merges once GitHub has a runner for its last
+  macOS check.
 
-- **`aontu-lang/system`.** Step 19 (`trojan_source`) skips a file read
-  as bytes since #42 there, the first half of ruling 149. Its branch
-  `claude/happy-sagan-unfzdd` brings the whole package system to 0.77.0:
-  the specification migrated with `aontu upgrade` and to pinned imports,
-  the Worker on the engine's own reading of a package file's lists
-  (finding 126), step 22 accepting a package whose own lists admit its
-  files, and the pins in `package.json`, `worker/package.json` and
-  `spec.yml`. It needs the two lockfiles' npm integrity, which exists
-  once 0.77.0 is published.
-- **`aontu-lang/mod`.** Its branch `claude/happy-sagan-unfzdd-e39`, on
-  `2ed4f2d`, adds a section to `PROOF-CONTRACT.md`, indexed in its
-  `AGENTS.md`, that says how a client's acquire and sync read a
-  package's extension lists: the refusal of an extension in both lists,
-  the comparison of the package file's lists with the manifest's, and
-  admission by each package's own lists. It describes 0.77.0, so merge
-  it with or after the release.
+What is left, in the order to take it:
 
-### The order to finish in
-
-1. Release 0.77.0 by ruling 150. `main` already names 0.77.0 in
-   `ts/package.json`, so follow the release page's "When `main`
-   already names the version", and its "Releasing without `gh`" where
-   `gh` porcelain is refused: move `release`, dispatch `publish.yml`
-   over OIDC, and check the tags `v0.77.0` and `go/v0.77.0`. The
-   nightly run that a push to `release` starts checks coverage in both
-   ports, and can be dispatched on a branch before that.
-2. In `aontu-lang/system`, fill the lockfiles with `npm install`, run
-   its gates on the released engine, and merge its branch.
-3. Merge the `aontu-lang/mod` pull request.
-4. Build what the answers to the questions rule.
+1. **Release the next patch version**, once the maintainer says so. It
+   brings the packages that 0.77.0 went without, and should hold a fix
+   for finding 241, a conflict that 0.77.0 loses. Check first that the
+   daily run's `Release packages` job is green.
+2. **Build what the answers to
+   [the questions put and not answered](#put-and-not-answered) rule.**
+   Nothing else in the plan can start before someone outside it moves.
+   Five issues ask for a ruling too: #1275, #1289, #1291, #1304 and
+   #1315, each with a recommendation. Six more still say so in their
+   titles, but are ruled in `sketch/DEFINITION.0.md` and wait to be
+   built: #1228, #1229 and #1230 by its decisions 139 to 141, #1232 and
+   #1233 by 143 and 144, and #1246 by 157. The definition's own work
+   takes those in turn.
+3. **After a release of `@tabnas/expr` past 0.6.4**: raise the pins,
+   which closes IS3 and the rest of C6, then the input and output tasks.
+4. **CG5**, with access to `aontu-lang/web`.
 
 ## Where it stands
 
 The plan has 61 tasks. Part 5's six are deferred by ruling. Of the
-other 55, which count P0, the rulings on parts 2 to 7, 51 are done, 2
-are in progress and 2 have not started.
+other 55, which count P0, the rulings on parts 2 to 7, 52 are done, 2
+are in progress and one has not started.
 
 | Part | Done | In progress | Not started |
 |---|---|---|---|
 | 1, comprehensions | C0, C1, C2, C3, C4, C5, C7, C8 | C6 | |
-| 2, the guide for CUE users | CG1, CG2, CG4 | | CG3, CG5 |
+| 2, the guide for CUE users | CG1 to CG4 | | CG5 |
 | 3, the language server | LS1 to LS9 | | |
 | 4, a short form for a key pattern | KP1, KP2 | | |
 | 5, OpenAPI | deferred by ruling | | |
@@ -103,9 +96,7 @@ file operand read by its extension is done; the pins, the output flag,
 
 - **Nothing, or only work that is done:** none of the plan's tasks.
 - **Something outside the plan:** IS3, the rest of C6 and the pins on
-  the `@tabnas/expr` release. CG3 on a push from an account with the
-  GitHub `workflow` scope, since it changes
-  `.github/workflows/daily.yml`. CG5 on access to `aontu-lang/web`.
+  the `@tabnas/expr` release. CG5 on access to `aontu-lang/web`.
 
 ## What waits on the maintainer
 
@@ -113,14 +104,8 @@ file operand read by its extension is done; the pins, the output flag,
    unblocks IS3 and the rest of C6, then the pins and the input and
    output tasks after them. By ruling, raising the pins is a change of
    its own.
-2. **A push from an account with the `workflow` scope**, for CG3, and
-   for two time limits. The Windows Go jobs in `daily.yml` take four to
-   six minutes of the six allowed, and two were cancelled by it. The
-   publish job in `publish.yml` has 20 minutes for both whole suites:
-   TypeScript's took 12 to 16 on GitHub's Linux runners, and Go's three
-   to five. The row harness built an engine for each row, and no longer
-   does, which takes some 40 % off the rows. A cancelled run publishes
-   nothing, so it can be dispatched again.
+2. **The next patch version**, for the binaries, the Linux packages,
+   the image and the release page that 0.77.0 went without.
 3. **Access to `aontu-lang/web`**, for CG5.
 4. **The kind under a hover.** Since LS2 both servers call `null`
    *null* and a `path(...)` value *path*, where TypeScript said
@@ -747,6 +732,8 @@ Each was found on the way to something else, and none is in an issue.
    the lists yet; and its Worker pins an engine release that does not
    read the lists, so a file only the lists admit waits on the release
    of 0.77.0.
+   Fixed: aontu-lang/system#42, aontu-lang/system#43 and
+   aontu-lang/mod#14.
 93. **Module resolution under a confinement root reads above the
    root.** The walk for a project's root climbs to the filesystem
    root in both engines, so an alias declared only in a `pkg.aontu`
@@ -1475,10 +1462,15 @@ turned up, on the engines it leaves. The two engines answer each alike.
     more terms, and 0.76.3 and the definition refuse it:
     `v: hide({s: integer, u: min(.t)}) & {s: 1}`,
     `v: type({s: integer, u: .t}) & {s: "a"}` and
-    `T: type({s: integer, e: .s}) & map` are `{}` in the engines. It is
-    question 16's subject. `v: type({s: integer, u: upper(.w), w:
-    string}) & {s: "a"}` is `{}` in the definition too, and was
-    `func_arg`. And what a path gives a type doesn't reach a call in it
+    `T: type({s: integer, e: .s}) & map` are `{}` in the engines, and
+    `vet` calls each valid. In the second a conflict is lost with the
+    member, `integer` met with `"a"`. A defect of 0.77.0 for the first
+    two, since a conflict that nothing reads is refused (question 16 of
+    the last section), as both engines do once the second term or the
+    waiting member is taken away. In the third `e` is what `s` is, and
+    the engines' answer reads right.
+    `v: type({s: integer, u: upper(.w), w: string}) & {s: "a"}` is `{}`
+    in the definition too, and was `func_arg`. And what a path gives a type doesn't reach a call in it
     there: `T: type({s: integer, e: match(.s, 1, 2, 3)}) & $.q`, with
     `q: {s: 1}` and `v: $.T.e`, is 3 in the definition and in 0.76.3, and
     2 in the engines, as it is with `{s: 1}` in place of `$.q`.
@@ -1671,6 +1663,7 @@ say, learned on this work:
 | #1252 | ruling 134 in both language servers; findings 38 to 45 by ruling 139; BT3 with rulings 138 and 140; and the definition of ST4 to ST6 (decisions 154 to 156) |
 | #1268 | rulings 141 to 143 in both engines: an elided value in a declaration, four problems Go framed outside the included file, includes of a value that is no map; findings 61 and 62 in the definition; and TypeScript's paths after a package file is read (finding 130) |
 | #1270 | rulings 144, 147 and 148 in both engines: `bytes()` with no step bound, elided values refused where they are written, one refusal printed once with one frame and message, the formatter's lists, elisions and long chains, ASCII extension names, and module resolution confined to the root; the coverage page's counts from the tree; and the problems found bringing the package system to this engine: a module verified once, the compatibility gate's profile, and the places of refusals; a default over a waiting call (#1184), and what the definition answered beside it: marks in patterns and on arguments, seals and marks in a choice, `move()`, the calls a copy makes again, documents that read their own place, a path that waits for a member's template (#691), a check and a default that read the copy they stand in (#812, #465), a sealed schema that meets its data, and a type or a name that joins or checks its own fields; then a `must()` over a record's own fields that waits for the data (#1312), a seal that closes a map or a list beside a check, an arm whose path leads into the choice's own place, `vet --at` at the value's own address, a map whose calls wait refusing another kind at once, and a finding that shows a call as written |
+| #1317 | what 0.77.0 is released from: its changelog, with what a project moving from 0.76 meets, and `model why` listing a call and a sum as their author wrote them (finding 232) |
 
 Outside this repository, tabnas/expr#121 is the parser fix that IS3
 waits to release.
@@ -1684,7 +1677,8 @@ maintainer on 2026-12-23. The answers become rulings 151 onward in the
 plan. Each carries a recommendation.
 
 Sixteen follow, the last six found after the first ten were put. The
-sixth is built as recommended, and the others need a ruling:
+sixth is built as recommended, 14 and 16 turned out to be decided
+already, and the others need a ruling:
 
 1. **TypeScript's extra include searches** (findings 99, 100 and 131).
    Go's answer, that an include reads only the file its path names,
@@ -1746,9 +1740,12 @@ sixth is built as recommended, and the others need a ruling:
     answer, since `match` reads hidden members too, and the definition
     moves.
 14. **Whether a path to a member of a type is a closed instance**
-    (finding 179). Recommended: it is, the engines' answer: a type that
-    holds a library of definitions is used that way (#770), and the
-    definition moves.
+    (finding 179). Decided: it is, the engines' answer, by decision 67
+    of `sketch/DEFINITION.0.md`, under which the seal holds for an
+    instance taken outside the block. The definition is still to move:
+    for `type: type({A: {k: "x" | "y"}})` with
+    `v: $.type.A & {k: "y", n: 2}`, which #770 lists as `closed`, it
+    writes `v` with its `n`.
 15. **Whether `vet` lets a check wait for the data.** As a schema,
     `r: {lo: integer, hi: integer & min(.lo)}` is an `error` whatever
     the data gives, in the definition and both engines, and so in a
@@ -1757,11 +1754,12 @@ sixth is built as recommended, and the others need a ruling:
     `vet` a `must()` beside the map, `{…} & must({hi: min(.lo)}, "m")`
     (#1312). Recommended: `vet` lets it wait too, in all three, after
     0.77.0.
-16. **A conflict in a body that nothing reads** (finding 202): refused,
-    as the engines and 0.76.3 have it, or left out, as in the
-    definition's generation. Recommended: refused, since a hidden check
-    that fails and says nothing is worse than an error, and the
-    definition moves.
+16. **A conflict in a body that nothing reads** (finding 202).
+    Decided: refused. Decision 17 says so of a name's body, and the
+    definition's verdict is `error` for one in a hidden value and in a
+    type too, as `vet` answers in both engines. Only what the definition
+    writes for such a document (`outputW` in `spec/Aontu/Writing.lean`)
+    doesn't ask the verdict first.
 
 The choices settled in the building:
 
@@ -1776,8 +1774,8 @@ The choices settled in the building:
   of `sketch/capability-review/progress.md`, which kept the suite's
   counts there "and nowhere else", is narrowed to counts kept by
   hand; the comment in `build.yml` that lists what `make build-ts`
-  writes takes the page at the next workflow change; and the page's
-  table of TypeScript's guarded sites stays by hand for now.
+  writes names the page; and the page's table of TypeScript's guarded
+  sites stays by hand for now.
 - **Findings 89 and 90**: one anchored ASCII pattern reads a
   name, since a trim by regular expression was quadratic in V8 on a
   package file; Go's `ExtName` is exported, so that its command line
@@ -2311,10 +2309,10 @@ and rulings 141 to 143, which fix findings 49 and 54 to 58, with
 findings 61 and 62, in #1268. Rulings 144, 147 and 148, with findings
 60 and 85 and what bringing the package system over found, are in #1270;
 ruling 145 and the first half of ruling 149 are merged in the package
-system's repository, and the second half waits in the client's. Next:
-the order in the first section, which ends with the release of 0.77.0
-by ruling 150 and what follows it, and the questions put. CG3 and
-CG5 go once the maintainer supplies the scope and the access; the pins,
-and the input and output tasks after them, once the parser is released.
+system's repository, and the second half in the client's. 0.77.0 is
+released by ruling 150. Next: the patch version and the questions put,
+as the first section orders them. CG5 goes once the maintainer supplies
+the access; the pins, and the input and output tasks after them, once
+the parser is released.
 The 129 open issues each have their place in
 [the issue plan](issue-plan.md).

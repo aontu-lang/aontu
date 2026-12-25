@@ -98,7 +98,9 @@ jobs:
   publish:
     name: npm publish
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # Forty, since both suites whole took 17 of the 20 it had (run
+    # 51718854713).
+    timeout-minutes: 40
 
     # Deliberately NOT contents: write — see the header. This job installs
     # and runs dependency code.

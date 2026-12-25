@@ -70,7 +70,8 @@ done
 
 # THE LINUX PACKAGES: deb, rpm and apk for amd64 and arm64, by nfpm,
 # from the archives' binaries. The config is written here with the
-# paths filled in, since nfpm expands no variable in them.
+# paths filled in, since nfpm expands no variable in them. nfpm may ask
+# for a newer Go than go.mod, and setup-go exports GOTOOLCHAIN=local.
 NFPM="github.com/goreleaser/nfpm/v2/cmd/nfpm@v2.47.0"
 for arch in amd64 arm64; do
   name="aontu_${VERSION}_linux_${arch}"
@@ -98,7 +99,7 @@ contents:
     dst: /usr/share/doc/aontu/LICENSE
 NFPM
   for p in deb rpm apk; do
-    GOFLAGS= go run "$NFPM" package -p "$p" -f "$OUT/nfpm-$arch.yaml" -t "$OUT/" >/dev/null
+    GOFLAGS= GOTOOLCHAIN=auto go run "$NFPM" package -p "$p" -f "$OUT/nfpm-$arch.yaml" -t "$OUT/" >/dev/null
   done
   rm -rf "$OUT/$name" "$OUT/nfpm-$arch.yaml"
   echo "packaged $name"

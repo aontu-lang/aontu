@@ -142,8 +142,9 @@ build-ts`, the comment gate, Go's whole suite) and ONE group of the
 TypeScript suite. `daily.yml`, the full run, runs nightly on `main` and
 on every push to `release`: the TypeScript and Go suites whole on three
 operating systems, the coverage gate, the use cases, the system, the
-definition (`spec.yml`; `make spec` runs it locally) and the prose gate (`docs.yml`). What the sample
-misses, the daily finds, the next morning.
+definition (`spec.yml`; `make spec` runs it locally), the prose gate
+(`docs.yml`), [the CUE corpus](#the-cue-corpus) and the release packages.
+What the sample misses, the daily finds, the next morning.
 
 The groups are `ts/test/groups.tsv`, one row per test file, and
 `ts/scripts/test-group.cjs` runs them: `make test-group G=3` runs group
@@ -222,6 +223,16 @@ rows, k1 to k38 in `test/spec/comprehension.tsv` and the rest in
 `test/spec/cue.tsv`, each expectation from the parity probe, and
 `ts/test/cuecorpus.test.ts` fails when a file and its row differ. A probe
 added to the corpus gets its row in the same change.
+
+The daily run holds the CUE half with
+`node admin/scripts/cue-corpus.cjs`, which needs Go and takes under a
+minute. It builds each version of CUE that `index.tsv` has a column for
+from its Go module, checks the module's checksum, and compares each
+answer with the recorded one. An answer that a release moves fails the
+run, and one that a candidate moves is reported only. When CUE has a
+release with no column, the run says so. To take it, rename the column,
+give the checksum in the script, and revise the cells and
+`docs/how-to/aontu-for-cue-users.md` in the same change.
 
 ## The render matrix
 

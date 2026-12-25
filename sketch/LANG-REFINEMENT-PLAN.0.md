@@ -1460,6 +1460,18 @@ here, so the CUE answers are the corpus's, which the comparison
 recorded. The how-to index gains a group, "Coming from another
 language", and `docs/index.md` points a CUE user to the page.
 
+Progress on 2026-12-25. CG3 is built, as
+`admin/scripts/cue-corpus.cjs` and the job `CUE corpus` of the daily
+workflow. The script builds each version of CUE that
+`test/cue/index.tsv` has a column for from its Go module, whose checksum
+it holds, and compares all 161 answers with the recorded ones. A release
+that moves one fails the run, a candidate that moves one is reported,
+and so is a release that has no column. The recorded answers all hold on
+v0.17.1 and v0.18.0-rc.4, those of t1 to t7 included, which had been
+read from CUE's source. CUE released v0.18.0 on 2026-11-20 and v0.18.1
+on 2026-12-16, and v0.18.1 answers every probe as the candidate did, so
+the second column and the guide name v0.18.1 now.
+
 C7 and CG2 are one mechanism: whichever starts first writes the rows
 of the other. CG3 edits `.github/workflows/`, so its push needs an
 account with the `workflow` scope. H3 also asks for a guide for JSON
