@@ -151,6 +151,102 @@ Rows: `gen-custom-refused-*` of `test/spec/annotation-gen.tsv`. The rows
 `gen-custom-unknown-function` and `gen-custom-spread-among-arguments`
 move from `gen_custom` to the value's own code.
 
+### An include reads only the file its path names
+
+TypeScript (ruling 151). A path with an extension names one file, and a
+path without one, `@"./lib"`, names `lib`, `lib.aontu` and
+`lib/index.aontu`, read in that order. Go read those and no other.
+TypeScript went on where none of them was there: into the
+`node_modules` folder beside the document and in up to seven folders
+above it, through Node's own package search, and to
+`lib/index.lib.aontu`. It answers `multisource_not_found` there now, as
+Go does:
+
+| Include, with only the file named there | 0.77.1 | Now |
+|---|---|---|
+| `@"./foo.aontu"`, `node_modules/foo.aontu` | read | `multisource_not_found` |
+| `@"dep/d.aontu"`, `node_modules/dep/d.aontu` | read | `multisource_not_found` |
+| `@"../up.aontu"` in `sub/main.aontu`, `sub/up.aontu` | read | `multisource_not_found` |
+| `@"./lib"`, `lib/index.lib.aontu` | read | `multisource_not_found` |
+
+**A TypeScript project that included a file out of `node_modules` is
+refused now.** Write the path to the file,
+`@"./node_modules/dep/d.aontu"`, or make it
+[a package](docs/reference-packages.md) and import it. Imports of
+packages do not move: they read the vendor tree and the user cache, and
+never read `node_modules`.
+
+Under a `{mem}` trust profile the two engines differed too. TypeScript
+supplied the extension there and Go did not, so `@"/v/w"` read
+`/v/w.aontu` in TypeScript alone. Both read the same three names now.
+The warning for an include "through package resolution" is gone with the
+search, and `trustWarn` is called for an escape alone.
+
+Rows: `load-name-*` in `test/spec/file.tsv`. The searches of
+`node_modules` are in the twin tests of `ts/test/trust.test.ts` and
+`go/trust_test.go`, since a shared fixture can't hold that folder.
+
+### A package file that does not evaluate refuses the import
+
+Both engines (ruling 157). A `pkg.aontu` with an error in it was read as
+declaring what could be read of it, or nothing: an import of the package
+fell back to `main.aontu` where the file had named another entry, an
+alias was reported as not declared, and `aontu sync` could resolve a
+project with no dependencies. The import is refused now, under a new
+code, `package_invalid`, whose message names the file and what is wrong
+in it:
+
+```text
+package file does not evaluate: /app/aontu_meta/vendor/corp.example/x/pkg.aontu (scalar_value: Cannot unify values at path $.pkg.main)
+```
+
+| A `pkg.aontu` that does not evaluate | 0.77.1 | Now |
+|---|---|---|
+| a package's, naming its entry | the entry where it could be read, else `main.aontu` | `package_invalid` |
+| the project's, for an alias | `module_missing` | `package_invalid` |
+| the project's, for its `text_ext` and `bytes_ext` | the lists where they could be read, else `include_extension` | `package_invalid` |
+| either, read by a package verb | whatever could be read of it | `verdict: refused`, exit 1 |
+
+**A file with a kind left in it, `version: string`, does not evaluate**,
+and neither does one with an include the trust profile denies. Run
+`aontu pkg.aontu` to see what a package file answers. An include that
+needs nothing from the file reads as before.
+
+The two engines read a package file the same way now, by what it
+generates: a default, `main: *"o.aontu" | string`, names its value in
+Go too, and a hidden `pkg` is not a declaration there.
+
+`pkg tidy`, `verify`, `refreeze`, `tree`, `manifest` and `why` gained
+the `refusal` field that `sync` and `publish` reported.
+
+Rows: `load-pkg-invalid-*` in `test/spec/file.tsv`, and
+`mod-file-does-not-evaluate` in `test/spec/mod.tsv`, whose fixture
+answered from the default entry before.
+
+### The importing project's lockfile answers for the whole closure
+
+Both engines (ruling 160). A package read from the user cache was
+evaluated by the lockfile kept beside it there, not by the importing
+project's. Where `p` depends on `common` 1.1.0 and on `d1`, and `d1` on
+`common` 1.0.0, `p` was published over a flat vendor tree that holds
+`common` once, at 1.1.0, and every consumer read `d1` with `common`
+1.0.0. No consumer could sync `p`:
+
+| `aontu sync` in a consumer of `p` | 0.77.1 | Now |
+|---|---|---|
+| `p`'s meaning | not the one its manifest pins | the one its manifest pins |
+| verdict | `refused: module_integrity` | `ok` |
+
+Every import in the closure is pinned by the lockfile of the project
+whose document is evaluated, and read from its vendor tree. `sync`
+checks a package it acquires over the same flat tree the publisher had.
+A lockfile left inside a vendored package answers for nothing.
+
+**A dependency the project's lockfile has no entry for is refused**,
+where the cached package's own lockfile pinned it before: an import of
+the package that needs it is `module_integrity`. `aontu sync` writes the
+entry.
+
 ## 0.77.1 — 2026-12-25
 
 The defects found in 0.77.0, fixed in both engines, and the first

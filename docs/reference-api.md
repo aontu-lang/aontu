@@ -886,8 +886,8 @@ aontu breaking --against <file|git#rev> [--at <path>]
   directory by shelling out to git (no embedded git) and the old document
   is evaluated from there, so a change inside an `@"…"`-included file is
   part of the comparison. The temporary tree is removed when the run
-  ends. Sources outside the revision (package includes under
-  `node_modules`, the bundled `aontu:system`) resolve as they always do;
+  ends. Sources outside the revision (an imported package in the
+  user cache, the bundled `aontu:system`) resolve as they always do;
   their versions travel with the lockfile rather than with this
   comparison. A file the revision does not carry is a usage failure
   naming it, not a comparison against nothing.
@@ -4113,9 +4113,12 @@ into a context.
 | `textExt` | `string[]` | Extensions an include reads as text besides `.txt`, as `--text-ext` names them, each in lowercase with no dot. Go sets `Aontu.TextExt`. |
 | `bytesExt` | `string[]` | Extensions an include reads as bytes, as `--bytes-ext` names them, written as `textExt` writes them. An extension in both is read as text. Go sets `Aontu.BytesExt`. |
 
-`@"…"` resolution tries an **in-memory** resolver, then the
-**filesystem**, then **package** resolution, in that order. The chain
-is unconfined by default (a relative include follows any path the
+`@"…"` reads the file its path names from the **filesystem**, and
+searches for it nowhere else
+([Source loading](reference-language.md#source-loading-)). An import
+by package path reads the project's
+[package stores](reference-packages.md#where-a-module-resolves-from). Both
+are unconfined by default (a relative include follows any path the
 process can read) so **treat opening an untrusted source as running
 it**. Confinement is the **`trust` option** ([the trust
 contract](trust.md)), in both implementations:
@@ -4127,9 +4130,8 @@ const aontu = new Aontu({
     // include capability, one of:
     //   'none'              — @"…" always denied
     //   { mem: {...} }      — a virtual file set only
-    //   { root: '/models' } — real files, realpath-confined below root;
-    //                         no package resolution
-    //   'system'            — the full chain (today's default)
+    //   { root: '/models' } — real files, realpath-confined below root
+    //   'system'            — any file the process can read (today's default)
     include: { root: '/models' },
     budget: { passes: 9, depth: 1000 },  // integer engine-event counts
     unpinned: true,  // local mode: an unpinned module import loads unchecked
@@ -4147,23 +4149,23 @@ include rather than resolving to the process directory; Go's flat
 `IncludeRoot` has no spelling for it, its zero value being an absent
 root. Note `fs` is *not* a sandbox: it
 supplies source text for parsing and error context, and the file and
-package legs read through their own channels; the trust profile is the
+module legs read through their own channels; the trust profile is the
 confinement surface.
 
 **The include manifest.** After a parse, the resolved include closure is
 observable as sorted, deduplicated `{ path, capability }`
 entries (`result.deps` in TypeScript, `Aontu.IncludeDeps` in
-Go) hermeticity's "file set" as data (capability is `mem`, `file` or
-`pkg`). Content hashing and pinning belong to [`aontu
+Go) hermeticity's "file set" as data (capability is `file`, `mem`, `mod` or
+`aontu`). Content hashing and pinning belong to [`aontu
 hash`](#aontu-hash) and the package tooling, [`aontu pkg`](#aontu-pkg).
 
 **The bundled vocabularies.** `@"aontu:system"` ([the system
 vocabulary](reference-language.md#the-aontusystem-vocabulary)) and
 `@"aontu:view"` (the schema for a [view document's](#aontu-view)
 declarations) are served from the engine rather than from disk, so they
-need neither the filesystem nor package resolution and resolve under
+need neither the filesystem nor a package store and resolve under
 every include capability except `'none'`. They appear in the manifest
-with capability `std`. A host that wants a different vocabulary supplies its own source
+with capability `aontu`. A host that wants a different vocabulary supplies its own source
 under its own name; the bundled one is engine-owned.
 
 **Relation checks.** `relationCheck(src)` in TypeScript and

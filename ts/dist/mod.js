@@ -9,6 +9,7 @@ exports.localFileExt = localFileExt;
 exports.escapeElem = escapeElem;
 exports.moduleDir = moduleDir;
 exports.extName = extName;
+exports.packageInvalid = packageInvalid;
 exports.packageReads = packageReads;
 exports.projectRoots = projectRoots;
 exports.lockJson = lockJson;
@@ -18,9 +19,11 @@ exports.cacheStoreDir = cacheStoreDir;
 exports.cacheDownloadDir = cacheDownloadDir;
 exports.cacheSeenDir = cacheSeenDir;
 exports.lockEntry = lockEntry;
+exports.nothingLoaded = nothingLoaded;
 exports.refuseLocalFile = refuseLocalFile;
 exports.refusePackageExt = refusePackageExt;
 exports.resolveModule = resolveModule;
+exports.refusePackageFile = refusePackageFile;
 const node_path_1 = require("node:path");
 // A package path is `<domain>/<path>` and carries no major (ADR-111).
 const MODULE_RE = /^([a-z0-9][a-z0-9-]*(?:\.[a-z0-9][a-z0-9-]*)+(?:\/[A-Za-z0-9._-]+)*)(?:#(aon1-[A-Za-z0-9_-]+))?$/;
@@ -96,6 +99,10 @@ function extName(raw) {
     const m = EXT_AS_WRITTEN.exec(raw);
     return null == m ? undefined : m[1].toLowerCase();
 }
+// Why a package file cannot say what it declares.
+function packageInvalid(file, failed) {
+    return 'package file does not evaluate: ' + file + ' (' + failed + ')';
+}
 exports.NO_READS = { text: [], bytes: [] };
 // A manifest restates the lists at its top level, with no prefix.
 function packageReads(pkg, prefix = 'pkg.') {
@@ -126,6 +133,22 @@ function projectRoots(from, fs, outside = () => false) {
         }
     }
     return 0 < roots.length || outside(from) ? roots : [from];
+}
+// The projects whose lockfiles and vendor trees answer for an import
+// written in `from`, innermost first. The package `from` is in is not
+// one of them where a project imported or vendored it.
+function answering(from, roots, loaded) {
+    for (let dir = from;; dir = (0, node_path_1.dirname)(dir)) {
+        const importers = loaded.importers.get(dir);
+        if (undefined !== importers) {
+            return importers;
+        }
+        if ((0, node_path_1.dirname)(dir) === dir) {
+            break;
+        }
+    }
+    const vendored = (dir) => roots.some((r) => dir.startsWith((0, node_path_1.join)(r, exports.META_DIR, exports.VENDOR_DIR) + node_path_1.sep));
+    return roots.filter((r) => !vendored(r));
 }
 function lockJson(text) {
     return text
@@ -185,6 +208,9 @@ function lockEntry(root, key, fs, options) {
         ...('string' === typeof entry.pkg ? { pkg: entry.pkg } : {}),
     };
 }
+function nothingLoaded() {
+    return { verified: new Map(), importers: new Map() };
+}
 exports.MODULE_MAX_DEPTH = 16;
 // A file inside the root whose real path leaves it is refused unread.
 function confine(file, options) {
@@ -204,7 +230,7 @@ function innermost(roots, answer) {
 }
 exports.MODULE_REFUSAL_CODES = new Set([
     'module_path', 'module_missing', 'module_integrity', 'module_depth',
-    'module_local', 'module_moved', 'module_unpinned',
+    'module_local', 'module_moved', 'module_unpinned', 'package_invalid',
 ]);
 function refuse(code, message) {
     const err = new Error(message);
@@ -227,16 +253,15 @@ function resolveModule(ref, fromDir, fs, options) {
         refuse('module_depth', 'module depth: ' + ref.path +
             ' (verification nested past ' + exports.MODULE_MAX_DEPTH + ')');
     }
-    // EVERY enclosing project, innermost first (see projectRoots): a
-    // vendored package is a project inside a project, and its nested
-    // imports have to reach the tree the consumer vendored them into.
-    const roots = projectRoots(fromDir, fs, options.root?.outside);
+    const enclosing = projectRoots(fromDir, fs, options.root?.outside);
+    const roots = answering(fromDir, enclosing, options.loaded);
     const locked = innermost(roots, (r) => lockEntry(r, ref.path, fs, options));
     const expect = ref.hash ?? locked?.canon;
     // The store is keyed by hash AND package path; an alias names its
-    // package in the lockfile, else in the package file that declares it.
+    // package in the lockfile, else in the package file that declares it,
+    // which may be the importing package's own.
     const pkg = alias ?
-        (locked?.pkg ?? innermost(roots, (r) => aliasTarget(r, ref.path, fs, options))) :
+        (locked?.pkg ?? innermost(enclosing, (r) => aliasTarget(r, ref.path, fs, options))) :
         ref.path;
     if (alias && null == pkg) {
         refuse('module_missing', 'alias not declared: ' + ref.path + ' (declare it under dep in ' +
@@ -250,6 +275,7 @@ function resolveModule(ref, fromDir, fs, options) {
     if (undefined === dir) {
         refuse('module_missing', 'module not fetched: ' + ref.path + ' (run: aontu sync)');
     }
+    options.loaded.importers.set(dir, roots);
     // The package's own file names its entry and says whether it moved.
     // Read with the evaluator rather than a regexp: a package file is
     // ordinary Aontu, and the language reading its own metadata is the
@@ -273,21 +299,33 @@ function resolveModule(ref, fromDir, fs, options) {
         // claim; what decides is the hash of the module as it is on this
         // machine, recomputed now.
         const depth = options.depth ?? 0;
-        let got = options.verified?.get(full);
+        const { verified } = options.loaded;
+        const id = [...roots, full].join('\n');
+        let got = verified.get(id);
         if (null == got || got.depth < depth) {
-            got = { hash: options.eval(src, full, undefined, options.verified).hash, depth };
+            got = { hash: options.eval(src, full, undefined, options.loaded).hash, depth };
         }
         if (got.hash !== expect) {
             refuse('module_integrity', 'module integrity: ' + ref.path +
                 ' expected ' + expect + ' got ' + got.hash);
         }
-        options.verified?.set(full, got);
+        verified.set(id, got);
     }
     return { full, src };
 }
-function packageSelf(file, fs, options) {
+function refusePackageFile(failed, file) {
+    return refuse('package_invalid', packageInvalid(file, failed));
+}
+function packageFileGen(file, fs, options) {
     confine(file, options);
-    const gen = options.eval(fs.readFileSync(file, 'utf8'), file).gen;
+    const { gen, failed } = options.eval(fs.readFileSync(file, 'utf8'), file, 'whole', options.loaded);
+    if (failed) {
+        refusePackageFile(failed, file);
+    }
+    return gen;
+}
+function packageSelf(file, fs, options) {
+    const gen = packageFileGen(file, fs, options);
     const main = gen?.pkg?.main;
     const moved = gen?.moved;
     return {
@@ -300,8 +338,7 @@ function aliasTarget(root, key, fs, options) {
     if (!fs.existsSync(file)) {
         return undefined;
     }
-    confine(file, options);
-    const gen = options.eval(fs.readFileSync(file, 'utf8'), file).gen;
+    const gen = packageFileGen(file, fs, options);
     const pkg = gen?.dep?.[key]?.pkg;
     return 'string' === typeof pkg && '' !== pkg ? pkg : undefined;
 }

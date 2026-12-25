@@ -6,6 +6,7 @@ exports.getHint = getHint;
 exports.makeNilErr = makeNilErr;
 exports.overKind = overKind;
 exports.descErr = descErr;
+exports.failureText = failureText;
 exports.setColor = setColor;
 exports.colorActive = colorActive;
 const aliasname_1 = require("./aliasname");
@@ -226,6 +227,19 @@ function resolveSrc(v, errctx) {
         }
     }
     return src;
+}
+// Why a document was refused, in one line: the first error's code and
+// message, with the place of one that stopped the parse, or '' for none.
+// Go's failureText.
+function failureText(ctx, path) {
+    if (0 === ctx.err.length) {
+        return '';
+    }
+    const at = ctx.err[0].parse;
+    const place = null == at || 0 >= at.row ? '' :
+        ' at ' + (null == at.url || path === at.url ? '' : at.url + ':') + at.row + ':' + at.col;
+    return ctx.errmsg().split('\n')[0].replace(/\x1b\[[0-9;]*m/g, '')
+        .replace(/^\[aontu\/([^\]]*)\]/, '$1') + place;
 }
 class AontuError extends Error {
     constructor(msg, errs) {

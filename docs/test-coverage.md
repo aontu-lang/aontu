@@ -149,7 +149,7 @@ that a fresh count would change.
 
 <!-- coverage-counts:begin shared -->
 
-The suite holds **71,167 cases across 170 files**:
+The suite holds **71,179 cases across 170 files**:
 
 | File | Cases | File | Cases |
 |------|------:|------|------:|
@@ -185,7 +185,7 @@ The suite holds **71,167 cases across 170 files**:
 | `bytes.tsv` | 228 | `range.tsv` | 52 |
 | `subsume.tsv` | 228 | `gen-pack-key.tsv` | 51 |
 | `types.tsv` | 220 | `views.tsv` | 51 |
-| `errcodes.tsv` | 218 | `name-kind.tsv` | 50 |
+| `errcodes.tsv` | 219 | `name-kind.tsv` | 50 |
 | `constraint-re.tsv` | 203 | `op-chars.tsv` | 49 |
 | `marks.tsv` | 203 | `outer.tsv` | 49 |
 | `maybe.tsv` | 201 | `gen-pack.tsv` | 42 |
@@ -198,9 +198,9 @@ The suite holds **71,167 cases across 170 files**:
 | `gen-match.tsv` | 178 | `aontu-system.tsv` | 37 |
 | `place.tsv` | 173 | `super.tsv` | 35 |
 | `budget.tsv` | 163 | `var.tsv` | 35 |
-| `str.tsv` | 161 | `template.tsv` | 34 |
-| `uri.tsv` | 155 | `reach.tsv` | 31 |
-| `file.tsv` | 151 | `root-addresses.tsv` | 31 |
+| `file.tsv` | 162 | `template.tsv` | 34 |
+| `str.tsv` | 161 | `reach.tsv` | 31 |
+| `uri.tsv` | 155 | `root-addresses.tsv` | 31 |
 | `ipv6.tsv` | 150 | `def-gaps.tsv` | 28 |
 | `email.tsv` | 149 | `diff.tsv` | 28 |
 | `ipv4.tsv` | 142 | `site.tsv` | 28 |
@@ -340,7 +340,7 @@ marker stopped working.
 
 <!-- coverage-counts:begin go -->
 
-In the Go sources `make cov-go` measures, 126 sites carry a `//coverage:ignore` marker, one of them an `ignore-block` marker over a block:
+In the Go sources `make cov-go` measures, 125 sites carry a `//coverage:ignore` marker, one of them an `ignore-block` marker over a block:
 
 | Site | Why it cannot be reached, as the marker says |
 |------|--------------------------|
@@ -349,7 +349,7 @@ In the Go sources `make cov-go` measures, 126 sites carry a `//coverage:ignore` 
 | `cmd/aontu-lsp/main.go` × 1 | `` run under GOCOVERDIR by `make cov-go` `` |
 | `cmd/aontu/help.go` × 3 | `the file is embedded; absence fails the build`; `the generator writes four columns`; `every indexed file is embedded beside the index` |
 | `cmd/aontu/init.go` × 4 | `the file is embedded; absence fails the build`; `the generator writes three columns`; `the generator writes an octal mode`; `every indexed file is embedded beside the index` |
-| `cmd/aontu/main.go` × 8 | `no generated value is unencodable`; `Unify and Generate return an *AontuError on every failure path`; `Go has no package leg to warn about`; `Abs fails only on an unreadable cwd` (× 2); `` run under GOCOVERDIR by `make cov-go` ``; `Abs fails only on a deleted cwd`; `Getwd fails only on a deleted cwd` |
+| `cmd/aontu/main.go` × 7 | `no generated value is unencodable`; `Unify and Generate return an *AontuError on every failure path`; `Abs fails only on an unreadable cwd` (× 2); `` run under GOCOVERDIR by `make cov-go` ``; `Abs fails only on a deleted cwd`; `Getwd fails only on a deleted cwd` |
 | `cmd/aontu/pkg.go` × 3 | `Abs fails only on an unreadable cwd`; `the reports are plain structs`; `see above` |
 | `cmd/aontu/pkgnet.go` × 1 | `see above` |
 | `cmd/aontu/render.go` × 3 | `the whole tree passed CmpTree already, and one File's name is not what it reads`; `the renamed tree claims the same paths bar one, so a check that succeeded once succeeds here`; `excludedPaths refuses only what the first check already took` |

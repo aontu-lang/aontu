@@ -48,7 +48,7 @@ type Aontu struct {
 	Graph Graph
 
 	modDepth int
-	verified map[string]verifiedModule
+	loaded   *loadedModules
 
 	ModCache string
 
@@ -162,13 +162,13 @@ func (a *Aontu) newTrustSink() *trustSink {
 		deps: &deps, texts: map[string]string{},
 		warn: a.TrustWarn, warnRoot: a.TrustWarnRoot,
 		modules: moduleScope{trust: a.Trust, cache: a.modCacheDir(), depth: a.modDepth,
-			verified: a.verified},
+			loaded: a.loaded},
 		textExt: a.TextExt, bytesExt: a.BytesExt, packageFile: a.packageFile,
 		entryDir: a.includeDir(), packageDirs: map[string]string{},
 		packageReads: map[string]PackageReads{},
 	}
-	if nil == a.verified {
-		sink.modules.verified = map[string]verifiedModule{}
+	if nil == a.loaded {
+		sink.modules.loaded = nothingLoaded()
 	}
 	if nil != a.Trust {
 		sink.none = a.Trust.IncludeNone

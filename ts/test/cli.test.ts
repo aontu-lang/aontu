@@ -65,7 +65,7 @@ describe('cli', () => {
     let n = 0
     const lang = new Lang({
       get resolver() {
-        return 0 === n++ ? { mem: { 'm.aontu': 'a:1\nb:]' }, pkg: {} } : undefined
+        return 0 === n++ ? { mem: { 'm.aontu': 'a:1\nb:]' } } : undefined
       },
     } as any)
     const mem: any = lang.parse('x:@"m.aontu"')

@@ -148,12 +148,11 @@ mod-case-escaped-store	gens	x: @"__FIXTURES__/modcase/main.aontu"	{"x":{"w":{"co
 # THE MODULE FILE'S OWN EDGES. A module file with no `main` uses the
 # default entry (`main.aontu`); one naming an entry that is not there is
 # the same refusal an absent module is, because the module is not
-# there to be read. A module file that does not stand up has no
-# metadata to read either — the default entry stands rather than the
-# read failing.
+# there to be read. A module file that does not evaluate refuses the
+# import instead (ruling 157), here for an entry that is a kind.
 mod-default-entry	gens	x: @"__FIXTURES__/modnomain/main.aontu"	{"x":{"svc":{"name":"auth","port":8080}}}
 mod-entry-not-there	errc	x: @"__FIXTURES__/modbadmain/main.aontu"	module_missing
-mod-file-unreadable-uses-default	gens	x: @"__FIXTURES__/moduglymod/main.aontu"	{"x":{"svc":{"name":"auth","port":8080}}}
+mod-file-does-not-evaluate	errc	x: @"__FIXTURES__/moduglymod/main.aontu"	package_invalid
 # A LOCKFILE IS GENERATED, and only a generated one is read: canonical
 # aontu whose leaves are scalars IS JSON, so a hand-edited lockfile
 # that is not canonical does not parse — and an entry with no `canon`

@@ -52,7 +52,7 @@ func fileResolver(spec multisource.PathSpec, opts *multisource.MultiSourceOption
 	}
 
 	if nil != sink && nil != sink.mem {
-		for _, key := range []string{spec.Full, spec.Path} {
+		for _, key := range append(sourceCandidates(spec.Full, "/"), sourceCandidates(spec.Path, "/")...) {
 			if src, ok := sink.mem[key]; ok {
 				ext := extOf(key)
 				format := includeFormat(ext, widening(sink, specDir(spec), key))
@@ -80,7 +80,7 @@ func fileResolver(spec multisource.PathSpec, opts *multisource.MultiSourceOption
 	}
 
 	if ref, ok := parseModuleRef(spec.Path); ok {
-		scope := moduleScope{}
+		scope := moduleScope{loaded: nothingLoaded()}
 		if nil != sink {
 			scope = sink.modules
 		}
@@ -95,6 +95,9 @@ func fileResolver(spec multisource.PathSpec, opts *multisource.MultiSourceOption
 				res.Kind = deniedKind
 				res.Found = true
 				return res
+			}
+			if widens(ext) && "" != reads.invalid {
+				out = refuseModule("package_invalid", reads.invalid)
 			}
 			if "" != includeFormat(ext, reads) {
 				out = refuseModule("module_local", localFileMsg(ref.Path))
@@ -140,14 +143,8 @@ func fileResolver(spec multisource.PathSpec, opts *multisource.MultiSourceOption
 	var potentials []string
 	if from != "" {
 		full, _ := filepath.Abs(from)
-		potentials = append(potentials, full)
-		if filepath.Ext(full) == "" {
-			for _, ext := range opts.ImplicitExt {
-				potentials = append(potentials, full+ext)
-			}
-			for _, ext := range opts.ImplicitExt {
-				potentials = append(potentials, filepath.Join(full, "index"+ext))
-			}
+		for _, p := range sourceCandidates(full, string(filepath.Separator)) {
+			potentials = append(potentials, filepath.Clean(p))
 		}
 	}
 	res.Search = potentials
@@ -172,9 +169,8 @@ func fileResolver(spec multisource.PathSpec, opts *multisource.MultiSourceOption
 				res.Found = true
 				return res
 			}
-			if widens(ext) && "" != reads.Refused {
-				recordModErr(sink, "package_ext", "package extensions: "+reads.Refused+
-					", in "+filepath.Join(sink.packageOf(specDir(spec)), pkgFile))
+			if code, why := reads.refusal(filepath.Join(sink.packageOf(specDir(spec)), pkgFile)); widens(ext) && "" != code {
+				recordModErr(sink, code, why)
 				res.Kind = deniedKind
 				res.Found = true
 				return res
@@ -204,6 +200,15 @@ func fileResolver(spec multisource.PathSpec, opts *multisource.MultiSourceOption
 	res.Kind = notFoundKind
 	res.Found = true
 	return res
+}
+
+// sourceCandidates is every file a path can name, in order (ADR-105:
+// the list is aontu's own).
+func sourceCandidates(full, sep string) []string {
+	if "" == full || strings.Contains(full[strings.LastIndex(full, sep)+1:], ".") {
+		return []string{full}
+	}
+	return []string{full, full + ".aontu", full + sep + "index.aontu"}
 }
 
 func outsideRoot(root, full string) bool {
@@ -259,6 +264,18 @@ func includeFormat(ext string, reads PackageReads) string {
 // widens says whether a package file's list may widen the table by ext.
 func widens(ext string) bool {
 	return "" == includeKinds[ext] && "js" != ext && "" != ext && withdrawnExt != ext
+}
+
+// refusal is why the lists of the package file cannot be read, as its
+// code and its message, or "".
+func (r PackageReads) refusal(file string) (code, why string) {
+	switch {
+	case "" != r.invalid:
+		return "package_invalid", r.invalid
+	case "" != r.Refused:
+		return "package_ext", "package extensions: " + r.Refused + ", in " + file
+	}
+	return "", ""
 }
 
 // textKind and bytesKind name a widened extension's reading, so the

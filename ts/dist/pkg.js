@@ -1,7 +1,10 @@
 "use strict";
 /* Copyright (c) 2025 Richard Rodger, MIT License */
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.MANIFEST_SCHEMA = exports.REL_PATH_MAX_ELEMENTS = exports.ARCHIVE_NAMED = exports.ARCHIVE_TEXT_EXT = exports.ARCHIVE_DATA_EXT = exports.ARCHIVE_SOURCE_EXT = exports.LOCK_HEADER = exports.ARCHIVE_LIMITS = exports.VERSION_RE = void 0;
+exports.MANIFEST_SCHEMA = exports.REL_PATH_MAX_ELEMENTS = exports.ARCHIVE_NAMED = exports.ARCHIVE_TEXT_EXT = exports.ARCHIVE_DATA_EXT = exports.ARCHIVE_SOURCE_EXT = exports.LOCK_HEADER = exports.PkgRefusal = exports.ARCHIVE_LIMITS = exports.VERSION_RE = void 0;
+exports.refusable = refusable;
+exports.refusedAs = refusedAs;
+exports.packageFileGen = packageFileGen;
 exports.declaredDeps = declaredDeps;
 exports.versionCompare = versionCompare;
 exports.usableKey = usableKey;
@@ -42,13 +45,49 @@ exports.VERSION_RE = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
 exports.ARCHIVE_LIMITS = {
     bytes: 16777216, unpacked: 67108864, files: 4096, fileBytes: 8388608,
 };
+class PkgRefusal extends Error {
+    constructor(code, message, pkg) {
+        super(message);
+        this.code = code;
+        if (null != pkg) {
+            this.pkg = pkg;
+        }
+    }
+}
+exports.PkgRefusal = PkgRefusal;
+// A verb's report, refused where run raised a refusal.
+function refusable(empty, run) {
+    try {
+        return run();
+    }
+    catch (e) {
+        return refusedAs(empty, e);
+    }
+}
+function refusedAs(report, e) {
+    if (!(e instanceof PkgRefusal)) {
+        throw e;
+    }
+    return Object.assign(report, {
+        verdict: 'refused',
+        refusal: { code: e.code, message: e.message, ...(null == e.pkg ? {} : { pkg: e.pkg }) },
+    });
+}
+// What a package file generates, a file that fails refused by name.
+function packageFileGen(file, options) {
+    const { gen, failed } = options.eval((0, node_fs_1.readFileSync)(file, 'utf8'), file, true);
+    if (failed) {
+        throw new PkgRefusal('package_invalid', (0, mod_1.packageInvalid)(file, failed));
+    }
+    return gen;
+}
 // The `dep` block a package file declares: key -> minimum version, and
 // for an alias the package it names.
 function declaredDeps(file, options) {
     if (!(0, node_fs_1.existsSync)(file)) {
         return {};
     }
-    const gen = options.eval((0, node_fs_1.readFileSync)(file, 'utf8'), file).gen;
+    const gen = packageFileGen(file, options);
     const dep = gen?.dep;
     if (null == dep || 'object' !== typeof dep) {
         return {};
@@ -212,7 +251,7 @@ function packageSelf(dir, options) {
     if (!(0, node_fs_1.existsSync)(file)) {
         return self;
     }
-    const gen = options.eval((0, node_fs_1.readFileSync)(file, 'utf8'), file).gen;
+    const gen = packageFileGen(file, options);
     const pkg = gen?.pkg;
     const str = (v) => 'string' === typeof v ? v : '';
     self.path = str(pkg?.path);
@@ -353,6 +392,9 @@ function pkgTidy(root, options) {
 }
 // The resolution alone, for a caller that decides whether to write.
 function pkgResolve(root, options) {
+    return refusable({ verdict: 'ok', lock: [], missing: [], unevaluable: [], forbidden: [] }, () => resolveClosure(root, options));
+}
+function resolveClosure(root, options) {
     const previous = readLock(root);
     const selected = {};
     const missing = [];
@@ -426,6 +468,9 @@ function targetOf(key, dep, prev) {
     return dep?.pkg ?? prev?.pkg ?? '';
 }
 function pkgVerify(root, options) {
+    return refusable({ verdict: 'ok', verified: [], mismatched: [], unlocked: [], missing: [] }, () => verifyClosure(root, options));
+}
+function verifyClosure(root, options) {
     const locked = readLock(root);
     const verified = [];
     const mismatched = [];
@@ -606,6 +651,9 @@ function relPathError(p) {
 // `aontu pkg refreeze`: recompute every canon pin and nothing else,
 // which is what a canonical-form change in the engine needs.
 function pkgRefreeze(root, options) {
+    return refusable({ verdict: 'ok', repinned: [], unchanged: [], missing: [], unevaluable: [] }, () => refreezeClosure(root, options));
+}
+function refreezeClosure(root, options) {
     const locked = readLock(root);
     const repinned = [];
     const unchanged = [];
@@ -651,6 +699,9 @@ function pkgRefreeze(root, options) {
 // `aontu pkg tree`: the locked closure as a graph, each node's edges
 // read from its own package file in the store.
 function pkgTree(root, options) {
+    return refusable({ verdict: 'ok', root: '.', nodes: [], missing: [] }, () => treeClosure(root, options));
+}
+function treeClosure(root, options) {
     const locked = readLock(root);
     const self = packageSelf(root, options);
     const nodes = [];
@@ -685,6 +736,9 @@ exports.MANIFEST_SCHEMA = 'aontu-package/v1';
 // `aontu pkg manifest`: the manifest a publish would send, and the gate
 // that decides whether it may be.
 function pkgManifest(root, options, against) {
+    return refusable({ verdict: 'ok', missing: [], forbidden: [], findings: [] }, () => mintManifest(root, options, against));
+}
+function mintManifest(root, options, against) {
     const self = packageSelf(root, options);
     const missing = [];
     if ('' === self.path) {

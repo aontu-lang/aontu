@@ -321,8 +321,12 @@ describe('trust-include', () => {
       `pkg: { path: "corp.example/x", main: @"${srcPath(w.dir)}/entry.txt" }\n`)
     put(w.root, 'aontu_meta/vendor/corp.example/x/main.aontu', 'w: "main"\n')
     put(w.root, 'aontu_meta/vendor/corp.example/x/alt.aontu', 'w: "alt"\n')
+    const file = Path.join(w.root, 'aontu_meta/vendor/corp.example/x/pkg.aontu')
     Assert.equal(answer(w.root, pinned('corp.example/x', 'w: "main"'),
-      { trust: { include: { root: w.root } } }), '{"x":{"w":"main"}}')
+      { trust: { include: { root: w.root } } }),
+      '[aontu/package_invalid]: package file does not evaluate: ' + file +
+      ' (include_denied: include denied: ' + Path.join(w.dir, 'entry.txt') +
+      ' (capability: root:' + w.root + '))')
     Assert.equal(answer(w.root, pinned('corp.example/x', 'w: "alt"'), {}), '{"x":{"w":"alt"}}')
   })
 
@@ -340,6 +344,8 @@ describe('trust-include', () => {
       `pkg: { path: "corp.example/a", main: @"${srcPath(w.dir)}/entry.txt" }\n`)
     put(w.root, vendored + 'a/main.aontu', 'b: @"corp.example/b"\n')
     put(w.root, vendored + 'a/alt.aontu', 'w: "alt"\n')
+    put(w.root, vendored + 'd/pkg.aontu', 'pkg: { path: "corp.example/d" }\n')
+    put(w.root, vendored + 'd/main.aontu', 'b: @"corp.example/b"\n')
     put(w.root, vendored + 'b/pkg.aontu', 'pkg: { path: "corp.example/b" }\n')
     put(w.root, vendored + 'b/main.aontu', 'c: upper("b")\n')
     put(w.root, vendored + 'exts/pkg.aontu', 'pkg: { path: "corp.example/exts" }\n')
@@ -348,23 +354,29 @@ describe('trust-include', () => {
 
     // A module's own import needs its pin, or local mode, and its package
     // file reads nothing outside the root in local mode either.
-    const a = pinned('corp.example/a', 'b: c: "B"')
-    const integrity = /^\[aontu\/module_integrity\]: module integrity: corp.example\/a expected /
-    Assert.match(at(a, { include: root }), integrity)
-    Assert.equal(at(a, { include: root, unpinned: true }), '{"x":{"b":{"c":"B"}}}')
-    Assert.match(at(a, { unpinned: true }), integrity)
+    const d = pinned('corp.example/d', 'b: c: "B"')
+    Assert.match(at(d, { include: root }),
+      /^\[aontu\/module_integrity\]: module integrity: corp.example\/d expected /)
+    Assert.equal(at(d, { include: root, unpinned: true }), '{"x":{"b":{"c":"B"}}}')
+    const refused = (file: string, cause: string): string =>
+      '[aontu/package_invalid]: package file does not evaluate: ' +
+      Path.join(w.root, file) + ' (' + cause + ')'
+    Assert.equal(at('x: @"corp.example/a"', { include: root, unpinned: true }),
+      refused(vendored + 'a/pkg.aontu', 'include_denied: include denied: ' +
+        Path.join(w.dir, 'entry.txt') + ' (capability: root:' + w.root + ')'))
     Assert.equal(at('x: @"corp.example/a"', { unpinned: true }), '{"x":{"w":"alt"}}')
 
     // So does a package file read for its lists.
     const logo = 'x: @"./logo.png"'
-    Assert.match(at(logo, { include: root }), /^\[aontu\/include_extension\]/)
+    Assert.equal(at(logo, { include: root }), refused('pkg.aontu',
+      'module_unpinned: module not pinned: corp.example/exts (run: aontu sync)'))
     Assert.equal(at(logo, { include: root, unpinned: true }), '{"x":"eA=="}')
 
-    // A module that spends a budget means something else than its pin.
+    // And so does the budget.
     const b = pinned('corp.example/b', 'c: "B"')
     Assert.equal(at(b, { include: root }), '{"x":{"c":"B"}}')
-    Assert.match(at(b, { include: root, budget: { depth: 1 } }),
-      /^\[aontu\/module_integrity\]: module integrity: corp.example\/b expected /)
+    Assert.equal(at(b, { include: root, budget: { depth: 1 } }), refused(
+      vendored + 'b/pkg.aontu', 'max_depth: Cannot resolve value at path $'))
   })
 
   test('root-miss-is-not-found-not-denied', () => {
@@ -404,19 +416,101 @@ describe('trust-include', () => {
       /capability: none/)
   })
 
-  test('pkg-resolution-is-recorded-and-warned', () => {
-    const warned: string[] = []
-    const a = new Aontu({
-      trustWarn: (kind: any, path: any) => { warned.push(kind + ' ' + path) },
-      trustWarnRoot: Os.tmpdir(),
-    } as any)
-    const v: any = a.parse(
-      'a:@"@tabnas/jsonic/package.json"', undefined, a.ctx({}))
-    Assert.equal(v.deps.length, 1)
-    Assert.equal(v.deps[0].capability, 'pkg')
-    Assert.match(v.deps[0].path, /@tabnas[/\\]jsonic[/\\]package\.json$/)
-    Assert.equal(warned.length, 1)
-    Assert.match(warned[0], /^pkg /)
+  // Twin: TestTrustAnIncludeReadsOnlyTheFileItsPathNames in go/trust_test.go.
+  test('an-include-reads-only-the-file-its-path-names', () => {
+    const dir = Fs.mkdtempSync(Path.join(Os.tmpdir(), 'aontu-names-'))
+    const files: Record<string, string> = {
+      'node_modules/foo.aontu': 'n: 1',
+      'node_modules/dep/d.aontu': 'n: 2',
+      'node_modules/dep/index.aontu': 'n: 3',
+      'lib/index.lib.aontu': 'n: 4',
+      'sub/up.aontu': 'n: 5',
+      'all': 'n: 6',
+      'all.aontu': 'n: 7',
+      'dir.aontu': 'n: 8',
+      'dir/index.aontu': 'n: 9',
+      'idx/index.aontu': 'n: 10',
+      'own/in/main.aontu': 'n: 11',
+    }
+    for (const name in files) {
+      Fs.mkdirSync(Path.dirname(Path.join(dir, name)), { recursive: true })
+      Fs.writeFileSync(Path.join(dir, name), files[name])
+    }
+    for (const trust of [undefined, { include: { root: dir } }]) {
+      for (const [at, spec, want] of [
+        // None of these is a file the path names.
+        ['main.aontu', './foo.aontu', './foo.aontu'],
+        ['main.aontu', 'dep/d.aontu', 'dep/d.aontu'],
+        ['main.aontu', 'dep/d', 'dep/d'],
+        ['main.aontu', './dep', './dep'],
+        ['sub/main.aontu', './foo.aontu', './foo.aontu'],
+        ['sub/main.aontu', '../up.aontu', '../up.aontu'],
+        ['main.aontu', './lib', './lib'],
+        // Each of these is, and the first there wins.
+        ['main.aontu', './all', 'no extension'],
+        ['main.aontu', './dir', 8],
+        ['main.aontu', './idx', 10],
+        ['main.aontu', './own/in/main', 11],
+      ] as [string, string, string | number][]) {
+        let got: any
+        try {
+          got = (new Aontu({ trust: trust as any, path: Path.join(dir, at) })
+            .generate('x: @"' + spec + '"') as any).x.n
+        }
+        catch (e: any) {
+          got = e.message.split('\n')[0]
+        }
+        Assert.equal(got, 'number' === typeof want ? want :
+          'no extension' === want ?
+            '[aontu/include_extension]: include not readable: ./all (' + want + ')' :
+            '[aontu/multisource_not_found]: source not found: ' + want)
+      }
+    }
+  })
+
+  // Twin: TestTrustAMemPathNamesTheSameThreeFiles in go/trust_test.go.
+  test('a-mem-path-names-the-same-three-files', () => {
+    const mem = {
+      '/v/w.aontu': 'n: 1', '/v/w/index.aontu': 'n: 2', '/v/i/index.aontu': 'n: 3',
+      '/v/lib/index.lib.aontu': 'n: 4', 'bare.aontu': 'n: 5', './rel.aontu': 'n: 6',
+      '/v/m.aontu': '@"w"', 'k.aontu': '@"bare"', './j.aontu': '@"rel"',
+      '.aontu': 'n: 7', '/index.aontu': 'n: 8',
+    }
+    const read = (spec: string) => {
+      const a = new Aontu({ trust: { include: { mem } } })
+      try {
+        return (a.generate('x: @"' + spec + '"') as any).x.n
+      }
+      catch (e: any) {
+        return e.message.split('\n')[0]
+      }
+    }
+    const missed = (spec: string) =>
+      '[aontu/multisource_not_found]: source not found: ' + spec
+    Assert.deepEqual(
+      ['/v/w', '/v/i', '/v/lib', 'bare', './rel', '/v/m', 'k', './j', ''].map(read),
+      [1, 3, missed('/v/lib'), 5, 6, 1, 5, 6, missed('')])
+  })
+
+  test('an-include-reads-a-hosts-own-filesystem-by-its-own-paths', () => {
+    const files: Record<string, string> = {
+      '/d/a.aontu': 'n: 1', 'C:\\d\\a.aontu': 'n: 2',
+    }
+    const fs: any = {
+      statSync: (p: string) => {
+        throw new Error('ENOENT: ' + p)
+      },
+      readFileSync: (p: string) => {
+        if (null == files[p]) {
+          throw new Error('ENOENT: ' + p)
+        }
+        return files[p]
+      },
+    }
+    const read = (path: string) =>
+      (new Aontu({ fs, path }).generate('x: @"./a"', { fs, path }) as any).x.n
+    Assert.equal(read('/d/main.aontu'), 1)
+    Assert.equal(read('C:/d/main.aontu'), 2)
   })
 
   // Mirrors TestEntryHeadsTheIncludeChain in go/trust_test.go.
@@ -965,24 +1059,6 @@ describe('trust-cli', () => {
         .length,
       1)
     Assert.match(r.err, /--trust system/)
-  })
-
-  // A package hit under the default posture warns as 'through package
-  // resolution' — the other arm of the warning text.
-  test('default-warns-on-pkg-resolution', () => {
-    const w = world()
-    const entry = Path.join(w.root, 'main.aontu')
-    Fs.writeFileSync(entry, 'a:@"@tabnas/jsonic/package.json"')
-    const cwd = process.cwd()
-    try {
-      // The package leg resolves from the working directory; the test
-      // process runs in ts/, where @tabnas/jsonic is installed.
-      const r = cli([entry])
-      Assert.match(r.err, /warning: include resolved through package resolution/)
-    }
-    finally {
-      process.chdir(cwd)
-    }
   })
 
   test('every-verb-honours-the-capability', () => {

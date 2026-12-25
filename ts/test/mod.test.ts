@@ -131,9 +131,141 @@ describe('mod', () => {
     Fs.writeFileSync(main, 'logo: @"./logo.png"\n')
     const src = 'x: @"' + srcPath(main) + '"'
     Assert.throws(() => new Aontu().generate(src),
-      (err: any) => 'include_extension' === err.errs()[0].why)
+      (err: any) => 'package_invalid' === err.errs()[0].why &&
+        err.message.includes('(module_unpinned: module not pinned: corp.example/exts '))
     const local = new Aontu({ trust: { unpinned: true } } as any)
     Assert.deepEqual(local.generate(src), { x: { logo: 'eA==' } })
+  })
+
+
+  // Twin: go/mod_test.go TestTheImportingProjectsLockfileAnswers.
+  test('the-importing-projects-lockfile-answers', () => {
+    const dir = Fs.realpathSync(Fs.mkdtempSync(Path.join(Os.tmpdir(), 'aontu-mod-')))
+    const cache = Path.join(dir, 'cache')
+    const hash = (src: string): string => canonHash(new Aontu().unify(src))
+    const [c1, c2, p1, p2] = ['v: 1', 'v: 2', 'c: v: 1', 'c: v: 2'].map(hash)
+    const put = (file: string, src: string): void => {
+      Fs.mkdirSync(Path.dirname(file), { recursive: true })
+      Fs.writeFileSync(file, src)
+    }
+    const lock = (at: string, pins: Record<string, string>): void =>
+      put(Path.join(at, 'aontu_meta', 'pkg-lock.aontu'), JSON.stringify({
+        lock: Object.fromEntries(Object.keys(pins).map(
+          (k) => ['corp.example/' + k, { v: '1.0.0', canon: pins[k] }])),
+      }))
+    const pkg = (at: string, name: string, main: string): void => {
+      put(Path.join(at, 'pkg.aontu'), 'pkg: {path: "corp.example/' + name + '"}\n')
+      put(Path.join(at, 'main.aontu'), main + '\n')
+    }
+    const store = (canon: string, name: string): string => cacheStoreDir(cache, canon, 'corp.example/' + name)
+    const read = (file: string, trust?: any): string => {
+      try {
+        return JSON.stringify(new Aontu({ mod: { cache }, trust } as any)
+          .generate(Fs.readFileSync(file, 'utf8'), { path: file }))
+      }
+      catch (err: any) {
+        return String(err.message).split('\n')[0]
+      }
+    }
+
+    // Each store tree of p has a lock that pins c 1, as acquired.
+    pkg(store(c1, 'c'), 'c', 'v: 1')
+    pkg(store(c2, 'c'), 'c', 'v: 2')
+    for (const canon of [p1, p2]) {
+      pkg(store(canon, 'p'), 'p', 'c: @"corp.example/c"')
+      lock(store(canon, 'p'), { c: c1 })
+    }
+    const [app, other] = [Path.join(dir, 'app'), Path.join(dir, 'other')]
+    pkg(app, 'app', 'p: @"corp.example/p"')
+    lock(app, { c: c2, p: p2 })
+    pkg(other, 'other', 'p: @"corp.example/p"')
+    lock(other, { c: c1, p: p1 })
+    const main = Path.join(app, 'main.aontu')
+    Assert.equal(read(main), '{"p":{"c":{"v":2}}}')
+
+    // A document in no project reads each project's file by its lock, and
+    // a package's own document is read by the package's.
+    const outside = Path.join(dir, 'both.aontu')
+    put(outside, 'a: @"./app/main.aontu"\nb: @"./other/main.aontu"\n')
+    Assert.equal(read(outside), '{"a":{"p":{"c":{"v":2}}},"b":{"p":{"c":{"v":1}}}}')
+    Assert.equal(read(Path.join(store(p2, 'p'), 'main.aontu')), '{"c":{"v":1}}')
+
+    // With no entry there, the package's own lock is not asked.
+    lock(app, { p: p2 })
+    Assert.ok(read(main).startsWith(
+      '[aontu/module_integrity]: module integrity: corp.example/p expected ' + p2))
+
+    // Nor is one left in a vendored tree, whatever document is read.
+    const vendored = Path.join(app, 'aontu_meta', 'vendor', 'corp.example', 'p')
+    pkg(vendored, 'p', 'c: @"corp.example/c"')
+    lock(vendored, { c: c1 })
+    const missing = '[aontu/module_missing]: module not fetched: corp.example/c (run: aontu sync)'
+    lock(app, {})
+    Assert.equal(read(main, { unpinned: true }), missing)
+    Assert.equal(read(Path.join(vendored, 'main.aontu')), missing)
+    pkg(Path.join(app, 'aontu_meta', 'vendor', 'corp.example', 'c'), 'c', 'v: 2')
+    Assert.equal(read(Path.join(vendored, 'main.aontu')),
+      '[aontu/module_unpinned]: module not pinned: corp.example/c (run: aontu sync)')
+    lock(app, { c: c2, p: p2 })
+    Assert.equal(read(main), '{"p":{"c":{"v":2}}}')
+    Assert.equal(read(Path.join(vendored, 'main.aontu')), '{"c":{"v":2}}')
+  })
+
+
+  // Twin: go/mod_test.go TestAPackageFileThatDoesNotEvaluateRefusesTheImport.
+  test('a-package-file-that-does-not-evaluate-refuses-the-import', () => {
+    const dir = Fs.realpathSync(Fs.mkdtempSync(Path.join(Os.tmpdir(), 'aontu-mod-')))
+    const put = (file: string, src: string): void => {
+      Fs.mkdirSync(Path.dirname(Path.join(dir, file)), { recursive: true })
+      Fs.writeFileSync(Path.join(dir, file), src)
+    }
+    const app = 'pkg: {path: "corp.example/app"}\n'
+    const x = 'aontu_meta/vendor/corp.example/x/'
+    const vendored = Path.join(dir, 'aontu_meta', 'vendor', 'corp.example', 'x')
+    put(x + 'main.aontu', 'v: 1\n')
+    put(x + 'name.aontu', 'a: 1\nb: ]\n')
+    put('local.aontu', 'v: 3\n')
+    put('logo.png', 'x')
+    const read = (src: string): string => {
+      put('main.aontu', 'x: ' + src + '\n')
+      try {
+        return JSON.stringify(new Aontu({ trust: { unpinned: true } } as any)
+          .generate('@"' + srcPath(Path.join(dir, 'main.aontu')) + '"'))
+      }
+      catch (err: any) {
+        return String(err.message).split('\n')[0]
+      }
+    }
+    const refused = (file: string, cause: string): string =>
+      '[aontu/package_invalid]: package file does not evaluate: ' + file + ' (' + cause + ')'
+
+    put('pkg.aontu', app)
+    for (const [src, cause] of [
+      ['pkg: {main: 1 & 2}\n', 'scalar_value: Cannot unify values at path $.pkg.main'],
+      ['pkg: {version: string}\n', 'mapval_no_gen: Cannot resolve value at path $.pkg.version'],
+      ['pkg: {main: ]}\n', 'unexpected: unexpected character(s): ] at 1:13'],
+      ['pkg: {main: @"./name.aontu"}\n', 'unexpected: unexpected character(s): ] at DIR/name.aontu:2:4'],
+    ]) {
+      put(x + 'pkg.aontu', src)
+      Assert.equal(read('@"corp.example/x"'), refused(
+        Path.join(vendored, 'pkg.aontu'), cause.replace('DIR', srcPath(vendored))))
+    }
+    // A file that evaluates and declares no entry has the default one.
+    for (const src of ['', '1\n', 'pkg: 1\n']) {
+      put(x + 'pkg.aontu', src)
+      Assert.equal(read('@"corp.example/x"'), '{"x":{"v":1}}')
+    }
+
+    // The project's own file answers for an alias and for the lists, and
+    // for nothing that needs neither.
+    put('pkg.aontu', app + 'dep: {"alias:x": {v: "1.0.0", pkg: "corp.example/x"}}\nn: 1 & 2\n')
+    const own = refused(Path.join(dir, 'pkg.aontu'),
+      'scalar_value: Cannot unify values at path $.n')
+    Assert.equal(read('@"alias:x"'), own)
+    Assert.equal(read('@"./logo.png"'), own)
+    Assert.equal(read('@"logo.png"'), own)
+    Assert.equal(read('@"./local.aontu"'), '{"x":{"v":3}}')
+    Assert.equal(read('@"corp.example/x"'), '{"x":{"v":1}}')
   })
 
 

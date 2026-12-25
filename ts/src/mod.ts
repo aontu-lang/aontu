@@ -1,7 +1,7 @@
 /* Copyright (c) 2025 Richard Rodger, MIT License */
 
 
-import { join as pathJoin, dirname as pathDirname } from 'node:path'
+import { join as pathJoin, dirname as pathDirname, sep as pathSep } from 'node:path'
 
 
 export type ModuleRef = {
@@ -123,7 +123,12 @@ export function extName(raw: string): string | undefined {
 
 
 // What a package file says its includes read as text and as bytes.
-export type PackageReads = { text: string[], bytes: string[], refused?: string }
+export type PackageReads = { text: string[], bytes: string[], refused?: string, failed?: string }
+
+// Why a package file cannot say what it declares.
+export function packageInvalid(file: string, failed: string): string {
+  return 'package file does not evaluate: ' + file + ' (' + failed + ')'
+}
 
 export const NO_READS: PackageReads = { text: [], bytes: [] }
 
@@ -160,6 +165,25 @@ export function projectRoots(
     }
   }
   return 0 < roots.length || outside(from) ? roots : [from]
+}
+
+
+// The projects whose lockfiles and vendor trees answer for an import
+// written in `from`, innermost first. The package `from` is in is not
+// one of them where a project imported or vendored it.
+function answering(from: string, roots: string[], loaded: Loaded): string[] {
+  for (let dir = from; ; dir = pathDirname(dir)) {
+    const importers = loaded.importers.get(dir)
+    if (undefined !== importers) {
+      return importers
+    }
+    if (pathDirname(dir) === dir) {
+      break
+    }
+  }
+  const vendored = (dir: string): boolean =>
+    roots.some((r) => dir.startsWith(pathJoin(r, META_DIR, VENDOR_DIR) + pathSep))
+  return roots.filter((r) => !vendored(r))
 }
 
 
@@ -242,12 +266,25 @@ export function lockEntry(root: string, key: string, fs: ModuleFs,
 }
 
 
-// packageFile: the source is a package file, read by the table alone.
+// A package file, evaluated for its lists by the include table alone, or whole.
+export type PackageFile = 'lists' | 'whole'
+
+// A module's hash, or what a package file generates and why it failed.
 export type ModuleEval =
-  (src: string, path: string, packageFile?: boolean, verified?: Verified) => { gen: any, hash: string }
+  (src: string, path: string, packageFile?: PackageFile, loaded?: Loaded) =>
+    { gen?: any, hash?: string, failed?: string }
 
 // Each file verified in an evaluation: its hash, and how deep, as the limit is on depth.
-export type Verified = Map<string, { hash: string, depth: number }>
+// `importers` names, for a package's directory, the projects whose
+// lockfiles answer in it: those of the document that imported it.
+export type Loaded = {
+  verified: Map<string, { hash: string, depth: number }>
+  importers: Map<string, string[]>
+}
+
+export function nothingLoaded(): Loaded {
+  return { verified: new Map(), importers: new Map() }
+}
 
 
 export const MODULE_MAX_DEPTH = 16
@@ -261,7 +298,7 @@ export type ModuleOptions = {
   eval: ModuleEval
   // How many module verifications deep this evaluation already is.
   depth?: number
-  verified?: Verified
+  loaded: Loaded
   // Local mode: an import neither the lock nor a hash pins loads unchecked.
   unpinned?: boolean
   root?: ModuleRoot
@@ -304,7 +341,7 @@ export type ModuleFound = {
 
 export const MODULE_REFUSAL_CODES: ReadonlySet<string> = new Set([
   'module_path', 'module_missing', 'module_integrity', 'module_depth',
-  'module_local', 'module_moved', 'module_unpinned',
+  'module_local', 'module_moved', 'module_unpinned', 'package_invalid',
 ])
 
 
@@ -344,16 +381,15 @@ export function resolveModule(
       ' (verification nested past ' + MODULE_MAX_DEPTH + ')')
   }
 
-  // EVERY enclosing project, innermost first (see projectRoots): a
-  // vendored package is a project inside a project, and its nested
-  // imports have to reach the tree the consumer vendored them into.
-  const roots = projectRoots(fromDir, fs, options.root?.outside)
+  const enclosing = projectRoots(fromDir, fs, options.root?.outside)
+  const roots = answering(fromDir, enclosing, options.loaded)
   const locked = innermost(roots, (r) => lockEntry(r, ref.path, fs, options))
   const expect = ref.hash ?? locked?.canon
   // The store is keyed by hash AND package path; an alias names its
-  // package in the lockfile, else in the package file that declares it.
+  // package in the lockfile, else in the package file that declares it,
+  // which may be the importing package's own.
   const pkg = alias ?
-    (locked?.pkg ?? innermost(roots, (r) => aliasTarget(r, ref.path, fs, options))) :
+    (locked?.pkg ?? innermost(enclosing, (r) => aliasTarget(r, ref.path, fs, options))) :
     ref.path
 
   if (alias && null == pkg) {
@@ -373,6 +409,8 @@ export function resolveModule(
     refuse('module_missing',
       'module not fetched: ' + ref.path + ' (run: aontu sync)')
   }
+
+  options.loaded.importers.set(dir, roots)
 
   // The package's own file names its entry and says whether it moved.
   // Read with the evaluator rather than a regexp: a package file is
@@ -403,19 +441,36 @@ export function resolveModule(
     // claim; what decides is the hash of the module as it is on this
     // machine, recomputed now.
     const depth = options.depth ?? 0
-    let got = options.verified?.get(full)
+    const { verified } = options.loaded
+    const id = [...roots, full].join('\n')
+    let got = verified.get(id)
     if (null == got || got.depth < depth) {
-      got = { hash: options.eval(src, full, undefined, options.verified).hash, depth }
+      got = { hash: options.eval(src, full, undefined, options.loaded).hash as string, depth }
     }
     if (got.hash !== expect) {
       refuse('module_integrity',
         'module integrity: ' + ref.path +
         ' expected ' + expect + ' got ' + got.hash)
     }
-    options.verified?.set(full, got)
+    verified.set(id, got)
   }
 
   return { full, src }
+}
+
+
+export function refusePackageFile(failed: string, file: string): never {
+  return refuse('package_invalid', packageInvalid(file, failed))
+}
+
+
+function packageFileGen(file: string, fs: ModuleFs, options: ModuleOptions): any {
+  confine(file, options)
+  const { gen, failed } = options.eval(fs.readFileSync(file, 'utf8'), file, 'whole', options.loaded)
+  if (failed) {
+    refusePackageFile(failed, file)
+  }
+  return gen
 }
 
 
@@ -423,8 +478,7 @@ type PackageSelf = { main: string, moved?: string }
 
 function packageSelf(file: string, fs: ModuleFs, options: ModuleOptions):
   PackageSelf {
-  confine(file, options)
-  const gen: any = options.eval(fs.readFileSync(file, 'utf8'), file).gen
+  const gen: any = packageFileGen(file, fs, options)
   const main = gen?.pkg?.main
   const moved = gen?.moved
   return {
@@ -441,8 +495,7 @@ function aliasTarget(
   if (!fs.existsSync(file)) {
     return undefined
   }
-  confine(file, options)
-  const gen: any = options.eval(fs.readFileSync(file, 'utf8'), file).gen
+  const gen: any = packageFileGen(file, fs, options)
   const pkg = gen?.dep?.[key]?.pkg
   return 'string' === typeof pkg && '' !== pkg ? pkg : undefined
 }
