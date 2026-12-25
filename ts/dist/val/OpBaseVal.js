@@ -44,8 +44,12 @@ class OpBaseVal extends FeatureVal_1.FeatureVal {
             pegdone &&= arg.done;
             newpeg.push(arg);
         }
-        // console.log('OPVAL', this.id, this.opname(), pegdone, newpeg.map(p => p.canon))
-        if (pegdone) {
+        // An operation is over once an operand is refused: driven again, it would raise the refusal again.
+        const refused = newpeg.find((v) => v.isNil && 'literal_nil' !== v.why);
+        if (undefined !== refused) {
+            out = refused;
+        }
+        else if (pegdone) {
             // `|| this` makes result truthy, so an op that cannot compute yet
             // takes the OpBaseVal arm below rather than a separate null arm.
             let result = this.operate(ctx, newpeg) || this;

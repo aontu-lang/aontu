@@ -10,7 +10,7 @@ import { join as pathJoin, dirname as pathDirname } from 'node:path'
 import {
   parseModuleRef, validateModulePath, moduleDir, lockJson, isAlias,
   cacheStoreDir, cacheDownloadDir, localFileExt, PKG_FILE, LOCK_FILE, META_DIR, VENDOR_DIR,
-  NO_READS, packageReads,
+  NO_READS, packageInvalid, packageReads,
 } from './mod'
 import type { PackageReads } from './mod'
 import type { TrustOptions } from './type'
@@ -44,13 +44,14 @@ export type LockEntry = {
 }
 
 export type PkgTidyReport = {
-  verdict: 'ok' | 'missing' | 'error'
+  verdict: 'ok' | 'missing' | 'error' | 'refused'
   // The resolved closure, sorted by key.
   lock: LockEntry[]
   missing: string[]
   unevaluable: string[]
   // Files the allowlist refuses, as `<key>: <file>`, sorted.
   forbidden: string[]
+  refusal?: PkgRefusalReport
 }
 
 export type PkgMismatch = {
@@ -61,7 +62,7 @@ export type PkgMismatch = {
 }
 
 export type PkgVerifyReport = {
-  verdict: 'ok' | 'mismatch' | 'unlocked' | 'missing'
+  verdict: 'ok' | 'mismatch' | 'unlocked' | 'missing' | 'refused'
   verified: string[]
   // What the lockfile pins against what the store now holds or means,
   // bytes before meaning, sorted by key.
@@ -71,6 +72,7 @@ export type PkgVerifyReport = {
   unlocked: string[]
   // Locked packages present in no store, sorted.
   missing: string[]
+  refusal?: PkgRefusalReport
 }
 
 export type PkgVendorReport = {
@@ -80,26 +82,30 @@ export type PkgVendorReport = {
 }
 
 export type PkgRefreezeReport = {
-  verdict: 'ok' | 'missing' | 'error'
+  verdict: 'ok' | 'missing' | 'error' | 'refused'
   repinned: { key: string, from: string, to: string }[]
   unchanged: string[]
   missing: string[]
   unevaluable: string[]
+  refusal?: PkgRefusalReport
 }
 
 export type PkgTreeNode = { key: string, v: string, deps: string[] }
 
 export type PkgTreeReport = {
-  verdict: 'ok' | 'missing'
+  verdict: 'ok' | 'missing' | 'refused'
   root: string
   nodes: PkgTreeNode[]
   missing: string[]
+  refusal?: PkgRefusalReport
 }
 
 
-export type PkgToolEval = (src: string, path: string) =>
+// `packageFile` asks for what the file generates, and why it failed.
+export type PkgToolEval = (src: string, path: string, packageFile?: true) =>
   {
-    gen: any, hash: string, canon: string,
+    gen?: any, failed?: string,
+    hash: string, canon: string,
     ok: boolean,
     // The code of the budget the evaluation spent, or ''.
     spent: string,
@@ -116,6 +122,55 @@ export type PkgToolOptions = {
 }
 
 
+export type PkgRefusalReport = { code: string, message: string, pkg?: string }
+
+
+export class PkgRefusal extends Error {
+  code: string
+  pkg?: string
+  constructor(code: string, message: string, pkg?: string) {
+    super(message)
+    this.code = code
+    if (null != pkg) {
+      this.pkg = pkg
+    }
+  }
+}
+
+type Refusable = { verdict: string, refusal?: PkgRefusalReport }
+
+// A verb's report, refused where run raised a refusal.
+export function refusable<R extends Refusable>(empty: R, run: () => R):
+  R {
+  try {
+    return run()
+  }
+  catch (e) {
+    return refusedAs(empty, e)
+  }
+}
+
+export function refusedAs<R extends Refusable>(report: R, e: unknown): R {
+  if (!(e instanceof PkgRefusal)) {
+    throw e
+  }
+  return Object.assign(report, {
+    verdict: 'refused',
+    refusal: { code: e.code, message: e.message, ...(null == e.pkg ? {} : { pkg: e.pkg }) },
+  })
+}
+
+
+// What a package file generates, a file that fails refused by name.
+export function packageFileGen(file: string, options: PkgToolOptions): any {
+  const { gen, failed } = options.eval(readFileSync(file, 'utf8'), file, true)
+  if (failed) {
+    throw new PkgRefusal('package_invalid', packageInvalid(file, failed))
+  }
+  return gen
+}
+
+
 export type Dependency = { v: string, pkg?: string }
 
 
@@ -127,7 +182,7 @@ export function declaredDeps(file: string, options: PkgToolOptions):
     return {}
   }
 
-  const gen: any = options.eval(readFileSync(file, 'utf8'), file).gen
+  const gen: any = packageFileGen(file, options)
   const dep = gen?.dep
   if (null == dep || 'object' !== typeof dep) {
     return {}
@@ -333,7 +388,7 @@ export function packageSelf(dir: string, options: PkgToolOptions): PackageSelf {
   if (!existsSync(file)) {
     return self
   }
-  const gen: any = options.eval(readFileSync(file, 'utf8'), file).gen
+  const gen: any = packageFileGen(file, options)
   const pkg = gen?.pkg
   const str = (v: any): string => 'string' === typeof v ? v : ''
   self.path = str(pkg?.path)
@@ -510,6 +565,11 @@ export function pkgTidy(root: string, options: PkgToolOptions): PkgTidyReport {
 
 // The resolution alone, for a caller that decides whether to write.
 export function pkgResolve(root: string, options: PkgToolOptions): PkgTidyReport {
+  return refusable({ verdict: 'ok', lock: [], missing: [], unevaluable: [], forbidden: [] },
+    () => resolveClosure(root, options))
+}
+
+function resolveClosure(root: string, options: PkgToolOptions): PkgTidyReport {
   const previous = readLock(root)
   const selected: Record<string, Dependency> = {}
   const missing: string[] = []
@@ -598,8 +658,12 @@ export function targetOf(key: string, dep?: Dependency, prev?: LockEntry): strin
 }
 
 
-export function pkgVerify(root: string, options: PkgToolOptions):
-  PkgVerifyReport {
+export function pkgVerify(root: string, options: PkgToolOptions): PkgVerifyReport {
+  return refusable({ verdict: 'ok', verified: [], mismatched: [], unlocked: [], missing: [] },
+    () => verifyClosure(root, options))
+}
+
+function verifyClosure(root: string, options: PkgToolOptions): PkgVerifyReport {
   const locked = readLock(root)
   const verified: string[] = []
   const mismatched: PkgMismatch[] = []
@@ -803,8 +867,12 @@ export function relPathError(p: string): string | undefined {
 
 // `aontu pkg refreeze`: recompute every canon pin and nothing else,
 // which is what a canonical-form change in the engine needs.
-export function pkgRefreeze(root: string, options: PkgToolOptions):
-  PkgRefreezeReport {
+export function pkgRefreeze(root: string, options: PkgToolOptions): PkgRefreezeReport {
+  return refusable({ verdict: 'ok', repinned: [], unchanged: [], missing: [], unevaluable: [] },
+    () => refreezeClosure(root, options))
+}
+
+function refreezeClosure(root: string, options: PkgToolOptions): PkgRefreezeReport {
   const locked = readLock(root)
   const repinned: { key: string, from: string, to: string }[] = []
   const unchanged: string[] = []
@@ -855,6 +923,11 @@ export function pkgRefreeze(root: string, options: PkgToolOptions):
 // `aontu pkg tree`: the locked closure as a graph, each node's edges
 // read from its own package file in the store.
 export function pkgTree(root: string, options: PkgToolOptions): PkgTreeReport {
+  return refusable({ verdict: 'ok', root: '.', nodes: [], missing: [] },
+    () => treeClosure(root, options))
+}
+
+function treeClosure(root: string, options: PkgToolOptions): PkgTreeReport {
   const locked = readLock(root)
   const self = packageSelf(root, options)
   const nodes: PkgTreeNode[] = []
@@ -915,7 +988,7 @@ export type PkgManifest = {
 export type PkgManifestReport = {
   // `ok` the package may be published; `breaking`, `undecided` or
   // `error` the gate refused, and no publish should follow.
-  verdict: 'ok' | 'breaking' | 'undecided' | 'error'
+  verdict: 'ok' | 'breaking' | 'undecided' | 'error' | 'refused'
   manifest?: PkgManifest
   // What the package does not declare, sorted. A manifest cannot be
   // minted without them.
@@ -923,12 +996,20 @@ export type PkgManifestReport = {
   forbidden: string[]
   // The gate's findings, when a prior version was named.
   findings: any[]
+  refusal?: PkgRefusalReport
 }
 
 
 // `aontu pkg manifest`: the manifest a publish would send, and the gate
 // that decides whether it may be.
 export function pkgManifest(
+  root: string, options: PkgToolOptions, against?: string,
+): PkgManifestReport {
+  return refusable({ verdict: 'ok', missing: [], forbidden: [], findings: [] },
+    () => mintManifest(root, options, against))
+}
+
+function mintManifest(
   root: string, options: PkgToolOptions, against?: string,
 ): PkgManifestReport {
   const self = packageSelf(root, options)

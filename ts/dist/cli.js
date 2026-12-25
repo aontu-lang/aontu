@@ -63,6 +63,7 @@ const formatgrammar_1 = require("./formatgrammar");
 const pkg_1 = require("./pkg");
 const pkg_net_1 = require("./pkg-net");
 const mod_1 = require("./mod");
+const err_1 = require("./err");
 const vet_1 = require("./vet");
 const reach_1 = require("./reach");
 const view_1 = require("./view");
@@ -729,10 +730,7 @@ function makeTrustWarn() {
             return;
         }
         warned.add(key);
-        const how = 'pkg' === kind
-            ? 'through package resolution'
-            : 'outside the entry root';
-        process.stderr.write(`aontu: warning: include resolved ${how}: ${path}` +
+        process.stderr.write(`aontu: warning: include resolved outside the entry root: ${path}` +
             ` (a future release will deny this by default;` +
             ` pass --trust system to keep it, or --include-root to confine)\n`);
     };
@@ -2342,7 +2340,8 @@ function runPkg(argv, servers) {
                         (0, pkg_1.pkgManifest)(dir, opts, args.against);
     io.out(('json' === args.format ?
         (0, aontu_1.exactJSON)({ aontu: { version: version(), verb: 'pkg ' + sub }, ...report }, 2) :
-        pkgText(sub, report)) + '\n');
+        ('refused' === report.verdict ? 'verdict: refused' : pkgText(sub, report)) +
+            refusalLine(report)) + '\n');
     return PKG_EXIT[report.verdict];
 }
 const PKG_EXIT = {
@@ -2377,13 +2376,16 @@ function pkgToolOptions(trust, entryRoot) {
     return {
         ...(rooted ? {} : { cache: (0, mod_1.modCacheDir)() }),
         trust: opts.trust,
-        eval: (src, path) => {
+        eval: (src, path, packageFile) => {
             const a0 = new aontu_1.Aontu(opts);
             const ctx = a0.ctx({ collect: true });
+            if (packageFile) {
+                const gen = a0.generate(src, { path }, ctx);
+                return { gen, failed: (0, err_1.failureText)(ctx, path), hash: '', canon: '', ok: true, spent: '' };
+            }
             const val = a0.unify(src, { path }, ctx);
             const first = ctx.err[0]?.why ?? '';
             return {
-                gen: val.gen(a0.ctx({ collect: true })),
                 hash: (0, aontu_1.canonHash)(val),
                 canon: val.canon,
                 // The same question `aontu hash` asks before it will answer:
@@ -2411,6 +2413,10 @@ function pkgUnlockedLines(unlocked) {
 }
 function pkgForbiddenLines(forbidden) {
     return forbidden.map((f) => f + ': not admitted in a package');
+}
+function refusalLine(report) {
+    return null == report.refusal ? '' :
+        '\nrefused: ' + report.refusal.code + ': ' + report.refusal.message;
 }
 function pkgText(sub, report) {
     const lines = ['verdict: ' + report.verdict];
@@ -2615,16 +2621,13 @@ async function runPackageVerb(verb, argv, servers) {
 function pkgReportText(verb, fmt, report) {
     return 'json' === fmt ?
         (0, aontu_1.exactJSON)({ aontu: { version: version(), verb }, ...report }, 2) :
-        pkgNetText(verb, report);
+        pkgNetText(verb, report) + refusalLine(report);
 }
 function pkgNetText(verb, report) {
     const lines = ['verdict: ' + report.verdict];
     const tail = () => {
         for (const e of report.events ?? []) {
             lines.push(e.code + ': ' + e.message);
-        }
-        if (null != report.refusal) {
-            lines.push('refused: ' + report.refusal.code + ': ' + report.refusal.message);
         }
     };
     if ('why' === verb) {

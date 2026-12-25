@@ -131,7 +131,7 @@ class AontuContext {
 
   _tableNames?: Set<string>
 
-  _elided?: [Val, string[]]
+  _refused?: [Val, string[]]
 
   _ownroot: any
 

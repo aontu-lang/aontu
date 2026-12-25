@@ -332,6 +332,7 @@ const meet = (ctx: AontuContext, a: any, b: any, whence: string) => {
             && (a as any).relates === (b as any).relates
             && (a as any).relroot === (b as any).relroot
             && (a as any).heldBy === (b as any).heldBy
+            && (a as any).shuts === (b as any).shuts
             && !a.isNil && !b.isNil
             && !a.isMap && !a.isList
             && !a.isConjunct && !a.isDisjunct
@@ -345,6 +346,10 @@ const meet = (ctx: AontuContext, a: any, b: any, whence: string) => {
         }
       }
     }
+  }
+
+  if ((true === a?.shuts && false === b?.isTop) || (true === b?.shuts && false === a?.isTop)) {
+    return new ConjunctVal({ peg: [a, b] }, ctx).unify(top(), ctx)
   }
 
   // ABSENCE IS THE UNIT OF THE MEET. The dispatch below is

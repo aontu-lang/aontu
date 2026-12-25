@@ -425,6 +425,16 @@ const SCHEMA = 'service: { name: string, port: integer }';
         const shut = (0, vet_1.vet)('service: { name: string }', 'name: "auth"\nextra: 1', { at: '$.service', closed: true });
         Assert.equal(shut.verdict, 'invalid');
     });
+    (0, node_test_1.test)('a refusal under an anchor names one place in its path and message', () => {
+        for (const [data, path] of [
+            ['b: 1\nt: {x: 50%}', '$.a.t.x'], ['b: 1\nx: $.zz', '$.a.x'],
+            ['b: 1\nx: {&: {z: 50%}, w: {}}', '$.a.x.z'], ['b: close({})&{c: 1}', '$.a.b.c'],
+        ]) {
+            const f = (0, vet_1.vet)('a: {b: any}', data, { at: '$.a' }).findings[0];
+            Assert.equal(f.path, path);
+            Assert.match(f.message, new RegExp(path.replace(/[$.]/g, '\\$&') + '$'));
+        }
+    });
     // A scalar anchor has no keys to close, so the flag is inert rather
     // than an error.
     (0, node_test_1.test)('closed-on-a-scalar-anchor-is-inert', () => {

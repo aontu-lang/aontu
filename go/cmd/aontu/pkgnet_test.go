@@ -109,6 +109,26 @@ func wantMatch(t *testing.T, text, pattern string) {
 	}
 }
 
+// Twin: ts/test/pkgnet.test.ts every-verb-refuses-a-broken-package-file.
+func TestEveryPackageVerbNamesABrokenPackageFile(t *testing.T) {
+	c := newNetCLI(t)
+	app := c.consumer("\"corp.example/service\": {v: \"1.4.2\"}")
+	own := filepath.Join(app, "pkg.aontu")
+	writeNet(t, own, "pkg: {path: \"corp.example/app\"}\nn: 1 & 2\n")
+	for _, args := range [][]string{
+		{"pkg", "tidy", app}, {"pkg", "verify", app}, {"pkg", "tree", app}, {"pkg", "manifest", app},
+		{"pkg", "outdated", app}, {"sync", app}, {"why", "corp.example/service", app}, {"publish", app},
+		{"get", "corp.example/service", app}, {"remove", "corp.example/service", app},
+	} {
+		out, errw, code := c.run(args...)
+		if 1 != code || !strings.HasPrefix(out, "verdict: refused\n") || !strings.HasSuffix(out,
+			"\nrefused: package_invalid: package file does not evaluate: "+own+
+				" (scalar_value: Cannot unify values at path $.n)\n") {
+			t.Errorf("%v = %d: %s%s", args, code, out, errw)
+		}
+	}
+}
+
 const cliService = "name: string\nport: *8080 | integer\n"
 
 func TestPackageVerbsRoundTrip(t *testing.T) {

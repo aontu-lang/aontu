@@ -587,3 +587,8 @@ name_kind	errcode	parse	0.77.0
 # extension, or both name one. Class `parse`, as `include_extension`:
 # the include that needs the lists is refused before anything evaluates.
 package_ext	errcode	parse	0.77.0
+# A PACKAGE FILE THAT DOES NOT EVALUATE (ruling 157): read to resolve
+# an import, an alias or an include that needs its lists, it declares
+# nothing that can be trusted, so the import is refused and the refusal
+# names the file and its own failure. Class `parse`, as `package_ext`.
+package_invalid	errcode	parse	0.77.2

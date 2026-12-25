@@ -38,8 +38,9 @@ type PkgTidyReport struct {
 	// Unevaluable names the packages present in a store which DO NOT
 	// EVALUATE standalone, sorted. A pin is what a module MEANS, so
 	// there is nothing to pin here and the lockfile is left alone.
-	Unevaluable []string `json:"unevaluable"`
-	Verdict     string   `json:"verdict"`
+	Unevaluable []string          `json:"unevaluable"`
+	Verdict     string            `json:"verdict"`
+	Refusal     *PkgRefusalReport `json:"refusal,omitempty"`
 }
 
 type PkgMismatch struct {
@@ -56,9 +57,10 @@ type PkgVerifyReport struct {
 	Missing    []string      `json:"missing"`
 	// Unlocked names the dependencies the project declares that the
 	// lockfile does not name, sorted. A tidy is what fills them in.
-	Unlocked []string `json:"unlocked"`
-	Verdict  string   `json:"verdict"`
-	Verified []string `json:"verified"`
+	Unlocked []string          `json:"unlocked"`
+	Verdict  string            `json:"verdict"`
+	Verified []string          `json:"verified"`
+	Refusal  *PkgRefusalReport `json:"refusal,omitempty"`
 }
 
 type PkgVendorReport struct {
@@ -74,11 +76,12 @@ type PkgRepin struct {
 }
 
 type PkgRefreezeReport struct {
-	Missing     []string   `json:"missing"`
-	Repinned    []PkgRepin `json:"repinned"`
-	Unchanged   []string   `json:"unchanged"`
-	Unevaluable []string   `json:"unevaluable"`
-	Verdict     string     `json:"verdict"`
+	Missing     []string          `json:"missing"`
+	Repinned    []PkgRepin        `json:"repinned"`
+	Unchanged   []string          `json:"unchanged"`
+	Unevaluable []string          `json:"unevaluable"`
+	Verdict     string            `json:"verdict"`
+	Refusal     *PkgRefusalReport `json:"refusal,omitempty"`
 }
 
 type PkgTreeNode struct {
@@ -88,10 +91,11 @@ type PkgTreeNode struct {
 }
 
 type PkgTreeReport struct {
-	Missing []string      `json:"missing"`
-	Nodes   []PkgTreeNode `json:"nodes"`
-	Root    string        `json:"root"`
-	Verdict string        `json:"verdict"`
+	Missing []string          `json:"missing"`
+	Nodes   []PkgTreeNode     `json:"nodes"`
+	Root    string            `json:"root"`
+	Verdict string            `json:"verdict"`
+	Refusal *PkgRefusalReport `json:"refusal,omitempty"`
 }
 
 var digitsRe = regexp.MustCompile(`^\d+$`)
@@ -163,7 +167,6 @@ func VersionCompare(a, b string) int {
 // pkgEval is one standalone evaluation of a source: what it means,
 // what its meaning hashes to, and its canonical form.
 type pkgEval struct {
-	gen   any
 	hash  string
 	canon string
 	ok    bool
@@ -198,7 +201,7 @@ func (o *PkgOptions) trust() *TrustOptions {
 	return &local
 }
 
-func evalPkg(src, path string, opts *PkgOptions) pkgEval {
+func toolEngine(path string, opts *PkgOptions) *Aontu {
 	a := NewWithBase(filepath.Dir(path))
 	a.File = path
 	a.Trust = opts.trust()
@@ -207,16 +210,34 @@ func evalPkg(src, path string, opts *PkgOptions) pkgEval {
 		a.BytesExt = opts.BytesExt
 		a.ModCache = opts.Cache
 	}
-	v, err := a.Unify(src)
-	gen, _ := v.Gen(&Ctx{collect: true})
+	return a
+}
+
+func evalPkg(src, path string, opts *PkgOptions) pkgEval {
+	v, err := toolEngine(path, opts).Unify(src)
 	spent := ""
 	if ae, isAontu := err.(*AontuError); isAontu && "budget" == codeClass(ae.Code) {
 		spent = ae.Code
 	}
 	return pkgEval{
-		gen: gen, hash: CanonHash(v), canon: v.Canon(),
+		hash: CanonHash(v), canon: v.Canon(),
 		ok: nil == err && nil != v && !v.Nil(), spent: spent,
 	}
+}
+
+// pkgFileGen is what a package file generates, a file that fails
+// refused by name. A file that is not there generates nothing.
+func pkgFileGen(file string, opts *PkgOptions) map[string]any {
+	data, err := os.ReadFile(file)
+	if nil != err {
+		return nil
+	}
+	gen, err := toolEngine(file, opts).Generate(toValidSource(string(data)))
+	if nil != err {
+		refuse("package_invalid", packageInvalid(file, err), "")
+	}
+	m, _ := gen.(map[string]any)
+	return m
 }
 
 // Dependency is one declared dependency: the minimum version, and for
@@ -228,16 +249,8 @@ type Dependency struct {
 
 // declaredDeps is the `dep` block a package file declares.
 func declaredDeps(file string, opts *PkgOptions) map[string]Dependency {
-	data, err := os.ReadFile(file)
-	if nil != err {
-		return map[string]Dependency{}
-	}
-
 	out := map[string]Dependency{}
-	gen, ok := evalPkg(toValidSource(string(data)), file, opts).gen.(map[string]any)
-	if !ok {
-		return out
-	}
+	gen := pkgFileGen(file, opts)
 	dep, ok := gen["dep"].(map[string]any)
 	if !ok {
 		return out
@@ -431,13 +444,8 @@ type PackageSelf struct {
 
 func packageSelf(dir string, opts *PkgOptions) PackageSelf {
 	self := PackageSelf{Main: "main.aontu", Publish: "private", Retract: []string{}}
-	file := filepath.Join(dir, pkgFile)
-	data, err := os.ReadFile(file)
-	if nil != err {
-		return self
-	}
-	gen, ok := evalPkg(toValidSource(string(data)), file, opts).gen.(map[string]any)
-	if !ok {
+	gen := pkgFileGen(filepath.Join(dir, pkgFile), opts)
+	if nil == gen {
 		return self
 	}
 	str := func(v any) string {
@@ -669,6 +677,14 @@ func PkgTidy(root string, opts *PkgOptions) PkgTidyReport {
 // PkgResolve is the resolution alone, for a caller that decides
 // whether to write.
 func PkgResolve(root string, opts *PkgOptions) PkgTidyReport {
+	var report PkgTidyReport
+	if ref := catchRefusal(func() { report = resolveClosure(root, opts) }); nil != ref {
+		report = PkgTidyReport{Lock: []LockEntry{}, Missing: []string{}, Unevaluable: []string{}, Forbidden: []string{}, Verdict: "refused", Refusal: ref.report()}
+	}
+	return report
+}
+
+func resolveClosure(root string, opts *PkgOptions) PkgTidyReport {
 	previous := readLock(root)
 	selected := map[string]Dependency{}
 	missing := map[string]bool{}
@@ -765,6 +781,14 @@ func lockPkg(e LockEntry) string {
 }
 
 func PkgVerify(root string, opts *PkgOptions) PkgVerifyReport {
+	var report PkgVerifyReport
+	if ref := catchRefusal(func() { report = verifyClosure(root, opts) }); nil != ref {
+		report = PkgVerifyReport{Verified: []string{}, Mismatched: []PkgMismatch{}, Unlocked: []string{}, Missing: []string{}, Verdict: "refused", Refusal: ref.report()}
+	}
+	return report
+}
+
+func verifyClosure(root string, opts *PkgOptions) PkgVerifyReport {
 	locked := readLock(root)
 	verified := []string{}
 	mismatched := []PkgMismatch{}
@@ -959,6 +983,14 @@ func copyFile(src, dst string) error {
 // nothing else, which is what a canonical-form change in the engine
 // needs.
 func PkgRefreeze(root string, opts *PkgOptions) PkgRefreezeReport {
+	var report PkgRefreezeReport
+	if ref := catchRefusal(func() { report = refreezeClosure(root, opts) }); nil != ref {
+		report = PkgRefreezeReport{Repinned: []PkgRepin{}, Unchanged: []string{}, Missing: []string{}, Unevaluable: []string{}, Verdict: "refused", Refusal: ref.report()}
+	}
+	return report
+}
+
+func refreezeClosure(root string, opts *PkgOptions) PkgRefreezeReport {
 	locked := readLock(root)
 	repinned := []PkgRepin{}
 	unchanged := []string{}
@@ -1045,6 +1077,14 @@ func archiveOverCaps(archive Archive) []string {
 // PkgTree is `aontu pkg tree`: the locked closure as a graph, each
 // node's edges read from its own package file in the store.
 func PkgTree(root string, opts *PkgOptions) PkgTreeReport {
+	var report PkgTreeReport
+	if ref := catchRefusal(func() { report = treeClosure(root, opts) }); nil != ref {
+		report = PkgTreeReport{Root: ".", Nodes: []PkgTreeNode{}, Missing: []string{}, Verdict: "refused", Refusal: ref.report()}
+	}
+	return report
+}
+
+func treeClosure(root string, opts *PkgOptions) PkgTreeReport {
 	locked := readLock(root)
 	self := packageSelf(root, opts)
 	nodes := []PkgTreeNode{}
@@ -1121,14 +1161,23 @@ type PkgManifestReport struct {
 	Manifest  *PkgManifest `json:"manifest,omitempty"`
 	// Missing names what the package does not declare, sorted. A
 	// manifest cannot be minted without them.
-	Missing []string `json:"missing"`
-	Verdict string   `json:"verdict"`
+	Missing []string          `json:"missing"`
+	Verdict string            `json:"verdict"`
+	Refusal *PkgRefusalReport `json:"refusal,omitempty"`
 }
 
 // PkgManifest is `aontu pkg manifest`: the manifest a publish would
 // send, and the gate that decides whether it may be. against is the
 // prior version's tree, or empty for no gate.
 func PkgManifestOf(root, against string, opts *PkgOptions) PkgManifestReport {
+	var report PkgManifestReport
+	if ref := catchRefusal(func() { report = mintManifest(root, against, opts) }); nil != ref {
+		report = PkgManifestReport{Missing: []string{}, Forbidden: []string{}, Findings: []VetFinding{}, Verdict: "refused", Refusal: ref.report()}
+	}
+	return report
+}
+
+func mintManifest(root, against string, opts *PkgOptions) PkgManifestReport {
 	self := packageSelf(root, opts)
 
 	missing := []string{}

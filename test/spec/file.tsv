@@ -254,6 +254,17 @@ load-pkg-bytes-not-its-include	err	x:@"__FIXTURES__/pkgbytes/hello.bin"	extensio
 load-pkg-ext-both	errc	x:@"__FIXTURES__/pkgbothext/main.aontu"	package_ext
 load-pkg-ext-both-message	err	x:@"__FIXTURES__/pkgbothext/main.aontu"	package extensions: pkg.bytes_ext (md is in pkg.text_ext too)
 load-pkg-ext-both-table	gens	x:@"__FIXTURES__/pkgbothext/data.aontu"	{"x":{"conf":{"a":1}}}
+# A PACKAGE FILE THAT DOES NOT EVALUATE (ruling 157) refuses the import
+# that reads it, naming the file and its own failure: a vendored
+# package's, and the project's own for an alias or for its lists. What
+# needs neither still reads.
+load-pkg-invalid-vendored	errc	x:@"__FIXTURES__/modinvalid/main.aontu"	package_invalid
+load-pkg-invalid-vendored-file	err	x:@"__FIXTURES__/modinvalid/main.aontu"	pkg.aontu (mapval_no_gen:
+load-pkg-invalid-vendored-cause	err	x:@"__FIXTURES__/modinvalid/main.aontu"	(mapval_no_gen: Cannot resolve value at path $.pkg.version)
+load-pkg-invalid-lists	errc	x:@"__FIXTURES__/pkginvalid/main.aontu"	package_invalid
+load-pkg-invalid-lists-cause	err	x:@"__FIXTURES__/pkginvalid/main.aontu"	(scalar_value: Cannot unify values at path $.dep.alias:x.v)
+load-pkg-invalid-alias	errc	x:@"__FIXTURES__/pkginvalid/alias.aontu"	package_invalid
+load-pkg-invalid-table	gens	x:@"__FIXTURES__/pkginvalid/table.aontu"	{"x":{"data":{"a":1}}}
 # AN EXTENSION NAME IS ASCII (ruling 147): ASCII whitespace around it is
 # trimmed, one leading dot dropped and ASCII letters lowercased, and
 # anything else refuses the list. Each package names md, bin or kmd
@@ -356,3 +367,10 @@ load-operand-refusal-says-why	err	a:@3	@ takes the string right after it
 
 # A table named for what any JavaScript object has keeps its name.
 load-ext-toml-inherited-names	gens	x: @"__FIXTURES__/inherited_names.toml"	{"x":{"__proto__":{"a":1},"constructor":{"b":2}}}
+
+# A path with no extension names itself, itself with .aontu, and index.aontu
+# in the folder it names, in that order, and no other file.
+load-name-index	gens	a: @"__FIXTURES__/indexed"	{"a":{"i":2}}
+load-name-file-before-index	gens	a: @"__FIXTURES__/either"	{"a":{"i":4}}
+load-name-index-of-a-trailing-slash	gens	a: @"__FIXTURES__/either/"	{"a":{"i":4}}
+load-name-index-named-for-its-folder	errc	a: @"__FIXTURES__/named"	multisource_not_found

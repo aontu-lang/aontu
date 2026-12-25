@@ -920,7 +920,10 @@ class RefVal extends FeatureVal_1.FeatureVal {
                     else if (undefined === this.aliasKey) {
                         asData(out);
                     }
-                    (0, SealVal_1.fixSeals)(out, undefined === this.aliasKey);
+                    // A name stands for what it is written as, so a bare close() in its body is the place's (ruling 161).
+                    if (undefined === this.aliasKey) {
+                        (0, SealVal_1.fixSeals)(out);
+                    }
                     if (lifted) {
                         out = (0, SealVal_1.liftCopy)(out, typed && !this.copyFound);
                     }
@@ -1079,6 +1082,12 @@ class RefVal extends FeatureVal_1.FeatureVal {
             'string' === typeof this.peg[0] &&
             aliasname_2.ALIAS_NAME_RE.test((0, aliasname_2.aliasBareName)(this.peg[0])) ?
             this.peg[0] : undefined;
+    }
+    // The value of the name it is, as it stands.
+    declared(ctx) {
+        const key = this.aliasKey;
+        return undefined === key ? undefined :
+            (0, RecurseVal_1.declaration)({ peg: [ctx.root, ctx._fixroot].filter((r) => null != r) }, key);
     }
     // What the source spells: the key without its scope.
     get aliasName() {

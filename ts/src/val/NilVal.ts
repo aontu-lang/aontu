@@ -34,6 +34,8 @@ class NilVal extends Val {
   details?: Record<string, any>
   // The declaration that wrote this elision, by its scoped key.
   declaredAt?: string
+  // Stands where it's written, whatever call it comes through.
+  ownPlace?: boolean
   // Refused over what is still a kind.
   overKind?: boolean
 
@@ -132,6 +134,7 @@ class NilVal extends Val {
     out.secondary = this.secondary
 
     out.msg = this.msg
+    out.attempt = this.attempt
     // The hint reads the details, so a clone that dropped them left
     // `{name}` in the message. A struct copy carries them in Go.
     out.details = this.details

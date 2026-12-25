@@ -3,6 +3,8 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.takes = exports.SealVal = void 0;
 exports.sealCjo = sealCjo;
+exports.shutLater = shutLater;
+exports.shutTerms = shutTerms;
 exports.sealTree = sealTree;
 exports.sealBag = sealBag;
 exports.sealChild = sealChild;
@@ -15,6 +17,7 @@ exports.dropPendingMarkWrappers = dropPendingMarkWrappers;
 const type_1 = require("../type");
 const utility_1 = require("../utility");
 const ConjunctVal_1 = require("./ConjunctVal");
+const aliasname_1 = require("../aliasname");
 const FeatureVal_1 = require("./FeatureVal");
 const top_1 = require("./top");
 // `close()` and `open()` with no argument. `close()` folds LAST in a conjunct, so it closes the whole meet rather than
@@ -48,7 +51,7 @@ class SealVal extends FeatureVal_1.FeatureVal {
             sealBag(out, this.closed, true);
             return out;
         }
-        return peer;
+        return this.closed ? shutLater(ctx, p) : peer;
     }
     get canon() {
         return this.closed ? 'close()' : 'open()';
@@ -60,6 +63,25 @@ class SealVal extends FeatureVal_1.FeatureVal {
 exports.SealVal = SealVal;
 function sealCjo(closed) {
     return closed ? 130000 : 25000;
+}
+// A name's body stands where the name is used, so its bare close() waits on a term that holds no key (ruling 161).
+function shutLater(ctx, t) {
+    if ((true !== t.isMapKind && true !== t.isListKind && true !== t.isConstraint) ||
+        !aliasname_1.ALIAS_NAME_RE.test((0, aliasname_1.aliasBareName)('' + ctx.path[0]))) {
+        return t;
+    }
+    const out = t.clone(ctx, { path: t.path });
+    out.shuts = true;
+    return out;
+}
+// The terms a term adds to a meet: the close() that waits on it acts there.
+function shutTerms(t) {
+    if (true !== t.shuts) {
+        return [t];
+    }
+    const bare = Object.assign(Object.create(Object.getPrototypeOf(t)), t);
+    bare.shuts = undefined;
+    return [bare, new SealVal({ closed: true })];
 }
 // Where a seal is lifted and none is set.
 function arms(v) {
@@ -87,9 +109,10 @@ function sealTree(v, closed, dir = false, ctx, later) {
     if ((true !== v?.isMap && true !== v?.isList) || (closed && true === v.opened)) {
         return false;
     }
+    // A bare close() over a sealed bag adds no key to it.
+    v.dirSealed = closed && dir && (!v.closed || v.dirSealed);
     v.closed = closed;
     v.opened = !closed;
-    v.dirSealed = closed && dir;
     const cj = v.spread.cj;
     let tmpl = undefined;
     if (undefined !== ctx && (true === cj?.isMap || true === cj?.isList)) {
@@ -238,15 +261,15 @@ function liftMarks(v) {
     }));
 }
 // A copy stands at another place, so a seal its target's place made is a seal of the value there.
-function fixSeals(v, path) {
+function fixSeals(v) {
     if (true === v?.isMap || true === v?.isList) {
         v.dirSealed = false;
         for (const key of Object.keys(v.peg)) {
-            fixSeals(v.peg[key], path);
+            fixSeals(v.peg[key]);
         }
     }
-    else if (path) {
-        arms(v).forEach((arm) => fixSeals(arm, path));
+    else {
+        arms(v).forEach(fixSeals);
     }
 }
 // An explicit seal: the bag it names obeys whatever it said before.
@@ -268,6 +291,6 @@ function sealChild(ctx, child, dir = false, later) {
     return out;
 }
 // A directive's seal takes the keys of the other terms at its place, and refuses the data's.
-const takes = (bag, peer) => true === bag.dirSealed && true !== peer?.isData; /* node:coverage ignore next 16 */
+const takes = (bag, peer) => true === bag.dirSealed && true !== peer?.isData; /* node:coverage ignore next 18 */
 exports.takes = takes;
 //# sourceMappingURL=SealVal.js.map

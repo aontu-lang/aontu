@@ -1451,7 +1451,10 @@ func (rv *RefVal) find(ctx *Ctx, snap bool) Val {
 	} else if !named {
 		asData(out, false)
 	}
-	fixSeals(out, !named)
+	// A name stands for what it is written as, so a bare close() in its body is the place's (ruling 161).
+	if !named {
+		fixSeals(out)
+	}
 	if lifted {
 		out = liftCopy(out, typed && !rv.copyFound)
 	}
@@ -1778,6 +1781,15 @@ func (rv *RefVal) aliasKey() (string, bool) {
 		}
 	}
 	return "", false
+}
+
+// declared is the value of the name it is, as it stands.
+func (rv *RefVal) declared(ctx *Ctx) Val {
+	key, named := rv.aliasKey()
+	if !named {
+		return nil
+	}
+	return declaration(&ConjunctVal{peg: []Val{ctx.root, ctx.fixroot}}, key)
 }
 
 func (rv *RefVal) aliasName() (string, bool) {

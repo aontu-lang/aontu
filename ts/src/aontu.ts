@@ -4,7 +4,7 @@
 
 
 import type { Val, AontuOptions, HostVars } from './type'
-import type { Verified } from './mod'
+import type { PackageFile, Loaded } from './mod'
 
 import { Lang, operandFormat } from './lang'
 import { Unify } from './unify'
@@ -14,7 +14,7 @@ import { StringVal } from './val/StringVal'
 import { Decimal } from './val/Decimal'
 import { exactJSON } from './exactjson'
 import { canonRiders, formatExplain } from './utility'
-import { makeNilErr, descErr, AontuError, setColor, colorActive } from './err'
+import { makeNilErr, descErr, failureText, AontuError, setColor, colorActive } from './err'
 import { vet } from './vet'
 import { sarifReport } from './report-sarif'
 import { subsume } from './subsume'
@@ -44,18 +44,13 @@ import { desugarTemplate, resugarTemplate, markerFor } from './template'
 import { format, unifiedDiff } from './format'
 import { Site } from './site'
 import { cmpCodePoint } from './keyorder'
-import { elidedIn, unreached } from './walk'
+import { refusedIn, unreached } from './walk'
 export type { LintFinding, FormatReport, FormatOptions } from './format'
 import { upgrade } from './upgrade'
 export type { SourceUpgradeReport, UpgradeOptions } from './upgrade'
 
 
 const VERSION = '0.77.1'
-
-
-function genQuiet(val: any, aontu: Aontu): any {
-  return val.gen(aontu.ctx({ collect: true }))
-}
 
 
 class Aontu {
@@ -68,27 +63,30 @@ class Aontu {
 
     ;(this.opts as any).mod = {
       ...((this.opts as any).mod ?? {}),
-      eval: (this.opts as any).mod?.eval ?? ((src: string, path: string, packageFile?: boolean,
-        verified?: Verified) => {
+      eval: (this.opts as any).mod?.eval ?? ((src: string, path: string, packageFile?: PackageFile,
+        loaded?: Loaded) => {
         const inner = new Aontu({
           ...this.opts,
           exactNumbers: undefined,
           textExt: undefined,
           bytesExt: undefined,
-          packageFile,
+          packageFile: 'lists' === packageFile,
           mod: {
             // Never absent: the assignment this closure is part of has
             // already run by the time it is called.
             ...(this.opts as any).mod,
             eval: undefined,
-            verified,
+            loaded,
             depth: (((this.opts as any).mod?.depth ?? 0) as number) + 1,
           },
           hostVars: undefined,
         } as any)
         const ctx = inner.ctx({ collect: true })
-        const val = inner.unify(src, { path }, ctx)
-        return { gen: genQuiet(val, inner), hash: canonHash(val) }
+        if (undefined !== packageFile) {
+          const gen = inner.generate(src, { path }, ctx)
+          return { gen, failed: failureText(ctx, path) }
+        }
+        return { hash: canonHash(inner.unify(src, { path }, ctx)) }
       }),
     }
 
@@ -207,7 +205,7 @@ class Aontu {
       }
       else {
         ac._tableNames = tableNames(pval)
-        ac._elided = elidedIn(pval)
+        ac._refused = refusedIn(pval)
         let uni = new Unify(pval, this.lang, ac, src)
         errs = uni.err
 
@@ -258,7 +256,7 @@ class Aontu {
           if (!uval.isNil && 0 === ac.err.length) {
             aliasErrors(ac as any, uval)
             relationErrors(ac as any, uval)
-            const held = 0 < ac.err.length ? undefined : unreached(uval, ac._elided)
+            const held = 0 < ac.err.length ? undefined : unreached(uval, ac._refused)
             if (undefined !== held) {
               ac.adderr(held)
             }

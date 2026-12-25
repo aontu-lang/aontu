@@ -734,18 +734,16 @@ function capture(fn) {
         Assert.equal(lang.parse('a?:1').canon, '{"a"?:1}');
         Assert.equal(lang.parse('"k"?:1').canon, '{"k"?:1}');
     });
-    (0, node_test_1.test)('resolver-mem-pkg-and-missing', () => {
+    (0, node_test_1.test)('resolver-mem-and-missing', () => {
         // `resolver` is read twice by the constructor: once as the resolver
-        // CONFIG (mem/pkg), once as the resolver FUNCTION.
+        // CONFIG (mem), once as the resolver FUNCTION.
         let n = 0;
         const lang = new lang_1.Lang({
             get resolver() {
-                return 0 === n++ ? { mem: { 'm0.aontu': 'a:1' }, pkg: {} } : undefined;
+                return 0 === n++ ? { mem: { 'm0.aontu': 'a:1' } } : undefined;
             },
         });
         Assert.equal(lang.parse('x:@"m0.aontu"').canon, '{"x":{"a":1}}');
-        const pkg = new lang_1.Lang().parse('p:@"@tabnas/jsonic/package.json"');
-        Assert.equal(pkg.peg.p.peg.name.peg, '@tabnas/jsonic');
         const none = new lang_1.Lang().parse('a:@');
         Assert.equal(none.canon, 'nil');
         Assert.equal(none.err[0].why, 'include_operand');

@@ -24,7 +24,9 @@ export type PackageReads = {
     text: string[];
     bytes: string[];
     refused?: string;
+    failed?: string;
 };
+export declare function packageInvalid(file: string, failed: string): string;
 export declare const NO_READS: PackageReads;
 export declare function packageReads(pkg: any, prefix?: string): PackageReads;
 export declare function projectRoots(from: string, fs: ModuleFs, outside?: (dir: string) => boolean): string[];
@@ -39,20 +41,26 @@ export type LockPins = {
     pkg?: string;
 };
 export declare function lockEntry(root: string, key: string, fs: ModuleFs, options?: ModuleOptions): LockPins | undefined;
-export type ModuleEval = (src: string, path: string, packageFile?: boolean, verified?: Verified) => {
-    gen: any;
-    hash: string;
+export type PackageFile = 'lists' | 'whole';
+export type ModuleEval = (src: string, path: string, packageFile?: PackageFile, loaded?: Loaded) => {
+    gen?: any;
+    hash?: string;
+    failed?: string;
 };
-export type Verified = Map<string, {
-    hash: string;
-    depth: number;
-}>;
+export type Loaded = {
+    verified: Map<string, {
+        hash: string;
+        depth: number;
+    }>;
+    importers: Map<string, string[]>;
+};
+export declare function nothingLoaded(): Loaded;
 export declare const MODULE_MAX_DEPTH = 16;
 export type ModuleOptions = {
     cache?: string;
     eval: ModuleEval;
     depth?: number;
-    verified?: Verified;
+    loaded: Loaded;
     unpinned?: boolean;
     root?: ModuleRoot;
 };
@@ -68,3 +76,4 @@ export declare const MODULE_REFUSAL_CODES: ReadonlySet<string>;
 export declare function refuseLocalFile(path: string): never;
 export declare function refusePackageExt(refused: string, file: string): never;
 export declare function resolveModule(ref: ModuleRef, fromDir: string, fs: ModuleFs, options: ModuleOptions): ModuleFound;
+export declare function refusePackageFile(failed: string, file: string): never;

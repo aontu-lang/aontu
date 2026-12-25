@@ -684,6 +684,29 @@ func TestDiagnosticsRefusedLiteralNamesNoValue(t *testing.T) {
 	}
 }
 
+// Twin: ts/test/lsp.test.ts operator-refusal-once.
+func TestDiagnosticsOperatorRefusalOnce(t *testing.T) {
+	for _, c := range []struct {
+		src, code string
+		character int
+	}{
+		{"x: $nosuch + 1", "unknown_var", 3},
+		{"x: (1 + $.zz) & 2", "no_path", 8},
+		{"x: {&: {a: 1 + $.zz}, b: {}, c: {}}", "no_path", 15},
+		{"x: 1 + 50%", "bare_punct", 9},
+		{"x: 1 & gen({custom: _ + 50%})", "bare_punct", 26},
+		{"x: 1 & nof(0, 50%)", "invalid-arg", 7},
+	} {
+		got := []any{}
+		for _, d := range Diagnostics(c.src) {
+			got = append(got, []any{d.Code, d.Range.Start})
+		}
+		if want := []any{[]any{c.code, Position{0, c.character}}}; !reflect.DeepEqual(got, want) {
+			t.Errorf("%q: got %+v, want %+v", c.src, got, want)
+		}
+	}
+}
+
 // Mirrors elided-value-where-due in ts/test/lsp.test.ts.
 func TestDiagnosticsElidedValueWhereDue(t *testing.T) {
 	for _, c := range []struct {
