@@ -6,6 +6,43 @@ package (`ts/`, npm `aontu`) and the Go module (`go/`,
 entries before it carry two numbers, and entries note which implementation
 each change affects.
 
+## Unreleased
+
+### An include reads only the file its path names
+
+TypeScript (ruling 151). A path with an extension names one file, and a
+path without one, `@"./lib"`, names `lib`, `lib.aontu` and
+`lib/index.aontu`, read in that order. Go read those and no other.
+TypeScript went on where none of them was there: into the
+`node_modules` folder beside the document and in up to seven folders
+above it, through Node's own package search, and to
+`lib/index.lib.aontu`. It answers `multisource_not_found` there now, as
+Go does:
+
+| Include, with only the file named there | 0.77.1 | Now |
+|---|---|---|
+| `@"./foo.aontu"`, `node_modules/foo.aontu` | read | `multisource_not_found` |
+| `@"dep/d.aontu"`, `node_modules/dep/d.aontu` | read | `multisource_not_found` |
+| `@"../up.aontu"` in `sub/main.aontu`, `sub/up.aontu` | read | `multisource_not_found` |
+| `@"./lib"`, `lib/index.lib.aontu` | read | `multisource_not_found` |
+
+**A TypeScript project that included a file out of `node_modules` is
+refused now.** Write the path to the file,
+`@"./node_modules/dep/d.aontu"`, or make it
+[a package](docs/reference-packages.md) and import it. Imports of
+packages do not move: they read the vendor tree and the user cache, and
+never read `node_modules`.
+
+Under a `{mem}` trust profile the two engines differed too. TypeScript
+supplied the extension there and Go did not, so `@"/v/w"` read
+`/v/w.aontu` in TypeScript alone. Both read the same three names now.
+The warning for an include "through package resolution" is gone with the
+search, and `trustWarn` is called for an escape alone.
+
+Rows: `load-name-*` in `test/spec/file.tsv`. The searches of
+`node_modules` are in the twin tests of `ts/test/trust.test.ts` and
+`go/trust_test.go`, since a shared fixture can't hold that folder.
+
 ## 0.77.1 — 2026-12-25
 
 The defects found in 0.77.0, fixed in both engines, and the first

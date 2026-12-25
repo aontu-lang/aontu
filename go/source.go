@@ -52,7 +52,7 @@ func fileResolver(spec multisource.PathSpec, opts *multisource.MultiSourceOption
 	}
 
 	if nil != sink && nil != sink.mem {
-		for _, key := range []string{spec.Full, spec.Path} {
+		for _, key := range append(sourceCandidates(spec.Full, "/"), sourceCandidates(spec.Path, "/")...) {
 			if src, ok := sink.mem[key]; ok {
 				ext := extOf(key)
 				format := includeFormat(ext, widening(sink, specDir(spec), key))
@@ -140,14 +140,8 @@ func fileResolver(spec multisource.PathSpec, opts *multisource.MultiSourceOption
 	var potentials []string
 	if from != "" {
 		full, _ := filepath.Abs(from)
-		potentials = append(potentials, full)
-		if filepath.Ext(full) == "" {
-			for _, ext := range opts.ImplicitExt {
-				potentials = append(potentials, full+ext)
-			}
-			for _, ext := range opts.ImplicitExt {
-				potentials = append(potentials, filepath.Join(full, "index"+ext))
-			}
+		for _, p := range sourceCandidates(full, string(filepath.Separator)) {
+			potentials = append(potentials, filepath.Clean(p))
 		}
 	}
 	res.Search = potentials
@@ -204,6 +198,15 @@ func fileResolver(spec multisource.PathSpec, opts *multisource.MultiSourceOption
 	res.Kind = notFoundKind
 	res.Found = true
 	return res
+}
+
+// sourceCandidates is every file a path can name, in order (ADR-105:
+// the list is aontu's own).
+func sourceCandidates(full, sep string) []string {
+	if "" == full || strings.Contains(full[strings.LastIndex(full, sep)+1:], ".") {
+		return []string{full}
+	}
+	return []string{full, full + ".aontu", full + sep + "index.aontu"}
 }
 
 func outsideRoot(root, full string) bool {

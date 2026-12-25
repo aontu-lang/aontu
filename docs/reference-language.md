@@ -5903,7 +5903,7 @@ The three profile models are described [after the system vocabulary](#the-aontu-
 
 A name that begins `aontu:` is a **language-supplied model**, and it
 resolves from the engine's own table and nowhere else: the memory,
-module, file and package legs are never asked, so no file can shadow
+module and file legs are never asked, so no file can shadow
 one, and a name the engine does not serve is refused naming the set
 rather than looked for on disk.
 
@@ -6134,7 +6134,7 @@ leading zeroes" is impossible to write there rather than merely
 forbidden.
 
 `@"aontu:system"` is **bundled with the engine** (no filesystem, no
-package resolution) so it resolves under every include capability
+package store) so it resolves under every include capability
 except `'none'`, which denies every include by definition. It is
 **experimental** until the vocabulary can be versioned by canon-hash.
 
@@ -8109,8 +8109,20 @@ $ aontu main.aontu
 }
 ```
 
-Source files use the `.aontu` extension. When the path has no
-extension, that one is supplied, so `@"foo"` resolves `foo.aontu`.
+Source files use the `.aontu` extension. A path whose last segment has
+an extension names that one file. A path without one, `@"foo"`, names
+three, and the first that is there is read:
+
+1. `foo`, which is then refused, since a file with no extension has no
+   reader;
+2. `foo.aontu`;
+3. `foo/index.aontu`.
+
+No other file is looked for: not in a `node_modules` folder, nor in the
+folders above, nor under another name. Where none of them is there, the
+include is refused as `multisource_not_found`. A file an npm package
+ships is included by its path, `@"./node_modules/dep/d.aontu"`, or
+imported as [a package](#modules).
 
 **The extension decides what the file is**, and it says which of four
 things:
@@ -8319,10 +8331,9 @@ A **relative** path resolves against a configurable base directory: the
 it via `NewWithBase` (the TypeScript API via the `path` option). A
 relative load *inside* a loaded file resolves against **that file's own
 directory**, so a chain of files (a → b → c) each resolves relative to
-itself. Absolute paths ignore the base. Resolution tries, in order, an
-in-memory resolver,
-the filesystem, then package resolution (see
-[API reference](reference-api.md#aontuoptions)). A conflict between a loaded
+itself. Absolute paths ignore the base. A path is read from the
+filesystem, or under a `{mem}` [trust profile](trust.md) from the
+virtual files it holds, by the same three names. A conflict between a loaded
 value and a local one is a normal unification
 error.
 

@@ -729,10 +729,7 @@ function makeTrustWarn() {
             return;
         }
         warned.add(key);
-        const how = 'pkg' === kind
-            ? 'through package resolution'
-            : 'outside the entry root';
-        process.stderr.write(`aontu: warning: include resolved ${how}: ${path}` +
+        process.stderr.write(`aontu: warning: include resolved outside the entry root: ${path}` +
             ` (a future release will deny this by default;` +
             ` pass --trust system to keep it, or --include-root to confine)\n`);
     };

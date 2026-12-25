@@ -356,3 +356,10 @@ load-operand-refusal-says-why	err	a:@3	@ takes the string right after it
 
 # A table named for what any JavaScript object has keeps its name.
 load-ext-toml-inherited-names	gens	x: @"__FIXTURES__/inherited_names.toml"	{"x":{"__proto__":{"a":1},"constructor":{"b":2}}}
+
+# A path with no extension names itself, itself with .aontu, and index.aontu
+# in the folder it names, in that order, and no other file.
+load-name-index	gens	a: @"__FIXTURES__/indexed"	{"a":{"i":2}}
+load-name-file-before-index	gens	a: @"__FIXTURES__/either"	{"a":{"i":4}}
+load-name-index-of-a-trailing-slash	gens	a: @"__FIXTURES__/either/"	{"a":{"i":4}}
+load-name-index-named-for-its-folder	errc	a: @"__FIXTURES__/named"	multisource_not_found

@@ -18,9 +18,6 @@ const yaml_1 = require("@tabnas/yaml");
 const ini_1 = require("@tabnas/ini");
 const debug_1 = require("@tabnas/debug");
 const multisource_1 = require("@tabnas/multisource");
-const file_1 = require("@tabnas/multisource/resolver/file");
-const pkg_1 = require("@tabnas/multisource/resolver/pkg");
-const mem_1 = require("@tabnas/multisource/resolver/mem");
 const jsonic_2 = require("@tabnas/multisource/processor/jsonic");
 const aontumodel_1 = require("./aontumodel");
 const mod_1 = require("./mod");
@@ -2232,10 +2229,22 @@ function includeProcessors(textExt, bytesExt) {
     }
     return map;
 }
+// Every file a path can name, in order (ADR-105: the list is aontu's own).
+function sourceCandidates(full, sep = '/') {
+    return full.slice(full.lastIndexOf(sep) + 1).includes('.') ? [full] :
+        [full, full + '.aontu', full + sep + 'index.aontu'];
+}
+// The folder of a source, '' for a virtual key that has none.
+function folderOf(path) {
+    const dir = (0, node_path_1.dirname)(path);
+    return '.' === dir && !path.startsWith('.') ? '' : dir;
+}
+function readsDisk(fs) {
+    return null == fs || node_fs_1.readFileSync === fs.readFileSync;
+}
 // What a resolved include may reach, and how it is confined:
 // docs/trust.md.
 function makeModelResolver(options) {
-    const useRequire = options.require || require;
     const capability = options.trust?.include ?? 'system';
     const memCapability = 'object' === typeof capability && null != capability.mem;
     // An EMPTY root denies: resolving it yields the process directory.
@@ -2245,12 +2254,6 @@ function makeModelResolver(options) {
         '' !== capability.root
         ? (0, node_path_1.resolve)(capability.root) : undefined;
     const memFiles = { __proto__: null, ...(memCapability ? capability.mem : options.resolver?.mem) };
-    let memResolver = (0, mem_1.makeMemResolver)(memFiles);
-    let fileResolver = (0, file_1.makeFileResolver)();
-    let pkgResolver = (0, pkg_1.makePkgResolver)({
-        require: useRequire,
-        ...(options.resolver?.pkg || {})
-    });
     const realpath = (p) => {
         try {
             return (0, node_fs_1.realpathSync)(p);
@@ -2386,30 +2389,13 @@ function makeModelResolver(options) {
             readFileSync: (p, enc) => hostfs.readFileSync(p, enc),
         };
     };
-    const isFolder = (ctx, p) => {
+    const readFile = (ctx, path) => {
         try {
-            return (ctx.meta.fs ?? { statSync: node_fs_1.statSync }).statSync(p).isDirectory();
+            return (ctx.meta.fs ?? { readFileSync: node_fs_1.readFileSync }).readFileSync(path).toString();
         }
         catch {
-            return false;
+            return undefined;
         }
-    };
-    // multisource stats what it is handed, and an entry not yet saved is not
-    // there, so the legs get its folder; beneath a folder that is not there,
-    // the file leg seeks the include where it names and no package is sought.
-    const legsOf = (ctx, popts, path, from) => {
-        const msmeta = ctx.meta.multisource;
-        const folder = null != msmeta.path ? (0, node_path_1.dirname)(msmeta.path) : options.base;
-        if (null == folder) {
-            return { file: path, pkg: path, popts, ctx };
-        }
-        const legCtx = { ...ctx, meta: { ...ctx.meta, multisource: { ...msmeta, path: undefined } } };
-        return isFolder(ctx, folder)
-            ? { file: path, pkg: path, popts: { ...popts, path: folder }, ctx: legCtx }
-            : {
-                file: (0, node_path_1.resolve)(from, path), pkg: undefined,
-                popts: { ...popts, path: undefined }, ctx: legCtx,
-            };
     };
     // The manifest and load sinks ride the parse meta (Lang.parse seeds
     // them, the multisource plugin's child-meta spread carries them to every
@@ -2425,7 +2411,7 @@ function makeModelResolver(options) {
             loads.push({ path, load: { row: at.rI, col: at.cI, url: ctx.meta.multisource?.path ?? '' } });
         }
     };
-    return function ModelResolver(spec, popts, rule, ctx, jsonic) {
+    return function ModelResolver(spec, popts, rule, ctx) {
         // The aontu val rule's ac has already wrapped every raw string node
         // as a StringVal, but an include written as a key, `@"b.aontu": 1`,
         // hands over the pair's map, which names no path and so no site.
@@ -2454,20 +2440,19 @@ function makeModelResolver(options) {
             record(ctx, rule, path, 'aontu', model);
             return { found: true, path, full: path, kind: 'aontu', src: model, search: [] };
         }
-        let search = [];
-        let res = memResolver(path, popts, rule, ctx, jsonic);
-        res.path = path;
-        // The entry's folder is no part of a key written as the include writes it.
-        if (!res.found && memCapability && null != memFiles[path]) {
-            res = { ...res, found: true, full: path, src: memFiles[path] };
-        }
-        if (res.found) {
+        const base = null != msmeta?.path ? folderOf(msmeta.path) : options.base;
+        let res = (0, multisource_1.resolvePathSpec)(popts, ctx, path, () => base);
+        const written = res.full;
+        const key = [...sourceCandidates(written), ...sourceCandidates(path)]
+            .find((k) => null != memFiles[k]);
+        if (undefined !== key) {
+            res = { ...res, found: true, full: key, kind: extKindOf(key), src: memFiles[key], search: [] };
             // THE EXTENSION DECIDES HERE TOO. A virtual file set is still a
             // file set: its keys carry extensions, and the same rule has to
             // read them, or the mem capability becomes a way to include what
             // the filesystem would refuse.
-            gateExtension(ctx, res, res.full ?? path, from);
-            record(ctx, rule, res.full ?? path, 'mem', res.src);
+            gateExtension(ctx, res, res.full, from);
+            record(ctx, rule, res.full, 'mem', res.src);
             return res;
         }
         const modref = memCapability ? undefined : (0, mod_1.parseModuleRef)(path);
@@ -2507,18 +2492,18 @@ function makeModelResolver(options) {
             // A miss in the declared virtual set is NOT-FOUND, not denial:
             // the allowed mechanism ran and missed. Denial is reserved for a
             // capability refusing a mechanism outright.
-            res.search = search.concat(res.search);
             return res;
         }
-        search = search.concat(res.search);
-        const leg = legsOf(ctx, popts, path, from);
-        res = fileResolver(leg.file, leg.popts, rule, leg.ctx, jsonic);
-        res.path = path;
-        if (res.found) {
-            // `res.full` asserted non-null: a FOUND file resolution always
-            // carries the absolute path it read (and the pkg leg below is the
-            // same), so a runtime fallback arm would be dead code.
-            const full = res.full;
+        // The real filesystem has native paths, and a host's own has POSIX ones.
+        const P = readsDisk(ctx.meta.fs) ? { resolve: node_path_1.resolve, sep: node_path_1.sep } :
+            (0, multisource_1.isDriveAbsolute)(written) ? node_path_1.win32 : node_path_1.posix;
+        const search = sourceCandidates(P.resolve(written), P.sep).map((p) => P.resolve(p));
+        for (const full of search) {
+            const src = readFile(ctx, full);
+            if (undefined === src) {
+                continue;
+            }
+            res = { ...res, found: true, full, kind: extKindOf(full), src };
             if (null != rootDir && outsideRoot(rootDir, full)) {
                 deny(path);
             }
@@ -2539,26 +2524,7 @@ function makeModelResolver(options) {
             record(ctx, rule, full, 'file', res.src);
             return res;
         }
-        search = search.concat(res.search);
-        if (null != rootDir || undefined === leg.pkg) {
-            // Package resolution is not part of the root capability; the
-            // miss stands as not-found with the searched paths listed.
-            res.search = search;
-            return res;
-        }
-        res = pkgResolver(leg.pkg, leg.popts, rule, leg.ctx, jsonic);
-        res.path = path;
-        if (res.found) {
-            gateExtension(ctx, res, res.full, from);
-            keepBytes(ctx, res);
-            if (null != options.trustWarn) {
-                options.trustWarn('pkg', res.full);
-            }
-            record(ctx, rule, res.full, 'pkg', res.src);
-            return res;
-        }
-        res.search = search.concat(res.search);
-        return res;
+        return { ...res, search };
     };
 }
 const POSITIONAL_ARG_FUNCS = {};

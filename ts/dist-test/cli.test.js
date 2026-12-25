@@ -76,7 +76,7 @@ const NO_SERVERS = {
         let n = 0;
         const lang = new lang_1.Lang({
             get resolver() {
-                return 0 === n++ ? { mem: { 'm.aontu': 'a:1\nb:]' }, pkg: {} } : undefined;
+                return 0 === n++ ? { mem: { 'm.aontu': 'a:1\nb:]' } } : undefined;
             },
         });
         const mem = lang.parse('x:@"m.aontu"');

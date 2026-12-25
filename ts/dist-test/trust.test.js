@@ -363,18 +363,95 @@ function firstCode(fn) {
         Assert.equal(firstCode(() => new aontu_1.Aontu({ trust: { include: { root: '' } } }).generate(src)), 'include_denied');
         Assert.throws(() => new aontu_1.Aontu({ trust: { include: { root: '' } } }).generate(src), /capability: none/);
     });
-    (0, node_test_1.test)('pkg-resolution-is-recorded-and-warned', () => {
-        const warned = [];
-        const a = new aontu_1.Aontu({
-            trustWarn: (kind, path) => { warned.push(kind + ' ' + path); },
-            trustWarnRoot: Os.tmpdir(),
-        });
-        const v = a.parse('a:@"@tabnas/jsonic/package.json"', undefined, a.ctx({}));
-        Assert.equal(v.deps.length, 1);
-        Assert.equal(v.deps[0].capability, 'pkg');
-        Assert.match(v.deps[0].path, /@tabnas[/\\]jsonic[/\\]package\.json$/);
-        Assert.equal(warned.length, 1);
-        Assert.match(warned[0], /^pkg /);
+    // Twin: TestTrustAnIncludeReadsOnlyTheFileItsPathNames in go/trust_test.go.
+    (0, node_test_1.test)('an-include-reads-only-the-file-its-path-names', () => {
+        const dir = Fs.mkdtempSync(Path.join(Os.tmpdir(), 'aontu-names-'));
+        const files = {
+            'node_modules/foo.aontu': 'n: 1',
+            'node_modules/dep/d.aontu': 'n: 2',
+            'node_modules/dep/index.aontu': 'n: 3',
+            'lib/index.lib.aontu': 'n: 4',
+            'sub/up.aontu': 'n: 5',
+            'all': 'n: 6',
+            'all.aontu': 'n: 7',
+            'dir.aontu': 'n: 8',
+            'dir/index.aontu': 'n: 9',
+            'idx/index.aontu': 'n: 10',
+            'own/in/main.aontu': 'n: 11',
+        };
+        for (const name in files) {
+            Fs.mkdirSync(Path.dirname(Path.join(dir, name)), { recursive: true });
+            Fs.writeFileSync(Path.join(dir, name), files[name]);
+        }
+        for (const trust of [undefined, { include: { root: dir } }]) {
+            for (const [at, spec, want] of [
+                // None of these is a file the path names.
+                ['main.aontu', './foo.aontu', './foo.aontu'],
+                ['main.aontu', 'dep/d.aontu', 'dep/d.aontu'],
+                ['main.aontu', 'dep/d', 'dep/d'],
+                ['main.aontu', './dep', './dep'],
+                ['sub/main.aontu', './foo.aontu', './foo.aontu'],
+                ['sub/main.aontu', '../up.aontu', '../up.aontu'],
+                ['main.aontu', './lib', './lib'],
+                // Each of these is, and the first there wins.
+                ['main.aontu', './all', 'no extension'],
+                ['main.aontu', './dir', 8],
+                ['main.aontu', './idx', 10],
+                ['main.aontu', './own/in/main', 11],
+            ]) {
+                let got;
+                try {
+                    got = new aontu_1.Aontu({ trust: trust, path: Path.join(dir, at) })
+                        .generate('x: @"' + spec + '"').x.n;
+                }
+                catch (e) {
+                    got = e.message.split('\n')[0];
+                }
+                Assert.equal(got, 'number' === typeof want ? want :
+                    'no extension' === want ?
+                        '[aontu/include_extension]: include not readable: ./all (' + want + ')' :
+                        '[aontu/multisource_not_found]: source not found: ' + want);
+            }
+        }
+    });
+    // Twin: TestTrustAMemPathNamesTheSameThreeFiles in go/trust_test.go.
+    (0, node_test_1.test)('a-mem-path-names-the-same-three-files', () => {
+        const mem = {
+            '/v/w.aontu': 'n: 1', '/v/w/index.aontu': 'n: 2', '/v/i/index.aontu': 'n: 3',
+            '/v/lib/index.lib.aontu': 'n: 4', 'bare.aontu': 'n: 5', './rel.aontu': 'n: 6',
+            '/v/m.aontu': '@"w"', 'k.aontu': '@"bare"', './j.aontu': '@"rel"',
+            '.aontu': 'n: 7', '/index.aontu': 'n: 8',
+        };
+        const read = (spec) => {
+            const a = new aontu_1.Aontu({ trust: { include: { mem } } });
+            try {
+                return a.generate('x: @"' + spec + '"').x.n;
+            }
+            catch (e) {
+                return e.message.split('\n')[0];
+            }
+        };
+        const missed = (spec) => '[aontu/multisource_not_found]: source not found: ' + spec;
+        Assert.deepEqual(['/v/w', '/v/i', '/v/lib', 'bare', './rel', '/v/m', 'k', './j', ''].map(read), [1, 3, missed('/v/lib'), 5, 6, 1, 5, 6, missed('')]);
+    });
+    (0, node_test_1.test)('an-include-reads-a-hosts-own-filesystem-by-its-own-paths', () => {
+        const files = {
+            '/d/a.aontu': 'n: 1', 'C:\\d\\a.aontu': 'n: 2',
+        };
+        const fs = {
+            statSync: (p) => {
+                throw new Error('ENOENT: ' + p);
+            },
+            readFileSync: (p) => {
+                if (null == files[p]) {
+                    throw new Error('ENOENT: ' + p);
+                }
+                return files[p];
+            },
+        };
+        const read = (path) => new aontu_1.Aontu({ fs, path }).generate('x: @"./a"', { fs, path }).x.n;
+        Assert.equal(read('/d/main.aontu'), 1);
+        Assert.equal(read('C:/d/main.aontu'), 2);
     });
     // Mirrors TestEntryHeadsTheIncludeChain in go/trust_test.go.
     (0, node_test_1.test)('entry-heads-the-include-chain', () => {
@@ -812,23 +889,6 @@ function firstCode(fn) {
         Assert.equal((r.err.match(/warning: include resolved outside the entry root/g) ?? [])
             .length, 1);
         Assert.match(r.err, /--trust system/);
-    });
-    // A package hit under the default posture warns as 'through package
-    // resolution' — the other arm of the warning text.
-    (0, node_test_1.test)('default-warns-on-pkg-resolution', () => {
-        const w = world();
-        const entry = Path.join(w.root, 'main.aontu');
-        Fs.writeFileSync(entry, 'a:@"@tabnas/jsonic/package.json"');
-        const cwd = process.cwd();
-        try {
-            // The package leg resolves from the working directory; the test
-            // process runs in ts/, where @tabnas/jsonic is installed.
-            const r = cli([entry]);
-            Assert.match(r.err, /warning: include resolved through package resolution/);
-        }
-        finally {
-            process.chdir(cwd);
-        }
     });
     (0, node_test_1.test)('every-verb-honours-the-capability', () => {
         const w = world();

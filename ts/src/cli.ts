@@ -772,7 +772,7 @@ const NO_EXT: Reads = { textExt: [], bytesExt: [] }
 // The one-line warning of the staged default flip. Once per (kind,
 // path): a fixpoint re-resolves nothing (includes load at parse), but
 // several includes may escape and each deserves exactly one line.
-function makeTrustWarn(): (kind: 'escape' | 'pkg', path: string) => void {
+function makeTrustWarn(): (kind: 'escape', path: string) => void {
   const warned = new Set<string>()
   return (kind, path) => {
     const key = kind + ' ' + path
@@ -780,11 +780,8 @@ function makeTrustWarn(): (kind: 'escape' | 'pkg', path: string) => void {
       return
     }
     warned.add(key)
-    const how = 'pkg' === kind
-      ? 'through package resolution'
-      : 'outside the entry root'
     process.stderr.write(
-      `aontu: warning: include resolved ${how}: ${path}` +
+      `aontu: warning: include resolved outside the entry root: ${path}` +
       ` (a future release will deny this by default;` +
       ` pass --trust system to keep it, or --include-root to confine)\n`)
   }

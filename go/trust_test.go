@@ -737,6 +737,83 @@ func TestTrustAMemKeyIsReadAsTheIncludeWritesIt(t *testing.T) {
 	}
 }
 
+// Twin: ts/test/trust.test.ts an-include-reads-only-the-file-its-path-names.
+func TestTrustAnIncludeReadsOnlyTheFileItsPathNames(t *testing.T) {
+	dir := t.TempDir()
+	for name, src := range map[string]string{
+		"node_modules/foo.aontu": "n: 1", "node_modules/dep/d.aontu": "n: 2",
+		"node_modules/dep/index.aontu": "n: 3", "lib/index.lib.aontu": "n: 4",
+		"sub/up.aontu": "n: 5", "all": "n: 6", "all.aontu": "n: 7", "dir.aontu": "n: 8",
+		"dir/index.aontu": "n: 9", "idx/index.aontu": "n: 10", "own/in/main.aontu": "n: 11",
+	} {
+		file := filepath.Join(dir, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(file, []byte(src), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	missed := "[aontu/multisource_not_found]: source not found: "
+	for _, trust := range []*TrustOptions{nil, {IncludeRoot: dir}} {
+		for _, c := range [][3]string{
+			// None of these is a file the path names.
+			{"main.aontu", "./foo.aontu", missed + "./foo.aontu"},
+			{"main.aontu", "dep/d.aontu", missed + "dep/d.aontu"},
+			{"main.aontu", "dep/d", missed + "dep/d"},
+			{"main.aontu", "./dep", missed + "./dep"},
+			{"sub/main.aontu", "./foo.aontu", missed + "./foo.aontu"},
+			{"sub/main.aontu", "../up.aontu", missed + "../up.aontu"},
+			{"main.aontu", "./lib", missed + "./lib"},
+			// Each of these is, and the first there wins.
+			{"main.aontu", "./all", "[aontu/include_extension]: include not readable: ./all (no extension)"},
+			{"main.aontu", "./dir", "map[x:map[n:8]]"},
+			{"main.aontu", "./idx", "map[x:map[n:10]]"},
+			{"main.aontu", "./own/in/main", "map[x:map[n:11]]"},
+		} {
+			file := filepath.Join(dir, filepath.FromSlash(c[0]))
+			a := NewWithBase(filepath.Dir(file))
+			a.File = file
+			a.Trust = trust
+			out, err := a.Generate(`x: @"` + c[1] + `"`)
+			got := fmt.Sprint(out)
+			if err != nil {
+				got = strings.Split(err.Error(), "\n")[0]
+			}
+			if c[2] != got {
+				t.Errorf("%s from %s: %s, not %s", c[1], c[0], got, c[2])
+			}
+		}
+	}
+}
+
+// Twin: ts/test/trust.test.ts a-mem-path-names-the-same-three-files.
+func TestTrustAMemPathNamesTheSameThreeFiles(t *testing.T) {
+	mem := map[string]string{
+		"/v/w.aontu": "n: 1", "/v/w/index.aontu": "n: 2", "/v/i/index.aontu": "n: 3",
+		"/v/lib/index.lib.aontu": "n: 4", "bare.aontu": "n: 5", "./rel.aontu": "n: 6",
+		"/v/m.aontu": `@"w"`, "k.aontu": `@"bare"`, "./j.aontu": `@"rel"`,
+		".aontu": "n: 7", "/index.aontu": "n: 8",
+	}
+	missed := "[aontu/multisource_not_found]: source not found: "
+	for _, c := range [][2]string{
+		{"/v/w", "map[x:map[n:1]]"}, {"/v/i", "map[x:map[n:3]]"}, {"/v/lib", missed + "/v/lib"},
+		{"bare", "map[x:map[n:5]]"}, {"./rel", "map[x:map[n:6]]"}, {"/v/m", "map[x:map[n:1]]"},
+		{"k", "map[x:map[n:5]]"}, {"./j", "map[x:map[n:6]]"}, {"", missed},
+	} {
+		a := New()
+		a.Trust = &TrustOptions{IncludeMem: mem}
+		out, err := a.Generate(`x: @"` + c[0] + `"`)
+		got := fmt.Sprint(out)
+		if err != nil {
+			got = strings.Split(err.Error(), "\n")[0]
+		}
+		if c[1] != got {
+			t.Errorf("%s: %s, not %s", c[0], got, c[1])
+		}
+	}
+}
+
 // Twin: ts/test/trust.test.ts a-problem-in-a-mem-file-is-framed-there.
 func TestTrustAProblemInAMemFileIsFramedThere(t *testing.T) {
 	a := New()
