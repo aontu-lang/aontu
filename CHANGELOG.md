@@ -6,6 +6,38 @@ package (`ts/`, npm `aontu`) and the Go module (`go/`,
 entries before it carry two numbers, and entries note which implementation
 each change affects.
 
+## Unreleased
+
+### A default over a recursive name takes data of its parent type at any depth
+
+Both engines (ruling 169, #1315). A lone default takes the data its value
+takes, or those its parent type takes. Where the default holds a recursive
+name, the engines left the parent type an unmade `super()` call, so data
+that override the default stayed `incomplete` with `mapval_no_gen`,
+whatever they held. The parent type of a recursive name is each level's own
+parent type now: the name unfolds one level where the data reach it, and
+that level is lifted. With `%t = {k: 1, b?: %t}` and `x: *{a: %t}`,
+`aontu vet` in its default mode answers:
+
+| Data | 0.77.1 | Now |
+|---|---|---|
+| `{"x": {"a": {"k": 2}}}` | `incomplete` | `valid` |
+| `{"x": {"a": {"k": 2, "b": {"k": 3}}}}` | `incomplete` | `valid` |
+| `{"x": {"a": {"b": {"k": 2}}}}` | `incomplete` | `incomplete`, for the `k` that `a` lacks |
+| `{"x": {"a": {"b": 1}}}` | `incomplete` | `invalid` |
+
+The same holds for a recursion in a list or a template, in an arm of a
+choice, through a second name, and through a path to a recursive `type()`.
+A recursive name as the template of a list the default holds, as in
+`x: *{a: [&: %t]}`, took any element, and refuses one outside its parent
+type. `aontu subsume` compares two such defaults by what the names lift to,
+where it called any two with names spelled alike equal. What `super($.N)`
+prints, and what it takes where a document writes it, stay as they were.
+
+Rows: `pref-lone-recursive-*` in `test/spec/pref.tsv`. Two rows of
+`test/spec/recursion.tsv` report the refusal as `empty`, at the default,
+where they reported `mapval_no_gen`.
+
 ## 0.77.1 — 2026-12-25
 
 The defects found in 0.77.0, fixed in both engines, and the first

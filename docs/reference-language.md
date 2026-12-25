@@ -850,6 +850,33 @@ The type is `super(x)`, so the rule reaches every kind of
 default: `super(integer)` is `number`, so `a:*integer & 7` narrows and
 `a:*integer & "s"` refuses.
 
+**A default that holds a recursive name takes each level's own parent
+type.** The name unfolds one level where it meets a value, and that level
+is lifted, its paths read on their own as the default's are. The recursion
+inside it is lifted in turn where the data reach it, so data of the parent
+type are taken to any depth:
+
+```aontu
+%t = {k: 1, b?: %t}
+x: *{a: %t}
+x: {a: {k: 2, b: {k: 3}}}
+```
+
+```json
+{"x":{"a":{"b":{"k":3},"k":2}}}
+```
+
+The parent type of `%t` here is what `%s = {k: integer, b?: %s}` names. So
+`{a: {b: {k: 2}}}` is `incomplete` under `aontu vet`, since no level gives
+its own `k`, and `{a: {b: 1}}` is `invalid`. This holds wherever a default
+holds the recursion: as its whole value, in a list or a template, in an arm
+of a choice, through a second name, and through a path to a recursive
+`type()`. The one exception is a path into the place it stands in, as in
+`x: *{k: 1, b?: $.x}`. That place holds the data as well as the default, so
+its lift stays unmade and data at `x.b` are `incomplete`. Ruling 169 set
+this, and the `pref-lone-recursive-*` rows in
+[`test/spec/pref.tsv`](../test/spec/pref.tsv) hold both engines to it.
+
 **Two defaults of the same rank must agree.** `a:*1` beside `a:*7` is
 `pref_rank_clash`, in that spelling and in `a:*1|*7`: the disagreement
 is between the DEFAULTS, and the fix is to rank one of them (`**`).
@@ -4342,7 +4369,8 @@ admits several container kinds (`len(n)` constrains strings, lists
 and maps alike). Two edges are pinned in `test/spec/super.tsv`: a
 recursion residual met by `super` stays a symbolic call (the finite
 spelling of a lift that is itself recursive) which generation
-refuses like any unresolved call, and `super(null)` answers the null
+refuses like any unresolved call, where a default's own parent type
+[unfolds with the data](#preference--default-), and `super(null)` answers the null
 kind, which canon prints as `null`, the same spelling as the value.
 
 The definition answers `super` with `Val.super` in [`spec/Aontu/Syntax.lean`](../spec/Aontu/Syntax.lean), which `callTerm` in [`spec/Aontu/Verdict.lean`](../spec/Aontu/Verdict.lean) applies to the argument before its normal form. A preference therefore lifts to its value's parent at any depth, so `super({a: *1})` is `{a: integer}`.

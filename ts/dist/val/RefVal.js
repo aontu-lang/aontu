@@ -798,7 +798,7 @@ class RefVal extends FeatureVal_1.FeatureVal {
                     node = heldMet(ctx, node, held[0], refpath, held[1]);
                 }
             }
-            const fixroot = ctx._fixroot;
+            const fixroot = ctx._fixroot ?? (undefined === this.aliasKey ? undefined : ctx._names);
             if (this.absolute && !offtop && null != fixroot
                 && (nopath || pI !== refpath.length)) {
                 nopath = false;

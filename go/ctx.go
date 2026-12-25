@@ -31,6 +31,7 @@ type Ctx struct {
 	matchRead bool
 	fixroot   Val
 	ownroot   Val
+	names     Val
 	settle    bool
 	// still: a settling pass changed nothing, so what still waits, waits for nothing.
 	still bool

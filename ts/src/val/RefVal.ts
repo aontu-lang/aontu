@@ -974,7 +974,7 @@ class RefVal extends FeatureVal {
         }
       }
 
-      const fixroot: any = (ctx as any)._fixroot
+      const fixroot: any = ctx._fixroot ?? (undefined === this.aliasKey ? undefined : ctx._names)
       if (this.absolute && !offtop && null != fixroot
         && (nopath || pI !== refpath.length)) {
         nopath = false

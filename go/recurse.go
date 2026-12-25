@@ -24,6 +24,8 @@ type RecurseVal struct {
 	xc int
 	// The path itself, while only a call that may answer without it leads back here: it's asked again on each pass.
 	reask *RefVal
+	// How many times each level is lifted to its parent type as it unfolds (ruling 169).
+	lifted int
 }
 
 func newRecurse(target []string, xc int) *RecurseVal {
@@ -97,7 +99,32 @@ func (r *RecurseVal) level(ctx *Ctx) Val {
 	if at := bodyv.vpath(); len(r.path) < len(at) && !slices.Contains(at, "&") {
 		setPaths(level, cp(r.path))
 	}
+	// Each level lifts as a default holding it does: read on its own first, before any data. The schema's own tree has
+	// the level's names under others, so they're read in this one.
+	names := ctx.names
+	defer func() { ctx.names = names }()
+	for range r.lifted {
+		ctx.names = ctx.root
+		markCopied(level, r.key())
+		held := &PrefVal{peg: level}
+		held.path = cp(r.path)
+		held.resuper()
+		level = held.typeOver(ctx)
+	}
 	return level
+}
+
+// lift is the parent type of the recursion, which no path asks again: a level reads whatever its target comes to.
+func (r *RecurseVal) lift(path []string) Val {
+	out := *r
+	out.path, out.reask, out.dc = cp(path), nil, DONE
+	out.lifted++
+	return &out
+}
+
+// key tells one recursion from another: its target, and how often it's lifted.
+func (r *RecurseVal) key() string {
+	return itoa(r.lifted) + "\x00" + strings.Join(r.target, "\x00")
 }
 
 // asked is what the path comes to now: this recursion again, or a value that doesn't lead back.
@@ -299,7 +326,7 @@ func unmarked(v Val) Val {
 }
 
 func (r *RecurseVal) sameTarget(p *RecurseVal) bool {
-	if len(r.target) != len(p.target) {
+	if r.lifted != p.lifted || len(r.target) != len(p.target) {
 		return false
 	}
 	for i, s := range r.target {
@@ -343,8 +370,10 @@ func (r *RecurseVal) Unify(peer Val, ctx *Ctx) Val {
 	// CONCRETE STRUCTURE, or a kind or a scalar's bound, which pick the
 	// body's branch as structure does: expand one level against it. An expansion's own copy
 	// is not data, and waits for some: decision 7 of sketch/DEFINITION.0.md section 7.
-	key := strings.Join(r.target, "\x00")
-	if concrete && "" == peer.copiedBy() {
+	key := r.key()
+	// A lift of the place that holds it waits, as that place holds the data too, which are in no parent type.
+	within := 0 < r.lifted && len(r.target) <= len(r.path) && slices.Equal(r.target, r.path[:len(r.target)])
+	if concrete && "" == peer.copiedBy() && !within {
 		maxDepth := ctx.budgetDepth
 		if 0 == maxDepth {
 			maxDepth = maxUniteDepth
@@ -400,7 +429,7 @@ func (r *RecurseVal) targetSpelling() string {
 }
 
 func (r *RecurseVal) Canon() string {
-	return r.targetSpelling()
+	return strings.Repeat("super(", r.lifted) + r.targetSpelling() + strings.Repeat(")", r.lifted)
 }
 
 func (r *RecurseVal) Gen(ctx *Ctx) (any, error) {
@@ -599,6 +628,37 @@ func (rv *RefVal) spells(target []string) bool {
 }
 
 // The place a name or an absolute path of plain steps names.
+// Whether what a value names comes back to a name on the way there; each name is followed once.
+func recurs(root, v Val, trail []string, done map[string]bool) bool {
+	found := false
+	walkVals(v, func(e Val) bool {
+		ref, ok := e.(*RefVal)
+		found = found || isRecurse(e)
+		if !ok || found {
+			return !found
+		}
+		if to := ref.namedPlace(); nil != to {
+			key := strings.Join(to, "\x00")
+			found = slices.Contains(trail, key)
+			if !found && !done[key] {
+				done[key] = true
+				found = recurs(root, walkTarget(root, to), append(cp(trail), key), done)
+			}
+		}
+		return !found
+	}, map[Val]bool{})
+	return found
+}
+
+// recursionAt is the recursion a template's name leads to, as the value it stands for is read at no member yet.
+func recursionAt(root Val, ref *RefVal) *RecurseVal {
+	target := ref.namedPlace()
+	if nil == target || !recurs(root, ref, nil, map[string]bool{}) {
+		return nil
+	}
+	return ref.residual(target, false)
+}
+
 func (rv *RefVal) namedPlace() []string {
 	if key, ok := rv.aliasKey(); ok {
 		return []string{key}

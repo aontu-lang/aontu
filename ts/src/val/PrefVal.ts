@@ -31,7 +31,7 @@ import { meetRanked, unread, unsettled } from './DisjunctVal'
 import { ConjunctVal } from './ConjunctVal'
 import { genHeld } from '../genrec'
 import { member, reads } from './RefVal'
-import { throughWrap } from './RecurseVal'
+import { recursionAt, throughWrap } from './RecurseVal'
 import { WRAPPERS } from './FuncBaseVal'
 import { repathInstance } from './Val'
 import { grouped } from './PlusOpVal'
@@ -380,7 +380,7 @@ class PrefVal extends FeatureVal {
     const peg = this.alone ?? own
     // A copy shares both with the default it is of, whose paths and checks read where that stands.
     const here = (v: Val) => undefined !== ctx && (unread(v) || unsettled(v)) ? placed(v, ctx, this.path) : v
-    this.gate = () => superOf(ctx as AontuContext, here(peg))
+    this.gate = () => superOf(ctx as AontuContext, here(peg), () => undefined)
 
     // A gate that a meet has already narrowed stays narrowed: the override space only ever shrinks.
     if (null != this.narrowed) {
@@ -440,14 +440,19 @@ class PrefVal extends FeatureVal {
 
   // Ruling 40: the parent arm lifts the default as read on its own, each template read at a member it meets first.
   private parentArm(ctx: AontuContext): Val {
+    return unite(ctx, this.typeOver(ctx), placed(this.superpeg, ctx, this.path), 'pref/lift')
+  }
+
+
+  typeOver(ctx: AontuContext): Val {
     const alone = this.readAlone(ctx)
     // In one document its peers are the schema's too, so what it can't read alone lifts as they let it read.
     const own = null == (ctx as any)._ownroot && (undefined === alone || unread(alone)) ? prefInnerPeg(this) : alone
     const probe = undefined === own ? undefined : probeOf(ctx, own)
     const met = undefined === probe ? undefined : trialUnify(ctx, (own as Val).clone(ctx, { dup: true }), probe)
     const read = (undefined === met ? undefined : this.readAlone(ctx, met)) ?? own
-    const space = placed(this.superpeg, ctx, this.path)
-    return undefined === read ? space : unite(ctx, unprobe(superOf(ctx, read)), space, 'pref/lift')
+    return undefined === read ? placed(this.superpeg, ctx, this.path) :
+      unprobe(superOf(ctx, read, (ref) => recursionAt(ctx.root, ref)))
   }
 
 

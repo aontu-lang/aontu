@@ -10,16 +10,20 @@ declare class RecurseVal extends FeatureVal {
     counts: Counts;
     xc: number;
     reask: Val | undefined;
+    lifted: number;
     constructor(spec: ValSpec, ctx?: AontuContext);
     clone(ctx: AontuContext, spec?: ValSpec): Val;
+    lift(ctx: AontuContext): Val;
     private sameTarget;
     same(peer: any): boolean;
     private asked;
     private beside;
     private body;
+    private lifts;
     level(ctx: AontuContext): Val | undefined;
     unify(peer: Val, ctx: AontuContext): Val;
     get targetSpelling(): string;
+    get key(): string;
     get canon(): string;
     gen(ctx: AontuContext): undefined;
 }
@@ -30,6 +34,7 @@ export declare function throughWrap(v: any): any;
 declare function unmarked(v: any): any;
 export declare function throughRider(v: any): any;
 export declare function declaration(cj: any, key: string): Val | undefined;
+export declare function recursionAt(root: any, ref: any): RecurseVal | undefined;
 declare function markCopied(level: Val, target: string): void;
 declare function bumpRecurse(v: any, xc: number): void;
 declare function containsRecurseOf(v: any, target: string[], root?: any, links?: boolean): boolean;

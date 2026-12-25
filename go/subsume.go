@@ -849,13 +849,13 @@ func subsumeRecursion(st *subState, path []string, g0, s0, g, s Val) string {
 	gb, sb := g0, s0
 	gRec, sRec := st.gRec, st.sRec
 	if r, ok := g.(*RecurseVal); ok {
-		gb = walkTarget(st.groot, r.target)
+		gb = subUnfold(st, st.groot, r)
 		if nil == gRec {
 			gRec = r
 		}
 	}
 	if r, ok := s.(*RecurseVal); ok {
-		sb = walkTarget(st.sroot, r.target)
+		sb = subUnfold(st, st.sroot, r)
 		if nil == sRec {
 			sRec = r
 		}
@@ -939,11 +939,19 @@ func placeBound(root, v Val, seen map[string]bool) bool {
 
 // subUnfold answers a recursion's definition in its own document, or the
 // value itself.
-func subUnfold(root, v Val) Val {
-	if r, ok := v.(*RecurseVal); ok {
-		return walkTarget(root, r.target)
+func subUnfold(st *subState, root, v Val) Val {
+	r, ok := v.(*RecurseVal)
+	if !ok {
+		return v
 	}
-	return v
+	body := walkTarget(root, r.target)
+	for n := 0; nil != body && n < r.lifted; n++ {
+		if nil == st.pairs.lifts[body] {
+			st.pairs.lifts[body] = superOf(cp(body.vpath()), body, func(ref *RefVal) *RecurseVal { return recursionAt(root, ref) })
+		}
+		body = st.pairs.lifts[body]
+	}
+	return body
 }
 
 // subPairs holds the pairs of bags the walk has met: those it is
@@ -956,6 +964,8 @@ type subPairs struct {
 	settled   map[subPair]string
 	pending   map[subPair]int
 	unfolding map[[2]Val]bool
+	// lifts is each definition a lifted recursion names, lifted once so a recursion meets it again.
+	lifts map[Val]Val
 }
 
 type subPair struct {
@@ -970,7 +980,7 @@ type subFrame struct {
 
 func newSubPairs() *subPairs {
 	return &subPairs{running: map[subPair]int{}, settled: map[subPair]string{},
-		pending: map[subPair]int{}, unfolding: map[[2]Val]bool{}}
+		pending: map[subPair]int{}, unfolding: map[[2]Val]bool{}, lifts: map[Val]Val{}}
 }
 
 // subAssume answers yes for a pair of bags already under comparison, so
@@ -1242,8 +1252,8 @@ func subsumeDefaults(st *subState, path []string, g, s Val) string {
 
 func subsumeDefaultsWalk(st *subState, path []string, g0, s0 Val,
 	seen map[[2]Val]bool) string {
-	g := subUnfold(st.groot, g0)
-	s := subUnfold(st.sroot, s0)
+	g := subUnfold(st, st.groot, g0)
+	s := subUnfold(st, st.sroot, s0)
 	out := subsumeDefaults(st, path, g, s)
 	if seen[[2]Val{g, s}] {
 		return out

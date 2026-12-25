@@ -93,6 +93,7 @@ declare class AontuContext {
         of: Map<string, Val>;
     };
     _fixroot: any;
+    _names?: Val;
     _tableNames?: Set<string>;
     _elided?: [Val, string[]];
     _ownroot: any;

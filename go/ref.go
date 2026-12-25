@@ -1310,10 +1310,14 @@ func (rv *RefVal) find(ctx *Ctx, snap bool) Val {
 	ctx.readsAt(strings.Join(refpath, "\x00"))
 	node, outcome := rv.walkFrom(ctx, ctx.root, refpath, true)
 
-	if walkFound != outcome && rv.absolute && nil != ctx.fixroot &&
-		ctx.fixroot != ctx.root {
-		refpath, _ = standingPath(ctx.fixroot, written, rv.counts(own), false)
-		if fnode, fout := rv.walkFrom(ctx, ctx.fixroot, refpath, false); walkFound == fout {
+	fixroot := ctx.fixroot
+	if _, named := rv.aliasKey(); named && nil == fixroot {
+		fixroot = ctx.names
+	}
+	if walkFound != outcome && rv.absolute && nil != fixroot &&
+		fixroot != ctx.root {
+		refpath, _ = standingPath(fixroot, written, rv.counts(own), false)
+		if fnode, fout := rv.walkFrom(ctx, fixroot, refpath, false); walkFound == fout {
 			node, outcome = fnode, fout
 		}
 	}

@@ -127,6 +127,8 @@ class AontuContext {
 
   _fixroot: any
 
+  _names?: Val
+
   _tableNames?: Set<string>
 
   _elided?: [Val, string[]]
