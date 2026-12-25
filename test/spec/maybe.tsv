@@ -280,6 +280,8 @@ maybe-of-a-sum-over-its-own-place-beside-a-map	errc	x: {n: map & (maybe(.n + 1) 
 
 # In a spread's template the call takes no value from there.
 maybe-of-its-own-place-in-a-template	gens	x: {&: {n: maybe(.n) | 3}, p: {n: integer}}	{"x":{"p":{"n":3}}}
+maybe-of-a-maybe-that-reads-it-back-in-a-template	gens	x: {&: {n: maybe(.m) | 3, m: maybe(.n)}, p: {n: integer}}	{"x":{"p":{"m":3,"n":3}}}
+maybe-of-a-maybe-that-reads-it-back-beside-a-kind	gens	x: {&: {n: integer & (maybe(.m) | 3), m: maybe(.n)}, p: {}}	{"x":{"p":{"m":3,"n":3}}}
 maybe-of-a-maybe-that-reads-it-back-given-one	gens	x: {&: {n: maybe(.m), m: maybe(.n)}, p: {n: 1}}	{"x":{"p":{"m":1,"n":1}}}
 
 # A maybe() of a maybe() reads what the inner one gives.

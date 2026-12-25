@@ -172,6 +172,13 @@ type-choice-of-a-default-map-path-or-its-shape	gens	T: type({s: {v: integer}, p:
 type-choice-of-a-list-path-or-its-kind	gens	T: type({s: list, p: .s | list})\nx: $.T & {s: [1], p: [2]}	{"x":{"p":[2],"s":[1]}}
 type-choice-of-a-path-or-any	gens	T: type({s: any, p: .s | any})\nx: $.T & {s: "a", p: "b"}	{"x":{"p":"b","s":"a"}}
 
+# Alternatives a path beside them makes alike are one, and a path to the choice takes what was read there, as from one
+# alternative.
+choice-made-alike-by-a-path	gens	t: type({z: integer, n: (number | integer | 5) & .z})\ny: {z: 7, n: $.t.n & 6}	{"y":{"n":6,"z":7}}
+choice-beside-a-path-not-alike	gens	t: type({z: integer, n: (number | 5) & .z})\ny: {z: 7, n: $.t.n & 6}	{"y":{"n":6,"z":7}}
+choice-made-alike-by-a-path-in-a-copy	gens	t: type({z: integer, n: (number | integer | 5) & .z})\nx: $.t & {z: 7}	{"x":{"n":7,"z":7}}
+choice-made-alike-by-a-path-in-a-copy-refused	errc	t: type({z: integer, n: (number | integer | 5) & .z})\nx: $.t & {z: 7, n: 6}	scalar_value
+
 # Arms that come to one value are one, a default or a choice within them read as what it comes to.
 arms-alike-a-default-beside-its-value	gens	x: {a: *1 | integer} | {a: 1, m?: integer}	{"x":{"a":1}}
 arms-alike-the-default-second	gens	x: {a: 1, m?: integer} | {a: *1 | integer}	{"x":{"a":1}}

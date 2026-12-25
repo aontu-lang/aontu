@@ -622,6 +622,8 @@ describe('coverage2-vals', () => {
 
     const p = new PrefVal({ peg: new IntegerVal({ peg: 1 }) })
     Assert.equal(p.same(null as any), false)
+    Assert.equal(p.same(new IntegerVal({ peg: 1 })), false)
+    Assert.equal(new IntegerVal({ peg: 1 }).same(null as any), false)
     const pnil = new PrefVal({ peg: new NilVal({ why: 'x' }) })
     Assert.throws(() => pnil.gen(undefined as any), AontuError)
 

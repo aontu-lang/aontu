@@ -682,6 +682,13 @@ own-place-arm-in-a-copy	gens	t: {n: .n.a | 3}\ny: $.t & {n: 3}	{"t":{"n":3},"y":
 own-place-arm-in-a-template	gens	p: {&: {n: .n.a | 3}}\np: {q: {}}	{"p":{"q":{"n":3}}}
 own-place-alone	errc	n: $.n.a	ref
 
+# A preference in a template whose value is its own whole place is a cycle, and a choice drops an arm of one.
+own-place-pref-in-a-template	errc	x: {&: {n: pref(.n) & integer}, k: {}}	path_cycle
+own-place-pref-of-a-sum-in-a-template	errc	x: {&: {n: pref(.n + 1) & integer}, k: {}}	path_cycle
+own-place-pref-read-back-in-a-template	errc	x: {&: {n: pref(.m) & integer, m: .n}, k: {}}	path_cycle
+own-place-pref-arm-in-a-template	gens	x: {&: {n: (pref(.n) | 1) & integer}, k: {}}	{"x":{"k":{"n":1}}}
+own-place-pref-given-in-a-template	gens	x: {&: {n: pref(.n) & integer}, k: {n: 2}}	{"x":{"k":{"n":2}}}
+
 # A published name is a member too, and each keeps its body's paths to its own place.
 published-name-with-a-default-that-reads-its-place	gens	%T: *{n: .k} | {}\nx: {&: %T, p: {k: 2}}	{"T":{},"x":{"p":{"k":2,"n":2}}}
 published-name-with-a-default-that-reads-the-data	gens	%T: *{m: .h} | {}\np: %T & {h: [1], j: 1}	{"T":{},"p":{"h":[1],"j":1,"m":[1]}}
