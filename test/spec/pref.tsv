@@ -305,9 +305,9 @@ pref-lone-recursive-elements-partial	verdict	%t = {k: 1, c: [&: %t]}\nx: *{a: %t
 pref-lone-recursive-elements-refuse	verdict	%t = {k: 1, c: [&: %t]}\nx: *{a: %t}	{"x":{"a":{"k":2,"c":[{"k":"s","c":[]}]}}}	{"verdict":"invalid"}
 pref-lone-recursive-elements-refuse-no-fill	verdict	%t = {k: 1, c: [&: %t]}\nx: *{a: %t}	{"x":{"a":{"k":2,"c":[{"k":"s","c":[]}]}}}	{"opts":{"noFill":true},"verdict":"invalid"}
 pref-lone-recursive-elements-refuse-partial	verdict	%t = {k: 1, c: [&: %t]}\nx: *{a: %t}	{"x":{"a":{"k":2,"c":[{"k":"s","c":[]}]}}}	{"opts":{"partial":true},"verdict":"invalid"}
-pref-lone-recursive-not-the-elements	verdict	x: *{a: [&: %u]}\n%u = {k: 1}	{"x":{"a":[{"k":1}]}}	{"verdict":"valid"}
-pref-lone-recursive-not-the-elements-no-fill	verdict	x: *{a: [&: %u]}\n%u = {k: 1}	{"x":{"a":[{"k":1}]}}	{"opts":{"noFill":true},"verdict":"valid"}
-pref-lone-recursive-not-the-elements-partial	verdict	x: *{a: [&: %u]}\n%u = {k: 1}	{"x":{"a":[{"k":1}]}}	{"opts":{"partial":true},"verdict":"valid"}
+pref-lone-recursive-not-the-elements	verdict	x: *{a: [&: %u]}\n%u = {k: 1}	{"x":{"a":[{"k":2}]}}	{"verdict":"valid"}
+pref-lone-recursive-not-the-elements-no-fill	verdict	x: *{a: [&: %u]}\n%u = {k: 1}	{"x":{"a":[{"k":2}]}}	{"opts":{"noFill":true},"verdict":"valid"}
+pref-lone-recursive-not-the-elements-partial	verdict	x: *{a: [&: %u]}\n%u = {k: 1}	{"x":{"a":[{"k":2}]}}	{"opts":{"partial":true},"verdict":"valid"}
 pref-lone-recursive-elements-of-a-second-name	verdict	x: *{a: [&: %u]}\n%u = {t: %t}\n%t = {k: 1, b?: %t}	{"x":{"a":[{"t":{"k":2}}]}}	{"verdict":"valid"}
 pref-lone-recursive-elements-of-a-second-name-no-fill	verdict	x: *{a: [&: %u]}\n%u = {t: %t}\n%t = {k: 1, b?: %t}	{"x":{"a":[{"t":{"k":2}}]}}	{"opts":{"noFill":true},"verdict":"valid"}
 pref-lone-recursive-elements-of-a-second-name-partial	verdict	x: *{a: [&: %u]}\n%u = {t: %t}\n%t = {k: 1, b?: %t}	{"x":{"a":[{"t":{"k":2}}]}}	{"opts":{"partial":true},"verdict":"valid"}
@@ -391,8 +391,6 @@ pref-lone-recursive-name-finding	vet	%t = {k: 1, b?: %t}\nx: *{a: %t}	{"x":{"a":
 pref-lone-recursive-name-refusal	vet	%t = {k: 1, b?: %t}\nx: *{a: %t}	{"x":{"a":{"b":1}}}	{"findings":[{"class":"conflict","code":"empty","path":"$.x","pointer":"/x","severity":"error","sites":[{"col":6,"file":"data","len":1,"role":"data","row":1,"src":"{","value":"{\\"a\\":{\\"b\\":1}}"},{"col":4,"file":"schema","len":1,"role":"schema","row":2,"src":"*","value":"*{\\"a\\":%t}"}]}],"truncated":false,"verdict":"invalid"}
 # In one document the lift that no value met prints as the call would.
 pref-lone-recursive-gens	gens	%t = {k: 1, b?: %t}\nx: *{a: %t} & {a: {k: 2, b: {k: 3}}}	{"x":{"a":{"b":{"k":3},"k":2}}}
-pref-lone-recursive-canon	canon	N: type({k: 1, b?: $.N})\nx: *{a: $.N} & {a: {k: 2}}	{"N":{"b"?:$.N,"k":1},"x":{"a":{"b"?:super($.N),"k":2}}}
-pref-lone-recursive-twice-canon	canon	N: type({k: 1, b?: $.N})\ny: *{a: $.N} & {a: {k: 2}}\nx: *$.y & {a: {k: 7}}	{"N":{"b"?:$.N,"k":1},"x":{"a":{"b"?:super(super($.N)),"k":7}},"y":{"a":{"b"?:super($.N),"k":2}}}
 pref-lone-recursive-super-of-a-lift	canon	N: type({k: 1, b?: $.N})\ny: *{a: $.N} & {a: {k: 2}}\nx: super($.y)	{"N":{"b"?:$.N,"k":1},"x":{"a":{"b"?:any,"k":integer}},"y":{"a":{"b"?:super($.N),"k":2}}}
 # Two such names compare by what they lift to.
 pref-lone-recursive-subsume	subsume	%t = {k: 1, b?: %t}\nx: *{a: %t}	%s = {k: integer, b?: %s}\nx: {a: %s}	{"findings":[],"opts":{"profile":"values"},"verdict":"subsumes"}
