@@ -8,6 +8,20 @@ each change affects.
 
 ## Unreleased
 
+### A named type spread over the whole document is no cycle
+
+Both engines (#1324). 0.77.0 refuses a document that spreads a name over
+its top-level fields, such as `%t = {n: integer}` with `&: %t`, as a
+`path_cycle` at `$.%t`, whatever the name holds and whatever the data.
+0.76.3 evaluated it. A declaration is a hidden member of the document,
+and the cycle check read the spread there too, where the name then named
+its own place. A spread meets the document's fields alone, so the check
+passes over the declarations now, as evaluation does. The definition
+stands. `&: %t & {}` is the way round it in 0.77.0.
+
+Rows: `bs138` to `bs149` in `test/spec/def-path.tsv`, and four in
+`test/spec/alias.tsv`.
+
 ### A call that names its own place is a cycle, whichever way the path is written
 
 Both engines and the definition (ruling 140, #1229). A reference that

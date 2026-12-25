@@ -2122,6 +2122,7 @@ pt17	verdict	"k": integer, "x": (match($.k, 1, {"a": 1}, {"d": 2})) + ({"d": 2})
 # a `match` or `when` takes the result; a name no declaration makes is refused
 # wherever it's written; and a spread that reads its own member is a cycle.
 # A relative path an `emit`'s body writes as a spread is the node's, and names no place.
+# A declaration is no member of the document a name is spread over.
 # Rows bt0 on hold such a spread in a result of a `match` the data decides.
 bs0	verdict	"x": match(1, 2, {&: $.zz}, 3)	{}	{"verdict":"error"}
 bs1	verdict	"x": match(1, 2, {&: $.zz}, 3)	{}	{"verdict":"error","opts":{"noFill":true}}
@@ -2261,6 +2262,18 @@ bs134	verdict	"x": emit([1], {"match": any, "body": [{&: .q}]})	{"x": [{}]}	{"ve
 bs135	verdict	"x": emit([1], {"match": any, "body": [[&: .q]]})	{"x": [[]]}	{"verdict":"error"}
 bs136	verdict	"x": emit([1], {"match": any, "body": [[&: .q]]})	{"x": [[]]}	{"verdict":"error","opts":{"noFill":true}}
 bs137	verdict	"x": emit([1], {"match": any, "body": [[&: .q]]})	{"x": [[]]}	{"verdict":"error","opts":{"partial":true}}
+bs138	verdict	%T = {"n": integer}\n&: %T	{"a": {"n": 1}}	{"verdict":"valid"}
+bs139	verdict	%T = {"n": integer}\n&: %T	{"a": {"n": 1}}	{"verdict":"valid","opts":{"noFill":true}}
+bs140	verdict	%T = {"n": integer}\n&: %T	{"a": {"n": 1}}	{"verdict":"valid","opts":{"partial":true}}
+bs141	verdict	%T = {"n": integer}\n&: %T	{"a": {"n": "x"}}	{"verdict":"invalid"}
+bs142	verdict	%T = {"n": integer}\n&: %T	{"a": {"n": "x"}}	{"verdict":"invalid","opts":{"noFill":true}}
+bs143	verdict	%T = {"n": integer}\n&: %T	{"a": {"n": "x"}}	{"verdict":"invalid","opts":{"partial":true}}
+bs144	verdict	%U = {"m": 1}\n%T = {"n": integer}\n"a": (%U) & ({"n": 1}), &: %T	{}	{"verdict":"valid"}
+bs145	verdict	%U = {"m": 1}\n%T = {"n": integer}\n"a": (%U) & ({"n": 1}), &: %T	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+bs146	verdict	%U = {"m": 1}\n%T = {"n": integer}\n"a": (%U) & ({"n": 1}), &: %T	{}	{"verdict":"valid","opts":{"partial":true}}
+bs147	verdict	%T = $.a\n"a": {"n": 1}, &: %T	{}	{"verdict":"error"}
+bs148	verdict	%T = $.a\n"a": {"n": 1}, &: %T	{}	{"verdict":"error","opts":{"noFill":true}}
+bs149	verdict	%T = $.a\n"a": {"n": 1}, &: %T	{}	{"verdict":"error","opts":{"partial":true}}
 bt0	verdict	"k": integer, "x": match($.k, 1, {&: .b}, 3)	{"k": 1}	{"verdict":"error"}
 bt1	verdict	"k": integer, "x": match($.k, 1, {&: .b}, 3)	{"k": 1}	{"verdict":"error","opts":{"noFill":true}}
 bt2	verdict	"k": integer, "x": match($.k, 1, {&: .b}, 3)	{"k": 1}	{"verdict":"error","opts":{"partial":true}}
