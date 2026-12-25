@@ -267,7 +267,7 @@ function meetTemplates(a, b, ctx, why) {
         return (0, unify_1.unite)(tctx, own, met, why);
     }
     const terms = (t) => true === t.isConjunct ? t.peg : [t];
-    const known = new Set(terms(own).map(BagVal_1.templateKey));
+    const known = new Set(terms(own).map((t) => (0, BagVal_1.templateKey)(t)));
     const more = terms(met).filter((t) => !known.has((0, BagVal_1.templateKey)(t)));
     return 0 === more.length ? a : a.place(new ConjunctVal_1.ConjunctVal({ peg: [...terms(own), ...more], path: a.path }, ctx));
 }

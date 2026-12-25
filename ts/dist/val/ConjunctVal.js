@@ -266,12 +266,12 @@ const pending = (t) => true === t.isRef || (true === t.isFunc && !bareDirective(
 // A seal, or a call that says itself whether its value is sealed.
 const sealsItself = (t) => true === t.isSeal || true === t.isCloseFunc || true === t.isOpenFunc;
 // A member a sealed bag finds still to be made takes a seal of its own, which waits for its value (ruling 128).
-function sealsMade(ctx, child) {
+function sealsMade(ctx, child, lent) {
     const terms = true === child.isConjunct ? child.peg : [child];
     if (!terms.some(pending) || terms.some(sealsItself)) {
         return child;
     }
-    const seal = new SealVal_1.SealVal({ closed: true, beneath: true }, ctx);
+    const seal = new SealVal_1.SealVal({ closed: true, beneath: true, lent }, ctx);
     const out = child.place(new ConjunctVal({ peg: [...terms, seal] }, ctx));
     out.path = child.path;
     return out;

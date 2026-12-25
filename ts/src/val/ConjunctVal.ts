@@ -363,12 +363,12 @@ const pending = (t: any): boolean =>
 const sealsItself = (t: any): boolean => true === t.isSeal || true === t.isCloseFunc || true === t.isOpenFunc
 
 // A member a sealed bag finds still to be made takes a seal of its own, which waits for its value (ruling 128).
-function sealsMade(ctx: AontuContext, child: Val): Val {
+function sealsMade(ctx: AontuContext, child: Val, lent: boolean): Val {
   const terms: Val[] = true === child.isConjunct ? (child as any).peg : [child]
   if (!terms.some(pending) || terms.some(sealsItself)) {
     return child
   }
-  const seal = new SealVal({ closed: true, beneath: true } as any, ctx)
+  const seal = new SealVal({ closed: true, beneath: true, lent } as any, ctx)
   const out = child.place(new ConjunctVal({ peg: [...terms, seal] }, ctx))
   out.path = child.path
   return out

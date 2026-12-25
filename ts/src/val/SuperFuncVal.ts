@@ -118,6 +118,7 @@ function superOf(ctx: AontuContext, v: any): Val {
     out.optionalKeys = [...v.optionalKeys]
     out.closed = v.closed
     out.dirSealed = v.dirSealed
+    out.lent = v.lent
     if (null != v.spread?.cj) {
       out.spread.cj = superTemplate(ctx, v.spread.cj)
     }
@@ -129,6 +130,7 @@ function superOf(ctx: AontuContext, v: any): Val {
     const out: any = new ListVal({ peg }, ctx)
     out.closed = v.closed
     out.dirSealed = v.dirSealed
+    out.lent = v.lent
     if (null != v.spread?.cj) {
       out.spread.cj = superTemplate(ctx, v.spread.cj)
     }

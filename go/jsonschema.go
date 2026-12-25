@@ -2379,11 +2379,11 @@ func schemaSealedOut(sc *schemaCtx, path []string, r Val) any {
 		return out
 	}
 	if nil == def {
-		return schemaFromVal(sc, path, sealChild(bag, false, true))
+		return schemaFromVal(sc, path, sealChild(bag, false, true, false))
 	}
 	sealed := bag
 	if !waysBack(bag, def.target, refs.root, links).open {
-		sealed = sealChild(bag, false, true)
+		sealed = sealChild(bag, false, true, false)
 	}
 	if sealed == bag || refs.sealing[def] {
 		if sealed != bag {
@@ -2420,7 +2420,7 @@ func schemaArmOut(sc *schemaCtx, path []string, r Val, sealed bool) any {
 		return false
 	}
 	if sealed {
-		met = sealChild(met, false, true)
+		met = sealChild(met, false, true, false)
 	}
 	return schemaFromVal(sc, path, met)
 }

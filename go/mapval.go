@@ -11,13 +11,10 @@ import (
 // MapVal is a map of string keys to child Vals; canon and generation keep the insertion order.
 type MapVal struct {
 	base
-	keys   []string
-	peg    map[string]Val
-	closed bool // close() — no keys beyond those present may be added
-	opened bool // an explicit open(): a recursive close stops here
-	// dirSealed: a bare close() sealed it, so it takes what every term at its place declares (decision 44).
-	dirSealed bool
-	// isData: a bag of the data vet meets the schema with, whose keys such a seal refuses.
+	keys []string
+	peg  map[string]Val
+	seals
+	// isData: a bag of the data vet meets the schema with, whose keys a bare close()'s seal refuses.
 	isData   bool
 	spread   Val      // &: spread constraint applied to every key (nil if none)
 	optional []string // keys marked optional (a?:1) — dropped if unresolved
@@ -622,6 +619,7 @@ func (m *MapVal) Unify(peer Val, ctx *Ctx) Val {
 		pm, isMap := peer.(*MapVal)
 		out.opened = m.opened || (isMap && pm.opened)
 		out.dirSealed = m.dirSealed && (!isMap || !pm.closed || pm.dirSealed)
+		out.lent, out.dirUnder, out.openUnder = joinSeals(m, peer)
 		out.path = cp(home)
 		// The site survives unification, as TS's `out.site = this.site`
 		// keeps it, so a unified bag frames at its brace and keeps its mark.
@@ -761,7 +759,7 @@ func (m *MapVal) Unify(peer Val, ctx *Ctx) Val {
 			if ex, ok := out.peg[pk]; ok {
 				ctx.slot = pkslot
 				if m.closed {
-					ex = sealsMade(sealChild(ex, m.dirSealed, false))
+					ex = sealsMade(sealChild(ex, m.dirSealed, false, m.lent), m.lent)
 				}
 				if nv, isNil := ex.(*NilVal); isNil && literalNilMeets(nv, pc) {
 					uv = makeNilErr(nil, "literal_nil", ex, pc)
@@ -835,7 +833,7 @@ func (m *MapVal) Unify(peer Val, ctx *Ctx) Val {
 	if out.closed {
 		for _, k := range out.keys {
 			ctx.slot = append(cp(dbase), k)
-			out.peg[k] = sealChild(out.peg[k], out.dirSealed, false)
+			out.peg[k] = sealChild(out.peg[k], out.dirSealed, false, out.lent)
 		}
 	}
 

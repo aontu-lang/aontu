@@ -814,7 +814,7 @@ func liftCopy(out Val, typed bool) Val {
 	}
 	out = liftMarks(out)
 	if typed {
-		sealTree(out, true, false, false)
+		sealTree(out, true, false, false, false)
 	}
 	return out
 }

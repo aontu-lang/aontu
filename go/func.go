@@ -359,6 +359,8 @@ type FuncVal struct {
 	// arrives marks the close a sealed bag puts around a template that
 	// arrives: it seals what arrives as a member is sealed (ruling 119).
 	arrives bool
+	// lent: that seal is one a copy lifts from the template (ruling 164).
+	lent bool
 	// captured marks a path() whose address was taken from a written reference or string: canon writes it once.
 	captured bool
 	// copyMade marks a call copy() took, so what it makes is a copy.
@@ -739,7 +741,7 @@ func (f *FuncVal) Unify(peer Val, ctx *Ctx) Val {
 			out = rereadCall(out, chosenBy(f, written), peer, func() Val {
 				nf := newFunc(f.name, written)
 				nf.declared, nf.keyed, nf.mtype, nf.mhide = f.declared, f.keyed, f.mtype, f.mhide
-				nf.arrives, nf.copyMade = f.arrives, f.copyMade
+				nf.arrives, nf.lent, nf.copyMade = f.arrives, f.lent, f.copyMade
 				nf.path, nf.site = cp(f.path), f.site
 				return nf
 			}, f.name)
@@ -747,7 +749,8 @@ func (f *FuncVal) Unify(peer Val, ctx *Ctx) Val {
 	} else if isTop(peer) {
 		f.notdone()
 		nf := newFunc(f.name, newpeg)
-		nf.declared, nf.keyed, nf.arrives, nf.copyMade = f.declared, f.keyed, f.arrives, f.copyMade
+		nf.declared, nf.keyed, nf.copyMade = f.declared, f.keyed, f.copyMade
+		nf.arrives, nf.lent = f.arrives, f.lent
 		nf.path = cp(f.path)
 		nf.dc = f.dc
 		nf.site.sp, nf.site.spu, nf.site.url = f.site.sp, f.site.spu, f.site.url
@@ -1176,7 +1179,7 @@ func superOf(path []string, v Val) Val {
 		out := newMap()
 		out.path = cp(path)
 		out.site.sp, out.site.spu, out.site.url, out.site.src = tv.site.sp, tv.site.spu, tv.site.url, tv.site.src
-		out.closed, out.dirSealed = tv.closed, tv.dirSealed
+		out.closed, out.dirSealed, out.lent = tv.closed, tv.dirSealed, tv.lent
 		out.optional = append([]string{}, tv.optional...)
 		if tv.spread != nil {
 			out.spread = superTemplate(append(cp(path), "&"), tv.spread)
@@ -1194,7 +1197,7 @@ func superOf(path []string, v Val) Val {
 		out := newList(elems)
 		out.path = cp(path)
 		out.site.sp, out.site.spu, out.site.url, out.site.src = tv.site.sp, tv.site.spu, tv.site.url, tv.site.src
-		out.closed, out.dirSealed = tv.closed, tv.dirSealed
+		out.closed, out.dirSealed, out.lent = tv.closed, tv.dirSealed, tv.lent
 		if tv.spread != nil {
 			out.spread = superTemplate(append(cp(path), "&"), tv.spread)
 		}
@@ -1267,7 +1270,7 @@ func superOf(path []string, v Val) Val {
 func superTemplate(path []string, t Val) Val {
 	if f, ok := t.(*FuncVal); ok && "close" == f.name && 1 == len(f.peg) {
 		lifted := newFunc("close", []Val{superOf(path, f.peg[0])})
-		lifted.arrives = f.arrives
+		lifted.arrives, lifted.lent = f.arrives, f.lent
 		return liftAt(path, t, lifted)
 	}
 	return superOf(path, t)
@@ -1424,7 +1427,7 @@ func setClosed(ctx *Ctx, f *FuncVal, args []Val, closed bool) Val {
 		return s
 	}
 	if f.arrives {
-		return sealChild(args[0], false, true)
+		return sealChild(args[0], false, true, f.lent)
 	}
 	sealBag(args[0], closed, false, closed)
 	return args[0]

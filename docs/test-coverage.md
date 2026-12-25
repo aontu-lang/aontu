@@ -149,7 +149,7 @@ that a fresh count would change.
 
 <!-- coverage-counts:begin shared -->
 
-The suite holds **71,255 cases across 170 files**:
+The suite holds **71,371 cases across 170 files**:
 
 | File | Cases | File | Cases |
 |------|------:|------|------:|
@@ -172,11 +172,11 @@ The suite holds **71,255 cases across 170 files**:
 | `pref.tsv` | 459 | `comprehension.tsv` | 67 |
 | `view.tsv` | 437 | `index.tsv` | 65 |
 | `alias.tsv` | 435 | `sort.tsv` | 62 |
-| `ref.tsv` | 406 | `rest.tsv` | 60 |
-| `number-tower.tsv` | 395 | `gen-each.tsv` | 59 |
-| `recursion.tsv` | 349 | `number-cross-product.tsv` | 59 |
-| `edge.tsv` | 347 | `graph.tsv` | 58 |
-| `seal.tsv` | 305 | `mod.tsv` | 58 |
+| `seal.tsv` | 421 | `rest.tsv` | 60 |
+| `ref.tsv` | 406 | `gen-each.tsv` | 59 |
+| `number-tower.tsv` | 395 | `number-cross-product.tsv` | 59 |
+| `recursion.tsv` | 349 | `graph.tsv` | 58 |
+| `edge.tsv` | 347 | `mod.tsv` | 58 |
 | `fmt.tsv` | 280 | `upgrade.tsv` | 58 |
 | `format.tsv` | 267 | `arith.tsv` | 57 |
 | `func.tsv` | 260 | `defaults.tsv` | 55 |

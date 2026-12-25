@@ -27,17 +27,19 @@ class SealVal extends FeatureVal {
   isSeal = true
   closed: boolean
   beneath: boolean
+  lent: boolean
 
   constructor(spec: ValSpec, ctx?: AontuContext) {
     super({ ...spec, peg: [] }, ctx)
     this.closed = true === (spec as any).closed
     this.beneath = true === (spec as any).beneath
+    this.lent = true === (spec as any).lent
     this.cjo = sealCjo(this.closed)
     this.dc = DONE
   }
 
   clone(ctx: AontuContext, spec?: ValSpec): Val {
-    return super.clone(ctx, { closed: this.closed, beneath: this.beneath, ...(spec ?? {}) } as any)
+    return super.clone(ctx, { closed: this.closed, beneath: this.beneath, lent: this.lent, ...(spec ?? {}) } as any)
   }
 
   unify(peer: Val, ctx: AontuContext): Val {
@@ -51,7 +53,7 @@ class SealVal extends FeatureVal {
     // A copy, not the peer: a disjunction trials every alternative against one, and a seal set in place would leak.
     if (true === p.isMap || true === p.isList) {
       if (this.beneath) {
-        return sealChild(ctx, p, true)
+        return sealChild(ctx, p, true, undefined, this.lent)
       }
       const out: any = p.clone(ctx, { dup: true })
       sealBag(out, this.closed, true)
@@ -72,7 +74,7 @@ class SealVal extends FeatureVal {
 
 
 // What a sealed bag's template that is no literal becomes, or nothing where no bag can arrive by it.
-type Later = (cj: Val) => Val | undefined
+type Later = (cj: Val, lent: boolean) => Val | undefined
 
 
 function sealCjo(closed: boolean): number {
@@ -120,10 +122,11 @@ function bagOf(v: any): any {
 // holds; opening is recursive and marks each bag so a later close stops.
 // Given a context, a template is sealed too: a new template to the members that met it open, which its
 // bag meets again. A literal is sealed as a copy (ruling 105), and `later` seals one that arrives (ruling 119).
-function sealTree(v: any, closed: boolean, dir: boolean = false, ctx?: AontuContext, later?: Later): boolean {
+// `lent` says that the seal reached the value through a template.
+function sealTree(v: any, closed: boolean, dir: boolean = false, ctx?: AontuContext, later?: Later, lent = false): boolean {
   const bag = bagOf(v)
   if (bag !== v) {
-    const again = sealTree(bag, closed, dir, ctx, later)
+    const again = sealTree(bag, closed, dir, ctx, later, lent)
     v.dc = again ? 0 : v.dc
     return again
   }
@@ -134,6 +137,8 @@ function sealTree(v: any, closed: boolean, dir: boolean = false, ctx?: AontuCont
     return false
   }
   // A bare close() over a sealed bag adds no key to it.
+  v.lent = closed && (v.lent || (lent && (!v.closed || v.dirSealed)))
+  v.dirUnder = closed && (v.dirUnder || (v.dirSealed && !dir))
   v.dirSealed = closed && dir && (!v.closed || v.dirSealed)
   v.closed = closed
   v.opened = !closed
@@ -143,11 +148,11 @@ function sealTree(v: any, closed: boolean, dir: boolean = false, ctx?: AontuCont
     if (true !== cj.closed) {
       tmpl = cj.clone(ctx, { path: cj.path })
       tmpl._sid = undefined
-      sealTree(tmpl, true, false, ctx, later)
+      sealTree(tmpl, true, false, ctx, later, true)
     }
   }
   else if (undefined !== ctx && null != cj) {
-    tmpl = later?.(cj)
+    tmpl = later?.(cj, true)
   }
   let again = undefined !== tmpl
   if (again) {
@@ -156,9 +161,9 @@ function sealTree(v: any, closed: boolean, dir: boolean = false, ctx?: AontuCont
   for (const key of Object.keys(v.peg)) {
     const child = v.peg[key]
     // What a member still to be made comes to is sealed once it is there.
-    const made = true === child.isMap || true === child.isList || true === child.done ? undefined : later?.(child)
+    const made = true === child.isMap || true === child.isList || true === child.done ? undefined : later?.(child, lent)
     v.peg[key] = made ?? child
-    again = undefined !== made || sealTree(child, closed, dir, ctx, later) || again
+    again = undefined !== made || sealTree(child, closed, dir, ctx, later, lent) || again
   }
   if (again) {
     v.dc = 0
@@ -186,8 +191,8 @@ function plainCopy(v: any, path: boolean): Val {
 }
 
 
-// With whether it lifted a seal, and whether a member has to meet its template again: a seal written in a
-// template stays, so a member that took it from there takes it in the copy too.
+// With whether it lifted a seal, or will on what a path or a call brings, and whether a member has to meet its
+// template again: a seal written in a template stays, so a member that took it from there takes it in the copy too.
 function copied(v: any, path: boolean): [any, boolean, boolean] {
   while (1 === v.peg?.length && true === v.isFunc && LIFTED.includes(v.funcname())) {
     v = v.peg[0]
@@ -203,32 +208,62 @@ function copied(v: any, path: boolean): [any, boolean, boolean] {
   v.mark.type = false
   v.mark.hide = false
   if (true === v.isRef) {
-    v.copyFound = true
+    v.copyFound = opened = true
   }
   else if (true === v.isFunc) {
     // A bare directive acts where it stands, and a one-argument parse() on what it meets: neither makes a value.
-    v.copyMade = !bareDirective(v) && (true !== v.isParseFunc || 1 < v.peg.length)
+    v.copyMade = opened = !bareDirective(v) && (true !== v.isParseFunc || 1 < v.peg.length)
   }
   else if (true === v.isPref) {
     [v.peg, opened, again] = copied(v.peg, path)
   }
   else if (true === v.isJunction || true === v.isMap || true === v.isList) {
     const sealed = true === v.closed
-    v.closed = !path && true === v.dirSealed
+    v.closed = !path && (true === v.dirSealed || true === v.dirUnder)
     v.dirSealed = v.closed
+    v.opened ||= v.openUnder
+    v.lent = v.dirUnder = v.openUnder = false
     opened = sealed && !v.closed
     for (const key of Object.keys(v.peg)) {
       const [kid, lifted, within] = copied(v.peg[key], path)
-      const meets = lifted && !sealed && undefined !== kid._spr
+      const meets = lifted && undefined !== kid._spr
       kid._spr = meets ? undefined : kid._spr
       v.peg[key] = kid
       opened ||= lifted
       again ||= meets || within
     }
     liftSpread(v)
+    if (null != v.spread?.cj) {
+      v.spread.cj = unlent(v.spread.cj)
+    }
   }
   v.dc = again ? 0 : v.dc
   return [v, opened, again]
+}
+
+
+// A template as it was before a close() around it reached in (ruling 164); a seal written in it stays, with
+// what it closed.
+function unlent(t: any): Val {
+  if (true === t.lent && (true === t.isCloseFunc || true === t.isSeal)) {
+    return true === t.isSeal ? top() : unlent(t.peg[0])
+  }
+  if (true === t.isPref) {
+    t.peg = unlent(t.peg)
+  }
+  else if (true === t.isJunction || ((true === t.isMap || true === t.isList) && (t.lent || !t.closed))) {
+    if (true === t.lent) {
+      t.closed = t.dirSealed = t.dirUnder
+      t.lent = t.dirUnder = false
+    }
+    for (const key of Object.keys(t.peg)) {
+      t.peg[key] = unlent(t.peg[key])
+    }
+    if (null != t.spread?.cj) {
+      t.spread.cj = unlent(t.spread.cj)
+    }
+  }
+  return t
 }
 
 
@@ -309,7 +344,7 @@ function liftMarks(v: Val): Val {
 // A copy stands at another place, so a seal its target's place made is a seal of the value there.
 function fixSeals(v: any): void {
   if (true === v?.isMap || true === v?.isList) {
-    v.dirSealed = false
+    v.dirSealed = v.dirUnder = false
     for (const key of Object.keys(v.peg)) {
       fixSeals(v.peg[key])
     }
@@ -324,6 +359,7 @@ function fixSeals(v: any): void {
 function sealBag(v: any, closed: boolean, dir: boolean = false, ctx?: AontuContext, later?: Later): void {
   const bag = bagOf(v)
   if (true === bag?.isMap || true === bag?.isList) {
+    bag.openUnder = closed && (bag.openUnder || bag.opened)
     bag.opened = false
   }
   sealTree(v, closed, dir, ctx, later)
@@ -331,13 +367,13 @@ function sealBag(v: any, closed: boolean, dir: boolean = false, ctx?: AontuConte
 
 
 // A child of a closed bag closes as a copy (a reference answers a shared value).
-function sealChild(ctx: AontuContext, child: any, dir: boolean = false, later?: Later): Val {
+function sealChild(ctx: AontuContext, child: any, dir: boolean = false, later?: Later, lent = false): Val {
   const bag = bagOf(child)
   if ((true !== bag?.isMap && true !== bag?.isList) || true === bag.closed || true === bag.opened) {
     return child
   }
   const out: any = child.clone(ctx)
-  sealTree(out, true, dir, undefined === later ? undefined : ctx, later)
+  sealTree(out, true, dir, undefined === later ? undefined : ctx, later, lent)
   return out
 }
 

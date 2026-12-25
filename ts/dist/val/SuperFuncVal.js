@@ -88,6 +88,7 @@ function superOf(ctx, v) {
         out.optionalKeys = [...v.optionalKeys];
         out.closed = v.closed;
         out.dirSealed = v.dirSealed;
+        out.lent = v.lent;
         if (null != v.spread?.cj) {
             out.spread.cj = superTemplate(ctx, v.spread.cj);
         }
@@ -98,6 +99,7 @@ function superOf(ctx, v) {
         const out = new ListVal_1.ListVal({ peg }, ctx);
         out.closed = v.closed;
         out.dirSealed = v.dirSealed;
+        out.lent = v.lent;
         if (null != v.spread?.cj) {
             out.spread.cj = superTemplate(ctx, v.spread.cj);
         }

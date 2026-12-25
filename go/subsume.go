@@ -900,7 +900,7 @@ func subNamed(st *subState, root, v Val) Val {
 			return def
 		}
 		if _, ok := st.sealed[def]; !ok {
-			st.sealed[def] = sealChild(def, false, true)
+			st.sealed[def] = sealChild(def, false, true, false)
 		}
 		return st.sealed[def]
 	}

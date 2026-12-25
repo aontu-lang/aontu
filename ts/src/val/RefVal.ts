@@ -331,7 +331,7 @@ function meetTemplates(a: Val, b: Val, ctx: AontuContext, why: string): Val {
     return unite(tctx, own, met, why)
   }
   const terms = (t: any): Val[] => true === t.isConjunct ? t.peg : [t]
-  const known = new Set(terms(own).map(templateKey))
+  const known = new Set(terms(own).map((t) => templateKey(t)))
   const more = terms(met).filter((t: Val) => !known.has(templateKey(t)))
   return 0 === more.length ? a : a.place(new ConjunctVal({ peg: [...terms(own), ...more], path: a.path }, ctx))
 }
