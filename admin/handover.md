@@ -2148,8 +2148,10 @@ rulings.
     $.x.q.b` is `invalid` in both engines, `disjunct_no_gen` at `$.x`,
     and so it is with the member written out, `x: {q: {b: $.y}} | {q:
     {b: 1}}`. 0.77.1 is the same, and the definition says `error`. Not
-    built: the search for cycles never steps into an arm. The building
-    asks this one, and gives no recommendation.
+    built: the search for cycles never steps into an arm. It is no
+    question, though: ruling 139 makes a cycle in any arm of a choice
+    the schema's error, #1255 holds these documents as a defect of both
+    engines, and the build of ruling 139, #1228, carries the fix.
 27. **Is a level that the schema itself writes refused for all data
     (ruling 168)?** This and the next four show on the branch
     `claude/happy-sagan-unfzdd-r168`. `t: type({v: integer, k?: ..t &
