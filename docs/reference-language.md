@@ -2720,11 +2720,18 @@ too: `x: match($.y, 2, {a: 1}, {a: 2})` beside `y: $.x.a` is a cycle,
 since each waits for the other. A `match` the schema settles stands
 for the result it takes, so where the schema writes `k: 1` the same
 members are `valid`, and a key between the path and the member,
-`y: {w: $.x.a}`, closes no cycle. A spread in a result lands on its
-members only when the data takes that result, so a cycle through one,
-`{q: {}, &: {b: $.y}}` beside `y: $.x.q.b`, is `invalid` for the data
-that takes it. The rule holds for a whole document written as a list, or
-in a mark, as it does for a map.
+`y: {w: $.x.a}`, closes no cycle. The rule holds for a whole document
+written as a list, or in a mark, as it does for a map.
+
+A spread closes such a cycle as a written member does. In
+`x: match($.k, 2, {q: {}, &: {b: $.y}}, {q: {b: 1}})` beside
+`y: $.x.q.b`, the first result's spread gives `q` the member
+`b: $.y`, so the engine refuses the schema as it refuses the result
+`{q: {b: $.y}}`. It reads the spread over each member the schema puts at
+that place, in the result or beside the `match`. A result that holds
+the spread alone, `{&: {b: $.y}}`, has no member for the cycle to pass
+through, so the schema stands, and data that supplies `q` and takes that
+result is `invalid`.
 
 **Such a cycle has to close within one result**, since no data takes
 two. With `k: integer`, the schema

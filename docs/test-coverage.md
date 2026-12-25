@@ -149,7 +149,7 @@ that a fresh count would change.
 
 <!-- coverage-counts:begin shared -->
 
-The suite holds **71,255 cases across 170 files**:
+The suite holds **71,302 cases across 170 files**:
 
 | File | Cases | File | Cases |
 |------|------:|------|------:|
@@ -186,18 +186,18 @@ The suite holds **71,255 cases across 170 files**:
 | `subsume.tsv` | 228 | `gen-pack-key.tsv` | 51 |
 | `types.tsv` | 220 | `views.tsv` | 51 |
 | `errcodes.tsv` | 219 | `name-kind.tsv` | 50 |
-| `constraint-re.tsv` | 203 | `op-chars.tsv` | 49 |
-| `marks.tsv` | 203 | `outer.tsv` | 49 |
-| `maybe.tsv` | 201 | `gen-pack.tsv` | 42 |
-| `path.tsv` | 199 | `map.tsv` | 41 |
-| `constraint-cross.tsv` | 198 | `patch.tsv` | 41 |
-| `relation.tsv` | 192 | `deprecate.tsv` | 40 |
-| `root-paths.tsv` | 192 | `scalar.tsv` | 40 |
-| `gen-emit.tsv` | 189 | `containerkind.tsv` | 38 |
-| `duration.tsv` | 178 | `def-custom.tsv` | 38 |
-| `gen-match.tsv` | 178 | `aontu-system.tsv` | 37 |
-| `place.tsv` | 173 | `super.tsv` | 35 |
-| `budget.tsv` | 163 | `var.tsv` | 35 |
+| `budget.tsv` | 210 | `op-chars.tsv` | 49 |
+| `constraint-re.tsv` | 203 | `outer.tsv` | 49 |
+| `marks.tsv` | 203 | `gen-pack.tsv` | 42 |
+| `maybe.tsv` | 201 | `map.tsv` | 41 |
+| `path.tsv` | 199 | `patch.tsv` | 41 |
+| `constraint-cross.tsv` | 198 | `deprecate.tsv` | 40 |
+| `relation.tsv` | 192 | `scalar.tsv` | 40 |
+| `root-paths.tsv` | 192 | `containerkind.tsv` | 38 |
+| `gen-emit.tsv` | 189 | `def-custom.tsv` | 38 |
+| `duration.tsv` | 178 | `aontu-system.tsv` | 37 |
+| `gen-match.tsv` | 178 | `super.tsv` | 35 |
+| `place.tsv` | 173 | `var.tsv` | 35 |
 | `file.tsv` | 162 | `template.tsv` | 34 |
 | `str.tsv` | 161 | `reach.tsv` | 31 |
 | `uri.tsv` | 155 | `root-addresses.tsv` | 31 |

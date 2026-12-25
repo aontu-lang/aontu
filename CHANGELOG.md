@@ -285,6 +285,37 @@ Rows: `bare-close-in-a-name` on in `test/spec/alias.tsv`,
 `vet-bare-close-in-a-name-seals-the-meet` on in `test/spec/vet.tsv`, and
 `export-name-with-a-bare-close` on in `test/spec/jsonschema.tsv`.
 
+### A cycle a spread closes in one result of a waiting `match` is the schema's error
+
+Both engines (ruling 165, #1275). A path cycle that one result of a
+`match` the data decides closes is the schema's error, whatever the data
+takes. Where the result closed it through a spread, both engines met the
+spread with the result's members only once the data took the result, so
+the verdict turned on the data. The check for such cycles now reads a
+result's spread over the members beside it, as it reads a member written
+out, and both refuse the schema as `path_cycle`, in every mode of `vet`:
+
+| Schema, beside `k: integer` and `y: $.x.q.b` | Data | 0.77.1 | Now |
+|---|---|---|---|
+| `x: match($.k, 2, {q: {}, &: {b: $.y}}, {q: {b: 1}})` | none | `incomplete` | error |
+| the same | `{"k": 1}` | `valid` | error |
+| the same | `{"k": 2}` | `invalid` | error |
+| `x: {q: {}} & match($.k, 2, {&: {b: $.y}}, {})` | `{"k": 2}` | `invalid` | error |
+| `x: match($.k, 2, {q: {b: $.y}}, {q: {b: 1}})` | `{"k": 1}` | error | the same |
+
+A spread that names a path or an alias, one in a list, and one inside
+another spread count too, and so does a spread that stands beside the
+`match` and meets a member its result holds. A cycle still has to close
+within one result, so a spread in one result and a member in the other
+close none, and nor does a spread in a result that the schema leaves. A
+member that the data alone supplies closes no cycle of the schema's: for
+`x: match($.k, 2, {&: {b: $.y}}, {q: {b: 1}})` beside `y?: $.x.q.b`,
+data that gives `x.q` and takes the first result is `invalid`, as
+before.
+
+Rows: the `path-cycle-spread-` and `path-recursion-spread-` rows of
+`test/spec/budget.tsv`.
+
 ## 0.77.1 — 2026-12-25
 
 The defects found in 0.77.0, fixed in both engines, and the first
