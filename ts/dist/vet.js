@@ -138,6 +138,32 @@ function valAt(root, path) {
     }
     return v;
 }
+function writtenKey(v, path) {
+    return [v.site.url, v.site.row, v.site.col, ...path].join('\u0000');
+}
+function moveTo(nil, path) {
+    nil.path = path;
+    // The message names the path.
+    nil.msg = '';
+}
+// A reference still reads by the path it was written at, so only what the data has refused moves here,
+// and a refusal at one of the other places moves as it's reported.
+function anchorRefusals(data, anchored, ctx) {
+    const written = new Set();
+    const refused = new Map();
+    (0, walk_1.walkVals)(data, (v) => {
+        if (true === v.isNil || (0 < v.path.length &&
+            undefined !== (v.aliasDeclarationsAreRooted?.(ctx) ?? (0, BagVal_1.templateDeclares)(v)))) {
+            v.path = [...anchored, ...v.path];
+            refused.set(writtenKey(v, [v.why]), v.path);
+        }
+        else {
+            written.add(writtenKey(v, v.path));
+        }
+        return true;
+    }, new Set());
+    return { written, refused };
+}
 function materialise(nil, ctx) {
     if (null == nil.msg || '' === nil.msg) {
         (0, err_1.descErr)(nil, ctx);
@@ -573,6 +599,16 @@ function vet(schemaSrc, dataSrc, opts) {
             prov.sums.set([...anchored, ...path].join('\u0000'), v);
         }
     });
+    const { written, refused } = null == at ? { written: new Set(), refused: new Map() } :
+        anchorRefusals(dataVal, anchored, dataCtx);
+    const refusalOf = (nil, from) => {
+        if (written.has(writtenKey(nil.primary ?? nil, nil.path)) ||
+            anchored.some((seg, i) => seg !== String(nil.path[i]))) {
+            moveTo(nil, [...anchored, ...nil.path]);
+        }
+        materialise(nil, from);
+        return pointed(findingOf(nil, prov), nil.path);
+    };
     const rootLint = filedFindings([aontu.parse(schemaSrc, schemaOpts, aontu.ctx({ collect: true })), dataVal], prov);
     let coverage;
     if (true === options.coverage) {
@@ -672,17 +708,18 @@ function vet(schemaSrc, dataSrc, opts) {
             nils.push(err);
         }
     }
-    const findings = nils.map((n) => {
-        materialise(n, ctx);
-        return pointed(findingOf(n, prov), n.path);
-    });
+    const findings = nils.map((n) => refusalOf(n, ctx));
     const genCtx = aontu.ctx({ collect: true });
     genCtx.root = unified;
     genCtx.probe = null != at;
     const generated = (0, genwrite_1.genPlain)(unified, genCtx);
     for (const err of genCtx.err.filter((e) => !again(e))) {
-        materialise(err, genCtx);
-        findings.push(pointed(findingOf(err, prov), err.path));
+        // A member's copy of its template has moved what the template refused.
+        const from = refused.get(writtenKey(err.primary ?? err, [err.why]));
+        if (undefined !== from && from[from.length - 1] === err.path[err.path.length - 1]) {
+            moveTo(err, from);
+        }
+        findings.push(refusalOf(err, genCtx));
     }
     if (true === options.noFill && undefined !== generated) {
         const ownCtx = aontu.ctx({ collect: true });
@@ -693,6 +730,7 @@ function vet(schemaSrc, dataSrc, opts) {
         genOwn.root = own;
         // Data that does not stand on its own: what stops it is the finding.
         for (const err of ownCtx.err) {
+            moveTo(err, [...anchored, ...err.path]);
             materialise(err, ownCtx);
             findings.push(pointed(findingOf(err, prov), err.path));
         }
@@ -743,8 +781,7 @@ function vet(schemaSrc, dataSrc, opts) {
         const relCtx = aontu.ctx({ collect: true });
         (0, relation_1.relationErrors)(relCtx, unified);
         for (const err of relCtx.err) {
-            materialise(err, relCtx);
-            findings.push(pointed(findingOf(err, prov), err.path));
+            findings.push(refusalOf(err, relCtx));
         }
     }
     // An elided value the data writes where nothing generated reaches it.
@@ -752,8 +789,7 @@ function vet(schemaSrc, dataSrc, opts) {
     if (undefined !== elided && !findings.some((f) => 'error' === f.severity)) {
         const nil = elided[0];
         nil.path = elided[1];
-        materialise(nil, ctx);
-        findings.push(pointed(findingOf(nil, prov), nil.path));
+        findings.push(refusalOf(nil, ctx));
     }
     const keyed = findings.map((f, i) => ({ key: orderKey(f, i), finding: f }));
     keyed.sort((a, b) => a.key < b.key ? -1 : 1);

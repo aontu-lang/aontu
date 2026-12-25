@@ -28,6 +28,35 @@ comment, whose text stays. Rows: `fmt-trails-join-*` in
 `test/spec/fmt.tsv`, where `fmt-comment-chain-merge` and
 `fmt-merge-trails-join` move.
 
+### `vet --at` reports a refusal at the place the anchor gives the data
+
+Both engines (ruling 155). Under `--at '$.a'` the data stands at `$.a`,
+and an error in it is reported there. A value the parser refuses
+(`elided_value`, `bare_punct`, `literal_nil`, `lossy_integer_literal`),
+a declaration below the top and a path that names nothing kept the place
+that the data's own document gives them: in Go at every depth, and in
+TypeScript in the data's top level, in an arm of a choice and in a
+declaration. A key that a closed map does not take did so in both. Each
+is under the anchor now, in the text, JSON and SARIF reports, in the MCP
+tool and in the library. With the schema `a: {b: number}` and
+`--at '$.a'`:
+
+| Data | 0.77.1 | Now |
+|---|---|---|
+| `b: 1`, `t: {x:}` | `$.a.t.x` in TypeScript, `$.t.x` in Go | `$.a.t.x` |
+| `b: 1`, `t: {x: 50%}` | `$.a.t.x` in TypeScript, `$.t.x` in Go | `$.a.t.x` |
+| `b: 1`, `x: 50%` | `$.x` | `$.a.x` |
+| `nil` | `$` | `$.a` |
+| `b: 1`, `x: $.zz` | `$.x` | `$.a.x` |
+| `b: 1`, `x: {&: {z: 50%}, w: {}}` | `$.a.x.w.z` in TypeScript, `$.x.z` in Go | `$.a.x.z` |
+| `b: 1`, `t: 2`, with `--closed` | `$.t` | `$.a.t` |
+
+A tool that added the anchor to a path itself reads the path as it is
+now. The verdict, the code and the site stand, and so does the path of a
+document that does not parse, `$`. Rows: `vet-at-data-refusal-*` in
+`test/spec/vet.tsv`, where six rows of a closed key under an anchor
+move.
+
 ## 0.77.1 — 2026-12-25
 
 The defects found in 0.77.0, fixed in both engines, and the first

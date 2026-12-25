@@ -173,12 +173,9 @@ ok "vet: missing required enum field is incomplete (exit 3)"
 run vsurp 1 -- vet --at '$.msg.CreateUserRequest' "$DIR/contract.aontu" \
   "$DIR/data/create-user-surplus.json"
 has vsurp out '[aontu/closed]'
-has vsurp out '$.emial'
-has vsurp out '$.favourite_colour'
+has vsurp out '$.msg.CreateUserRequest.emial: closed'
+has vsurp out '$.msg.CreateUserRequest.favourite_colour: closed'
 lacks vsurp out 'did you mean'
-# GAP 4 (path inconsistency): closed findings drop the --at anchor
-# prefix that constraint findings keep.
-lacks vsurp out '$.msg.CreateUserRequest.emial'
 ok "vet --closed-by-schema: typo'd + surplus keys refused, no suggestions"
 
 # Contrast: a typo in --at itself DOES get a did-you-mean note.
