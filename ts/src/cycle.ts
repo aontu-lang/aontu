@@ -426,8 +426,8 @@ function termsAt(g: Graph, path: string[], walk?: Walk, took: Took[] = []): Term
         next.push({ v: v.peg[+step], took })
       }
     }
-    // A spread that is a path or a name meets each member there is (ruling 146). A settled tree's members hold it.
-    if (undefined === walk && 0 < next.length) {
+    // A spread that is a path or a name meets each member (ruling 146), not a declared name. A settled tree holds it.
+    if (undefined === walk && 0 < next.length && !terms.some(({ v }) => true === v.aliasKeys?.includes(step))) {
       next.push(...terms.filter(({ v }) => true === v.spread?.cj?.isRef).map(({ v, took }) => ({ v: v.spread.cj, took })))
     }
     at = next

@@ -519,7 +519,7 @@ type cycleWalk struct {
 func (w *cycleWalk) termsAt(path []string, took []cycleTook) []cycleTerm {
 	at := []cycleTerm{{w.g.root, took}}
 	for _, step := range path {
-		next, spreads := []cycleTerm{}, []cycleTerm{}
+		next, spreads, named := []cycleTerm{}, []cycleTerm{}, false
 		for _, t := range at {
 			for _, u := range w.bags(t) {
 				switch n := u.v.(type) {
@@ -527,6 +527,7 @@ func (w *cycleWalk) termsAt(path []string, took []cycleTook) []cycleTerm {
 					if m, ok := n.peg[step]; ok {
 						next = append(next, cycleTerm{m, u.took})
 					}
+					named = named || slices.Contains(n.aliasKeys, step)
 					spreads = cycleSpread(n.spread, u.took, spreads)
 				case *ListVal:
 					if indexStepRe.MatchString(step) {
@@ -538,8 +539,9 @@ func (w *cycleWalk) termsAt(path []string, took []cycleTook) []cycleTerm {
 				}
 			}
 		}
-		// A spread that is a path or a name meets each member there is (ruling 146). A settled tree's members hold it.
-		if nil == w.open && 0 < len(next) {
+		// A spread that is a path or a name meets each member (ruling 146), not a declared name. A settled tree
+		// holds it.
+		if nil == w.open && 0 < len(next) && !named {
 			next = append(next, spreads...)
 		}
 		at = next

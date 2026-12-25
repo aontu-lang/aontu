@@ -27,7 +27,11 @@ is the node's, which the binding leaves unbound, and names no place: an
 member's or a spread's, and a piece holds no such spread in a result not
 taken, alone, a level down, in a list, beside another arm and beside a
 generator's template, while an absolute one there is held, and one the
-piece reads names nothing. -/
+piece reads names nothing. A spread over the whole document meets its
+members, and a declaration is none, so a name spread there is no cycle
+with its own body: over a member the data writes, admitted and refused,
+and beside a use of another name. One whose body is a path to a member
+is a cycle. -/
 def bareSpreadCases : List (Decls × Val × Data) :=
   let no (r : Val) : Val := .select (int 1) [(int 2, r)] (some (int 3))
   let yes (r : Val) : Val := .select (int 1) [(int 1, r)] (some (int 3))
@@ -39,6 +43,7 @@ def bareSpreadCases : List (Decls × Val × Data) :=
   let em (b : List Val) : Val := c .emit [lst [int 1], m [("match", .any), ("body", lst b)]]
   let q : Val := nd ["q"]
   let dflt (r : Val) : Val := .select (int 1) [(int 1, str "x")] (some r)
+  let t : Decls := [("T", m [("n", .integer)])]
   [([], x (no (tmpl zz)), dm []),
     ([], x (no (tmpl (.alias "Nope"))), dm []),
     ([], x (no (tmpl b1)), dm []),
@@ -84,7 +89,11 @@ def bareSpreadCases : List (Decls × Val × Data) :=
     ([], x (em [dflt (tmpl zz)]), dm [("x", jl [js "x"])]),
     ([], x (em [dflt (.list [] (some zz) false)]), dm [("x", jl [js "x"])]),
     ([], x (em [tmpl q]), dm [("x", jl [.map []])]),
-    ([], x (em [.list [] (some q) false]), dm [("x", jl [jl []])])]
+    ([], x (em [.list [] (some q) false]), dm [("x", jl [jl []])]),
+    (t, tmpl (.alias "T"), dm [("a", .map [("n", j 1)])]),
+    (t, tmpl (.alias "T"), dm [("a", .map [("n", js "x")])]),
+    (("U", m [("m", int 1)]) :: t, ms [("a", .meet (.alias "U") (m [("n", int 1)]))] (.alias "T"), dm []),
+    ([("T", p ["a"])], ms [("a", m [("n", int 1)])] (.alias "T"), dm [])]
 
 theorem bareSpreadCases_checkable : ∀ c ∈ bareSpreadCases,
     (∀ d, d ∈ c.1 → d.2.CheckableA) ∧ c.2.1.CheckableA := by decide
@@ -118,6 +127,7 @@ def bareSpreadRows : IO Unit := do
   IO.println "# a `match` or `when` takes the result; a name no declaration makes is refused"
   IO.println "# wherever it's written; and a spread that reads its own member is a cycle."
   IO.println "# A relative path an `emit`'s body writes as a spread is the node's, and names no place."
+  IO.println "# A declaration is no member of the document a name is spread over."
   IO.println "# Rows bt0 on hold such a spread in a result of a `match` the data decides."
   pathRows "bs" bareSpreadCases
   pathRows "bt" bareSpreadSelectCases

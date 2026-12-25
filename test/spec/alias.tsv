@@ -324,6 +324,13 @@ alias-cycle-pair-through-trials-names-the-first	err	%A = nof(1, null, %B)\n%B = 
 # A key or an element between is the guard, and these recurse.
 alias-recursion-through-a-key	gens	%N = {n: integer, next?: %N}\nv: %N & {n: 1, next: {n: 2}}	{"v":{"n":1,"next":{"n":2}}}
 alias-recursion-through-a-trial-under-a-key	gens	%T = {a?: nof(0, %T)}\nt: %T & {}	{"t":{}}
+# A spread over the whole document meets its members, and a declaration
+# is none, so a name spread there is no cycle with its own body. One
+# whose body is a path to a member is a cycle.
+alias-spread-over-the-document	gens	%t = {n: integer}\n&: %t\na: {n: 1}	{"a":{"n":1}}
+alias-spread-over-the-document-beside-another-name	gens	%t = {n: integer}\n%u = {m: 1}\n&: %t\na: %u & {n: 1}	{"a":{"m":1,"n":1}}
+alias-spread-over-the-document-refuses-a-member	errc	%t = {n: integer}\n&: %t\na: {n: "x"}	no_scalar_unify
+alias-spread-over-the-document-of-a-path-to-a-member	errc	%t = $.a\n&: %t\na: {n: 1}	path_cycle
 #
 # AN UNDECLARED ALIAS IS REFUSED, naming the name rather than silently
 # becoming the bare string it used to be.
