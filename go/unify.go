@@ -860,6 +860,7 @@ func unifyRoot(root Val, ctx *Ctx) Val {
 	if nil != ctx.untaken && DONE != res.Dc() {
 		heldToMatch(ctx, res)
 		resultCycle(ctx, res)
+		unmadeMeets(ctx, res)
 	}
 	held := make([]string, 0, len(ctx.untaken))
 	for k := range ctx.untaken {
@@ -890,6 +891,102 @@ func unifyRoot(root Val, ctx *Ctx) Val {
 	expandAliases(res, ctx.snapmap, ctx.err)
 	ctx.root = res
 	return res
+}
+
+// `hide(X) & Y` is refused as `hide(X & Y)` is. A mark whose argument never settles leaves the meet unmade, so each is
+// made here where it stands, for its errors alone.
+func unmadeMeets(ctx *Ctx, root Val) {
+	errs, tree := []*NilVal{}, root
+
+	bare := func(t Val) Val {
+		for {
+			f, ok := t.(*FuncVal)
+			if !ok || !pendingMarkWrapper(f) {
+				return t
+			}
+			t = f.peg[0]
+		}
+	}
+
+	made := func(cj *ConjunctVal, at []string, put func(Val)) Val {
+		terms := make([]Val, len(cj.peg))
+		for i, t := range cj.peg {
+			terms[i] = instanceClone(bare(t), at)
+		}
+		meet := newConjunct(terms)
+		meet.path = cp(at)
+		mark := cj.peg[slices.IndexFunc(cj.peg, pendingMarkWrapper)].(*FuncVal)
+		whole := newFunc(mark.name, []Val{meet})
+		whole.path, whole.site = cp(at), mark.site
+
+		var out Val = whole
+		last, settle, still := "", false, false
+		maxcc := ctx.budgetPasses
+		if 0 == maxcc {
+			maxcc = 9
+		}
+		for cc := 0; cc < maxcc && DONE != out.Dc(); cc++ {
+			put(out)
+			pass := *ctx
+			pass.root, pass.err, pass.depth, pass.cc = tree, errs, 0, cc
+			pass.tooDeep, pass.ways, pass.bodies = map[string]int{}, map[wayKey]bool{}, map[string]Val{}
+			pass.settle, pass.still = settle, still
+			pass.untaken, pass.prov, pass.reads = nil, nil, nil
+			pass.slot = cp(at)
+			out = unite(&pass, out, top())
+			errs = pass.err
+			now := out.Canon()
+			same := last == now
+			if still && same {
+				break
+			}
+			still, settle, last = settle && same, same, now
+		}
+		put(out)
+		return out
+	}
+
+	var visit func(v Val, at []string, put func(Val))
+	var within func(v Val, at []string)
+	within = func(v Val, at []string) {
+		switch n := v.(type) {
+		case *MapVal:
+			for _, k := range n.keys {
+				// A name an `emit` reads as its table is left as written, for the nodes to read.
+				if !(n.isAliasKey(k) && ctx.tableNames[k]) {
+					visit(n.peg[k], append(cp(at), k), func(w Val) { n.peg[k] = w })
+				}
+			}
+		case *ListVal:
+			for i := range n.peg {
+				visit(n.peg[i], append(cp(at), strconv.Itoa(i)), func(w Val) { n.peg[i] = w })
+			}
+		case *ConjunctVal:
+			for _, t := range n.peg {
+				within(t, at)
+			}
+		case *FuncVal:
+			if wrapperFuncs[n.name] && 0 < len(n.peg) {
+				visit(n.peg[0], at, func(w Val) { n.peg[0] = w })
+			}
+		}
+	}
+	visit = func(v Val, at []string, put func(Val)) {
+		if DONE == v.Dc() {
+			return
+		}
+		if cj, ok := v.(*ConjunctVal); ok && pendingMarkWrapper(cj) {
+			within(made(cj, at, put), at)
+			put(v)
+		} else {
+			within(v, at)
+		}
+	}
+
+	visit(root, nil, func(v Val) { tree = v })
+	for _, e := range errs {
+		ctx.adderr(e)
+	}
 }
 
 // residuePaths is the Go twin of the TS residuePaths (ts/src/unify.ts):

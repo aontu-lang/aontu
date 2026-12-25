@@ -292,11 +292,11 @@ function hitsOf(src: string, root: any): { keys: Hit[], values: Hit[] } {
       continue
     }
     seen.add(v)
-    const at = '' === (v.site?.url ?? '') ? siteOffset(starts, v) : -1
+    const at = '' === v.site.url ? siteOffset(starts, v) : -1
     // A value another file wrote has its key where this document
     // loaded it.
-    const load = v.site?.load
-    const from = 0 > at && null != load && '' === (load.url ?? '') ?
+    const load = v.site.load
+    const from = 0 > at && null != load && '' === load.url ?
       siteOffset(starts, { site: load }) : at
     const span = 0 <= from && 0 < path.length ?
       keySpan(src, from, path[path.length - 1]) : undefined
@@ -526,7 +526,7 @@ function findVal(src: string, root: any, take: (v: any, off: number) => boolean)
   const starts = lineStarts(src)
   let found: { val: any, path: string[] } | undefined
   cursorWalk(root, (v, path) => {
-    found = '' === (v.site?.url ?? '') && take(v, siteOffset(starts, v)) ?
+    found = '' === v.site.url && take(v, siteOffset(starts, v)) ?
       { val: v, path } : undefined
     return undefined !== found
   })
@@ -705,9 +705,9 @@ function symbolTree(src: string, root: any): DocSymbol[] {
       continue
     }
     seen.add(v)
-    const at = '' === (v.site?.url ?? '') ? siteOffset(starts, v) : -1
-    const load = v.site?.load
-    const from = 0 > at && null != load && '' === (load.url ?? '') ?
+    const at = '' === v.site.url ? siteOffset(starts, v) : -1
+    const load = v.site.load
+    const from = 0 > at && null != load && '' === load.url ?
       siteOffset(starts, { site: load }) : at
     const name = path[path.length - 1]
     const span: [number, number] | undefined = 0 > from || undefined === name ? undefined :
@@ -761,7 +761,7 @@ function readsOf(
     if (true !== v.isRef || JSON.stringify(v.plainRefPath()?.map(String)) !== want) {
       return false
     }
-    const file: string = v.site.url ?? ''
+    const file: string = v.site.url
     // A file with no text recorded reads as empty.
     const text = '' === file ? src : [texts[file]].join('')
     const starts = lineStarts(text)
@@ -1035,9 +1035,9 @@ function renameAt(
   const keyFile = new Map<Entry, Place>()
   for (const e of entries) {
     const v = e.v
-    const url: string = v.site?.url ?? ''
-    const load = v.site?.load
-    const from = '' !== url && null != load ? placeOf(load.url ?? '', load) : placeOf(url, v.site)
+    const url: string = v.site.url
+    const load = v.site.load
+    const from = '' !== url && null != load ? placeOf(load.url, load) : placeOf(url, v.site)
     keyFile.set(e, from)
     const ktext = text(from.file)
     const span = undefined === ktext || 0 > from.off || 0 === e.path.length ? undefined :
@@ -1076,7 +1076,7 @@ function renameAt(
   const last = P[P.length - 1]
   const named = 'cannot rename ' + P.join('.')
   const refuse = (why: string): CursorRename => ({ refused: named + ': ' + why })
-  const placeOfEntry = (e: Entry) => placeOf(e.v.site?.url ?? '', e.v.site)
+  const placeOfEntry = (e: Entry) => placeOf(e.v.site.url, e.v.site)
 
   if (true !== opts?.prepare) {
     if ('' === name) {
@@ -1097,7 +1097,7 @@ function renameAt(
   const reads = refs.filter((r) => r.reads.length >= P.length && same(r.reads.slice(0, P.length), P))
   const calls = entries.filter((e) => true === e.v.isFunc)
   const steps = entries.filter((e) => e.step && same(e.path, P))
-  const ats = atReads(P, calls, (v) => placeOf(v.site?.url ?? '', v.site), text, where)
+  const ats = atReads(P, calls, (v) => placeOf(v.site.url, v.site), text, where)
 
   const refusal =
     firstWhy(written.filter((k) => '%' === text(k.file)?.[k.off])
@@ -1351,7 +1351,7 @@ function nameQuotes(src: string, starts: number[], entries: Entry[]): [number, n
       if (true === t?.isMap) named.push(['esc', 1, t.peg.esc])
     }
     for (const [name, i, a] of named) {
-      const off = namesKind(name, i, a) && '' === (a.site.url ?? '') ? siteOffset(starts, a) : -1
+      const off = namesKind(name, i, a) && '' === a.site.url ? siteOffset(starts, a) : -1
       if (0 > off || src.slice(off, off + a.canon.length) !== a.canon) {
         continue
       }
@@ -1400,10 +1400,10 @@ function actionsAt(src: string, range: Range, opts?: CursorOptions): CursorActio
     const P = named[0]
     const steps = entries.filter((e) => e.step && same(e.path, P))
     const keyAt = (e: Entry): number => {
-      const load = e.v.site?.load
-      const url: string = e.v.site?.url ?? ''
+      const load = e.v.site.load
+      const url: string = e.v.site.url
       const off = '' === url ? siteOffset(starts, e.v) :
-        null != load && '' === (load.url ?? '') ? siteOffset(starts, { site: load }) : -1
+        null != load && '' === load.url ? siteOffset(starts, { site: load }) : -1
       return 0 > off ? -1 : keySpan(src, off, P[P.length - 1])?.[0] ?? -1
     }
     const keys = new Set(entries.filter((e) => same(e.path, P)).map(keyAt).filter((k) => 0 <= k))

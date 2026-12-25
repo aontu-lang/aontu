@@ -473,7 +473,7 @@ let AontuJsonic = function AontuLang(jsonic) {
         // come from. jsonic has carried it all along; not reading it is
         // what left a site uneditable (ts/src/site.ts).
         siteAt(v, null == r.o0 ? NO_SITE : tokenSite(r.o0));
-        v.site.url = ctx.meta.multisource ? ctx.meta.multisource.path : '';
+        v.site.url = ctx.meta.multisource?.path ?? '';
         // A keyed rule always carries a path array; a keyless one has none.
         v.path = r.k ? [...r.k.path] : [];
         return v;
@@ -567,7 +567,7 @@ help isolate the syntax error.`,
                 'nil': {
                     val: (r, ctx) => addsite(new NilVal_1.NilVal({ why: 'literal_nil' }), r, ctx)
                 },
-                'any': { val: () => (0, top_1.top)() },
+                'any': { val: (r, ctx) => addsite((0, top_1.top)(), r, ctx) },
                 'map': {
                     val: (r, ctx) => addsite(new ContainerKindVal_1.MapKindVal({}), r, ctx)
                 },
@@ -1178,7 +1178,7 @@ help isolate the syntax error.`,
             else if (null === valnode) {
                 valnode = addsite(new NullVal_1.NullVal({ peg: r.node }), r, ctx);
             }
-            const here = ctx.meta.multisource && ctx.meta.multisource.path;
+            const here = ctx.meta.multisource?.path ?? '';
             // A prefix's value keeps the site its own rule gave it.
             if (null == aname && null != valnode && 'object' === typeof valnode && valnode.site) {
                 if (!writtenElsewhere(valnode, ctx) && !dueSited.has(valnode) &&
@@ -2422,7 +2422,7 @@ function makeModelResolver(options) {
         const loads = ctx?.meta?.aontu?.loads;
         if (Array.isArray(loads)) {
             const at = rule.parent.o0;
-            loads.push({ path, load: { row: at.rI, col: at.cI, url: ctx.meta.multisource?.path } });
+            loads.push({ path, load: { row: at.rI, col: at.cI, url: ctx.meta.multisource?.path ?? '' } });
         }
     };
     return function ModelResolver(spec, popts, rule, ctx, jsonic) {

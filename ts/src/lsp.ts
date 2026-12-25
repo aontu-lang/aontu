@@ -192,7 +192,7 @@ function includesOf(loads: IncludeLoad[], base?: string): Includes {
   return {
     at: (url, load) => {
       // A file's first load is written in a file read before it, so the walk ends.
-      for (let at = load ?? first.get(url); undefined !== at; at = first.get(at.url as string)) {
+      for (let at = load ?? first.get(url); undefined !== at; at = first.get(at.url)) {
         if (!at.url) {
           return at
         }
@@ -758,7 +758,7 @@ function collectHoverCandidates(
   const multiline = '' === spanSrc ? canon.includes('\n') : spanSrc.includes('\n')
   // An included file's row and column mean nothing here.
   if (row >= 1 && col >= 1 && canon.length > 0 && !multiline &&
-    !v.isMap && !v.isList && '' === (v.site.url ?? '')) {
+    !v.isMap && !v.isList && '' === v.site.url) {
     out.push({ val: v, line: row - 1, start: col - 1, end: col - 1 + span })
   }
 

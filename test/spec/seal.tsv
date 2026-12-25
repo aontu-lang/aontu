@@ -240,6 +240,25 @@ copy-before-a-source-held-open	gens	x: close(copy($.y)) & {a: {c: 1}}\ny: {a: op
 copy-of-a-source-that-reads-the-copy	gens	x: copy($.y)\ny: {a: $.x.b, b: 1}	{"x":{"a":1,"b":1},"y":{"a":1,"b":1}}
 copy-of-a-name-that-reads-the-copy	gens	%Y = {a: $.x.c, c: integer}\nx: copy(%Y) & {c: 2}	{"x":{"a":2,"c":2}}
 
+# A seal written in a template stays in a copy, on the members the copied value holds too, wherever the copy is written.
+copy-after-a-sealed-template	err	y: {&: close({a: 1}), b: {}}\nx: copy($.y) & {b: {c: 2}}	at path $.x.b.c
+copy-before-a-sealed-template	err	x: copy($.y) & {b: {c: 2}}\ny: {&: close({a: 1}), b: {}}	at path $.x.b.c
+copy-of-a-literal-with-a-sealed-template	err	x: copy({&: close({a: 1}), b: {}}) & {b: {c: 2}}	at path $.x.b.c
+copy-after-a-sealed-template-of-a-list	err	y: [&: close({a: 1}), {}]\nx: copy($.y) & [{c: 2}]	at path $.x.0.c
+copy-after-a-template-with-a-seal-inside	err	y: {&: {p: close({a: 1})}, b: {}}\nx: copy($.y) & {b: {p: {c: 2}}}	at path $.x.b.p.c
+copy-after-a-sealed-template-of-a-template	err	y: {&: {&: close({a: 1})}, b: {d: {}}}\nx: copy($.y) & {b: {d: {c: 2}}}	at path $.x.b.d.c
+copy-after-a-sealed-template-inside	err	z: {y: {&: close({a: 1}), b: {}}}\nx: copy($.z) & {y: {b: {c: 2}}}	at path $.x.y.b.c
+copy-after-a-sealed-template-a-call-makes	err	y: {b: {a: 1}, &: match(1, 1, close({a: 1}))}\nx: copy($.y) & {b: {c: 2}}	at path $.x.b.c
+copy-after-a-sealed-template-a-name-holds	err	%T = close({a: integer})\ny: {&: %T, b: {a: 1}}\nx: copy($.y) & {b: {c: 2}}	at path $.x.b.c
+copy-after-a-template-that-is-a-type	err	T: type({a: 1})\ny: {&: $.T, b: {}}\nx: copy($.y) & {b: {c: 2}}	at path $.x.b.c
+copy-after-a-sealed-arm-of-a-template	err	y: {&: close({a: 1}) | 2, b: {}}\nx: copy($.y) & {b: {c: 2}}	at path $.x.b.c
+copy-of-a-name-with-a-sealed-template	err	%y = {&: close({a: 1}), b: {}}\nx: copy(%y) & {b: {c: 2}}	at path $.x.b.c
+copy-of-a-copy-of-a-sealed-template	err	y: {&: close({a: 1}), b: {}}\nz: copy($.y)\nx: copy($.z) & {b: {c: 2}}	at path $.x.b.c
+copy-of-a-sealed-template-takes-its-keys	gens	y: {&: close({a: integer}), b: {a: 1}}\nx: copy($.y) & {b: {a: 1}, c: {a: 2}}	{"x":{"b":{"a":1},"c":{"a":2}},"y":{"b":{"a":1}}}
+copy-of-a-member-of-a-sealed-template	gens	y: {&: close({a: 1}), b: {}}\nx: copy($.y.b) & {c: 2}	{"x":{"a":1,"c":2},"y":{"b":{"a":1}}}
+copy-of-a-seal-beside-an-open-template	gens	y: {&: {a: 1}, b: close({a: 1, d: 3})}\nx: copy($.y) & {b: {c: 2}}	{"x":{"b":{"a":1,"c":2,"d":3}},"y":{"b":{"a":1,"d":3}}}
+copy-of-a-sealed-template-reads-its-own-place	gens	y: {&: close({k: key(2)}), b: {}}\nx: copy($.y)	{"x":{"b":{"k":"x"}},"y":{"b":{"k":"y"}}}
+
 # `copy()` copies what each call in its argument makes, and the call reads its own arguments as it
 # does outside a copy. A waiting call is written as the copy it is.
 copy-of-a-match-on-a-sealed-pattern	gens	x: copy({r: match({a: 1, b: 2}, close({a: 1}), "all", "more")})	{"x":{"r":"more"}}

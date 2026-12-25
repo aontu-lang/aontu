@@ -278,12 +278,8 @@ export class Provenance {
       id: v.id,
       lists: this.lists,
       role: roleOf(v),
-      // COALESCED, unlike vet's siteOf: a `why` run reads whatever
-      // source it was handed, and an inline document (a spec row, a
-      // piped stdin) has no file name to stamp. The Go port answers
-      // the empty string for the same value, so the two agree.
       site: {
-        col: v.site.col, file: v.site.url ?? '', len: v.site.len,
+        col: v.site.col, file: v.site.url, len: v.site.len,
         row: v.site.row,
       },
       src: v.site.src,

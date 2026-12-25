@@ -93,13 +93,13 @@ split-type-three-statements	canon	T: type({ A: 1  A2: $.T.A })\nT: type({ B: 2 }
 split-type-issue-repro	gens	T: type({ A: close({ x: integer })  A2: $.T.A })\nT: type({ B: close({ y: integer }) })\na: { k1: $.T.A2 & { x: 1 }  k2: $.T.A2 & { x: 2 } }\nb: { k1: $.T.B & { y: 1 } }\n	{"a":{"k1":{"x":1},"k2":{"x":2}},"b":{"k1":{"y":1}}}
 # The walk's other shapes, each of which is a different arm of it: a
 # LIST supplying the segment rather than a map (both as a member of a
-# marked map and as the whole marked value), a segment NO term has yet
-# -- which defers rather than missing, because the member may arrive
-# with the fold -- and the same segment once a term supplies it.
+# marked map and as the whole marked value), a segment NO term has,
+# which names nothing once every pass is made, and the same segment
+# once a term supplies it.
 split-type-list-member	gens	T: type({ L: [10,20]  L0: $.T.L.1 })\nT: type({ B: 2 })\nout: $.T.L0\n	{"out":20}
 split-type-list-member-canon	canon	T: type({ L: [10,20]  L0: $.T.L.1 })\nT: type({ B: 2 })\n	{"T":{"B":2,"L":[10,20],"L0":20}}
 split-type-whole-value-is-a-list	gens	T: type([1,2])\nT: type([1,2])\nout: $.T.0\n	{"out":1}
-split-type-segment-no-term-has	canon	T: type({ A: 1  Z: $.T.Q })\nT: type({ B: 2 })\n	{"T":type({"A":1,"Z":$.T.Q})&{"B":2}}
+split-type-segment-no-term-has	errc	T: type({ A: 1  Z: $.T.Q })\nT: type({ B: 2 })\n	no_path
 split-type-segment-the-other-term-has	gens	T: type({ A: 1  Z: $.T.Q })\nT: type({ Q: 9 })\nout: $.T.Z\n	{"out":9}
 # The terms of such a conjunct are not all marked maps, and each shape
 # is a different arm of the walk: a BARE LIST beside a pending wrapper,
@@ -112,10 +112,9 @@ split-type-ref-term	gens	U: {A: 1}\nT: type({ A: 1  A2: $.T.A })\nT: $.U\nout: $
 # A segment a LIST term cannot supply, both spellings: past the end,
 # and not an index at all. Neither shortens the path to the container,
 # which is the wrong-value failure ref.tsv's numeric-segment rules
-# exist to refuse; the reference simply never resolves, and the
-# conjunct stands unfolded to say so.
-split-type-list-term-past-end	canon	T: type([$.T.5 5])\nT: [5 5]\n	{"T":[5,5]&type([$.T.5,5])}
-split-type-list-term-not-an-index	canon	T: type([$.T.k 5])\nT: [5 5]\n	{"T":[5,5]&type([$.T.k,5])}
+# exist to refuse; the path names nothing.
+split-type-list-term-past-end	errc	T: type([$.T.5 5])\nT: [5 5]\n	no_path
+split-type-list-term-not-an-index	errc	T: type([$.T.k 5])\nT: [5 5]\n	no_path
 
 # --- A LIST ARGUMENT IS TRANSPARENT TO THE WALK TOO ------------------
 #
@@ -227,6 +226,34 @@ copy-lifts-a-mark-under-a-default	gens	%T = {v?: integer, n?: *type(%U)}\n%U = {
 copy-lifts-a-mark-under-a-default-read-first	gens	t: %T & {n: {v: 1}}\n%T = {v?: integer, n?: *type(%U)}\n%U = {v?: integer}	{"t":{"n":{"v":1}}}
 path-lifts-a-mark-under-a-default	gens	u: type({n: *type({x: 1})})\nt: $.u.n	{"t":{"x":1}}
 path-lifts-a-mark-under-a-default-read-first	gens	t: $.u.n\nu: type({n: *type({x: 1})})	{"t":{"x":1}}
+path-lifts-a-mark-inside-a-default	gens	y: *{a: type("b")} | string\nx: $.y	{"x":{"a":"b"},"y":{}}
+path-lifts-a-mark-inside-a-default-read-first	gens	x: $.y\ny: *{a: type("b")} | string	{"x":{"a":"b"},"y":{}}
+path-lifts-a-mark-deeper-in-a-default	gens	x: $.y\ny: *{a: {b: hide(1)}} | 2	{"x":{"a":{"b":1}},"y":{"a":{}}}
+path-lifts-a-mark-inside-a-default-met	gens	x: $.y & {c: 1}\ny: *{a: type("b")} | string	{"x":{"a":"b","c":1},"y":{}}
+name-lifts-a-mark-inside-a-default	gens	x: %y\n%y = *{a: type("b")} | string	{"x":{"a":"b"}}
+# A copy lifts the marks its template holds too (ruling 10), in either order, for a member it holds and one the use adds.
+path-lifts-a-mark-in-a-template	gens	y: {&: {a: type("b")}, k: {}}\nx: $.y	{"x":{"k":{"a":"b"}},"y":{"k":{}}}
+path-lifts-a-mark-in-a-template-read-first	gens	x: $.y\ny: {&: {a: type("b")}, k: {}}	{"x":{"k":{"a":"b"}},"y":{"k":{}}}
+path-lifts-a-mark-in-a-template-for-the-use	gens	y: {&: {a: hide("b")}, k: {}}\nx: $.y & {m: {}}	{"x":{"k":{"a":"b"},"m":{"a":"b"}},"y":{"k":{}}}
+path-lifts-a-mark-in-a-template-for-the-use-read-first	gens	x: $.y & {m: {}}\ny: {&: {a: hide("b")}, k: {}}	{"x":{"k":{"a":"b"},"m":{"a":"b"}},"y":{"k":{}}}
+path-lifts-a-mark-in-an-inner-template	gens	x: $.y & {k: {o: {}}}\ny: {&: {&: {a: hide(1)}}, k: {m: {}}}	{"x":{"k":{"m":{"a":1},"o":{"a":1}}},"y":{"k":{"m":{}}}}
+path-lifts-a-mark-in-a-list-template	gens	x: $.y\ny: [&: {a: type("b")}, {}]	{"x":[{"a":"b"}],"y":[{}]}
+path-lifts-a-mark-in-a-default-in-a-template	gens	x: $.y\ny: {&: *{a: type("b")} | string, k: {}}	{"x":{"k":{"a":"b"}},"y":{"k":{}}}
+path-lifts-a-mark-in-a-call-in-a-template	gens	x: $.y & {m: {}}\ny: {&: maybe({a: hide(1)}), k: {}}	{"x":{"k":{"a":1},"m":{"a":1}},"y":{"k":{}}}
+path-lifts-a-mark-in-a-match-in-a-template	gens	x: $.y\ny: {&: {m: match(1, 1, hide({a: 1}))}, k: {}}	{"x":{"k":{"m":{"a":1}}},"y":{"k":{}}}
+path-lifts-a-mark-in-a-match-in-a-list-template	gens	x: $.y\ny: [&: {m: match(1, 1, hide({a: 1}))}, {}]	{"x":[{"m":{"a":1}}],"y":[{}]}
+path-lifts-a-mark-around-a-template	gens	x: $.y\ny: {&: hide({a: hide(1)}), k: {}}	{"x":{"k":{"a":1}},"y":{"k":{}}}
+path-leaves-out-a-marked-element-of-a-template	gens	x: $.y\ny: {&: {a: [hide(1), 2]}, k: {}}	{"x":{"k":{"a":[2]}},"y":{"k":{"a":[2]}}}
+name-lifts-a-mark-in-a-template	gens	x: %y & {m: {}}\n%y = {&: {a: type("b")}, k: {}}	{"x":{"k":{"a":"b"},"m":{"a":"b"}}}
+copy-lifts-a-mark-in-a-template	gens	x: copy($.y)\ny: {&: {a: type("b")}, k: {}}	{"x":{"k":{"a":"b"}},"y":{"k":{}}}
+copy-lifts-a-mark-in-its-own-template	gens	x: copy({&: {h: hide(1), v: 2}, b: {}}) & {c: {}}	{"x":{"b":{"h":1,"v":2},"c":{"h":1,"v":2}}}
+copy-lifts-a-mark-in-its-own-list-template	gens	x: copy([&: {h: type(1), v: 2}, {}])	{"x":[{"h":1,"v":2}]}
+copy-lifts-a-mark-in-its-own-inner-template	gens	x: copy({p: {&: {&: {h: hide(1)}}, b: {c: {}}}})	{"x":{"p":{"b":{"c":{"h":1}}}}}
+copy-lifts-a-mark-in-a-call-in-its-own-template	gens	x: copy({&: match(1, 1, {a: hide(1)}), c: {}})	{"x":{"c":{"a":1}}}
+copy-lifts-a-mark-in-a-default-in-its-own-template	gens	x: copy({&: *{a: hide(1)} | {b: 2}, c: {}})	{"x":{"c":{"a":1}}}
+copy-keeps-its-own-template-closed	errc	x: copy({&: close({a: hide(1)}), b: {}}) & {b: {c: 2}}	closed
+template-copies-a-template-without-its-marks	gens	x: {&: $.t, k: {j: {}}}\nt: {&: {a: hide(1)}}	{"t":{},"x":{"k":{"j":{"a":1}}}}
+type-copy-keeps-a-template-closed	errc	T: type({&: {a: hide(1)}, k: {}})\nx: $.T & {m: {}}	closed
 
 # A call in a type() or hide() met with other terms reads a member as the terms meet it (#1312).
 marked-meet-call-reads-the-terms	gens	T: type({s: integer, e: match(.s, 1, 2, 3)}) & {s: 1, e: 2}\nv: $.T.e	{"v":2}
@@ -238,7 +265,7 @@ marked-meet-call-reads-below-a-map	gens	T: type({s: {k: integer}, e: match(.s.k,
 marked-meet-call-reads-a-list	gens	T: type([integer, match(.0, 1, 2, 3)]) & [1, 2]\nv: $.T.1	{"v":2}
 marked-meet-call-reads-from-the-root	gens	T: type({s: integer, e: match($.T.s, 1, 2, 3)})\nT: {s: 1, e: 2}\nv: $.T	{"v":{"e":2,"s":1}}
 marked-meet-filter-reads-the-terms	gens	T: type({s: {&: {k: integer}}, e: filter(.s, {k: 1})}) & {s: {a: {k: 1}, b: {k: 2}}}\nv: $.T.e	{"v":{"a":{"k":1}}}
-marked-meet-call-reads-a-conflict	errc	T: type({s: integer, e: match(.s, 1, 2, 3)}) & {s: "x"}\nv: $.T.e	mapval_no_gen
+marked-meet-call-reads-a-conflict	errc	T: type({s: integer, e: match(.s, 1, 2, 3)}) & {s: "x"}\nv: $.T.e	no_scalar_unify
 marked-meet-call-waits-for-a-kind	gens	T: type({s: integer, e: match(.s, 1, 2, 3)}) & {t: 1}\nv: $.T.t	{"v":1}
 marked-meet-call-reads-a-template	gens	T: type({&: {n: *1 | integer}, a: {}, e: match(.a, {n: 1}, {n: 2}, {n: 3})}) & {a: {n: 1}}\nv: $.T.e	{"v":{"n":2}}
 marked-meet-call-reads-beside-a-template	gens	T: type({&: string, s: string, e: match(.s, "a", "x", "y")}) & {s: "b", t: "c"}\nv: $.T.e	{"v":"y"}
@@ -252,3 +279,46 @@ marked-meet-map-with-a-path-to-a-scalar	errc	T: type({s: integer, e: match(.s, 1
 marked-meet-list-with-a-map	errc	T: type([integer, .0 + 1]) & {a: 1}	list
 marked-meet-list-with-map	errc	T: type([integer, .0 + 1]) & map	list
 marked-meet-list-with-a-scalar	errc	T: type([integer, .0 + 1]) & "a"	list
+
+# A mark whose argument waits for good beside other terms is refused as the mark around the whole meet is: a conflict
+# in it, and a path that names nothing, in both spellings. What waits on a kind alone still generates nothing.
+marked-meet-conflict-beside-a-lost-path	errc	v: type({s: integer, u: .t}) & {s: "a"}	no_scalar_unify
+marked-meet-conflict-beside-a-lost-path-inside	errc	v: type({s: integer, u: .t} & {s: "a"})	no_scalar_unify
+marked-meet-conflict-names-its-member	err	v: type({s: integer, u: .t}) & {s: "a"}	Cannot unify values at path $.v.s
+marked-meet-lost-path	errc	v: type({s: integer, u: .t}) & {s: 1}	no_path
+marked-meet-lost-path-inside	errc	v: type({s: integer, u: .t} & {s: 1})	no_path
+marked-meet-lost-path-names-its-member	err	v: type({s: integer, u: .t}) & {s: 1}	Cannot resolve value at path $.v.u
+marked-meet-lost-path-in-a-bound	errc	v: hide({s: integer, u: min(.t)}) & {s: 1}	no_path
+marked-meet-lost-path-in-a-bound-inside	errc	v: hide({s: integer, u: min(.t)} & {s: 1})	no_path
+marked-meet-lost-path-beside-a-kind	errc	v: hide({s: integer, u: min(.t)}) & map	no_path
+marked-meet-lost-path-beside-a-kind-inside	errc	v: hide({s: integer, u: min(.t)} & map)	no_path
+marked-meet-conflict-beside-a-call	errc	v: type({s: integer, u: upper(.w), w: string}) & {s: "a"}	no_scalar_unify
+marked-meet-conflict-beside-a-call-inside	errc	v: type({s: integer, u: upper(.w), w: string} & {s: "a"})	no_scalar_unify
+marked-meet-conflict-beside-an-operator	errc	v: hide({s: integer, u: .w + 1, w: integer}) & {s: "a"}	no_scalar_unify
+marked-meet-conflict-beside-an-operator-inside	errc	v: hide({s: integer, u: .w + 1, w: integer} & {s: "a"})	no_scalar_unify
+marked-meet-conflict-in-a-list-value	errc	v: hide([integer, min(.4)]) & ["a", 2]	no_scalar_unify
+marked-meet-conflict-in-a-list-value-inside	errc	v: hide([integer, min(.4)] & ["a", 2])	no_scalar_unify
+marked-meet-conflict-of-two-marks	errc	v: hide({s: integer, u: min(.t)}) & hide({s: "a"})	no_scalar_unify
+marked-meet-conflict-of-two-marks-inside	errc	v: hide({s: integer, u: min(.t)} & hide({s: "a"}))	no_scalar_unify
+marked-meet-conflict-under-a-second-mark	errc	v: type(hide({s: integer, u: .t})) & {s: "a"}	no_scalar_unify
+marked-meet-conflict-under-a-second-mark-inside	errc	v: type(hide({s: integer, u: .t}) & {s: "a"})	no_scalar_unify
+marked-meet-conflict-mark-written-last	errc	v: {s: "a"} & hide({s: integer, u: .t})	no_scalar_unify
+marked-meet-conflict-of-three-terms	errc	v: hide({s: integer, u: .t}) & {s: number} & {s: "a"}	no_scalar_unify
+marked-meet-waits-on-a-kind	gens	v: type({s: integer, u: upper(.w), w: string}) & {s: 1}	{}
+marked-meet-waits-on-a-kind-inside	gens	v: type({s: integer, u: upper(.w), w: string} & {s: 1})	{}
+marked-meet-supplied-by-its-terms	gens	v: hide({s: integer, u: upper(.w)}) & {s: 1, w: "a"}\nz: $.v.u	{"z":"A"}
+# Each place such a meet can stand at.
+marked-meet-refused-at-the-root	errc	hide({s: integer, u: .t}) & {s: "a"}	no_scalar_unify
+marked-meet-refused-at-the-root-inside	errc	hide({s: integer, u: .t} & {s: "a"})	no_scalar_unify
+marked-meet-refused-in-a-map	err	v: {k: hide({s: integer, u: .t}) & {s: "a"}}	at path $.v.k.s
+marked-meet-refused-in-a-list	err	v: [hide({s: integer, u: .t}) & {s: "a"}]	at path $.v.0.s
+marked-meet-refused-in-a-marked-meet	err	v: hide({k: hide({s: integer, u: .t}) & {s: "a"}, m: upper(.w), w: string}) & {n: 1}	at path $.v.k.s
+marked-meet-refused-under-a-close	err	v: close(hide({s: integer, u: upper(.w), w: string}) & {s: "a"})	at path $.v.s
+marked-meet-refused-under-a-close-in-a-meet	err	v: hide({k: close(hide({s: integer, u: upper(.w), w: string}) & {s: "a"})}) & {k: map}	at path $.v.k.s
+marked-meet-refused-under-a-rider	errc	v: deprecate(hide({s: integer, u: upper(.w), w: string}) & {s: "a"}, "m")	no_scalar_unify
+marked-meet-refused-beside-a-check	errc	v: {k: hide({s: integer, u: upper(.w), w: string}) & {s: "a"}, n: integer} & must({n: min(.m)}, "m")	no_scalar_unify
+marked-meet-refused-in-an-unused-name	err	%N = hide({s: integer, u: .t}) & {s: "a"}\nv: 1	at path $.%N.s
+marked-meet-refused-in-an-unused-name-inside	err	%N = hide({s: integer, u: .t} & {s: "a"})\nv: 1	at path $.%N.s
+marked-meet-in-a-name-the-use-supplies	gens	%N = hide({s: integer, u: upper(.w), w: string}) & {s: 1}\nv: %N & {w: "a"}	{"v":{"s":1,"u":"A","w":"a"}}
+marked-meet-in-an-emit-table	gens	%R = {match: any, body: [{v: _, h: hide({s: _}) & {n: 1}}]}\nout: emit([1, 2], %R)	{"out":[{"h":{"n":1,"s":1},"v":1},{"h":{"n":1,"s":2},"v":2}]}
+marked-meet-refused-in-an-emit-table	errc	%R = {match: any, body: [{v: _, h: hide({s: _}) & {s: 1}}]}\nout: emit([1, 2], %R)	scalar_value
