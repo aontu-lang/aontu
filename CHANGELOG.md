@@ -247,6 +247,44 @@ where the cached package's own lockfile pinned it before: an import of
 the package that needs it is `module_integrity`. `aontu sync` writes the
 entry.
 
+### A bare `close()` in a name's body is read where the name is used
+
+Both engines (ruling 161). A name stands for what it is written as, so
+with `%Y = close() & {b: 1}`, `x: %Y & {c: 1}` is
+`close() & {b: 1} & {c: 1}`: `x` holds both keys and is closed to a
+third. The engines sealed the name's own value, and refused the key `c`
+as `closed`. The definition read it so already and stands.
+
+With `%Y = close() & {b: 1}` declared:
+
+| Document | Data | 0.77.1 | Now |
+|---|---|---|---|
+| `x: %Y & {c: 1}` | | `closed` | `{"x": {"b": 1, "c": 1}}` |
+| the same | `{"x": {"d": 1}}` | `error` | `invalid` |
+| `%Z = %Y & {d: 1}`, `x: %Z & {c: 1}` | | `closed` | `{"x": {"b": 1, "c": 1, "d": 1}}` |
+| `x: {&: %Y & {c: 1}}` | `{"x": {"m": {"c": 1}}}` | `invalid` | `valid` |
+| `x: *(%Y & {c: 1}) \| 2` | | `{"x": 2}` | `{"x": {"b": 1, "c": 1}}` |
+| `x: copy(%Y)` | `{"x": {"c": 1}}` | `valid` | `invalid` |
+| `%K = close() & map`, `x: %K & {c: 1}` | `{"x": {"d": 1}}` | `valid` | `invalid` |
+
+The last two are documents that the seal missed: `copy()` lost it, and a
+name whose body holds no map or list to seal, only a kind or a check,
+dropped the call. A bare `close()` in a template beneath another,
+`x: {&: {u: close() & {b: 1}} & {u: {c: 1}}}`, takes the data's `c` now
+with no name either, as the definition does. The hash of a `copy()` of
+such a name moves with its seal.
+
+`aontu jsonschema` writes a use that adds a key in place, where the
+name's definition would refuse it. A template that meets such a name
+with another term crosses open, and the export reports the seal.
+
+`close(v)` with an argument, a seal written in a map and a path to a
+sealed value answer as before.
+
+Rows: `bare-close-in-a-name` on in `test/spec/alias.tsv`,
+`vet-bare-close-in-a-name-seals-the-meet` on in `test/spec/vet.tsv`, and
+`export-name-with-a-bare-close` on in `test/spec/jsonschema.tsv`.
+
 ## 0.77.1 — 2026-12-25
 
 The defects found in 0.77.0, fixed in both engines, and the first

@@ -16,6 +16,7 @@ import {
 
 import { walk, walkPrefs } from '../utility'
 import { bareDirective } from './ConjunctVal'
+import { ALIAS_NAME_RE, aliasBareName } from '../aliasname'
 import { FeatureVal } from './FeatureVal'
 import { top } from './top'
 
@@ -56,7 +57,7 @@ class SealVal extends FeatureVal {
       sealBag(out, this.closed, true)
       return out
     }
-    return peer
+    return this.closed ? shutLater(ctx, p) : peer
   }
 
   get canon() {
@@ -76,6 +77,29 @@ type Later = (cj: Val) => Val | undefined
 
 function sealCjo(closed: boolean): number {
   return closed ? 130000 : 25000
+}
+
+
+// A name's body stands where the name is used, so its bare close() waits on a term that holds no key (ruling 161).
+function shutLater(ctx: AontuContext, t: any): Val {
+  if ((true !== t.isMapKind && true !== t.isListKind && true !== t.isConstraint) ||
+    !ALIAS_NAME_RE.test(aliasBareName('' + ctx.path[0]))) {
+    return t
+  }
+  const out = t.clone(ctx, { path: t.path })
+  out.shuts = true
+  return out
+}
+
+
+// The terms a term adds to a meet: the close() that waits on it acts there.
+function shutTerms(t: any): Val[] {
+  if (true !== t.shuts) {
+    return [t]
+  }
+  const bare = Object.assign(Object.create(Object.getPrototypeOf(t)), t)
+  bare.shuts = undefined
+  return [bare, new SealVal({ closed: true } as any)]
 }
 
 
@@ -109,9 +133,10 @@ function sealTree(v: any, closed: boolean, dir: boolean = false, ctx?: AontuCont
   if ((true !== v?.isMap && true !== v?.isList) || (closed && true === v.opened)) {
     return false
   }
+  // A bare close() over a sealed bag adds no key to it.
+  v.dirSealed = closed && dir && (!v.closed || v.dirSealed)
   v.closed = closed
   v.opened = !closed
-  v.dirSealed = closed && dir
   const cj: any = v.spread.cj
   let tmpl: any = undefined
   if (undefined !== ctx && (true === cj?.isMap || true === cj?.isList)) {
@@ -282,15 +307,15 @@ function liftMarks(v: Val): Val {
 
 
 // A copy stands at another place, so a seal its target's place made is a seal of the value there.
-function fixSeals(v: any, path: boolean): void {
+function fixSeals(v: any): void {
   if (true === v?.isMap || true === v?.isList) {
     v.dirSealed = false
     for (const key of Object.keys(v.peg)) {
-      fixSeals(v.peg[key], path)
+      fixSeals(v.peg[key])
     }
   }
-  else if (path) {
-    arms(v).forEach((arm) => fixSeals(arm, path))
+  else {
+    arms(v).forEach(fixSeals)
   }
 }
 
@@ -324,6 +349,8 @@ const takes = (bag: any, peer: any): boolean => true === bag.dirSealed && true !
 export {
   SealVal,
   sealCjo,
+  shutLater,
+  shutTerms,
   sealTree,
   sealBag,
   sealChild,

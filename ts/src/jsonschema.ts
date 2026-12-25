@@ -15,7 +15,8 @@ import { recordLayers, unionRecords } from './rider'
 import { cmpCodePoint } from './keyorder'
 import { exactJSON } from './exactjson'
 import { ALIAS_NAME_RE, aliasPathSegment } from './aliasname'
-import { settledTrials } from './walk'
+import { settledTrials, walkVals } from './walk'
+import { sealish } from './val/ConjunctVal'
 import { top } from './val/top'
 import { containsRecurseOf, declaration, throughRider, unmarked, walkTarget } from './val/RecurseVal'
 import { failureFinding } from './vet'
@@ -790,8 +791,59 @@ function fromValRef(ctx: Ctx, path: string[], v: any): any {
   const defs: Def[] = v.via.map((key: string) => defOf(ctx, [key]))
   const own = plainOf(ctx, path, v)
   const same = defs.find((def) => own.text === plainOf(ctx, def.path, def.value).text)
-  return undefined !== same ? refTo(ctx, same.target) : beside(ctx, defs,
-    true === ctx.scratch ? own.schema : withRiders(fromValInner(ctx, path, v), v))
+  if (undefined !== same) {
+    return refTo(ctx, same.target)
+  }
+  const out = true === ctx.scratch ? own.schema : withRiders(fromValInner(ctx, path, v), v)
+  const held = defs.filter((def) => !outgrown(def.value, v))
+  return 0 === held.length ? out : beside(ctx, held, out)
+}
+
+
+// Whether a use adds a key to what a bare close() in its name's body seals, which the definition then refuses.
+function outgrown(def: any, use: any): boolean {
+  if ((true === def.isMap && true === use.isMap) || (true === def.isList && true === use.isList)) {
+    return Object.keys(use.peg).some((k) => {
+      const held = def.peg[k] ?? def.spread.cj
+      return undefined === held ? true === def.dirSealed : outgrown(held, use.peg[k])
+    })
+  }
+  return true !== def.isSeal && sealsBare(def)
+}
+
+
+// A name in a waiting meet without its bare close(), which seals the meet and no term of it.
+function unsealed(ctx: Ctx, v: any): any {
+  const held = true === v.isRef ? v.expansion :
+    true === v.isMap || true === v.isList || true === v.isDisjunct || true === v.isPref ? v : undefined
+  if (!sealsBare(held)) {
+    return v
+  }
+  const out = held.clone(ctx.refs.actx, { path: held.path })
+  if (true === out.isPref) {
+    out.peg = unsealed(ctx, out.peg)
+  }
+  else if (true === out.isMap || true === out.isList || true === out.isJunction) {
+    out.closed = true === out.closed && true !== out.dirSealed
+    out.dirSealed = false
+    for (const k of Object.keys(out.peg)) {
+      out.peg[k] = unsealed(ctx, out.peg[k])
+    }
+  }
+  return out
+}
+
+
+function sealsBare(v: any): boolean {
+  let found = false
+  const seen = new Set()
+  const visit = (t: any): boolean => {
+    found = found || sealish(t)
+    walkVals(t.expansion, visit, seen)
+    return !found
+  }
+  walkVals(v, visit, seen)
+  return found
 }
 
 
@@ -1175,7 +1227,11 @@ function fromValInner(ctx: Ctx, path: string[], v: any): any {
 
   // A meet still waiting is each of its terms at once, as allOf is.
   if (true === v.isConjunct && Array.isArray(v.peg)) {
-    return { allOf: v.peg.map((t: any) => fromVal(ctx, path, t)) }
+    const terms = v.peg.map((t: any) => unsealed(ctx, t))
+    if (terms.some((t: any, i: number) => t !== v.peg[i])) {
+      lose(ctx, path, 'close', SEAL_LOST)
+    }
+    return { allOf: terms.map((t: any) => fromVal(ctx, path, t)) }
   }
 
   lose(ctx, path, residueName(v), NOT_YET)

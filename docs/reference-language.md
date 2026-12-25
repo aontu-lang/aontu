@@ -3745,7 +3745,9 @@ Example: `v: bytes("68656c6c6f", "hex")` generates `"aGVsbG8="`, and `v: bytes` 
 
 Seal a map/list against extra keys, at every depth beneath it. With
 no argument, seal whatever map or list it meets: `close() & {}` is a
-closed empty map.
+closed empty map. In a name's body it seals what the name meets where
+it's used: with `%Y = close() & {b:1}`, `%Y & {c:1}` is `{b:1,c:1}`,
+closed to a third key.
 
 Example: see [closed values](#closed-values-close--open)
 
@@ -7788,6 +7790,38 @@ close([1,2]) & [1,2,3]          → error: closed
 close({x:{y:1}}) & {x:{z:2}}    → error: closed
 close({x:1}) & close({y?:2})    → error: closed
 ```
+
+**A bare `close()` seals the place it stands at.** With no argument, the
+call seals what every term at its place makes together, so `close() &
+{b:1} & {c:1}` holds `b` and `c` and refuses a third key. A
+[name](#aliases-) stands for what it's written as, so a bare `close()`
+in its body is read where the name is used, and each use seals its own
+value:
+
+```aontu
+%Y = close() & { b:1 }
+x: %Y & { c:1 }
+y: %Y
+```
+
+```json
+{"x":{"b":1,"c":1},"y":{"b":1}}
+```
+
+`close(v)` seals `v` before the name meets anything, and a path copies a
+value its place has sealed already. With `%C = close({b:1})` and
+`z: close() & {b:1}` declared, and the `%Y` above:
+
+```
+%Y & {c:1} & close({b:1})       → error: closed
+%C & {c:1}                      → error: closed
+$.z & {c:1}                     → error: closed
+```
+
+Rows `bare-close-in-a-name` on of
+[`test/spec/alias.tsv`](../test/spec/alias.tsv) and
+`vet-bare-close-in-a-name-seals-the-meet` on of
+[`test/spec/vet.tsv`](../test/spec/vet.tsv) hold both engines to it.
 
 **A member of a closed map may read a member beside it.** A seal
 changes which keys a map takes and nothing about the values it holds,

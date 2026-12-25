@@ -313,6 +313,10 @@ func driveArg(ctx *Ctx, a Val) Val {
 }
 
 func uniteRaw(ctx *Ctx, a, b Val) Val {
+	if nil != a && nil != b && ((a.shut() && !isTop(b)) || (b.shut() && !isTop(a))) {
+		return newConjunct([]Val{a, b}).Unify(top(), ctx)
+	}
+
 	// ABSENCE IS THE UNIT OF THE MEET. The dispatch below is
 	// the LEFT operand's, so `&` commutes only if it is answered here.
 	if nil != a && nil != b {
