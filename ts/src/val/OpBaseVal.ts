@@ -131,6 +131,7 @@ class OpBaseVal extends FeatureVal {
           true === this.peg[i].isRef && v.done && true !== v.isScalar ? this.peg[i] : v)
       }))
       out.path = this.path
+      ctx.prov?.drove(this, out)
 
     }
     else if (peer.isNil) {

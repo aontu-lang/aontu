@@ -38,6 +38,7 @@ export declare class Provenance {
     moved(path: string[], list: number, kept: number[]): void;
     joined(path: string[], list: number, into: number): void;
     writtenFrom(v: any): void;
+    drove(from: any, to: any): void;
     record(path: string[], a: any, b: any, out: any): void;
     private recordAt;
     private contribute;

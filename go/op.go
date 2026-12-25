@@ -136,6 +136,9 @@ func (o *PlusOpVal) Unify(peer Val, ctx *Ctx) Val {
 		np := newPlusOp(newpeg[0], newpeg[1])
 		np.path = cp(o.path)
 		o.sited(np)
+		if nil != ctx.prov {
+			np.setInnerOf(o)
+		}
 		out = np
 	} else if peer.Nil() {
 		out = peer

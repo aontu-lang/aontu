@@ -368,6 +368,11 @@ func admitsAs(ctx *Ctx, trial, value Val, own any, path []string, marked bool) (
 
 func trialVerdict(ctx *Ctx, trial, value Val, own any, path []string, marked bool) bool {
 	tctx := trialCtx(ctx)
+	if nil != ctx.prov {
+		outer := ctx.prov.place
+		defer func() { ctx.prov.place = outer }()
+		ctx.prov.place = path
+	}
 	if marked {
 		trial = clonePath(trial, path)
 	} else {

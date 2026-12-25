@@ -1053,15 +1053,22 @@ Rows: `key-*-an-absent-element*`, `key-behind-*` and their kin of
 `test/spec/root-paths.tsv`, and `why-*` of `test/spec/why.tsv`, where
 `aontu model why` names the sources of the element a position holds.
 
-### `model why` lists a call that waits as its author wrote it
+### `model why` lists a call and a sum as their author wrote them
 
-In TypeScript, which now answers as Go does. With `k: integer` and
-`x: match($.k, 2, {a: 5}, {a: 1})`, `aontu model why '$.x'` listed the
-call with what it had read of `$.k`, `match(integer,2,{"a":5},{"a":1})`.
-A template written inside another template has the role `spread`, as the
-outer one has.
+In both engines. With `xs: [{name: web}, {name: db}]` and
+`out: each($.xs, {n: at(_, name)})`, `aontu model why '$.out.0'` listed
+the call with what it had read, `each([{"name":"web"},…],{"n":nil})`.
+It lists `each($.xs,{"n":at(_,"name")})`, and a call within a call, a sum
+or a choice is written the same way. TypeScript lists a field's own sum
+or call where the field reads its siblings in a copy of a type, as
+`.host+":"+.port` for `url`. A template written inside another template
+has the role `spread`, as the outer one has.
 
-Rows: `why-of-a-*` of `test/spec/why.tsv`.
+In Go, the list holds the part of a check that reads the field, as in
+TypeScript: `min(.x)` at `$.a.y` for
+`a: {x: 1, y: 2} & must({y: min(.x)}, "m")`.
+
+Rows: `why-of-*` of `test/spec/why.tsv`.
 
 ### The hash form keeps what a `maybe()` waits for, and equal kinds fold in Go
 

@@ -412,6 +412,7 @@ class FuncBaseVal extends FeatureVal_1.FeatureVal {
                     out.site.len = this.site.len;
                     out.site.src = this.site.src;
                     out.path = this.path;
+                    ctx.prov?.drove(this, out);
                     why += 'top';
                 }
                 else if (peer.isNil) {

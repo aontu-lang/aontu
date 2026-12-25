@@ -19,7 +19,7 @@ system to this engine (findings 142 to 146 and 149 to 151), a default
 over a waiting call (#1184) with what the definition's answers showed
 beside it (findings 152 to 165, 171, 172 and 188 to 194), and a rule
 over a record's own fields, which waits for the data now (#1312), with
-the seals, the arms and the `vet --at` it touches. Findings 195 to 246
+the seals, the arms and the `vet --at` it touches. Findings 195 to 247
 are what stands.
 
 The pull request that carries this note dates the changelog for 0.77.0,
@@ -128,7 +128,7 @@ file operand read by its extension is done; the pins, the output flag,
 5. **Whether to file the findings below that no ruling covers**: 1 to
    21, 33 to 36, 46 to 48, 91, 96 to 100, 102, 103, 105 to 111, 113 to
    125, 127 to 129, 131 to 141, 147, 148, 166 to 170, 173 to 187 and
-   195 to 246. Each of the others says whether it is ruled or fixed.
+   195 to 247. Each of the others says whether it is ruled or fixed.
    And the questions in the last section, each settled conservatively in
    the building and each the maintainer's to change.
 6. **The questions put on 2026-12-23**, the last section's first part:
@@ -1402,13 +1402,15 @@ turned up, on the engines it leaves. The two engines answer each alike.
     definition or with the name written first. And a table written as a
     call, `emit([1], each([1], {match: 1, body: ["x"]}))`, is
     `emit_table` in every version, and the table in the definition.
-232. **What `model why` lists of a call that waits inside another.** Go
-    lists the inner call's argument beside the outer call, as for
-    `when(true, maybe(.zz), 2)` and
-    `filter([1], maybe(match(1, 2, $.zz, 1)))`, and TypeScript the outer
-    call alone. TypeScript prints a call in an arm of a choice with what
-    it has read, `*match("a", boolean, "b", 1)`, and Go as its author
-    wrote it, `*match($.y, boolean, "b", 1)`. The answers agree.
+232. **What `model why` lists, where the engines differ.** Asked at
+    every path of the 6,443 row documents that evaluate, 20,129 paths,
+    they list something else at 126, in 94 documents, and give one value
+    at all of them. What differs: the row of what follows a string that
+    spans lines (finding 247); the column of an optional element of a
+    list, `[x?: 1]`; the place of a member that two templates write,
+    which neither knows; `_` in a call at a member, which TypeScript
+    writes as the value it stood for; and a `pick()` or a `sort()` of
+    a call, where TypeScript lists the answer, `[3]`, and Go the call.
 233. **A template beside a check, in the definition.** It finds no place
     beneath a container that meets a check, as no path does in the
     engines (#748), so `x: {&: {i: key()}} & contains(any)` with
@@ -1510,6 +1512,11 @@ turned up, on the engines it leaves. The two engines answer each alike.
     `test/spec/gen-close.tsv` holds, and `{"d":{"a":{"x":1,"y":2}}}` in
     the definition. It takes a new child there too, `& {b: {y: 2}}`,
     which every version of the engines refuses. The same for `each()`.
+247. **A quoted string with an escaped line break, in TypeScript.** Its
+    lexer counts no line for a backslash at the end of a line within
+    `"…"`, so every place after such a string is named that many lines
+    too early, in an error's frame and in `model why`. Go counts them.
+    The matcher is `@tabnas/parser`'s, and 0.76.3 does the same.
 
 ## The language server, for what follows
 
