@@ -87,6 +87,7 @@ declare abstract class Val {
     reldecl?: DeclRecord;
     link?: string;
     linkto?: string[];
+    shuts?: boolean;
     flows?: [string, Val][];
     relates?: Val[];
     relroot?: boolean;

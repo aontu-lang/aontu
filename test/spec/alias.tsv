@@ -772,3 +772,40 @@ alias-a-waiting-atom-renders-as-its-snapshot	canon	%P = nof(1, empty(), { s?: em
 alias-a-snapshot-taken-in-a-trial-renders-alike	canon	%P = nof(1, empty(), { s?: empty(), &: match(key(0), "s", any, nil) })\nd?: nof(min(1), %P, { &: %P }) & nof(min(1), %P, { &: %P })	{"d"?:nof(min(1),nof(1,empty(),{&:match(key(0),"s",any,nil),"s"?:empty()}),{&:nof(1,empty(),{&:match(key(0),"s",any,nil),"s"?:empty()&match(key(0),"s",any,nil)})})}
 alias-that-reaches-itself-generates	gens	%S & {\n%S = { d?: { &: nof(min(1), %S, %A) } }\n%A = [&: string] & unique()\nd: { x: ["a", "b"], y: { d: { z: ["c"] } } }\n}	{"d":{"x":["a","b"],"y":{"d":{"z":["c"]}}}}
 alias-reached-through-a-recursive-alias-generates	gens	y?: { &: nof(1, %A, number) }\n%A = { p?: { &: nof(1, %B, number) } }\n%B = { q?: { &: nof(1, %B, number) } }\ny: { a: 1, b: { p: { c: 2, e: { q: { f: 3, g: { q: { h: 4 } } } } } } }	{"y":{"a":1,"b":{"p":{"c":2,"e":{"q":{"f":3,"g":{"q":{"h":4}}}}}}}}
+# A bare close() in a name's body is read where the name is used, and
+# seals what the use adds as well; one with an argument, a seal in a map
+# and a bare close() a path brings hold what they are written on. The
+# definition gives the answer of each. vet.tsv holds what data may add.
+bare-close-in-a-name	gens	%Y = close() & {b: 1}\nx: %Y & {c: 1}	{"x":{"b":1,"c":1}}
+bare-close-in-a-name-by-statement	gens	%Y = close() & {b: 1}\nx: %Y\nx: {c: 1}	{"x":{"b":1,"c":1}}
+bare-close-in-a-name-each-use	gens	%Y = close() & {b: 1}\nx: %Y & {c: 1}\ny: %Y & {d: 1}	{"x":{"b":1,"c":1},"y":{"b":1,"d":1}}
+bare-close-in-two-names	gens	%Y = close() & {b: 1}\n%W = close() & {c: 1}\nx: %Y & %W	{"x":{"b":1,"c":1}}
+bare-close-in-a-name-beside-a-name	gens	%Y = close() & {b: 1}\n%W = {c: 1}\nx: %Y & %W	{"x":{"b":1,"c":1}}
+bare-close-through-a-second-name	gens	%Y = close() & {b: 1}\n%Z = %Y & {d: 1}\nx: %Z & {c: 1}	{"x":{"b":1,"c":1,"d":1}}
+bare-close-below-a-name	gens	%Y = {u: close() & {b: 1}}\nx: %Y & {u: {c: 1}}	{"x":{"u":{"b":1,"c":1}}}
+bare-close-of-a-list-in-a-name	gens	%Y = close() & [1]\nx: %Y & [1, 2]	{"x":[1,2]}
+bare-close-in-a-name-in-a-template	gens	%Y = close() & {b: 1}\nx: {&: %Y, m: {c: 1}}	{"x":{"m":{"b":1,"c":1}}}
+bare-close-in-a-name-template-term	gens	%Y = close() & {b: 1}\nx: {&: %Y & {c: 1}, m: {}}	{"x":{"m":{"b":1,"c":1}}}
+bare-close-in-a-template-in-a-name	gens	%Y = {&: close() & {b: 1}}\nx: %Y & {m: {c: 1}}	{"x":{"m":{"b":1,"c":1}}}
+bare-close-in-a-name-as-an-argument	gens	%Y = close() & {b: 1}\nx: maybe(%Y) & {c: 1}	{"x":{"b":1,"c":1}}
+bare-close-in-a-name-under-close	errc	%Y = close() & {b: 1}\nx: close(%Y) & {c: 1}	closed
+bare-close-in-a-name-in-pack	gens	%Y = close() & {b: 1}\nx: pack({k: {}}, %Y & {c: 1})	{"x":{"k":{"b":1,"c":1}}}
+bare-close-in-a-name-in-each	gens	%Y = close() & {b: 1}\nx: each([{}], %Y & {c: 1})	{"x":[{"b":1,"c":1}]}
+bare-close-in-a-name-as-a-default	gens	%Y = close() & {b: 1}\nx: *(%Y & {c: 1}) | 2	{"x":{"b":1,"c":1}}
+bare-close-on-an-arm-of-a-name	gens	%Y = (close() & {b: 1}) | 2\nx: %Y & {c: 1}	{"x":{"b":1,"c":1}}
+bare-close-on-a-choice-in-a-name	errc	%Y = close() & ({b: 1} | {d: 1})\nx: %Y & {c: 1, b: 1}	disjunct_no_gen
+bare-close-on-a-default-in-a-name	gens	%Y = close() & *{b: 1}\nx: %Y & {c: 1}	{"x":{"b":1,"c":1}}
+bare-close-in-the-name-of-a-type	errc	%Y = type(close() & {b: 1})\nx: %Y & {c: 1}	closed
+bare-close-in-a-name-in-a-type	gens	%Y = close() & {b: 1}\nt: type(%Y & {c: 1})\nx: $.t	{"x":{"b":1,"c":1}}
+bare-close-in-a-hidden-name	gens	%Y = close() & {b: 1}\nh: hide(%Y & {c: 1})\nx: $.h	{"x":{"b":1,"c":1}}
+bare-close-in-a-name-hidden	gens	%Y = close() & {b: 1}\nh: hide(%Y)\nx: $.h & {b: 1}	{"x":{"b":1}}
+bare-close-of-a-map-kind-in-a-name	gens	%Y = close() & map\nx: %Y & {c: 1}	{"x":{"c":1}}
+bare-open-in-a-name	gens	%Y = open()\n%C = close({b: 1})\nx: %Y & %C & {c: 1}	{"x":{"b":1,"c":1}}
+bare-open-in-a-name-beside-a-bare-close	gens	%Y = open()\n%Z = close()\nx: %Y & %Z & {c: 1}	{"x":{"c":1}}
+close-of-a-value-in-a-name	errc	%Y = close({b: 1})\nx: %Y & {c: 1}	closed
+close-of-a-value-in-a-name-optional	gens	%Y = close({b: 1, c?: integer})\nx: %Y & {c: 1}	{"x":{"b":1,"c":1}}
+close-of-a-value-in-a-name-in-a-template	errc	%Y = close({b: 1})\nx: {&: %Y, m: {c: 1}}	closed
+seal-in-a-map-of-a-name	errc	%Y = {u: close({b: 1})}\nx: %Y & {u: {c: 1}}	closed
+bare-close-at-a-key-by-path	errc	z: close() & {b: 1}\nx: $.z & {c: 1}	closed
+bare-close-in-the-name-a-template-holds	gens	%Z = close() & {b: 1}\n%Y = {&: %Z}\nx: %Y & {m: {c: 1}}	{"x":{"m":{"b":1,"c":1}}}
+bare-open-of-a-map-kind-in-a-name	gens	%Y = open() & map\nx: %Y & {c: 1}	{"x":{"c":1}}
