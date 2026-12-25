@@ -200,3 +200,9 @@ must-of-a-template-beside-a-member-s-must	gens	v: {&: must({b: min(.a)}, "m"), p
 must-of-a-template-beside-a-member-s-must-breaks	errc	v: {&: must({b: min(.a)}, "m"), p: must({a: min(.b)}, "n")} & {p: {a: 2, b: 1}}	must
 must-over-a-list-that-names-its-own-place	errc	x: {b: 5, y: must([.b], "w")} & {y: [5]}	conjunct
 must-over-a-list-that-names-the-place-beside	gens	x: {b: 5, y: must([..b], "w")} & {y: [5]}	{"x":{"b":5,"y":[5]}}
+
+must-reads-a-default-in-a-list	gens	v: {a: [*3 | 4], b: 5} & must({b: min(.a.0)}, "m")	{"v":{"a":[3],"b":5}}
+must-reads-a-default-in-a-list-breaks	errc	v: {a: [*3 | 4], b: 2} & must({b: min(.a.0)}, "m")	must
+must-over-a-list-of-defaults	gens	v: [*5 | 2, *3 | 4] & must([min(.1)], "m")	{"v":[5,3]}
+must-beside-a-meet-that-a-path-reads	gens	x: open({a: {n: 1}, e: .s + 1, s: integer}) & {a: {m: 1}} & must({s: min(.t)}, "m") & {s: 1, t: 1}\ny: $.x.a	{"x":{"a":{"m":1,"n":1},"e":2,"s":1,"t":1},"y":{"m":1,"n":1}}
+must-beside-a-meet-that-a-path-reads-first	gens	y: $.x.a\nx: open({a: {n: 1}, e: .s + 1, s: integer}) & {a: {m: 1}} & must({s: min(.t)}, "m") & {s: 1, t: 1}	{"x":{"a":{"m":1,"n":1},"e":2,"s":1,"t":1},"y":{"m":1,"n":1}}

@@ -149,7 +149,7 @@ that a fresh count would change.
 
 <!-- coverage-counts:begin shared -->
 
-The suite holds **69,908 cases across 170 files**:
+The suite holds **69,913 cases across 170 files**:
 
 | File | Cases | File | Cases |
 |------|------:|------|------:|
@@ -209,10 +209,10 @@ The suite holds **69,908 cases across 170 files**:
 | `marks.tsv` | 137 | `ident.tsv` | 23 |
 | `time.tsv` | 135 | `constraint-alias.tsv` | 21 |
 | `at.tsv` | 132 | `aontu-view.tsv` | 16 |
-| `def-subsume-rows.tsv` | 132 | `aontu-profile.tsv` | 14 |
-| `cmp.tsv` | 131 | `conjunct.tsv` | 13 |
-| `meta.tsv` | 129 | `gen-close.tsv` | 13 |
-| `constraint-must.tsv` | 127 | `merge-conflict.tsv` | 13 |
+| `constraint-must.tsv` | 132 | `aontu-profile.tsv` | 14 |
+| `def-subsume-rows.tsv` | 132 | `conjunct.tsv` | 13 |
+| `cmp.tsv` | 131 | `gen-close.tsv` | 13 |
+| `meta.tsv` | 129 | `merge-conflict.tsv` | 13 |
 | `cue.tsv` | 123 | `trace.tsv` | 12 |
 | `date.tsv` | 122 | `trim.tsv` | 12 |
 | `refer.tsv` | 122 | `incomplete.tsv` | 11 |
