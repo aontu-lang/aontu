@@ -2701,6 +2701,15 @@ and a rider all leave the value where it stands. A map's member, a
 list's element and a spread's template are the steps that consume
 data.
 
+So a call whose argument names the call's own whole place is a cycle,
+whichever way the path is written: `x: {n: maybe($.x.n) | 3}` and
+`x: {n: maybe(.n) | 3}` are both `path_cycle`. So is an operation or a
+check, and so are two fields that
+[bound each other](#cross-field-bounds-and-residuation). A `filter`'s
+condition reads a relative path from the child it tries, a step further
+down, so the condition of `a: filter([1, 2], ..a)` names the `filter`'s
+own place, and `..b` there names the field beside it.
+
 **A `match` the data decides stands for every result it could take.**
 A cycle that any of its results closes is the schema's error, whatever
 the data takes, as a cycle in an arm of a choice is. The engine refuses
@@ -10158,6 +10167,13 @@ A residual that survives to generation is an error, exactly like an
 unresolved kind today; exhaustion of the pass budget while residuals
 are still refining is `budget_passes` ([the trust
 contract](trust.md), clause 2).
+
+Two fields can't bound each other. In
+`x: {lo: integer & max(.hi), hi: integer & min(.lo)}` each waits for the
+other, a [cycle](#recursive-references-fixpoints), so the engine answers
+`path_cycle`, with a default on both fields too. A
+[`must`](#band-b-must) beside the map holds such a rule, since it reads
+both fields.
 
 A field that's still a kind is no argument. In the output, where
 nothing can fill it any more, a check beside a kind is refused:

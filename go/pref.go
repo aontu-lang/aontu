@@ -328,6 +328,18 @@ func landsElsewhere(v Val, i int) bool {
 	return ok && ("relate" == f.name || (0 < i && slices.Contains([]string{"each", "pack", "emit", "filter"}, f.name)))
 }
 
+// How many children below the place it's written at a call's argument reads, where the call itself reads `below` of
+// them: as many, one more where a filter's condition is tried on a child, or -1 where the walk can't say.
+func argBelow(v Val, i, below int) int {
+	if below < 0 || !landsElsewhere(v, i) {
+		return below
+	}
+	if "filter" == v.(*FuncVal).name {
+		return below + 1
+	}
+	return -1
+}
+
 // The paths of a term nothing evaluates that still have to name something: none at the top of maybe(), a rider's
 // value there but no default's, none in a filter's condition, and no relative one in a generator's or a link's template.
 func strictRefs(v Val, found func(*RefVal), top, tmpl bool, waits func(*FuncVal, bool)) {

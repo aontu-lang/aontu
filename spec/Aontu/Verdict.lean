@@ -2472,11 +2472,20 @@ absence. -/
 def filterItems (items : List Val) : List Val :=
   items.filter fun v => !v.marked && !v.isAbsent
 
-/-- Whether a `filter` over the source `s` stays as written: where the
-source generates nothing and its normal form is absence, a conflict, or
-holds a form no reading has made yet, which a later reading may make. -/
-def Decls.filterWaits (ds : Decls) (s : Val) : Bool :=
-  (genD ds s).isNone && ((normaliseD ds s).isAbsent || (normaliseD ds s).dead || (normaliseD ds s).unmade)
+/-- Whether a term writes, at any depth, a path no round of the paths has
+read yet, which one reads as a name: what a trial or a `filter` makes of
+the term is still to say. -/
+def Val.unread (v : Val) : Bool :=
+  v.paths.any fun p => !(p.head? == some .node || landsPath p || relPath p)
+
+/-- Whether a `filter` over the source `s` with the condition `c` stays
+as written: where the condition waits for a path (`Val.unread`), and
+where the source generates nothing and its normal form is absence, a
+conflict, or holds a form no reading has made yet, which a later reading
+may make. -/
+def Decls.filterWaits (ds : Decls) (s c : Val) : Bool :=
+  c.unread ||
+    (genD ds s).isNone && ((normaliseD ds s).isAbsent || (normaliseD ds s).dead || (normaliseD ds s).unmade)
 
 /-- The elements of a list, each paired with the data it generates,
 that `keep` admits, the data read at the index the element takes among
@@ -2841,8 +2850,9 @@ error, at an optional member and among the conflicts the meet finds
 alike, as both ports answer (decision 62 of the design note's §7). An
 arm that holds one drops, and a written `nil` stands, which both read
 as a value that admits nothing, met with whatever it meets (`Val.void`,
-ruling 54). -/
-def Decls.clashes (ds : Decls) (v : Val) : Bool := ((normaliseD ds v).staged ds).illFormed
+ruling 54). One that waits for a path (`Val.unread`) holds none yet. -/
+def Decls.clashes (ds : Decls) (v : Val) : Bool :=
+  !v.unread && ((normaliseD ds v).staged ds).illFormed
 
 /-- Whether a call's argument holds an output annotation and a conflict
 (`Decls.clashes`): a value that doesn't take the record it carries, or
@@ -2994,8 +3004,9 @@ def callPats : List (Val × Val) → Bool
 /-- A selection whose scrutinee outputs `x`, as it reads. One whose
 arms compute with a key no position places yet stays as written, to be
 read where it lands, and so does one with a pattern that is a path not
-read yet (`Val.pending`), since which arm it takes is still to say. One
-whose patterns hold a call stays as written
+read yet (`Val.pending`), or that writes one at any depth (`Val.unread`),
+since which arm it takes is still to say. One whose patterns hold a call
+stays as written
 where a pattern doesn't stand, an error, or where none waits, and is
 the term that waits where one does (`Val.stalls`), whichever arm the
 value would take, as both ports stage every pattern before they select
@@ -3003,7 +3014,8 @@ value would take, as both ports stage every pattern before they select
 holds read where the selection stood. -/
 def selectRead (ds : Decls) (here : Option (List Step)) (x : Data) (s : Val)
     (arms : List (Val × Val)) (d : Option Val) : Val :=
-  if here.isNone && keyPairs arms || pendingItems ds (arms.map (·.1)) then .select s arms d
+  if here.isNone && keyPairs arms || pendingItems ds (arms.map (·.1)) || arms.any (·.1.unread) then
+    .select s arms d
   else if callPats arms then
     if illPats arms || !stallsItems (arms.map (·.1)) then .select s arms d
     else Val.waiting.rideMoves s.moves
@@ -3144,7 +3156,7 @@ def resolveD (ds : Decls) (b : Option Val) (here : Option (List Step)) : Val →
     let s' := resolveD ds b here s
     if ds.clashes s' then .nil else
     if here.isNone && (c.holdsKey || c.holdsUp) then .filter s' c else
-    if ds.filterWaits s' then
+    if ds.filterWaits s' c then
       if (normaliseD ds s').isAbsent then .absent else if (normaliseD ds s').dead then .nil
       else .filter s' (resolveD ds none none c)
     else
@@ -5924,7 +5936,7 @@ carrying the moves its source holds. -/
 theorem resolveD_filter_list {ds : Decls} {b : Option Val} {pos : List Step} {s c : Val}
     {items : List Val} {sp : Option Val} {cl : Bool}
     (hc : ds.clashes (resolveD ds b (some pos) s) = false)
-    (hw : ds.filterWaits (resolveD ds b (some pos) s) = false)
+    (hw : ds.filterWaits (resolveD ds b (some pos) s) c = false)
     (hl : (normaliseD ds (resolveD ds b (some pos) s)).unride = .list items sp cl) :
     resolveD ds b (some pos) (.filter s c) =
       (Val.list (keptTerms (fun i v =>
@@ -5935,13 +5947,13 @@ theorem resolveD_filter_list {ds : Decls} {b : Option Val} {pos : List Step} {s 
   simp only [Option.isNone_some, Bool.false_and, Bool.false_eq_true, ite_false, hc, hw, hl]
 
 /-- A `filter` read at a position over a scalar, which has no members, is
-`nil`: an error. -/
+`nil`, an error, once its condition waits for no path. -/
 theorem resolveD_filter_scalar {ds : Decls} {b : Option Val} {pos : List Step} {s c : Val}
-    {x : Scalar} (h : genD ds (resolveD ds b (some pos) s) = some x.data)
+    {x : Scalar} (hu : c.unread = false) (h : genD ds (resolveD ds b (some pos) s) = some x.data)
     (hn : (normaliseD ds (resolveD ds b (some pos) s)).unride = .lit x) :
     resolveD ds b (some pos) (.filter s c) = .nil := by
-  have hw : ds.filterWaits (resolveD ds b (some pos) s) = false := by
-    simp [Decls.filterWaits, h]
+  have hw : ds.filterWaits (resolveD ds b (some pos) s) c = false := by
+    simp [Decls.filterWaits, hu, h]
   rw [resolveD.eq_2]
   simp only [Option.isNone_some, Bool.false_and, Bool.false_eq_true, ite_false, hw, hn, h]
   split
@@ -7021,14 +7033,15 @@ theorem filterFields_mem {ds : Decls} {fs : List (String × Bool × Val)} {k : S
 
 /-- A `filter` whose source generates a value reads to a term the
 checker can read where the source's normal form is one, whatever its
-condition holds: the members it takes, or `nil`. -/
+condition holds but a path not read yet: the members it takes, or
+`nil`. -/
 theorem resolveD_filter_checkableA {ds : Decls} {b : Option Val} {pos : List Step} {s c : Val}
-    (h : (genD ds (resolveD ds b (some pos) s)).isSome)
+    (hu : c.unread = false) (h : (genD ds (resolveD ds b (some pos) s)).isSome)
     (hn : (normaliseD ds (resolveD ds b (some pos) s)).unride.CheckableA) :
     (resolveD ds b (some pos) (.filter s c)).CheckableA := by
   obtain ⟨x, hx⟩ := Option.isSome_iff_exists.mp h
-  have hw : ds.filterWaits (resolveD ds b (some pos) s) = false := by
-    simp [Decls.filterWaits, hx]
+  have hw : ds.filterWaits (resolveD ds b (some pos) s) c = false := by
+    simp [Decls.filterWaits, hu, hx]
   rw [resolveD.eq_2]
   simp only [Option.isNone_some, Bool.false_and, Bool.false_eq_true, ite_false, hw]
   split

@@ -43,9 +43,9 @@ declare class RefVal extends FeatureVal {
     find(ctx: AontuContext, snap?: boolean): import("./NilVal").NilVal | Val | undefined;
     private residual;
     detectRefCycle(ctx: AontuContext): boolean;
-    plainRefPath(at?: string[]): string[] | undefined;
+    plainRefPath(at?: string[] | null): string[] | undefined;
     counts(own: number): (at: number) => number | undefined;
-    scope(at?: string[]): string[];
+    scope(at?: string[] | null): string[];
     samePath(peer: any): boolean;
     same(peer: any): boolean;
     clone(ctx: AontuContext, spec?: ValSpec): Val;

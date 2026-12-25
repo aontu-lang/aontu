@@ -1353,7 +1353,7 @@ func (rv *RefVal) find(ctx *Ctx, snap bool) Val {
 
 	switch node.(type) {
 	case *RefVal, *FuncVal:
-		if rv.detectRefCycle(ctx) { //coverage:ignore the alias-cycle rule refuses a cycle of paths before evaluation
+		if rv.detectRefCycle(ctx) {
 			return makeNilErr(ctx, "path_cycle", rv, nil)
 		}
 	}
@@ -1472,16 +1472,16 @@ func (rv *RefVal) find(ctx *Ctx, snap bool) Val {
 }
 
 func (rv *RefVal) detectRefCycle(ctx *Ctx) bool {
-	return rv.chaseRefCycle(ctx, map[string]bool{})
+	return rv.chaseRefCycle(ctx, 0, map[string]bool{})
 }
 
-func (rv *RefVal) chaseRefCycle(ctx *Ctx, ancestors map[string]bool) bool {
-	rp := rv.plainRefPath()
+func (rv *RefVal) chaseRefCycle(ctx *Ctx, below int, ancestors map[string]bool) bool {
+	rp := cycleTarget(rv, below)
 	if rp == nil {
 		return false
 	}
 	key := strings.Join(rp, "\x00")
-	if ancestors[key] { //coverage:ignore the alias-cycle rule refuses a cycle of paths before evaluation
+	if ancestors[key] {
 		return true
 	}
 
@@ -1510,15 +1510,15 @@ func (rv *RefVal) chaseRefCycle(ctx *Ctx, ancestors map[string]bool) bool {
 
 	switch n := node.(type) {
 	case *RefVal:
-		return n.chaseRefCycle(ctx, ancestors)
+		return n.chaseRefCycle(ctx, 0, ancestors)
 	case *FuncVal:
 		// Nothing reads a match's result before it's taken.
 		args := n.peg
 		if "match" == n.name {
 			args, _ = matchParts(args)
 		}
-		for _, arg := range args {
-			if aref, ok := arg.(*RefVal); ok && aref.chaseRefCycle(ctx, ancestors) { //coverage:ignore the alias-cycle rule refuses a cycle of paths before evaluation
+		for i, arg := range args {
+			if aref, ok := arg.(*RefVal); ok && aref.chaseRefCycle(ctx, argBelow(n, i, 0), ancestors) {
 				return true
 			}
 		}
@@ -1537,6 +1537,11 @@ func (rv *RefVal) written() bool {
 }
 
 func (rv *RefVal) plainRefPath() []string {
+	return rv.pathBelow(0)
+}
+
+// The path a plain reference names, read that many children below where it's written.
+func (rv *RefVal) pathBelow(below int) []string {
 	parts := make([]string, 0, len(rv.peg))
 	for _, p := range rv.peg {
 		s, ok := p.(string)
@@ -1545,7 +1550,11 @@ func (rv *RefVal) plainRefPath() []string {
 		}
 		parts = append(parts, s)
 	}
-	scope := rv.scope(rv.path)
+	place := cp(rv.path)
+	for ; 0 < below; below-- {
+		place = append(place, "&")
+	}
+	scope := rv.scope(place)
 	floor := rv.floor(scope)
 	refpath := append(scope, parts...)
 	reduced := make([]string, 0, len(refpath))

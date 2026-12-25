@@ -3105,13 +3105,16 @@ selections in each recursive name's body first. Step 9 reads each body
 so once its paths are names, so the definition makes a `match` or a call
 over a path to the body's own member too, `v: match(.kind, ...)` beside
 `kind: "b"`, and reads each copy of such a body that step 9 places where
-a use stands the same way:
+a use stands the same way. A body that reaches its own name with no key
+and no element between, as `%T = match(%T, integer, 1, 2)` does, stays
+as written, so that the alias-cycle rule finds the cycle:
 
 <!-- test: quote spec/Aontu/Paths.lean -->
 ```lean
 def Decls.callsMade (ds : Decls) : Decls :=
   ds.map fun d =>
-    if ds.recursiveB d.1 || ds.any (fun e => isCopyOf e.1 d.1 && ds.recursiveB e.1) then (d.1, ds.readU d.2)
+    if !ds.unguardedB d.1 &&
+        (ds.recursiveB d.1 || ds.any (fun e => isCopyOf e.1 d.1 && ds.recursiveB e.1)) then (d.1, ds.readU d.2)
     else d
 ```
 
@@ -3473,7 +3476,7 @@ the copy beside the directive hasn't landed. So `c: $.a` copies `a`
 unsealed, where both engines copy the seal, which #998 tracks.
 
 Both trees leave out a `match` whose scrutinee or a pattern, and a
-`must` whose condition, holds a path into the place the term itself
+`must` whose condition, holds a path beneath the place the term itself
 stands at, by `Val.dropSelf`. Such a path reads what the rest of the document holds
 there, without the term's own arms, so the rule
 `order: match($.order.status, "shipped", {trackingNo: string}, {})`
@@ -3494,7 +3497,12 @@ reads the match's own place reads the field too, so with
 `v: match(1, $.v.z, {y: 2}, {})` the data `{"v": {"z": 1, "y": 2}}` is
 valid and `{"v": {"z": 1, "y": 1}}` invalid. Both engines read such a
 pattern the same way, as #919 asked, and rows `sr57` to `sr62` hold
-it.
+it. A scrutinee, a pattern or a condition that names the whole place is
+no such path. It waits for the value the term itself is part of, so the
+term stays, and the alias-cycle rule refuses the document:
+`a: {t: 1} & match($.a, {t: 1}, {y: 2})` is an error, as each call is
+whose argument names the call's own place. Rows `oc0` on of
+`test/spec/def-path.tsv` hold both engines to it.
 
 <!-- test: quote spec/Aontu/Paths.lean -->
 ```lean
@@ -7456,7 +7464,7 @@ def resolveD (ds : Decls) (b : Option Val) (here : Option (List Step)) : Val →
     let s' := resolveD ds b here s
     if ds.clashes s' then .nil else
     if here.isNone && (c.holdsKey || c.holdsUp) then .filter s' c else
-    if ds.filterWaits s' then
+    if ds.filterWaits s' c then
       if (normaliseD ds s').isAbsent then .absent else if (normaliseD ds s').dead then .nil
       else .filter s' (resolveD ds none none c)
     else
@@ -7556,7 +7564,10 @@ preference admits `2`. A link in a child the condition keeps sends its
 template, while one in a child it drops sends none, as in both engines.
 A child that holds a call or a selection no reading has made yet, and
 so generates nothing, leaves the `filter` waiting (`Decls.filterWaits`),
-as both engines wait for their source to settle. Where a source's
+as both engines wait for their source to settle. So does a condition that
+writes a path no round has read yet (`Val.unread`): beside `k: 2`,
+`filter([1, 2], $.k)` would keep no element in the first round, and a
+`match` over it would take its default. Where a source's
 normal form is no map or list, as a preference between two maps is,
 the data the source generates decides what the `filter` keeps
 (`keptFields`, `keptElems`). Rows fk0 to fk20
@@ -7573,7 +7584,8 @@ an `error`, as both engines answer. In an arm it drops, so
 `must(1 & 2, "m") | 4` admits `4`, and in a spread it refuses only a
 member it's tried on. The arguments both read later, against a value,
 are read as before: `when(1 & 2, 1)` stands, and `nof(1, 1 & 2)`
-refuses `1` (#525).
+refuses `1` (#525). An argument that writes a path no round has read yet
+holds no conflict until a round reads it.
 
 A conflict anywhere in such an argument makes the trial one too, not
 only at its top. So `must({b?: 1 & 2}, "m")`, with a
@@ -7624,7 +7636,8 @@ or scrutinee is:
 
 <!-- test: quote spec/Aontu/Verdict.lean -->
 ```lean
-def Decls.clashes (ds : Decls) (v : Val) : Bool := ((normaliseD ds v).staged ds).illFormed
+def Decls.clashes (ds : Decls) (v : Val) : Bool :=
+  !v.unread && ((normaliseD ds v).staged ds).illFormed
 ```
 
 <!-- test: quote spec/Aontu/Verdict.lean -->
@@ -7750,7 +7763,7 @@ carrying the moves its source holds. -/
 theorem resolveD_filter_list {ds : Decls} {b : Option Val} {pos : List Step} {s c : Val}
     {items : List Val} {sp : Option Val} {cl : Bool}
     (hc : ds.clashes (resolveD ds b (some pos) s) = false)
-    (hw : ds.filterWaits (resolveD ds b (some pos) s) = false)
+    (hw : ds.filterWaits (resolveD ds b (some pos) s) c = false)
     (hl : (normaliseD ds (resolveD ds b (some pos) s)).unride = .list items sp cl) :
     resolveD ds b (some pos) (.filter s c) =
       (Val.list (keptTerms (fun i v =>
@@ -9008,13 +9021,15 @@ def waitOr (here : Option (List Step)) (args : List Val) (t : Val) : Val :=
 tries. `Val.stalls` finds a `+`, a `join` or a `pref` the reading left
 as written in any of them: in a member, an element, an arm or a meet,
 though not in a spread's template, which nothing has read against a
-member yet. A `match` whose scrutinee has a value reads the same way:
+member yet. A `match` whose scrutinee has a value reads the same way,
+and waits as well while a pattern writes a path no round has read yet:
 
 <!-- test: quote spec/Aontu/Verdict.lean -->
 ```lean
 def selectRead (ds : Decls) (here : Option (List Step)) (x : Data) (s : Val)
     (arms : List (Val × Val)) (d : Option Val) : Val :=
-  if here.isNone && keyPairs arms || pendingItems ds (arms.map (·.1)) then .select s arms d
+  if here.isNone && keyPairs arms || pendingItems ds (arms.map (·.1)) || arms.any (·.1.unread) then
+    .select s arms d
   else if callPats arms then
     if illPats arms || !stallsItems (arms.map (·.1)) then .select s arms d
     else Val.waiting.rideMoves s.moves

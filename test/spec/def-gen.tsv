@@ -629,6 +629,14 @@ dd13	gens	"v": ({"a": {"b": 1}}) | ({"a": *{"b": 1}})	{"v":{"a":{"b":1}}}
 dd14	gens	"v": ({"a": 1}) | ({"a": *(1) | (2)})	{"v":{"a":1}}
 dd15	gens	"v": ({"a": {"b": 1}}) | ({"a": ({"b": 1}) & (must(map, "m"))})	{"v":{"a":{"b":1}}}
 dd16	gens	"v": ({"a": {"b": 1}}) | ({"a": ({"b": 1}) | ({"b": *(1)})})	{"v":{"a":{"b":1}}}
+# What a condition or a pattern that holds a path writes, once the path is read:
+# rows oc0 on.
+oc0	gens	"x": {"a": filter([1, 2], ..b), "b": 2}	{"x":{"a":[2],"b":2}}
+oc1	gens	"x": {"a": filter([1, 2], ..z)}	{"x":{"a":[]}}
+oc2	gens	"k": 2, "x": match(filter([1, 2], $.k), close([2]), 5, 1)	{"k":2,"x":5}
+oc3	gens	"k": 1, "x": match(filter([1, 2], $.k), close([2]), 5, 1)	{"k":1,"x":1}
+oc4	gens	"k": 1, "x": match({"p": 1}, {"p": $.k}, 5, 1)	{"k":1,"x":5}
+oc5	gens	"k": 2, "x": match({"p": $.k}, {"p": 1}, 5, 1)	{"k":2,"x":1}
 # A filter keeps a child each of whose values its condition admits, whatever
 # ranks the meet stacks on a preferred arm (ruling 51, #963), in rows fr0 on.
 fr0	gens	"x": filter({"a": *(1) | (2), "b": (2) | *(1), "c": 1}, *(1) | (2))	{"x":{"a":1,"b":1,"c":1}}

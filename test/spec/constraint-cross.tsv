@@ -247,11 +247,11 @@ name-check-over-a-value-refused	errc	a: 1\n%C = $.a & min(3)	constraint
 name-check-over-a-value-of-another-kind	errc	%T = {lo: true, hi: integer & min(.lo)}\nz: 1	invalid-arg
 name-kind-over-another-kind	errc	%T = {a: integer, b: .a & string}\nz: 1	scalar-type
 
-# Two defaults that bound each other each stand as the default they are.
-ring-of-two-defaults	gens	x: {lo: *1 | integer & max(.hi), hi: *9 | integer & min(.lo)}	{"x":{"hi":9,"lo":1}}
-ring-of-three-defaults	gens	x: {a: *1 | integer & max(.b), b: *5 | integer & max(.c), c: *9 | integer & min(.a)}	{"x":{"a":1,"b":5,"c":9}}
-ring-of-defaults-over-a-sum	gens	x: {a: *1 | integer & max(.b), b: *5 | integer & min(.a + 1)}	{"x":{"a":1,"b":5}}
-ring-of-a-default-path	gens	x: {lo: *.hi | integer, hi: *9 | integer & min(.lo)}	{"x":{"hi":9,"lo":9}}
+# Members that bound each other are a cycle, defaults too, by a relative path as by one from the top.
+ring-of-two-defaults	errc	x: {lo: *1 | integer & max(.hi), hi: *9 | integer & min(.lo)}	path_cycle
+ring-of-three-defaults	errc	x: {a: *1 | integer & max(.b), b: *5 | integer & max(.c), c: *9 | integer & min(.a)}	path_cycle
+ring-of-defaults-over-a-sum	errc	x: {a: *1 | integer & max(.b), b: *5 | integer & min(.a + 1)}	path_cycle
+ring-of-a-default-path	errc	x: {lo: *.hi | integer, hi: *9 | integer & min(.lo)}	path_cycle
 
 # What nof(), contains(), when() and rest() try is read with the copy's data.
 type-nof-over-a-call	errc	t: type({c: string, m: nof(0, upper(.c))})\nx: $.t & {c: "a", m: "A"}	nof

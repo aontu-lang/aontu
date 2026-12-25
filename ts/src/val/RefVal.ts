@@ -39,7 +39,7 @@ import { NumberVal } from './NumberVal'
 import { bareDirective, ConjunctVal, holdsRef, unmarkedTemplate } from './ConjunctVal'
 import { keepsChecks, keptCheck, trialUnify, WRAPPERS } from './FuncBaseVal'
 import { templateKey } from './BagVal'
-import { freshPeer, lends, readsOwnArm, restTerms } from './PrefVal'
+import { argPlace, freshPeer, lends, readsOwnArm, restTerms } from './PrefVal'
 import { VarVal } from './VarVal'
 import { AbsentVal } from './AbsentVal'
 import { prefInnerPeg } from './PrefVal'
@@ -1152,8 +1152,8 @@ class RefVal extends FeatureVal {
 
 
   detectRefCycle(ctx: AontuContext): boolean {
-    const chase = (ref: RefVal, ancestors: Set<string>): boolean => {
-      const rp = ref.plainRefPath()
+    const chase = (ref: RefVal, ancestors: Set<string>, at?: string[] | null): boolean => {
+      const rp = ref.plainRefPath(at)
       if (null == rp) {
         return false
       }
@@ -1178,12 +1178,11 @@ class RefVal extends FeatureVal {
       }
       else if (node.isFunc && Array.isArray(node.peg)) {
         // Nothing reads a match's result before it's taken.
-        for (const arg of node.isMatchFunc ? node.choice() : node.peg) {
-          if (null != arg && arg.isRef && chase(arg, ancestors)) {
-            found = true
-            break
-          }
-        }
+        const args: any[] = node.isMatchFunc ? node.choice() : node.peg
+        found = args.some((arg: any, i: number) => {
+          const at = argPlace(node, i, rp)
+          return true === arg?.isRef && (arg.absolute || null !== at) && chase(arg, ancestors, at)
+        })
       }
       ancestors.delete(key)
 
@@ -1198,7 +1197,7 @@ class RefVal extends FeatureVal {
   // plain strings; undefined when the ref has variable segments (no
   // cycle proof is attempted for those). Mirrors find's refpath
   // computation for the plain case, including the `.` prefix reduction.
-  plainRefPath(at?: string[]): string[] | undefined {
+  plainRefPath(at?: string[] | null): string[] | undefined {
     const parts: string[] = []
     for (const p of this.peg) {
       if ('string' !== typeof p) {
@@ -1235,7 +1234,7 @@ class RefVal extends FeatureVal {
 
 
   // Where the written segments start: the root, the sibling scope, or the root of the file the path is written in.
-  scope(at?: string[]): string[] {
+  scope(at?: string[] | null): string[] {
     const place = at ?? this.path
     const member = !landedName(place)
     return undefined !== this.froot ?

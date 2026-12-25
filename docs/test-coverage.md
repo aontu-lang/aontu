@@ -149,11 +149,11 @@ that a fresh count would change.
 
 <!-- coverage-counts:begin shared -->
 
-The suite holds **70,475 cases across 170 files**:
+The suite holds **70,889 cases across 170 files**:
 
 | File | Cases | File | Cases |
 |------|------:|------|------:|
-| `def-path.tsv` | 16,437 | `defaults-order.tsv` | 100 |
+| `def-path.tsv` | 16,845 | `defaults-order.tsv` | 100 |
 | `def-fragment.tsv` | 15,216 | `gen-key.tsv` | 100 |
 | `def-call.tsv` | 5,964 | `why.tsv` | 96 |
 | `def-bounds.tsv` | 4,563 | `rel.tsv` | 92 |
@@ -163,7 +163,7 @@ The suite holds **70,475 cases across 170 files**:
 | `def-verdict.tsv` | 1,194 | `gen-join.tsv` | 80 |
 | `def-choice.tsv` | 1,144 | `constraint-bound.tsv` | 76 |
 | `def-alias.tsv` | 1,089 | `num.tsv` | 76 |
-| `def-gen.tsv` | 699 | `constraint-when.tsv` | 75 |
+| `def-gen.tsv` | 705 | `constraint-when.tsv` | 75 |
 | `def-subsume-docs.tsv` | 656 | `jsonschema-upgrade.tsv` | 75 |
 | `annotation-gen.tsv` | 612 | `optional.tsv` | 73 |
 | `jsonschema-import.tsv` | 555 | `constraint-contains.tsv` | 72 |
@@ -340,7 +340,7 @@ marker stopped working.
 
 <!-- coverage-counts:begin go -->
 
-In the Go sources `make cov-go` measures, 129 sites carry a `//coverage:ignore` marker, one of them an `ignore-block` marker over a block:
+In the Go sources `make cov-go` measures, 126 sites carry a `//coverage:ignore` marker, one of them an `ignore-block` marker over a block:
 
 | Site | Why it cannot be reached, as the marker says |
 |------|--------------------------|
@@ -380,7 +380,6 @@ In the Go sources `make cov-go` measures, 129 sites carry a `//coverage:ignore` 
 | `pref.go` × 1 | `a parent type admits what its own value admits, but for no parent at all` |
 | `profile.go` × 1 | `vet passed, so the meet generates` |
 | `query.go` × 3 | `a generated value is always encodable` (× 2); ``the arm for a root that is nil-the-INTERFACE rather than nil-the-value, which unifyRoot cannot return: every caller's guard is `nil != uerr \|\| nil == root \|\| root.Nil()`, and Nil() is true of *NilVal alone, so a root reaching here carries no code and the caller's generic one stands (the same last resort failureFinding keeps in go/vet.go)`` |
-| `ref.go` × 3 | `the alias-cycle rule refuses a cycle of paths before evaluation` (× 3) |
 | `regex.go` × 2 | `only a refusal is raised above; anything else is a fault` (× 2) |
 | `relate.go` × 1 | `pegs are pre-validated by the capture` |
 | `scalar.go` × 1 | `no caller: superOf answers for a kind peg` |

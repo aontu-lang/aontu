@@ -67,6 +67,12 @@ function landsElsewhere(n: any, i: number): boolean {
 }
 
 
+// The place an argument of a call at `at` reads from: there, the child a filter's condition is tried on, or none to say.
+function argPlace(n: any, i: number, at: string[]): string[] | null {
+  return !landsElsewhere(n, i) ? at : true === n.isFilterFunc ? [...at, '&'] : null
+}
+
+
 // The paths of a term nothing evaluates that still have to name something: none at the top of maybe(), a rider's value
 // there but no default's, none in a filter's condition, and no relative one in a generator's, emit's or link's template.
 function strictRefs(v: Val, found: (ref: any, at: any[]) => void, base?: [number, any[]], top?: boolean,
@@ -738,7 +744,7 @@ function prefText(v: any, text: (peg: Val) => string, lent = false): string {
   const inner = true === peg.isPref && '' === riderText('', peg) &&
     !peg.mark.type && !peg.mark.hide ? prefText(peg, text, narrowed) : text(peg)
   return '*' + grouped(inner, narrowed ? '|+' : '&|+')
-} /* node:coverage ignore next 19 */
+} /* node:coverage ignore next 20 */
 
 
 export {
@@ -753,6 +759,7 @@ export {
   readsOwnArm,
   strictRefs,
   strictStray,
+  argPlace,
   landsElsewhere,
   namesNothing,
   awaitedAt,

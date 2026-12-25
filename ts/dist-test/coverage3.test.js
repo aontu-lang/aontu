@@ -621,8 +621,9 @@ function capture(fn) {
     });
     // Each maybe() asked since a reading began is led back to where that reading is, so what it read stands for nothing yet.
     (0, node_test_1.test)('maybe-in-a-reading-that-leads-back', () => {
-        const v = A().unify('c: maybe(.v)\na: *maybe(.b) | 2\nb: .a | integer\nv: maybe($.b) | number');
-        Assert.equal(v.peg.c.canon, v.peg.v.canon);
+        const v = A().unify('x: {k: {}, &: {d: .b, a: *maybe(.b) | 1, b: .c, c: *.a | integer}}');
+        const k = v.peg.x.peg.k.peg;
+        Assert.equal(k.d.canon, k.b.canon);
     });
     (0, node_test_1.test)('debug-mode-cycle-key', () => {
         // debug builds the human-readable seen key instead of the path index.

@@ -263,18 +263,26 @@ type-maybe-over-an-absent-sealed-path	gens	t: type({n: any, x: maybe(close(.n.a)
 maybe-over-a-sealed-path-to-a-late-copy	gens	q: copy($.r)\nr: copy($.s)\ns: {k: 1}\nx: maybe(close(.q.j))	{"q":{"k":1},"r":{"k":1},"s":{"k":1}}
 maybe-over-a-sealed-path-to-a-late-copy-taken	gens	q: copy($.r)\nr: copy($.s)\ns: {k: 1}\nx: maybe(close(.q.k))	{"q":{"k":1},"r":{"k":1},"s":{"k":1},"x":1}
 
-# A maybe() that reads its own place, or one that reads it back, takes no value from there.
-maybe-of-its-own-place	gens	x: {n: maybe(.n) | 3}	{"x":{"n":3}}
-maybe-of-its-own-place-beside-a-kind	gens	x: {n: integer & (maybe(.n) | 3)}	{"x":{"n":3}}
-maybe-of-its-own-place-beside-its-value	gens	x: {n: 3} & {n: maybe(.n) | 3}	{"x":{"n":3}}
-maybe-of-its-own-place-in-a-type	gens	t: type({n: maybe(.n) | 3})\nx: {p: $.t & {}}	{"x":{"p":{"n":3}}}
+# A maybe() that reads its own whole place, or one that reads it back, is a cycle: only a missing referent is forgiven.
+maybe-of-its-own-place	errc	x: {n: maybe(.n) | 3}	path_cycle
+maybe-of-its-own-place-beside-a-kind	errc	x: {n: integer & (maybe(.n) | 3)}	path_cycle
+maybe-of-its-own-place-beside-its-value	errc	x: {n: 3} & {n: maybe(.n) | 3}	path_cycle
+maybe-of-its-own-place-in-a-type	errc	t: type({n: maybe(.n) | 3})\nx: {p: $.t & {}}	path_cycle
+maybe-of-a-maybe-that-reads-it-back	errc	x: {n: integer & (maybe(.m) | 3), m: maybe(.n)}	path_cycle
+maybe-of-a-maybe-that-reads-it-back-in-a-type	errc	t: type({n: maybe(.m) | 3, m: maybe(.n)})\nx: {p: $.t & {}}	path_cycle
+maybe-of-a-maybe-that-reads-it-back-as-a-default	errc	x: {a: (*maybe($.x.v) | integer) & 1, v: maybe(.a)}	path_cycle
+maybe-of-a-sum-that-reads-it-back-given-both	errc	x: {c: maybe(.b), v: (.c + 0) & 1, b: (*$.x.v | integer) & 1}	path_cycle
+maybe-of-sums-that-read-it-back-as-defaults	verdict	c: *maybe(.b) | number\nb: *($.c + 0) | number\na: *(.c + 0) | 1	{}	{"verdict":"error"}
+maybe-of-its-own-place-as-a-default	errc	x: {n: integer & (*maybe(.n) | 3)}	path_cycle
+maybe-of-a-sum-over-its-own-place	errc	x: {n: maybe(.n + 1) | 3}	path_cycle
+maybe-of-a-sum-that-comes-back	errc	x: {n: maybe(.m + 1) | 3, m: .n}	path_cycle
+maybe-of-a-sum-over-its-own-place-beside-a-map	errc	x: {n: map & (maybe(.n + 1) | {a: 3})}	path_cycle
+
+# In a spread's template the call takes no value from there.
 maybe-of-its-own-place-in-a-template	gens	x: {&: {n: maybe(.n) | 3}, p: {n: integer}}	{"x":{"p":{"n":3}}}
-maybe-of-a-maybe-that-reads-it-back	gens	x: {n: integer & (maybe(.m) | 3), m: maybe(.n)}	{"x":{"m":3,"n":3}}
-maybe-of-a-maybe-that-reads-it-back-in-a-type	gens	t: type({n: maybe(.m) | 3, m: maybe(.n)})\nx: {p: $.t & {}}	{"x":{"p":{"m":3,"n":3}}}
 maybe-of-a-maybe-that-reads-it-back-given-one	gens	x: {&: {n: maybe(.m), m: maybe(.n)}, p: {n: 1}}	{"x":{"p":{"m":1,"n":1}}}
-maybe-of-a-maybe-that-reads-it-back-as-a-default	gens	x: {a: (*maybe($.x.v) | integer) & 1, v: maybe(.a)}	{"x":{"a":1,"v":1}}
-maybe-of-a-sum-that-reads-it-back-given-both	gens	x: {c: maybe(.b), v: (.c + 0) & 1, b: (*$.x.v | integer) & 1}	{"x":{"b":1,"c":1,"v":1}}
-maybe-of-sums-that-read-it-back-as-defaults	verdict	c: *maybe(.b) | number\nb: *($.c + 0) | number\na: *(.c + 0) | 1	{}	{"verdict":"incomplete"}
+
+# A maybe() of a maybe() reads what the inner one gives.
 maybe-inside-a-maybe	gens	x: {a: 1, b: maybe(maybe(.a)), c: maybe(maybe(.z))}	{"x":{"a":1,"b":1}}
 
 # A maybe() whose question comes back to it finds nothing there.
@@ -285,7 +293,3 @@ maybe-of-a-member-of-its-own-in-a-type	gens	t: type({a: maybe(.a.k), b: 1})\nx: 
 maybe-of-a-member-of-its-own-in-another	gens	x: {a: maybe(maybe($.x.a.k))}	{"x":{}}
 maybe-of-a-member-beside-one-it-gives	gens	x: {a: maybe({b: maybe($.x.a.c), c: 1})}	{"x":{"a":{"b":1,"c":1}}}
 maybe-of-a-value-that-reads-it-back	gens	x: {a: maybe($.y)}\ny: {b: $.x.a.c, c: 1}	{"x":{"a":{"b":1,"c":1}},"y":{"b":1,"c":1}}
-maybe-of-its-own-place-as-a-default	gens	x: {n: integer & (*maybe(.n) | 3)}	{"x":{"n":3}}
-maybe-of-a-sum-over-its-own-place	errc	x: {n: maybe(.n + 1) | 3}	disjunct_no_gen
-maybe-of-a-sum-that-comes-back	errc	x: {n: maybe(.m + 1) | 3, m: .n}	disjunct_no_gen
-maybe-of-a-sum-over-its-own-place-beside-a-map	errc	x: {n: map & (maybe(.n + 1) | {a: 3})}	mapval_no_gen
