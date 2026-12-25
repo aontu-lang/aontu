@@ -251,6 +251,6 @@ class AontuError extends Error {
             .filter(line => !line.match(/aontu\/(src|dist)\//))
             .join('\n');
     }
-} /* node:coverage ignore next 13 */
+} /* node:coverage ignore next 14 */
 exports.AontuError = AontuError;
 //# sourceMappingURL=err.js.map

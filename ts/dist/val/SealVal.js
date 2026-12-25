@@ -291,6 +291,6 @@ function sealChild(ctx, child, dir = false, later) {
     return out;
 }
 // A directive's seal takes the keys of the other terms at its place, and refuses the data's.
-const takes = (bag, peer) => true === bag.dirSealed && true !== peer?.isData; /* node:coverage ignore next 16 */
+const takes = (bag, peer) => true === bag.dirSealed && true !== peer?.isData; /* node:coverage ignore next 18 */
 exports.takes = takes;
 //# sourceMappingURL=SealVal.js.map

@@ -343,7 +343,7 @@ function sealChild(ctx: AontuContext, child: any, dir: boolean = false, later?: 
 
 
 // A directive's seal takes the keys of the other terms at its place, and refuses the data's.
-const takes = (bag: any, peer: any): boolean => true === bag.dirSealed && true !== peer?.isData /* node:coverage ignore next 16 */
+const takes = (bag: any, peer: any): boolean => true === bag.dirSealed && true !== peer?.isData /* node:coverage ignore next 18 */
 
 
 export {
