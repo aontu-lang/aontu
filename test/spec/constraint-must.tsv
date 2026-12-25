@@ -195,3 +195,8 @@ typed-rule-beside-a-wrong-kind	errc	T: type({s: integer, e: integer} & must({e: 
 hidden-rule-beside-data-it-refuses	errc	T: type({s: integer, e: integer} & must({e: min(.s)}, "m"))\nv: hide(open($.T)) & {n: string} & {s: 3, e: 2, n: "a"}	must
 hidden-rule-beside-data-it-takes	gens	T: type({s: integer, e: integer} & must({e: min(.s)}, "m"))\nv: hide(open($.T)) & {n: string} & {s: 1, e: 2, n: "a"}	{}
 opened-type-with-a-new-key	gens	T: type({s: integer, e: integer} & must({e: min(.s)}, "m"))\nv: open(type($.T)) & {n: string} & {s: 1, e: 2, n: "a"}	{}
+
+must-of-a-template-beside-a-member-s-must	gens	v: {&: must({b: min(.a)}, "m"), p: must({a: min(.b)}, "n")} & {p: {a: 1, b: 1}}	{"v":{"p":{"a":1,"b":1}}}
+must-of-a-template-beside-a-member-s-must-breaks	errc	v: {&: must({b: min(.a)}, "m"), p: must({a: min(.b)}, "n")} & {p: {a: 2, b: 1}}	must
+must-over-a-list-that-names-its-own-place	errc	x: {b: 5, y: must([.b], "w")} & {y: [5]}	conjunct
+must-over-a-list-that-names-the-place-beside	gens	x: {b: 5, y: must([..b], "w")} & {y: [5]}	{"x":{"b":5,"y":[5]}}

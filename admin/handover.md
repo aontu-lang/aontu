@@ -21,7 +21,7 @@ and a default over a waiting call (#1184) with what the definition's
 answers showed beside it (findings 152 to 165, 171, 172 and 188 to 194),
 and a rule over a record's own fields, which waits for the data now
 (#1312), with the seals, the arms and the `vet --at` it touches.
-Findings 195 to 245 are what stands.
+Findings 195 to 246 are what stands.
 What is left is the release of ruling 150, the package system's move to
 it, the client's text of ruling 149, and
 [the questions put and not answered](#put-and-not-answered).
@@ -128,7 +128,7 @@ file operand read by its extension is done; the pins, the output flag,
 5. **Whether to file the findings below that no ruling covers**: 1 to
    21, 33 to 36, 46 to 48, 91, 96 to 100, 102, 103, 105 to 111, 113 to
    125, 127 to 129, 131 to 141, 147, 148, 166 to 170, 173 to 187 and
-   195 to 245. Each of the others says whether it is ruled or fixed.
+   195 to 246. Each of the others says whether it is ruled or fixed.
    And the questions in the last section, each settled conservatively in
    the building and each the maintainer's to change.
 6. **The questions put on 2026-12-23**, the last section's first part:
@@ -809,8 +809,11 @@ is fixed unless it says so.
     For a later ruling.
 103. **`vet --at` reports a data-side refusal at different paths**:
     schema `a: {b: number}`, data `b: 1` and `t: {x:}`, `--at '$.a'`:
-    TypeScript `$.a.t.x`, Go `$.t.x`, the same for `t: {x: 50%}`. For a
-    ruling on which path `vet` reports under an anchor.
+    TypeScript `$.a.t.x`, Go `$.t.x`, the same for `t: {x: 50%}`. What
+    the parser refuses in the data differs so, `elided_value`,
+    `bare_punct` and `literal_nil`; a conflict or an unknown call is at
+    `$.a.t.x` in both. For a ruling on which path `vet` reports under an
+    anchor.
 104. **An elided member of a template with members is pathed apart**:
     `t: {&: {x:}, b: {}}` is refused at `$.t.&.x` in TypeScript and
     `$.t.x` in Go, at the same frame. Fixed in PR 23: `$.t.&.x` in
@@ -1501,6 +1504,12 @@ turned up, on the engines it leaves. The two engines answer each alike.
     length first, so `v: ([1, 2] | integer) & [1]` is `empty` in every
     version. The definition gives `[1,2]`, as all of them do for
     `[1, 2] & [1]`.
+246. **A `close()` over children that a call makes, in the definition.**
+    `d: close(pack(["a"], {x: 1})) & {a: {y: 2}}` is `closed` in the
+    engines, as the reference says and `close-reaches-child-content` of
+    `test/spec/gen-close.tsv` holds, and `{"d":{"a":{"x":1,"y":2}}}` in
+    the definition. It takes a new child there too, `& {b: {y: 2}}`,
+    which every version of the engines refuses. The same for `each()`.
 
 ## The language server, for what follows
 

@@ -26,3 +26,6 @@ close-template-keys-per-child	gens	n:[web,auth]\nd:pack($.n,close({name:key()}))
 close-template-key-pref-override	gens	n:[web,auth]\nd:pack($.n,close({name:key(),x:*1|integer}))\nd:auth:x:2\n	{"d":{"auth":{"name":"auth","x":2},"web":{"name":"web","x":1}},"n":["web","auth"]}
 close-template-key-refuses-extra	errc	n:[web,auth]\nd:pack($.n,close({name:key()}))\nd:auth:p:1\n	closed
 close-pack-hole-overlay-merges	gens	d:{dev:{},prod:{}}\ndeploy:close(pack($.d,_&{x:***1|integer}))\ndeploy:prod:x:2\n	{"d":{"dev":{},"prod":{}},"deploy":{"dev":{"x":1},"prod":{"x":2}}}
+
+sealed-pack-list-beside-unique-refuses-a-key	errc	d: close(pack(["p"], {env: [&: {name: string}] & unique()})) & {p: {env: [{name: "a", value: "b"}]}}	closed
+sealed-pack-list-beside-unique-takes-its-keys	gens	d: close(pack(["p"], {env: [&: {name: string, value: string}] & unique()})) & {p: {env: [{name: "a", value: "b"}]}}	{"d":{"p":{"env":[{"name":"a","value":"b"}]}}}

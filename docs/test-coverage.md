@@ -149,7 +149,7 @@ that a fresh count would change.
 
 <!-- coverage-counts:begin shared -->
 
-The suite holds **69,898 cases across 170 files**:
+The suite holds **69,908 cases across 170 files**:
 
 | File | Cases | File | Cases |
 |------|------:|------|------:|
@@ -176,7 +176,7 @@ The suite holds **69,898 cases across 170 files**:
 | `number-tower.tsv` | 395 | `gen-each.tsv` | 59 |
 | `edge.tsv` | 347 | `number-cross-product.tsv` | 59 |
 | `recursion.tsv` | 345 | `graph.tsv` | 58 |
-| `seal.tsv` | 284 | `mod.tsv` | 58 |
+| `seal.tsv` | 288 | `mod.tsv` | 58 |
 | `fmt.tsv` | 274 | `upgrade.tsv` | 58 |
 | `format.tsv` | 267 | `arith.tsv` | 57 |
 | `func.tsv` | 260 | `defaults.tsv` | 55 |
@@ -211,10 +211,10 @@ The suite holds **69,898 cases across 170 files**:
 | `at.tsv` | 132 | `aontu-view.tsv` | 16 |
 | `def-subsume-rows.tsv` | 132 | `aontu-profile.tsv` | 14 |
 | `cmp.tsv` | 131 | `conjunct.tsv` | 13 |
-| `meta.tsv` | 129 | `merge-conflict.tsv` | 13 |
-| `constraint-must.tsv` | 123 | `trace.tsv` | 12 |
-| `cue.tsv` | 123 | `trim.tsv` | 12 |
-| `date.tsv` | 122 | `gen-close.tsv` | 11 |
+| `meta.tsv` | 129 | `gen-close.tsv` | 13 |
+| `constraint-must.tsv` | 127 | `merge-conflict.tsv` | 13 |
+| `cue.tsv` | 123 | `trace.tsv` | 12 |
+| `date.tsv` | 122 | `trim.tsv` | 12 |
 | `refer.tsv` | 122 | `incomplete.tsv` | 11 |
 | `number-model.tsv` | 120 | `tlog.tsv` | 11 |
 | `gen-filter.tsv` | 119 | `gen-spread.tsv` | 9 |

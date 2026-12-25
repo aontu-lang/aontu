@@ -351,3 +351,8 @@ path-to-a-type-beside-an-empty-map	errc	y: $.x & {b: "a"}\nx: type({})\nx: {}	cl
 
 sealed-map-that-waits-with-a-scalar	errc	v: close({s: integer, e: match(.s, 1, 2, 3)}) & 5	map
 sealed-list-that-waits-with-a-map	errc	v: open([integer, .0 + 1]) & {a: 1}	list
+
+sealed-list-beside-unique-refuses-a-key	errc	d: close({env: [&: {name: string}] & unique()}) & {env: [{name: "a", value: "b"}]}	closed
+sealed-list-beside-unique-takes-its-keys	gens	d: close({env: [&: {name: string, value: string}] & unique()}) & {env: [{name: "a", value: "b"}]}	{"d":{"env":[{"name":"a","value":"b"}]}}
+sealed-list-opened-beside-unique	gens	d: close({env: open([&: {name: string}]) & unique()}) & {env: [{name: "a", value: "b"}]}	{"d":{"env":[{"name":"a","value":"b"}]}}
+sealed-list-beside-unique-wants-its-element	errc	d: close({env: unique() & [&: string]}) & {env: [string]}	listval_required

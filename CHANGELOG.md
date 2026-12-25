@@ -54,14 +54,22 @@ first as `main` does, and closes no type:
 | `v: close({a: integer} & must({a: min(1)}, "m")) & {a: 1, b: 2}` | `{"v":{"a":1,"b":2}}` | `closed` |
 | `T: type({a: integer} & must({a: min(1)}, "m"))`, `v: $.T & {a: 1, b: 2}` | `{"v":{"a":1,"b":2}}` | `closed` |
 | `v: close([1] & contains(1)) & [1, 2]` | `{"v":[1,2]}` | `closed` |
+| `v: close({t: [&: {n: string}] & unique()}) & {t: [{n: "a", k: 1}]}` | `{"v":{"t":[{"k":1,"n":"a"}]}}` | `closed` |
 
-To add members to such a type, open it, `open($.T) & {b: 2}`, or write it
-as a name, `%T = {…} & must(…)`, which seals nothing. In a pattern of
+A seal reaches everything beneath it, so the last is what a schema with a
+list beside `unique()` meets: its template has to declare each key the
+elements hold, `[&: {n: string, k: integer}] & unique()`, or be open,
+`open([&: {n: string}]) & unique()`. An element there that isn't generated
+is `listval_required`, where it was `listval_no_gen`. Two of the use
+cases moved with it. To add members to such a type, open it,
+`open($.T) & {b: 2}`, or write it as a name, `%T = {…} & must(…)`, which
+seals nothing. In a pattern of
 `match` and a condition of `filter` the seal refuses a member it doesn't
 know, as in 0.76.3 and not on `main`. The canon of such a schema writes
 the seal where it acts, `close([…])&unique("n")`, so its hash changes.
-Rows: `seal-over-*`, `*-over-a-check*` and `open-beside-a-check-*` of
-`test/spec/seal.tsv`, `sealed-rule-*` of
+Rows: `seal-over-*`, `*-over-a-check*`, `open-beside-a-check-*` and
+`sealed-list-*` of `test/spec/seal.tsv`, `sealed-pack-list-*` of
+`test/spec/gen-close.tsv`, `sealed-rule-*` of
 `test/spec/constraint-must.tsv`, `semver-too-long` of
 `test/spec/aontu-system.tsv`, `*-refer-conjunct-behind-a-spread` of
 `test/spec/hcanon.tsv`, and `vet-closed-*`, `vet-seal-over-*`,
