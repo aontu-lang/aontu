@@ -168,14 +168,14 @@ The suite holds **70,916 cases across 170 files**:
 | `annotation-gen.tsv` | 612 | `optional.tsv` | 73 |
 | `jsonschema-import.tsv` | 555 | `constraint-contains.tsv` | 72 |
 | `cursor.tsv` | 519 | `error.tsv` | 70 |
-| `pref.tsv` | 461 | `comprehension.tsv` | 67 |
+| `pref.tsv` | 459 | `comprehension.tsv` | 67 |
 | `jsonschema.tsv` | 451 | `index.tsv` | 65 |
 | `view.tsv` | 437 | `plus.tsv` | 63 |
 | `ref.tsv` | 406 | `sort.tsv` | 62 |
 | `alias.tsv` | 402 | `rest.tsv` | 60 |
 | `number-tower.tsv` | 395 | `gen-each.tsv` | 59 |
-| `edge.tsv` | 347 | `number-cross-product.tsv` | 59 |
-| `recursion.tsv` | 345 | `graph.tsv` | 58 |
+| `recursion.tsv` | 349 | `number-cross-product.tsv` | 59 |
+| `edge.tsv` | 347 | `graph.tsv` | 58 |
 | `seal.tsv` | 305 | `mod.tsv` | 58 |
 | `fmt.tsv` | 274 | `upgrade.tsv` | 58 |
 | `format.tsv` | 267 | `arith.tsv` | 57 |
@@ -187,7 +187,7 @@ The suite holds **70,916 cases across 170 files**:
 | `errcodes.tsv` | 218 | `views.tsv` | 51 |
 | `constraint-re.tsv` | 203 | `name-kind.tsv` | 50 |
 | `marks.tsv` | 203 | `op-chars.tsv` | 49 |
-| `maybe.tsv` | 203 | `outer.tsv` | 49 |
+| `maybe.tsv` | 201 | `outer.tsv` | 49 |
 | `path.tsv` | 199 | `gen-pack.tsv` | 42 |
 | `constraint-cross.tsv` | 198 | `map.tsv` | 41 |
 | `relation.tsv` | 192 | `patch.tsv` | 41 |

@@ -339,6 +339,10 @@ recursion-behind-maybe	gens	T: {v?: integer, n?: maybe($.T)}\nt: $.T & {v: 1, n:
 recursion-behind-maybe-use-first	gens	t: $.T & {v: 1, n: {v: 2, n: {v: 3}}}\nT: {v?: integer, n?: maybe($.T)}	{"T":{},"t":{"n":{"n":{"v":3},"v":2},"v":1}}
 recursion-behind-maybe-refuses	errc	T: {v?: integer, n?: maybe($.T)}\nt: $.T & {v: 1, n: {v: 2, n: {v: x}}}	no_scalar_unify
 recursion-behind-maybe-refuses-use-first	errc	t: $.T & {v: 1, n: {v: 2, n: {v: x}}}\nT: {v?: integer, n?: maybe($.T)}	no_scalar_unify
+recursion-behind-maybe-beside-a-map	gens	%T = {v?: integer, n?: maybe(%T & {w: 1})}\nt: %T & {n: {n: {v: 1}}}	{"t":{"n":{"n":{"v":1,"w":1},"w":1}}}
+recursion-behind-maybe-beside-a-map-use-first	gens	t: %T & {n: {n: {v: 1}}}\n%T = {v?: integer, n?: maybe(%T & {w: 1})}	{"t":{"n":{"n":{"v":1,"w":1},"w":1}}}
+recursion-behind-maybe-beside-a-map-refuses-a-level	errc	%T = {v?: integer, n?: maybe(%T & {w: 1})}\nt: %T & {n: {n: {v: x}}}	no_scalar_unify
+recursion-behind-maybe-beside-a-map-refuses-the-map	errc	%T = {v?: integer, n?: maybe(%T & {w: 1})}\nt: %T & {n: {w: 2}}	scalar_value
 recursion-behind-a-match	gens	%T = {v?: integer, n?: match(.v, 9, 0, integer, %T)}\nt: %T & {v: 1, n: {v: 2, n: {v: 3}}}	{"t":{"n":{"n":{"v":3},"v":2},"v":1}}
 recursion-behind-a-match-use-first	gens	t: %T & {v: 1, n: {v: 2, n: {v: 3}}}\n%T = {v?: integer, n?: match(.v, 9, 0, integer, %T)}	{"t":{"n":{"n":{"v":3},"v":2},"v":1}}
 recursion-behind-a-match-refuses	errc	%T = {v?: integer, n?: match(.v, 9, 0, integer, %T)}\nt: %T & {v: 1, n: {v: 2, n: {v: x}}}	no_scalar_unify
