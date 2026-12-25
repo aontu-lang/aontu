@@ -174,8 +174,17 @@ func samePathKids(v Val) []Val {
 		return b.peg
 	case *PlusOpVal:
 		return b.peg
+	case *ConstraintVal:
+		return checkArgs(b)
 	}
 	return nil
+}
+
+func checkArgs(c *ConstraintVal) []Val {
+	if nil != c.pending {
+		return c.pending.args
+	}
+	return c.asWritten
 }
 
 // whyKids is the structural walk both the written stamp and the
@@ -208,6 +217,8 @@ func whyKids(v Val) []Val {
 		return b.peg
 	case *PlusOpVal:
 		return b.peg
+	case *ConstraintVal:
+		return checkArgs(b)
 	}
 	return nil
 }
@@ -271,11 +282,6 @@ func (p *Provenance) contribute(rec *whyPathRecord, v Val) {
 		rec.made[v] || rec.seen[v] {
 		return
 	}
-	// Not the author's: see base.fwrt.
-	if !v.written() && !v.fromSpread() {
-		return
-	}
-
 	// PART OF a written value is not a value beside it: report the
 	// whole statement the author wrote, whichever piece of it the
 	// fixpoint happened to meet here. See base.finner.
@@ -285,6 +291,10 @@ func (p *Provenance) contribute(rec *whyPathRecord, v Val) {
 	}
 	if outer != v {
 		p.contribute(rec, outer)
+		return
+	}
+	// Not the author's: see base.fwrt.
+	if !v.written() && !v.fromSpread() {
 		return
 	}
 	// A CONJUNCT is not one contribution, it is the statement that
@@ -314,7 +324,7 @@ func (p *Provenance) contribute(rec *whyPathRecord, v Val) {
 	}
 	c := whyContribution{
 		WhyConjunct: WhyConjunct{
-			Canon: v.Canon(),
+			Canon: asCalled(v).Canon(),
 			Role:  p.whyRole(v),
 			Site: WhySite{
 				Col: col, File: v.srcurl(), Len: v.srclen(), Row: row,

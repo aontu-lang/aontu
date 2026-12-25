@@ -6,7 +6,36 @@ package (`ts/`, npm `aontu`) and the Go module (`go/`,
 entries before it carry two numbers, and entries note which implementation
 each change affects.
 
-## Unreleased
+## 0.77.0 — 2026-12-25
+
+All the work merged into `main` since 0.76.0, in both engines. Many of
+the entries below bring the engines to the answer that the definition of
+the language gives, so a document that 0.76.3 accepted can be refused
+now, or give another value. A project moving from 0.76 is most likely to
+meet these:
+
+- **Renamed calls.** `length()` is `len()`, and `refer()` and `rel()`
+  are `relate()`. `map()` and `list()` are the bare words `map` and
+  `list`. Each old call is refused as `unknown_function`. `top` is `any`,
+  and a bare `top` is now a string.
+- **Bare words that name a kind.** `any`, `map`, `list`, `path`,
+  `constraint`, `bytes`, `date`, `time`, `datetime`, `duration`, `email`,
+  `uri`, `uuid`, `ipv4`, `ipv6` and `semver`. Where such a word is meant
+  as a string value, write it in quotes. A key needs none.
+- **Seals reach down.** `close()` and `type()` close every map and list
+  beneath them, also one that stands beside a check. Write `open()`
+  around a map whose keys are data.
+- **A `string` is not empty.** Where `""` is allowed, write
+  `string & empty()`.
+- **A `must()` that compares two fields holds.** 0.76.3 often passed a
+  record that breaks one.
+- **An import needs a pin.** A package that neither the lockfile nor a
+  hash pins is refused. Run `aontu sync`, or pass `--unpinned` while a
+  package is being written.
+- **A source file ends in `.aontu`.** A `.aon` file is refused.
+
+`aontu upgrade` writes the version of the language into a file. It
+changes none of the forms above, so those are changed by hand.
 
 ### A rule over a record's own fields waits for the data
 
@@ -1024,15 +1053,22 @@ Rows: `key-*-an-absent-element*`, `key-behind-*` and their kin of
 `test/spec/root-paths.tsv`, and `why-*` of `test/spec/why.tsv`, where
 `aontu model why` names the sources of the element a position holds.
 
-### `model why` lists a call that waits as its author wrote it
+### `model why` lists a call and a sum as their author wrote them
 
-In TypeScript, which now answers as Go does. With `k: integer` and
-`x: match($.k, 2, {a: 5}, {a: 1})`, `aontu model why '$.x'` listed the
-call with what it had read of `$.k`, `match(integer,2,{"a":5},{"a":1})`.
-A template written inside another template has the role `spread`, as the
-outer one has.
+In both engines. With `xs: [{name: web}, {name: db}]` and
+`out: each($.xs, {n: at(_, name)})`, `aontu model why '$.out.0'` listed
+the call with what it had read, `each([{"name":"web"},…],{"n":nil})`.
+It lists `each($.xs,{"n":at(_,"name")})`, and a call within a call, a sum
+or a choice is written the same way. TypeScript lists a field's own sum
+or call where the field reads its siblings in a copy of a type, as
+`.host+":"+.port` for `url`. A template written inside another template
+has the role `spread`, as the outer one has.
 
-Rows: `why-of-a-*` of `test/spec/why.tsv`.
+In Go, the list holds the part of a check that reads the field, as in
+TypeScript: `min(.x)` at `$.a.y` for
+`a: {x: 1, y: 2} & must({y: min(.x)}, "m")`.
+
+Rows: `why-of-*` of `test/spec/why.tsv`.
 
 ### The hash form keeps what a `maybe()` waits for, and equal kinds fold in Go
 
@@ -3695,7 +3731,6 @@ seal are read as one where no template is involved, so
 `contains(close({x: 1})) & contains({x: 1})` answers by the order
 written (#1172).
 
-
 ### A named `emit` table written as a map reads as `emit(_, t)` does
 
 Rulings 98 and 99. Both ports. A name an `emit` takes as its table,
@@ -3848,7 +3883,6 @@ table did. Rows nf0 to nf71 hold both engines to both kinds of named
 table and to tables that hold such a filter beside a node path or
 another filter.
 
-
 ### A bare `open()` beside `close` in one meet is a conflict: `seal_clash`
 
 **Breaking.** Ruling 97 (#997), in the definition and both engines. A
@@ -3997,7 +4031,6 @@ ASCII letters, digits and `_` that does not start with a digit, other
 than `true`, `false`, `null`, `nil` and `_`, or a numeral of at most
 15 digits; a list index stays bare. The four grammars admit a quoted
 segment, so the printed form parses under them.
-
 
 ### A path in a `match` result not taken, and under `when` and `nof`, has to name something
 
@@ -5014,11 +5047,10 @@ end of a list, so `at(xs, -1)` is the last member. A step that names
 nothing is `no_path`, and absence under `maybe`; a key that is neither
 a string nor an integer is `func_arg`. A member marked with `hide()` or
 `type()` is read as a path reads it. `test/spec/at.tsv` holds both
-engines to 105 rows, and `test/spec/comprehension.tsv` gains the `at`
+engines to 115 rows, and `test/spec/comprehension.tsv` gains the `at`
 spelling beside each of the eight routes it replaces. The definition
 states `at` as `atOf` (`spec/Aontu/Verdict.lean`), and rows at0 to
 at287 of `test/spec/def-path.tsv` hold both engines to it.
-
 
 ### The definition leaves out an optional member that writes empty
 
@@ -5152,22 +5184,6 @@ reference, or is taken. A literal key that `at()` steps by is renamed
 with the key. The library answers are `renameAt` and `RenameAt`; a new
 shared-row mode, `rename`, holds both ports to one answer in 99 rows of
 `test/spec/cursor.tsv`.
-
-### The language servers find references and highlight them
-
-Task LS6, in both servers. `textDocument/references` answers, on a key
-or a reference, every site that writes the path it names, as go to
-definition answers them, where the client asks for the declaration,
-then every reference that reads the path, across includes: a reference
-in an included file is a location in that file.
-`textDocument/documentHighlight` answers the same within the open
-document, a site with the kind Write and a reference with the kind
-Read. `referencesProvider` and `documentHighlightProvider` are
-advertised. A relative reference is read from where it stands, as the
-engine reads it, and a reference among a constraint's arguments or
-alone in a group is found too. The library answers are `referencesAt`
-and `ReferencesAt`; a new shared-row mode, `refs`, holds both ports to
-one answer in 34 rows of `test/spec/cursor.tsv`.
 
 ### The language servers outline a document's keys
 
@@ -5315,22 +5331,6 @@ alone in a group is found too. The library answers are `referencesAt`
 and `ReferencesAt`; a new shared-row mode, `refs`, holds both ports to
 one answer in 37 rows of `test/spec/cursor.tsv`.
 
-### The language servers outline a document's keys
-
-Task LS5, in both servers. `textDocument/documentSymbol` answers the
-outline of what the document writes, and `documentSymbolProvider` is
-advertised. Each key is a symbol where it is written, so a key written
-twice is two, and `a: b: c: 1` nests three; a list's elements are named
-by their position, and a spread's template is `&`. A symbol's range
-runs from its key to the end of its value and its selection range is
-the key, and its kind is the value's: `Object`, `Array`, `String`,
-`Number`, `Boolean` or `Null`, and `Variable` for a reference, a call or
-anything else.
-A key that holds an include is a symbol, the included file's keys are
-not, and a declaration is none. The library answers are `symbolsOf`
-and `SymbolsOf`; a new shared-row mode, `symbols`, holds both ports to
-one answer in 33 rows of `test/spec/cursor.tsv`.
-
 ### A verb reads a data file operand by its extension
 
 Option E of `sketch/IO-FORMATS.0.md`, in both CLIs. A document operand
@@ -5370,22 +5370,6 @@ each of the six routes it replaces. The definition
 reads the third argument too (`resolveD` in `spec/Aontu/Verdict.lean`),
 and rows pk0 to pk107 of `test/spec/def-path.tsv` hold both engines to
 it.
-
-### `at`: the member at a key or a position
-
-A new built-in, in both engines. `at(d, k)` reads what a path step
-reads, the member of a map under a key or of a list at a position, and
-more keys step further, so `at(d, a, b)` is `at(at(d, a), b)`. Each key
-is read as its value, so a template can read a field of its member,
-`pack($.svc, at(_, port))`, and look a record up by one,
-`at($.teams, at(_, team), email)`. A negative position counts from the
-end of a list, so `at(xs, -1)` is the last member. A step that names
-nothing is `no_path`, and absence under `maybe`; a key that is neither
-a string nor an integer is `func_arg`. A member marked with `hide()` or
-`type()` is read as a path reads it. `test/spec/at.tsv` holds both
-engines to 115 rows, and `test/spec/comprehension.tsv` gains the `at`
-spelling beside each of the eight routes it replaces.
-
 
 ### A how-to on carrying binary data
 
@@ -5441,7 +5425,6 @@ answers `[1]`. `sum`, `least`, `greatest`, `pick`, `sort`, `join` and
 `at` each now keep the arguments they were written with while they
 wait, as Go's do. Rows in `test/spec/agg.tsv`, `gen-join.tsv` and
 `sort.tsv` hold both engines to it.
-
 
 ### The definition reads a call's data argument where its target stands
 
@@ -6880,7 +6863,6 @@ a disjunction by its normal form (`Val.loneArms`).
 `test/spec/def-path.tsv` gains rows da0 to da149 and as0 to as5,
 `test/spec/vet.tsv` 165 rows and `test/spec/pref.tsv` 40. No other
 generated row changes.
-
 
 ### `keyed(p, t, e?)`: a short form for a key pattern
 
@@ -9404,7 +9386,6 @@ TypeScript and Go, generated rows, shared rows, and documentation.
 - Docs: the reference's placeholder and declared-relations sections,
   and the definition tutorial's steps on holes and relations.
 
-
 ### Both engines measure a figure's text in characters
 
 Both implementations' behaviour now agrees; the TypeScript one changed,
@@ -9464,7 +9445,6 @@ Both implementations.
 - Rows `views-the-style-is-the-sets` and
   `views-a-style-a-figure-cannot-carry-is-refused` of
   `test/spec/views.tsv`, and the refusals in both CLIs' view tests.
-
 
 ### A grammar with a malformed numeric value is refused in both engines
 
@@ -16230,7 +16210,6 @@ profiles changes. The rows in `test/spec/aontu-profile.tsv` are
 re-pinned from both engines.
 [ADR-035](https://github.com/aontu-lang/aontu/blob/ae76d1f5/ADR.md#adr-035--a-language-is-configured-in-its-profile-and-a-marker-may-name-its-closer).
 
-
 ### Optional input: `maybe()`
 
 A path that names nothing is `no_path`, and that is right -- a
@@ -16321,7 +16300,6 @@ documents are frozen records and are not rewritten as the language
 moves, and a reader arriving at one has no other way to learn that
 `form` is `each` today and that the `each` they describe was retired
 first.
-
 
 ### Grammars: `abnf()` and `parse()`
 
@@ -17662,7 +17640,6 @@ carries a row per width, and `TestFrameGutterWidth` / `frame-gutter-width`
 pin the whole message byte-for-byte in each port against the same
 literals. Go only.
 
-
 ### Text: `esc`, `usc`, `rep` and `split`
 
 Four string builtins, and the ones a generator needs: it interpolates
@@ -17699,7 +17676,6 @@ rows in `test/spec/str.tsv`, five codes — `esc_variant`,
 published grammars, the LSP, and a
 [Text](docs/reference-language.md#text-esc-usc-rep-split) section in the
 language reference. Both implementations.
-
 
 ### `emit`: apply-templates as an engine builtin
 
@@ -17738,7 +17714,6 @@ ever and the fill was never reached. `pack`, `each`, `filter` and `emit`
 now pass a placeheld call through to the fill once a peer has arrived;
 against `top` they wait exactly as the hole itself does. Both
 implementations.
-
 
 ### `make install`: the clone on `PATH`
 
@@ -18247,7 +18222,6 @@ says which projection, never how it looks, and one that carries it is
 refused with `view_document_shape` as any other non-option is.
 
 New codes: `view_style_profile`, `view_style_unknown`.
-
 
 ### `view.ts` imported a bare `path`, which no bundler resolves
 
@@ -18922,7 +18896,6 @@ the rule that every site names the file whose text it excerpts. Both
 now stamp the settled schema root, and stamping fills only an EMPTY
 url, so nothing read through an include is renamed. Was
 `use-cases/BUGS.md` §59.
-
 
 ### An include's extension decides what the file is
 

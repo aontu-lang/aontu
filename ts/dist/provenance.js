@@ -63,11 +63,23 @@ function roleOf(v) {
 }
 // A call drives its arguments in place; its author wrote them as they were.
 function statement(v) {
-    const peg = v.peg;
-    v.peg = true === v.isFunc && undefined !== v.written ? v.written : peg;
+    const driven = [];
+    const restore = (w) => {
+        if (true === w.isFunc && undefined !== w.written) {
+            driven.push([w, w.peg]);
+            w.peg = w.written;
+        }
+        kidsOf(w).forEach(restore);
+    };
+    restore(v);
     const canon = v.canon;
-    v.peg = peg;
+    driven.reverse().forEach(([w, peg]) => w.peg = peg);
     return canon;
+}
+function kidsOf(v) {
+    const kids = true === v.isMap || true === v.isList ? Object.values(v.peg) :
+        Array.isArray(v.peg) ? v.peg : [v.peg];
+    return kids.filter((k) => true === k?.isVal);
 }
 // A template is one value at every member, so what leaves a place is seen there again.
 function tells(rec, told) {
@@ -118,16 +130,11 @@ class Provenance {
         }
     }
     writtenFrom(v) {
-        if (null == v || true !== v.isVal || true === v[exports.WRITTEN]) {
+        if (true === v[exports.WRITTEN]) {
             return;
         }
         v[exports.WRITTEN] = true;
-        const kids = (true === v.isMap || true === v.isList) && null != v.peg
-            ? Object.keys(v.peg).map((k) => v.peg[k])
-            : Array.isArray(v.peg) ? v.peg
-                : null != v.peg && true === v.peg.isVal ? [v.peg]
-                    : [];
-        for (const k of kids) {
+        for (const k of kidsOf(v)) {
             this.writtenFrom(k);
         }
         // OUTERMOST WINS: the walk is top-down, so a value already pointed
@@ -142,6 +149,11 @@ class Provenance {
         if (null != v.spread?.cj) {
             this.writtenFrom(v.spread.cj);
         }
+    }
+    // A copy of a value read in part stands for the whole one, as its author wrote it.
+    drove(from, to) {
+        to[exports.INNER_OF] = from.id;
+        this.containers.set(from.id, from);
     }
     // One meet. Both operands are candidate contributions; the result is
     // remembered so a later meet does not mistake it for a source.

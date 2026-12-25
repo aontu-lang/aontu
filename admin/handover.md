@@ -12,19 +12,20 @@ and the merged pull requests stay current, and this note does not.
 
 ## Start here: the work in flight
 
-#1252 and #1268 have merged. The pull request that carries this note,
-**PR 23** below, holds the rest of what the rulings asked of
-the engines: rulings 144, 147 and 148 with the findings they settle,
-the coverage page's counts, and the problems found bringing the
-package system to this engine (findings 142 to 146 and 149 to 151),
-and a default over a waiting call (#1184) with what the definition's
-answers showed beside it (findings 152 to 165, 171, 172 and 188 to 194),
-and a rule over a record's own fields, which waits for the data now
-(#1312), with the seals, the arms and the `vet --at` it touches.
-Findings 195 to 246 are what stands.
-What is left is the release of ruling 150, the package system's move to
-it, the client's text of ruling 149, and
-[the questions put and not answered](#put-and-not-answered).
+Everything the rulings asked of the engines is merged. #1270, the last
+of it, holds rulings 144, 147 and 148 with the findings they settle,
+the coverage page's counts, the problems found bringing the package
+system to this engine (findings 142 to 146 and 149 to 151), a default
+over a waiting call (#1184) with what the definition's answers showed
+beside it (findings 152 to 165, 171, 172 and 188 to 194), and a rule
+over a record's own fields, which waits for the data now (#1312), with
+the seals, the arms and the `vet --at` it touches. Findings 195 to 247
+are what stands.
+
+The pull request that carries this note dates the changelog for 0.77.0,
+and the release of ruling 150 is cut from its merge. What is left after
+it is the package system's move to 0.77.0, the client's text of ruling
+149, and [the questions put and not answered](#put-and-not-answered).
 
 ### The package system and the client
 
@@ -47,18 +48,17 @@ it, the client's text of ruling 149, and
 
 ### The order to finish in
 
-1. Merge PR 23.
-2. Release 0.77.0 by ruling 150. `main` already names 0.77.0 in
+1. Release 0.77.0 by ruling 150. `main` already names 0.77.0 in
    `ts/package.json`, so follow the release page's "When `main`
    already names the version", and its "Releasing without `gh`" where
    `gh` porcelain is refused: move `release`, dispatch `publish.yml`
    over OIDC, and check the tags `v0.77.0` and `go/v0.77.0`. The
    nightly run that a push to `release` starts checks coverage in both
    ports, and can be dispatched on a branch before that.
-3. In `aontu-lang/system`, fill the lockfiles with `npm install`, run
+2. In `aontu-lang/system`, fill the lockfiles with `npm install`, run
    its gates on the released engine, and merge its branch.
-4. Merge the `aontu-lang/mod` pull request.
-5. Build what the answers to the questions rule.
+3. Merge the `aontu-lang/mod` pull request.
+4. Build what the answers to the questions rule.
 
 ## Where it stands
 
@@ -128,7 +128,7 @@ file operand read by its extension is done; the pins, the output flag,
 5. **Whether to file the findings below that no ruling covers**: 1 to
    21, 33 to 36, 46 to 48, 91, 96 to 100, 102, 103, 105 to 111, 113 to
    125, 127 to 129, 131 to 141, 147, 148, 166 to 170, 173 to 187 and
-   195 to 246. Each of the others says whether it is ruled or fixed.
+   195 to 247. Each of the others says whether it is ruled or fixed.
    And the questions in the last section, each settled conservatively in
    the building and each the maintainer's to change.
 6. **The questions put on 2026-12-23**, the last section's first part:
@@ -610,10 +610,10 @@ Each was found on the way to something else, and none is in an issue.
    under the format reader's step bound, so the canon of a file past
    about 157,000 bytes is refused as `scalar_text` when read back, in
    both engines. Reading `bytes()` text by a direct decoder with no
-   step bound would end it. Found building BT3. Fixed in PR 23 by ruling 144.
+   step bound would end it. Found building BT3. Fixed in #1270 by ruling 144.
 60. **`docs/test-coverage.md` heads its Go list "129 marked sites"**,
    where its own command counts 135, before BT3 and after it. Found
-   building BT3. Fixed in PR 23: the build writes the page's counts.
+   building BT3. Fixed in #1270: the build writes the page's counts.
 61. **Four writers of the definition's oracle print an expected JSON
    cell without doubling a backslash**, in `spec/Oracle/Gen.lean` and
    `spec/Oracle/Custom.lean`. None of their rows holds one yet; the
@@ -630,86 +630,86 @@ Each was found on the way to something else, and none is in an issue.
    opening with an expression, is dropped silently**, in both engines:
    `a: (1, &:, 2)` generates `{"a":[1,2]}` and `1 & number, &:`
    generates `[1]`, where `1, &:` is refused. Found building ruling
-   143. Fixed in PR 23 by ruling 147.
+   143. Fixed in #1270 by ruling 147.
 64. **A spread among a call's arguments**: `x: upper(a, &: string)` is
    `{"x":"A"}` in TypeScript and `invalid-arg` in Go, and
    `x: len(1, &: number)` is `mapval_no_gen` in TypeScript and
-   `func_arity` in Go. Found building ruling 143. Fixed in PR 23 by ruling 147.
+   `func_arity` in Go. Found building ruling 143. Fixed in #1270 by ruling 147.
 65. **The renderers frame a value with no position differently**: Go
    prints `<no-file>:-1:-1`, TypeScript `file:-1:-1` once the value has
    a file, so an included list without brackets carries no file in
    TypeScript and the two show different excerpts. Found building
-   ruling 143. Fixed in PR 23 by ruling 147.
+   ruling 143. Fixed in #1270 by ruling 147.
 66. **Go frames a reference in a parenthesised list's spread at
    -1:-1**: `a: (1, &: $.nope)`, which TypeScript frames at 1:11.
-   Found building ruling 143. Fixed in PR 23 by ruling 147.
+   Found building ruling 143. Fixed in #1270 by ruling 147.
 67. **TypeScript prints one refusal three times**:
    `x: join([a, 1, $.nope], "-")`, which Go prints once. Found building
-   ruling 143. Fixed in PR 23 by ruling 147.
+   ruling 143. Fixed in #1270 by ruling 147.
 68. **Go's message for `a.b.c d:1` holds a NUL** where TypeScript's
-   names `.a.b.c`. Found building ruling 143. Fixed in PR 23 by ruling 147.
+   names `.a.b.c`. Found building ruling 143. Fixed in #1270 by ruling 147.
 69. **The engines name a conflict with an included list in different
    orders** when the list opens with an expression. Found building
-   ruling 143. Fixed in PR 23 by ruling 147.
+   ruling 143. Fixed in #1270 by ruling 147.
 70. **`aontu fmt` breaks a list without brackets that holds a spread**:
    it writes `1, &: string` on two lines neither parser reads, and
    `a: (1, 2, &: number)` as `a: (1, 2, { &: number })`, both refused
-   as `format_check`. Found building ruling 143. Fixed in PR 23 by ruling 147.
+   as `format_check`. Found building ruling 143. Fixed in #1270 by ruling 147.
 71. **An unused declaration's body is refused for an elided value
    alone**: `%t = {a: 50%}`, `%t = {%u = 1}`, `%t = {x=y: 1}` and
    `%t = type({a:})` generate in both engines, while `vet` refuses
-   them. Found building ruling 141. Fixed in PR 23 by ruling 147.
+   them. Found building ruling 141. Fixed in #1270 by ruling 147.
 72. **Elided values inside values never generated are accepted**:
    `t: type({x:})`, `t: hide({x:})` and `t: {&: {x:}}` with no members
-   generate in both engines. Found building ruling 141. Fixed in PR 23
+   generate in both engines. Found building ruling 141. Fixed in #1270
    by ruling 147.
 73. **`vet`'s data role places an elision that arrives through a
    reference at the declaration that references it**: data
    `%u =, %t = %u, k: 1` gives `$.%t`, where evaluation refuses
-   `$.%u`. Found building ruling 141. Fixed in PR 23 by ruling 147.
+   `$.%u`. Found building ruling 141. Fixed in #1270 by ruling 147.
 74. **The servers' message names `nil` for an elision raised during
    unification**, `Cannot resolve value: nil`, where one found in the
    tree reads `Cannot resolve value`. Found building ruling 141. Fixed
-   in PR 23 by ruling 147.
+   in #1270 by ruling 147.
 75. **A spread template's elided value has two paths**:
    `b: {&: {x:}, a: {}}` is refused at `$.b.&.x` in TypeScript and
-   `$.b.x` in Go. Found building ruling 141. Fixed in PR 23 by ruling 147.
+   `$.b.x` in Go. Found building ruling 141. Fixed in #1270 by ruling 147.
 76. **`aontu fmt` refuses a document with more after an elided value on
    its line**, such as `a:, d: 4`, since it writes the rest on the
    next line, where it reads as the value. Found building ruling 141.
-   Fixed in PR 23 by ruling 147.
+   Fixed in #1270 by ruling 147.
 77. **TypeScript prints an unknown variable inside a path nine times**:
    `K: $ba.r`, which Go prints once. Found building ruling 142. Fixed
-   in PR 23, as a defect of finding 67's kind.
+   in #1270, as a defect of finding 67's kind.
 78. **Go's `invalid-arg` refusal does not carry its call**:
    `K: upper($x)` is `Cannot resolve value: upper($"x")` at 1:4 in
    TypeScript and `Cannot resolve value: nil` at 1:10 in Go, and
    through an include Go frames the including document. Found building
-   ruling 142. Fixed in PR 23, as ruling 142 did for four other
+   ruling 142. Fixed in #1270, as ruling 142 did for four other
    codes.
 79. **An include of a list with brackets into a map** was `map` in
    TypeScript and nothing in Go. Found building ruling 142. Settled by
    ruling 143, in #1268.
 80. **The divergence ledger's entry for #331 is stale**: its second
    input no longer refuses in either engine. Found building ruling
-   142. Settled in PR 23.
+   142. Settled in #1270.
 81. **The TypeScript server places a conflict between a data file and
    the document at the include**, where `docs/lsp.md` and the Go
    server place it at the document's operand. Found building ruling
-   142. Fixed in PR 23.
+   142. Fixed in #1270.
 82. **TypeScript's `vet` sites a missing include in the schema at
    -1:-1**, where Go's `vet` and both CLIs use the include's place.
-   Found building ruling 142. Fixed in PR 23.
+   Found building ruling 142. Fixed in #1270.
 83. **Both formatters refuse a map whose only entry is an alias
    declaration**: `z: { %m = 1 }` would be written `z: %m = 1`, another
-   document. Found building ruling 142. Fixed in PR 23.
+   document. Found building ruling 142. Fixed in #1270.
 84. **TypeScript's formatter crashes on a long flat chain**:
    `a: 1 & 1 & ... & 1` with 1300 members exhausts the stack, where Go
    formats it and TypeScript evaluates it. Found restoring the coverage gate.
-   Fixed in PR 23.
+   Fixed in #1270.
 85. **`docs/test-coverage.md`'s table of shared rows is stale**: 121
    files where the tree holds 170, and the counts in each of its
-   tables have drifted. Found restoring the coverage gate. Fixed in PR 23.
+   tables have drifted. Found restoring the coverage gate. Fixed in #1270.
 86. **`aontu fmt` refuses as `max_depth` a document nested in 1000
    parentheses that both engines evaluate**, since the formatter
    counts a parenthesis as a level and the parse does not. It stays,
@@ -728,12 +728,12 @@ Each was found on the way to something else, and none is in an issue.
    `i` where TypeScript writes `i` and U+0307. Both also accept a
    no-break space around a name and the Kelvin sign, which the package
    system's schema refuses. Found by the package system's change for
-   ruling 145. Fixed in PR 23 under ruling 147: an extension name is ASCII
+   ruling 145. Fixed in #1270 under ruling 147: an extension name is ASCII
    in both engines.
 90. **The client passes an archive whose package file's lists are
    refused** when its manifest names no lists, although the manifest
    mint refuses such a package file. Found by the package system's
-   change for ruling 145. Fixed in PR 23 under ruling 147: the acquisition
+   change for ruling 145. Fixed in #1270 under ruling 147: the acquisition
    refuses it as lists that disagree.
 91. **The package system's `Manifest.json` carries no pattern for an
    extension**: its export of `length(min(1)) & [&: $.T.Extension]`
@@ -754,15 +754,15 @@ Each was found on the way to something else, and none is in an issue.
    module vendored only above it is read and then denied, where the
    trust contract says package resolution never runs under a root.
    Both engines agree at every step. Found fixing the review of #1252.
-   Fixed in PR 23 by ruling 148.
+   Fixed in #1270 by ruling 148.
 94. **`view poset` prints `aontu: nothing to draw` on stderr while it
    draws a poset**, the same bytes in both engines. Found fixing the
-   review of #1252. Fixed in PR 23.
+   review of #1252. Fixed in #1270.
 95. **The two libraries part on an entry path that does not exist**:
    TypeScript's `generate` throws an unexpected `ENOENT` where Go's
    reads the includes beside it. The command line never meets it; a
    host naming an unsaved buffer would. Found fixing the review of
-   #1252. Fixed in PR 23, as Go answers.
+   #1252. Fixed in #1270, as Go answers.
 
 Findings 96 to 129 were found building rulings 144 and 147 to 149. Each
 was run in both engines, on the build's base and on the build, and none
@@ -801,7 +801,7 @@ is fixed unless it says so.
     written as the include writes it**: `mem` `{"./z.aontu": "z: 4"}`
     and `x: @"./z.aontu"` read `z` with no path or with `base`, and
     not with `path`. Go reads it each way. So was every key, with an
-    entry `path`, unless it was the file's whole path. Fixed in PR 23,
+    entry `path`, unless it was the file's whole path. Fixed in #1270,
     as a defect of ruling 147's kind.
 102. **Both servers resolve a document whose folder is not on disk from
     the working directory**, by ruling 64. Since TypeScript's library
@@ -816,7 +816,7 @@ is fixed unless it says so.
     anchor.
 104. **An elided member of a template with members is pathed apart**:
     `t: {&: {x:}, b: {}}` is refused at `$.t.&.x` in TypeScript and
-    `$.t.x` in Go, at the same frame. Fixed in PR 23: `$.t.&.x` in
+    `$.t.x` in Go, at the same frame. Fixed in #1270: `$.t.&.x` in
     both, for a refused map or list there too.
 105. **The servers flag no elision in a template no member takes**,
     `t: {&: {x:}}`, in both ports, since they read the unified tree and
@@ -848,7 +848,7 @@ is fixed unless it says so.
 112. **`vet` and evaluation disagree on an elision in a disjunct not
     chosen**: with schema `k: number`, data `x: *{b: 1} | {a:}, k: 1`
     is invalid in `vet` at `$.x.a` and generated in evaluation.
-    Fixed in PR 23: evaluation refuses it there too.
+    Fixed in #1270: evaluation refuses it there too.
 113. **A key's elision reached through a reference is placed apart**:
     `b: {y: $.a}, a:, k: 1` is found at `$.b.y` by `vet` and refused
     at `$.a` by evaluation, in both engines.
@@ -924,7 +924,7 @@ is fixed unless it says so.
     during the parse, and `@tabnas/path` keeps one set of path arrays
     for every parse, so a reference beside the import, or inside a file
     included below the top level, was refused as `no_path`. 0.76.3 has
-    it for an import. Found gathering PR 23. Fixed in #1268.
+    it for an import. Found gathering #1270. Fixed in #1268.
 131. **Only TypeScript looks for a bare include in `node_modules`.**
     With `node_modules/dep/d.aontu` beside the document,
     `@"dep/d.aontu"` loads there and is `multisource_not_found` in Go.
@@ -973,18 +973,18 @@ is fixed unless it says so.
     0.76.3. For a ruling: question 11 of the last section.
 142. **Each level of a closure was verified twice for every level above
     it**, so a chain of eight packages took 20 seconds in TypeScript.
-    Fixed in PR 23: a module is verified once in an evaluation.
+    Fixed in #1270: a module is verified once in an evaluation.
 143. **The compatibility gate read a package's two versions under no
     trust profile**, so a package whose lockfile was missing an import
-    could not publish a second version. Fixed in PR 23.
+    could not publish a second version. Fixed in #1270.
 144. **Go framed a problem in an imported module, or in a file under
     `mem`, at the importing document**, and six verbs placed a refusal
-    in an included file at `-1:-1`. Fixed in PR 23.
+    in an included file at `-1:-1`. Fixed in #1270.
 145. **TypeScript went on past a container's failed size check**, and
-    reported a later refusal alone. Fixed in PR 23.
+    reported a later refusal alone. Fixed in #1270.
 146. **TypeScript's option types did not name `trust.unpinned` and
     `trust.budget.alias`**, which the engine reads and the trust
-    contract documents. Fixed in PR 23.
+    contract documents. Fixed in #1270.
 147. **A long chain of one operator spends the host before a budget
     does.** `1 + 1 + ... + 1` of 3,000 terms, 12 kB, is `max_depth` in
     Go and an uncaught stack overflow in TypeScript, as finding 119 is
@@ -999,21 +999,21 @@ is fixed unless it says so.
     `lib/c.aontu`, which `@"c.aontu"` reads. Recommended: the joined key
     is normalised.
 149. **A chain of 20,000 keys, 40 kB, ran TypeScript out of memory**,
-    where Go took 4 seconds to answer `max_depth`. Fixed in PR 23: the
+    where Go took 4 seconds to answer `max_depth`. Fixed in #1270: the
     scan before the parse counts chained keys with the brackets.
 150. **`vet --at` a definition inside `type()` or `hide()` counted none
     of a list's or a map's members**, so `len(min(1))` refused every
     document and `unique()` admitted a repeat, in both engines. Fixed in
-    PR 23.
+    #1270.
 151. **`vet --at` in Go refused an empty map or list whose template is a
     path**, `{&: $.T.D}` over `{}`, with `no_path`; 0.76.0 did not.
-    Fixed in PR 23.
+    Fixed in #1270.
 
 Findings 152 to 206 were found bringing #1184 and the definition's
-answers into PR 23: some 40,000 random documents went through both
+answers into #1270: some 40,000 random documents went through both
 engines and 0.76.3, and the ones they part on, with every shape that
 #1184 touches, went through the definition. "The definition" below is
-the Lean one. Those marked so are fixed in PR 23. The rest stand, and
+the Lean one. Those marked so are fixed in #1270. The rest stand, and
 the two engines answer each alike unless it says otherwise. Those sets
 went through evaluation, and the ones with checks and calls in a type or
 a name through `vet`, `get`, `why`, `hash` and `view` too; recommended:
@@ -1023,54 +1023,54 @@ meet.
 152. **TypeScript read the names every JavaScript object has off the
     host's own objects**: a call, a variable, a template's key or an
     error code named `constructor`, `toString` or `__proto__`. Fixed in
-    PR 23.
+    #1270.
 153. **An alias declaration was read as a key of its document** by the
     root projections, `agentsmd` and `trim --check`, and Go wrote
     `"default": null` for a default inside `type()` or `hide()`. Fixed
-    in PR 23.
+    in #1270.
 154. **`copy()` read the arguments of the calls it copies as its own**,
-    and lifted no seal or mark inside a choice. Fixed in PR 23.
+    and lifted no seal or mark inside a choice. Fixed in #1270.
 155. **A mark in a pattern, or on what a call reads, hid it from the
     call**, where the definition hides nothing there, and TypeScript
     marked the members of what a marked map met in place. Fixed in
-    PR 23, breaking.
+    #1270, breaking.
 156. **A default over a call that waits was never read** (#1184), nor a
     default beside a `maybe()` that is absent; and each meet of such a
     default with a choice multiplied its arms, so three templates of one
-    read by a path never ended. Fixed in PR 23.
+    read by a path never ended. Fixed in #1270.
 157. **`move()` hid what its argument only reads**, gave nothing for
     `move(close({a: 1}))`, and lost a marked map that still waited for a
-    call. Fixed in PR 23, breaking.
+    call. Fixed in #1270, breaking.
 158. **A call in a map that another statement marks was never made**
-    where a path copied it. Fixed in PR 23.
+    where a path copied it. Fixed in #1270.
 159. **A document that reads its own place unwound through every
     branch** of itself after the depth budget refused it, so
     `x: {&: 3, a: $.x, c: $.x}` never ended and Go could overflow its
     stack; and Go spent minutes on calls nested in each other's data.
-    Fixed in PR 23: past 100 refusals for depth the document is refused.
+    Fixed in #1270: past 100 refusals for depth the document is refused.
 160. **Five answers went wrong with ruling 87's settling passes**, on
     `main` alone: a template that holds a `maybe()` ran out of passes,
     two defaults of one rank over a choice clashed, a `match` lost the
     hidden members of a scrutinee read by a path, a `match` that reads
     its own map waited for ever against a bound, and a template's choice
-    met one given by a path, a name or a call arm by arm. Fixed in PR 23.
+    met one given by a path, a name or a call arm by arm. Fixed in #1270.
 161. **A template that is a waiting call was not made for a member
     written as a kind**, in 0.76.3 too: `x: {&: sum($.d)}` over
-    `x: {b: number}`. Fixed in PR 23.
+    `x: {b: number}`. Fixed in #1270.
 162. **A copy kept what its target had made.** At its target's own depth
     a waiting call read at the target; a copy taken once a `match` or a
     `filter` was made did not make it again; and, on `main` alone, a
     copied call read the relative paths inside the data it reads at the
-    copy. Fixed in PR 23, breaking.
+    copy. Fixed in #1270, breaking.
 163. **A type whose member needs what only a use gives it was refused at
     every use**, as `T: type({a: .k + 1, k: integer})`, in 0.76.3 too.
-    Fixed in PR 23.
+    Fixed in #1270.
 164. **TypeScript waited for ever on a fold over a template and a
     `maybe()`**, on `main` alone: `x: sum({&: min(0), a: maybe($.d)})`.
-    Fixed in PR 23.
+    Fixed in #1270.
 165. **The definition's checker could outlive its time limit**, since
     `--timeout` of `ts/scripts/defcheck.cjs` left the prover running.
-    Fixed in PR 23.
+    Fixed in #1270.
 166. **A marked element is dropped before it meets the list's
     template**: `copy([&: string, hide(3)])` and
     `[&: join(["b", "a"], "-"), hide(3)]` are `[]`, where the definition
@@ -1094,11 +1094,11 @@ meet.
     statement, was refused**, in 0.76.3 too: with
     `T: type({a: sum(.l), l: *[5] | list})`, `x: $.T & {l: [1, 2]}` was
     `aggregate_data`, and so for `each`, `pack`, `filter`, `sort`,
-    `join`, `split` and `upper`, with their own codes. Fixed in PR 23.
+    `join`, `split` and `upper`, with their own codes. Fixed in #1270.
 172. **A choice whose default is a call over a conflict answered apart**:
     `y: *at({&: 1, c: true}, c) | (*1 | $.z)` with `z: true` was 1 in
     TypeScript and `disjunct_no_gen` in Go, since the settling passes of
-    ruling 87, and so for `sum`, `join` and `pick`. Fixed in PR 23: 1 in
+    ruling 87, and so for `sum`, `join` and `pick`. Fixed in #1270: 1 in
     both, as in 0.76.3.
 173. **A path to a member that an absent `maybe()` leaves out**:
     `x: {&: 3, b: maybe($.gone)}`, `y: $.x` gives `y` no `b` either,
@@ -1181,31 +1181,31 @@ meet.
 188. **A path read a member before its container's template had met it**
     (#691), so the answer turned on the order of the statements:
     `y: $.x.p.n` above `x: {&: {n: 1}, p: {}}` was `no_path`. Fixed in
-    PR 23, breaking.
+    #1270, breaking.
 189. **Three more had gone wrong on `main` alone.** In Go, a `match`
     that chooses by a sibling, in the body of a name used at the top of a
     document, never settled (#1278). A path through a path to a value
     that waits was reported as naming nothing (#1279). In TypeScript,
     `at()` over a member that a template supplies was `no_path` (#1281).
-    Fixed in PR 23.
+    Fixed in #1270.
 190. **A check in a copied body, and a default in a template, read the
     place they are written at** (#812, #465), so a rule over a record's
-    own fields was dropped, or refused. Fixed in PR 23, breaking.
+    own fields was dropped, or refused. Fixed in #1270, breaking.
 191. **A sealed schema did not meet the data beside it until its calls
     were made**: `close({s: string, r: match(.s, "x", 1, 2)})` met by
-    `{s: "x"}` never settled. Fixed in PR 23.
+    `{s: "x"}` never settled. Fixed in #1270.
 192. **A type, a hidden map or a name that `each`, `pack` or a template
     uses computed its members with no data**, and said nothing, in 0.76.3
-    too. Fixed in PR 23, breaking.
+    too. Fixed in #1270, breaking.
 193. **A type or a name could not join two of its fields, nor state a
     check, a call or a generator over a field that is still a kind.**
-    Fixed in PR 23.
+    Fixed in #1270.
 194. **A choice that lost an arm to a kind lost it for its copies**, and
     a check that waits printed as `constraint()`, on `main` alone. Fixed
-    in PR 23.
+    in #1270.
 195. **The engines' depth budgets counted an argument differently**, so
     43 of 432 generated rings of defaults answered apart. Nine still do
-    after PR 23, in the code alone: `unify_cycle` in Go and `empty` in
+    after #1270, in the code alone: `unify_cycle` in Go and `empty` in
     TypeScript.
 196. **Defaults that bound each other refuse the data that gives both**:
     `x: {lo: *1 | integer & max(.hi), hi: *9 | integer & min(.lo)}` met
@@ -1257,12 +1257,12 @@ meet.
     every other call there, and for `each(.z, _)` beside `z`.
 206. **TypeScript takes about twice 0.76.3's time over large data**: a
     map of 2,000 members under a small schema is 1.4 s of processor time
-    where it was 0.6. `main` had it before PR 23, which adds 5 %. No one
+    where it was 0.6. `main` had it before #1270, which adds 5 %. No one
     place holds it: the newer parser, the search for cycles, and what
     each default and copy reads. It grows as the data does, as before,
     and Go is no slower than 0.76.3.
 
-Findings 207 to 219 were found settling what a second review of PR 23
+Findings 207 to 219 were found settling what a second review of #1270
 turned up, on the engines it leaves. The two engines answer each alike.
 
 207. **A call beside a map whose argument reads that map's members by a
@@ -1402,13 +1402,15 @@ turned up, on the engines it leaves. The two engines answer each alike.
     definition or with the name written first. And a table written as a
     call, `emit([1], each([1], {match: 1, body: ["x"]}))`, is
     `emit_table` in every version, and the table in the definition.
-232. **What `model why` lists of a call that waits inside another.** Go
-    lists the inner call's argument beside the outer call, as for
-    `when(true, maybe(.zz), 2)` and
-    `filter([1], maybe(match(1, 2, $.zz, 1)))`, and TypeScript the outer
-    call alone. TypeScript prints a call in an arm of a choice with what
-    it has read, `*match("a", boolean, "b", 1)`, and Go as its author
-    wrote it, `*match($.y, boolean, "b", 1)`. The answers agree.
+232. **What `model why` lists, where the engines differ.** Asked at
+    every path of the 6,443 row documents that evaluate, 20,129 paths,
+    they list something else at 126, in 94 documents, and give one value
+    at all of them. What differs: the row of what follows a string that
+    spans lines (finding 247); the column of an optional element of a
+    list, `[x?: 1]`; the place of a member that two templates write,
+    which neither knows; `_` in a call at a member, which TypeScript
+    writes as the value it stood for; and a `pick()` or a `sort()` of
+    a call, where TypeScript lists the answer, `[3]`, and Go the call.
 233. **A template beside a check, in the definition.** It finds no place
     beneath a container that meets a check, as no path does in the
     engines (#748), so `x: {&: {i: key()}} & contains(any)` with
@@ -1510,6 +1512,11 @@ turned up, on the engines it leaves. The two engines answer each alike.
     `test/spec/gen-close.tsv` holds, and `{"d":{"a":{"x":1,"y":2}}}` in
     the definition. It takes a new child there too, `& {b: {y: 2}}`,
     which every version of the engines refuses. The same for `each()`.
+247. **A quoted string with an escaped line break, in TypeScript.** Its
+    lexer counts no line for a backslash at the end of a line within
+    `"…"`, so every place after such a string is named that many lines
+    too early, in an error's frame and in `model why`. Go counts them.
+    The matcher is `@tabnas/parser`'s, and 0.76.3 does the same.
 
 ## The language server, for what follows
 
@@ -1663,7 +1670,7 @@ say, learned on this work:
 | #1242 | ST2's definition (decisions 152 and 153), and ST4 to ST7 in both engines: the five identifiers, `bytes`, a name in quotes refused bare as `name_kind`, and the pages on the scalar types |
 | #1252 | ruling 134 in both language servers; findings 38 to 45 by ruling 139; BT3 with rulings 138 and 140; and the definition of ST4 to ST6 (decisions 154 to 156) |
 | #1268 | rulings 141 to 143 in both engines: an elided value in a declaration, four problems Go framed outside the included file, includes of a value that is no map; findings 61 and 62 in the definition; and TypeScript's paths after a package file is read (finding 130) |
-| PR 23 | rulings 144, 147 and 148 in both engines: `bytes()` with no step bound, elided values refused where they are written, one refusal printed once with one frame and message, the formatter's lists, elisions and long chains, ASCII extension names, and module resolution confined to the root; the coverage page's counts from the tree; and the problems found bringing the package system to this engine: a module verified once, the compatibility gate's profile, and the places of refusals; a default over a waiting call (#1184), and what the definition answered beside it: marks in patterns and on arguments, seals and marks in a choice, `move()`, the calls a copy makes again, documents that read their own place, a path that waits for a member's template (#691), a check and a default that read the copy they stand in (#812, #465), a sealed schema that meets its data, and a type or a name that joins or checks its own fields; then a `must()` over a record's own fields that waits for the data (#1312), a seal that closes a map or a list beside a check, an arm whose path leads into the choice's own place, `vet --at` at the value's own address, a map whose calls wait refusing another kind at once, and a finding that shows a call as written |
+| #1270 | rulings 144, 147 and 148 in both engines: `bytes()` with no step bound, elided values refused where they are written, one refusal printed once with one frame and message, the formatter's lists, elisions and long chains, ASCII extension names, and module resolution confined to the root; the coverage page's counts from the tree; and the problems found bringing the package system to this engine: a module verified once, the compatibility gate's profile, and the places of refusals; a default over a waiting call (#1184), and what the definition answered beside it: marks in patterns and on arguments, seals and marks in a choice, `move()`, the calls a copy makes again, documents that read their own place, a path that waits for a member's template (#691), a check and a default that read the copy they stand in (#812, #465), a sealed schema that meets its data, and a type or a name that joins or checks its own fields; then a `must()` over a record's own fields that waits for the data (#1312), a seal that closes a map or a list beside a check, an arm whose path leads into the choice's own place, `vet --at` at the value's own address, a map whose calls wait refusing another kind at once, and a finding that shows a call as written |
 
 Outside this repository, tabnas/expr#121 is the parser fix that IS3
 waits to release.
@@ -1746,7 +1753,7 @@ sixth is built as recommended, and the others need a ruling:
     `r: {lo: integer, hi: integer & min(.lo)}` is an `error` whatever
     the data gives, in the definition and both engines, and so in a
     type's or a name's body, while `hi: min(.lo)` alone is judged with
-    the data. Evaluation lets it wait in such a body since PR 23, and
+    the data. Evaluation lets it wait in such a body since #1270, and
     `vet` a `must()` beside the map, `{…} & must({hi: min(.lo)}, "m")`
     (#1312). Recommended: `vet` lets it wait too, in all three, after
     0.77.0.
@@ -2302,7 +2309,7 @@ findings 38 to 45 by ruling 139, BT3 with rulings 138 and 140, the
 definitions of ST4 to ST6 and the coverage gate restored, in #1252;
 and rulings 141 to 143, which fix findings 49 and 54 to 58, with
 findings 61 and 62, in #1268. Rulings 144, 147 and 148, with findings
-60 and 85 and what bringing the package system over found, are PR 23;
+60 and 85 and what bringing the package system over found, are in #1270;
 ruling 145 and the first half of ruling 149 are merged in the package
 system's repository, and the second half waits in the client's. Next:
 the order in the first section, which ends with the release of 0.77.0

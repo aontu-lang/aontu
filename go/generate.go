@@ -379,6 +379,7 @@ func filterFunc(ctx *Ctx, f *FuncVal, base []string, args []Val) Val {
 		if decided {
 			return all
 		}
+		ctx.slot = slot
 		met := trialUnify(ctx, clonePath(child, slot), test)
 		return nil != met && sameMembers(child, met, ctx, true)
 	}
