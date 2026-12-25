@@ -149,7 +149,7 @@ that a fresh count would change.
 
 <!-- coverage-counts:begin shared -->
 
-The suite holds **70,905 cases across 170 files**:
+The suite holds **70,916 cases across 170 files**:
 
 | File | Cases | File | Cases |
 |------|------:|------|------:|
@@ -168,14 +168,14 @@ The suite holds **70,905 cases across 170 files**:
 | `annotation-gen.tsv` | 612 | `optional.tsv` | 73 |
 | `jsonschema-import.tsv` | 555 | `constraint-contains.tsv` | 72 |
 | `cursor.tsv` | 519 | `error.tsv` | 70 |
-| `pref.tsv` | 456 | `comprehension.tsv` | 67 |
+| `pref.tsv` | 459 | `comprehension.tsv` | 67 |
 | `jsonschema.tsv` | 451 | `index.tsv` | 65 |
 | `view.tsv` | 437 | `plus.tsv` | 63 |
 | `ref.tsv` | 406 | `sort.tsv` | 62 |
 | `alias.tsv` | 402 | `rest.tsv` | 60 |
 | `number-tower.tsv` | 395 | `gen-each.tsv` | 59 |
-| `edge.tsv` | 347 | `number-cross-product.tsv` | 59 |
-| `recursion.tsv` | 345 | `graph.tsv` | 58 |
+| `recursion.tsv` | 349 | `number-cross-product.tsv` | 59 |
+| `edge.tsv` | 347 | `graph.tsv` | 58 |
 | `seal.tsv` | 305 | `mod.tsv` | 58 |
 | `fmt.tsv` | 274 | `upgrade.tsv` | 58 |
 | `format.tsv` | 267 | `arith.tsv` | 57 |
@@ -217,8 +217,8 @@ The suite holds **70,905 cases across 170 files**:
 | `date.tsv` | 122 | `trim.tsv` | 12 |
 | `refer.tsv` | 122 | `incomplete.tsv` | 11 |
 | `number-model.tsv` | 120 | `tlog.tsv` | 11 |
-| `gen-filter.tsv` | 119 | `gen-spread.tsv` | 9 |
-| `disjunct.tsv` | 115 | `agentsmd.tsv` | 8 |
+| `disjunct.tsv` | 119 | `gen-spread.tsv` | 9 |
+| `gen-filter.tsv` | 119 | `agentsmd.tsv` | 8 |
 | `version.tsv` | 113 | `container-path.tsv` | 7 |
 | `query.tsv` | 110 | `comment.tsv` | 6 |
 | `agg.tsv` | 109 | `aontu-scheme.tsv` | 4 |

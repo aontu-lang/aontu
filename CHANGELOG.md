@@ -6,7 +6,26 @@ package (`ts/`, npm `aontu`) and the Go module (`go/`,
 entries before it carry two numbers, and entries note which implementation
 each change affects.
 
-## Unreleased
+## 0.77.1 — 2026-12-25
+
+The defects found in 0.77.0, fixed in both engines, and the first
+release since 0.76.0 to carry the prebuilt binaries, the Linux packages
+and the container image. Most entries bring back an answer that 0.76.3
+gave and 0.77.0 lost. A project moving from 0.77.0 is most likely to
+meet these:
+
+- **A call that names its own place is a cycle.** `x: {n: maybe(.n) | 3}`,
+  and two fields that bound each other with `max(.hi)` and `min(.lo)`,
+  are `path_cycle` now, as the same documents with the path written from
+  the top already were. A `must` beside the map holds such a rule.
+- **A marked value hides no error.** A conflict in a `type()` or a
+  `hide()` that also holds a path naming nothing is reported, where
+  `vet` called the data valid.
+- **A copy shows the marked fields of a template.** A `hide()` or a
+  `type()` on a field of a spread's template is lifted in every member
+  of a copy. Mark the field in the use to keep it out.
+- **`copy()` keeps a template's seal.** A `close()` written in a
+  spread's template holds the members of a copy, as in 0.76.3.
 
 ### A named type spread over the whole document is no cycle
 
@@ -233,8 +252,8 @@ GitHub Release. The packager they are built with needs a newer Go than
 the release job installs, and that job no longer lets Go fetch one, so
 it failed after npm and both tags were out. 0.76.1 and 0.76.3 have none
 either, since a tag pushed by hand runs no such job. The installers and
-the image give 0.76.0 until the next release. `npm install aontu` and
-`go install github.com/aontu-lang/aontu/go/cmd/aontu@v0.77.0` give
+the image gave 0.76.0 until this release. `npm install aontu` and
+`go install github.com/aontu-lang/aontu/go/cmd/aontu@v0.77.0` gave
 0.77.0.
 
 The packaging script lets Go fetch what the packager asks for, and the

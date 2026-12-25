@@ -584,6 +584,8 @@ function pendingCtx() {
         Assert.equal(new NilVal_1.NilVal({ why: 'w' }).inspection(), 'w');
         const p = new PrefVal_1.PrefVal({ peg: new IntegerVal_1.IntegerVal({ peg: 1 }) });
         Assert.equal(p.same(null), false);
+        Assert.equal(p.same(new IntegerVal_1.IntegerVal({ peg: 1 })), false);
+        Assert.equal(new IntegerVal_1.IntegerVal({ peg: 1 }).same(null), false);
         const pnil = new PrefVal_1.PrefVal({ peg: new NilVal_1.NilVal({ why: 'x' }) });
         Assert.throws(() => pnil.gen(undefined), err_1.AontuError);
         // Deferring ref against its own spelling stands.

@@ -77,7 +77,7 @@ const keyorder_1 = require("./keyorder");
 const walk_1 = require("./walk");
 const upgrade_1 = require("./upgrade");
 Object.defineProperty(exports, "upgrade", { enumerable: true, get: function () { return upgrade_1.upgrade; } });
-const VERSION = '0.77.0';
+const VERSION = '0.77.1';
 exports.VERSION = VERSION;
 function genQuiet(val, aontu) {
     return val.gen(aontu.ctx({ collect: true }));

@@ -30,7 +30,7 @@ import { format, unifiedDiff } from './format';
 export type { LintFinding, FormatReport, FormatOptions } from './format';
 import { upgrade } from './upgrade';
 export type { SourceUpgradeReport, UpgradeOptions } from './upgrade';
-declare const VERSION = "0.77.0";
+declare const VERSION = "0.77.1";
 declare class Aontu {
     opts: AontuOptions;
     lang: Lang;
