@@ -132,6 +132,9 @@ function rereadAt(ctx, v, path, made) {
 // operands and a preference its value, so each takes its own before the copy changes.
 function ownArgs(ctx, v) {
     return (0, utility_1.walk)(v, (_key, val) => {
+        if (null != val.spread?.cj) {
+            val.spread.cj = ownArgs(ctx, val.spread.cj);
+        }
         if (true === val.isPref && true === val.peg?.isVal) {
             const pref = val.clone(ctx, { path: [...val.path] });
             pref.peg = ownArgs(ctx, val.peg.clone(ctx, { path: [...val.peg.path] }));

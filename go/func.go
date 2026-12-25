@@ -95,7 +95,7 @@ var placesResult = map[string]bool{
 	"abnf": true, "parse": true, "sum": true, "least": true, "greatest": true,
 	"pick": true, "sort": true, "join": true, "at": true, "close": true, "open": true, "range": true,
 	"add": true, "sub": true, "mul": true, "div": true, "mod": true, "rem": true,
-	"upper": true, "lower": true, "nom": true,
+	"upper": true, "lower": true, "nom": true, "super": true,
 	"esc": true, "usc": true, "encode": true, "decode": true, "rep": true, "split": true,
 	"project": true, "folder": true, "file": true, "content": true, "line": true,
 	"fragment": true, "slot": true, "inject": true, "copyfiles": true, "listitems": true,
