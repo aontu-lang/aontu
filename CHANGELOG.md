@@ -91,6 +91,28 @@ paths and its own apart: `%T: *{n: .k} | {}` with
 `own-place-*` and `published-name-with-a-default-*` of
 `test/spec/pref.tsv`.
 
+### A map or a list whose calls wait refuses another kind at once
+
+In both engines, which now answer these as the definition does. A
+`type()`, a `hide()`, a `close()` or a `meta()` around a map waits while a
+call in it has nothing to read. It waited for a peer that is no map too,
+so an arm of a choice was never given up, and an evaluation could end
+with the clash unsaid. "Before" is 0.76.3:
+
+| Document | Before | Now |
+|---|---|---|
+| `v: (type({s: integer, e: match(.s, 1, 2, 3)}) \| integer) & 5` | `disjunct_no_gen` | `{"v":5}` |
+| `v: (close({s: integer, e: .s + 1}) \| integer) & 5` | `disjunct_no_gen` | `{"v":5}` |
+| `T: type({s: integer, e: .s + 1}) & 5` | `mapval_no_gen` | `map` |
+
+`vet --at` calls such data `invalid`, where a type with an operation had
+been `incomplete`. Rows: `arm-*-that-waits-with-*` and
+`arm-checked-type-with-a-scalar` of `test/spec/disjunct.tsv`,
+`marked-meet-map-with-*` and `marked-meet-list-with-*` of
+`test/spec/marks.tsv`, `sealed-*-that-waits-with-*` of
+`test/spec/seal.tsv`, and `vet-at-computed-*`, `vet-*checked-*-over-a-scalar`
+and `vet-computed-arm-over-a-scalar` of `test/spec/vet.tsv`.
+
 ### `vet --at` meets the data where the schema's value stands
 
 In both engines. The data met a copy of the value that stood nowhere, so

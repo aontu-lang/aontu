@@ -303,6 +303,9 @@ func (d *DisjunctVal) readArms(peer Val, ctx *Ctx, written *DisjunctVal) bool {
 		stray := false
 		r := ctx.holdRest(d.path, []Val{peer}, func() Val {
 			return ctx.holdArm(d.path, prefInnerPeg(m), peer, false, func() Val {
+				if why, bag := offKind(prefInnerPeg(m), peer); "" != why {
+					return makeNilErr(ctx, why, bag, peer)
+				}
 				read := unite(ctx, m, top())
 				stray = ctx.settle && !ctx.aside && nil != strayIn(ctx, read, d.path)
 				return read

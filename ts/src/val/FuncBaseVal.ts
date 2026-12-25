@@ -187,6 +187,19 @@ function wrapsBag(v: any, waits?: boolean): boolean {
 }
 
 
+// No call in a wrapped map or list makes it another kind, so a peer of one refuses it while they wait.
+function offKind(ctx: AontuContext, v: any, peer: any): Val | undefined {
+  if (true === v?.isFunc && WRAPPERS.has(v.funcname())) {
+    return offKind(ctx, v.peg[0], peer)
+  }
+  const bag = bagOf(v)
+  const leaf = true === peer.isScalar || true === peer.isScalarKind
+  const why = true === bag?.isMap && (leaf || true === peer.isList || true === peer.isListKind) ? 'map' :
+    true === bag?.isList && (leaf || true === peer.isMap || true === peer.isMapKind) ? 'list' : undefined
+  return undefined === why ? undefined : makeNilErr(ctx, why, bag, peer)
+}
+
+
 function wrapSettled(args: any[], waits?: boolean): boolean {
   return args.slice(1).every((a: Val) => a.done) &&
     (!wrapsBag(args[0], waits) || wrapSettled(args[0].peg, waits))
@@ -435,6 +448,12 @@ class FuncBaseVal extends FeatureVal {
         const gone = this.forgives ? undefined :
           newpeg.find((a: Val) => true === (a as any).isAbsent)
 
+        const off = met && !pegdone ? offKind(ctx, this, peer) : undefined
+        if (undefined !== off) {
+          explainClose(te, this)
+          return off
+        }
+
         // What the document can't settle in a sealed or ridden bag waits for what the bag meets.
         const waits = met && !pegdone && !through && ctx.settle && wrapsBag(this, true)
         through ||= waits
@@ -589,7 +608,7 @@ class FuncBaseVal extends FeatureVal {
   }
 
 
-} /* node:coverage ignore next 13 */
+} /* node:coverage ignore next 14 */
 
 
 export {
@@ -602,4 +621,5 @@ export {
   WRAPPERS,
   keptCheck,
   keepsChecks,
+  offKind,
 }

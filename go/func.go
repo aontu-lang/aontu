@@ -46,6 +46,31 @@ func wrapsBag(v Val, waits bool) bool {
 	return wrapsBag(f.peg[0], waits)
 }
 
+// No call in a wrapped map or list makes it another kind, so a peer of one refuses it while they wait.
+func offKind(v, peer Val) (string, Val) {
+	if f, ok := v.(*FuncVal); ok && wrapperFuncs[f.name] && 0 < len(f.peg) {
+		return offKind(f.peg[0], peer)
+	}
+	bag := bagOf(v)
+	_, isMap := bag.(*MapVal)
+	_, isList := bag.(*ListVal)
+	switch peer.(type) {
+	case *ListVal, *ListKindVal:
+		isList = false
+	case *MapVal, *MapKindVal:
+		isMap = false
+	default:
+		isMap, isList = isMap && isLeaf(peer), isList && isLeaf(peer)
+	}
+	if isMap {
+		return "map", bag
+	}
+	if isList {
+		return "list", bag
+	}
+	return "", nil
+}
+
 func wrapSettled(args []Val, waits bool) bool {
 	for _, a := range args[1:] {
 		if a.Dc() != DONE {
@@ -632,6 +657,13 @@ func (f *FuncVal) Unify(peer Val, ctx *Ctx) Val {
 
 	if "join" == f.name && nil == absent && joinPending(ctx, newpeg) {
 		pegdone = false
+	}
+
+	if met && !pegdone {
+		if why, bag := offKind(f, peer); "" != why {
+			ctx.slot = base
+			return makeNilErr(ctx, why, bag, peer)
+		}
 	}
 
 	// What the document can't settle in a sealed or ridden bag waits for what the bag meets.

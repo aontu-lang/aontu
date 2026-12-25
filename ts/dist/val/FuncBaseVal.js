@@ -7,6 +7,7 @@ exports.trialUnify = trialUnify;
 exports.inTrial = inTrial;
 exports.sameMembers = sameMembers;
 exports.feeding = feeding;
+exports.offKind = offKind;
 const type_1 = require("../type");
 const unify_1 = require("../unify");
 const utility_1 = require("../utility");
@@ -148,6 +149,17 @@ function wrapsBag(v, waits) {
     const bag = (0, SealVal_1.bagOf)(inner);
     return null != inner && !(waits && (true === v.isTypeFunc || true === v.isHideFunc) && !keepsChecks(v)) &&
         (true === bag.isMap || true === bag.isList ? true === waits || (0, PlaceVal_1.hasPlace)(bag) : wrapsBag(inner, waits));
+}
+// No call in a wrapped map or list makes it another kind, so a peer of one refuses it while they wait.
+function offKind(ctx, v, peer) {
+    if (true === v?.isFunc && WRAPPERS.has(v.funcname())) {
+        return offKind(ctx, v.peg[0], peer);
+    }
+    const bag = (0, SealVal_1.bagOf)(v);
+    const leaf = true === peer.isScalar || true === peer.isScalarKind;
+    const why = true === bag?.isMap && (leaf || true === peer.isList || true === peer.isListKind) ? 'map' :
+        true === bag?.isList && (leaf || true === peer.isMap || true === peer.isMapKind) ? 'list' : undefined;
+    return undefined === why ? undefined : (0, err_1.makeNilErr)(ctx, why, bag, peer);
 }
 function wrapSettled(args, waits) {
     return args.slice(1).every((a) => a.done) &&
@@ -329,6 +341,11 @@ class FuncBaseVal extends FeatureVal_1.FeatureVal {
                 // ABSENCE PROPAGATES, ahead of deferResolve.
                 const gone = this.forgives ? undefined :
                     newpeg.find((a) => true === a.isAbsent);
+                const off = met && !pegdone ? offKind(ctx, this, peer) : undefined;
+                if (undefined !== off) {
+                    (0, utility_1.explainClose)(te, this);
+                    return off;
+                }
                 // What the document can't settle in a sealed or ridden bag waits for what the bag meets.
                 const waits = met && !pegdone && !through && ctx.settle && wrapsBag(this, true);
                 through ||= waits;
@@ -448,6 +465,6 @@ class FuncBaseVal extends FeatureVal_1.FeatureVal {
     deferResolve(_ctx, _args) {
         return false;
     }
-} /* node:coverage ignore next 13 */
+} /* node:coverage ignore next 14 */
 exports.FuncBaseVal = FuncBaseVal;
 //# sourceMappingURL=FuncBaseVal.js.map

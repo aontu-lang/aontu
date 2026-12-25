@@ -348,3 +348,6 @@ path-to-a-type-that-meets-its-template	gens	x: $.q\nq: type({&: {k: 1}, a: {}})	
 path-to-a-type-that-meets-its-template-in-a-list	gens	x: $.q\nq: type([&: {k: 1}, {}])	{"x":[{"k":1}]}
 path-to-a-type-that-leaves-an-element-out	gens	y: $.x.0\nx: type([type(5), 1, 2])	{"y":1}
 path-to-a-type-beside-an-empty-map	errc	y: $.x & {b: "a"}\nx: type({})\nx: {}	closed
+
+sealed-map-that-waits-with-a-scalar	errc	v: close({s: integer, e: match(.s, 1, 2, 3)}) & 5	map
+sealed-list-that-waits-with-a-map	errc	v: open([integer, .0 + 1]) & {a: 1}	list

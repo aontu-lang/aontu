@@ -243,3 +243,12 @@ marked-meet-call-waits-for-a-kind	gens	T: type({s: integer, e: match(.s, 1, 2, 3
 marked-meet-call-reads-a-template	gens	T: type({&: {n: *1 | integer}, a: {}, e: match(.a, {n: 1}, {n: 2}, {n: 3})}) & {a: {n: 1}}\nv: $.T.e	{"v":{"n":2}}
 marked-meet-call-reads-beside-a-template	gens	T: type({&: string, s: string, e: match(.s, "a", "x", "y")}) & {s: "b", t: "c"}\nv: $.T.e	{"v":"y"}
 marked-meet-call-reads-a-list-under-a-template	gens	T: type([&: integer, integer, match(.0, 1, 2, 3)]) & [1, 2, 5]\nv: $.T.1	{"v":2}
+
+marked-meet-map-with-a-scalar	errc	T: type({s: integer, e: match(.s, 1, 2, 3)}) & 5	map
+marked-meet-map-with-a-kind	errc	T: type({s: integer, e: match(.s, 1, 2, 3)}) & string	map
+marked-meet-map-with-a-list	errc	T: hide({s: integer, e: match(.s, 1, 2, 3)}) & [1]	map
+marked-meet-map-with-list	errc	T: type({s: integer, e: match(.s, 1, 2, 3)}) & list	map
+marked-meet-map-with-a-path-to-a-scalar	errc	T: type({s: integer, e: match(.s, 1, 2, 3)}) & $.q\nq: 5	map
+marked-meet-list-with-a-map	errc	T: type([integer, .0 + 1]) & {a: 1}	list
+marked-meet-list-with-map	errc	T: type([integer, .0 + 1]) & map	list
+marked-meet-list-with-a-scalar	errc	T: type([integer, .0 + 1]) & "a"	list

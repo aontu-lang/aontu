@@ -200,3 +200,10 @@ disjunct-arm-left-takes-no-rider	canon	x: {t: "p", h: meta(integer, {a: 1})} | {
 disjunct-beside-a-path-that-waits	canon	x: (1 | 2) & $.w.y\nw: {y: match($.z, 4, 1, 2)}\nz: integer	{"w":{"y":match($.z,4,1,2)},"x":$.w.y&(1|2),"z":integer}
 disjunct-default-beside-a-path-that-waits	canon	x: (*{b: 1} | {c: 1}) & $.w.y\nw: {y: match($.z, 4, {g: 1}, {})}\nz: integer	{"w":{"y":match($.z,4,{"g":1},{})},"x":$.w.y&(*{"b":1}|{"c":1}),"z":integer}
 disjunct-beside-paths-that-wait	canon	x: ({a: 1} | {b: 1}) & $.w.y & {b: 2} & $.w.v\nw: {y: match($.z, 4, {g: 1}, {}), v: $.w.y}\nz: integer	{"w":{"v":$.w.y,"y":match($.z,4,{"g":1},{})},"x":$.w.v&$.w.y&{"a":1,"b":2},"z":integer}
+
+arm-marked-map-that-waits-with-a-scalar	gens	v: (type({s: integer, e: match(.s, 1, 2, 3)}) | integer) & 5	{"v":5}
+arm-sealed-map-that-waits-with-a-scalar	gens	v: (close({s: integer, e: .s + 1}) | integer) & 5	{"v":5}
+arm-checked-type-with-a-scalar	gens	v: (type({s: integer, e: integer} & must({e: min(.s)}, "m")) | integer) & 5	{"v":5}
+arm-marked-list-that-waits-with-a-map	gens	v: (type([integer, .0 + 1]) | {s: integer}) & {s: 1}	{"v":{"s":1}}
+arm-default-type-that-waits-with-a-scalar	gens	v: (*type({s: integer, e: match(.s, 1, 2, 3)}) | integer) & 5	{"v":5}
+arm-sealed-map-that-waits-with-a-map	gens	v: (close({s: integer, e: match(.s, 1, 2, 3)}) | integer) & {s: 1}	{"v":{"e":2,"s":1}}

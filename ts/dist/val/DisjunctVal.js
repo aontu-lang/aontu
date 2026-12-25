@@ -232,7 +232,7 @@ class DisjunctVal extends JunctionVal_1.JunctionVal {
             rctx.err = [];
             rctx._trialMode = true;
             rctx.untaken = undefined;
-            const read = (0, unify_1.unite)(rctx, v, (0, top_1.top)(), 'dj-read');
+            const read = (0, FuncBaseVal_1.offKind)(rctx, (0, PrefVal_1.prefInnerPeg)(v), peer) ?? (0, unify_1.unite)(rctx, v, (0, top_1.top)(), 'dj-read');
             if (0 === rctx.err.length && !read.isNil &&
                 !(ctx.settle && !ctx.aside && undefined !== (0, PrefVal_1.strayIn)(rctx, read, this.path))) {
                 read.fromPlace = v.fromPlace;

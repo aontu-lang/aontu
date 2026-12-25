@@ -149,7 +149,7 @@ that a fresh count would change.
 
 <!-- coverage-counts:begin shared -->
 
-The suite holds **69,870 cases across 170 files**:
+The suite holds **69,893 cases across 170 files**:
 
 | File | Cases | File | Cases |
 |------|------:|------|------:|
@@ -159,7 +159,7 @@ The suite holds **69,870 cases across 170 files**:
 | `def-bounds.tsv` | 4,563 | `abnf.tsv` | 90 |
 | `def-subsume.tsv` | 4,440 | `constraint-nof.tsv` | 86 |
 | `def-trial.tsv` | 1,302 | `list.tsv` | 85 |
-| `vet.tsv` | 1,239 | `gen-join.tsv` | 80 |
+| `vet.tsv` | 1,246 | `gen-join.tsv` | 80 |
 | `def-verdict.tsv` | 1,194 | `why.tsv` | 80 |
 | `def-choice.tsv` | 1,144 | `constraint-bound.tsv` | 76 |
 | `def-alias.tsv` | 1,089 | `num.tsv` | 76 |
@@ -176,7 +176,7 @@ The suite holds **69,870 cases across 170 files**:
 | `number-tower.tsv` | 395 | `gen-each.tsv` | 59 |
 | `edge.tsv` | 347 | `number-cross-product.tsv` | 59 |
 | `recursion.tsv` | 345 | `graph.tsv` | 58 |
-| `seal.tsv` | 282 | `mod.tsv` | 58 |
+| `seal.tsv` | 284 | `mod.tsv` | 58 |
 | `fmt.tsv` | 274 | `upgrade.tsv` | 58 |
 | `format.tsv` | 267 | `arith.tsv` | 57 |
 | `func.tsv` | 260 | `defaults.tsv` | 55 |
@@ -206,11 +206,11 @@ The suite holds **69,870 cases across 170 files**:
 | `datetime.tsv` | 138 | `site.tsv` | 28 |
 | `semver.tsv` | 138 | `close.tsv` | 23 |
 | `hcanon.tsv` | 137 | `engine-parity.tsv` | 23 |
-| `time.tsv` | 135 | `ident.tsv` | 23 |
-| `at.tsv` | 132 | `constraint-alias.tsv` | 21 |
-| `def-subsume-rows.tsv` | 132 | `aontu-view.tsv` | 16 |
-| `cmp.tsv` | 131 | `aontu-profile.tsv` | 14 |
-| `marks.tsv` | 129 | `conjunct.tsv` | 13 |
+| `marks.tsv` | 137 | `ident.tsv` | 23 |
+| `time.tsv` | 135 | `constraint-alias.tsv` | 21 |
+| `at.tsv` | 132 | `aontu-view.tsv` | 16 |
+| `def-subsume-rows.tsv` | 132 | `aontu-profile.tsv` | 14 |
+| `cmp.tsv` | 131 | `conjunct.tsv` | 13 |
 | `meta.tsv` | 129 | `merge-conflict.tsv` | 13 |
 | `constraint-must.tsv` | 123 | `trace.tsv` | 12 |
 | `cue.tsv` | 123 | `trim.tsv` | 12 |
@@ -220,9 +220,9 @@ The suite holds **69,870 cases across 170 files**:
 | `gen-filter.tsv` | 119 | `gen-spread.tsv` | 9 |
 | `version.tsv` | 113 | `agentsmd.tsv` | 8 |
 | `query.tsv` | 110 | `container-path.tsv` | 7 |
-| `constraint-length.tsv` | 108 | `comment.tsv` | 6 |
-| `encode.tsv` | 105 | `aontu-scheme.tsv` | 4 |
-| `disjunct.tsv` | 103 | `include-trust.tsv` | 4 |
+| `disjunct.tsv` | 109 | `comment.tsv` | 6 |
+| `constraint-length.tsv` | 108 | `aontu-scheme.tsv` | 4 |
+| `encode.tsv` | 105 | `include-trust.tsv` | 4 |
 | `elision.tsv` | 103 | `divergent.tsv` | 0 |
 | `defaults-order.tsv` | 100 | `signature.tsv` | 0 |
 

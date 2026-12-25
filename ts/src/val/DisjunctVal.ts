@@ -33,7 +33,7 @@ import {
 
 import { TRIAL_NIL } from '../val/NilVal'
 import { PrefVal, freshPeer, prefInnerPeg, strayIn } from '../val/PrefVal'
-import { trialUnify } from '../val/FuncBaseVal'
+import { offKind, trialUnify } from '../val/FuncBaseVal'
 import { holdsReread, reads } from '../val/RefVal'
 import { armAdmits } from '../val/admission'
 import { JunctionVal } from '../val/JunctionVal'
@@ -297,7 +297,7 @@ class DisjunctVal extends JunctionVal {
       rctx.err = []
       rctx._trialMode = true
       rctx.untaken = undefined
-      const read = unite(rctx, v, top(), 'dj-read')
+      const read = offKind(rctx, prefInnerPeg(v), peer) ?? unite(rctx, v, top(), 'dj-read')
       if (0 === rctx.err.length && !read.isNil &&
         !(ctx.settle && !ctx.aside && undefined !== strayIn(rctx, read, this.path))) {
         read.fromPlace = v.fromPlace
