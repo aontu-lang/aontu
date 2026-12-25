@@ -1,7 +1,7 @@
 "use strict";
 /* Copyright (c) 2025 Richard Rodger, MIT License */
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.RecurseVal = void 0;
+exports.isRelative = exports.RecurseVal = void 0;
 exports.standingPath = standingPath;
 exports.standsNow = standsNow;
 exports.throughWrap = throughWrap;
@@ -9,6 +9,7 @@ exports.throughRider = throughRider;
 exports.declaration = declaration;
 exports.bumpRecurse = bumpRecurse;
 exports.containsRecurseOf = containsRecurseOf;
+exports.leadsAs = leadsAs;
 exports.leadsBack = leadsBack;
 exports.markCopied = markCopied;
 exports.unmarked = unmarked;
@@ -25,6 +26,7 @@ const unify_1 = require("../unify");
 const utility_1 = require("../utility");
 const walk_1 = require("../walk");
 const SealVal_1 = require("./SealVal");
+const RefVal_1 = require("./RefVal");
 const Val_1 = require("./Val");
 class RecurseVal extends FeatureVal_1.FeatureVal {
     constructor(spec, ctx) {
@@ -33,10 +35,13 @@ class RecurseVal extends FeatureVal_1.FeatureVal {
         this.isGenable = true;
         // LAST in a conjunct fold, after even the graph atoms: it expands against the assembled structure.
         this.cjo = 47000;
+        // Copied by a path, to where the relative one would name another place.
+        this.away = false;
         this.target = spec.target ?? [];
         this.counts = spec.counts;
         this.xc = spec.xc ?? 0;
         this.reask = spec.reask;
+        this.rel = spec.rel;
         // A settled residual: a type() body carrying one must settle, and it's its own value until data arrives.
         this.dc = undefined === this.reask ? type_1.DONE : 0;
     }
@@ -45,6 +50,8 @@ class RecurseVal extends FeatureVal_1.FeatureVal {
         out.target = this.target;
         out.counts = this.counts;
         out.xc = this.xc;
+        out.rel = this.rel;
+        out.away = this.away;
         out.reask = this.reask?.clone(ctx, { path: out.path });
         if (undefined !== out.reask) {
             out.reask.template = this.reask.template;
@@ -54,7 +61,8 @@ class RecurseVal extends FeatureVal_1.FeatureVal {
     }
     sameTarget(peer) {
         return true === peer?.isRecurse && this.target.length === peer.target.length &&
-            this.target.every((s, i) => s === peer.target[i]);
+            this.target.every((s, i) => s === peer.target[i]) &&
+            (this.rel === peer.rel || true === this.rel?.samePath(peer.rel));
     }
     same(peer) {
         return this.sameTarget(peer) && (undefined === this.reask) === (undefined === peer.reask);
@@ -109,6 +117,10 @@ class RecurseVal extends FeatureVal_1.FeatureVal {
         ctx.bodies.set(place, copy);
         return copy;
     }
+    // What each level unfolds in a document, undefined where a relative path makes the levels differ.
+    definition(root) {
+        return undefined === this.rel ? walkTarget(root, this.target) : undefined;
+    }
     // One level of the definition, once it has assembled, as its own path copies it here.
     level(ctx) {
         const body = this.body(ctx);
@@ -117,7 +129,7 @@ class RecurseVal extends FeatureVal_1.FeatureVal {
         }
         const level = (0, IdentFuncVal_1.undeclared)((0, SealVal_1.liftCopy)(body.clone(ctx, { dup: true, path: [...ctx.path] }), false));
         (0, Val_1.repathInstance)(level, level.path);
-        return level;
+        return (0, RefVal_1.rereadAt)(ctx, level, ctx.path, undefined, undefined === this.rel);
     }
     unify(peer, ctx) {
         const p = peer;
@@ -175,6 +187,9 @@ class RecurseVal extends FeatureVal_1.FeatureVal {
     }
     // A residual spells as the reference that made it, an alias by name.
     get targetSpelling() {
+        if (undefined !== this.rel && !this.away) {
+            return this.rel.canon;
+        }
         const path = this.target.map(aliasname_1.aliasPathSegment);
         return 1 === path.length && aliasname_1.ALIAS_NAME_RE.test(path[0]) ? path[0] :
             '$.' + path.join('.');
@@ -368,16 +383,17 @@ function answers(v) {
                             'must' === v.pending?.atom ? [v.pending.args.slice(0, 1), HELD] :
                                 [[...(0, walk_1.trialSchemas)(v), ...v.musts.map((m) => m.v)], 'when' === v.pending?.atom ? PICKED : HELD];
 }
-// Each name or path v holds is followed to what it names too, given the root.
-function waysBack(v, target, root, links = false) {
+// Each name or path v holds is followed to what it names too, given the root. A relative path, given as `rel`, leads back
+// where it comes to one written alike; what only stands beside a recursion copies it.
+function waysBack(v, target, root, links = false, rel) {
     const held = new Map();
     let called = false;
     // The places followed, and how each was reached.
     const seen = new Map();
     const named = links || (1 === target.length && aliasname_1.ALIAS_NAME_RE.test((0, aliasname_1.aliasBareName)(target[0])));
     // `way` is how the walk came here, `inside` whether v is written in a call, and `each` whether in a template, whose
-    // calls are read at its members.
-    const follow = (v, way, inside, each) => {
+    // calls are read at its members. `past` is whether a key or an element lies between.
+    const follow = (v, way, inside, each, past) => {
         // What a seal puts around a template that is a path is no call of the template's.
         const written = true === v?.arrives ? v.peg[0] : v;
         v = unmarked(written);
@@ -388,49 +404,68 @@ function waysBack(v, target, root, links = false) {
             way = Math.max(way, HELD);
             inside = true;
         }
-        const within = (e) => follow(e, way, inside, each);
+        const within = (e) => follow(e, way, inside, each, past);
+        const member = (e) => follow(e, way, inside, each, true);
+        // A level the data has reached still leads where the path it read does.
+        if (undefined !== rel && true === v.reread?.some(within)) {
+            return true;
+        }
         const peg = v.peg;
         if (true === v.isRecurse || (true === v.isRef && Array.isArray(peg))) {
-            const spelt = true === v.isRecurse ? v.target : peg;
-            if (spelt.length === target.length && spelt.every((s, i) => s === target[i])) {
-                const at = writtenAt(v);
+            const path = true === v.isRecurse ? v.rel : v;
+            if (undefined === rel && undefined !== v.rel) {
+                return false;
+            }
+            const at = true === v.isRecurse ? v.target :
+                undefined !== rel && isRelative(v) ? v.plainRefPath() : namedPlace(v);
+            const spelt = undefined === rel ? v.target ?? peg : at ?? [];
+            if ((undefined === rel || (past && path?.samePath(rel))) && spelt.length === target.length &&
+                spelt.every((s, i) => s === target[i])) {
+                const here = writtenAt(v);
                 if (inside) {
-                    held.set(at, Math.min(way, held.get(at) ?? PICKED));
+                    held.set(here, Math.min(way, held.get(here) ?? PICKED));
                 }
                 called ||= OPEN !== way;
                 return OPEN === way;
             }
             // A residual or a path reaches what the place it names reaches, as a name does.
-            const at = true === v.isRecurse ? v.target : namedPlace(v);
             if (undefined === root || undefined === at) {
                 return false;
             }
-            const key = at.join('\u0000');
+            const key = [past, ...at].join('\u0000');
             if ((seen.get(key) ?? Infinity) <= way) {
                 return false;
             }
             seen.set(key, way);
             const to = walkTarget(root, at);
             called ||= undefined === to;
-            return follow(to, way, false, false);
+            return follow(to, way, false, false, past);
         }
-        const [given, from] = answers(v);
+        const [given, from] = undefined !== rel && true === v.isMaybeFunc ? [[], OPEN] : answers(v);
         const how = each ? Math.max(from, HELD) : from;
-        const back = true === v.isMap && null != peg ? Object.keys(peg).some((k) => within(peg[k])) :
-            (true === v.isList || true === v.isConjunct || true === v.isDisjunct) && Array.isArray(peg) ? peg.some(within) :
-                given.some((e) => follow(e, Math.max(way, how), inside || OPEN !== how, each));
-        return back || (true !== v.isConstraint && null != v.spread?.cj && follow(v.spread.cj, way, inside, true)) ||
+        const back = true === v.isMap && null != peg ? Object.keys(peg).some((k) => member(peg[k])) :
+            true === v.isList && Array.isArray(peg) ? peg.some(member) :
+                (true === v.isConjunct || true === v.isDisjunct) && Array.isArray(peg) ? peg.some(within) :
+                    given.some((e) => follow(e, Math.max(way, how), inside || OPEN !== how, each, past));
+        return back || (true !== v.isConstraint && null != v.spread?.cj && follow(v.spread.cj, way, inside, true, true)) ||
             (named && (true === v.isRelateFunc ? peg : [v.tval, ...(v.relates ?? [])]).some(within));
     };
-    return { open: follow(v, OPEN, false, false), called, held };
+    return { open: follow(v, OPEN, false, false, false), called, held };
 }
 function containsRecurseOf(v, target, root, links = false) {
     return waysBack(v, target, root, links).open;
 }
+const isRelative = (ref) => !ref.absolute && undefined === ref.froot;
+exports.isRelative = isRelative;
+// A path as each level reads it again, where that differs from the place it names.
+function leadsAs(ref, target) {
+    return isRelative(ref) && ref.peg.join('\u0000') !== target.join('\u0000') ? ref : undefined;
+}
 // Whether what a path reads leads back to it. A way by a call may open as the pass makes the call: it's looked for again.
 // One by a call that may answer without this path is undefined until a settled pass changes nothing.
 function leadsBack(ctx, ref, v, target) {
-    const key = ref.template + '\u0000' + target.join('\u0000');
+    const rel = leadsAs(ref, target);
+    const key = [ref.template, rel?.canon, ...target].join('\u0000');
     let of = ctx.ways.get(v);
     if (undefined === of) {
         ctx.ways.set(v, of = new Map());
@@ -439,11 +474,11 @@ function leadsBack(ctx, ref, v, target) {
     if (undefined !== known) {
         return known;
     }
-    const ways = waysBack(v, target, ctx.root, ref.template);
+    const ways = waysBack(v, target, ctx.root, ref.template, rel);
     if (ways.open || !ways.called) {
         of.set(key, ways.open);
     }
-    const held = ref.absolute || undefined !== ref.froot ? ways.held.get(writtenAt(ref)) : undefined;
+    const held = ways.held.get(writtenAt(ref));
     return ways.open || (PICKED === held ? true === ctx.still || undefined : HELD === held);
 } /* node:coverage ignore next 12 */
 //# sourceMappingURL=RecurseVal.js.map

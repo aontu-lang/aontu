@@ -10,6 +10,8 @@ declare class RecurseVal extends FeatureVal {
     counts: Counts;
     xc: number;
     reask: Val | undefined;
+    rel: any;
+    away: boolean;
     constructor(spec: ValSpec, ctx?: AontuContext);
     clone(ctx: AontuContext, spec?: ValSpec): Val;
     private sameTarget;
@@ -17,6 +19,7 @@ declare class RecurseVal extends FeatureVal {
     private asked;
     private beside;
     private body;
+    definition(root: any): Val | undefined;
     level(ctx: AontuContext): Val | undefined;
     unify(peer: Val, ctx: AontuContext): Val;
     get targetSpelling(): string;
@@ -33,5 +36,7 @@ export declare function declaration(cj: any, key: string): Val | undefined;
 declare function markCopied(level: Val, target: string): void;
 declare function bumpRecurse(v: any, xc: number): void;
 declare function containsRecurseOf(v: any, target: string[], root?: any, links?: boolean): boolean;
+declare const isRelative: (ref: any) => boolean;
+declare function leadsAs(ref: any, target: string[]): any;
 declare function leadsBack(ctx: AontuContext, ref: any, v: Val, target: string[]): boolean | undefined;
-export { RecurseVal, bumpRecurse, containsRecurseOf, leadsBack, markCopied, unmarked, walkTarget, };
+export { RecurseVal, bumpRecurse, containsRecurseOf, isRelative, leadsAs, leadsBack, markCopied, unmarked, walkTarget, };

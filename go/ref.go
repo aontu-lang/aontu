@@ -598,9 +598,12 @@ func (rv *RefVal) read(ctx *Ctx, slot []string) Val {
 }
 
 // residual is the recursion this path is, written where the path is.
-func (rv *RefVal) residual(target []string, unsure bool) *RecurseVal {
+func (rv *RefVal) residual(target []string, own int, unsure bool) *RecurseVal {
 	rec := newRecurse(target, rv.rxc)
-	rec.counts = rv.counts(0)
+	rec.counts = rv.counts(own)
+	if rv.isRelative() && !rv.spells(target) {
+		rec.rel = rv
+	}
 	rec.site.sp, rec.site.spu, rec.site.url = rv.site.sp, rv.site.spu, rv.site.url
 	// The source excerpt travels too, so a report frames the `$`.
 	rec.site.src = rv.site.src
@@ -633,6 +636,7 @@ const (
 	rereadWaits rereadMode = iota
 	rereadTop
 	rereadMade
+	rereadBack
 )
 
 func (m rereadMode) beneath() rereadMode {
@@ -698,6 +702,8 @@ func asRead(v Val, arm bool) {
 		v.setRereads(nil)
 	}
 	switch n := v.(type) {
+	case *RecurseVal:
+		n.away = nil == n.rereads()
 	case *ConjunctVal:
 		for _, t := range n.peg {
 			asRead(t, arm)
@@ -746,9 +752,18 @@ func asData(v Val, back bool) Val {
 	return v
 }
 
+// holdsBack is whether a value is a relative path that leads back, alone or beside what it waits with.
+func holdsBack(v Val) bool {
+	if cj, ok := v.(*ConjunctVal); ok {
+		return slices.ContainsFunc(cj.peg, holdsBack)
+	}
+	r, ok := v.(*RecurseVal)
+	return ok && nil != r.rel
+}
+
 // A copy reads each relative path again where it stands (ruling 26); what holds one isn't settled.
 func rereadAt(v Val, path []string, mode rereadMode) Val {
-	if terms := v.rereads(); nil != terms {
+	if terms := v.rereads(); nil != terms && (rereadBack != mode || holdsBack(v)) {
 		again := make([]Val, len(terms))
 		for i, t := range terms {
 			c := instanceClone(t, cp(path))
@@ -1247,7 +1262,7 @@ func (rv *RefVal) find(ctx *Ctx, snap bool) Val {
 		if degenerate {
 			return makeNilErr(ctx, "path_cycle", rv, nil)
 		}
-		return rv.residual(target, false)
+		return rv.residual(target, 0, false)
 	}
 
 	parts := make([]string, 0, len(rv.peg))
@@ -1375,11 +1390,14 @@ func (rv *RefVal) find(ctx *Ctx, snap bool) Val {
 			}
 			target = append(target, seg)
 		}
+		if rv.isRelative() {
+			target = written
+		}
 		// A check's own member that names the one it is met with copies it, and a path back in the copy is the recursion.
 		if alls && !slices.Equal(refpath, rv.path) {
 			back, unsure := leadsBack(ctx, rv, node, target)
 			if _, named := rv.aliasKey(); back || (unsure && (named || !pendingCall(node))) {
-				return rv.residual(target, unsure)
+				return rv.residual(target, own, unsure)
 			}
 		}
 	}
@@ -1768,7 +1786,7 @@ func sameStep(a, b any) bool {
 func (rv *RefVal) aliasKey() (string, bool) {
 	if rv.absolute && !rv.quoted && 1 == len(rv.peg) {
 		if s, ok := rv.peg[0].(string); ok {
-			if n := aliasBareName(s); aliasRe.FindString(n) == n {
+			if n := aliasBareName(s); isAliasName(n) {
 				return s, true
 			}
 		}

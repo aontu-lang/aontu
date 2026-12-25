@@ -24,6 +24,10 @@ type RecurseVal struct {
 	xc int
 	// The path itself, while only a call that may answer without it leads back here: it's asked again on each pass.
 	reask *RefVal
+	// The relative path this is, which each level reads again where it stands.
+	rel *RefVal
+	// Copied by a path, to where the relative one would name another place.
+	away bool
 }
 
 func newRecurse(target []string, xc int) *RecurseVal {
@@ -97,7 +101,10 @@ func (r *RecurseVal) level(ctx *Ctx) Val {
 	if at := bodyv.vpath(); len(r.path) < len(at) && !slices.Contains(at, "&") {
 		setPaths(level, cp(r.path))
 	}
-	return level
+	if nil != r.rel {
+		return rereadAt(level, cp(r.path), rereadWaits)
+	}
+	return rereadAt(level, cp(r.path), rereadBack)
 }
 
 // asked is what the path comes to now: this recursion again, or a value that doesn't lead back.
@@ -120,6 +127,14 @@ func (r *RecurseVal) beside(peer Val, waits bool) Val {
 		out.setDc(DONE)
 	}
 	return out
+}
+
+// definition is what each level unfolds in a document, nil where a relative path makes the levels differ.
+func (r *RecurseVal) definition(root Val) Val {
+	if nil != r.rel {
+		return nil
+	}
+	return walkTarget(root, r.target)
 }
 
 // walkTarget descends a tree by the residual's absolute target path,
@@ -307,7 +322,7 @@ func (r *RecurseVal) sameTarget(p *RecurseVal) bool {
 			return false
 		}
 	}
-	return true
+	return (nil == r.rel) == (nil == p.rel) && (nil == r.rel || r.rel.sameAs(p.rel))
 }
 
 func (r *RecurseVal) Unify(peer Val, ctx *Ctx) Val {
@@ -391,6 +406,9 @@ func (r *RecurseVal) targetSpelling() string {
 	segs := make([]string, len(r.target))
 	for i, seg := range r.target {
 		segs[i] = aliasPathSegment(seg)
+	}
+	if nil != r.rel && !r.away {
+		return r.rel.Canon()
 	}
 	// A residual spells as the reference that made it, an alias by name.
 	if 1 == len(segs) && aliasNameRe.MatchString(segs[0]) {
@@ -490,19 +508,24 @@ type wayKey struct {
 	root, v Val
 	target  string
 	links   bool
+	written string
 }
 
-// waysBack follows each name or path v holds to what it names too, given the root.
-func waysBack(v Val, target []string, root Val, links bool) *ways {
+// waysBack follows each name or path v holds to what it names too, given the root. A relative path, given as `rel`, leads
+// back where it comes to one written alike; what only stands beside a recursion copies it.
+func waysBack(v Val, target []string, root Val, links bool, rel *RefVal) *ways {
 	out := &ways{held: map[string]int{}}
 	// The places followed, and how each was reached.
 	seen := map[string]int{}
-	name := aliasBareName(target[0])
-	named := links || (1 == len(target) && aliasRe.FindString(name) == name)
+	named := links || (1 == len(target) && isAliasName(aliasBareName(target[0])))
+	// Whether it's written as the path asked of is, and reached past a key or an element.
+	itself := func(path *RefVal, past bool) bool {
+		return nil == rel || past && nil != path && path.sameAs(rel)
+	}
 	// `way` is how the walk came here, `inside` whether v is written in a call, and `each` whether in a template, whose
-	// calls are read at its members.
-	var follow func(v Val, way int, inside, each bool) bool
-	follow = func(v Val, way int, inside, each bool) bool {
+	// calls are read at its members. `past` is whether a key or an element lies between.
+	var follow func(v Val, way int, inside, each, past bool) bool
+	follow = func(v Val, way int, inside, each, past bool) bool {
 		if nil == v {
 			return false
 		}
@@ -515,17 +538,18 @@ func waysBack(v Val, target []string, root Val, links bool) *ways {
 		if each && written != v {
 			way, inside = max(way, wayHeld), true
 		}
-		within := func(e Val) bool { return follow(e, way, inside, each) }
+		within := func(e Val) bool { return follow(e, way, inside, each, past) }
+		member := func(e Val) bool { return follow(e, way, inside, each, true) }
 		// What the place it names reaches, as a name does.
 		reaches := func(at []string) bool {
-			key := strings.Join(at, "\x00")
+			key := fmt.Sprint(past, "\x00", strings.Join(at, "\x00"))
 			if was, any := seen[key]; nil == root || nil == at || (any && was <= way) {
 				return false
 			}
 			seen[key] = way
 			to := walkPlace(root, at)
 			out.called = out.called || nil == to
-			return follow(to, way, false, false)
+			return follow(to, way, false, false, past)
 		}
 		found := func(at string) bool {
 			if was, any := out.held[at]; inside && (!any || way < was) {
@@ -534,59 +558,82 @@ func waysBack(v Val, target []string, root Val, links bool) *ways {
 			out.called = out.called || wayOpen != way
 			return wayOpen == way
 		}
+		// A level the data has reached still leads where the path it read does.
+		if nil != rel && slices.ContainsFunc(v.rereads(), within) {
+			return true
+		}
 		back := false
 		switch n := v.(type) {
 		case *RecurseVal:
-			if !slices.Equal(n.target, target) {
+			if nil == rel && nil != n.rel {
+				return false
+			}
+			if !slices.Equal(n.target, target) || !itself(n.rel, past) {
 				return reaches(n.target)
 			}
 			return found(writtenPlace(n))
 		case *RefVal:
-			if !n.spells(target) {
-				return reaches(n.namedPlace())
+			to := n.namedPlace()
+			back := n.spells(target)
+			if nil != rel && n.isRelative() {
+				to = n.plainRefPath()
+				back = slices.Equal(to, target)
+			}
+			if !back || !itself(n, past) {
+				return reaches(to)
 			}
 			return found(writtenPlace(n))
 		case *MapVal:
-			back = slices.ContainsFunc(n.keys, func(k string) bool { return within(n.peg[k]) }) ||
-				follow(n.spread, way, inside, true)
+			back = slices.ContainsFunc(n.keys, func(k string) bool { return member(n.peg[k]) }) ||
+				follow(n.spread, way, inside, true, true)
 		case *ListVal:
-			back = slices.ContainsFunc(n.peg, within) || follow(n.spread, way, inside, true)
+			back = slices.ContainsFunc(n.peg, member) || follow(n.spread, way, inside, true, true)
 		case *ConjunctVal:
 			back = slices.ContainsFunc(n.peg, within)
 		case *DisjunctVal:
 			back = slices.ContainsFunc(n.peg, within)
 		default:
 			given, how := answers(v)
+			if f, ok := v.(*FuncVal); ok && nil != rel && "maybe" == f.name {
+				given = nil
+			}
 			if each {
 				how = max(how, wayHeld)
 			}
 			back = slices.ContainsFunc(given, func(e Val) bool {
-				return follow(e, max(way, how), inside || wayOpen != how, each)
+				return follow(e, max(way, how), inside || wayOpen != how, each, past)
 			})
 		}
 		// A link's template is part of a name's body: the name inside it makes the body recursive.
 		return back || (named && slices.ContainsFunc(linkTemplates(v), within))
 	}
-	out.open = follow(v, wayOpen, false, false)
+	out.open = follow(v, wayOpen, false, false, false)
 	return out
 }
 
 // leadsBack tells whether what a path reads leads back to it. A way by a call may open as the pass makes the call: it's
 // looked for again. One by a call that may answer without this path is unsure until a settled pass changes nothing.
 func leadsBack(ctx *Ctx, rv *RefVal, v Val, target []string) (back, unsure bool) {
-	key := wayKey{ctx.root, v, strings.Join(target, "\x00"), rv.template}
+	var rel *RefVal
+	from := ""
+	if rv.isRelative() && !rv.spells(target) {
+		rel, from = rv, rv.Canon()
+	}
+	key := wayKey{ctx.root, v, strings.Join(target, "\x00"), rv.template, from}
 	if open, known := ctx.ways[key]; known {
 		return open, false
 	}
-	found := waysBack(v, target, ctx.root, rv.template)
+	found := waysBack(v, target, ctx.root, rv.template, rel)
 	if nil != ctx.ways && (found.open || !found.called) {
 		ctx.ways[key] = found.open
 	}
 	held, any := found.held[writtenPlace(rv)]
-	any = any && (rv.absolute || nil != rv.froot)
 	back = found.open || (any && (wayHeld == held || ctx.still))
 	return back, any && !back
 }
+
+// isRelative is whether a path starts from the map around it.
+func (rv *RefVal) isRelative() bool { return !rv.absolute && nil == rv.froot }
 
 // spells tells whether a path is written as these steps.
 func (rv *RefVal) spells(target []string) bool {
@@ -701,3 +748,6 @@ func bumpRecurse(v Val, xc int) {
 		}
 	}
 }
+
+// A bare alias name, whole.
+func isAliasName(name string) bool { return aliasRe.FindString(name) == name }

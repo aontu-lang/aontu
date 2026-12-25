@@ -517,8 +517,8 @@ function subsumeRecursion(state, path, g0, s0, g, s) {
     }
     const gr = true === g?.isRecurse ? g : undefined;
     const sr = true === s?.isRecurse ? s : undefined;
-    const gb = undefined === gr ? g0 : (0, RecurseVal_1.walkTarget)(state.groot, gr.target);
-    const sb = undefined === sr ? s0 : (0, RecurseVal_1.walkTarget)(state.sroot, sr.target);
+    const gb = undefined === gr ? g0 : gr.definition(state.groot);
+    const sb = undefined === sr ? s0 : sr.definition(state.sroot);
     if (undefined === gb || undefined === sb) {
         record(state, 'sub_unresolved', path, g, s, 'a recursion whose definition its document does not hold');
         return 'undecided';
@@ -532,7 +532,7 @@ function subsumeRecursion(state, path, g0, s0, g, s) {
 // recursion inside names a definition its own document holds.
 function identical(g, s) {
     const h = (0, hcanon_1.hcanon)(g, true);
-    return h === (0, hcanon_1.hcanon)(s, true) && !/\$\.|%/.test(h);
+    return h === (0, hcanon_1.hcanon)(s, true) && !/\$\.|%|[:*|&(,[]\./.test(h);
 }
 const sideOf = (state, general) => general ?
     { root: state.groot, ctx: state.gctx, sealed: state.sealed } :
@@ -583,7 +583,7 @@ function placeBound(root, v, seen = new Set()) {
 }
 // A recursion's definition in its own document, or the value itself.
 function unfold(root, v) {
-    return true === v?.isRecurse ? (0, RecurseVal_1.walkTarget)(root, v.target) : v;
+    return true === v?.isRecurse ? v.definition(root) : v;
 }
 // A pair of bags already under comparison is assumed to subsume, so a
 // recursion ends on the first pair it meets again (Amadio and Cardelli),

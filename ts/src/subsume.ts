@@ -696,8 +696,8 @@ function subsumeRecursion(
   }
   const gr = true === g?.isRecurse ? g : undefined
   const sr = true === s?.isRecurse ? s : undefined
-  const gb = undefined === gr ? g0 : walkTarget(state.groot, gr.target)
-  const sb = undefined === sr ? s0 : walkTarget(state.sroot, sr.target)
+  const gb = undefined === gr ? g0 : gr.definition(state.groot)
+  const sb = undefined === sr ? s0 : sr.definition(state.sroot)
   if (undefined === gb || undefined === sb) {
     record(state, 'sub_unresolved', path, g, s,
       'a recursion whose definition its document does not hold')
@@ -715,7 +715,7 @@ function subsumeRecursion(
 // recursion inside names a definition its own document holds.
 function identical(g: any, s: any): boolean {
   const h = hcanon(g, true)
-  return h === hcanon(s, true) && !/\$\.|%/.test(h)
+  return h === hcanon(s, true) && !/\$\.|%|[:*|&(,[]\./.test(h)
 }
 
 
@@ -776,7 +776,7 @@ function placeBound(root: any, v: any, seen: Set<string> = new Set()): boolean {
 
 // A recursion's definition in its own document, or the value itself.
 function unfold(root: any, v: any): any {
-  return true === v?.isRecurse ? walkTarget(root, v.target) : v
+  return true === v?.isRecurse ? v.definition(root) : v
 }
 
 

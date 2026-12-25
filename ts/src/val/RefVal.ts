@@ -23,7 +23,7 @@ import { landedName } from '../aliasname'
 
 import { makeNilErr } from '../err'
 import { Site } from '../site'
-import { RecurseVal, declaration, leadsBack, markCopied, standingPath, standsNow, throughRider, throughWrap } from './RecurseVal'
+import { RecurseVal, declaration, isRelative, leadsAs, leadsBack, markCopied, standingPath, standsNow, throughRider, throughWrap } from './RecurseVal'
 import { fixSeals, liftCopy, plainCopy } from './SealVal'
 import { rereadTerms, unite } from '../unify'
 
@@ -103,7 +103,10 @@ function asRead(v: any, arm = false): void {
   if (!(v.reread ?? []).some((t: any) => placed(t))) {
     v.reread = undefined
   }
-  if (true === v.isConjunct) {
+  if (true === v.isRecurse) {
+    v.away = undefined === v.reread
+  }
+  else if (true === v.isConjunct) {
     v.peg.forEach((t: any) => asRead(t, arm))
   }
   else if (true === v.isDisjunct) {
@@ -131,9 +134,14 @@ function asData(v: any, back = false): Val {
 }
 
 
+// Whether a value is a relative path that leads back, alone or beside what it waits with.
+const holdsBack = (v: any): boolean => true === v.isConjunct ? v.peg.some(holdsBack) : undefined !== v.rel
+
+
 // A copy reads each relative path again where it stands (ruling 26), and a call made again (`made`) its arguments.
-function rereadAt(ctx: AontuContext, v: any, path: string[], made?: boolean): Val {
-  const terms: Val[] | undefined = v.reread
+// `back` reads only what leads back so.
+function rereadAt(ctx: AontuContext, v: any, path: string[], made?: boolean, back = false): Val {
+  const terms: Val[] | undefined = !back || holdsBack(v) ? v.reread : undefined
   if (undefined !== terms) {
     const again = terms.map((t: Val) => {
       const c: any = t.clone(ctx, { path, dup: true })
@@ -152,7 +160,7 @@ function rereadAt(ctx: AontuContext, v: any, path: string[], made?: boolean): Va
   for (const k of true === v.isPref ? ['peg'] : Object.keys(kids ?? {})) {
     // A list's position is a number in a path, as the parser records it.
     const at = true === v.isMap ? [...path, k] : true === v.isList ? [...path, +k as any] : path
-    const kid = rereadAt(ctx, kids[k], at, beneath(v, made))
+    const kid = rereadAt(ctx, kids[k], at, beneath(v, made), back)
     if (kid !== kids[k]) {
       kids[k] = kid
       v.dc = 0
@@ -820,7 +828,7 @@ class RefVal extends FeatureVal {
         out = makeNilErr(ctx, 'path_cycle', this)
       }
       else {
-        out = this.residual(target, ctx)
+        out = this.residual(target, 0, ctx)
       }
     }
     else {
@@ -1010,6 +1018,7 @@ class RefVal extends FeatureVal {
       }
       else if (pI === refpath.length) {
         out = node
+        const target = isRelative(this) ? reduced : spelled
 
         if (undefined !== ctx.reads && null != node) {
           // The root's own address is `$`, as the coverage walk spells
@@ -1042,9 +1051,9 @@ class RefVal extends FeatureVal {
         }
         // A check's own member that names the one it is met with copies it, and a path back in the copy is the recursion.
         else if (null != out && !snap && refpath.join('\u0000') !== this.path.join('\u0000') &&
-          (true === (back = leadsBack(ctx, this, out, spelled)) ||
+          (true === (back = leadsBack(ctx, this, out, target)) ||
             (undefined === back && (undefined !== this.aliasKey || !pendingCall(out))))) {
-          out = this.residual([...spelled], ctx, undefined === back)
+          out = this.residual([...target], own, ctx, undefined === back)
         }
         // A hide() or type() still to settle is waited for, unless it reached back here above, or it never will.
         else if (null != out && !snap && !this.mark._hide_found && true !== ctx.still &&
@@ -1139,12 +1148,12 @@ class RefVal extends FeatureVal {
 
 
   // The recursion this path is, written where the path is.
-  private residual(target: string[], ctx: AontuContext, unsure?: boolean): Val {
+  private residual(target: string[], own: number, ctx: AontuContext, unsure?: boolean): Val {
     const reask: any = unsure ? this.clone(ctx, { path: this.path }) : undefined
     if (undefined !== reask) {
       reask.template = this.template
     }
-    const rec = new RecurseVal({ target, xc: this.rxc, counts: this.counts(0), reask } as any, ctx)
+    const rec = new RecurseVal({ target, xc: this.rxc, counts: this.counts(own), reask, rel: leadsAs(this, target) } as any, ctx)
     rec.site = new Site(this.site)
     rec.path = [...this.path]
     return rec
@@ -1366,5 +1375,6 @@ export {
   member,
   meetTemplates,
   reads,
+  rereadAt,
   RefVal,
 }

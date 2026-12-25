@@ -6,6 +6,38 @@ package (`ts/`, npm `aontu`) and the Go module (`go/`,
 entries before it carry two numbers, and entries note which implementation
 each change affects.
 
+## Unreleased
+
+### A relative path back to its own template reads where each level stands
+
+Both engines (ruling 168, #1304). A template whose member names the
+template by a relative path, such as `t: type({v: integer, k?: ..t})`,
+recurses, and the path reads where each level stands. With `x: $.t`, the
+`..t` at `x.k` names `$.t`, and the one at `x.k.k` names `$.x.t`, which
+is nothing. The engines kept the path as written and never found what it
+named, so data that reached the second level were `incomplete`, and
+`valid` under `--partial`. They are `invalid` now, and evaluation
+refuses them:
+
+| Schema, with `x: $.t` | Data | 0.77.1 | Now |
+|---|---|---|---|
+| `t: type({v: integer, k?: ..t})` | `{"x": {"v": 1}}` | `valid` | `valid` |
+| `t: type({v: integer, k?: ..t})` | `{"x": {"v": 1, "k": {"v": 2}}}` | `incomplete`, `mapval_required` | `invalid`, `no_path` at `$.x.k.k` |
+| `t: type({v: integer, k?: ..t, t?: {w: integer}})` | `{"x": {"v": 1, "k": {"v": 2, "k": {"w": 3}}}}` | `incomplete`, `mapval_required` | `valid` |
+| `t: type({v: integer, j?: $.t, k?: ..t})` | `{"x": {"v": 1, "j": {"v": 2}}}` | `valid` | `invalid`, `no_path` at `$.x.j.k` |
+| `t: type({v: integer, k?: ..t & {w: 1}})` | `{"x": {"v": 1}}` | `valid` | `error`, `no_path` at `$.t.k.k` |
+
+In the last of them the schema itself writes at the level, so it is
+reached whatever the data. It holds for a `hide()`, a declared name, a
+plain member and a spread's template alike. A template that names itself
+from the top, `k?: $.t`, or by its name, `%T`, recurses as before, and is
+the way to write one that repeats. A path is printed as it was written,
+`..t`, where the canonical form showed `$...t`.
+
+Rows: the `relative-recursion` rows in `test/spec/vet.tsv`,
+`test/spec/recursion.tsv`, `test/spec/subsume.tsv` and
+`test/spec/jsonschema.tsv`.
+
 ## 0.77.1 — 2026-12-25
 
 The defects found in 0.77.0, fixed in both engines, and the first

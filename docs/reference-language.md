@@ -2675,6 +2675,33 @@ doesn't. Below the last level the data or the schema writes, the body
 reads at its own place. Both engines' evaluation still reads every
 level below the first at the body's own place, which #765 tracks.
 
+**A relative path back to its own template reads where each level
+stands too.** The same holds in a `type()`, a `hide()`, a plain member
+used through a path, and a spread's template. Take this template, whose
+optional `k` names the template one map up:
+
+```aontu
+t: type({v: integer, k?: ..t})
+x: $.t
+```
+
+At `x.k` the path `..t` names `$.t`. At `x.k.k` it names `$.x.t`, and
+`x` holds no `t`, so the second level is `no_path`:
+
+| Data | `vet` |
+|---|---|
+| `{"x": {"v": 1}}` | `valid` |
+| `{"x": {"v": 1, "k": {"v": 2}}}` | `invalid`, `no_path` at `$.x.k.k` |
+| `{"x": {"v": 1, "k": {"v": 2, "k": {"v": 3}}}}` | `invalid`, `no_path` at `$.x.k.k` |
+| `{}` | `incomplete`, since `x` needs its `v` |
+
+The answers are the same under `--no-fill`, and under `--partial`
+except for the last, which is `valid`. Evaluation refuses the second
+and the third documents with the same code. A member the data leaves out
+isn't followed, so the first level alone passes. For a template that
+repeats at any depth, name it from the top, `k?: $.t`, or declare it,
+`%T = {v: integer, k?: %T}`.
+
 **A recursive position read in its own place copies the data there.**
 In `a: {b: {c?: $.a.b}}`, the data at `a.b` is part of what `$.a.b`
 names, so every level of `c` holds a copy of it. The recursion unfolds

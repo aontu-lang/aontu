@@ -849,13 +849,13 @@ func subsumeRecursion(st *subState, path []string, g0, s0, g, s Val) string {
 	gb, sb := g0, s0
 	gRec, sRec := st.gRec, st.sRec
 	if r, ok := g.(*RecurseVal); ok {
-		gb = walkTarget(st.groot, r.target)
+		gb = r.definition(st.groot)
 		if nil == gRec {
 			gRec = r
 		}
 	}
 	if r, ok := s.(*RecurseVal); ok {
-		sb = walkTarget(st.sroot, r.target)
+		sb = r.definition(st.sroot)
 		if nil == sRec {
 			sRec = r
 		}
@@ -874,11 +874,14 @@ func subsumeRecursion(st *subState, path []string, g0, s0, g, s Val) string {
 	return out
 }
 
+// A path in a hash form, a relative one among them, or a name.
+var holdsPathRe = regexp.MustCompile(`\$\.|%|[:*|&(,\[]\.`)
+
 // subIdentical: values of one hash form are one value (use-cases/BUGS.md
 // 64), unless a recursion inside names a definition its own document holds.
 func subIdentical(g, s Val) bool {
 	h := hcanonIdentity(g)
-	return h == hcanonIdentity(s) && !strings.Contains(h, "$.") && !strings.Contains(h, "%")
+	return h == hcanonIdentity(s) && !holdsPathRe.MatchString(h)
 }
 
 // A template sealed as it arrives is what it names, sealed as a member is (ruling 119), and a
@@ -896,7 +899,7 @@ func subNamed(st *subState, root, v Val) Val {
 		}
 		r := inner.(*RefVal)
 		k, _ := r.aliasKey()
-		if waysBack(def, []string{k}, root, r.template).open {
+		if waysBack(def, []string{k}, root, r.template, nil).open {
 			return def
 		}
 		if _, ok := st.sealed[def]; !ok {
@@ -941,7 +944,7 @@ func placeBound(root, v Val, seen map[string]bool) bool {
 // value itself.
 func subUnfold(root, v Val) Val {
 	if r, ok := v.(*RecurseVal); ok {
-		return walkTarget(root, r.target)
+		return r.definition(root)
 	}
 	return v
 }
