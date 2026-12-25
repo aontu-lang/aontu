@@ -19,15 +19,13 @@ const DONE = 2;
 const MADE = aliasname_1.RESERVED_KEY_PREFIX + 'made';
 // The paths one walk follows and the searches one knot of places takes: past either, the first cycle found stands.
 const LIMIT = 1000;
-// THE ALIAS-CYCLE RULE (decisions 1, 2 and 7 of sketch/DEFINITION.0.md
-// section 7): a name or a path that reaches itself with no key and no
-// element between has no finite derivation, so it is refused before
-// evaluation instead of by a budget. A name is a path from the root, so
-// one graph holds both, and a step into a member is the guard.
+// THE ALIAS-CYCLE RULE (decisions 1, 2 and 7 of sketch/DEFINITION.0.md section 7): a name or a path that reaches
+// itself with no key and no element between has no finite derivation, so it is refused before evaluation instead of by
+// a budget. A name is a path from the root, so one graph holds both, and a step into a member is the guard.
 function aliasCycle(ctx, root) {
-    const starts = [];
-    positions([root], [], starts);
-    const found = closed(ctx, graph(root, starts), starts);
+    const { all, idle, spread } = positions([root]);
+    const starts = all.filter((path, i) => !idle[i] || spread.has(path.slice(0, -1).join('\u0000')));
+    const found = closed(ctx, graph(root, starts), starts, all);
     if (undefined !== found) {
         const nil = (0, err_1.makeNilErr)(ctx, 'path_cycle', found.ref);
         nil.path = found.path;
@@ -56,23 +54,23 @@ function resultCycle(ctx, res) {
         }
         return out;
     };
-    const starts = [];
-    positions([res], [], starts, open);
-    const g = graph(res, starts, open);
-    const found = waits ? closed(ctx, g, starts) : undefined;
+    const { all } = positions([res], open);
+    const g = graph(res, all, open);
+    const found = waits ? closed(ctx, g, all, all) : undefined;
     if (undefined !== found) {
         (0, err_1.makeNilErr)(ctx, 'path_cycle', found.ref).path = found.path;
     }
 }
 // The read a cycle is refused at, if any. No data takes a choice both ways, so a cycle that has to is none (decision
-// 158): where there is one, it's looked for again with the choices told apart.
-function closed(ctx, g, starts) {
+// 158): where there is one, it's looked for again with the choices told apart, from all places, since each one beneath
+// a generator reads what it makes then.
+function closed(ctx, g, starts, all) {
     const found = cycleIn({ from: starts, at: 0, state: new Map() }, (path) => edges(g, path));
     if (undefined === found) {
         return undefined;
     }
-    const told = graph(g.root, starts, g.open, teller(ctx));
-    const agreed = agreeing(starts, (path) => told.spent ? [] : edges(told, path));
+    const told = graph(g.root, all, g.open, teller(ctx));
+    const agreed = agreeing(all, (path) => told.spent ? [] : edges(told, path));
     const cycle = told.spent ? found : agreed;
     const at = cycle?.find((frame) => frame.path.includes(MADE)) ?? cycle?.[0];
     return undefined === at ? undefined :
@@ -431,21 +429,20 @@ function trialArgs(v) {
         ...v.musts.map((m) => m.v),
     ];
 }
-// Every place the document writes, in the order it writes them.
-function positions(terms, path, out, open) {
+function positions(terms, open, path = [], out = { all: [], idle: [], spread: new Set() }) {
     for (const { v } of terms.flatMap((t) => unwrap({ v: t, took: [] }, open))) {
-        if (true === v.isMap) {
+        if (true === v.isMap || true === v.isList) {
+            if (true === v.spread?.cj?.isRef) {
+                out.spread.add(path.join('\u0000'));
+            }
             for (const k of Object.keys(v.peg)) {
-                out.push([...path, k]);
-                positions([v.peg[k]], [...path, k], out, open);
+                const { isMap, isList, isScalar } = v.peg[k];
+                out.all.push([...path, k]);
+                out.idle.push(true === isMap || true === isList || true === isScalar);
+                positions([v.peg[k]], open, [...path, k], out);
             }
         }
-        else if (true === v.isList) {
-            v.peg.forEach((e, i) => {
-                out.push([...path, '' + i]);
-                positions([e], [...path, '' + i], out, open);
-            });
-        }
     }
+    return out;
 } /* node:coverage ignore next 6 */
 //# sourceMappingURL=cycle.js.map

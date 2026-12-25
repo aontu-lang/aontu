@@ -1249,9 +1249,10 @@ meet.
 206. **TypeScript takes about twice 0.76.3's time over large data**: a
     map of 2,000 members under a small schema is 1.4 s of processor time
     where it was 0.6. `main` had it before #1270, which adds 5 %. No one
-    place holds it: the newer parser, the search for cycles, and what
-    each default and copy reads. It grows as the data does, as before,
-    and Go is no slower than 0.76.3.
+    place holds it: the newer parser, what each default and copy reads,
+    and many small walks. The search for cycles was a fifth of it over
+    plain data, until it passed over the places that read nothing. It
+    grows as the data does, as before, and Go is no slower than 0.76.3.
 
 Findings 207 to 219 were found settling what a second review of #1270
 turned up, on the engines it leaves. The two engines answer each alike.
