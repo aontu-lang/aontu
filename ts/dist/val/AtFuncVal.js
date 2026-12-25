@@ -51,7 +51,7 @@ class AtFuncVal extends FuncBaseVal_1.FuncBaseVal {
             }
         }
         const out = (0, RefVal_1.asData)(node.clone(ctx, { dup: true }), true);
-        (0, SealVal_1.fixSeals)(out, true);
+        (0, SealVal_1.fixSeals)(out);
         return this.place((0, SealVal_1.liftCopy)(out, true === node.mark.type));
     }
 } /* node:coverage ignore next 5 */

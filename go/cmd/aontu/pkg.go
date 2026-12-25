@@ -190,29 +190,35 @@ func runPkg(argv []string, srv servers, stdout, stderr io.Writer) int {
 
 	var report any
 	verdict := ""
+	var refusal *aontu.PkgRefusalReport
 	switch sub {
 	case "tidy":
 		r := aontu.PkgTidy(dir, opts)
-		report, verdict = r, r.Verdict
+		report, verdict, refusal = r, r.Verdict, r.Refusal
 	case "verify":
 		r := aontu.PkgVerify(dir, opts)
-		report, verdict = r, r.Verdict
+		report, verdict, refusal = r, r.Verdict, r.Refusal
 	case "vendor":
 		r := aontu.PkgVendor(dir, opts)
 		report, verdict = r, r.Verdict
 	case "refreeze":
 		r := aontu.PkgRefreeze(dir, opts)
-		report, verdict = r, r.Verdict
+		report, verdict, refusal = r, r.Verdict, r.Refusal
 	case "tree":
 		r := aontu.PkgTree(dir, opts)
-		report, verdict = r, r.Verdict
+		report, verdict, refusal = r, r.Verdict, r.Refusal
 	default:
 		r := aontu.PkgManifestOf(dir, args.against, opts)
-		report, verdict = r, r.Verdict
+		report, verdict, refusal = r, r.Verdict, r.Refusal
 	}
 
 	io.WriteString(stdout, pkgRender("pkg "+sub, args.format, report,
-		func() string { return pkgText(sub, report) })+"\n")
+		func() string {
+			if nil != refusal {
+				return "verdict: refused\nrefused: " + refusal.Code + ": " + refusal.Message
+			}
+			return pkgText(sub, report)
+		})+"\n")
 	return pkgExit(verdict)
 }
 

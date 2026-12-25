@@ -1,6 +1,7 @@
 import type { Server } from 'node:http';
 import { relPathError } from './pkg';
-import type { PkgToolOptions, LockEntry, Dependency, PkgManifest, PkgMismatch } from './pkg';
+import type { PkgToolOptions, LockEntry, Dependency, PkgManifest, PkgMismatch, PkgRefusalReport } from './pkg';
+export { PkgRefusal } from './pkg';
 export type HttpResponse = {
     status: number;
     body: Uint8Array;
@@ -43,16 +44,6 @@ export type PkgEvent = {
     code: string;
     message: string;
 };
-export type PkgRefusalReport = {
-    code: string;
-    message: string;
-    pkg?: string;
-};
-export declare class PkgRefusal extends Error {
-    code: string;
-    pkg?: string;
-    constructor(code: string, message: string, pkg?: string);
-}
 export declare function isLoopback(url: string): boolean;
 export declare function baseAdmitted(url: string): boolean;
 export type RepoOverrides = {
@@ -94,6 +85,7 @@ type Acquired = {
     deps: Record<string, Dependency>;
     dir: string;
     closure: LockEntry[];
+    raised: boolean;
 };
 type AcquireCtx = {
     options: PkgToolOptions;
@@ -152,9 +144,10 @@ export declare function parsePkgSpec(spec: string): {
 export declare function pkgGet(root: string, options: PkgToolOptions, http: PkgHttp, spec: string, args: ChangeArgs): Promise<PkgChangeReport | string>;
 export declare function pkgRemove(root: string, options: PkgToolOptions, http: PkgHttp, pkg: string, args: SyncArgs): Promise<PkgChangeReport | string>;
 export type PkgWhyReport = {
-    verdict: 'ok' | 'missing';
+    verdict: 'ok' | 'missing' | 'refused';
     pkg: string;
     paths: string[][];
+    refusal?: PkgRefusalReport;
 };
 export declare function pkgWhy(root: string, options: PkgToolOptions, pkg: string): PkgWhyReport;
 export type LayoutWrite = {

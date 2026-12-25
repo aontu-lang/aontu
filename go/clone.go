@@ -291,7 +291,7 @@ func clonePathKind(v Val, path []string, deep bool) Val {
 				args[i] = cloneAt(a, at, deep)
 			}
 			c.pending = &constraintPending{atom: n.pending.atom, args: args}
-		} else {
+		} else if !n.refusedArg {
 			c.dc = DONE
 		}
 		return &c

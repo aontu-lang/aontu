@@ -1,0 +1,2 @@
+pkg: {path: "corp.example/app", bytes_ext: ["png"]}
+dep: {"alias:x": {v: 1 & 2, pkg: "corp.example/x"}}

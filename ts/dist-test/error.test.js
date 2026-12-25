@@ -386,6 +386,31 @@ const err_1 = require("../dist/err");
         }
         (0, expect_1.expect)(err.message).equal("[aontu/unknown_var]: Cannot unify values at path $.K\n\nUnknown variable reference. The variable has not been defined.\n\n Cannot unify value: $\"ba\" with value: any\n  \u001b[34m--> <no-file>:1:4\n\u001b[34m  1 | \u001b[0mK: $ba.r\n         \u001b[34m^ value was: $\"ba\"\u001b[0m\n\u001b[34m  2 | \u001b[0m\n\u001b[34m  3 | \u001b[0m\n\n Cannot unify value: any with value: $\"ba\"\n  \u001b[34m--> <no-file>:-1:-1\n\u001b[34m  1 | \u001b[0mK: $ba.r\n      \u001b[34m^ value was: any\u001b[0m\n\u001b[34m  2 | \u001b[0m\n\u001b[34m  3 | \u001b[0m\n");
     });
+    (0, node_test_1.it)('operator-refusal-once-twin', () => {
+        const table = [
+            ['x:$foo+1', ['unknown_var']],
+            ['a:(1+$.zz)&2', ['no_path']],
+            ['x: $foo+$bar', ['unknown_var', 'unknown_var']],
+            ['x: (1+$foo)+2', ['unknown_var']],
+            ['x: 1+(1&2)', ['scalar_value']],
+            ['x: {&: {a: 1+$.zz}, b: {}}', ['no_path']],
+            ['x: upper("a"+$foo)', ['unknown_var', 'invalid-arg']],
+            ['x: 1 & min(1+$foo)', ['unknown_var', 'invalid-arg']],
+            ['x: 2 & nof(0, 1+$foo)', ['unknown_var']],
+            ['x: match(1+$foo, 1, 2)', ['unknown_var', 'match_none']],
+        ];
+        for (const [src, want] of table) {
+            let err = undefined;
+            try {
+                new aontu_1.Aontu().generate(src);
+            }
+            catch (e) {
+                err = e;
+            }
+            const codes = [...(err?.message ?? '').matchAll(/^\[aontu\/([^\]]+)\]/gm)].map((m) => m[1]);
+            (0, expect_1.expect)([src, codes]).equal([src, want]);
+        }
+    });
     (0, node_test_1.it)('func-residue-frame', () => {
         let err = undefined;
         try {

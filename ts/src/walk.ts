@@ -176,11 +176,11 @@ export function nilWithin(v: any, decl?: string): any {
 }
 
 
-// Every value written elided, at the path it is written at, and of several
+// Every value the parser refused, at the path it is written at, and of several
 // the least: a template's members stand under `&`, a call's arguments where
 // the call does. The walk keeps its own stack, as a document may nest deeper
 // than the host's.
-export function elidedIn(root: any): [any, string[]] | undefined {
+export function refusedIn(root: any): [any, string[]] | undefined {
   let least: [any, string[]] | undefined = undefined
   const seen = new Set<any>()
   const stack: [any, string[]][] = [[root, []]]
@@ -191,11 +191,20 @@ export function elidedIn(root: any): [any, string[]] | undefined {
     }
     seen.add(v)
     const peg: any = v.peg
-    if (true === v.isNil) {
-      if ('elided_value' === v.why && (undefined === least ||
-        cmpCodePoint(path.join('\x00'), least[1].join('\x00')) < 0)) {
-        least = [v, path]
+    const take = (nil: any, at: string[]): void => {
+      if ('literal_nil' !== nil.why && (undefined === least ||
+        cmpCodePoint(at.join('\x00'), least[1].join('\x00')) < 0)) {
+        least = [nil, at]
       }
+    }
+    if (true === v.isNil) {
+      take(v, path)
+    }
+    else if (undefined !== v.refusal) {
+      take(v.refusal[0], [...path, ...v.refusal[1]])
+    }
+    else if (true === v.refusedArg) {
+      take(v.refuse(), path)
     }
     else if (true === v.isMap) {
       Object.keys(peg).forEach((k) => stack.push([peg[k], [...path, aliasPathSegment(k)]]))
@@ -203,9 +212,8 @@ export function elidedIn(root: any): [any, string[]] | undefined {
     else if (true === v.isList) {
       peg.forEach((e: any, i: number) => stack.push([e, [...path, '' + i]]))
     }
-    else {
-      // A trial's schemas wait as written until it is built.
-      [v.pending?.args ?? peg].flat().forEach((c: any) => stack.push([c, path]))
+    else if (true !== v.isConstraint) {
+      [peg].flat().forEach((c: any) => stack.push([c, path]))
     }
     stack.push([v.spread?.cj, [...path, '&']])
   }
@@ -214,12 +222,12 @@ export function elidedIn(root: any): [any, string[]] | undefined {
 
 
 // What generation never reaches is refused all the same: first what vet
-// refuses a schema for, then any value written elided.
-export function unreached(v: any, elided?: [any, string[]]): any {
+// refuses a schema for, then any value the parser refused.
+export function unreached(v: any, refused?: [any, string[]]): any {
   const held = nilWithin(v)
-  if (undefined === held && undefined !== elided) {
-    elided[0].path = elided[1]
-    return elided[0]
+  if (undefined === held && undefined !== refused) {
+    refused[0].path = refused[1]
+    return refused[0]
   }
   return held
 }

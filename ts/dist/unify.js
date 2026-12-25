@@ -284,6 +284,7 @@ const meet = (ctx, a, b, whence) => {
                     && a.relates === b.relates
                     && a.relroot === b.relroot
                     && a.heldBy === b.heldBy
+                    && a.shuts === b.shuts
                     && !a.isNil && !b.isNil
                     && !a.isMap && !a.isList
                     && !a.isConjunct && !a.isDisjunct
@@ -297,6 +298,9 @@ const meet = (ctx, a, b, whence) => {
                 }
             }
         }
+    }
+    if ((true === a?.shuts && false === b?.isTop) || (true === b?.shuts && false === a?.isTop)) {
+        return new ConjunctVal_1.ConjunctVal({ peg: [a, b] }, ctx).unify((0, top_1.top)(), ctx);
     }
     // ABSENCE IS THE UNIT OF THE MEET. The dispatch below is
     // the LEFT operand's, so `&` commutes only if it is answered here.

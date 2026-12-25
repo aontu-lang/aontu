@@ -634,6 +634,8 @@ class ConstraintVal extends FeatureVal {
   pending?: { atom: string, args: any[] }
   clash?: boolean
   invalid?: string
+  // The parser refused a value in an argument.
+  refusedArg?: boolean
   invalidWhy?: string
   overKind?: boolean
 
@@ -715,6 +717,18 @@ class ConstraintVal extends FeatureVal {
     else {
       this.notdone()
     }
+  }
+
+
+  // A refused value among the arguments refuses the check where it stands, built or waiting.
+  refuseArg(): void {
+    if (undefined !== this.pending) {
+      this.asked = this.canon
+    }
+    this.refusedArg = true
+    this.invalid = 'invalid-arg'
+    this.pending = undefined
+    this.dc = 0
   }
 
 
@@ -944,10 +958,10 @@ class ConstraintVal extends FeatureVal {
   }
 
 
-  private refuse(ctx: AontuContext): Val {
+  refuse(ctx?: AontuContext): Val {
     const nil = makeNilErr(ctx, this.invalid, this, undefined, 'constrain',
       null == this.invalidWhy ? undefined : { reason: this.invalidWhy })
-    return this.overKind ? overKind(ctx, nil) : nil
+    return this.overKind ? overKind(ctx as AontuContext, nil) : nil
   }
 
 
@@ -1036,7 +1050,7 @@ class ConstraintVal extends FeatureVal {
       }
       else if (true !== arg?.done) {
         next = 'must' === pend.atom && 0 === i ? this.condition(ctx, arg, peer) :
-          driveArg(ctx, ctx.awaits ? arg.clone(ctx, { dup: true }) : arg)
+          driveArg(ctx, ctx.awaits && arg.path.length >= ctx.path.length ? arg.clone(ctx, { dup: true }) : arg)
       }
       settled = settled && true === next?.done && !starWaits(next) && !awaitsCall(ctx, next, this.path)
       moved = moved || next?.canon !== arg?.canon
@@ -1776,6 +1790,10 @@ class ConstraintVal extends FeatureVal {
     }
     out.cjo = this.cjo
     out.invalid = this.invalid
+    if (true === this.refusedArg) {
+      out.refusedArg = true
+      out.dc = this.dc
+    }
     out.invalidWhy = this.invalidWhy
     out.overKind = this.overKind
     out.asked = this.asked

@@ -18,9 +18,8 @@ each finding implies, and writes the repaired candidate:
               list (aontu get --keys <anchor>) via --keys, and the
               nearest-key search happens HERE, client-side.
 
-Path handling: conflict findings under `--at` sometimes carry the
-anchor prefix ($.msg.X.field) and sometimes not ($.field, for closed
-findings) -- see README, gap 4 -- so both spellings are accepted.
+Path handling: a finding under `--at` carries the anchor prefix
+($.msg.X.field), which is taken off to find the key in the candidate.
 """
 import argparse
 import difflib

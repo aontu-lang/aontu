@@ -857,19 +857,16 @@ describe('coverage3-lang', () => {
     Assert.equal(lang.parse('"k"?:1').canon, '{"k"?:1}')
   })
 
-  test('resolver-mem-pkg-and-missing', () => {
+  test('resolver-mem-and-missing', () => {
     // `resolver` is read twice by the constructor: once as the resolver
-    // CONFIG (mem/pkg), once as the resolver FUNCTION.
+    // CONFIG (mem), once as the resolver FUNCTION.
     let n = 0
     const lang = new Lang({
       get resolver() {
-        return 0 === n++ ? { mem: { 'm0.aontu': 'a:1' }, pkg: {} } : undefined
+        return 0 === n++ ? { mem: { 'm0.aontu': 'a:1' } } : undefined
       },
     } as any)
     Assert.equal(lang.parse('x:@"m0.aontu"').canon, '{"x":{"a":1}}')
-
-    const pkg: any = new Lang().parse('p:@"@tabnas/jsonic/package.json"')
-    Assert.equal(pkg.peg.p.peg.name.peg, '@tabnas/jsonic')
 
     const none: any = new Lang().parse('a:@')
     Assert.equal(none.canon, 'nil')

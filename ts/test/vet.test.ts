@@ -506,6 +506,18 @@ describe('vet-anchor', () => {
   })
 
 
+  test('a refusal under an anchor names one place in its path and message', () => {
+    for (const [data, path] of [
+      ['b: 1\nt: {x: 50%}', '$.a.t.x'], ['b: 1\nx: $.zz', '$.a.x'],
+      ['b: 1\nx: {&: {z: 50%}, w: {}}', '$.a.x.z'], ['b: close({})&{c: 1}', '$.a.b.c'],
+    ]) {
+      const f = vet('a: {b: any}', data, { at: '$.a' }).findings[0]
+      Assert.equal(f.path, path)
+      Assert.match(f.message, new RegExp(path.replace(/[$.]/g, '\\$&') + '$'))
+    }
+  })
+
+
   // A scalar anchor has no keys to close, so the flag is inert rather
   // than an error.
   test('closed-on-a-scalar-anchor-is-inert', () => {

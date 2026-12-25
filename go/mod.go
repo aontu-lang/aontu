@@ -160,7 +160,8 @@ type PackageReads struct {
 	Bytes   []string
 	Refused string
 	// denied is a package file whose real path is outside the root.
-	denied string
+	denied  string
+	invalid string
 }
 
 // packageReads reads the lists from a package file's generated pkg
@@ -194,15 +195,11 @@ func packageReads(pkg any, prefix string) PackageReads {
 	return PackageReads{Text: lists[0], Bytes: lists[1]}
 }
 
-// packageReadsOf evaluates the package file at file for its lists, its
-// own includes read by the include table alone.
 func packageReadsOf(file string, sink *trustSink) PackageReads {
-	data, _ := os.ReadFile(file)
-	a := sink.modules.evaluator(file)
-	a.packageFile = true
-	v, _ := a.Unify(toValidSource(string(data)))
-	gen, _ := v.Gen(&Ctx{collect: true})
-	m, _ := gen.(map[string]any)
+	m, invalid := packageFileGen(file, sink.modules, true)
+	if "" != invalid {
+		return PackageReads{invalid: invalid}
+	}
 	return packageReads(m["pkg"], "pkg.")
 }
 
@@ -224,6 +221,30 @@ func projectRoots(from, root string) []string {
 	return roots
 }
 
+// answering names the projects whose lockfiles and vendor trees answer
+// for an import written in from, innermost first. The package from is in
+// is not one of them where a project imported or vendored it.
+func (l *loadedModules) answering(from string, roots []string) []string {
+	for dir := from; ; dir = filepath.Dir(dir) {
+		if importers, ok := l.importers[dir]; ok {
+			return importers
+		}
+		if filepath.Dir(dir) == dir {
+			break
+		}
+	}
+	out := []string{}
+	for _, dir := range roots {
+		vendored := slices.ContainsFunc(roots, func(r string) bool {
+			return strings.HasPrefix(dir, filepath.Join(r, metaDir, vendorDir)+string(filepath.Separator))
+		})
+		if !vendored {
+			out = append(out, dir)
+		}
+	}
+	return out
+}
+
 func lockJSON(text string) string {
 	out := []string{}
 	for _, line := range strings.Split(text, "\n") {
@@ -235,7 +256,6 @@ func lockJSON(text string) string {
 	return strings.Join(out, "\n")
 }
 
-// The user cache's trees.
 func cacheStoreDir(cache, hash, pkg string) string {
 	return moduleDir(filepath.Join(cache, "store", hash), pkg)
 }
@@ -294,11 +314,23 @@ type moduleResult struct {
 // moduleScope is what an evaluation's modules are read under: its trust
 // profile whole, that profile's root made absolute, and the user cache.
 type moduleScope struct {
-	trust    *TrustOptions
-	root     string
-	cache    string
-	depth    int
-	verified map[string]verifiedModule
+	trust  *TrustOptions
+	root   string
+	cache  string
+	depth  int
+	loaded *loadedModules
+}
+
+// loadedModules is what an evaluation keeps of the modules it loads. In
+// importers, a package's directory names the projects whose lockfiles
+// answer in it: those of the document that imported it.
+type loadedModules struct {
+	verified  map[string]verifiedModule
+	importers map[string][]string
+}
+
+func nothingLoaded() *loadedModules {
+	return &loadedModules{verified: map[string]verifiedModule{}, importers: map[string][]string{}}
 }
 
 // A file verified in an evaluation: its hash, and how deep, as the limit is on depth.
@@ -328,7 +360,7 @@ func (s moduleScope) evaluator(file string) *Aontu {
 	a.File = file
 	a.ModCache = s.cache
 	a.Trust = s.trust
-	a.verified = s.verified
+	a.loaded = s.loaded
 	return a
 }
 
@@ -350,10 +382,8 @@ func resolveModule(ref ModuleRef, fromDir string, scope moduleScope) moduleResul
 				" (verification nested past "+strconv.Itoa(moduleMaxDepth)+")")
 	}
 
-	// EVERY enclosing project, innermost first (see projectRoots): a
-	// vendored package is a project inside a project, and its nested
-	// imports have to reach the tree the consumer vendored them into.
-	roots := projectRoots(fromDir, scope.root)
+	enclosing := projectRoots(fromDir, scope.root)
+	roots := scope.loaded.answering(fromDir, enclosing)
 	var locked *lockPins
 	for _, r := range roots {
 		file := filepath.Join(r, metaDir, lockFile)
@@ -369,14 +399,15 @@ func resolveModule(ref ModuleRef, fromDir string, scope moduleScope) moduleResul
 		expect = locked.Canon
 	}
 	// The store is keyed by hash AND package path; an alias names its
-	// package in the lockfile, else in the package file that declares it.
+	// package in the lockfile, else in the package file that declares it,
+	// which may be the importing package's own.
 	pkg := ref.Path
 	if alias {
 		pkg = ""
 		if nil != locked {
 			pkg = locked.Pkg
 		}
-		for _, r := range roots {
+		for _, r := range enclosing {
 			if "" != pkg {
 				break
 			}
@@ -384,7 +415,11 @@ func resolveModule(ref ModuleRef, fromDir string, scope moduleScope) moduleResul
 			if scope.refused(file) {
 				return moduleResult{Denied: file}
 			}
-			pkg = aliasTarget(file, ref.Path, scope)
+			target, invalid := aliasTarget(file, ref.Path, scope)
+			if "" != invalid {
+				return refuseModule("package_invalid", invalid)
+			}
+			pkg = target
 		}
 		if "" == pkg {
 			return refuseModule("module_missing",
@@ -412,11 +447,16 @@ func resolveModule(ref ModuleRef, fromDir string, scope moduleScope) moduleResul
 			"module not fetched: "+ref.Path+" (run: aontu sync)")
 	}
 
+	scope.loaded.importers[dir] = roots
+
 	file := filepath.Join(dir, pkgFile)
 	if scope.refused(file) {
 		return moduleResult{Denied: file}
 	}
-	self := packageSelfOf(file, scope)
+	self, invalid := packageSelfOf(file, scope)
+	if "" != invalid {
+		return refuseModule("package_invalid", invalid)
+	}
 	if "" != self.moved {
 		return refuseModule("module_moved",
 			"module moved: "+ref.Path+" (now "+self.moved+
@@ -442,7 +482,8 @@ func resolveModule(ref ModuleRef, fromDir string, scope moduleScope) moduleResul
 		// VERIFICATION IS ALWAYS LOCAL. The repository's manifest is a
 		// claim; what decides is the hash of the module as it is on
 		// this machine, recomputed now.
-		got, seen := scope.verified[full]
+		id := strings.Join(roots, "\n") + "\n" + full
+		got, seen := scope.loaded.verified[id]
 		if !seen || got.depth < scope.depth {
 			got = verifiedModule{moduleHash(src, full, scope), scope.depth}
 		}
@@ -451,9 +492,7 @@ func resolveModule(ref ModuleRef, fromDir string, scope moduleScope) moduleResul
 				"module integrity: "+ref.Path+
 					" expected "+expect+" got "+got.hash)
 		}
-		if nil != scope.verified {
-			scope.verified[full] = got
-		}
+		scope.loaded.verified[id] = got
 	}
 
 	return moduleResult{Full: full, Src: src}
@@ -464,59 +503,60 @@ type packageSelfPins struct {
 	moved string
 }
 
-// packageSelfOf reads the entry and the moved declaration of a package
-// file. The file is ORDINARY AONTU, read by the language itself.
-func packageSelfOf(file string, scope moduleScope) packageSelfPins {
+func packageSelfOf(file string, scope moduleScope) (packageSelfPins, string) {
 	self := packageSelfPins{main: "main.aontu"}
-	m := evalPackageFile(file, scope)
-	if nil == m {
-		return self
+	gen, invalid := packageFileGen(file, scope, false)
+	pkg, _ := gen["pkg"].(map[string]any)
+	if main, _ := pkg["main"].(string); "" != main {
+		self.main = main
 	}
-	if pkg, ok := m.peg["pkg"].(*MapVal); ok {
-		if main := scalarString(pkg.peg["main"]); "" != main {
-			self.main = main
-		}
-	}
-	self.moved = scalarString(m.peg["moved"])
-	return self
+	self.moved, _ = gen["moved"].(string)
+	return self, invalid
 }
 
-func aliasTarget(file, key string, scope moduleScope) string {
-	m := evalPackageFile(file, scope)
-	if nil == m {
-		return ""
+func aliasTarget(file, key string, scope moduleScope) (pkg, invalid string) {
+	if _, err := os.Stat(file); nil != err {
+		return "", ""
 	}
-	dep, ok := m.peg["dep"].(*MapVal)
-	if !ok {
-		return ""
-	}
-	entry, ok := dep.peg[key].(*MapVal)
-	if !ok {
-		return ""
-	}
-	return scalarString(entry.peg["pkg"])
+	gen, invalid := packageFileGen(file, scope, false)
+	dep, _ := gen["dep"].(map[string]any)
+	entry, _ := dep[key].(map[string]any)
+	pkg, _ = entry["pkg"].(string)
+	return pkg, invalid
 }
 
-func evalPackageFile(file string, scope moduleScope) *MapVal {
-	data, err := os.ReadFile(file)
+// packageFileGen is what a package file generates, or why it is refused;
+// read for its lists, under the include table alone.
+func packageFileGen(file string, scope moduleScope, lists bool) (map[string]any, string) {
+	data, _ := os.ReadFile(file)
+	a := scope.evaluator(file)
+	a.packageFile = lists
+	gen, err := a.Generate(toValidSource(string(data)))
 	if nil != err {
-		return nil
+		return nil, packageInvalid(file, err)
 	}
-	v, _ := scope.evaluator(file).Unify(toValidSource(string(data)))
-	m, ok := v.(*MapVal)
-	if !ok {
-		return nil
-	}
-	return m
+	m, _ := gen.(map[string]any)
+	return m, ""
 }
 
-func scalarString(v Val) string {
-	sv, ok := v.(*ScalarVal)
-	if !ok || KindString != sv.kind {
-		return ""
+func packageInvalid(file string, err error) string {
+	return "package file does not evaluate: " + file + " (" + failureText(err, file) + ")"
+}
+
+var codeMarkerRe = regexp.MustCompile(`^\[aontu/([^\]]*)\]`)
+
+// failureText is the first error in one line: its code, its message, and
+// the place of one that stopped the parse.
+func failureText(err error, file string) string {
+	place := ""
+	if ae, isAontu := err.(*AontuError); isAontu && 0 < ae.Row && "budget" != codeClass(ae.Code) {
+		place = " at "
+		if "" != ae.url && file != ae.url {
+			place += ae.url + ":"
+		}
+		place += strconv.Itoa(ae.Row) + ":" + strconv.Itoa(ae.Col)
 	}
-	s, _ := sv.peg.(string)
-	return s
+	return codeMarkerRe.ReplaceAllString(headline(err.Error()), "$1") + place
 }
 
 func moduleHash(src string, path string, scope moduleScope) string {

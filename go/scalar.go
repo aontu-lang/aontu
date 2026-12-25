@@ -96,6 +96,9 @@ type ScalarVal struct {
 
 	// What reads a path value's spelling, held until the path settles.
 	heldBy *ConstraintVal
+
+	// The value the parser refused in a custom expression, and where below it.
+	refusedIn *refusedAt
 }
 
 func (s *ScalarVal) refused() bool {

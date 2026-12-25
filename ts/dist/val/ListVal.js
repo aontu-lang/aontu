@@ -127,7 +127,7 @@ class ListVal extends BagVal_1.BagVal {
     }
     met(peer, ctx) {
         ctx.holds(false);
-        const declared = (0, BagVal_1.templateDeclares)(this);
+        const declared = (0, BagVal_1.templateDeclares)(this, ctx);
         if (undefined !== declared) {
             return declared;
         }

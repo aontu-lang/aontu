@@ -149,7 +149,7 @@ that a fresh count would change.
 
 <!-- coverage-counts:begin shared -->
 
-The suite holds **71,217 cases across 170 files**:
+The suite holds **71,560 cases across 170 files**:
 
 | File | Cases | File | Cases |
 |------|------:|------|------:|
@@ -158,72 +158,72 @@ The suite holds **71,217 cases across 170 files**:
 | `def-call.tsv` | 5,964 | `why.tsv` | 96 |
 | `def-bounds.tsv` | 4,563 | `rel.tsv` | 92 |
 | `def-subsume.tsv` | 4,440 | `abnf.tsv` | 90 |
-| `vet.tsv` | 1,547 | `constraint-nof.tsv` | 86 |
+| `vet.tsv` | 1,634 | `constraint-nof.tsv` | 86 |
 | `def-trial.tsv` | 1,302 | `list.tsv` | 85 |
 | `def-verdict.tsv` | 1,194 | `gen-join.tsv` | 80 |
-| `def-choice.tsv` | 1,144 | `constraint-bound.tsv` | 76 |
-| `def-alias.tsv` | 1,089 | `num.tsv` | 76 |
-| `def-gen.tsv` | 705 | `constraint-when.tsv` | 75 |
-| `def-subsume-docs.tsv` | 656 | `jsonschema-upgrade.tsv` | 75 |
-| `annotation-gen.tsv` | 612 | `optional.tsv` | 73 |
-| `jsonschema-import.tsv` | 555 | `constraint-contains.tsv` | 72 |
-| `cursor.tsv` | 519 | `error.tsv` | 70 |
+| `def-choice.tsv` | 1,144 | `plus.tsv` | 77 |
+| `def-alias.tsv` | 1,089 | `constraint-bound.tsv` | 76 |
+| `def-gen.tsv` | 705 | `num.tsv` | 76 |
+| `def-subsume-docs.tsv` | 656 | `constraint-when.tsv` | 75 |
+| `annotation-gen.tsv` | 644 | `jsonschema-upgrade.tsv` | 75 |
+| `jsonschema-import.tsv` | 555 | `optional.tsv` | 73 |
+| `cursor.tsv` | 519 | `constraint-contains.tsv` | 72 |
+| `jsonschema.tsv` | 465 | `error.tsv` | 70 |
 | `pref.tsv` | 459 | `comprehension.tsv` | 67 |
-| `jsonschema.tsv` | 451 | `index.tsv` | 65 |
-| `view.tsv` | 437 | `plus.tsv` | 63 |
-| `ref.tsv` | 406 | `sort.tsv` | 62 |
-| `alias.tsv` | 402 | `rest.tsv` | 60 |
+| `view.tsv` | 437 | `index.tsv` | 65 |
+| `alias.tsv` | 435 | `sort.tsv` | 62 |
+| `ref.tsv` | 406 | `rest.tsv` | 60 |
 | `number-tower.tsv` | 395 | `gen-each.tsv` | 59 |
 | `recursion.tsv` | 349 | `number-cross-product.tsv` | 59 |
 | `edge.tsv` | 347 | `graph.tsv` | 58 |
 | `seal.tsv` | 305 | `mod.tsv` | 58 |
-| `fmt.tsv` | 274 | `upgrade.tsv` | 58 |
+| `fmt.tsv` | 280 | `upgrade.tsv` | 58 |
 | `format.tsv` | 267 | `arith.tsv` | 57 |
 | `func.tsv` | 260 | `defaults.tsv` | 55 |
 | `constraint-product.tsv` | 256 | `keyed.tsv` | 55 |
-| `bytes.tsv` | 228 | `constraint-mulof.tsv` | 54 |
-| `subsume.tsv` | 228 | `range.tsv` | 52 |
-| `types.tsv` | 220 | `gen-pack-key.tsv` | 51 |
-| `errcodes.tsv` | 218 | `views.tsv` | 51 |
-| `constraint-re.tsv` | 203 | `name-kind.tsv` | 50 |
-| `marks.tsv` | 203 | `op-chars.tsv` | 49 |
-| `maybe.tsv` | 201 | `outer.tsv` | 49 |
-| `path.tsv` | 199 | `gen-pack.tsv` | 42 |
-| `constraint-cross.tsv` | 198 | `map.tsv` | 41 |
-| `relation.tsv` | 192 | `patch.tsv` | 41 |
-| `root-paths.tsv` | 192 | `deprecate.tsv` | 40 |
-| `gen-emit.tsv` | 189 | `scalar.tsv` | 40 |
-| `duration.tsv` | 178 | `containerkind.tsv` | 38 |
-| `gen-match.tsv` | 178 | `def-custom.tsv` | 38 |
-| `place.tsv` | 173 | `aontu-system.tsv` | 37 |
-| `budget.tsv` | 163 | `super.tsv` | 35 |
-| `str.tsv` | 161 | `var.tsv` | 35 |
-| `uri.tsv` | 155 | `template.tsv` | 34 |
-| `file.tsv` | 151 | `reach.tsv` | 31 |
-| `ipv6.tsv` | 150 | `root-addresses.tsv` | 31 |
-| `email.tsv` | 149 | `def-gaps.tsv` | 28 |
-| `ipv4.tsv` | 142 | `diff.tsv` | 28 |
-| `uuid.tsv` | 142 | `site.tsv` | 28 |
-| `datetime.tsv` | 138 | `close.tsv` | 26 |
-| `semver.tsv` | 138 | `engine-parity.tsv` | 23 |
-| `hcanon.tsv` | 137 | `ident.tsv` | 23 |
-| `time.tsv` | 135 | `constraint-alias.tsv` | 21 |
-| `at.tsv` | 132 | `aontu-view.tsv` | 16 |
-| `constraint-must.tsv` | 132 | `aontu-profile.tsv` | 14 |
-| `def-subsume-rows.tsv` | 132 | `conjunct.tsv` | 13 |
-| `cmp.tsv` | 131 | `gen-close.tsv` | 13 |
-| `meta.tsv` | 129 | `merge-conflict.tsv` | 13 |
-| `cue.tsv` | 123 | `trace.tsv` | 12 |
-| `date.tsv` | 122 | `trim.tsv` | 12 |
-| `refer.tsv` | 122 | `incomplete.tsv` | 11 |
-| `number-model.tsv` | 120 | `tlog.tsv` | 11 |
-| `disjunct.tsv` | 119 | `gen-spread.tsv` | 9 |
-| `gen-filter.tsv` | 119 | `agentsmd.tsv` | 8 |
-| `version.tsv` | 113 | `container-path.tsv` | 7 |
-| `query.tsv` | 110 | `comment.tsv` | 6 |
-| `agg.tsv` | 109 | `aontu-scheme.tsv` | 4 |
-| `constraint-length.tsv` | 108 | `include-trust.tsv` | 4 |
-| `elision.tsv` | 105 | `divergent.tsv` | 0 |
+| `elision.tsv` | 250 | `constraint-mulof.tsv` | 54 |
+| `bytes.tsv` | 228 | `range.tsv` | 52 |
+| `subsume.tsv` | 228 | `gen-pack-key.tsv` | 51 |
+| `types.tsv` | 220 | `views.tsv` | 51 |
+| `errcodes.tsv` | 219 | `name-kind.tsv` | 50 |
+| `constraint-re.tsv` | 203 | `op-chars.tsv` | 49 |
+| `marks.tsv` | 203 | `outer.tsv` | 49 |
+| `maybe.tsv` | 201 | `gen-pack.tsv` | 42 |
+| `path.tsv` | 199 | `map.tsv` | 41 |
+| `constraint-cross.tsv` | 198 | `patch.tsv` | 41 |
+| `relation.tsv` | 192 | `deprecate.tsv` | 40 |
+| `root-paths.tsv` | 192 | `scalar.tsv` | 40 |
+| `gen-emit.tsv` | 189 | `containerkind.tsv` | 38 |
+| `duration.tsv` | 178 | `def-custom.tsv` | 38 |
+| `gen-match.tsv` | 178 | `aontu-system.tsv` | 37 |
+| `place.tsv` | 173 | `super.tsv` | 35 |
+| `budget.tsv` | 163 | `var.tsv` | 35 |
+| `file.tsv` | 162 | `template.tsv` | 34 |
+| `str.tsv` | 161 | `reach.tsv` | 31 |
+| `uri.tsv` | 155 | `root-addresses.tsv` | 31 |
+| `ipv6.tsv` | 150 | `def-gaps.tsv` | 28 |
+| `email.tsv` | 149 | `diff.tsv` | 28 |
+| `ipv4.tsv` | 142 | `site.tsv` | 28 |
+| `uuid.tsv` | 142 | `close.tsv` | 26 |
+| `datetime.tsv` | 138 | `engine-parity.tsv` | 23 |
+| `semver.tsv` | 138 | `ident.tsv` | 23 |
+| `hcanon.tsv` | 137 | `constraint-alias.tsv` | 21 |
+| `time.tsv` | 135 | `aontu-view.tsv` | 16 |
+| `at.tsv` | 132 | `aontu-profile.tsv` | 14 |
+| `constraint-must.tsv` | 132 | `conjunct.tsv` | 13 |
+| `def-subsume-rows.tsv` | 132 | `gen-close.tsv` | 13 |
+| `cmp.tsv` | 131 | `merge-conflict.tsv` | 13 |
+| `meta.tsv` | 129 | `trace.tsv` | 12 |
+| `cue.tsv` | 123 | `trim.tsv` | 12 |
+| `date.tsv` | 122 | `incomplete.tsv` | 11 |
+| `refer.tsv` | 122 | `tlog.tsv` | 11 |
+| `number-model.tsv` | 120 | `gen-spread.tsv` | 9 |
+| `disjunct.tsv` | 119 | `agentsmd.tsv` | 8 |
+| `gen-filter.tsv` | 119 | `container-path.tsv` | 7 |
+| `version.tsv` | 113 | `comment.tsv` | 6 |
+| `query.tsv` | 110 | `aontu-scheme.tsv` | 4 |
+| `agg.tsv` | 109 | `include-trust.tsv` | 4 |
+| `constraint-length.tsv` | 108 | `divergent.tsv` | 0 |
 | `encode.tsv` | 105 | `signature.tsv` | 0 |
 
 plus the `spread*.tsv` family: **26 files, 263 cases**, one spread topic per file.
@@ -340,7 +340,7 @@ marker stopped working.
 
 <!-- coverage-counts:begin go -->
 
-In the Go sources `make cov-go` measures, 126 sites carry a `//coverage:ignore` marker, one of them an `ignore-block` marker over a block:
+In the Go sources `make cov-go` measures, 125 sites carry a `//coverage:ignore` marker, one of them an `ignore-block` marker over a block:
 
 | Site | Why it cannot be reached, as the marker says |
 |------|--------------------------|
@@ -349,7 +349,7 @@ In the Go sources `make cov-go` measures, 126 sites carry a `//coverage:ignore` 
 | `cmd/aontu-lsp/main.go` × 1 | `` run under GOCOVERDIR by `make cov-go` `` |
 | `cmd/aontu/help.go` × 3 | `the file is embedded; absence fails the build`; `the generator writes four columns`; `every indexed file is embedded beside the index` |
 | `cmd/aontu/init.go` × 4 | `the file is embedded; absence fails the build`; `the generator writes three columns`; `the generator writes an octal mode`; `every indexed file is embedded beside the index` |
-| `cmd/aontu/main.go` × 8 | `no generated value is unencodable`; `Unify and Generate return an *AontuError on every failure path`; `Go has no package leg to warn about`; `Abs fails only on an unreadable cwd` (× 2); `` run under GOCOVERDIR by `make cov-go` ``; `Abs fails only on a deleted cwd`; `Getwd fails only on a deleted cwd` |
+| `cmd/aontu/main.go` × 7 | `no generated value is unencodable`; `Unify and Generate return an *AontuError on every failure path`; `Abs fails only on an unreadable cwd` (× 2); `` run under GOCOVERDIR by `make cov-go` ``; `Abs fails only on a deleted cwd`; `Getwd fails only on a deleted cwd` |
 | `cmd/aontu/pkg.go` × 3 | `Abs fails only on an unreadable cwd`; `the reports are plain structs`; `see above` |
 | `cmd/aontu/pkgnet.go` × 1 | `see above` |
 | `cmd/aontu/render.go` × 3 | `the whole tree passed CmpTree already, and one File's name is not what it reads`; `the renamed tree claims the same paths bar one, so a check that succeeded once succeeds here`; `excludedPaths refuses only what the first check already took` |
