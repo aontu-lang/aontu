@@ -290,7 +290,7 @@ assets, until that is automated with a token for the repository.
 | --- | --- | --- |
 | `curl -fsSL https://aontu.dev/install.sh \| sh` | `install.sh`, the copy of `go/scripts/install.sh` | the site serves the same file from its `public/` directory, synced from the engine |
 | the setup action, `aontu-lang/aontu/setup-action` | nothing: it runs the installer from its own checkout | nothing |
-| `ghcr.io/aontu-lang/aontu:<version>` and `:latest` | pushed by the `image` job from `go/scripts/Dockerfile` | nothing |
+| `ghcr.io/aontu-lang/aontu:<version>` and `:latest` | pushed by the `image` job from `go/scripts/Dockerfile` | an owner of the organisation makes the package public, once, in the package's settings. A new package is private, and a pull without a login fails until then |
 | `.deb`, `.rpm`, `.apk` for `amd64` and `arm64` | built by `nfpm` in `binaries.sh` | nothing; an apt or yum repository would be a separate decision |
 | `nix run github:aontu-lang/aontu` | nothing: `flake.nix` builds from source | `go/vendorhash.txt` updated when `go.mod` or `go.sum` change, which `flake.nix` reads. `TestFlakeVendorHashMatchesTheModuleTree` in `go/flake_test.go` recomputes it and fails with the value to write; `nix build` names it too |
 | Homebrew, `brew install aontu-lang/tap/aontu` | `aontu.rb`, the formula with the sums | the repository `aontu-lang/homebrew-tap`, with the file at `Formula/aontu.rb` |
