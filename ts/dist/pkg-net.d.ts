@@ -85,6 +85,7 @@ type Acquired = {
     deps: Record<string, Dependency>;
     dir: string;
     closure: LockEntry[];
+    raised: boolean;
 };
 type AcquireCtx = {
     options: PkgToolOptions;

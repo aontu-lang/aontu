@@ -78,6 +78,30 @@ the `refusal` field that `sync` and `publish` reported.
 
 Rows: `load-pkg-invalid-*` in `test/spec/file.tsv`.
 
+### The importing project's lockfile answers for the whole closure
+
+Both engines (ruling 160). A package read from the user cache was
+evaluated by the lockfile kept beside it there, not by the importing
+project's. Where `p` depends on `common` 1.1.0 and on `d1`, and `d1` on
+`common` 1.0.0, `p` was published over a flat vendor tree that holds
+`common` once, at 1.1.0, and every consumer read `d1` with `common`
+1.0.0. No consumer could sync `p`:
+
+| `aontu sync` in a consumer of `p` | 0.77.1 | Now |
+|---|---|---|
+| `p`'s meaning | not the one its manifest pins | the one its manifest pins |
+| verdict | `refused: module_integrity` | `ok` |
+
+Every import in the closure is pinned by the lockfile of the project
+whose document is evaluated, and read from its vendor tree. `sync`
+checks a package it acquires over the same flat tree the publisher had.
+A lockfile left inside a vendored package answers for nothing.
+
+**A dependency the project's lockfile has no entry for is refused**,
+where the cached package's own lockfile pinned it before: an import of
+the package that needs it is `module_integrity`. `aontu sync` writes the
+entry.
+
 ## 0.77.1 — 2026-12-25
 
 The defects found in 0.77.0, fixed in both engines, and the first

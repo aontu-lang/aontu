@@ -172,7 +172,9 @@ package file does not evaluate: /app/aontu_meta/vendor/corp.example/x/pkg.aontu 
 
 A package verb refuses with the same code and message at the first such
 file it reads, the project's own or a dependency's, and writes neither
-the lockfile nor the vendor tree.
+the lockfile nor the vendor tree. That includes `sync`: a `pkg.aontu`
+that includes a package is refused until that package is in the vendor
+tree, since the file is read to find what to fetch.
 
 ## Names and versions
 
@@ -243,6 +245,26 @@ global flag `--unpinned`, loads such a module unchecked while you
 develop its package. The package verbs always read unpinned trees, since
 they're what writes the pins.
 
+**The importing project's lockfile answers for the whole closure.** An
+import written in a package's file, however deep in the closure, is
+pinned by the lockfile of the project whose document is evaluated, and
+read from that project's vendor tree. It is never pinned by a lockfile
+of the package's own, so each package is read at one version wherever
+it's imported, the version `sync` selected. Where that lockfile has no
+entry, the import is refused as any unlocked import is, which makes the
+importing package `module_integrity` where the package itself is
+pinned. A file that belongs to no project may include files of several,
+and each answers for the imports its own files reach. A store keeps a
+lockfile beside a package it acquired. It answers only for a document
+that is itself in that store.
+
+A package reads its dependency at the version this project selected,
+which can be higher than the one it was published against. Its meaning,
+and so its `canon` pin, may then differ from the one in its manifest.
+The user cache finds a package by its manifest's, so such a project
+needs its vendor tree, and `aontu pkg vendor` makes it again from the
+cache.
+
 ## What a lock pins
 
 An entry in `aontu_meta/pkg-lock.aontu` pins one package three ways,
@@ -250,7 +272,7 @@ and each pin catches what the other two miss:
 
 | pin | what it holds | what it catches |
 |---|---|---|
-| `canon` | the canon-hash of the module, evaluated standalone | a change of meaning, whatever the bytes |
+| `canon` | the canon-hash of the module, evaluated standalone, its dependencies at the versions this lockfile pins | a change of meaning, whatever the bytes |
 | `archive` | the digest of the canonical archive of the package's tree | a changed, added or removed file, whatever it means |
 | `manifest` | the digest of the signed manifest, for a package acquired from a repository | a manifest other than the one first accepted |
 

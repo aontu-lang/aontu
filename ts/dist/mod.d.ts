@@ -42,21 +42,25 @@ export type LockPins = {
 };
 export declare function lockEntry(root: string, key: string, fs: ModuleFs, options?: ModuleOptions): LockPins | undefined;
 export type PackageFile = 'lists' | 'whole';
-export type ModuleEval = (src: string, path: string, packageFile?: PackageFile, verified?: Verified) => {
+export type ModuleEval = (src: string, path: string, packageFile?: PackageFile, loaded?: Loaded) => {
     gen?: any;
     hash?: string;
     failed?: string;
 };
-export type Verified = Map<string, {
-    hash: string;
-    depth: number;
-}>;
+export type Loaded = {
+    verified: Map<string, {
+        hash: string;
+        depth: number;
+    }>;
+    importers: Map<string, string[]>;
+};
+export declare function nothingLoaded(): Loaded;
 export declare const MODULE_MAX_DEPTH = 16;
 export type ModuleOptions = {
     cache?: string;
     eval: ModuleEval;
     depth?: number;
-    verified?: Verified;
+    loaded: Loaded;
     unpinned?: boolean;
     root?: ModuleRoot;
 };

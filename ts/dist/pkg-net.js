@@ -702,6 +702,7 @@ async function acquire(ctx, pkg, asked, depth) {
     // evaluated in its publisher's context, which is what its canon pins.
     const deps = manifest.deps;
     const pins = [];
+    const under = [];
     for (const key of Object.keys(deps).sort(pkg_zip_1.cmpBytes)) {
         const target = deps[key].pkg ?? key;
         if ((0, mod_1.isAlias)(key) && null == deps[key].pkg) {
@@ -709,6 +710,7 @@ async function acquire(ctx, pkg, asked, depth) {
                 ' declares ' + key + ' without the package it names', pkg);
         }
         const dep = await acquire(ctx, target, deps[key].v, depth + 1);
+        under.push(dep);
         for (const e of [{
                 key, v: dep.version, canon: dep.canon, archive: dep.archive,
                 manifest: dep.manifestDigest, ...((0, mod_1.isAlias)(key) ? { pkg: target } : {}),
@@ -717,11 +719,17 @@ async function acquire(ctx, pkg, asked, depth) {
         }
     }
     pins.sort((a, b) => (0, pkg_zip_1.cmpBytes)(a.key, b.key));
+    const raised = under.some((dep) => dep.raised || dep.closure.some((c) => pins.some((p) => p.key === c.key && p.canon !== c.canon)));
     const tmp = (0, node_path_1.join)(ctx.cache, 'tmp', (0, node_crypto_1.randomBytes)(8).toString('hex'));
     (0, node_fs_1.mkdirSync)((0, node_path_1.join)(tmp, mod_1.META_DIR), { recursive: true });
     writeTree(tmp, entries);
     (0, node_fs_1.writeFileSync)((0, node_path_1.join)(tmp, mod_1.META_DIR, 'manifest.aontu'), manifestBytes);
     (0, node_fs_1.writeFileSync)((0, node_path_1.join)(tmp, mod_1.META_DIR, 'proof.aontu'), proofBytes);
+    // The store tree keeps the pins of the closure beneath it. The vendored
+    // copy loses them, and resolves against the consumer's lock instead.
+    if (0 < pins.length) {
+        (0, pkg_1.writeLock)(tmp, pins, ctx.options);
+    }
     let self;
     try {
         self = (0, pkg_1.packageSelf)(tmp, ctx.options);
@@ -741,11 +749,15 @@ async function acquire(ctx, pkg, asked, depth) {
         refuse('manifest_invalid', 'the package file inside ' + pkg + ' ' + version +
             ' disagrees with the manifest', pkg);
     }
-    // The store tree keeps its own lock: the closure it was verified
-    // against, so it verifies again from the cache alone. The vendored
-    // copy loses it, and resolves against the consumer's lock instead.
-    if (0 < pins.length) {
-        (0, pkg_1.writeLock)(tmp, pins, ctx.options);
+    // The publisher evaluated over a flat vendor tree. Where a package beneath
+    // reads a raised version there, its canon is not the one its manifest
+    // pins, so the tree is made again and pinned as it stands.
+    const vendor = (0, node_path_1.join)(tmp, mod_1.META_DIR, mod_1.VENDOR_DIR);
+    if (raised) {
+        for (const e of pins) {
+            (0, pkg_1.vendorCopy)((0, mod_1.cacheStoreDir)(ctx.cache, e.canon, e.pkg ?? e.key), (0, mod_1.moduleDir)(vendor, e.key));
+        }
+        (0, pkg_1.writeLock)(tmp, (0, pkg_1.pkgResolve)(tmp, ctx.options).lock, ctx.options);
     }
     // The entry is in the archive: the manifest named it among the files
     // and every listed file was unpacked.
@@ -761,6 +773,10 @@ async function acquire(ctx, pkg, asked, depth) {
         refuse('module_integrity', pkg + ' ' + version + ' means ' +
             (!got.ok ? 'nothing (it does not evaluate)' : got.hash) +
             ', and the manifest pins ' + mod.canon, pkg);
+    }
+    if (raised) {
+        (0, node_fs_1.rmSync)(vendor, { recursive: true });
+        (0, pkg_1.writeLock)(tmp, pins, ctx.options);
     }
     const dir = (0, mod_1.cacheStoreDir)(ctx.cache, got.hash, pkg);
     (0, node_fs_1.rmSync)(dir, { recursive: true, force: true });
@@ -779,7 +795,7 @@ async function acquire(ctx, pkg, asked, depth) {
     recordSeen(ctx, pkg, version, signer);
     const out = {
         pkg, version, canon: got.hash, archive: (0, pkg_zip_1.sha256Hex)(zip), manifestDigest,
-        deps, dir, closure: pins,
+        deps, dir, closure: pins, raised,
     };
     ctx.acquired[id] = out;
     ctx.fetched.push(pkg + ' ' + version);

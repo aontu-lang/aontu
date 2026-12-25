@@ -4,7 +4,7 @@
 
 
 import type { Val, AontuOptions, HostVars } from './type'
-import type { PackageFile, Verified } from './mod'
+import type { PackageFile, Loaded } from './mod'
 
 import { Lang, operandFormat } from './lang'
 import { Unify } from './unify'
@@ -64,7 +64,7 @@ class Aontu {
     ;(this.opts as any).mod = {
       ...((this.opts as any).mod ?? {}),
       eval: (this.opts as any).mod?.eval ?? ((src: string, path: string, packageFile?: PackageFile,
-        verified?: Verified) => {
+        loaded?: Loaded) => {
         const inner = new Aontu({
           ...this.opts,
           exactNumbers: undefined,
@@ -76,7 +76,7 @@ class Aontu {
             // already run by the time it is called.
             ...(this.opts as any).mod,
             eval: undefined,
-            verified,
+            loaded,
             depth: (((this.opts as any).mod?.depth ?? 0) as number) + 1,
           },
           hostVars: undefined,

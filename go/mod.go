@@ -221,6 +221,30 @@ func projectRoots(from, root string) []string {
 	return roots
 }
 
+// answering names the projects whose lockfiles and vendor trees answer
+// for an import written in from, innermost first. The package from is in
+// is not one of them where a project imported or vendored it.
+func (l *loadedModules) answering(from string, roots []string) []string {
+	for dir := from; ; dir = filepath.Dir(dir) {
+		if importers, ok := l.importers[dir]; ok {
+			return importers
+		}
+		if filepath.Dir(dir) == dir {
+			break
+		}
+	}
+	out := []string{}
+	for _, dir := range roots {
+		vendored := slices.ContainsFunc(roots, func(r string) bool {
+			return strings.HasPrefix(dir, filepath.Join(r, metaDir, vendorDir)+string(filepath.Separator))
+		})
+		if !vendored {
+			out = append(out, dir)
+		}
+	}
+	return out
+}
+
 func lockJSON(text string) string {
 	out := []string{}
 	for _, line := range strings.Split(text, "\n") {
@@ -290,11 +314,23 @@ type moduleResult struct {
 // moduleScope is what an evaluation's modules are read under: its trust
 // profile whole, that profile's root made absolute, and the user cache.
 type moduleScope struct {
-	trust    *TrustOptions
-	root     string
-	cache    string
-	depth    int
-	verified map[string]verifiedModule
+	trust  *TrustOptions
+	root   string
+	cache  string
+	depth  int
+	loaded *loadedModules
+}
+
+// loadedModules is what an evaluation keeps of the modules it loads. In
+// importers, a package's directory names the projects whose lockfiles
+// answer in it: those of the document that imported it.
+type loadedModules struct {
+	verified  map[string]verifiedModule
+	importers map[string][]string
+}
+
+func nothingLoaded() *loadedModules {
+	return &loadedModules{verified: map[string]verifiedModule{}, importers: map[string][]string{}}
 }
 
 // A file verified in an evaluation: its hash, and how deep, as the limit is on depth.
@@ -324,7 +360,7 @@ func (s moduleScope) evaluator(file string) *Aontu {
 	a.File = file
 	a.ModCache = s.cache
 	a.Trust = s.trust
-	a.verified = s.verified
+	a.loaded = s.loaded
 	return a
 }
 
@@ -346,10 +382,8 @@ func resolveModule(ref ModuleRef, fromDir string, scope moduleScope) moduleResul
 				" (verification nested past "+strconv.Itoa(moduleMaxDepth)+")")
 	}
 
-	// EVERY enclosing project, innermost first (see projectRoots): a
-	// vendored package is a project inside a project, and its nested
-	// imports have to reach the tree the consumer vendored them into.
-	roots := projectRoots(fromDir, scope.root)
+	enclosing := projectRoots(fromDir, scope.root)
+	roots := scope.loaded.answering(fromDir, enclosing)
 	var locked *lockPins
 	for _, r := range roots {
 		file := filepath.Join(r, metaDir, lockFile)
@@ -365,14 +399,15 @@ func resolveModule(ref ModuleRef, fromDir string, scope moduleScope) moduleResul
 		expect = locked.Canon
 	}
 	// The store is keyed by hash AND package path; an alias names its
-	// package in the lockfile, else in the package file that declares it.
+	// package in the lockfile, else in the package file that declares it,
+	// which may be the importing package's own.
 	pkg := ref.Path
 	if alias {
 		pkg = ""
 		if nil != locked {
 			pkg = locked.Pkg
 		}
-		for _, r := range roots {
+		for _, r := range enclosing {
 			if "" != pkg {
 				break
 			}
@@ -412,6 +447,8 @@ func resolveModule(ref ModuleRef, fromDir string, scope moduleScope) moduleResul
 			"module not fetched: "+ref.Path+" (run: aontu sync)")
 	}
 
+	scope.loaded.importers[dir] = roots
+
 	file := filepath.Join(dir, pkgFile)
 	if scope.refused(file) {
 		return moduleResult{Denied: file}
@@ -445,7 +482,8 @@ func resolveModule(ref ModuleRef, fromDir string, scope moduleScope) moduleResul
 		// VERIFICATION IS ALWAYS LOCAL. The repository's manifest is a
 		// claim; what decides is the hash of the module as it is on
 		// this machine, recomputed now.
-		got, seen := scope.verified[full]
+		id := strings.Join(roots, "\n") + "\n" + full
+		got, seen := scope.loaded.verified[id]
 		if !seen || got.depth < scope.depth {
 			got = verifiedModule{moduleHash(src, full, scope), scope.depth}
 		}
@@ -454,9 +492,7 @@ func resolveModule(ref ModuleRef, fromDir string, scope moduleScope) moduleResul
 				"module integrity: "+ref.Path+
 					" expected "+expect+" got "+got.hash)
 		}
-		if nil != scope.verified {
-			scope.verified[full] = got
-		}
+		scope.loaded.verified[id] = got
 	}
 
 	return moduleResult{Full: full, Src: src}

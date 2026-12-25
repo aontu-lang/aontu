@@ -130,6 +130,98 @@ func TestAPackageListFromAnUnpinnedImportNeedsLocalMode(t *testing.T) {
 	}
 }
 
+// Twin: ts/test/mod.test.ts the-importing-projects-lockfile-answers.
+func TestTheImportingProjectsLockfileAnswers(t *testing.T) {
+	dir, err := filepath.EvalSymlinks(t.TempDir())
+	if nil != err {
+		t.Fatal(err)
+	}
+	cache := filepath.Join(dir, "cache")
+	hash := func(src string) string {
+		v, err := New().Unify(src)
+		if nil != err {
+			t.Fatal(err)
+		}
+		return CanonHash(v)
+	}
+	c1, c2, p1, p2 := hash("v: 1"), hash("v: 2"), hash("c: v: 1"), hash("c: v: 2")
+	lock := func(at string, pins map[string]string) {
+		entries := map[string]any{}
+		for name, canon := range pins {
+			entries["corp.example/"+name] = map[string]string{"v": "1.0.0", "canon": canon}
+		}
+		text, _ := json.Marshal(map[string]any{"lock": entries})
+		write(t, filepath.Join(at, "aontu_meta", "pkg-lock.aontu"), string(text))
+	}
+	pkg := func(at, name, main string) {
+		write(t, filepath.Join(at, "pkg.aontu"), "pkg: {path: \"corp.example/"+name+"\"}\n")
+		write(t, filepath.Join(at, "main.aontu"), main+"\n")
+	}
+	store := func(canon, name string) string { return cacheStoreDir(cache, canon, "corp.example/"+name) }
+	read := func(file string, unpinned bool) string {
+		a := NewWithBase(filepath.Dir(file))
+		a.File = file
+		a.ModCache = cache
+		a.Trust = &TrustOptions{Unpinned: unpinned}
+		out, err := a.Generate(mustRead(t, file))
+		if nil != err {
+			return headline(err.Error())
+		}
+		text, _ := json.Marshal(out)
+		return string(text)
+	}
+	check := func(got, want string) {
+		t.Helper()
+		if want != got {
+			t.Errorf("want %s\ngot  %s", want, got)
+		}
+	}
+
+	// Each store tree of p has a lock that pins c 1, as acquired.
+	pkg(store(c1, "c"), "c", "v: 1")
+	pkg(store(c2, "c"), "c", "v: 2")
+	for _, canon := range []string{p1, p2} {
+		pkg(store(canon, "p"), "p", `c: @"corp.example/c"`)
+		lock(store(canon, "p"), map[string]string{"c": c1})
+	}
+	app, other := filepath.Join(dir, "app"), filepath.Join(dir, "other")
+	pkg(app, "app", `p: @"corp.example/p"`)
+	lock(app, map[string]string{"c": c2, "p": p2})
+	pkg(other, "other", `p: @"corp.example/p"`)
+	lock(other, map[string]string{"c": c1, "p": p1})
+	main := filepath.Join(app, "main.aontu")
+	check(read(main, false), `{"p":{"c":{"v":2}}}`)
+
+	// A document in no project reads each project's file by its lock, and
+	// a package's own document is read by the package's.
+	outside := filepath.Join(dir, "both.aontu")
+	write(t, outside, "a: @\"./app/main.aontu\"\nb: @\"./other/main.aontu\"\n")
+	check(read(outside, false), `{"a":{"p":{"c":{"v":2}}},"b":{"p":{"c":{"v":1}}}}`)
+	check(read(filepath.Join(store(p2, "p"), "main.aontu"), false), `{"c":{"v":1}}`)
+
+	// With no entry there, the package's own lock is not asked.
+	lock(app, map[string]string{"p": p2})
+	if got := read(main, false); !strings.HasPrefix(got,
+		"[aontu/module_integrity]: module integrity: corp.example/p expected "+p2) {
+		t.Errorf("no entry: %s", got)
+	}
+
+	// Nor is one left in a vendored tree, whatever document is read.
+	vendored := filepath.Join(app, "aontu_meta", "vendor", "corp.example", "p")
+	pkg(vendored, "p", `c: @"corp.example/c"`)
+	lock(vendored, map[string]string{"c": c1})
+	missing := "[aontu/module_missing]: module not fetched: corp.example/c (run: aontu sync)"
+	lock(app, nil)
+	check(read(main, true), missing)
+	check(read(filepath.Join(vendored, "main.aontu"), false), missing)
+	pkg(filepath.Join(app, "aontu_meta", "vendor", "corp.example", "c"), "c", "v: 2")
+	check(read(filepath.Join(vendored, "main.aontu"), false),
+		"[aontu/module_unpinned]: module not pinned: corp.example/c (run: aontu sync)")
+	lock(app, map[string]string{"c": c2, "p": p2})
+	check(read(main, false), `{"p":{"c":{"v":2}}}`)
+	check(read(filepath.Join(vendored, "main.aontu"), false), `{"c":{"v":2}}`)
+}
+
 // Twin: ts/test/mod.test.ts a-package-file-that-does-not-evaluate-refuses-the-import.
 func TestAPackageFileThatDoesNotEvaluateRefusesTheImport(t *testing.T) {
 	dir, err := filepath.EvalSymlinks(t.TempDir())
@@ -357,13 +449,14 @@ func TestAModuleIsVerifiedOnceInAnEvaluation(t *testing.T) {
 	src := "svc: @\"corp.example/schemas/service#" + hash + "\"\n"
 
 	// An evaluation inside another one shares its record.
-	scope := moduleScope{verified: map[string]verifiedModule{}}
+	scope := moduleScope{loaded: nothingLoaded()}
 	moduleHash(src, main, scope)
-	if hash != scope.verified[service].hash {
-		t.Fatalf("verified %v", scope.verified)
+	id := dir + "\n" + service
+	if hash != scope.loaded.verified[id].hash {
+		t.Fatalf("verified %v", scope.loaded.verified)
 	}
 	// A file on record answers for itself, and isn't evaluated again.
-	scope.verified[service] = verifiedModule{hash: "aon1-on-record"}
+	scope.loaded.verified[id] = verifiedModule{hash: "aon1-on-record"}
 	if out := resolveModule(ModuleRef{Path: "corp.example/schemas/service", Hash: hash}, dir, scope); "module_integrity" != out.Code ||
 		!strings.Contains(out.Msg, "got aon1-on-record") {
 		t.Fatalf("resolved %+v", out)

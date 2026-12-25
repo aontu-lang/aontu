@@ -138,6 +138,80 @@ describe('mod', () => {
   })
 
 
+  // Twin: go/mod_test.go TestTheImportingProjectsLockfileAnswers.
+  test('the-importing-projects-lockfile-answers', () => {
+    const dir = Fs.realpathSync(Fs.mkdtempSync(Path.join(Os.tmpdir(), 'aontu-mod-')))
+    const cache = Path.join(dir, 'cache')
+    const hash = (src: string): string => canonHash(new Aontu().unify(src))
+    const [c1, c2, p1, p2] = ['v: 1', 'v: 2', 'c: v: 1', 'c: v: 2'].map(hash)
+    const put = (file: string, src: string): void => {
+      Fs.mkdirSync(Path.dirname(file), { recursive: true })
+      Fs.writeFileSync(file, src)
+    }
+    const lock = (at: string, pins: Record<string, string>): void =>
+      put(Path.join(at, 'aontu_meta', 'pkg-lock.aontu'), JSON.stringify({
+        lock: Object.fromEntries(Object.keys(pins).map(
+          (k) => ['corp.example/' + k, { v: '1.0.0', canon: pins[k] }])),
+      }))
+    const pkg = (at: string, name: string, main: string): void => {
+      put(Path.join(at, 'pkg.aontu'), 'pkg: {path: "corp.example/' + name + '"}\n')
+      put(Path.join(at, 'main.aontu'), main + '\n')
+    }
+    const store = (canon: string, name: string): string => cacheStoreDir(cache, canon, 'corp.example/' + name)
+    const read = (file: string, trust?: any): string => {
+      try {
+        return JSON.stringify(new Aontu({ mod: { cache }, trust } as any)
+          .generate(Fs.readFileSync(file, 'utf8'), { path: file }))
+      }
+      catch (err: any) {
+        return String(err.message).split('\n')[0]
+      }
+    }
+
+    // Each store tree of p has a lock that pins c 1, as acquired.
+    pkg(store(c1, 'c'), 'c', 'v: 1')
+    pkg(store(c2, 'c'), 'c', 'v: 2')
+    for (const canon of [p1, p2]) {
+      pkg(store(canon, 'p'), 'p', 'c: @"corp.example/c"')
+      lock(store(canon, 'p'), { c: c1 })
+    }
+    const [app, other] = [Path.join(dir, 'app'), Path.join(dir, 'other')]
+    pkg(app, 'app', 'p: @"corp.example/p"')
+    lock(app, { c: c2, p: p2 })
+    pkg(other, 'other', 'p: @"corp.example/p"')
+    lock(other, { c: c1, p: p1 })
+    const main = Path.join(app, 'main.aontu')
+    Assert.equal(read(main), '{"p":{"c":{"v":2}}}')
+
+    // A document in no project reads each project's file by its lock, and
+    // a package's own document is read by the package's.
+    const outside = Path.join(dir, 'both.aontu')
+    put(outside, 'a: @"./app/main.aontu"\nb: @"./other/main.aontu"\n')
+    Assert.equal(read(outside), '{"a":{"p":{"c":{"v":2}}},"b":{"p":{"c":{"v":1}}}}')
+    Assert.equal(read(Path.join(store(p2, 'p'), 'main.aontu')), '{"c":{"v":1}}')
+
+    // With no entry there, the package's own lock is not asked.
+    lock(app, { p: p2 })
+    Assert.ok(read(main).startsWith(
+      '[aontu/module_integrity]: module integrity: corp.example/p expected ' + p2))
+
+    // Nor is one left in a vendored tree, whatever document is read.
+    const vendored = Path.join(app, 'aontu_meta', 'vendor', 'corp.example', 'p')
+    pkg(vendored, 'p', 'c: @"corp.example/c"')
+    lock(vendored, { c: c1 })
+    const missing = '[aontu/module_missing]: module not fetched: corp.example/c (run: aontu sync)'
+    lock(app, {})
+    Assert.equal(read(main, { unpinned: true }), missing)
+    Assert.equal(read(Path.join(vendored, 'main.aontu')), missing)
+    pkg(Path.join(app, 'aontu_meta', 'vendor', 'corp.example', 'c'), 'c', 'v: 2')
+    Assert.equal(read(Path.join(vendored, 'main.aontu')),
+      '[aontu/module_unpinned]: module not pinned: corp.example/c (run: aontu sync)')
+    lock(app, { c: c2, p: p2 })
+    Assert.equal(read(main), '{"p":{"c":{"v":2}}}')
+    Assert.equal(read(Path.join(vendored, 'main.aontu')), '{"c":{"v":2}}')
+  })
+
+
   // Twin: go/mod_test.go TestAPackageFileThatDoesNotEvaluateRefusesTheImport.
   test('a-package-file-that-does-not-evaluate-refuses-the-import', () => {
     const dir = Fs.realpathSync(Fs.mkdtempSync(Path.join(Os.tmpdir(), 'aontu-mod-')))

@@ -23,6 +23,7 @@ import {
 } from '../dist/pkg-net'
 import type { PkgHttp, Served } from '../dist/pkg-net'
 import { zipCanonical, sha256Hex } from '../dist/pkg-zip'
+import { Aontu } from '../dist/aontu'
 import { readLock, ARCHIVE_LIMITS } from '../dist/pkg'
 import { cacheSeenDir, cacheStoreDir, moduleDir } from '../dist/mod'
 
@@ -1917,6 +1918,77 @@ describe('pkg-net', () => {
       pins['corp.example/top'].canon, 'corp.example/top'))
     Assert.deepEqual(Object.keys(kept).sort(), ['corp.example/a', 'corp.example/base'])
     Assert.equal(kept['corp.example/base'].v, '1.1.0')
+  })
+
+
+  // Twin: go/pkgnet_test.go TestAPackageFileReadsItsDependencies.
+  test('a-package-file-reads-its-dependencies', async () => {
+    const w = world()
+    await publish(w, publisher(w, 'exts', '1.0.0', '["md"]\n'))
+    const dir = publisher(w, 'service', '1.0.0', 'notes: @"./notes.md"\n',
+      'pkg: text_ext: @"corp.example/exts"\ndep: {"corp.example/exts": {v: "1.0.0"}}\n' + REPO_BLOCK)
+    write(dir, { 'notes.md': 'hi' })
+    // The verb that would fetch exts reads the file that needs it.
+    const first = await run(w, dirHttp(w.repo), 'sync', [dir])
+    Assert.match(first.out, /refused: package_invalid: .*module not fetched: corp.example\/exts/)
+    write(dir, {
+      'aontu_meta/vendor/corp.example/exts/pkg.aontu': 'pkg: {path: "corp.example/exts", version: "1.0.0"}\n',
+      'aontu_meta/vendor/corp.example/exts/main.aontu': '["md"]\n',
+    })
+    Assert.equal((await run(w, dirHttp(w.repo), 'sync', [dir])).code, 0)
+    const sent = await publish(w, dir)
+    Assert.equal(sent.code, 0, sent.out)
+
+    Fs.rmSync(w.cache, { recursive: true })
+    const app = consumer(w, '"corp.example/service": {v: "1.0.0"}')
+    const r = await run(w, dirHttp(w.repo), 'sync', [app])
+    Assert.equal(r.code, 0, r.out)
+    Assert.deepEqual(new Aontu().generate('svc: @"corp.example/service"',
+      { path: Path.join(app, 'main.aontu') }), { svc: { notes: 'hi' } })
+  })
+
+
+  // Twin: go/pkgnet_test.go TestThePublishersClosureIsTheConsumers.
+  test('the-publishers-closure-is-the-consumers', async () => {
+    const w = world()
+    const http = dirHttp(w.repo)
+    const evaluate = (app: string): any => new Aontu({ mod: { cache: Path.join(w.cache, 'aontu', 'pkg') } } as any)
+      .generate(Fs.readFileSync(Path.join(app, 'main.aontu'), 'utf8'), { path: Path.join(app, 'main.aontu') })
+    await publish(w, publisher(w, 'common', '1.0.0', 'x: 1\nlimits: close({})\n'))
+    await publish(w, publisher(w, 'common', '1.1.0', 'x: 1\nlimits: close({y?: integer})\n'))
+    const common = '"corp.example/common": {v: "1.0.0"}'
+    Assert.equal((await publish(w, await publisherWith(w, 'd1', '1.0.0',
+      'c: @"corp.example/common"\n', common))).code, 0)
+    // d1 reads common 1.1.0 in p's vendor tree, and 1.0.0 in its own.
+    const p = await publish(w, await publisherWith(w, 'p', '1.0.0',
+      'd: @"corp.example/d1"\nown: @"corp.example/common"\n',
+      common.replace('1.0.0', '1.1.0') + ', "corp.example/d1": {v: "1.0.0"}'))
+    Assert.equal(p.code, 0, p.out)
+    // And over q, which names no common of its own.
+    const q = await publish(w, await publisherWith(w, 'q', '1.0.0', 'p: @"corp.example/p"\n',
+      '"corp.example/p": {v: "1.0.0"}'))
+    Assert.equal(q.code, 0, q.out)
+
+    Fs.rmSync(w.cache, { recursive: true })
+    const app = consumer(w, '"corp.example/q": {v: "1.0.0"}')
+    write(app, { 'main.aontu': 'q: @"corp.example/q"\nq: p: d: c: limits: y: 2\n' })
+    const r = await run(w, http, 'sync', [app])
+    Assert.equal(r.code, 0, r.out)
+    const lock = readLock(app)
+    Assert.deepEqual(Object.keys(lock).map((k) => k + ' ' + lock[k].v), [
+      'corp.example/common 1.1.0', 'corp.example/d1 1.0.0', 'corp.example/p 1.0.0', 'corp.example/q 1.0.0'])
+    const want = { q: { p: {
+      d: { c: { x: 1, limits: { y: 2 } } }, own: { x: 1, limits: {} },
+    } } }
+    Assert.deepEqual(evaluate(app), want)
+
+    // The store keeps d1 under the canon its publisher gave it, which the
+    // project's lock does not name; the vendor verb makes the tree again.
+    Fs.rmSync(Path.join(app, 'aontu_meta', 'vendor'), { recursive: true })
+    Assert.throws(() => evaluate(app), /module integrity: corp\.example\/q expected /)
+    Assert.equal((await run(w, http, 'pkg', ['vendor', app])).code, 0)
+    Assert.deepEqual(evaluate(app), want)
+    Assert.equal((await run(w, http, 'pkg', ['verify', app])).code, 0)
   })
 
 

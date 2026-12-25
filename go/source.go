@@ -80,7 +80,7 @@ func fileResolver(spec multisource.PathSpec, opts *multisource.MultiSourceOption
 	}
 
 	if ref, ok := parseModuleRef(spec.Path); ok {
-		scope := moduleScope{}
+		scope := moduleScope{loaded: nothingLoaded()}
 		if nil != sink {
 			scope = sink.modules
 		}

@@ -49,7 +49,7 @@ import {
 import { AONTU_SOURCES, AONTU_SCHEME, AONTU_MODELS } from './aontumodel'
 import {
   parseModuleRef, resolveModule, modCacheDir, MODULE_REFUSAL_CODES,
-  localFileExt, refuseLocalFile, refusePackageExt, refusePackageFile, PKG_FILE, NO_READS,
+  localFileExt, refuseLocalFile, refusePackageExt, refusePackageFile, nothingLoaded, PKG_FILE, NO_READS,
   packageReads,
 } from './mod'
 import type { PackageReads } from './mod'
@@ -2814,7 +2814,7 @@ function makeModelResolver(options: any) {
         deny(file)
       }
       const { gen, failed } =
-        options.mod.eval(modFs(ctx).readFileSync(file, 'utf8'), file, 'lists')
+        options.mod.eval(modFs(ctx).readFileSync(file, 'utf8'), file, 'lists', ctx.meta.aontu.loaded)
       known.set(dir, failed ? { ...NO_READS, failed } : packageReads(gen?.pkg))
     }
     return known.get(dir) as PackageReads
@@ -3010,7 +3010,7 @@ function makeModelResolver(options: any) {
           { root: { outside: (p: string) => outsideRoot(rootDir, p), deny } }),
         eval: options.mod?.eval,
         depth: options.mod?.depth,
-        verified: ctx.meta.aontu.verified,
+        loaded: ctx.meta.aontu.loaded,
         unpinned: true === options.trust?.unpinned,
       })
       record(ctx, rule, found.full, 'mod', found.src)
@@ -3289,7 +3289,7 @@ class Lang {
           pathResolve(this.opts.base ?? '.'),
         packageDirs: new Map(),
         packageReads: new Map(),
-        verified: (this.opts as any).mod?.verified ?? new Map(),
+        loaded: (this.opts as any).mod?.loaded ?? nothingLoaded(),
       },
     }
 

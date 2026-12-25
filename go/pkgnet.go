@@ -562,9 +562,12 @@ type acquired struct {
 	manifestDigest string
 	deps           map[string]Dependency
 	dir            string
-	// closure is the lock of everything beneath it: what the module was
-	// evaluated against, so a dependant evaluates against the same.
+	// closure is the lock of everything beneath it, each with the canon its
+	// own manifest pins, which is its key in the store.
 	closure []LockEntry
+	// raised is whether a package beneath it reads another version than it
+	// was published against.
+	raised bool
 }
 
 type acquireCtx struct {
@@ -1011,6 +1014,7 @@ func acquire(ctx *acquireCtx, pkg, asked string, depth int) *acquired {
 	// evaluated in its publisher's context, which is what its canon pins.
 	deps := manifestDeps(manifest)
 	pins := []LockEntry{}
+	under := []*acquired{}
 	for _, key := range sortedKeys(deps) {
 		target := deps[key].Pkg
 		if "" == target {
@@ -1021,6 +1025,7 @@ func acquire(ctx *acquireCtx, pkg, asked string, depth int) *acquired {
 			target = key
 		}
 		dep := acquire(ctx, target, deps[key].V, depth+1)
+		under = append(under, dep)
 		e := LockEntry{Key: key, V: dep.version, Canon: dep.canon, Archive: dep.archive, Manifest: dep.manifestDigest}
 		if isAlias(key) {
 			e.Pkg = target
@@ -1030,12 +1035,22 @@ func acquire(ctx *acquireCtx, pkg, asked string, depth int) *acquired {
 		}
 	}
 	sort.Slice(pins, func(i, j int) bool { return pins[i].Key < pins[j].Key })
+	raised := slices.ContainsFunc(under, func(dep *acquired) bool {
+		return dep.raised || slices.ContainsFunc(dep.closure, func(c LockEntry) bool {
+			return slices.ContainsFunc(pins, func(p LockEntry) bool { return p.Key == c.Key && p.Canon != c.Canon })
+		})
+	})
 
 	tmp := filepath.Join(ctx.cache, "tmp", randomHex())
 	_ = os.MkdirAll(filepath.Join(tmp, metaDir), 0o755)
 	writeTree(tmp, entries)
 	_ = os.WriteFile(filepath.Join(tmp, metaDir, "manifest.aontu"), manifestBytes, 0o600)
 	_ = os.WriteFile(filepath.Join(tmp, metaDir, "proof.aontu"), proofBytes, 0o600)
+	// The store tree keeps the pins of the closure beneath it. The vendored
+	// copy loses them, and resolves against the consumer's lock instead.
+	if 0 < len(pins) {
+		_ = writeLock(tmp, pins, ctx.opts)
+	}
 	var self PackageSelf
 	if ref := catchRefusal(func() { self = packageSelf(tmp, ctx.opts) }); nil != ref {
 		_ = os.RemoveAll(tmp)
@@ -1052,11 +1067,15 @@ func acquire(ctx *acquireCtx, pkg, asked string, depth int) *acquired {
 		refuse("manifest_invalid", "the package file inside "+pkg+" "+version+
 			" disagrees with the manifest", pkg)
 	}
-	// The store tree keeps its own lock: the closure it was verified
-	// against, so it verifies again from the cache alone. The vendored
-	// copy loses it, and resolves against the consumer's lock instead.
-	if 0 < len(pins) {
-		_ = writeLock(tmp, pins, ctx.opts)
+	// The publisher evaluated over a flat vendor tree. Where a package
+	// beneath reads a raised version there, its canon is not the one its
+	// manifest pins, so the tree is made again and pinned as it stands.
+	vendor := filepath.Join(tmp, metaDir, vendorDir)
+	if raised {
+		for _, e := range pins {
+			_ = vendorCopy(cacheStoreDir(ctx.cache, e.Canon, lockPkg(e)), moduleDir(vendor, e.Key))
+		}
+		_ = writeLock(tmp, PkgResolve(tmp, ctx.opts).Lock, ctx.opts)
 	}
 	// The entry is in the archive: the manifest named it among the
 	// files and every listed file was unpacked.
@@ -1077,6 +1096,10 @@ func acquire(ctx *acquireCtx, pkg, asked string, depth int) *acquired {
 		refuse("module_integrity", pkg+" "+version+" means "+means+", and the manifest pins "+canon, pkg)
 	}
 
+	if raised {
+		_ = os.RemoveAll(vendor)
+		_ = writeLock(tmp, pins, ctx.opts)
+	}
 	dir := cacheStoreDir(ctx.cache, got.hash, pkg)
 	_ = os.RemoveAll(dir)
 	_ = os.MkdirAll(filepath.Dir(dir), 0o755)
@@ -1095,7 +1118,7 @@ func acquire(ctx *acquireCtx, pkg, asked string, depth int) *acquired {
 
 	out := &acquired{
 		pkg: pkg, version: version, canon: got.hash, archive: Sha256Hex(zip),
-		manifestDigest: manifestDigest, deps: deps, dir: dir, closure: pins,
+		manifestDigest: manifestDigest, deps: deps, dir: dir, closure: pins, raised: raised,
 	}
 	ctx.acquired[id] = out
 	ctx.fetched = append(ctx.fetched, pkg+" "+version)

@@ -8551,11 +8551,12 @@ not consulted at all: a confined evaluation sees the
 `aontu_meta/vendor/` of the projects inside the root and nothing else,
 which is what confinement means.
 
-**A vendored package is a project inside a project.** It carries its
-own `pkg.aontu`, and its imports resolve from its own directory and then
-from every project enclosing it, which is where `sync` put its
-dependencies. The vendor tree is flat: a dependency of a dependency sits
-beside its dependant, never inside it.
+**The importing project answers for the whole closure.** A package's
+imports resolve by the lockfile and the vendor tree of the project that
+imported it, never by a lockfile of the package's own. The vendor tree
+is flat: a dependency of a dependency sits beside its dependant, never
+inside it, and each package is there once. A package's own `pkg.aontu`
+still says what its aliases name and what its includes read.
 
 **The lockfile is maintained by tooling, not by hand.** `aontu sync`
 walks the closure and resolves it by **minimum version selection**:

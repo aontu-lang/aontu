@@ -449,9 +449,12 @@ type Acquired = {
   manifestDigest: string
   deps: Record<string, Dependency>
   dir: string
-  // The lock entries of the whole closure beneath it: what the module
-  // was evaluated against, so a dependant evaluates against the same.
+  // The lock entries of the whole closure beneath it, each with the canon
+  // its own manifest pins, which is its key in the store.
   closure: LockEntry[]
+  // Whether a package beneath it reads another version than it was
+  // published against.
+  raised: boolean
 }
 
 type AcquireCtx = {
@@ -854,6 +857,7 @@ export async function acquire(ctx: AcquireCtx, pkg: string, asked: string | unde
   // evaluated in its publisher's context, which is what its canon pins.
   const deps: Record<string, Dependency> = manifest.deps
   const pins: LockEntry[] = []
+  const under: Acquired[] = []
   for (const key of Object.keys(deps).sort(cmpBytes)) {
     const target = deps[key].pkg ?? key
     if (isAlias(key) && null == deps[key].pkg) {
@@ -861,6 +865,7 @@ export async function acquire(ctx: AcquireCtx, pkg: string, asked: string | unde
         ' declares ' + key + ' without the package it names', pkg)
     }
     const dep = await acquire(ctx, target, deps[key].v, depth + 1)
+    under.push(dep)
     for (const e of [{
       key, v: dep.version, canon: dep.canon, archive: dep.archive,
       manifest: dep.manifestDigest, ...(isAlias(key) ? { pkg: target } : {}),
@@ -869,12 +874,19 @@ export async function acquire(ctx: AcquireCtx, pkg: string, asked: string | unde
     }
   }
   pins.sort((a, b) => cmpBytes(a.key, b.key))
+  const raised = under.some((dep) => dep.raised || dep.closure.some((c) =>
+    pins.some((p) => p.key === c.key && p.canon !== c.canon)))
 
   const tmp = pathJoin(ctx.cache, 'tmp', randomBytes(8).toString('hex'))
   mkdirSync(pathJoin(tmp, META_DIR), { recursive: true })
   writeTree(tmp, entries)
   writeFileSync(pathJoin(tmp, META_DIR, 'manifest.aontu'), manifestBytes)
   writeFileSync(pathJoin(tmp, META_DIR, 'proof.aontu'), proofBytes)
+  // The store tree keeps the pins of the closure beneath it. The vendored
+  // copy loses them, and resolves against the consumer's lock instead.
+  if (0 < pins.length) {
+    writeLock(tmp, pins, ctx.options)
+  }
   let self: PackageSelf
   try {
     self = packageSelf(tmp, ctx.options)
@@ -894,11 +906,15 @@ export async function acquire(ctx: AcquireCtx, pkg: string, asked: string | unde
     refuse('manifest_invalid', 'the package file inside ' + pkg + ' ' + version +
       ' disagrees with the manifest', pkg)
   }
-  // The store tree keeps its own lock: the closure it was verified
-  // against, so it verifies again from the cache alone. The vendored
-  // copy loses it, and resolves against the consumer's lock instead.
-  if (0 < pins.length) {
-    writeLock(tmp, pins, ctx.options)
+  // The publisher evaluated over a flat vendor tree. Where a package beneath
+  // reads a raised version there, its canon is not the one its manifest
+  // pins, so the tree is made again and pinned as it stands.
+  const vendor = pathJoin(tmp, META_DIR, VENDOR_DIR)
+  if (raised) {
+    for (const e of pins) {
+      vendorCopy(cacheStoreDir(ctx.cache, e.canon, e.pkg ?? e.key), moduleDir(vendor, e.key))
+    }
+    writeLock(tmp, pkgResolve(tmp, ctx.options).lock, ctx.options)
   }
   // The entry is in the archive: the manifest named it among the files
   // and every listed file was unpacked.
@@ -916,6 +932,10 @@ export async function acquire(ctx: AcquireCtx, pkg: string, asked: string | unde
       ', and the manifest pins ' + mod.canon, pkg)
   }
 
+  if (raised) {
+    rmSync(vendor, { recursive: true })
+    writeLock(tmp, pins, ctx.options)
+  }
   const dir = cacheStoreDir(ctx.cache, got.hash, pkg)
   rmSync(dir, { recursive: true, force: true })
   mkdirSync(pathDirname(dir), { recursive: true })
@@ -934,7 +954,7 @@ export async function acquire(ctx: AcquireCtx, pkg: string, asked: string | unde
 
   const out: Acquired = {
     pkg, version, canon: got.hash, archive: sha256Hex(zip), manifestDigest,
-    deps, dir, closure: pins,
+    deps, dir, closure: pins, raised,
   }
   ctx.acquired[id] = out
   ctx.fetched.push(pkg + ' ' + version)

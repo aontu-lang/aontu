@@ -2315,7 +2315,7 @@ function makeModelResolver(options) {
             if (null != rootDir && outsideRoot(rootDir, file)) {
                 deny(file);
             }
-            const { gen, failed } = options.mod.eval(modFs(ctx).readFileSync(file, 'utf8'), file, 'lists');
+            const { gen, failed } = options.mod.eval(modFs(ctx).readFileSync(file, 'utf8'), file, 'lists', ctx.meta.aontu.loaded);
             known.set(dir, failed ? { ...mod_1.NO_READS, failed } : (0, mod_1.packageReads)(gen?.pkg));
         }
         return known.get(dir);
@@ -2488,7 +2488,7 @@ function makeModelResolver(options) {
                     { root: { outside: (p) => outsideRoot(rootDir, p), deny } }),
                 eval: options.mod?.eval,
                 depth: options.mod?.depth,
-                verified: ctx.meta.aontu.verified,
+                loaded: ctx.meta.aontu.loaded,
                 unpinned: true === options.trust?.unpinned,
             });
             record(ctx, rule, found.full, 'mod', found.src);
@@ -2726,7 +2726,7 @@ class Lang {
                     (0, node_path_1.resolve)(this.opts.base ?? '.'),
                 packageDirs: new Map(),
                 packageReads: new Map(),
-                verified: this.opts.mod?.verified ?? new Map(),
+                loaded: this.opts.mod?.loaded ?? (0, mod_1.nothingLoaded)(),
             },
         };
         if (null != opts?.idcount) {

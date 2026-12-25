@@ -2006,6 +2006,101 @@ func TestAClosureKeepsTheHighestVersionAnyDependencyRequires(t *testing.T) {
 	}
 }
 
+// Twin: ts/test/pkgnet.test.ts a-package-file-reads-its-dependencies.
+func TestAPackageFileReadsItsDependencies(t *testing.T) {
+	w := newNetWorld(t)
+	w.mustPublish(w.publisher("exts", "1.0.0", "[\"md\"]\n", ""))
+	dir := w.publisher("service", "1.0.0", "notes: @\"./notes.md\"\n",
+		"pkg: text_ext: @\"corp.example/exts\"\ndep: {\"corp.example/exts\": {v: \"1.0.0\"}}\n"+w.repoBlock())
+	write(t, filepath.Join(dir, "notes.md"), "hi")
+	// The verb that would fetch exts reads the file that needs it.
+	refusedWith(t, w.sync(dir, false).Refusal, "package_invalid", `module not fetched: corp.example/exts`)
+	exts := filepath.Join(dir, "aontu_meta", "vendor", "corp.example", "exts")
+	write(t, filepath.Join(exts, "pkg.aontu"), "pkg: {path: \"corp.example/exts\", version: \"1.0.0\"}\n")
+	write(t, filepath.Join(exts, "main.aontu"), "[\"md\"]\n")
+	if r := w.sync(dir, false); "ok" != r.Verdict {
+		t.Fatalf("sync: %s %s", r.Verdict, refusalText(r.Refusal))
+	}
+	w.mustPublish(dir)
+
+	if err := os.RemoveAll(w.cache); nil != err {
+		t.Fatal(err)
+	}
+	app := w.consumer("\"corp.example/service\": {v: \"1.0.0\"}", "")
+	if r := w.sync(app, false); "ok" != r.Verdict {
+		t.Fatalf("sync: %s %s", r.Verdict, refusalText(r.Refusal))
+	}
+	a := NewWithBase(app)
+	if out, err := a.Generate("svc: @\"corp.example/service\""); nil != err || "map[svc:map[notes:hi]]" != fmt.Sprint(out) {
+		t.Fatalf("consumer: %v %v", out, err)
+	}
+}
+
+// Twin: ts/test/pkgnet.test.ts the-publishers-closure-is-the-consumers.
+func TestThePublishersClosureIsTheConsumers(t *testing.T) {
+	w := newNetWorld(t)
+	evaluate := func(app string) string {
+		a := NewWithBase(app)
+		a.File = filepath.Join(app, "main.aontu")
+		a.ModCache = w.cache
+		out, err := a.Generate(mustRead(t, a.File))
+		if nil != err {
+			return headline(err.Error())
+		}
+		text, _ := json.Marshal(out)
+		return string(text)
+	}
+	w.mustPublish(w.publisher("common", "1.0.0", "x: 1\nlimits: close({})\n", ""))
+	w.mustPublish(w.publisher("common", "1.1.0", "x: 1\nlimits: close({y?: integer})\n", ""))
+	w.mustPublish(w.publisherWith("d1", "1.0.0", "c: @\"corp.example/common\"\n",
+		"\"corp.example/common\": {v: \"1.0.0\"}", ""))
+	// d1 reads common 1.1.0 in p's vendor tree, and 1.0.0 in its own.
+	w.mustPublish(w.publisherWith("p", "1.0.0", "d: @\"corp.example/d1\"\nown: @\"corp.example/common\"\n",
+		"\"corp.example/common\": {v: \"1.1.0\"}, \"corp.example/d1\": {v: \"1.0.0\"}", ""))
+	// And over q, which names no common of its own.
+	w.mustPublish(w.publisherWith("q", "1.0.0", "p: @\"corp.example/p\"\n", "\"corp.example/p\": {v: \"1.0.0\"}", ""))
+
+	if err := os.RemoveAll(w.cache); nil != err {
+		t.Fatal(err)
+	}
+	app := w.consumer("\"corp.example/q\": {v: \"1.0.0\"}", "")
+	write(t, filepath.Join(app, "main.aontu"), "q: @\"corp.example/q\"\nq: p: d: c: limits: y: 2\n")
+	if r := w.sync(app, false); "ok" != r.Verdict {
+		t.Fatalf("sync: %s %s", r.Verdict, refusalText(r.Refusal))
+	}
+	lock := readLock(app)
+	held := []string{}
+	for _, key := range sortedKeys(lock) {
+		held = append(held, key+" "+lock[key].V)
+	}
+	if got := strings.Join(held, ", "); "corp.example/common 1.1.0, corp.example/d1 1.0.0, "+
+		"corp.example/p 1.0.0, corp.example/q 1.0.0" != got {
+		t.Fatalf("lock: %s", got)
+	}
+	want := `{"q":{"p":{"d":{"c":{"limits":{"y":2},"x":1}},"own":{"limits":{},"x":1}}}}`
+	if got := evaluate(app); want != got {
+		t.Fatalf("consumer: %s", got)
+	}
+
+	// The store keeps d1 under the canon its publisher gave it, which the
+	// project's lock does not name; the vendor verb makes the tree again.
+	if err := os.RemoveAll(filepath.Join(app, "aontu_meta", "vendor")); nil != err {
+		t.Fatal(err)
+	}
+	if got := evaluate(app); !strings.HasPrefix(got, "[aontu/module_integrity]: module integrity: corp.example/q expected ") {
+		t.Fatalf("without the vendor tree: %s", got)
+	}
+	if r := PkgVendor(app, w.opts); "ok" != r.Verdict {
+		t.Fatalf("vendor: %+v", r)
+	}
+	if got := evaluate(app); want != got {
+		t.Fatalf("vendored again: %s", got)
+	}
+	if r := PkgVerify(app, w.opts); "ok" != r.Verdict {
+		t.Fatalf("verify: %+v", r)
+	}
+}
+
 func TestOutdatedWalksTheWholeClosureThatMoves(t *testing.T) {
 	w := newNetWorld(t)
 	w.mustPublish(w.publisher("base", "1.0.0", "x: 1\nlimits: close({})\n", ""))
