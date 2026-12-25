@@ -463,11 +463,9 @@ function waysBack(v, target, root, links = false, rel) {
 function containsRecurseOf(v, target, root, links = false) {
     return waysBack(v, target, root, links).open;
 }
-// Whether a place lies around a path.
 const around = (place, path) => place.length < path.length && place.every((s, i) => s === '' + path[i]);
 const isRelative = (ref) => !ref.absolute && undefined === ref.froot;
 exports.isRelative = isRelative;
-// A path as each level reads it again, where that differs from the place it names.
 function leadsAs(ref, target) {
     return isRelative(ref) && ref.peg.join('\u0000') !== target.join('\u0000') ? ref : undefined;
 }

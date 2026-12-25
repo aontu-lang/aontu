@@ -553,7 +553,6 @@ function containsRecurseOf(v: any, target: string[], root?: any, links = false):
 }
 
 
-// Whether a place lies around a path.
 const around = (place: string[], path: any[]): boolean =>
   place.length < path.length && place.every((s, i) => s === '' + path[i])
 
@@ -561,7 +560,6 @@ const around = (place: string[], path: any[]): boolean =>
 const isRelative = (ref: any): boolean => !ref.absolute && undefined === ref.froot
 
 
-// A path as each level reads it again, where that differs from the place it names.
 function leadsAs(ref: any, target: string[]): any {
   return isRelative(ref) && ref.peg.join('\u0000') !== target.join('\u0000') ? ref : undefined
 }
