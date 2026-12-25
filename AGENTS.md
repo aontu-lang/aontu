@@ -108,7 +108,8 @@ sampled group** of the TypeScript suite from
 [`ts/test/groups.tsv`](ts/test/groups.tsv).
 [`daily.yml`](.github/workflows/daily.yml), nightly on `main` and on
 every push to `release`, runs the rest: three operating systems, both
-suites whole, coverage, use cases, the system, the definition, prose.
+suites whole, coverage, use cases, the system, the definition, prose,
+CUE, packages.
 Editing `.github/workflows/` needs the GitHub `workflow` OAuth scope,
 so such a push must come from an account that has it.
 

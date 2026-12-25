@@ -36,10 +36,11 @@ the publish workflow refuses a dispatch from any other ref, and a
 `release` that carries a commit `main` does not.
 
 The full run, `daily.yml` (three operating systems, both suites whole,
-the coverage gate, the use cases, the system, the definition and the
-prose gate), runs nightly on `main` and on every push to `release`, so
-the commit a release is cut from has the whole of it run beside the
-publish run, which runs both suites once more itself.
+the coverage gate, the use cases, the system, the definition, the prose
+gate, the CUE corpus and the release packages), runs nightly on `main`
+and on every push to `release`, so the commit a release is cut from has
+the whole of it run beside the publish run, which runs both suites once
+more itself.
 
 To create the branch, or to move it by hand:
 
@@ -264,6 +265,13 @@ after a partial run is safe here too: a release that already exists
 has its assets replaced rather than failing the run, and an image tag
 is simply pushed again. A prerelease version is marked as one on the
 releases page and is not tagged `latest` on the registry.
+
+A re-dispatch runs the same script at the same commit, so it does not
+help when the script itself fails. The tags are out by then and hold
+that commit, and the fix is a new one, so the binaries come with the
+next patch version. 0.77.0 has none for that reason. The daily run
+builds the same set on the publish run's toolchain: check that its
+`Release packages` job is green before a release.
 
 The binaries print the `VERSION` the commit declares, which `make
 publish` set before tagging, so nothing is stamped at build time; the

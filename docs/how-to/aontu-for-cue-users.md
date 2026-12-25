@@ -14,11 +14,12 @@ file, and some text that both read gives two different answers.
 This guide takes the differences in the order you meet them: the
 spelling of each CUE form, the text that answers differently, what
 aontu has no form of, and the commands. The CUE answers are those of
-CUE v0.17.1, and of v0.18.0-rc.4 where the two releases differ. Each
+CUE v0.17.1, and of v0.18.1 where the two releases differ. Each
 pair of examples is a pair of files in
 [aontu's CUE corpus](../../test/cue/). The test suite runs each aontu
 file through both aontu implementations, TypeScript and Go, and holds
-both to one answer.
+both to one answer. A daily run holds each CUE file to its answers in
+those two releases.
 
 ## Write the same thing in aontu's spelling
 
@@ -172,7 +173,7 @@ a map, or every element of a list. `key()` in the template reads the
 key it is applied at.
 
 CUE writes a pattern that names its key in two ways. v0.17.1 takes
-`[N=_]`, and v0.18.0-rc.4 refuses that alias and takes the postfix
+`[N=_]`, and v0.18.1 refuses that alias and takes the postfix
 form, `[string]~(K,_)`. aontu writes `key()` for both. The spread
 `#A...` is a v0.18 form too, and v0.17.1 refuses it.
 
@@ -347,7 +348,7 @@ Three of those answers move between the two CUE releases. aontu
 answers each the same either way:
 
 <!-- cue: n2 x8 g12 -->
-| Where | aontu | CUE v0.17.1 | CUE v0.18.0-rc.4 |
+| Where | aontu | CUE v0.17.1 | CUE v0.18.1 |
 |---|---|---|---|
 | Integer arithmetic past 34 digits | `0d12345678901234567890123456789012345678 + 1` is `12345678901234567890123456789012345679` | `1.234567890123456789012345678901235E+37`, rounded without an error | `12345678901234567890123456789012345679` |
 | A field beside an embedded closed schema | refused, `closed` | `{"b":{"x":0,"y":1}}` | refused: `field not allowed` |
@@ -403,7 +404,7 @@ comprehension, see
 ### User-defined functions
 
 aontu has a fixed set of built-ins and no user-defined functions, so
-that every evaluation terminates. CUE v0.18.0-rc.4 previews them, and
+that every evaluation terminates. CUE v0.18.1 previews them, and
 v0.17.1 refuses the preview:
 
 <!-- test: quote test/cue/x3.cue -->

@@ -22,6 +22,14 @@ the image give 0.76.0 until the next release. `npm install aontu` and
 The packaging script lets Go fetch what the packager asks for, and the
 daily run builds the same packages, so a break shows before a release.
 
+### CUE's answers in the guide are checked daily
+
+[The guide for CUE users](docs/how-to/aontu-for-cue-users.md) names CUE
+v0.18.1 where it named the candidate v0.18.0-rc.4. Every probe answers
+alike in both. The daily run builds v0.17.1 and v0.18.1 and holds each
+answer in `test/cue/index.tsv` to them with
+`admin/scripts/cue-corpus.cjs`.
+
 ## 0.77.0 — 2026-12-25
 
 All the work merged into `main` since 0.76.0, in both engines. Many of

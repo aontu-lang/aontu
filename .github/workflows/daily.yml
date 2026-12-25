@@ -11,6 +11,7 @@
 #   system       test/system/rb-solar with its Ruby bundle
 #   definition   spec.yml: every proof checked, the rows regenerated
 #   prose        docs.yml: Vale over the reader-facing pages
+#   CUE corpus   test/cue: each CUE answer held to two pinned releases
 #   packages     go/scripts/binaries.sh, as the publish run runs it
 #
 # A failure here is the next morning's first job. The standard run
@@ -257,6 +258,23 @@ jobs:
         env:
           RB_SOLAR_SDK: ${{ runner.temp }}/solardemo/rb
         run: ./check.sh
+
+  # CUE'S ANSWERS. The suites hold the aontu half of test/cue/; this
+  # holds the CUE half that the guide for CUE users prints.
+  cue-corpus:
+    name: CUE corpus
+    timeout-minutes: 15
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24.x
+      - uses: actions/setup-go@v7
+        with:
+          go-version: 'stable'
+          cache: false
+      - run: node admin/scripts/cue-corpus.cjs
 
   # THE RELEASE PACKAGES, built on the publish run's toolchain. That run
   # builds them after npm and the tags are out, where a failure costs a
