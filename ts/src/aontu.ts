@@ -50,7 +50,7 @@ import { upgrade } from './upgrade'
 export type { SourceUpgradeReport, UpgradeOptions } from './upgrade'
 
 
-const VERSION = '0.77.0'
+const VERSION = '0.77.1'
 
 
 function genQuiet(val: any, aontu: Aontu): any {
