@@ -77,7 +77,7 @@ function statement(v) {
     return canon;
 }
 function kidsOf(v) {
-    const kids = true === v.isMap || true === v.isList ? Object.values(v.peg ?? {}) :
+    const kids = true === v.isMap || true === v.isList ? Object.values(v.peg) :
         Array.isArray(v.peg) ? v.peg : [v.peg];
     return kids.filter((k) => true === k?.isVal);
 }
@@ -130,7 +130,7 @@ class Provenance {
         }
     }
     writtenFrom(v) {
-        if (null == v || true !== v.isVal || true === v[exports.WRITTEN]) {
+        if (true === v[exports.WRITTEN]) {
             return;
         }
         v[exports.WRITTEN] = true;

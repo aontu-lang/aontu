@@ -118,7 +118,7 @@ function statement(v: any): string {
 
 
 function kidsOf(v: any): any[] {
-  const kids = true === v.isMap || true === v.isList ? Object.values(v.peg ?? {}) :
+  const kids = true === v.isMap || true === v.isList ? Object.values(v.peg) :
     Array.isArray(v.peg) ? v.peg : [v.peg]
   return kids.filter((k: any) => true === k?.isVal)
 }
@@ -197,7 +197,7 @@ export class Provenance {
   }
 
   writtenFrom(v: any): void {
-    if (null == v || true !== v.isVal || true === v[WRITTEN]) {
+    if (true === v[WRITTEN]) {
       return
     }
     v[WRITTEN] = true
