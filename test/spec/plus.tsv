@@ -94,15 +94,15 @@ plus-hash-rider-once	hash	x: (string & gen({case: "upper"})) + "a"	aon1-BQSue3f6
 plus-hcanon-rider-once	hcanon	x: (string & gen({case: "upper"})) + "a"	{"x":(string&gen({"case":"upper"}))+"a"}
 # An operation over a refused operand is that refusal, with its own code at
 # its own place, whichever operand it is, and a parse refusal's too.
-plus-refused-operand	errc	x: 1 + $foo	unknown_var
-plus-refused-operand-frame	err	x: 1 + $foo	--> <no-file>:1:8
-plus-refused-operand-left	errc	x: $foo + 1	unknown_var
+plus-refused-operand	errc	x: 1 + $nosuch	unknown_var
+plus-refused-operand-frame	err	x: 1 + $nosuch	--> <no-file>:1:8
+plus-refused-operand-left	errc	x: $nosuch + 1	unknown_var
 plus-refused-operand-nested	errc	x: (1 + $.zz) + 2	no_path
 plus-refused-operand-beside-a-value	errc	x: (1 + $.zz) & 2	no_path
-plus-refused-operand-in-a-call	errc	x: upper("a" + $foo)	unknown_var
+plus-refused-operand-in-a-call	errc	x: upper("a" + $nosuch)	unknown_var
 plus-refused-operand-of-a-conflict	errc	x: 1 + (1 & 2)	scalar_value
 plus-refused-operand-in-a-template-path	err	x: {&: {a: 1 + $.zz}, b: {}}	at path $.x.b.a\n
-plus-refused-operand-in-an-arm	gens	x: (1 + $foo) | 1	{"x":1}
+plus-refused-operand-in-an-arm	gens	x: (1 + $nosuch) | 1	{"x":1}
 plus-refused-operand-of-the-parse	errc	x: 1 + 50%	bare_punct
 plus-refused-operand-of-the-parse-frame	err	x: 1 + 50%	--> <no-file>:1:10
 plus-refused-operand-elided	errc	x: [1] + [,]	elided_value
