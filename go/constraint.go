@@ -504,6 +504,8 @@ type ConstraintVal struct {
 	invalid string // why-code when the atom's arguments were unusable
 	// refusedArg marks a check with a value the parser refused among its arguments.
 	refusedArg bool
+	// refusedLate keeps such a check in the place of the meet its atom has.
+	refusedLate bool
 	// nonEmpty met a string kind; emptyOk met `empty()` or
 	// `string & empty()`, and no plain `string`.
 	nonEmpty bool
@@ -565,7 +567,7 @@ func (c *ConstraintVal) bandBs() int {
 }
 
 func (c *ConstraintVal) cjo() int {
-	if nil != c.count || c.uniq || 0 < len(c.uniqBy) || 0 < c.bandBs()+len(c.contains) ||
+	if c.refusedLate || nil != c.count || c.uniq || 0 < len(c.uniqBy) || 0 < c.bandBs()+len(c.contains) ||
 		(nil != c.pending && lateAtom(c.pending.atom)) {
 		return sizingCjo
 	}
@@ -667,6 +669,10 @@ func newConstraint(atom string, args []Val, sp int) *ConstraintVal {
 
 // refuseArg: a refused value among the arguments refuses the check where it stands, built or waiting.
 func (c *ConstraintVal) refuseArg() {
+	c.refusedLate = sizingCjo == c.cjo()
+	if nil != c.pending {
+		c.asked = c.Canon()
+	}
 	c.refusedArg, c.invalid, c.pending = true, "invalid-arg", nil
 	c.dc = 0
 }

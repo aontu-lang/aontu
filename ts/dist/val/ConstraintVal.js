@@ -486,6 +486,9 @@ class ConstraintVal extends FeatureVal_1.FeatureVal {
     }
     // A refused value among the arguments refuses the check where it stands, built or waiting.
     refuseArg() {
+        if (undefined !== this.pending) {
+            this.asked = this.canon;
+        }
         this.refusedArg = true;
         this.invalid = 'invalid-arg';
         this.pending = undefined;
@@ -1401,7 +1404,10 @@ class ConstraintVal extends FeatureVal_1.FeatureVal {
         }
         out.cjo = this.cjo;
         out.invalid = this.invalid;
-        out.refusedArg = this.refusedArg;
+        if (true === this.refusedArg) {
+            out.refusedArg = true;
+            out.dc = this.dc;
+        }
         out.invalidWhy = this.invalidWhy;
         out.overKind = this.overKind;
         out.asked = this.asked;

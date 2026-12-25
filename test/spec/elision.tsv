@@ -302,3 +302,12 @@ refused-argument-in-a-template	err	t: {&: nof(0, 50%)}	at path $.t.&\n
 refused-argument-in-a-rival	err	a: *1 | nof(0, 50%)	at path $.a\n
 refused-argument-in-an-unused-name	err	%t = nof(0, {x:})\nk: 1	at path $.%t\n
 refused-argument-in-a-call	err	a: each([], nof(0, 50%))	at path $.a\n
+# Of several refused checks the first in the order of the meet is the one, and each copy of one refuses.
+refused-argument-first-of-two	err	a: 1 & nof(0, 50%) & rest({x:})	--> <no-file>:1:8
+refused-argument-first-after-a-built-one	err	a: 1 & nof(0, 50%) & neq({x:})	--> <no-file>:1:22
+refused-argument-by-reference	err	b: $.a, a: nof(0, 50%) & rest({x:})	at path $.b\n
+refused-argument-by-reference-frame	err	b: $.a, a: rest(50%) & rest({x:})	--> <no-file>:1:12
+refused-argument-each-member	err	t: {&: nof(0, {x:}), a: 1}	at path $.t.a\n
+# The canonical form writes what stands beside it as it did.
+refused-argument-canon	canon	t: {&: integer & nof(0, 50%) & must({x:}, "m")}	{"t":{&:(integer&nof(0,nil))&must({"x":nil},"m")}}
+

@@ -69,7 +69,9 @@ call with a value the parse refuses in an argument, at any depth, is
 refused where the call stands, once, whether the check is built as it is
 read or waits for a reference. `nof`, `when`, `rest` and `contains` read
 the refused value as one that admits nothing, and an elided one answered
-`elided_value` after the document generated.
+`elided_value` after the document generated. The canonical form and
+`hash` refuse such a document as they refuse a conflict, and write the
+check as it stands where nothing evaluates it.
 
 | Document | 0.77.1 | Now |
 |---|---|---|
