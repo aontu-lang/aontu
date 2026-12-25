@@ -860,5 +860,13 @@ type AontuError struct {
 
 func (e *AontuError) Error() string { return e.Msg }
 
-// An error's frame shows a call's arguments as written, not as driven.
-func framed(v Val) string { return undriven(v).Canon() }
+// An error's frame shows a call as written, not as driven or as copy() took it.
+func framed(v Val) string {
+	w := undriven(v, false)
+	if f, isCall := w.(*FuncVal); isCall && f.copyMade {
+		call := *f
+		call.copyMade = false
+		w = &call
+	}
+	return w.Canon()
+}

@@ -811,7 +811,7 @@ func foldTried(ctx *Ctx, f *FuncVal, base []string) {
 	}
 	stagedDriveAt(ctx, &tried, base, idx, false)
 	if !ctx.trial && raised < len(ctx.err) {
-		f.peg, f.writtenArgs = tried.peg, tried.writtenArgs
+		f.peg, f.writtenArgs, f.given = tried.peg, tried.writtenArgs, tried.given
 	}
 }
 
@@ -822,6 +822,16 @@ func stagedDriveAt(ctx *Ctx, f *FuncVal, base []string, idx []int, seen bool) bo
 	ctx.argsnap, ctx.argseen = true, seen
 	ctx.feeds = append(cp(fed), fmt.Sprintf("%q", base))
 	defer func() { ctx.argsnap, ctx.argseen, ctx.feeds = saved, was, fed }()
+	// A list in a fold is driven in place.
+	if foldFuncs[f.name] {
+		f.given = f.peg
+		if nil == f.writtenArgs {
+			f.writtenArgs = make([]Val, len(f.peg))
+			for i, a := range f.peg {
+				f.writtenArgs[i] = cloneAt(a, a.vpath(), true)
+			}
+		}
+	}
 	// Every index stagedArgIdx answers is derived from len(f.peg), and
 	// arity is checked at parse, so there is no bound to test here.
 	for _, i := range idx {

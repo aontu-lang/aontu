@@ -202,7 +202,7 @@ class FuncBaseVal extends FeatureVal_1.FeatureVal {
         const actx = feeding(ctx, this.path);
         actx.argsnap = true;
         actx.argseen = seen;
-        this.written ??= [...this.peg];
+        this.written ??= this.peg.map((a) => this.folds ? a.clone(ctx, { dup: true }) : a);
         for (let i = 0; i < count && i < this.peg.length; i++) {
             const arg = this.peg[i];
             if (!arg.done) {

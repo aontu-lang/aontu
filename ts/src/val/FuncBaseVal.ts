@@ -232,7 +232,7 @@ class FuncBaseVal extends FeatureVal {
   // copy() took the call, so what it makes is a copy.
   copyMade = false
 
-  // An error's frame shows the arguments as written, not as driven.
+  // An error's frame shows the arguments as written, where a fold drives a list in place.
   written?: Val[]
 
   // What a fold gave its data this pass, driven where a map or a list stands.
@@ -272,7 +272,7 @@ class FuncBaseVal extends FeatureVal {
     const actx: AontuContext = feeding(ctx, this.path)
     ; (actx as any).argsnap = true
     ; (actx as any).argseen = seen
-    this.written ??= [...this.peg]
+    this.written ??= this.peg.map((a: Val) => this.folds ? a.clone(ctx, { dup: true }) : a)
 
     for (let i = 0; i < count && i < this.peg.length; i++) {
       const arg: Val = this.peg[i]

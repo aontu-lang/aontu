@@ -55,7 +55,7 @@ func unite(ctx *Ctx, a, b Val) Val {
 // leftToCopies: in what only a copy reads, what a kind refused waits as written, and each copy reads its own.
 func leftToCopies(ctx *Ctx, out, a, b Val, errs int) Val {
 	aside := func(v Val) bool { return nil != v && (v.markedType() || v.markedHide()) }
-	reads := func(v Val) bool { return holdsReread(v, rereadMade) || (DONE != v.Dc() && holdsRef(undriven(v))) }
+	reads := func(v Val) bool { return holdsReread(v, rereadMade) || (DONE != v.Dc() && holdsRef(undriven(v, true))) }
 	terms := append(append([]Val{}, rereadTerms(a)...), rereadTerms(b)...)
 	lost := slices.ContainsFunc(terms, func(t Val) bool { d, isChoice := t.(*DisjunctVal); return isChoice && d.lostArm })
 	stands := func(e *NilVal) bool { return !lost && !e.overKind }
@@ -66,7 +66,7 @@ func leftToCopies(ctx *Ctx, out, a, b Val, errs int) Val {
 	}
 	ctx.err = ctx.err[:errs]
 	for i, t := range terms {
-		terms[i] = cloneAt(undriven(t), a.vpath(), true)
+		terms[i] = cloneAt(undriven(t, false), a.vpath(), true)
 	}
 	if 1 == len(terms) {
 		return terms[0]
@@ -78,14 +78,17 @@ func leftToCopies(ctx *Ctx, out, a, b Val, errs int) Val {
 	return held
 }
 
-// A staged call drives its arguments in place.
-func undriven(v Val) Val {
+// A staged call drives its arguments in place. Where `data`, a fold shows what it gave its data.
+func undriven(v Val, data bool) Val {
 	f, isCall := v.(*FuncVal)
 	if !isCall || nil == f.writtenArgs {
 		return v
 	}
 	w := *f
 	w.peg, w.writtenArgs = f.writtenArgs, nil
+	if data && nil != f.given {
+		w.peg = f.given
+	}
 	return &w
 }
 

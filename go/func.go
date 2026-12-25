@@ -340,8 +340,8 @@ type FuncVal struct {
 	copyMade bool
 	unmarked Val
 	packed   *packRead
-	// writtenArgs keeps the arguments before a staged drive, for an error's frame.
-	writtenArgs []Val
+	// writtenArgs keeps the arguments before a staged drive, for an error's frame; given, as a fold drove them.
+	writtenArgs, given []Val
 	// asks is what a match chooses by before a pattern is read, which each copy keeps (decision 158).
 	asks []Val
 	// waits marks a maybe() whose argument waits, or read its own place.

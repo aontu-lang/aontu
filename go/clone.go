@@ -426,6 +426,10 @@ func clonePathKind(v Val, path []string, deep bool) Val {
 		out.site.sp = n.site.sp
 		out.path = overlayPath(path, n.path)
 		copyMarks(out, n)
+		// A fold that keeps a refusal is framed as written, pass after pass.
+		if foldFuncs[n.name] {
+			out.writtenArgs = n.writtenArgs
+		}
 		if deep {
 			args := make([]Val, 0, len(n.peg))
 			for _, a := range n.peg {
