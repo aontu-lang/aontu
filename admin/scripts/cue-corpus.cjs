@@ -13,10 +13,11 @@
 
 'use strict'
 
-const { spawnSync } = require('node:child_process')
+const { execFile, spawnSync } = require('node:child_process')
 const Fs = require('node:fs')
 const Os = require('node:os')
 const Path = require('node:path')
+const { promisify } = require('node:util')
 
 const MODULE = 'cuelang.org/go'
 const SUMS = {
@@ -28,26 +29,32 @@ const CORPUS = Path.join(__dirname, '..', '..', 'test', 'cue')
 const WORK = Fs.mkdtempSync(Path.join(Os.tmpdir(), 'cue-corpus-'))
 
 
-function go(args, env) {
-  // setup-go exports GOTOOLCHAIN=local, and CUE may ask for a newer Go.
-  const run = spawnSync('go', args, {
-    cwd: WORK, encoding: 'utf8', env: { ...process.env, GOFLAGS: '', GOTOOLCHAIN: 'auto', ...env },
-  })
-  if (0 !== run.status) {
-    throw new Error(`go ${args.join(' ')}: ${run.error ?? run.stderr}`)
+// Runs go, and says so every twenty seconds until it is done.
+async function go(args, env) {
+  const start = Date.now()
+  const beat = setInterval(() => console.log(
+    `  go ${args.join(' ')}: ${Math.round((Date.now() - start) / 1000)} s`), 20000)
+  try {
+    // setup-go exports GOTOOLCHAIN=local, and CUE may ask for a newer Go.
+    const run = await promisify(execFile)('go', args, {
+      cwd: WORK, env: { ...process.env, GOFLAGS: '', GOTOOLCHAIN: 'auto', ...env },
+    })
+    return run.stdout
   }
-  return run.stdout
+  finally {
+    clearInterval(beat)
+  }
 }
 
 
-function build(version) {
+async function build(version) {
   const at = `v${version}`
-  const sum = JSON.parse(go(['mod', 'download', '-json', `${MODULE}@${at}`])).Sum
+  const sum = JSON.parse(await go(['mod', 'download', '-json', `${MODULE}@${at}`])).Sum
   if (sum !== SUMS[version]) {
     throw new Error(`${MODULE}@${at} has the checksum ${sum}, and the pin is ${SUMS[version]}`)
   }
   const dir = Path.join(WORK, at)
-  go(['install', `${MODULE}/cmd/cue@${at}`], { GOBIN: dir })
+  await go(['install', `${MODULE}/cmd/cue@${at}`], { GOBIN: dir })
   return Path.join(dir, 'cue')
 }
 
@@ -84,7 +91,7 @@ function answer(cue, { id, mode, members }) {
 }
 
 
-function main() {
+async function main() {
   const lines = Fs.readFileSync(Path.join(CORPUS, 'index.tsv'), 'utf8').trimEnd().split('\n')
   const columns = lines.find((line) => line.startsWith('# id<TAB>')).slice(2).split('<TAB>')
   const probes = lines.filter((line) => !line.startsWith('#')).map((line) => {
@@ -94,10 +101,14 @@ function main() {
   const versions = columns.filter((name) => name.startsWith('cue-')).map((name) => name.slice(4))
 
   let failed = false
-  for (const version of versions) {
-    const cue = build(version)
+  for (const [nth, version] of versions.entries()) {
+    console.log(`CUE ${version}, ${nth + 1} of ${versions.length}: building`)
+    const cue = await build(version)
     const candidate = version.includes('-')
-    const moved = probes.flatMap((probe) => {
+    const moved = probes.flatMap((probe, i) => {
+      if (0 === i % 40) {
+        console.log(`  probes ${i}/${probes.length}, ${Math.floor(100 * i / probes.length)}%`)
+      }
       const cell = probe['cue-' + version]
       const recorded = 'same' === cell ? probe['cue-' + versions[0]] : cell
       const measured = answer(cue, probe)
@@ -116,7 +127,8 @@ function main() {
     }
   }
 
-  const latest = go(['list', '-m', '-f', '{{.Version}}', `${MODULE}@latest`]).trim().slice(1)
+  const list = ['list', '-m', '-f', '{{.Version}}', `${MODULE}@latest`]
+  const latest = (await go(list)).trim().slice(1)
   if (!versions.includes(latest)) {
     console.log(`::warning::CUE ${latest} is out, and test/cue/index.tsv has no column for it`)
   }
@@ -124,9 +136,5 @@ function main() {
 }
 
 
-try {
-  process.exitCode = main()
-}
-finally {
-  Fs.rmSync(WORK, { recursive: true })
-}
+main().then((code) => { process.exitCode = code })
+  .finally(() => Fs.rmSync(WORK, { recursive: true }))
