@@ -16,6 +16,7 @@ const err_1 = require("./err");
 const RelateFuncVal_1 = require("./val/RelateFuncVal");
 const PrefVal_1 = require("./val/PrefVal");
 const MatchFuncVal_1 = require("./val/MatchFuncVal");
+const Val_1 = require("./val/Val");
 const cycle_1 = require("./cycle");
 const keyorder_1 = require("./keyorder");
 const PathVal_1 = require("./val/PathVal");
@@ -223,7 +224,9 @@ const writtenArgs = (t) => true === t.staged ? t.written : undefined;
 // In what only a copy reads, what a kind refused waits as written, and each copy reads its own.
 function leftToCopies(ctx, out, a, b, errs) {
     const aside = (v) => true === v?.mark?.type || true === v?.mark?.hide;
-    const reads = (v) => (0, RefVal_1.holdsReread)(v, true) || (!v.done && (0, ConjunctVal_1.holdsRef)(v, false, true));
+    // A fold's map or list shows what its paths read in what it gave, not in what was written.
+    const reads = (v) => [v, ...(v.given ?? [])].some((g) => (0, RefVal_1.holdsReread)(g, true)) ||
+        (!v.done && (0, ConjunctVal_1.holdsRef)(v, false, true));
     const terms = [...rereadTerms(a), ...rereadTerms(b)];
     const lost = terms.some((t) => true === t.lostArm);
     if (true === ctx._trialMode || ctx.judged || !(ctx.aside || aside(a) || aside(b)) ||
@@ -469,6 +472,72 @@ function residuePaths(v, max) {
     };
     visit(v, true);
     return out;
+}
+// `hide(X) & Y` is refused as `hide(X & Y)` is. A mark whose argument never settles leaves the meet unmade, so each is
+// made here where it stands, for its errors alone.
+function unmadeMeets(uctx, root) {
+    const err = [];
+    let tree = root;
+    const bare = (t) => true === t.isFunc && (0, Val_1.pendingMarkWrapper)(t) ? bare(t.peg[0]) : t;
+    const made = (cj, at, put) => {
+        const terms = cj.peg.map((t) => bare(t).clone(uctx, { dup: true, path: at }));
+        const meet = new ConjunctVal_1.ConjunctVal({ peg: terms, path: at }, uctx);
+        const mark = cj.peg.find(Val_1.pendingMarkWrapper);
+        let out = mark.make(uctx, { peg: [meet], path: at });
+        out.site = mark.site;
+        let last;
+        for (let cc = 0, settle = false, still = false; cc < uctx.budget.passes && type_1.DONE !== out.dc; cc++) {
+            put(out);
+            let ctx = uctx.clone({ root: tree, err });
+            Object.assign(ctx, {
+                cc, settle, still, seen: {}, tooDeep: new Map(),
+                explain: null, untaken: undefined, prov: undefined, reads: undefined,
+            });
+            for (const key of at) {
+                ctx = ctx.descend(key);
+            }
+            out = unite(ctx, out, (0, top_1.top)(), 'unmade');
+            const same = last === out.canon;
+            if (still && same) {
+                break;
+            }
+            still = settle && same;
+            settle = same;
+            last = out.canon;
+        }
+        put(out);
+        return out;
+    };
+    const within = (v, at) => {
+        if (true === v.isMap || true === v.isList) {
+            for (const key of Object.keys(v.peg)) {
+                // A name an `emit` reads as its table is left as written, for the nodes to read.
+                if (!(v.aliasKeys?.includes(key) && uctx._tableNames?.has(key))) {
+                    visit(v.peg[key], [...at, key], (w) => { v.peg[key] = w; });
+                }
+            }
+        }
+        else if (true === v.isConjunct) {
+            v.peg.forEach((t) => within(t, at));
+        }
+        else if (true === v.isFunc && FuncBaseVal_1.WRAPPERS.has(v.funcname())) {
+            visit(v.peg[0], at, (w) => { v.peg[0] = w; });
+        }
+    };
+    const visit = (v, at, put) => {
+        if (true !== v?.isVal || true === v.done) {
+            return;
+        }
+        if (true === v.isConjunct && (0, Val_1.pendingMarkWrapper)(v)) {
+            within(made(v, at, put), at);
+            put(v);
+        }
+        else {
+            within(v, at);
+        }
+    };
+    visit(root, [], (v) => { tree = v; });
+    err.forEach((e) => uctx.adderr(e));
 }
 // The links a result holds where the output reads them: through maps,
 // lists, marks and meets, the value a preference stands as, and the arms
@@ -751,6 +820,7 @@ class Unify {
             if (type_1.DONE !== res.dc) {
                 (0, MatchFuncVal_1.heldToMatch)(uctx, res);
                 (0, cycle_1.resultCycle)(uctx, res);
+                unmadeMeets(uctx, res);
             }
             for (const k of [...untaken.keys()].sort(keyorder_1.cmpCodePoint)) {
                 const u = untaken.get(k);

@@ -728,14 +728,33 @@ func liftCopy(out Val, typed bool) Val {
 		typed = typed || "type" == fv.name
 		out = fv.peg[0]
 	}
-	dropMarkedElements(out)
-	clearMarks(out, true, true)
-	out = unwrapConstraintKind(out)
-	out = dropPendingMarkWrappers(out)
+	out = liftMarks(out)
 	if typed {
 		sealTree(out, true, false, false)
 	}
 	return out
+}
+
+func liftMarks(v Val) Val {
+	dropMarkedElements(v)
+	clearMarks(v, true, true)
+	walkMarkVals(v, func(n Val) {
+		switch bag := n.(type) {
+		case *MapVal:
+			bag.spread = liftSpread(bag.spread)
+		case *ListVal:
+			bag.spread = liftSpread(bag.spread)
+		}
+	})
+	return dropPendingMarkWrappers(unwrapConstraintKind(v))
+}
+
+// A member the copy meets with its template takes the template's marks.
+func liftSpread(spread Val) Val {
+	if nil == spread {
+		return nil
+	}
+	return liftMarks(withinMarks(spread))
 }
 
 func listIndex(part string) (int, bool) {
@@ -1038,6 +1057,10 @@ func ownArgs(v Val) {
 			f.peg = args
 		case *PrefVal:
 			f.peg = clonePath(f.peg, f.peg.vpath())
+		case *MapVal:
+			ownArgs(f.spread)
+		case *ListVal:
+			ownArgs(f.spread)
 		}
 	})
 }
@@ -1049,11 +1072,15 @@ func dropEach(vals []Val) {
 }
 
 func dropMarkWrapper(v Val) Val {
+	return dropPendingMarkWrappers(withinMarks(v))
+}
+
+func withinMarks(v Val) Val {
 	if fv, ok := v.(*FuncVal); ok && ("type" == fv.name || "hide" == fv.name) &&
 		DONE != fv.dc && 0 < len(fv.peg) {
-		return dropMarkWrapper(fv.peg[0])
+		return withinMarks(fv.peg[0])
 	}
-	return dropPendingMarkWrappers(v)
+	return v
 }
 
 // A path written in a call's argument reads what the call holds, not the place around it.

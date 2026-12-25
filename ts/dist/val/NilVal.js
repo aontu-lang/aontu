@@ -84,7 +84,7 @@ NilVal.make = (ctx, why, av, bv, attempt, details) => {
         nil.path = av.path;
         if (null != bv) {
             nil.secondary = bv;
-            let bv_loc_wins = (nil.site.url === bv.site.url) && ((nil.site.row < bv.site.row) ||
+            let bv_loc_wins = (nil.site.url === bv.site.url || ('' === nil.site.url && 0 > nil.site.row)) && ((nil.site.row < bv.site.row) ||
                 (nil.site.row === bv.site.row && nil.site.col < bv.site.col));
             if (bv_loc_wins) {
                 nil.site.row = bv.site.row;

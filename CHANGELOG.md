@@ -8,6 +8,86 @@ each change affects.
 
 ## Unreleased
 
+### A marked value hides no error
+
+In both engines. A `type()` or `hide()` with something in it that waits
+for good, such as a path that names nothing, was never met with the terms
+beside it. Generation leaves a marked member out, so nothing was said of
+a conflict in it either, and `vet` called the data valid. With the mark
+around the whole meet, the same value was refused. 0.76.3 refused both.
+
+| Document | 0.77.0 | Now |
+|---|---|---|
+| `v: type({s: integer, u: .t}) & {s: "a"}` | `{}` | `no_scalar_unify` at `$.v.s` |
+| `v: type({s: integer, u: .t} & {s: "a"})` | `no_scalar_unify` at `$.v.s` | the same |
+| `v: hide({s: integer, u: min(.t)}) & {s: 1}` | `{}` | `no_path` at `$.v.u` |
+
+What waits only for a value that a kind stands for still generates
+nothing: `type({s: integer, u: upper(.w), w: string}) & {s: 1}` is left
+out as before.
+
+### A copy lifts the marks its template holds
+
+In both engines. A copy, by a path, a name or `copy()`, shows what a
+`type()` or a `hide()` leaves out where it is written. A mark on a field
+of a spread's template stayed on in each member that the use adds, and in
+every member when the path is written above the value that it names. With
+`y: {&: {a: hide("b")}, k: {}}`:
+
+| Copy | 0.77.0 | Now |
+|---|---|---|
+| `x: $.y & {m: {}}`, below `y` | `{"k":{"a":"b"},"m":{}}` | `{"k":{"a":"b"},"m":{"a":"b"}}` |
+| `x: $.y & {m: {}}`, above `y` | `{"k":{},"m":{}}` | the same as below |
+
+`copy()` of a map written in its call lost such a field everywhere:
+`x: copy({&: {a: hide("b"), n: 1}, k: {}})` was `{"k":{"n":1}}`, and is
+`{"k":{"a":"b","n":1}}`.
+
+So a definition with a marked field in a template, such as
+`%T = {&: {a: hide("b")}}`, shows that field in the members of its uses
+now, as it always showed a marked field outside a template. To keep it
+out, mark it in the use: `x: %T & {&: {a: hide(any)}}`.
+
+In TypeScript a mark inside a default did the same: `x: $.y` above
+`y: *{a: hide("b")} | string` was `{}`, and is `{"a":"b"}`.
+
+### `copy()` keeps the seal that a template writes
+
+In both engines, as in 0.76.3. `copy()` lifts the seals of what it
+copies. One written in a spread's template is the template's, and holds
+the members of the copy. 0.77.0 lifted it from the members that the
+copied value held, except in a copy written above that value. With
+`y: {&: close({a: 1}), b: {}}`:
+
+| Copy | 0.77.0 | Now |
+|---|---|---|
+| `x: copy($.y) & {b: {c: 2}}`, below `y` | `{"b":{"a":1,"c":2}}` | `closed` at `$.x.b.c` |
+| the same, above `y` | `closed` at `$.x.b.c` | the same |
+
+### A fold in a type waits for its use, in TypeScript
+
+`sum()`, `sort()`, `least()` and the other calls that fold a list or a map
+were refused in a `type()`, a `hide()` or a name when they were written
+over a list that holds a path to a kind. Go answered.
+`T: type({a: sum([..k, 1]), k: integer})` with `x: $.T & {k: 1}` was
+`invalid-arg`, and is `{"x":{"a":2,"k":1}}`.
+
+### A written `any` has a place, in TypeScript
+
+It had none, so an error that names it gave the map around it:
+`close({k: 1}) & {m: any}` was `closed` at `$.x` where Go said `$.x.m`.
+And a call in a template that reads beside its map was `no_path` over
+such a member: `{c: string, s: {&: upper(..c), z: any}}` in a type, met
+with `{c: "a"}`, gives `"s":{"z":"A"}` now, as it did in Go.
+
+### Four frames that the engines drew apart
+
+What `super()` answers in a template is placed at the call in Go, as in
+TypeScript. In TypeScript a `move()` of a choice is placed at the call
+and not nowhere, and of a conflict's two halves the one written later
+leads in a document that has no file too. A half that has no place, such
+as the answer of `$.s + 1`, comes second in both.
+
 ### The Go release carries its packages again
 
 0.77.0 has no prebuilt binaries, Linux packages, container image or

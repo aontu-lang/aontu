@@ -668,7 +668,7 @@ let AontuJsonic: Plugin = function AontuLang(jsonic: Jsonic) {
     // come from. jsonic has carried it all along; not reading it is
     // what left a site uneditable (ts/src/site.ts).
     siteAt(v, null == r.o0 ? NO_SITE : tokenSite(r.o0))
-    v.site.url = ctx.meta.multisource ? ctx.meta.multisource.path : ''
+    v.site.url = ctx.meta.multisource?.path ?? ''
     // A keyed rule always carries a path array; a keyless one has none.
     v.path = r.k ? [...r.k.path] : []
 
@@ -785,7 +785,7 @@ help isolate the syntax error.`,
             addsite(new NilVal({ why: 'literal_nil' }), r, ctx)
         },
 
-        'any': { val: () => top() },
+        'any': { val: (r: Rule, ctx: JsonicContext) => addsite(top(), r, ctx) },
 
         'map': {
           val: (r: Rule, ctx: JsonicContext) =>
@@ -1505,7 +1505,7 @@ help isolate the syntax error.`,
           valnode = addsite(new NullVal({ peg: r.node }), r, ctx)
         }
 
-        const here = ctx.meta.multisource && ctx.meta.multisource.path
+        const here = ctx.meta.multisource?.path ?? ''
         // A prefix's value keeps the site its own rule gave it.
         if (null == aname && null != valnode && 'object' === typeof valnode && valnode.site) {
           if (!writtenElsewhere(valnode, ctx) && !dueSited.has(valnode) &&

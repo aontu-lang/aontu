@@ -32,7 +32,7 @@ class MoveFuncVal extends FuncBaseVal_1.FuncBaseVal {
         if (true === named?.isRef) {
             named.mark._hide_found = true;
         }
-        return new PrefFuncVal_1.PrefFuncVal({ peg: [src] }, ctx);
+        return this.place(new PrefFuncVal_1.PrefFuncVal({ peg: [src] }, ctx));
     }
 } /* node:coverage ignore next 6 */
 exports.MoveFuncVal = MoveFuncVal;

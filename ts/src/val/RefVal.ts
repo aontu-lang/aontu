@@ -169,6 +169,9 @@ function rereadAt(ctx: AontuContext, v: any, path: string[], made?: boolean): Va
 // operands and a preference its value, so each takes its own before the copy changes.
 function ownArgs(ctx: AontuContext, v: Val): Val {
   return walk(v, (_key: string | number | undefined, val: any) => {
+    if (null != val.spread?.cj) {
+      val.spread.cj = ownArgs(ctx, val.spread.cj)
+    }
     if (true === val.isPref && true === val.peg?.isVal) {
       const pref: any = val.clone(ctx, { path: [...val.path] })
       pref.peg = ownArgs(ctx, val.peg.clone(ctx, { path: [...val.peg.path] }))

@@ -11,6 +11,7 @@ import { makeNilErr } from './err'
 import { findAt } from './val/RelateFuncVal'
 import { namesNothing } from './val/PrefVal'
 import { given, heldToMatch } from './val/MatchFuncVal'
+import { pendingMarkWrapper } from './val/Val'
 import { resultCycle } from './cycle'
 import { cmpCodePoint } from './keyorder'
 import { addressPath, linkAt, parseAddress } from './val/PathVal'
@@ -22,7 +23,7 @@ import { ListVal } from './val/ListVal'
 import { MapVal } from './val/MapVal'
 import { keyTable } from './val/BagVal'
 import { holdsReread, landedAt } from './val/RefVal'
-import { trialUnify } from './val/FuncBaseVal'
+import { WRAPPERS, trialUnify } from './val/FuncBaseVal'
 import { waitsOnHole } from './val/PlaceVal'
 import { expandAliases } from './alias'
 import { riderText, rides, unionDecls, unionRecords, unionVia } from './rider'
@@ -268,7 +269,9 @@ const writtenArgs = (t: any): Val[] | undefined => true === t.staged ? t.written
 // In what only a copy reads, what a kind refused waits as written, and each copy reads its own.
 function leftToCopies(ctx: AontuContext, out: any, a: any, b: any, errs: number): any {
   const aside = (v: any): boolean => true === v?.mark?.type || true === v?.mark?.hide
-  const reads = (v: any): boolean => holdsReread(v, true) || (!v.done && holdsRef(v, false, true))
+  // A fold's map or list shows what its paths read in what it gave, not in what was written.
+  const reads = (v: any): boolean => [v, ...(v.given ?? [])].some((g: any) => holdsReread(g, true)) ||
+    (!v.done && holdsRef(v, false, true))
   const terms: any[] = [...rereadTerms(a), ...rereadTerms(b)]
   const lost = terms.some((t) => true === t.lostArm)
   if (true === ctx._trialMode || ctx.judged || !(ctx.aside || aside(a) || aside(b)) ||
@@ -536,6 +539,79 @@ function residuePaths(v: Val, max: number): string[] {
   }
   visit(v, true)
   return out
+}
+
+
+// `hide(X) & Y` is refused as `hide(X & Y)` is. A mark whose argument never settles leaves the meet unmade, so each is
+// made here where it stands, for its errors alone.
+function unmadeMeets(uctx: AontuContext, root: Val): void {
+  const err: any[] = []
+  let tree: any = root
+
+  const bare = (t: any): Val => true === t.isFunc && pendingMarkWrapper(t) ? bare(t.peg[0]) : t
+
+  const made = (cj: any, at: string[], put: (v: Val) => void): Val => {
+    const terms = cj.peg.map((t: any) => bare(t).clone(uctx, { dup: true, path: at }))
+    const meet = new ConjunctVal({ peg: terms, path: at } as any, uctx)
+    const mark = cj.peg.find(pendingMarkWrapper)
+    let out: Val = mark.make(uctx, { peg: [meet], path: at })
+    out.site = mark.site
+    let last: string | undefined
+    for (let cc = 0, settle = false, still = false; cc < uctx.budget.passes && DONE !== out.dc; cc++) {
+      put(out)
+      let ctx: any = uctx.clone({ root: tree, err })
+      Object.assign(ctx, {
+        cc, settle, still, seen: {}, tooDeep: new Map(),
+        explain: null, untaken: undefined, prov: undefined, reads: undefined,
+      })
+      for (const key of at) {
+        ctx = ctx.descend(key)
+      }
+      out = unite(ctx, out, top(), 'unmade')
+      const same = last === out.canon
+      if (still && same) {
+        break
+      }
+      still = settle && same
+      settle = same
+      last = out.canon
+    }
+    put(out)
+    return out
+  }
+
+  const within = (v: any, at: string[]): void => {
+    if (true === v.isMap || true === v.isList) {
+      for (const key of Object.keys(v.peg)) {
+        // A name an `emit` reads as its table is left as written, for the nodes to read.
+        if (!(v.aliasKeys?.includes(key) && uctx._tableNames?.has(key))) {
+          visit(v.peg[key], [...at, key], (w: Val) => { v.peg[key] = w })
+        }
+      }
+    }
+    else if (true === v.isConjunct) {
+      v.peg.forEach((t: any) => within(t, at))
+    }
+    else if (true === v.isFunc && WRAPPERS.has(v.funcname())) {
+      visit(v.peg[0], at, (w: Val) => { v.peg[0] = w })
+    }
+  }
+
+  const visit = (v: any, at: string[], put: (v: Val) => void): void => {
+    if (true !== v?.isVal || true === v.done) {
+      return
+    }
+    if (true === v.isConjunct && pendingMarkWrapper(v)) {
+      within(made(v, at, put), at)
+      put(v)
+    }
+    else {
+      within(v, at)
+    }
+  }
+
+  visit(root, [], (v: Val) => { tree = v })
+  err.forEach((e: any) => uctx.adderr(e))
 }
 
 
@@ -871,6 +947,7 @@ class Unify {
       if (DONE !== res.dc) {
         heldToMatch(uctx, res)
         resultCycle(uctx, res)
+        unmadeMeets(uctx, res)
       }
       for (const k of [...untaken.keys()].sort(cmpCodePoint)) {
         const u = untaken.get(k)

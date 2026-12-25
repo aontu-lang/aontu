@@ -249,16 +249,33 @@ func noBag(t Val) bool {
 // What copy() makes of a value: no mark and no seal, each reference in it the copy's, and what each call in
 // it makes a copy too. A bare close() seals its own place, which a path's copy leaves; open() holds a copy.
 func plainCopy(v Val, path bool) Val {
+	out, _, _ := copied(v, path)
+	return out
+}
+
+// With whether it lifted a seal, and whether a member has to meet its template again: a seal written in a
+// template stays, so a member that took it from there takes it in the copy too.
+func copied(v Val, path bool) (Val, bool, bool) {
 	f, isFunc := v.(*FuncVal)
 	if isFunc && 1 == len(f.peg) && slices.Contains([]string{"hide", "type", "close", "copy"}, f.name) {
-		return plainCopy(f.peg[0], path)
+		return copied(f.peg[0], path)
 	}
 	if path && (closes(v) || (isFunc && "close" == f.name)) {
-		return newTop()
+		return newTop(), false, false
 	}
-	each := func(peg []Val) {
+	opened, again := false, false
+	member := func(m Val, sealed bool) Val {
+		kid, lifted, within := copied(m, path)
+		meets := lifted && !sealed && nil != sprOf(kid)
+		if meets {
+			setSprOn(kid, nil)
+		}
+		opened, again = opened || lifted, again || meets || within
+		return kid
+	}
+	each := func(peg []Val, sealed bool) {
 		for i := range peg {
-			peg[i] = plainCopy(peg[i], path)
+			peg[i] = member(peg[i], sealed)
 		}
 	}
 	switch n := v.(type) {
@@ -269,26 +286,37 @@ func plainCopy(v Val, path bool) Val {
 		// makes a value.
 		n.copyMade = !bareDirective(n) && ("parse" != n.name || 1 < len(n.peg))
 	case *PrefVal:
-		n.peg = plainCopy(n.peg, path)
+		n.peg = member(n.peg, false)
 	case *ConjunctVal:
-		each(n.peg)
+		each(n.peg, false)
 	case *DisjunctVal:
-		each(n.peg)
+		each(n.peg, false)
 	case *MapVal:
+		sealed := n.closed
 		n.dirSealed = n.dirSealed && !path
 		n.closed = n.dirSealed
+		opened = sealed && !n.closed
 		for _, k := range n.keys {
-			n.peg[k] = plainCopy(n.peg[k], path)
+			n.peg[k] = member(n.peg[k], sealed)
 		}
+		ownArgs(n.spread)
+		n.spread = liftSpread(n.spread)
 	case *ListVal:
 		dropMarked(n)
+		sealed := n.closed
 		n.dirSealed = n.dirSealed && !path
 		n.closed = n.dirSealed
-		each(n.peg)
+		opened = sealed && !n.closed
+		each(n.peg, sealed)
+		ownArgs(n.spread)
+		n.spread = liftSpread(n.spread)
+	}
+	if again {
+		v.setDc(0)
 	}
 	v.setMarkType(false)
 	v.setMarkHide(false)
-	return v
+	return v, opened, again
 }
 
 // A copy stands at another place, so a seal its target's place made is a seal of the value there.

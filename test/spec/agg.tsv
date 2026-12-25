@@ -220,3 +220,15 @@ sum-over-a-map-with-a-template-refused	errc	x: sum({&: ..b, k: 2})\nb: 1	scalar_
 fold-refused-inside-calls-as-written	err	m: {a: 1}\nx: upper(lower(sum([$.m.a, true])))	Cannot resolve value: upper(lower(sum([$.m.a,true])))
 fold-refused-inside-a-copy-as-written	err	m: {a: 1}\nx: copy(upper(sum([$.m.a, true])))	Cannot resolve value: upper(sum([$.m.a,true]))
 fold-refused-over-a-map-as-written	err	m: {a: 1}\nx: upper(join(["a", $.m]))	Cannot resolve value: upper(join(["a",$.m]))
+
+# A fold over a member that is still a kind waits in a type, a hidden value and a name for the copy that supplies it.
+type-fold-over-a-kind	gens	T: type({a: sum([..k, 1]), k: integer})\nx: $.T & {k: 1}	{"x":{"a":2,"k":1}}
+type-fold-over-a-kind-in-a-default	gens	T: type({a: sum([..k, 1]), k: *5 | integer})\nx: $.T & {k: 1}	{"x":{"a":2,"k":1}}
+hidden-fold-over-a-kind	gens	T: hide({a: sum([..k, 1]), k: integer})\nx: $.T & {k: 1}	{"x":{"a":2,"k":1}}
+name-fold-over-a-kind	gens	%T = {a: sum([..k, 1]), k: integer}\nx: %T & {k: 1}	{"x":{"a":2,"k":1}}
+type-fold-over-a-kind-in-a-map	gens	T: type({a: greatest({p: ..k, q: 1}), k: integer})\nx: $.T & {k: 2}	{"x":{"a":2,"k":2}}
+type-least-over-a-kind	gens	T: type({a: least([..k, 3]), k: integer})\nx: $.T & {k: 1}	{"x":{"a":1,"k":1}}
+type-sort-over-a-kind	gens	T: type({a: sort([1, ..k]), k: integer})\nx: $.T & {k: 0}	{"x":{"a":[0,1],"k":0}}
+type-sort-over-an-element-that-is-a-kind	gens	T: type({a: sort([..l.0, 1]), l: [integer, 2]})\nx: $.T & {l: [7, 2]}	{"x":{"a":[1,7],"l":[7,2]}}
+type-fold-over-a-kind-the-use-leaves	errc	T: type({a: sum([..k, 1]), k: integer})\nx: $.T	invalid-arg
+fold-over-a-kind-in-no-type	errc	a: sum([..k, 1])\nk: integer	invalid-arg
