@@ -63,12 +63,13 @@ jobs:
       # BUILD, THEN REQUIRE A CLEAN TREE. `make build-ts` regenerates
       # every inlined copy (the signature declaration, the teaching
       # pack, the built-in models, the format grammars, the
-      # vocabularies, the meta-schemas), rebuilds ts/dist and
-      # ts/dist-test and draws the figures, and all of it is committed:
-      # a tree that changes under it was carrying a copy its sources no
-      # longer say. This is the coverage job's "committed build is up
-      # to date" check, widened to every generated file and run where
-      # every pull request sees it, in a minute.
+      # vocabularies, the meta-schemas, the counts in
+      # docs/test-coverage.md), rebuilds ts/dist and ts/dist-test and
+      # draws the figures, and all of it is committed: a tree that
+      # changes under it was carrying a copy its sources no longer say.
+      # This is the coverage job's "committed build is up to date"
+      # check, widened to every generated file and run where every pull
+      # request sees it, in a minute.
       - run: make build-ts
       - name: The committed build and generated copies are current
         run: |

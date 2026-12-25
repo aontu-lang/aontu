@@ -6,6 +6,22 @@ package (`ts/`, npm `aontu`) and the Go module (`go/`,
 entries before it carry two numbers, and entries note which implementation
 each change affects.
 
+## Unreleased
+
+### The Go release carries its packages again
+
+0.77.0 has no prebuilt binaries, Linux packages, container image or
+GitHub Release. The packager they are built with needs a newer Go than
+the release job installs, and that job no longer lets Go fetch one, so
+it failed after npm and both tags were out. 0.76.1 and 0.76.3 have none
+either, since a tag pushed by hand runs no such job. The installers and
+the image give 0.76.0 until the next release. `npm install aontu` and
+`go install github.com/aontu-lang/aontu/go/cmd/aontu@v0.77.0` give
+0.77.0.
+
+The packaging script lets Go fetch what the packager asks for, and the
+daily run builds the same packages, so a break shows before a release.
+
 ## 0.77.0 — 2026-12-25
 
 All the work merged into `main` since 0.76.0, in both engines. Many of
