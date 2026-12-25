@@ -85,14 +85,19 @@ type cycleGraph struct {
 	spent   bool
 }
 
-// THE ALIAS-CYCLE RULE (decisions 1, 2 and 7 of sketch/DEFINITION.0.md
-// section 7): a name or a path that reaches itself with no key and no
-// element between has no finite derivation, so it is refused before
-// evaluation instead of by a budget. A name is a path from the root, so
-// one graph holds both, and a step into a member is the guard.
+// THE ALIAS-CYCLE RULE (decisions 1, 2 and 7 of sketch/DEFINITION.0.md section 7): a name or a path that reaches
+// itself with no key and no element between has no finite derivation, so it is refused before evaluation instead of by
+// a budget. A name is a path from the root, so one graph holds both, and a step into a member is the guard.
 func aliasCycle(ctx *Ctx, root Val) *NilVal {
-	starts := cyclePositions([]Val{root}, nil, nil, nil)
-	ref, path := cycleClosed(cycleGraphOf(root, starts, nil, nil), starts)
+	places := &cyclePlaces{spread: map[string]bool{}}
+	places.write(root, nil, nil)
+	starts := [][]string{}
+	for i, path := range places.all {
+		if !places.idle[i] || places.spread[strings.Join(path[:len(path)-1], "\x00")] {
+			starts = append(starts, path)
+		}
+	}
+	ref, path := cycleClosed(cycleGraphOf(root, starts, nil, nil), starts, places.all)
 	if nil == ref {
 		return nil
 	}
@@ -130,24 +135,26 @@ func resultCycle(ctx *Ctx, res Val) {
 		}
 		return out
 	}
-	starts := cyclePositions([]Val{res}, nil, nil, open)
-	g := cycleGraphOf(res, starts, open, nil)
+	places := &cyclePlaces{spread: map[string]bool{}}
+	places.write(res, nil, open)
+	g := cycleGraphOf(res, places.all, open, nil)
 	if waits {
-		if ref, path := cycleClosed(g, starts); nil != ref {
+		if ref, path := cycleClosed(g, places.all, places.all); nil != ref {
 			makeNilErr(ctx, "path_cycle", ref, nil).path = path
 		}
 	}
 }
 
 // The read a cycle is refused at, if any. No data takes a choice both ways, so a cycle that has to is none (decision
-// 158): where there is one, it's looked for again with the choices told apart.
-func cycleClosed(g *cycleGraph, starts [][]string) (*RefVal, []string) {
+// 158): where there is one, it's looked for again with the choices told apart, from all places, since each one beneath
+// a generator reads what it makes then.
+func cycleClosed(g *cycleGraph, starts, all [][]string) (*RefVal, []string) {
 	cycle := (&cycleSearch{from: starts, state: map[string]int{}}).next(g.edges)
 	if nil == cycle {
 		return nil, nil
 	}
-	told := cycleGraphOf(g.root, starts, g.open, cycleTeller())
-	agreed := cycleAgreeing(starts, func(path []string) []cycleEdge {
+	told := cycleGraphOf(g.root, all, g.open, cycleTeller())
+	agreed := cycleAgreeing(all, func(path []string) []cycleEdge {
 		if told.spent {
 			return nil
 		}
@@ -754,26 +761,42 @@ func cycleTrialArgs(c *ConstraintVal) []Val {
 	return out
 }
 
-// Every place the document writes, in the order it writes them.
-func cyclePositions(terms []Val, path []string, out [][]string, open cycleOpen) [][]string {
+// Every place the document writes, in the order it writes them. An `idle` one holds a literal, a map or a list, so it
+// reads nothing, unless it's a member of a place in `spread`, where a path spread over the members meets it.
+type cyclePlaces struct {
+	all    [][]string
+	idle   []bool
+	spread map[string]bool
+}
+
+func (p *cyclePlaces) write(v Val, path []string, open cycleOpen) {
 	w := &cycleWalk{g: &cycleGraph{}, open: open}
-	for _, t := range terms {
-		for _, u := range w.unwrap(cycleTerm{v: t}) {
-			switch n := u.v.(type) {
-			case *MapVal:
-				for _, k := range n.keys {
-					at := append(cp(path), k)
-					out = append(out, at)
-					out = cyclePositions([]Val{n.peg[k]}, at, out, open)
-				}
-			case *ListVal:
-				for i, e := range n.peg {
-					at := append(cp(path), strconv.Itoa(i))
-					out = append(out, at)
-					out = cyclePositions([]Val{e}, at, out, open)
-				}
+	for _, u := range w.unwrap(cycleTerm{v: v}) {
+		var spread Val
+		switch n := u.v.(type) {
+		case *MapVal:
+			spread = n.spread
+			for _, k := range n.keys {
+				p.member(n.peg[k], append(cp(path), k), open)
+			}
+		case *ListVal:
+			spread = n.spread
+			for i, e := range n.peg {
+				p.member(e, append(cp(path), strconv.Itoa(i)), open)
 			}
 		}
+		if _, ok := spread.(*RefVal); ok {
+			p.spread[strings.Join(path, "\x00")] = true
+		}
 	}
-	return out
+}
+
+func (p *cyclePlaces) member(v Val, at []string, open cycleOpen) {
+	idle := false
+	switch v.(type) {
+	case *MapVal, *ListVal, *ScalarVal:
+		idle = true
+	}
+	p.all, p.idle = append(p.all, at), append(p.idle, idle)
+	p.write(v, at, open)
 }

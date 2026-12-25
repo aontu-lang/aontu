@@ -90,6 +90,14 @@ as the answer of `$.s + 1`, comes second in both, in a file too. Where a
 document has no file, the `site.url` of a value in TypeScript is `''`, as
 its type says; the parser left it `undefined`.
 
+### The search for cycles passes over plain data
+
+In both engines, and no answer changes. Before a document is evaluated,
+it is searched for a name or a path that leads back to itself. The search
+read every place in the document. It passes over the places that hold a
+literal, a map or a list now, as they read nothing. For 1.4 MB of plain
+data that saves a tenth of the time in TypeScript and a seventh in Go.
+
 ### The Go release carries its packages again
 
 0.77.0 has no prebuilt binaries, Linux packages, container image or

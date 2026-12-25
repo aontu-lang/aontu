@@ -123,6 +123,9 @@ file operand read by its extension is done; the pins, the output flag,
 6. **The questions put on 2026-12-23**, the last section's first part:
    fifteen that need a ruling, one built as recommended, and the choices
    settled building rulings 144 and 147 to 149.
+7. **A release of `@tabnas/parser`** whose rules share one accessor for
+   `node`, which takes a third off TypeScript's time over plain data
+   (finding 206).
 
 ## Found and not filed
 
@@ -1248,10 +1251,18 @@ meet.
     every other call there, and for `each(.z, _)` beside `z`.
 206. **TypeScript takes about twice 0.76.3's time over large data**: a
     map of 2,000 members under a small schema is 1.4 s of processor time
-    where it was 0.6. `main` had it before #1270, which adds 5 %. No one
-    place holds it: the newer parser, the search for cycles, and what
-    each default and copy reads. It grows as the data does, as before,
-    and Go is no slower than 0.76.3.
+    where it was 0.6. `main` had it before #1270, which adds 5 %. It
+    grows as the data does, as before, and Go is no slower than 0.76.3.
+    The search for cycles was a fifth of it over plain data, until it
+    passed over the places that read nothing. The largest part left is in
+    `@tabnas/parser`, 0.12.11 where 0.76.3 had 0.12.2: its `Rule`
+    constructor gives each rule an accessor of its own for `node`, by
+    `Object.defineProperty`. With one accessor on the class instead, 1.4
+    MB of plain data takes 3.8 s and not 5.7, and data under a `type()`
+    1.5 s and not 1.8, with the same output. The comment there says why
+    it is the rule's own: an error spreads the rule into its details,
+    which would have to name `node` then. The rest is what each default
+    and copy reads, and many small walks.
 
 Findings 207 to 219 were found settling what a second review of #1270
 turned up, on the engines it leaves. The two engines answer each alike.
