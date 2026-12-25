@@ -426,7 +426,7 @@ func TestTrustRootReadsAModuleFileConfined(t *testing.T) {
 	trustPut(t, root, "aontu_meta/vendor/corp.example/x/alt.aontu", "w: \"alt\"\n")
 	want := "[aontu/package_invalid]: package file does not evaluate: " +
 		filepath.Join(root, "aontu_meta/vendor/corp.example/x/pkg.aontu") +
-		" (include_denied: include denied: " + filepath.Join(dir, "entry.txt") +
+		" (include_denied: include denied: " + srcPath(dir) + "/entry.txt" +
 		" (capability: root:" + root + "))"
 	if got := trustAnswer(t, root, &TrustOptions{IncludeRoot: root},
 		trustPinned("corp.example/x", `w: "main"`)); want != got {
@@ -474,7 +474,7 @@ func TestTrustModuleFilesReadUnderTheWholeProfile(t *testing.T) {
 		{d, TrustOptions{IncludeRoot: root, Unpinned: true}, `{"x":{"b":{"c":"B"}}}`},
 		{`x: @"corp.example/a"`, TrustOptions{IncludeRoot: root, Unpinned: true},
 			refused(vendored+"a/pkg.aontu", "include_denied: include denied: "+
-				filepath.Join(dir, "entry.txt")+" (capability: root:"+root+")")},
+				srcPath(dir)+"/entry.txt (capability: root:"+root+")")},
 		{`x: @"corp.example/a"`, TrustOptions{Unpinned: true}, `{"x":{"w":"alt"}}`},
 		// So does a package file read for its lists.
 		{logo, TrustOptions{IncludeRoot: root}, refused("pkg.aontu",

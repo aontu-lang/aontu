@@ -248,7 +248,8 @@ describe('mod', () => {
     ]) {
       put(x + 'pkg.aontu', src)
       Assert.equal(read('@"corp.example/x"'), refused(
-        Path.join(vendored, 'pkg.aontu'), cause.replace('DIR', srcPath(vendored))))
+        Path.join(vendored, 'pkg.aontu'),
+        cause.replace('DIR/name.aontu', Path.join(vendored, 'name.aontu'))))
     }
     // A file that evaluates and declares no entry has the default one.
     for (const src of ['', '1\n', 'pkg: 1\n']) {

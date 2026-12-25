@@ -266,7 +266,7 @@ func TestAPackageFileThatDoesNotEvaluateRefusesTheImport(t *testing.T) {
 	} {
 		put(x+"pkg.aontu", c[0])
 		check(read(`@"corp.example/x"`), refused(filepath.Join(vendored, "pkg.aontu"),
-			strings.Replace(c[1], "DIR", srcPath(vendored), 1)))
+			strings.Replace(c[1], "DIR/name.aontu", filepath.Join(vendored, "name.aontu"), 1)))
 	}
 	// A file that evaluates and declares no entry has the default one.
 	for _, src := range []string{"", "1\n", "pkg: 1\n"} {

@@ -222,7 +222,7 @@ function world(store) {
             ['pkg: {main: @"./name.aontu"}\n', 'unexpected: unexpected character(s): ] at DIR/name.aontu:2:4'],
         ]) {
             put(x + 'pkg.aontu', src);
-            Assert.equal(read('@"corp.example/x"'), refused(Path.join(vendored, 'pkg.aontu'), cause.replace('DIR', (0, srcpath_1.srcPath)(vendored))));
+            Assert.equal(read('@"corp.example/x"'), refused(Path.join(vendored, 'pkg.aontu'), cause.replace('DIR/name.aontu', Path.join(vendored, 'name.aontu'))));
         }
         // A file that evaluates and declares no entry has the default one.
         for (const src of ['', '1\n', 'pkg: 1\n']) {
