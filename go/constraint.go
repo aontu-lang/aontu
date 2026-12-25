@@ -1150,11 +1150,12 @@ func (c *ConstraintVal) awaitsData(written, read []Val, peer Val) bool {
 			over = narrow(over, orders(mayBe(a)))
 		}
 	}
+	met := mayBe(peer)
 	admits, named := peerKinds[atom]
 	if !named {
-		admits = over
+		admits, met = over, orders(met)
 	}
-	if none(over) || (nil != peer && none(narrow(admits, mayBe(peer)))) {
+	if none(over) || none(narrow(admits, met)) {
 		return false
 	}
 	c.admits = admits
@@ -1199,7 +1200,9 @@ func (c *ConstraintVal) settle(peer Val, ctx *Ctx) Val {
 		read := c.values(args)
 		held := slices.ContainsFunc(read, func(a Val) bool { k, ok := a.(*ConstraintVal); return ok && "data" == k.kept })
 		if held || (settled && "" != built.invalid && readsKind(read)) {
-			if c.awaitsData(c.values(c.pending.args), read, peer) {
+			// A path to a check that waits is no argument yet, whatever kinds that check admits.
+			if c.awaitsData(c.values(c.pending.args), read, peer) ||
+				(held && slices.ContainsFunc(c.pending.args, func(a Val) bool { _, ref := a.(*RefVal); return ref })) {
 				c.kept, c.late = "data", true
 				args, settled, moved = c.pending.args, false, false
 			} else if held {
@@ -1220,10 +1223,7 @@ func (c *ConstraintVal) settle(peer Val, ctx *Ctx) Val {
 	}
 
 	if settled {
-		at, some := valueArgs[c.pending.atom]
-		for i, a := range args {
-			built.overKind = built.overKind || ("" != built.invalid && (!some || slices.Contains(at, i)) && !given(a))
-		}
+		built.overKind = "" != built.invalid && readsKind(c.values(args))
 		if built.overKind {
 			built.asked = c.pending.atom + "(" + askedText(c.pending.args) + ")"
 		}

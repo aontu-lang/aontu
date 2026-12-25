@@ -1009,8 +1009,8 @@ class ConstraintVal extends FeatureVal {
     const need = ARG_KINDS[atom]
     const over = read.map((a) => undefined === need ? orders(mayBe(a)) : narrow(mayBe(a), need))
       .reduce(narrow, undefined)
-    const admits = atom in PEER_KINDS ? PEER_KINDS[atom] : over
-    if (0 === over?.length || 0 === narrow(admits, mayBe(peer))?.length) {
+    const [admits, met] = atom in PEER_KINDS ? [PEER_KINDS[atom], mayBe(peer)] : [over, orders(mayBe(peer))]
+    if (0 === over?.length || 0 === narrow(admits, met)?.length) {
       return false
     }
     this.admits = admits
@@ -1055,7 +1055,9 @@ class ConstraintVal extends FeatureVal {
     const held = ctx.awaits && values(args).some((a) => 'data' === a.kept)
     if (held || (ctx.awaits && settled && readsKind(values(args)) &&
       null != new ConstraintVal({ peg: args, atom: pend.atom }, ctx).invalid)) {
-      if (this.awaitsData(pend.atom, values(pend.args), values(args), peer)) {
+      // A path to a check that waits is no argument yet, whatever kinds that check admits.
+      if (this.awaitsData(pend.atom, values(pend.args), values(args), peer) ||
+        (held && pend.args.some((a) => true === a?.isRef))) {
         this.kept = 'data'
         this.cjo = LATE_CJO
         args = pend.args

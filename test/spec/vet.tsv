@@ -2017,6 +2017,24 @@ vet-check-waits-twice-left	verdict	r: {lo: integer, hi: integer, v: integer & mi
 vet-check-waits-in-a-pref-met	verdict	r: {n: integer, m: integer & pref(min(.n))}	{"r": {"n": 3, "m": 4}}	{"verdict":"valid"}
 vet-check-waits-in-a-pref-broken	verdict	r: {n: integer, m: integer & pref(min(.n))}	{"r": {"n": 3, "m": 2}}	{"verdict":"invalid"}
 vet-check-waits-in-a-pref-left	verdict	r: {n: integer, m: integer & pref(min(.n))}	{"r": {"m": 4}}	{"verdict":"incomplete"}
+vet-check-waits-over-a-choice-with-a-default-kind-met	verdict	r: {lo: *integer | string, hi: integer & min(.lo)}	{"r": {"lo": 3, "hi": 4}}	{"verdict":"valid"}
+vet-check-waits-over-a-choice-with-a-default-kind-broken	verdict	r: {lo: *integer | string, hi: integer & min(.lo)}	{"r": {"lo": 3, "hi": 2}}	{"verdict":"invalid"}
+vet-check-waits-over-a-choice-with-a-default-kind-left	verdict	r: {lo: *integer | string, hi: integer & min(.lo)}	{"r": {"hi": 4}}	{"verdict":"incomplete"}
+vet-check-waits-over-a-choice-with-an-open-arm-met	verdict	r: {lo: integer | unique(), hi: integer & min(.lo)}	{"r": {"lo": 3, "hi": 4}}	{"verdict":"valid"}
+vet-check-waits-over-a-choice-with-an-open-arm-broken	verdict	r: {lo: integer | unique(), hi: integer & min(.lo)}	{"r": {"lo": 3, "hi": 2}}	{"verdict":"invalid"}
+vet-check-waits-over-a-choice-with-an-open-arm-left	verdict	r: {lo: integer | unique(), hi: integer & min(.lo)}	{"r": {"hi": 4}}	{"verdict":"incomplete"}
+vet-check-waits-over-a-rule-met	verdict	r: {lo: integer & must(min(1), "m"), hi: integer & min(.lo)}	{"r": {"lo": 3, "hi": 4}}	{"verdict":"valid"}
+vet-check-waits-over-a-rule-broken	verdict	r: {lo: integer & must(min(1), "m"), hi: integer & min(.lo)}	{"r": {"lo": 3, "hi": 2}}	{"verdict":"invalid"}
+vet-check-waits-over-a-rule-left	verdict	r: {lo: integer & must(min(1), "m"), hi: integer & min(.lo)}	{"r": {"hi": 4}}	{"verdict":"incomplete"}
+vet-check-waits-beside-a-rule-that-waits-met	verdict	r: {lo: integer, k: integer, hi: integer & min(.lo) & must(min(.k), "m")}	{"r": {"lo": 3, "k": 1, "hi": 4}}	{"verdict":"valid"}
+vet-check-waits-beside-a-rule-that-waits-broken	verdict	r: {lo: integer, k: integer, hi: integer & min(.lo) & must(min(.k), "m")}	{"r": {"lo": 3, "k": 5, "hi": 4}}	{"verdict":"invalid"}
+vet-check-waits-beside-a-rule-that-waits-left	verdict	r: {lo: integer, k: integer, hi: integer & min(.lo) & must(min(.k), "m")}	{"r": {"lo": 3, "hi": 4}}	{"verdict":"incomplete"}
+vet-check-waits-over-a-field-whose-check-waits-for-another-kind-left	verdict	r: {lo: integer, p: string, a: min(.lo), hi: integer & neq(.a, .p)}	{}	{"verdict":"incomplete"}
+vet-check-waits-over-two-fields-one-of-the-wrong-kind-broken	verdict	a: neq($.d, $.c)\nd: integer\nc: 1|3	{"d": "a"}	{"verdict":"invalid"}
+vet-check-waits-over-a-written-path-and-a-text-met	verdict	q: 1\nr: {p: path($.q), n: string, hi: string & neq(.p, .n)}	{"r": {"n": "a", "hi": "b"}}	{"verdict":"valid"}
+vet-check-waits-over-a-written-path-and-a-text-broken	verdict	q: 1\nr: {p: path($.q), n: string, hi: string & neq(.p, .n)}	{"r": {"n": "a", "hi": "a"}}	{"verdict":"invalid"}
+vet-check-waits-over-a-written-path-and-a-text-left	verdict	q: 1\nr: {p: path($.q), n: string, hi: string & neq(.p, .n)}	{"r": {"hi": "b"}}	{"verdict":"incomplete"}
+vet-check-waits-over-a-bounded-path-left	verdict	r: {lo: path & min("a"), hi: string & min(.lo)}	r: {hi: "c"}	{"verdict":"incomplete"}
 # What no data mends is the schema's error still: two values or kinds that conflict, an argument that can be no value the
 # check takes, a cycle; and so is a check over a default, or over a name or a kind that is no field.
 vet-check-refused-over-a-string-beside-an-integer	verdict	r: {name: string, hi: integer & min(.name)}	{"r":{"name":"a","hi":4}}	{"verdict":"error"}
@@ -2038,6 +2056,11 @@ vet-check-refused-in-an-unused-type	verdict	T: type({name: string, hi: integer &
 vet-check-refused-over-a-default	verdict	r: {lo: *1 | integer, hi: integer & min(.lo)}	{"r":{"lo":3,"hi":4}}	{"verdict":"error"}
 vet-check-refused-over-a-name-of-a-kind	verdict	%lo = integer\nhi: integer & min(%lo)	{"hi":4}	{"verdict":"error"}
 vet-check-refused-over-a-written-kind	verdict	hi: integer & min(integer | string)	{"hi":4}	{"verdict":"error"}
+vet-check-refused-beside-a-truth	verdict	r: {lo: any, hi: true & min(.lo)}	{"r":{"lo":3,"hi":true}}	{"verdict":"error"}
+vet-check-refused-over-a-map-or-a-list	verdict	r: {lo: {a: integer} | [integer], hi: integer & min(.lo)}	{"r":{"hi":3}}	{"verdict":"error"}
+vet-check-refused-over-a-text-under-a-rule	verdict	r: {lo: string & must(len(2), "m"), hi: integer & min(.lo)}	{"r":{"hi":3}}	{"verdict":"error"}
+vet-check-refused-over-a-bounded-path	verdict	r: {lo: path & min("a"), hi: integer & min(.lo)}	{"r":{"hi":3}}	{"verdict":"error"}
+vet-check-refused-over-a-list-with-a-rule	verdict	r: {n: integer, l: [1] & when(min(1), min(1)), hi: integer & neq(.l, .n)}	{}	{"verdict":"error"}
 vet-check-refused-over-no-field	verdict	hi: integer & min($.lo)	{"lo":1,"hi":4}	{"verdict":"error"}
 vet-check-refused-over-its-own-ring	verdict	r: {lo: integer & max(.hi), hi: integer & min(.lo)}	{"r":{"lo":3,"hi":4}}	{"verdict":"error"}
 vet-check-refused-by-a-value	verdict	r: {lo: 3, hi: 2 & min(.lo)}	{}	{"verdict":"error"}
