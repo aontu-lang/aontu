@@ -361,7 +361,7 @@ function holds(v, step) {
         true === v.isList && /^(0|[1-9][0-9]*)$/.test(step) && +step < v.peg.length;
 }
 // The spreads of the bags at a place, each as it stands on the member at a step, where one result of each choice holds
-// both (ruling 165). A settled bag's own members have met its spread already, and a declared name meets none.
+// both (ruling 165). A bag's own members have met its spread already unless it's `raw`, as a result writes it.
 function landed(open, bags, holders, step) {
     const { spread } = open;
     if (undefined === spread || bags.some(({ v }) => true === v.aliasKeys?.includes(step))) {

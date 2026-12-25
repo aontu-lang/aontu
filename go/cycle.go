@@ -33,7 +33,6 @@ const cycleMade = reservedKeyPrefix + "made"
 // A result on the way to a term or a read: the choice it is of, and which one it is.
 type cycleTook struct{ by, at int }
 
-// `raw` where a result holds it as written, so that no spread there has met its members yet.
 type cycleTerm struct {
 	v    Val
 	took []cycleTook
@@ -71,8 +70,7 @@ type cycleOpened struct {
 	own             bool
 }
 
-// How a settled tree is read: what a `match` stands for, and a spread as it stands on the member at a step. Where the
-// data stands beside the schema there is none: a member the data gives closes no cycle of the schema's.
+// Where the data stands beside the schema no spread is read: a member the data gives closes no cycle of the schema's.
 type cycleOpen struct {
 	match  func(Val) *cycleOpened
 	spread func(bag Val, step string) Val
@@ -597,7 +595,7 @@ func cycleDeclares(terms []cycleTerm, step string) bool {
 }
 
 // The spreads of the bags at a place, each as it stands on the member at a step, where one result of each choice holds
-// both (ruling 165). A settled bag's own members have met its spread already, and a declared name meets none.
+// both (ruling 165). A bag's own members have met its spread already unless it's `raw`, as a result writes it.
 func (o *cycleOpen) landed(bags, holders []cycleTerm, step string) []cycleTerm {
 	out := []cycleTerm{}
 	if nil == o.spread || cycleDeclares(bags, step) {

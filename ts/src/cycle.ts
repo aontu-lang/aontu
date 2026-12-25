@@ -31,7 +31,6 @@ const LIMIT = 1000
 // A result on the way to a term or a read: the choice it is of, and which one it is.
 type Took = { by: number, at: number }
 
-// `raw` where a result holds it as written, so that no spread there has met its members yet.
 type Term = { v: any, took: Took[], raw?: boolean }
 
 type Read = { ref: any, to: string[], took: Took[] }
@@ -47,8 +46,7 @@ type Search = { from: string[][], at: number, state: Map<string, number> }
 // place it stands at (`own`), the data supplies it.
 type Opened = { results: any[], choice: any[], own: boolean }
 
-// How a settled tree is read: what a `match` stands for, and a spread as it stands on the member at a step. Where the
-// data stands beside the schema there is none: a member the data gives closes no cycle of the schema's.
+// Where the data stands beside the schema no spread is read: a member the data gives closes no cycle of the schema's.
 type Open = { match: (v: any) => Opened | undefined, spread?: (bag: any, step: string) => Val }
 
 type By = (match: any) => number
@@ -453,7 +451,7 @@ function holds(v: any, step: string): boolean {
 
 
 // The spreads of the bags at a place, each as it stands on the member at a step, where one result of each choice holds
-// both (ruling 165). A settled bag's own members have met its spread already, and a declared name meets none.
+// both (ruling 165). A bag's own members have met its spread already unless it's `raw`, as a result writes it.
 function landed(open: Open, bags: Term[], holders: Term[], step: string): Term[] {
   const { spread } = open
   if (undefined === spread || bags.some(({ v }) => true === v.aliasKeys?.includes(step))) {
