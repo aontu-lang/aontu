@@ -1,7 +1,8 @@
 /* Copyright (c) 2025 Richard Rodger, MIT License */
 
 
-import { describe, test } from 'node:test'
+import { after, describe, test } from 'node:test'
+import { Worker } from 'node:worker_threads'
 import * as Assert from 'node:assert'
 import * as Fs from 'node:fs'
 import * as Path from 'node:path'
@@ -187,6 +188,52 @@ export const SHARES = 6
 
 const SHARE_FILE = /^spec(?:-share-(\d+))?\.test\.js$/
 
+// The runner holds a file's report until the file ends, so a share that
+// stalls says nothing. A second thread names the row and where the engine
+// stands in it, then ends the file.
+const STALL_MS = Number(process.env.AONTU_SPEC_STALL_MS ?? 180000)
+
+const WATCH = `
+const { workerData: d } = require('node:worker_threads')
+const say = (s) => require('node:fs').writeSync(2, s + '\\n')
+const end = () => process.kill(process.pid, 'SIGKILL')
+let seen = -1, since = Date.now()
+const tick = setInterval(() => {
+  const now = Atomics.load(d.at, 0)
+  if (now !== seen) {
+    seen = now
+    since = Date.now()
+    return
+  }
+  if (Date.now() - since < d.stall) {
+    return
+  }
+  clearInterval(tick)
+  say('spec share ' + d.share + ' stalled for ' + Math.round(d.stall / 1000) + 's ' +
+    (1 === Atomics.load(d.at, 1) ? 'after its last row' : 'on ' + d.names[now]))
+  const s = new (require('node:inspector').Session)()
+  const files = {}
+  s.connectToMainThread()
+  s.on('Debugger.scriptParsed', (m) => { files[m.params.scriptId] = m.params.url.replace(/^.*[/]ts[/]/, '') })
+  s.on('Debugger.paused', (m) => {
+    say(m.params.callFrames.slice(0, 40).map((f) => '  at ' + (f.functionName || '(anonymous)') + ' ' +
+      files[f.location.scriptId] + ':' + (1 + f.location.lineNumber)).join('\\n'))
+    end()
+  })
+  s.post('Debugger.enable', () => s.post('Debugger.pause'))
+  setTimeout(() => {
+    say('  the main thread did not pause in 10s: it is idle or in a native call')
+    end()
+  }, 10000)
+}, Math.min(5000, d.stall))
+`
+
+function watchShare(share: number, names: string[]): Int32Array {
+  const at = new Int32Array(new SharedArrayBuffer(8))
+  new Worker(WATCH, { eval: true, workerData: { at, names, share: 1 + share, stall: STALL_MS } }).unref()
+  return at
+}
+
 export function specShare(file: string): void {
   const m = SHARE_FILE.exec(Path.basename(file))
   if (null == m) {
@@ -218,11 +265,19 @@ export function specShare(file: string): void {
       })
     }
 
+    // One share alone is a coverage run or a filtered one, and a row is slower there.
+    const at = 1 === shares ? undefined : watchShare(share, rows.map((row) => `${row.file}:${row.name}`))
+
     rows.forEach((row, i) => {
       if (share === i % shares) {
-        test(`${row.file}:${row.name}`, () => runRow(row))
+        test(`${row.file}:${row.name}`, () => {
+          at && Atomics.store(at, 0, i)
+          runRow(row)
+        })
       }
     })
+
+    after(() => at && Atomics.store(at, 1, 1))
   })
 }
 

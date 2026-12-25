@@ -166,6 +166,14 @@ and the JSON Schema corpora by dialect (`jsonschema-suite.test.ts`,
 sharing `suite-corpus.ts`). When a file outgrows its group, split it the
 same way rather than letting the group run long.
 
+The runner holds a file's report until the file ends, so a share that
+stalls on a row would say nothing until the job ran out of time. Each
+share therefore runs a second thread that watches which row it is on.
+When a share stays on one row for three minutes (`AONTU_SPEC_STALL_MS`
+sets another limit, in milliseconds), the thread prints the row and the
+engine's call stack to the error stream and ends the file, which fails
+it. The coverage gate's single share runs without the watch.
+
 ## Adding a behaviour
 
 1. Add a row to the appropriate `test/spec/*.tsv` file, with its
