@@ -8818,7 +8818,9 @@ stays. A comment that ends a line of code stays on that line, **two
 spaces after the last token**, whatever the author left there, because
 a single space reads as part of the value. Trailing comments are not
 aligned into a column beyond that: the gap is measured from the token
-and never from the widest line. A comment
+and never from the widest line. Where a map loses its braces, the
+comment behind its closer joins the one on its last entry, two spaces
+between them: `b: 1  # inner  # outer`. A comment
 inside a container puts the container on several lines, which is the
 only way the comment keeps its place; a comment on the line that opens
 a block stays there under the same rule, `server: {  # what the edge

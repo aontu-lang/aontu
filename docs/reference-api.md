@@ -498,6 +498,12 @@ an operation or a check there reads its members from the data: under
 refuses `{"s": 1, "e": 3}`. A member that is a path and nothing more
 reads what the document declares.
 
+Each error's path is the place the anchor gives the data. Under
+`--at '$.a'`, a refused value at `t: {x: 50%}` in the data is reported
+at `$.a.t.x`, and a key a closed map does not take, `t`, at `$.a.t`.
+The site beside it keeps the row and the column the data wrote. Data
+that does not parse has no value to place, so its error is at `$`.
+
 **Relative `@"file"` loads inside either document** resolve from that
 document's own directory, exactly as they do for `aontu <file>`.
 

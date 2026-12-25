@@ -422,6 +422,7 @@ func filledFindings(generated any, unified Val, dataSrc string,
 	if 0 < len(ownCtx.err) {
 		out := []VetFinding{}
 		for _, e := range ownCtx.err {
+			e.path = append(anchorSegs(options.At), e.pathSegments()...)
 			out = append(out, pointed(findingOf(e, prov, sources), e.pathSegments()))
 		}
 		return out
@@ -550,6 +551,37 @@ func landTemplate(bag Val) {
 	}
 	out.(sprVal).setSid(spreadID(unmarkedTemplate(tmpl)))
 	*spread = out
+}
+
+func writtenKey(v Val, path []string) string {
+	return v.srcurl() + "\x00" + strconv.Itoa(v.pos()) + "\x00" + strings.Join(path, "\x00")
+}
+
+// A reference still reads by the path it was written at, so only what the data has refused moves here,
+// and a refusal at one of the other places moves as it's reported.
+func anchorRefusals(data Val, anchored []string) map[string]bool {
+	written := map[string]bool{}
+	walkVals(data, func(v Val) bool {
+		if n, ok := v.(*NilVal); ok {
+			n.path = append(cp(anchored), n.pathSegments()...)
+		} else if 0 < len(v.vpath()) && declaresBelowTop(v) {
+			v.setvpath(append(cp(anchored), v.vpath()...))
+		} else {
+			written[writtenKey(v, v.vpath())] = true
+		}
+		return true
+	}, map[Val]bool{})
+	return written
+}
+
+func declaresBelowTop(v Val) bool {
+	switch n := v.(type) {
+	case *MapVal:
+		return nil != n.aliasDeclarationsAreRooted(nil) || nil != templateDeclares(n.spread, n.path)
+	case *ListVal:
+		return nil != templateDeclares(n.spread, n.path)
+	}
+	return false
 }
 
 func anchorSegs(at string) []string {
@@ -816,6 +848,33 @@ func Vet(schemaSrc, dataSrc string, opts *VetOptions) VetReport {
 		}
 	})
 
+	sources := vetSources{schemaURL: schemaSrc, dataURL: dataSrc}
+	for _, a := range []*Aontu{schemaA, dataA} {
+		for path, text := range a.IncludeText {
+			sources[path] = text
+		}
+	}
+	for name, b := range options.HostVars {
+		url, text := hostSite(name, b)
+		sources[url] = text
+	}
+
+	written := map[string]bool{}
+	if "" != options.At {
+		written = anchorRefusals(dataVal, anchorSegs(options.At))
+	}
+	refusalOf := func(n *NilVal) VetFinding {
+		blamed := n.primary
+		if nil == blamed {
+			blamed = n
+		}
+		at, anchored := n.pathSegments(), anchorSegs(options.At)
+		if written[writtenKey(blamed, at)] || len(at) < len(anchored) || !slices.Equal(anchored, at[:len(anchored)]) {
+			n.path = append(anchored, at...)
+		}
+		return pointed(findingOf(n, prov, sources), n.pathSegments())
+	}
+
 	var coverage *VetCoverage
 	if options.Coverage {
 		measured := dataVal
@@ -887,17 +946,6 @@ func Vet(schemaSrc, dataSrc string, opts *VetOptions) VetReport {
 	ctx.root = settled
 	unified := valAt(settled, anchored)
 
-	sources := vetSources{schemaURL: schemaSrc, dataURL: dataSrc}
-	for _, a := range []*Aontu{schemaA, dataA} {
-		for path, text := range a.IncludeText {
-			sources[path] = text
-		}
-	}
-	for name, b := range options.HostVars {
-		url, text := hostSite(name, b)
-		sources[url] = text
-	}
-
 	var nils []*NilVal
 	seen := map[Val]bool{}
 	collectNils(unified, &nils, seen)
@@ -922,14 +970,14 @@ func Vet(schemaSrc, dataSrc string, opts *VetOptions) VetReport {
 
 	findings := []VetFinding{}
 	for _, n := range nils {
-		findings = append(findings, pointed(findingOf(n, prov, sources), n.pathSegments()))
+		findings = append(findings, refusalOf(n))
 	}
 
 	genCtx := &Ctx{root: unified, src: dataSrc, collect: true,
 		probe: "" != options.At, plain: true}
 	generated, _ := unified.Gen(genCtx)
 	for _, e := range slices.DeleteFunc(genCtx.err, again) {
-		findings = append(findings, pointed(findingOf(e, prov, sources), e.pathSegments()))
+		findings = append(findings, refusalOf(e))
 	}
 	if options.NoFill && nil != generated {
 		findings = append(findings,
@@ -969,7 +1017,7 @@ func Vet(schemaSrc, dataSrc string, opts *VetOptions) VetReport {
 		relCtx := &Ctx{root: unified, src: dataSrc, collect: true}
 		relationErrors(relCtx, unified)
 		for _, e := range relCtx.err {
-			findings = append(findings, pointed(findingOf(e, prov, sources), e.pathSegments()))
+			findings = append(findings, refusalOf(e))
 		}
 	}
 
@@ -979,7 +1027,7 @@ func Vet(schemaSrc, dataSrc string, opts *VetOptions) VetReport {
 	}) {
 		n := ctx.elided.nil
 		n.path = ctx.elided.path
-		findings = append(findings, pointed(findingOf(n, prov, sources), n.pathSegments()))
+		findings = append(findings, refusalOf(n))
 	}
 
 	keys := make([]string, len(findings))
