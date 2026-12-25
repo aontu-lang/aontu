@@ -1005,7 +1005,8 @@ func outgrown(def, use Val) bool {
 		if u, ok := use.(*MapVal); ok {
 			return slices.ContainsFunc(u.keys, func(k string) bool {
 				held := d.peg[k]
-				if nil == held {
+				// A sealed map's spread admits no key its body lacks, where a sealed list's admits a further element.
+				if nil == held && !d.dirSealed {
 					held = d.spread
 				}
 				return outgrownAt(held, u.peg[k], d.dirSealed)

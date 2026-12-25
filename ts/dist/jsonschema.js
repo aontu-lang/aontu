@@ -625,8 +625,10 @@ function fromValRef(ctx, path, v) {
 // Whether a use adds a key to what a bare close() in its name's body seals, which the definition then refuses.
 function outgrown(def, use) {
     if ((true === def.isMap && true === use.isMap) || (true === def.isList && true === use.isList)) {
+        // A sealed map's spread admits no key its body lacks, where a sealed list's admits a further element.
+        const sealed = true === def.isMap && true === def.dirSealed;
         return Object.keys(use.peg).some((k) => {
-            const held = def.peg[k] ?? def.spread.cj;
+            const held = def.peg[k] ?? (sealed ? undefined : def.spread.cj);
             return undefined === held ? true === def.dirSealed : outgrown(held, use.peg[k]);
         });
     }
