@@ -524,6 +524,10 @@ func waysBack(v Val, target []string, root Val, links bool, rel *RefVal) *ways {
 	itself := func(path *RefVal, past bool) bool {
 		return nil == rel || past && nil != path && path.sameAs(rel)
 	}
+	// A path from the top to a place around it is a recursion of its own, which a relative one beside it copies.
+	inItself := func(v Val, at []string) bool {
+		return nil != rel && nil != at && around(at, v.vpath())
+	}
 	// `way` is how the walk came here, `inside` whether v is written in a call, and `each` whether in a template, whose
 	// calls are read at its members. `past` is whether a key or an element lies between.
 	var follow func(v Val, way int, inside, each, past bool) bool
@@ -567,7 +571,7 @@ func waysBack(v Val, target []string, root Val, links bool, rel *RefVal) *ways {
 		back := false
 		switch n := v.(type) {
 		case *RecurseVal:
-			if nil == rel && nil != n.rel {
+			if (nil == rel && nil != n.rel) || (nil == n.rel && inItself(n, n.target)) {
 				return false
 			}
 			if !slices.Equal(n.target, target) || !itself(n.rel, past) {
@@ -576,6 +580,9 @@ func waysBack(v Val, target []string, root Val, links bool, rel *RefVal) *ways {
 			return found(writtenPlace(n))
 		case *RefVal:
 			to := n.namedPlace()
+			if inItself(n, to) {
+				return false
+			}
 			back := n.spells(target)
 			if nil != rel && n.isRelative() {
 				to = n.plainRefPath()
@@ -621,7 +628,7 @@ func leadsBack(ctx *Ctx, rv *RefVal, v Val, target []string) (back, unsure bool)
 	if rv.isRelative() && !rv.spells(target) {
 		rel, from = rv, rv.Canon()
 		// A place still to assemble that the path stands in is one it leads back to.
-		if len(target) < len(rv.path) && slices.Equal(target, rv.path[:len(target)]) && pendingCall(v) {
+		if around(target, rv.path) && pendingCall(v) {
 			return true, false
 		}
 	}
@@ -636,6 +643,11 @@ func leadsBack(ctx *Ctx, rv *RefVal, v Val, target []string) (back, unsure bool)
 	held, any := found.held[writtenPlace(rv)]
 	back = found.open || (any && (wayHeld == held || ctx.still))
 	return back, any && !back
+}
+
+// around is whether a place lies around a path.
+func around(place, path []string) bool {
+	return len(place) < len(path) && slices.Equal(place, path[:len(place)])
 }
 
 // isRelative is whether a path starts from the map around it.

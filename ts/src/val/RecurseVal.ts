@@ -506,6 +506,11 @@ function waysBack(v: Val, target: string[], root?: any, links = false, rel?: any
       }
       const at: string[] | undefined = true === v.isRecurse ? v.target :
         undefined !== rel && isRelative(v) ? v.plainRefPath() : namedPlace(v)
+      // A path from the top to a place around it is a recursion of its own, which a relative one beside it copies.
+      if (undefined !== rel && undefined === v.rel && !(true === v.isRef && isRelative(v)) &&
+        undefined !== at && around(at, v.path)) {
+        return false
+      }
       const spelt: any[] | undefined = undefined === rel ? v.target ?? peg : at
       if ((undefined === rel || (past && path?.samePath(rel))) && spelt?.length === target.length &&
         spelt.every((s: any, i: number) => s === target[i])) {
@@ -548,6 +553,11 @@ function containsRecurseOf(v: any, target: string[], root?: any, links = false):
 }
 
 
+// Whether a place lies around a path.
+const around = (place: string[], path: any[]): boolean =>
+  place.length < path.length && place.every((s, i) => s === '' + path[i])
+
+
 const isRelative = (ref: any): boolean => !ref.absolute && undefined === ref.froot
 
 
@@ -562,8 +572,7 @@ function leadsAs(ref: any, target: string[]): any {
 function leadsBack(ctx: AontuContext, ref: any, v: Val, target: string[]): boolean | undefined {
   const rel = leadsAs(ref, target)
   // A place still to assemble that the path stands in is one it leads back to.
-  if (undefined !== rel && target.length < ref.path.length && target.every((s, i) => s === '' + ref.path[i]) &&
-    pendingCall(v)) {
+  if (undefined !== rel && around(target, ref.path) && pendingCall(v)) {
     return true
   }
   const key = [ref.template, rel?.canon, ...target].join('\u0000')

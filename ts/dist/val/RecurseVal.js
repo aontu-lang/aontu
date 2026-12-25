@@ -421,6 +421,11 @@ function waysBack(v, target, root, links = false, rel) {
             }
             const at = true === v.isRecurse ? v.target :
                 undefined !== rel && isRelative(v) ? v.plainRefPath() : namedPlace(v);
+            // A path from the top to a place around it is a recursion of its own, which a relative one beside it copies.
+            if (undefined !== rel && undefined === v.rel && !(true === v.isRef && isRelative(v)) &&
+                undefined !== at && around(at, v.path)) {
+                return false;
+            }
             const spelt = undefined === rel ? v.target ?? peg : at;
             if ((undefined === rel || (past && path?.samePath(rel))) && spelt?.length === target.length &&
                 spelt.every((s, i) => s === target[i])) {
@@ -458,6 +463,8 @@ function waysBack(v, target, root, links = false, rel) {
 function containsRecurseOf(v, target, root, links = false) {
     return waysBack(v, target, root, links).open;
 }
+// Whether a place lies around a path.
+const around = (place, path) => place.length < path.length && place.every((s, i) => s === '' + path[i]);
 const isRelative = (ref) => !ref.absolute && undefined === ref.froot;
 exports.isRelative = isRelative;
 // A path as each level reads it again, where that differs from the place it names.
@@ -469,8 +476,7 @@ function leadsAs(ref, target) {
 function leadsBack(ctx, ref, v, target) {
     const rel = leadsAs(ref, target);
     // A place still to assemble that the path stands in is one it leads back to.
-    if (undefined !== rel && target.length < ref.path.length && target.every((s, i) => s === '' + ref.path[i]) &&
-        (0, RefVal_1.pendingCall)(v)) {
+    if (undefined !== rel && around(target, ref.path) && (0, RefVal_1.pendingCall)(v)) {
         return true;
     }
     const key = [ref.template, rel?.canon, ...target].join('\u0000');
