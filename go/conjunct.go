@@ -219,6 +219,11 @@ func (c *ConjunctVal) Unify(peer Val, ctx *Ctx) Val {
 		}
 	}
 
+	// A value and its checks meet a disjunction as one: term by term, each would take every arm.
+	if dj, ok := peer.(*DisjunctVal); ok && 1 < len(terms) && !slices.ContainsFunc(terms, drives) {
+		return dj.Unify(c, ctx)
+	}
+
 	var data, lit Val
 	if i := slices.IndexFunc(terms, dataBag); 0 <= i {
 		data = terms[i]

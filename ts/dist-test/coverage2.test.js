@@ -352,6 +352,45 @@ function pendingCtx() {
         const ctx = makeCtx();
         const out = (0, unify_1.unite)(ctx, new Boom({ peg: 1 }), new IntegerVal_1.IntegerVal({ peg: 1 }), 'test');
         Assert.equal(out.isNil, true);
+        Assert.equal(ctx._depth.reach, 100);
+    });
+    (0, node_test_1.test)('depth-reach-after-a-range-error', () => {
+        class Boom extends IntegerVal_1.IntegerVal {
+            unify() { throw new RangeError('kaboom'); }
+        }
+        const ctx = makeCtx();
+        ctx._depth.n = 500;
+        (0, unify_1.unite)(ctx, new Boom({ peg: 1 }), new IntegerVal_1.IntegerVal({ peg: 1 }), 'test');
+        Assert.equal(ctx._depth.reach, 461);
+        const at = (n) => {
+            ctx._depth.n = n;
+            ctx.err = [];
+            return (0, unify_1.unite)(ctx, new IntegerVal_1.IntegerVal({ peg: 1 }), new ScalarKindVal_1.ScalarKindVal({ peg: ScalarKindVal_1.Integer }), 'test');
+        };
+        Assert.equal(at(461).why, 'unify_cycle');
+        Assert.equal(at(460).canon, '1');
+    });
+    (0, node_test_1.test)('refused-cycle-stands', () => {
+        const ctx = makeCtx();
+        const at = (n) => {
+            ctx._depth.n = n;
+            return (0, unify_1.unite)(ctx, new IntegerVal_1.IntegerVal({ peg: 1 }), new ScalarKindVal_1.ScalarKindVal({ peg: ScalarKindVal_1.Integer }), 'test');
+        };
+        const cycle = at(1000);
+        Assert.equal(cycle.why, 'unify_cycle');
+        Assert.equal(at(30), cycle);
+        Assert.equal(at(0).canon, '1');
+        // A reading that gathers its errors apart is refused by the cycle that stands around it.
+        const own = [];
+        ctx._around = ctx.around(own);
+        ctx.err = own;
+        Assert.equal(at(30), cycle);
+        // Once a hundred are refused, so is every meet, which counts for none at the budget.
+        ctx.err = [];
+        Assert.equal(at(30).canon, '1');
+        ctx._depth.spent = 100;
+        Assert.equal(at(0).why, 'unify_cycle');
+        Assert.equal(ctx._depth.cycles, 1);
     });
     (0, node_test_1.test)('unify-cycle-counter', () => {
         const ctx = pendingCtx();

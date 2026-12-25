@@ -4890,9 +4890,11 @@ $ echo 'a: 1 & maybe($.gone)  b: maybe($.gone) & 2' | aontu -c
 {"a":1,"b":2}
 ```
 
-**Only a missing referent is forgiven.** A conflict inside the argument
-is the document's own bug and is reported where it happened, not
-swallowed:
+**Only a missing referent is forgiven.** A path that leads back to the
+call itself, as in `a: maybe(.a)`, is a
+[cycle](#recursive-references-fixpoints), `path_cycle`. A conflict
+inside the argument is the document's own bug and is reported where it
+happened, not swallowed:
 
 <!-- test: scenario maybe-keeps-conflict -->
 <!-- test: run -->

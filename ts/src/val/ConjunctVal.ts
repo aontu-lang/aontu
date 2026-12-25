@@ -91,6 +91,12 @@ class ConjunctVal extends JunctionVal {
       }
     }
 
+    // A value and its checks meet a disjunction as one: term by term, each would take every arm.
+    if (true === (peer as any).isDisjunct && 1 < this.peg.length && !this.peg.some(drives)) {
+      const out = peer.unify(this, ctx)
+      explainClose(te, out)
+      return out
+    }
 
     // Unify each term of conjunct against peer
     let upeer: Val[] = []

@@ -8,6 +8,80 @@ each change affects.
 
 ## Unreleased
 
+### A default inside another judges its own paths
+
+Both engines. A path in a default that names nothing there is the
+default's error. In 0.77.0 the paths of a default that stands inside
+another default, or inside a disjunction's arm, were judged from the
+outer one too. No path reads a member of a lone default, so a path to
+the member beside it named nothing from there: the schema was refused
+whatever the data, or the arm was lost. Each default now judges its own
+paths. 0.76.3 answers all three `incomplete`:
+
+| Schema | Data | 0.77.0 | Now |
+|---|---|---|---|
+| `q: integer`, `x: *{j: $.q + 0, a: *{k: integer, v: .k + 0}}` | `{"q": 1, "x": {"j": 1, "a": {"k": 1, "v": 1}}}` | `error` (`no_path`) | `valid` |
+| the same | `{"q": 1}` | `error` (`no_path`) | `incomplete` |
+| `q: integer`, `x: {j: $.q + 0, a: *{k: integer, v: .k + 0}} \| 1` | `{"q": 1}` | `valid`, by `1` | `incomplete` |
+
+Two more of a default beside a disjunction or a check. A starred arm has
+no parent type, so data that its value refuses leave the arms beside it,
+but one with a check that waits for the data kept a parent type once the
+check had its value. Both arms then stood, and nothing chose between
+them. And a check beside a default over a disjunction met each arm apart
+from the default, so it refused what the default takes without it. A
+value and its checks now meet a disjunction as one value. 0.76.3 answers
+as 0.77.0 does:
+
+| Schema | Data | 0.77.0 | Now |
+|---|---|---|---|
+| `q: {k: integer}`, `v: *{r: min($.q.k)} \| {z: 1}` | `{"q": {"k": 5}, "v": {"r": 2}}` | `incomplete` | `valid`, by `{z: 1}` |
+| `w: {k: 1}`, `v: *({y: $.w.k} \| {r: 1}) & must(map, "m")` | `{"v": {"y": 2}}` | `invalid` | `valid` |
+
+A default over a call or a check whose path leads back to the default is
+a cycle, as one over the path itself is: `a: *copy(.a)` and
+`a: *min(.a)`, which were `unify_cycle`, are `path_cycle`. And `maybe()`
+forgives a path that names nothing, not a cycle. A rooted path back to
+the call was one already (`a: maybe($.a)`), and a relative one was
+forgiven:
+
+| Document | 0.77.0 | Now |
+|---|---|---|
+| `x: {n: maybe(.n)}` | `{"x": {}}` | `path_cycle` |
+| `a: maybe(.b)`, `b: maybe(.a)` | `{}` | `path_cycle` |
+| `x: {n: maybe(.n) \| 3}` | `{"x": {"n": 3}}` | the same |
+
+Both 0.76.3 builds answer the first and the last as 0.77.0 does.
+
+Within a pass, both engines now read a default's value once, and keep
+what a path reads at a place. The definition doesn't change. Rows: `dd0`
+on in `test/spec/def-path.tsv` and in `test/spec/def-gen.tsv`.
+
+### Arms are one where they admit the same, and write where they write alike
+
+Both engines. A disjunction drops an arm that is the same value as an
+earlier one. Two defaults of one value counted as the same whatever each
+admits, so an arm was lost, and with it what only that arm takes: `*1 & 1`
+prints as `*1`, but admits 1 alone. A meet of two defaults could lose one
+side the same way. Both 0.76.3 builds answer as 0.77.0 does:
+
+| Schema | Data | 0.77.0 | Now |
+|---|---|---|---|
+| `v: {a: *1 & 1} \| {a: *1}` | `{"v": {"a": 2}}` | `invalid` (`empty`) | `valid`, by `{a: *1}` |
+| `p: *{a: 1} & {a: *1}`, `q: *{a: 1} & {a: *1 & 1}`, `v: $.q & $.p` | `{"v": {"a": 2}}` | `valid` | `invalid` (`empty`) |
+
+TypeScript alone. Arms that write the same value write it, though a
+member of one stands beside a check (#348):
+`x: {a: {b: 1}} | {a: {b: 1} & must(map, "m")}` was `disjunct_no_gen`,
+where Go, the definition, and both 0.76.3 builds write the value. An arm
+that writes 1.0 beside one that writes 1 still leaves nothing to write.
+And a disjunction that its peer leaves one arm is that arm, as in Go:
+`a: (*maybe($.v) | integer) & 1` beside `v: maybe(.a)` was
+`disjunct_no_gen`, and is `{"a": 1, "v": 1}`.
+
+Rows: among the same, `disjunct-written-*` in `test/spec/disjunct.tsv`,
+and three more on a `maybe()` that is read back in `test/spec/maybe.tsv`.
+
 ### A marked value hides no error
 
 In both engines. A `type()` or `hide()` with something in it that waits

@@ -18,6 +18,18 @@ type PrefVal struct {
 
 	// An arm with no parent type: its own value is all a peer may leave of it.
 	sole bool
+
+	// tried: the last peer its value met, what the two make, and what refused them.
+	tried *triedPeer
+	// absent: its value reads as absent.
+	absent bool
+	// before: its value as it was before its paths were read, which changes what stands there.
+	before Val
+}
+
+type triedPeer struct {
+	peer, met Val
+	refused   []*NilVal
 }
 
 func newPref(v Val) *PrefVal {
@@ -64,19 +76,15 @@ func (p *PrefVal) lone() Val {
 	return prefInnerPeg(p)
 }
 
-// readOn: what the parent type lifts reads on alone, once a path of the default's may read what its peers give.
-func (p *PrefVal) readOn(ctx *Ctx) {
-	was := p.lone()
-	if !unreadWhich(was, func(r *RefVal) bool { return nil != p.alone || readsRest(ctx, r) }) {
-		return
-	}
-	p.alone = instanceClone(was, cp(p.path))
-	rest := ctx.restAt
-	ctx.restAt = nil
-	defer func() { ctx.restAt = rest }()
+// readOn: what the parent type lifts reads on alone, beside the reading the default's peers narrow.
+func (p *PrefVal) readOn(ctx *Ctx, was Val) Val {
+	rest, apart := ctx.restAt, ctx.apart
+	ctx.restAt, ctx.apart = nil, true
+	defer func() { ctx.restAt, ctx.apart = rest, apart }()
 	if own := p.readIn(ctx, was, nil, false); nil != own {
-		p.alone = own
+		return own
 	}
+	return was
 }
 
 func (p *PrefVal) readIn(ctx *Ctx, v, beside Val, own bool) Val {
@@ -90,6 +98,9 @@ func (p *PrefVal) readIn(ctx *Ctx, v, beside Val, own bool) Val {
 func (p *PrefVal) own(ctx *Ctx) Val { return p.ownOf(ctx, p.lone()) }
 
 func (p *PrefVal) ownOf(ctx *Ctx, alone Val) Val {
+	apart := ctx.apart
+	ctx.apart = true
+	defer func() { ctx.apart = apart }()
 	if nil == ctx.ownroot {
 		return p.readIn(ctx, alone, nil, true)
 	}
@@ -183,10 +194,20 @@ func unprobe(v Val) Val {
 // waitsForPath: only a path to a place outside the default; one into it,
 // a peer alone can answer.
 func (p *PrefVal) waitsForPath(ctx *Ctx) bool {
-	own := p.own(ctx)
-	return nil != own && unreadWhich(own, func(r *RefVal) bool {
+	own := prefInnerPeg(p)
+	if nil != p.alone || nil != ctx.ownroot && ctx.root != ctx.ownroot {
+		own = p.own(ctx)
+	}
+	return !p.absent && nil != own && unreadWhich(own, func(r *RefVal) bool {
 		to := r.plainRefPath()
 		return nil == to || !(len(p.path) <= len(to) && slices.Equal(p.path, to[:len(p.path)]))
+	})
+}
+
+// Whether what stands beside may have lent a member to what was read from a point on.
+func lent(ctx *Ctx, from int) bool {
+	return nil != ctx.restAt && nil != ctx.log && slices.ContainsFunc((*ctx.log)[from:], func(to string) bool {
+		return restSupplies(ctx, strings.Split(to, "\x00"))
 	})
 }
 
@@ -215,6 +236,7 @@ func (p *PrefVal) stray(ctx *Ctx, v Val) Val {
 func strayIn(ctx *Ctx, v Val, path []string) *RefVal {
 	return strayRef(v, func(r *RefVal) bool {
 		to := r.plainRefPath()
+		ctx.readsAt(strings.Join(to, "\x00"))
 		return strayHeld(ctx, to) || len(path) <= len(to) && slices.Equal(path, to[:len(path)]) &&
 			namesNothing(v, to[len(path):], nil, nil, false) && !restSupplies(ctx, to)
 	})
@@ -234,11 +256,6 @@ func restTerms(ctx *Ctx, to []string) []restTerm {
 		}
 	}
 	return out
-}
-
-func readsRest(ctx *Ctx, r *RefVal) bool {
-	to := r.plainRefPath()
-	return nil != ctx.restAt && (nil == to || 0 < len(restTerms(ctx, to)))
 }
 
 // A declaration is no member, so no other term answers for a name.
@@ -266,7 +283,7 @@ func restSupplies(ctx *Ctx, to []string) bool {
 	return slices.ContainsFunc(restTerms(ctx, to), restTerm.lends)
 }
 
-// An arm's path is the arm's to fail, and maybe() takes a path that names nothing.
+// An arm's path is the arm's to fail, a nested default's its own, and maybe() takes a path that names nothing.
 func strayRef(v Val, which func(*RefVal) bool) *RefVal {
 	var kids []Val
 	switch n := prefInnerPeg(v).(type) {
@@ -294,6 +311,9 @@ func strayRef(v Val, which func(*RefVal) bool) *RefVal {
 		}
 	}
 	for _, kid := range kids {
+		if _, own := kid.(*PrefVal); own {
+			continue
+		}
 		if r := strayRef(kid, which); nil != r {
 			return r
 		}
@@ -580,10 +600,10 @@ func awaitedAt(v Val, parts, seen []string) bool {
 func (p *PrefVal) overMet(ctx *Ctx, pp *PrefVal, met Val) Val {
 	mp := met.(*PrefVal)
 	gate := p.superpeg
-	if p.superpeg.Canon() != pp.superpeg.Canon() {
+	if !valSame(p.superpeg, pp.superpeg) {
 		gate = trialUnify(ctx, clonePath(p.superpeg, cp(p.path)), pp.superpeg)
 	}
-	if nil == gate || mp.superpeg.Canon() == gate.Canon() {
+	if nil == gate || valSame(mp.superpeg, gate) {
 		return met
 	}
 	mp.narrowed = gate
@@ -694,6 +714,19 @@ func (p *PrefVal) Gen(ctx *Ctx) (any, error) {
 	return p.peg.Gen(ctx)
 }
 
+// meetArm: an arm held at the default's place, met with the peer, and what refused them.
+func (p *PrefVal) meetArm(ctx *Ctx, arm, peer Val) (out Val, refused []*NilVal) {
+	refused = inTrial(ctx, func() {
+		out = ctx.holdArm(p.path, arm, peer, false, func() Val {
+			return unite(ctx, instanceClone(arm, cp(p.path)), freshPeer(peer))
+		})
+	})
+	if 0 < len(refused) || out.Nil() {
+		return nil, refused
+	}
+	return out, nil
+}
+
 func (p *PrefVal) Unify(peer Val, ctx *Ctx) Val {
 	if nil == peer {
 		peer = top()
@@ -705,31 +738,57 @@ func (p *PrefVal) Unify(peer Val, ctx *Ctx) Val {
 	// Once nothing moves, a default with a path to nothing in it is read no further: that path is its error.
 	still := ctx.still
 	if p.peg.Dc() != DONE && !(still && 0 < p.Dc() && nil != strayIn(ctx, prefInnerPeg(p), p.path)) {
-		// A default its peers have met that dies once its paths read
-		// leaves the parent arm, as `x | super(x)` does.
-		dead := false
-		was := ""
+		inner := prefInnerPeg(p)
+		if ctx.apart {
+			p.alone = nil
+		}
+		if nil == p.before && !ctx.apart && unread(inner) {
+			p.before = instanceClone(inner, cp(p.path))
+		}
+		lone := p.alone
+		if nil == lone && !ctx.apart {
+			lone = p.before
+		}
+		// A default its peers have met may die here, so a copy is read.
+		peg, met := p.peg, nil != p.narrowed
+		was, borrows, errs, from := "", false, ctx.err, ctx.mark()
+		if met {
+			peg = instanceClone(p.peg, cp(p.path))
+			ctx.err = nil
+		}
+		made := len(ctx.err)
 		if still {
 			was = p.peg.Canon()
 		}
 		read := ctx.holdRest(p.path, []Val{peer}, func() Val {
-			p.readOn(ctx)
-			ctx.slot = slot
-			return ctx.holdArm(p.path, prefInnerPeg(p), nil, false, func() Val {
+			out := ctx.holdArm(p.path, inner, nil, false, func() Val {
 				return ctx.holdStar(func() Val {
-					if nil != p.narrowed && nil == trialUnify(ctx, instanceClone(p.peg, cp(p.path)), top()) {
-						dead = true
-						return p.peg
-					}
-					return unite(ctx, p.peg, top())
+					ctx.slot = slot
+					return unite(ctx, peg, top())
 				})
 			})
+			borrows = lent(ctx, from)
+			return out
 		})
-		if dead {
+		dies := read.Nil() || made < len(ctx.err)
+		if met {
+			ctx.err = errs
+		}
+		// What stands beside can lend a path in the value a member the value lacks alone, and one that dies lifts as written.
+		if nil != lone && unread(lone) && (nil != p.alone || dies || borrows) {
+			if over := !met && dies || ctx.refusedSince(from); !over && (nil != p.alone || borrows) {
+				lone = p.readOn(ctx, lone)
+			}
+			p.alone = lone
+		}
+		ctx.slot = slot
+		// One that dies leaves the parent arm, as `x | super(x)` does.
+		if met && dies {
 			return unite(ctx, p.parentArm(ctx), peer)
 		}
-		// A default that reads as absent stays as written, since no value stands for it.
-		if !isAbsent(read) {
+		// A default that reads as absent stays as written, since no value stands for it, and waits for nothing.
+		p.absent = isAbsent(read)
+		if !p.absent {
 			still = still && was == read.Canon()
 			p.peg = read
 			p.rank = 0
@@ -793,40 +852,42 @@ func (p *PrefVal) Unify(peer Val, ctx *Ctx) Val {
 			if unread(inner) && p.waitsForPath(ctx) {
 				return waitingMeet(p, peer, p.path)
 			}
-			lost := false
-			try := func(arm Val) (out Val) {
-				errs := inTrial(ctx, func() {
-					out = ctx.holdArm(p.path, arm, peer, false, func() Val {
-						return unite(ctx, instanceClone(arm, cp(p.path)), freshPeer(peer))
-					})
-				})
-				lost = lostToKind(errs)
-				if 0 < len(errs) || out.Nil() {
-					return nil
-				}
-				return out
+			trials := ctx.trialsOf()
+			cycles := trials.cycles
+			met, refused := p.meetArm(ctx, inner, peer)
+			// A cycle refused on the way depends on how deep it was met.
+			if p.tried = nil; cycles == trials.cycles {
+				p.tried = &triedPeer{peer, met, refused}
 			}
-			if met := try(inner); nil != met {
+			// With no parent type but its value, what the value makes is all there is.
+			gate, over := met, Val(nil)
+			if !valSame(inner, p.superpeg) {
+				if nil != met {
+					gate, _ = p.meetArm(ctx, p.superpeg, peer)
+				} else {
+					over, refused = p.meetArm(ctx, p.parentArm(ctx), peer)
+				}
+			}
+			switch {
+			case nil != over:
+				return over
+			case nil != met:
 				waits = met.Dc() != DONE
 				// A peer that empties the override space leaves the preference standing.
-				gate := try(p.superpeg)
 				if nil == gate { //coverage:ignore a parent type admits what its own value admits, but for no parent at all
 					gate = p.superpeg
 				}
-
 				placed := p.fromPlace || !readsPlaceBy(p)
 				out = p.stand(met, gate)
 				out.setFromPlace(placed)
-			} else if over := try(p.parentArm(ctx)); nil != over {
-				return over
-			} else if peer.Nil() {
+			case peer.Nil():
 				// A peer that arrived already failed keeps its own
 				// refusal: that is its failure, not the default's.
 				out = peer
-			} else {
-				refused := refuse("empty")
-				refused.overKind = lost
-				out = refused
+			default:
+				dead := refuse("empty")
+				dead.overKind = lostToKind(refused)
+				out = dead
 			}
 		}
 	}

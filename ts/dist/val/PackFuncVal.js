@@ -69,9 +69,7 @@ function readKey(ctx, k, member, key) {
     kctx.settle = false;
     kctx.still = false;
     for (let cc = 0; type_1.DONE !== out.dc && cc < kctx.budget.passes; cc++) {
-        kctx.seen = {};
-        kctx.tooDeep = new Map();
-        kctx.cc = cc;
+        kctx.begins(cc);
         out = (0, unify_1.unite)(kctx, out, (0, top_1.top)(), 'pack');
         const now = out.canon;
         if (kctx.still && now === last) {

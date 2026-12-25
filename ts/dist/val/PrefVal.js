@@ -39,15 +39,16 @@ function prefInnerPeg(v) {
     }
     return out;
 }
-// An arm's path is the arm's to fail, maybe() takes a stray path, and a check's argument reads at the check's place.
+// An arm's path is the arm's to fail, a nested default's its own, maybe() takes a stray path, and a check's argument
+// reads at the check's place.
 function strayRef(v, which, at) {
     const n = prefInnerPeg(v);
     const args = n.pending?.args;
     const kids = true === n.isBag || true === n.isConjunct || true === n.isOp ||
         (true === n.isFunc && true !== n.isMaybeFunc) ? Object.values(n.peg) : (args ?? []);
     return true === n.isRef ? (which(n, at ?? n.path) ? n : undefined) :
-        kids.reduce((found, kid) => found ??
-            strayRef(kid, which, undefined === args ? undefined : n.path), undefined);
+        kids.reduce((found, kid) => found ?? (true === kid.isPref ? undefined :
+            strayRef(kid, which, undefined === args ? undefined : n.path)), undefined);
 }
 // An argument that reads where its instances land, not where the call stands: a generator's template, a link's terms.
 function landsElsewhere(n, i) {
@@ -96,10 +97,6 @@ function restTerms(ctx, to) {
     return to.flatMap((_, n) => (ctx._restAt?.get(to.slice(0, n).join('\u0000')) ?? [])
         .map((term) => [term, to.slice(n)]));
 }
-function readsRest(ctx, ref) {
-    const to = ref.plainRefPath();
-    return undefined !== ctx._restAt && (undefined === to || 0 < restTerms(ctx, to).length);
-}
 const lends = (term, parts) => (true === term.isDisjunct ? term.peg : [term]).some((arm) => !namesNothing(arm, parts));
 exports.lends = lends;
 // Whether one of them has, or may still have, what the path names.
@@ -109,9 +106,14 @@ function restSupplies(ctx, to) {
 function strayIn(ctx, v, path) {
     return strayRef(v, (ref, at) => {
         const to = [].concat(ref.plainRefPath(at));
+        ctx.readsAt(to);
         return strayHeld(ctx, to) ||
             (0, utility_1.under)(path, to) && namesNothing(v, to.slice(path.length)) && !restSupplies(ctx, to);
     });
+}
+// Whether one of them may have lent a member to what was read from a point on.
+function lent(ctx, from) {
+    return undefined !== ctx._restAt && ctx._read.slice(from).some((to) => restSupplies(ctx, to.split('\u0000')));
 }
 // Whether a path names nothing in a default that holds it, nor in what meets that.
 function strayHeld(ctx, to) {
@@ -275,8 +277,8 @@ class PrefVal extends FeatureVal_1.FeatureVal {
             return;
         }
         const peg = this.alone ?? own;
-        // A copy shares both with the default it is of, whose paths read where that stands.
-        const here = (v) => undefined !== ctx && (0, DisjunctVal_1.unread)(v) ? placed(v, ctx, this.path) : v;
+        // A copy shares both with the default it is of, whose paths and checks read where that stands.
+        const here = (v) => undefined !== ctx && ((0, DisjunctVal_1.unread)(v) || (0, DisjunctVal_1.unsettled)(v)) ? placed(v, ctx, this.path) : v;
         this.gate = () => (0, SuperFuncVal_1.superOf)(ctx, here(peg));
         // A gate that a meet has already narrowed stays narrowed: the override space only ever shrinks.
         if (null != this.narrowed) {
@@ -293,9 +295,9 @@ class PrefVal extends FeatureVal_1.FeatureVal {
     }
     // A peer of one rank meets the override space too: either's bound holds.
     overMet(peer, met, ctx) {
-        const gate = this.superpeg.canon === peer.superpeg.canon ? this.superpeg :
+        const gate = this.superpeg.same(peer.superpeg) ? this.superpeg :
             (0, FuncBaseVal_1.trialUnify)(ctx, this.superpeg.clone(ctx), peer.superpeg);
-        if (undefined === gate || met.superpeg.canon === gate.canon) {
+        if (undefined === gate || met.superpeg.same(gate)) {
             return met;
         }
         const stood = this.restand(prefInnerPeg(met), ctx, met.alone);
@@ -307,21 +309,20 @@ class PrefVal extends FeatureVal_1.FeatureVal {
     // here where the default lacks a member (ruling 40).
     readAlone(ctx, alone = this.alone ?? prefInnerPeg(this)) {
         const root = ctx._ownroot;
-        const octx = null == root ? ctx : ctx.clone({ root });
+        const octx = ctx.clone({ root: root ?? ctx.root });
+        octx._apart = true;
         const read = (beside) => (0, FuncBaseVal_1.trialUnify)(octx.holdArm(this.path, alone, beside, true), placed(alone, ctx, this.path), (0, top_1.top)());
         const at = null == root ? undefined : standing(root, this.path);
         const own = read();
         return (undefined !== own && !(0, DisjunctVal_1.unread)(own)) || undefined === at ? own : read(prefInnerPeg(at)) ?? own;
     }
-    // What the parent type lifts reads on alone, once a path of the default's may read what its peers give.
-    readOn(ctx, rctx) {
-        const was = this.alone ?? prefInnerPeg(this);
-        if ((0, DisjunctVal_1.unread)(was, (ref) => undefined !== this.alone || readsRest(rctx, ref))) {
-            const apart = ctx.holdArm(this.path, was);
-            apart._restAt = undefined;
-            const here = placed(was, ctx, this.path);
-            this.alone = (0, FuncBaseVal_1.trialUnify)(apart, here.clone(ctx, { dup: true }), (0, top_1.top)()) ?? here;
-        }
+    // What the parent type lifts reads on alone, beside the reading the default's peers narrow.
+    readOn(ctx, was) {
+        const apart = ctx.holdArm(this.path, was);
+        apart._restAt = undefined;
+        apart._apart = true;
+        const here = placed(was, ctx, this.path);
+        return (0, FuncBaseVal_1.trialUnify)(apart, here.clone(ctx, { dup: true }), (0, top_1.top)()) ?? here;
     }
     // Ruling 40: the parent arm lifts the default as read on its own, each template read at a member it meets first.
     parentArm(ctx) {
@@ -336,8 +337,9 @@ class PrefVal extends FeatureVal_1.FeatureVal {
     }
     // Only a path to a place outside the default: one into it, a peer alone can answer.
     waitsForPath(ctx) {
-        const own = this.readAlone(ctx);
-        return undefined !== own && (0, DisjunctVal_1.unread)(own, (ref) => !(0, utility_1.under)(this.path, [].concat(ref.plainRefPath())));
+        const own = undefined === this.alone && ctx.root === (ctx._ownroot ?? ctx.root) ? prefInnerPeg(this) :
+            this.readAlone(ctx);
+        return true !== this.absent && undefined !== own && (0, DisjunctVal_1.unread)(own, (ref) => !(0, utility_1.under)(this.path, [].concat(ref.plainRefPath())));
     }
     // Ruling 53: a path into the default's own place that names no member there, once all has settled.
     stray(ctx, v) {
@@ -356,9 +358,7 @@ class PrefVal extends FeatureVal_1.FeatureVal {
         out.sole = true;
         return out;
     }
-    // Unchanged on both counts is the SAME preference, returned as
-    // itself: minting a new one every pass would keep the fixpoint
-    // moving for ever.
+    // Unchanged on both counts is the same preference: a new one every pass would keep the fixpoint moving for ever.
     stand(met, gate, ctx) {
         if (met.same(prefInnerPeg(this)) && gate.same(this.superpeg)) {
             return this;
@@ -388,13 +388,12 @@ class PrefVal extends FeatureVal_1.FeatureVal {
             : undefined !== weakMet ? peer.stand(weakMet, gate, ctx)
                 : gate;
     }
-    // An arm held at the default's place, met with the peer.
-    meetArm(ctx, arm, peer, lost) {
+    // An arm held at the default's place, met with the peer, and what refused them.
+    meetArm(ctx, arm, peer) {
         const actx = ctx.holdArm(this.path, arm, peer);
         return (0, FuncBaseVal_1.inTrial)(actx, (errs) => {
             const met = (0, unify_1.unite)(actx, arm.clone(ctx, { dup: true }), freshPeer(ctx, peer), 'pref/arm');
-            lost?.(errs);
-            return 0 < errs.length || met.isNil ? undefined : met;
+            return [0 < errs.length || met.isNil ? undefined : met, errs];
         });
     }
     unify(peer, ctx) {
@@ -407,18 +406,34 @@ class PrefVal extends FeatureVal_1.FeatureVal {
         if (!this.peg.done && !(still && 0 < this.dc && undefined !== strayIn(ctx, prefInnerPeg(this), this.path))) {
             const rctx = (te ? ctx.clone({ explain: (0, utility_1.ec)(te, 'RES') }) : ctx)
                 .holdArm(this.path, prefInnerPeg(this)).holdRest(this.path, [peer]).starred();
-            this.readOn(ctx, rctx);
-            // A default its peers have met that dies once its paths read
-            // leaves the parent arm, as `x | super(x)` does.
-            if (null != this.narrowed && undefined === (0, FuncBaseVal_1.trialUnify)(rctx, this.peg.clone(ctx, { dup: true }), (0, top_1.top)())) {
+            const inner = prefInnerPeg(this);
+            this.alone = true === ctx._apart ? undefined : this.alone;
+            this.before ??= true !== ctx._apart && (0, DisjunctVal_1.unread)(inner) ? inner.clone(ctx, { dup: true }) : undefined;
+            const lone = this.alone ?? (true === ctx._apart ? undefined : this.before);
+            const from = ctx._read.length;
+            // A default its peers have met may die here, so a copy is read.
+            const met = null != this.narrowed;
+            const peg = met ? this.peg.clone(ctx, { dup: true }) : this.peg;
+            rctx.err = met ? [] : rctx.err;
+            const errs = rctx.err.length;
+            const was = still ? this.peg.canon : undefined;
+            const read = (0, unify_1.unite)(rctx, peg, (0, top_1.top)(), 'pref/resolve');
+            const dies = read.isNil || errs < rctx.err.length;
+            const borrows = lent(rctx, from);
+            // What stands beside can lend a path in the value a member the value lacks alone, and one that dies lifts as written.
+            if (undefined !== lone && (0, DisjunctVal_1.unread)(lone) && (undefined !== this.alone || dies || borrows)) {
+                const over = !met && dies || ctx.refusedSince(from);
+                this.alone = !over && (undefined !== this.alone || borrows) ? this.readOn(ctx, lone) : lone;
+            }
+            // One that dies leaves the parent arm, as `x | super(x)` does.
+            if (met && dies) {
                 out = (0, unify_1.unite)(ctx, this.parentArm(ctx), peer, 'pref/over');
                 (0, utility_1.explainClose)(te, out);
                 return out;
             }
-            const was = still ? this.peg.canon : undefined;
-            const read = (0, unify_1.unite)(rctx, this.peg, (0, top_1.top)(), 'pref/resolve');
-            // A default that reads as absent stays as written, since no value stands for it.
-            if (true !== read.isAbsent) {
+            // A default that reads as absent stays as written, since no value stands for it, and waits for nothing.
+            this.absent = true === read.isAbsent;
+            if (!this.absent) {
                 still &&= was === read.canon;
                 this.peg = read;
                 this.rank = read instanceof PrefVal ? 1 + read.rank : 0;
@@ -473,11 +488,16 @@ class PrefVal extends FeatureVal_1.FeatureVal {
                 (0, utility_1.explainClose)(te, held);
                 return held;
             }
-            const met = this.meetArm(ctx, prefInnerPeg(this), peer);
+            const cycles = ctx._depth.cycles;
+            const own = this.meetArm(ctx, inner, peer);
+            const met = own[0];
+            // A cycle refused on the way depends on how deep it was met.
+            this.tried = cycles === ctx._depth.cycles ? [peer, met, own[1]] : undefined;
+            // With no parent type but its value, what the value makes is all there is.
+            const bare = inner.same(this.superpeg);
             if (undefined !== met) {
-                // An override space the peer empties leaves the preference
-                // standing with nothing left to replace it, not a conflict.
-                const space = this.meetArm(te ? ctx.clone({ explain: (0, utility_1.ec)(te, 'GATE') }) : ctx, this.superpeg, peer);
+                // An override space the peer empties leaves the preference standing, not a conflict.
+                const space = bare ? met : this.meetArm(te ? ctx.clone({ explain: (0, utility_1.ec)(te, 'GATE') }) : ctx, this.superpeg, peer)[0];
                 const gate = undefined !== space ? space : this.superpeg;
                 const placed = true === this.fromPlace || !(0, RefVal_1.reads)(this);
                 out = (!met.done && still ? this.stray(ctx, met) : undefined) ??
@@ -489,16 +509,14 @@ class PrefVal extends FeatureVal_1.FeatureVal {
                 return out;
             }
             // The override arm is trialled too, so that a failure of its own is not the code a reader sees.
-            let lost = false;
-            const over = this.meetArm(ctx, this.parentArm(ctx), peer, (errs) => lost = (0, err_1.lostToKind)(errs));
-            if (undefined !== over) {
-                (0, utility_1.explainClose)(te, over);
-                return over;
+            const over = bare ? own : this.meetArm(ctx, this.parentArm(ctx), peer);
+            if (undefined !== over[0]) {
+                (0, utility_1.explainClose)(te, over[0]);
+                return over[0];
             }
-            // A peer that arrived already failed keeps its own refusal:
-            // that is its failure, not the default's.
+            // A peer that arrived already failed keeps its own refusal, which isn't the default's.
             out = peer.isNil ? peer : (0, err_1.makeNilErr)(ctx, 'empty', this, peer, 'unify');
-            out = lost ? (0, err_1.overKind)(ctx, out) : out;
+            out = (0, err_1.lostToKind)(over[1]) ? (0, err_1.overKind)(ctx, out) : out;
         }
         else {
             why += 'none';
@@ -512,13 +530,10 @@ class PrefVal extends FeatureVal_1.FeatureVal {
         ctx.explain && (0, utility_1.explainClose)(te, out);
         return out;
     }
+    // Two that hold one value are one only where they admit the same, which no canon prints.
     same(peer) {
-        if (null == peer) {
-            return false;
-        }
-        let pegsame = (this.peg === peer.peg) ||
-            (this.peg.isVal && this.peg.same(peer.peg));
-        return pegsame;
+        return true === peer?.isPref && (this.peg === peer.peg || this.peg.same(peer.peg)) &&
+            (this.superpeg === peer.superpeg || this.superpeg.same(peer.superpeg));
     }
     clone(ctx, spec) {
         let out = super.clone(ctx, spec);
@@ -528,6 +543,8 @@ class PrefVal extends FeatureVal_1.FeatureVal {
         }
         out.alone = this.alone;
         out.sole = this.sole;
+        out.absent = this.absent;
+        out.before = this.before;
         if (true === spec?.dup && true === this.peg?.isVal) {
             out.peg = this.peg.clone(ctx, { dup: true });
         }

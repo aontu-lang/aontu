@@ -609,6 +609,26 @@ rb2	gens	"x": (*{"a": {"b"?: $.x.c}, "c": {"d"?: $.x.a}} | (1)) & ({"a": {"b": {
 rb3	gens	"x": (*{"a": {"b"?: $.x.c}, "c": {"d"?: $.x.a}}) & ({})	{"x":{"a":{},"c":{}}}
 rb4	gens	(must({"x": $.x}, "m")) & ({"x": 1})	{"x":1}
 rb5	gens	(match({"x": $.x}, {"x": 1}, {"y": 1}, {})) & ({"x": 2})	{"x":2}
+# What a default that holds another default, or a call, writes: rows dd0 on. From
+# dd7 on, arms that write the same data though a member of one is a default, a
+# disjunction, or a map beside a check (#348).
+dd0	gens	"x": *{"k": 1, "v": (.k) + (0), "a": *{"k": 1, "v": (.k) + (0), "a": 1}}	{"x":{"a":{"a":1,"k":1,"v":1},"k":1,"v":1}}
+dd1	gens	"x": *{"j": ($.q) + (0), "a": *{"k": 1, "v": (.k) + (0)}}, "q": 3	{"q":3,"x":{"a":{"k":1,"v":1},"j":3}}
+dd2	gens	"q": {"k": 1}, "v": *(match($.q.k, 1, {"r": 1}, {"r": 2})) | ({"z": 1})	{"q":{"k":1},"v":{"r":1}}
+dd3	gens	"q": {"k": 1}, "v": (*(match($.q.k, 1, {"r": 1}, {"r": 2})) | ({"z": 1})) & ({"r": 2})	{"q":{"k":1},"v":{"r":2,"z":1}}
+dd4	gens	"q": {"k": 2}, "v": (*(match($.q.k, 1, {"r": 1}, {"r": 2})) | ({"z": 1})) & ({"r": 2})	{"q":{"k":2},"v":{"r":2}}
+dd5	gens	"k0": ({"y"?: 1}) & (*(.k1) | ({"y": 1})), "k1": ({"y"?: 1}) & (*(.k2) | ({"y": 1})), "k2": {"y": 1}	{"k0":{"y":1},"k1":{"y":1},"k2":{"y":1}}
+dd6	gens	"x": (*{"b": .k}) & ({"k": ($.z) + (1)}), "z": 3	{"x":{"b":4,"k":4},"z":3}
+dd7	gens	"v": ([*(1)]) | ([1])	{"v":[1]}
+dd8	gens	"v": ({"x": *(1)}) | ({"x": 1})	{"v":{"x":1}}
+dd9	gens	"v": ([*(1), 2]) | ([1, *(2)])	{"v":[1,2]}
+dd10	gens	"v": ([*(1), 2]) | ([1, 2])	{"v":[1,2]}
+dd11	gens	"v": ({"x": 1, "y": *(2)}) | ({"x": *(1), "y": 2})	{"v":{"x":1,"y":2}}
+dd12	gens	"v": ([*(1), 2]) | ([1, *(2)]) | ([1, 2])	{"v":[1,2]}
+dd13	gens	"v": ({"a": {"b": 1}}) | ({"a": *{"b": 1}})	{"v":{"a":{"b":1}}}
+dd14	gens	"v": ({"a": 1}) | ({"a": *(1) | (2)})	{"v":{"a":1}}
+dd15	gens	"v": ({"a": {"b": 1}}) | ({"a": ({"b": 1}) & (must(map, "m"))})	{"v":{"a":{"b":1}}}
+dd16	gens	"v": ({"a": {"b": 1}}) | ({"a": ({"b": 1}) | ({"b": *(1)})})	{"v":{"a":{"b":1}}}
 # A filter keeps a child each of whose values its condition admits, whatever
 # ranks the meet stacks on a preferred arm (ruling 51, #963), in rows fr0 on.
 fr0	gens	"x": filter({"a": *(1) | (2), "b": (2) | *(1), "c": 1}, *(1) | (2))	{"x":{"a":1,"b":1,"c":1}}

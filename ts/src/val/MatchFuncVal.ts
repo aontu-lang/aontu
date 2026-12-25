@@ -204,6 +204,7 @@ class MatchFuncVal extends FuncBaseVal {
   // a value or no data could change the arm it takes (ruling 87).
   private drive(peer: Val, ctx: AontuContext): boolean {
     const beside = ctx._besideAt?.get(this.path.join('\u0000'))
+    ctx.readsAt(['\u0001' + this.path.join('\u0000')])
     const at = peer.isTop ? beside?.[0] ?? beside?.[1] : peer
     const held = undefined === at ? ctx : ctx.holdCall(this.path, at, beside?.[1])
     this.asks ??= this.choice().map((arg: Val) => arg.done ? arg : arg.clone(ctx, { dup: true }))

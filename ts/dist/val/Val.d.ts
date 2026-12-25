@@ -1,5 +1,5 @@
 import { inspect } from 'node:util';
-import type { AontuContext } from '../ctx';
+import type { AontuContext, Met } from '../ctx';
 import { Site } from '../site';
 import type { DeclRecord } from '../rider';
 type EmitOrigin = {
@@ -102,6 +102,7 @@ declare abstract class Val {
     peg: any;
     err: any[];
     explain: any[] | null;
+    _met?: Met;
     uh?: number[];
     deps?: any;
     private _ctx;

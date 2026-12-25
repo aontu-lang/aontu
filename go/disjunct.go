@@ -3,6 +3,7 @@
 package aontu
 
 import (
+	"maps"
 	"reflect"
 	"slices"
 	"strings"
@@ -75,7 +76,7 @@ func (d *DisjunctVal) Unify(peer Val, ctx *Ctx) Val {
 	}
 
 	done := true
-	var gate []int
+	gate := map[int]Val{}
 
 	// A rider still a call resolves first: met member by member it would
 	// write its record on each (the arm mirrors TypeScript's).
@@ -122,7 +123,8 @@ func (d *DisjunctVal) Unify(peer Val, ctx *Ctx) Val {
 		ctx.untaken = nil
 		ctx.slot = slot
 		placed := m.isFromPlace() || (!isTop(peer) && !readsPlaceBy(m))
-		r := ctx.holdArm(d.path, prefInnerPeg(m), member, false, func() Val { return unite(ctx, m, freshPeer(member)) })
+		mine := freshPeer(member)
+		r := ctx.holdArm(d.path, prefInnerPeg(m), member, false, func() Val { return unite(ctx, m, mine) })
 		// An arm's path into its own place that names nothing fails the arm, once all has settled.
 		errs := ctx.err
 		failed := len(errs) > 0 || r.Nil() || holdsUnmetNil(r) ||
@@ -145,7 +147,7 @@ func (d *DisjunctVal) Unify(peer Val, ctx *Ctx) Val {
 			if _, ok := m.(*PrefVal); ok && !isTop(peer) {
 				// A candidate for the admission gate below: a non-pref,
 				// non-top peer met a preference inside this disjunction.
-				gate = append(gate, i)
+				gate[i] = mine
 			}
 		}
 	}
@@ -153,27 +155,27 @@ func (d *DisjunctVal) Unify(peer Val, ctx *Ctx) Val {
 	// An arm `*x` is the arm `x` of rank one, with no parent type: a peer
 	// its own value refuses kills it.
 	wait, waits := false, false
-	for _, gI := range gate {
-		// The trial is against a CLONE: the preferred value must stay
-		// pristine for the surviving preference (the matchFunc precedent
-		// in generate.go).
-		inner := prefInnerPeg(d.peg[gI].(*PrefVal))
+	for _, gI := range slices.Sorted(maps.Keys(gate)) {
+		pref := d.peg[gI].(*PrefVal)
 		ctx.slot = slot
-		var errs []*NilVal
-		met := ctx.holdArm(d.path, inner, member, false, func() (out Val) {
-			errs = inTrial(ctx, func() { out = unite(ctx, instanceClone(inner, cp(d.path)), instanceClone(peer, cp(d.path))) })
-			return out
-		})
-		if 0 < len(errs) || met.Nil() {
+		var met Val
+		var refused []*NilVal
+		if nil != pref.tried && pref.tried.peer == gate[gI] {
+			met, refused = pref.tried.met, pref.tried.refused
+		} else {
+			met, refused = pref.meetArm(ctx, prefInnerPeg(pref), member)
+		}
+		if nil == met {
 			oval[gI] = nil
-			lost = d.lose(written, errs) || lost
-		} else if unread(met) {
+			lost = d.lose(written, refused) || lost
+		} else if unsettled(met) {
 			// Its gate can't answer yet, so the arm stands with no parent type to fall back on, where paths can read it.
-			wait = !ctx.still
-			if p, ok := oval[gI].(*PrefVal); ok && isBag(peer) {
+			reads := unread(met)
+			wait = wait || reads && !ctx.still
+			if p, ok := oval[gI].(*PrefVal); ok && (isBag(peer) || !reads) {
 				oval[gI] = p.armAlone()
 			} else {
-				waits = true
+				waits = waits || reads
 			}
 		}
 	}
@@ -358,32 +360,49 @@ func unread(v Val) bool {
 	return unreadWhich(v, func(*RefVal) bool { return true })
 }
 
-// unreadWhich: whether a value holds an unread path that `which` takes.
-func unreadWhich(v Val, which func(*RefVal) bool) bool {
-	in := func(k Val) bool { return unreadWhich(k, which) }
+// inParts: whether `which` takes a member, a term or an argument of a value.
+func inParts(v Val, which func(Val) bool) bool {
 	switch n := v.(type) {
-	case *RefVal:
-		return which(n)
 	case *PrefVal:
-		return in(n.peg)
+		return which(n.peg)
 	case *MapVal:
-		for _, k := range n.keys {
-			if in(n.peg[k]) {
-				return true
-			}
-		}
+		return slices.ContainsFunc(n.keys, func(k string) bool { return which(n.peg[k]) })
 	case *ListVal:
-		return slices.ContainsFunc(n.peg, in)
+		return slices.ContainsFunc(n.peg, which)
 	case *ConjunctVal:
-		return slices.ContainsFunc(n.peg, in)
+		return slices.ContainsFunc(n.peg, which)
 	case *DisjunctVal:
-		return slices.ContainsFunc(n.peg, in)
+		return slices.ContainsFunc(n.peg, which)
 	case *FuncVal:
-		return slices.ContainsFunc(n.peg, in)
+		return slices.ContainsFunc(n.peg, which)
 	case *PlusOpVal:
-		return slices.ContainsFunc(n.peg, in)
+		return slices.ContainsFunc(n.peg, which)
 	}
 	return false
+}
+
+// unreadWhich: whether a value holds an unread path that `which` takes.
+func unreadWhich(v Val, which func(*RefVal) bool) bool {
+	if n, ok := v.(*RefVal); ok {
+		return which(n)
+	}
+	return inParts(v, func(k Val) bool { return unreadWhich(k, which) })
+}
+
+// Whether a path, a call, a sum, or a check in it still waits; a kind that nothing meets waits for nothing.
+func unsettled(v Val) bool {
+	if DONE == v.Dc() {
+		return false
+	}
+	switch n := v.(type) {
+	case *RefVal, *FuncVal, *PlusOpVal:
+		return true
+	case *ConstraintVal:
+		return nil != n.pending
+	case *ExpectVal:
+		return unsettled(n.peg)
+	}
+	return inParts(v, unsettled)
 }
 
 func (d *DisjunctVal) forGen(ctx *Ctx) (Val, bool) {
@@ -741,7 +760,8 @@ func valSame(a, b Val) bool {
 	}
 	if ap, ok := a.(*PrefVal); ok {
 		if bp, ok := b.(*PrefVal); ok {
-			return valSame(ap.peg, bp.peg)
+			// Two that hold one value are one only where they admit the same, which no canon prints.
+			return valSame(ap.peg, bp.peg) && valSame(ap.superpeg, bp.superpeg)
 		}
 	}
 	if ac, ok := a.(*ConstraintVal); ok {
@@ -804,6 +824,9 @@ func valSame(a, b Val) bool {
 	case *RefVal:
 		p, ok := b.(*RefVal)
 		return ok && n.sameAs(p) && n.waits == p.waits
+	case *RecurseVal:
+		p, ok := b.(*RecurseVal)
+		return ok && n.sameTarget(p) && (nil == n.reask) == (nil == p.reask)
 	case *PlusOpVal:
 		p, ok := b.(*PlusOpVal)
 		return ok && slices.EqualFunc(n.peg, p.peg, samePart)

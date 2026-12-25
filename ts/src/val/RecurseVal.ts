@@ -70,6 +70,15 @@ class RecurseVal extends FeatureVal {
     return out
   }
 
+  private sameTarget(peer: any): boolean {
+    return true === peer?.isRecurse && this.target.length === peer.target.length &&
+      this.target.every((s, i) => s === peer.target[i])
+  }
+
+  same(peer: any): boolean {
+    return this.sameTarget(peer) && (undefined === this.reask) === (undefined === peer.reask)
+  }
+
   // What the path comes to now: this recursion again, or a value that doesn't lead back.
   private asked(ctx: AontuContext): Val {
     const path: any = this.reask
@@ -143,8 +152,7 @@ class RecurseVal extends FeatureVal {
     }
 
     // The same fixpoint twice is one fixpoint.
-    if (true === p.isRecurse && this.target.length === p.target.length
-      && this.target.every((s, i) => s === p.target[i])) {
+    if (this.sameTarget(p)) {
       return undefined === this.reask ? this : peer
     }
 
@@ -170,11 +178,12 @@ class RecurseVal extends FeatureVal {
       // past the depth budget with the same value: where a level is tried twice, each would double the work.
       const refused = ctx._depth.of.get(key)
       if (undefined !== refused) {
-        if ((ctx.err as any[]).includes(refused)) {
+        if (ctx.stands(refused)) {
           return refused
         }
         if ((ctx.tooDeep.get(key + '\u0000' + peer.canon) ?? Infinity) <= this.xc) {
           ctx._depth.cycles++
+          ctx.refuses()
           return makeNilErr(ctx, 'unify_cycle', this, peer)
         }
       }

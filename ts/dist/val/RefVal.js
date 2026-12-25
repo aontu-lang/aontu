@@ -394,6 +394,13 @@ function landedAt(ctx, tmpl, to) {
 const aliasname_2 = require("../aliasname");
 const rider_1 = require("../rider");
 const IdentFuncVal_1 = require("./IdentFuncVal");
+// A copy of a reading, its calls' arguments standing where they do.
+function placedCopy(v, ctx) {
+    const out = v.clone(ctx, { dup: true, path: v.path });
+    (0, Val_1.repathInstance)(out, out.path);
+    return out;
+}
+const recorded = (ctx, errs) => errs.filter((e) => !ctx.err.includes(e)).forEach((e) => ctx.err.push(e));
 class RefVal extends FeatureVal_1.FeatureVal {
     constructor(spec, ctx) {
         super(spec, ctx);
@@ -423,6 +430,8 @@ class RefVal extends FeatureVal_1.FeatureVal {
         this.fdepth = 0;
         // A relative path an emit's body writes as a spread, which the binding leaves to the node (ruling 146).
         this.unbound = false;
+        // The path as written that this is a copy of.
+        this.written = this.id;
         this.peg = [];
         // The field initialiser (absolute = false) has just run, so only
         // the spec can carry absoluteness in (RefVal.clone re-passes it).
@@ -493,10 +502,12 @@ class RefVal extends FeatureVal_1.FeatureVal {
         const te = ctx.explain && (0, utility_1.explainOpen)(ctx, ctx.explain, 'Ref', this, peer);
         let out = this;
         if (this.id !== peer.id) {
-            let found = this.lands ? undefined : this.find(ctx);
+            // The meet is made here, not where a reading begins or ends: a recursion takes this frame at every level.
+            const begun = this.lands ? undefined : this.begin(ctx, te);
             // `?? this` makes resolved non-nullish, so an unresolved reference
             // takes the RefVal arm below rather than a separate null arm.
-            const resolved = found ?? this;
+            const resolved = (undefined === begun?.rctx ? begun?.found :
+                this.end(ctx, begun, (0, unify_1.unite)(begun.rctx, begun.found, (0, top_1.top)(), 'ref'))) ?? this;
             // A path a copy reads again resolves here; any other reference found waits for its own place.
             if (resolved instanceof RefVal && (resolved === this || true !== resolved.again)) {
                 if (peer.isTop) {
@@ -514,19 +525,8 @@ class RefVal extends FeatureVal_1.FeatureVal {
                 }
             }
             else {
-                // A NAME IS WHERE THE VALUE ENTERED THIS PATH; find() answers
-                // a clone, so the use travels with it.
-                const aname = this.aliasName;
-                if (undefined !== aname) {
-                    resolved.site.via = {
-                        row: this.site.row, col: this.site.col,
-                        url: this.site.url, src: this.site.src, name: aname,
-                    };
-                }
-                // One to be asked again is asked once a pass.
                 const rctx = undefined === ctx._callAt ? ctx : Object.assign(Object.create(ctx), { _callAt: undefined });
-                out = peer.isTop && undefined !== resolved.reask ? resolved :
-                    (0, unify_1.unite)(te ? rctx.clone({ explain: (0, utility_1.ec)(te, 'RES') }) : rctx, resolved, peer, 'ref');
+                out = peer.isTop ? resolved : (0, unify_1.unite)(te ? rctx.clone({ explain: (0, utility_1.ec)(te, 'MET') }) : rctx, resolved, peer, 'ref');
                 if (!this.absolute && !out.isNil) {
                     const kept = peer.isTop || true === out.isConjunct ? out :
                         out.clone(ctx, { path: out.path });
@@ -537,6 +537,63 @@ class RefVal extends FeatureVal_1.FeatureVal {
             out.dc = type_1.DONE === out.dc ? type_1.DONE : this.dc + 1;
         }
         (0, utility_1.explainClose)(te, out);
+        return out;
+    }
+    readingKey(ctx) {
+        return [this.written, this.mark.type, this.mark.hide, this.mark._hide_found, this.copyFound, this.rxc,
+            this.template, ctx.path.length, ...ctx.path, ...this.path].join('\u0000');
+    }
+    // What it names, met with top where it stands. The copies of a written path share that: what a second reading at a
+    // place makes is kept for the pass, and one met inside its own reading leads back with no key between: a cycle, both.
+    begin(ctx, te) {
+        const key = this.readingKey(ctx);
+        const here = ctx.taken.get(key) ?? [];
+        const open = here.find((r) => undefined === r.met && r.root === ctx.root);
+        if (undefined !== open) {
+            // Each maybe() asked since is led back to, too.
+            Array.from(ctx._asking.keys()).slice(open.asked).forEach((at) => ctx.asksBack(at));
+            open.back = (0, err_1.makeNilErr)(ctx, 'path_cycle', this);
+            return { found: open.back };
+        }
+        const was = here.find((r) => ctx.metAgain(r.met));
+        if (undefined !== was?.val) {
+            recorded(ctx, was.errs);
+            this.waits = this.leads = undefined;
+            return { found: was.val.isNil ? was.val : placedCopy(was.val, ctx) };
+        }
+        const from = ctx._read.length;
+        const found = this.find(ctx);
+        if (null == found || (found instanceof RefVal && true !== found.again)) {
+            return { found };
+        }
+        // A NAME IS WHERE THE VALUE ENTERED THIS PATH; find() answers a clone, so the use travels with it.
+        const aname = this.aliasName;
+        if (undefined !== aname) {
+            found.site.via = {
+                row: this.site.row, col: this.site.col,
+                url: this.site.url, src: this.site.src, name: aname,
+            };
+        }
+        // One to be asked again is asked once a pass.
+        if (found.done || undefined !== found.reask) {
+            return { found: found.done ? (0, unify_1.unite)(ctx, found, (0, top_1.top)(), 'ref') : found };
+        }
+        const mine = was ?? { root: ctx.root, asked: 0 };
+        mine.met = mine.back = undefined;
+        mine.asked = ctx._asking.size;
+        ctx.taken.set(key, undefined === was ? here.concat(mine) : here);
+        const err = [];
+        const rctx = Object.assign(Object.create(te ? ctx.clone({ explain: (0, utility_1.ec)(te, 'RES') }) : ctx), { _callAt: undefined, err, _around: ctx.around(err) });
+        return { found, rctx, mine, again: undefined !== was, from };
+    }
+    end(ctx, begun, read) {
+        const [mine, err] = [begun.mine, begun.rctx.err];
+        const out = err.find((e) => e === mine.back) ?? read;
+        recorded(ctx, err);
+        if (begun.again) {
+            Object.assign(mine, { val: out.isNil ? out : placedCopy(out, ctx), errs: err });
+        }
+        mine.met = ctx.metSince(begun.from);
         return out;
     }
     // A path waits for a call, but one of those being `made`, with the paths it leads through.
@@ -585,6 +642,7 @@ class RefVal extends FeatureVal_1.FeatureVal {
         let refpath = [];
         let pI = 0;
         if (isprefixpath) {
+            ctx.readsAt(pegged);
             let degenerate = 0 === this.path.length;
             let target = [];
             for (let i = 0; i < spelled.length && !degenerate; i++) {
@@ -654,6 +712,7 @@ class RefVal extends FeatureVal_1.FeatureVal {
                 return absent;
             }
             refpath = there;
+            ctx.readsAt(refpath);
             let node = ctx.root;
             let nopath = offtop;
             let held;
@@ -1008,6 +1067,7 @@ class RefVal extends FeatureVal_1.FeatureVal {
         out.fdepth = this.fdepth;
         out.unbound = this.unbound;
         out.froot = (0, Val_1.landing)(this, out.path);
+        out.written = this.written;
         return out;
     }
     // THE KEY THIS REFERENCE RESOLVES AGAINST, or undefined for a path

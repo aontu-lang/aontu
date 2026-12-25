@@ -4,6 +4,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.DisjunctVal = void 0;
 exports.meetRanked = meetRanked;
 exports.unread = unread;
+exports.unsettled = unsettled;
 const type_1 = require("../type");
 const err_1 = require("../err");
 const exactjson_1 = require("../exactjson");
@@ -107,8 +108,9 @@ class DisjunctVal extends JunctionVal_1.JunctionVal {
                 const trialErr = [];
                 ctx.err = trialErr;
                 const placed = true === v.fromPlace || (!peer.isTop && !(0, RefVal_1.reads)(v));
+                const mine = (0, PrefVal_1.freshPeer)(ctx, member);
                 oval[vI] = (0, unify_1.unite)((te ? ctx.clone({ explain: (0, utility_1.ec)(te, 'DIST:' + vI) }) : ctx)
-                    .holdArm(this.path, (0, PrefVal_1.prefInnerPeg)(v), member), v, (0, PrefVal_1.freshPeer)(ctx, member), 'dj-peer');
+                    .holdArm(this.path, (0, PrefVal_1.prefInnerPeg)(v), member), v, mine, 'dj-peer');
                 // An arm's path into its own place that names nothing fails the arm, once all has settled.
                 if (0 < trialErr.length || holdsUnmetNil(oval[vI]) ||
                     (ctx.settle && !ctx.aside && undefined !== (0, PrefVal_1.strayIn)(ctx, oval[vI], this.path))) {
@@ -119,7 +121,7 @@ class DisjunctVal extends JunctionVal_1.JunctionVal {
                     // A candidate for the admission gate below: a non-pref,
                     // non-top peer met a preference inside this disjunction.
                     ;
-                    (gate = gate ?? []).push(vI);
+                    (gate = gate ?? []).push([vI, mine]);
                 }
                 else if (true === v.parentType) {
                     oval[vI] = parentMarked(ctx, oval[vI], true);
@@ -132,22 +134,24 @@ class DisjunctVal extends JunctionVal_1.JunctionVal {
             if (undefined !== gate) {
                 // An arm `*x` is the arm `x` of rank one, with no parent type:
                 // a peer its own value refuses kills it.
-                for (const gI of gate) {
-                    const admitErr = [];
-                    ctx.err = admitErr;
+                for (const gated of gate) {
+                    const gI = gated[0];
                     // The trial is against a CLONE: the preferred value must
                     // stay pristine for the surviving preference (the
                     // MatchFuncVal.resolve precedent).
-                    const inner = (0, PrefVal_1.prefInnerPeg)(this.peg[gI]);
-                    const met = (0, unify_1.unite)(ctx.holdArm(this.path, inner, member), inner.clone(ctx, { dup: true }), peer.clone(ctx, { dup: true }), 'dj-admit');
-                    if (0 < admitErr.length || met.isNil) {
+                    const pref = this.peg[gI];
+                    const tried = pref.tried?.[0] === gated[1] ? pref.tried.slice(1) :
+                        pref.meetArm(ctx, (0, PrefVal_1.prefInnerPeg)(pref), member);
+                    const met = tried[0];
+                    if (undefined === met) {
                         oval[gI] = NilVal_1.TRIAL_NIL;
-                        lost = this.lose(written, admitErr) || lost;
+                        lost = this.lose(written, tried[1]) || lost;
                     }
-                    else if (unread(met)) {
+                    else if (unsettled(met)) {
                         // Its gate can't answer yet, so the arm stands with no parent type to fall back on, where paths can read it.
-                        const stands = true === peer.isBag && oval[gI] instanceof PrefVal_1.PrefVal;
-                        waits = !stands || true === waits;
+                        const reads = unread(met);
+                        const stands = oval[gI] instanceof PrefVal_1.PrefVal && (true === peer.isBag || !reads);
+                        waits = reads ? !stands || true === waits : waits;
                         oval[gI] = stands ? oval[gI].armAlone(ctx) : oval[gI];
                     }
                 }
@@ -203,8 +207,8 @@ class DisjunctVal extends JunctionVal_1.JunctionVal {
         else {
             out = new DisjunctVal({ peg: oval }, ctx);
             this.place(out);
+            out.dc = done ? type_1.DONE : this.dc + 1;
         }
-        out.dc = done ? type_1.DONE : this.dc + 1;
         if (annotated) {
             (0, unify_1.ride)(out, undefined, peer);
         }
@@ -376,6 +380,12 @@ function inParts(v, which) {
 function unread(v, which) {
     const n = (0, PrefVal_1.prefInnerPeg)(v);
     return true === n.isRef ? undefined === which || which(n) : inParts(n, (k) => unread(k, which));
+}
+// Whether a path, a call, a sum, or a check in it still waits; a kind that nothing meets waits for nothing.
+function unsettled(v) {
+    const n = true === v.isExpect ? v.peg : (0, PrefVal_1.prefInnerPeg)(v);
+    return true !== n.done && (true === n.isRef || true === n.isFunc || true === n.isOp || null != n.pending ||
+        inParts(n, unsettled));
 }
 function dedupArms(ctx, oval, ranked) {
     // Dedup: duplicate Vals in the disjunct are replaced with the
@@ -583,8 +593,11 @@ function armsAlike(arms, ctx, plain) {
     return { out: first };
 }
 function genShape(v, out) {
-    if (true === v?.isPref || true === v?.isDisjunct) {
-        return genShape(v.isPref ? v.peg : v.arm(), out);
+    // A bag may stand beside its checks.
+    const held = true === v?.isPref ? v.peg : true === v?.isDisjunct ? v.arm() :
+        true === v?.isConjunct ? v.peg.find((t) => true === t.isBag) : undefined;
+    if (undefined !== held) {
+        return genShape(held, out);
     }
     if ('number' === typeof out && true === v?.isScalar) {
         return (true === v.isInteger ? 'i' : true === v.isNumber ? 'f' : 'n') + (0, exactjson_1.exactJSON)(out);
@@ -606,5 +619,5 @@ function holdsUnmetNil(v) {
     return true === v?.isMap ?
         Object.keys(v.peg).some((k) => !v.optionalKeys.includes(k) && unmet(v.peg[k])) :
         true === v?.isList && v.peg.some(unmet);
-} /* node:coverage ignore next 8 */
+} /* node:coverage ignore next 9 */
 //# sourceMappingURL=DisjunctVal.js.map

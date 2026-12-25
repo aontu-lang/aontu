@@ -80,6 +80,10 @@ const NullVal_1 = require("../dist/val/NullVal");
         (0, expect_1.expect)(() => G('*lower(1.1)&2')).throws(/Cannot unify/);
         (0, expect_1.expect)(() => G('*lower(1.1)&a')).throws(/Cannot unify/);
     });
+    (0, node_test_1.test)('copy-leaves-its-original', () => {
+        const t = 't: *(*{r: min(1)} | {}) & when(1, 1, *{y: .z}) & {z: integer}\n';
+        (0, expect_1.expect)((0, aontu_1.vet)(t + 'v: $.t\n', '{}').verdict).equal((0, aontu_1.vet)(t, '{}').verdict);
+    });
     (0, node_test_1.test)('numeric-leaf-override', () => {
         let a0 = new aontu_1.Aontu();
         let G = a0.generate.bind(a0);

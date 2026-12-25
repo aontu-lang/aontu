@@ -194,8 +194,8 @@ func clonePathRec(v Val, path []string, deep bool) Val {
 	out.setUnplaced(v.isUnplaced())
 	out.setParentType(v.isParentType())
 	out.setFromPlace(v.isFromPlace())
+	out.setMet(out, v.metBy(v))
 	if out != v {
-		out.setDriven(nil, nil)
 		setSprOn(out, sprOf(v))
 		out.(sprVal).setSid(v.(sprVal).getSid())
 	}
@@ -367,7 +367,7 @@ func clonePathKind(v Val, path []string, deep bool) Val {
 		// so far have left, and resuper() reapplies it whenever the gate
 		// is recomputed. Dropping it widened a pinned default back out.
 		out := &PrefVal{peg: peg, superpeg: n.superpeg,
-			narrowed: n.narrowed, alone: n.alone, sole: n.sole, rank: n.rank}
+			narrowed: n.narrowed, alone: n.alone, sole: n.sole, absent: n.absent, before: n.before, rank: n.rank}
 		out.dc = n.dc
 		out.site.sp = n.site.sp
 		out.path = overlayPath(path, n.path)
@@ -379,7 +379,7 @@ func clonePathKind(v Val, path []string, deep bool) Val {
 		// level it came from left off (BUGS.md §57).
 		out := &RefVal{absolute: n.absolute, prefix: n.prefix, hideFound: n.hideFound, copyFound: n.copyFound,
 			expansion: n.expansion, rxc: n.rxc, quoted: n.quoted, global: n.global, filed: n.filed, fileDepth: n.fileDepth,
-			unbound: n.unbound}
+			unbound: n.unbound, source: n.asWritten()}
 		out.dc = n.dc
 		out.site.sp = n.site.sp
 		// A `&`-spelt path (rootPaths) overlaid on an instance's drops the marker the instance has no segment for.

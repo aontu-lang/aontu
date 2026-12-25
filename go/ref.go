@@ -46,6 +46,15 @@ type RefVal struct {
 	leads   *RefVal
 	// unbound: a relative path an emit's body writes as a spread, which the binding leaves to the node (ruling 146).
 	unbound bool
+	// source: the path as written that this is a copy of.
+	source *RefVal
+}
+
+func (rv *RefVal) asWritten() *RefVal {
+	if nil != rv.source {
+		return rv.source
+	}
+	return rv
 }
 
 // walkOutcome says how a reference walk ended: it landed on a value,
@@ -456,7 +465,7 @@ func (rv *RefVal) Unify(peer Val, ctx *Ctx) Val {
 	var out Val
 	var found Val
 	if !rv.lands {
-		found = rv.find(ctx, false)
+		found = rv.read(ctx, slot)
 	}
 	if found == nil {
 		// Not yet resolved: defer.
@@ -486,14 +495,9 @@ func (rv *RefVal) Unify(peer Val, ctx *Ctx) Val {
 		if slot == nil {
 			slot = rv.path
 		}
-		ctx.slot = slot
-		if name, ok := rv.aliasName(); ok {
-			found.setVia(rv.site.sp, rv.site.url, name)
-		}
-		// One to be asked again is asked once a pass.
-		if rec, ok := found.(*RecurseVal); ok && nil != rec.reask && isTop(peer) {
-			out = rec
-		} else {
+		out = found
+		if !isTop(peer) {
+			ctx.slot = slot
 			call := ctx.callAt
 			ctx.callAt = nil
 			out = unite(ctx, found, peer)
@@ -510,6 +514,86 @@ func (rv *RefVal) Unify(peer Val, ctx *Ctx) Val {
 	if out.Dc() != DONE {
 		out.setDc(rv.dc + 1)
 	}
+	return out
+}
+
+// read is what the path names, met with top where it stands. The copies of a written path share that: what a second
+// reading at a place makes is kept for the pass, and one met inside its own reading leads back with no key between.
+func (rv *RefVal) read(ctx *Ctx, slot []string) Val {
+	if nil == slot {
+		slot = rv.path
+	}
+	if nil == ctx.pass {
+		ctx.begins(ctx.cc)
+	}
+	key := readingKey{rv.asWritten(), rv.mtype, rv.mhide, rv.hideFound, rv.copyFound, rv.template, rv.rxc,
+		strings.Join(slot, "\x00"), strings.Join(rv.path, "\x00")}
+	here := ctx.pass.taken[key]
+	var was *reading
+	for _, r := range here {
+		if nil == r.met && r.root == ctx.root {
+			// Each maybe() asked since is led back to, too.
+			for _, at := range slices.Sorted(maps.Keys(ctx.asking)) {
+				if _, before := r.asked[at]; !before {
+					ctx.asksBack(at)
+				}
+			}
+			r.back = makeNilErr(ctx, "path_cycle", rv, nil)
+			return r.back
+		}
+		if nil == was && ctx.metAgain(r.met, nil, nil) {
+			was = r
+		}
+	}
+	recorded := func(errs []*NilVal) {
+		for _, e := range errs {
+			ctx.adderr(e)
+		}
+	}
+	if nil != was && nil != was.val {
+		recorded(was.errs)
+		rv.waits, rv.leads = "", nil
+		if was.val.Nil() {
+			return was.val
+		}
+		return instanceClone(was.val, was.val.vpath())
+	}
+
+	from := ctx.mark()
+	found := rv.find(ctx, false)
+	if fr, chain := found.(*RefVal); nil == found || chain && !fr.again {
+		return found
+	}
+	if name, ok := rv.aliasName(); ok {
+		found.setVia(rv.site.sp, rv.site.url, name)
+	}
+	// One to be asked again is asked once a pass.
+	if rec, ok := found.(*RecurseVal); ok && nil != rec.reask {
+		return found
+	}
+	ctx.slot = slot
+	if DONE == found.Dc() {
+		return unite(ctx, found, top())
+	}
+	mine := was
+	if nil == mine {
+		mine = &reading{root: ctx.root}
+		ctx.pass.taken[key] = append(here, mine)
+	}
+	mine.met, mine.back, mine.asked = nil, nil, maps.Clone(ctx.asking)
+	errs, call, stands := ctx.err, ctx.callAt, ctx.around()
+	ctx.err, ctx.callAt = stands, nil
+	out := unite(ctx, found, top())
+	made := ctx.err[len(stands):]
+	ctx.err, ctx.callAt = errs, call
+	recorded(made)
+	if nil != mine.back && slices.Contains(made, mine.back) {
+		out = mine.back
+	}
+	if nil != was {
+		mine.val, mine.errs = instanceClone(out, out.vpath()), made
+	}
+	mine.met = ctx.metSince(from, nil, nil, nil)
 	return out
 }
 
@@ -871,7 +955,7 @@ func pendingCall(v Val) bool {
 // readsOwnArm: whether a choice in what stands at a place, or a template there gives, holds a path into its own place,
 // which its arm answers there alone.
 func readsOwnArm(v Val, at []string) bool {
-	kid := func(k Val) bool { return readsOwnArm(k, k.vpath()) }
+	kid := func(k Val, key string) bool { return readsOwnArm(k, append(cp(at), key)) }
 	switch n := v.(type) {
 	case *DisjunctVal, *PrefVal:
 		return unreadWhich(v, func(r *RefVal) bool {
@@ -882,9 +966,11 @@ func readsOwnArm(v Val, at []string) bool {
 		return DONE != n.dc && slices.ContainsFunc(n.peg, func(t Val) bool { return readsOwnArm(t, at) })
 	case *MapVal:
 		return DONE != n.dc && (nil != n.spread && readsOwnArm(n.spread, at) ||
-			slices.ContainsFunc(n.keys, func(k string) bool { return kid(n.peg[k]) }))
+			slices.ContainsFunc(n.keys, func(k string) bool { return kid(n.peg[k], k) }))
 	case *ListVal:
-		return DONE != n.dc && (nil != n.spread && readsOwnArm(n.spread, at) || slices.ContainsFunc(n.peg, kid))
+		i := -1
+		return DONE != n.dc && (nil != n.spread && readsOwnArm(n.spread, at) ||
+			slices.ContainsFunc(n.peg, func(k Val) bool { i++; return kid(k, strconv.Itoa(i)) }))
 	}
 	return false
 }
@@ -1157,6 +1243,7 @@ func (rv *RefVal) find(ctx *Ctx, snap bool) Val {
 			}
 			target = append(target, seg)
 		}
+		ctx.readsAt(strings.Join(target, "\x00"))
 		if degenerate {
 			return makeNilErr(ctx, "path_cycle", rv, nil)
 		}
@@ -1220,6 +1307,7 @@ func (rv *RefVal) find(ctx *Ctx, snap bool) Val {
 		return absentAt(rv, rv.path)
 	}
 
+	ctx.readsAt(strings.Join(refpath, "\x00"))
 	node, outcome := rv.walkFrom(ctx, ctx.root, refpath, true)
 
 	if walkFound != outcome && rv.absolute && nil != ctx.fixroot &&
@@ -1300,7 +1388,7 @@ func (rv *RefVal) find(ctx *Ctx, snap bool) Val {
 		return nil
 	}
 	// A path reads the value a place computes where the place stands (ruling 104), so it waits for it.
-	if _, named := rv.aliasKey(); !snap && !named && (pendingCall(node) || !ctx.still && readsOwnArm(node, node.vpath())) {
+	if _, named := rv.aliasKey(); !snap && !named && (pendingCall(node) || !ctx.still && readsOwnArm(node, refpath)) {
 		rv.waits = fmt.Sprintf("%q", refpath)
 		return nil
 	}

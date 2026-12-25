@@ -1054,6 +1054,7 @@ func (c *ConstraintVal) condition(ctx *Ctx, arg, peer Val) Val {
 // placed: the map, list or scalar a must stands beside, which is the one it meets or what its meet holds, with what
 // stands beside that.
 func (c *ConstraintVal) placed(ctx *Ctx, peer Val) Val {
+	ctx.readsAt("\x01" + strings.Join(c.path, "\x00"))
 	beside := ctx.besideAt[strings.Join(c.path, "\x00")]
 	at := peer
 	if nil == at || isTop(at) {

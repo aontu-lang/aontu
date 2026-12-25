@@ -90,7 +90,7 @@ func readKey(ctx *Ctx, k, m Val, slot []string) Val {
 	kctx.settle, kctx.still = false, false
 	last := ""
 	for cc := 0; DONE != out.Dc() && cc < maxcc; cc++ {
-		kctx.cc, kctx.tooDeep = cc, map[string]int{}
+		kctx.begins(cc)
 		kctx.slot = slot
 		out = unite(&kctx, out, top())
 		now := out.Canon()
@@ -671,6 +671,7 @@ func stagedDrive(ctx *Ctx, f *FuncVal, base []string) bool {
 // or no data could change the arm it takes (ruling 87).
 func matchDrive(ctx *Ctx, f *FuncVal, base []string, peer Val) bool {
 	idx := stagedArgIdx(f)
+	ctx.readsAt("\x01" + strings.Join(f.path, "\x00"))
 	beside := ctx.besideAt[strings.Join(f.path, "\x00")]
 	if nil == peer || isTop(peer) {
 		if peer = beside.data; nil == peer {
@@ -838,7 +839,7 @@ func stagedDriveAt(ctx *Ctx, f *FuncVal, base []string, idx []int, seen bool) bo
 	for _, i := range idx {
 		if f.peg[i].Dc() != DONE {
 			ctx.slot = base
-			f.peg[i].setDriven(nil, nil)
+			f.peg[i].setMet(nil, nil)
 			driven := unite(ctx, f.peg[i], top())
 			if driven != f.peg[i] {
 				if nil == f.writtenArgs {

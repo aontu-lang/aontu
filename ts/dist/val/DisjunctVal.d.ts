@@ -23,5 +23,6 @@ declare class DisjunctVal extends JunctionVal {
     arm(): Val;
 }
 declare function unread(v: any, which?: (ref: any) => boolean): boolean;
+declare function unsettled(v: any): boolean;
 declare function meetRanked(ctx: AontuContext, a: Val, b: Val): Val;
-export { DisjunctVal, meetRanked, unread, };
+export { DisjunctVal, meetRanked, unread, unsettled, };

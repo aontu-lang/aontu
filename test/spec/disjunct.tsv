@@ -88,6 +88,15 @@ disjunct-optional-differs-stays	canon	x:{a?:1,b:1}|{b?:1,a:1}	{"x":{"a"?:1,"b":1
 # the spread is part of the shape now, and its base case must still
 # generate.)
 disjunct-optional-differs-resolved	gens	x:{a?:1,b:1}|{b?:1,a:1}	{"x":{"a":1,"b":1}}
+# What a member writes counts, however it's written: a default its value, a
+# disjunction its strongest arm, a map beside a check the map. The kind of
+# number still tells two arms apart.
+disjunct-written-by-a-default	gens	x: {a: *1.0} | {a: 1.0}	{"x":{"a":1}}
+disjunct-written-by-a-default-another-number	errc	x: {a: *1.0} | {a: 1}	disjunct_no_gen
+disjunct-written-by-a-disjunction	gens	x: {a: 1.0} | {a: *1.0 | 2}	{"x":{"a":1}}
+disjunct-written-by-a-disjunction-another-number	errc	x: {a: 1} | {a: *1.0 | 2}	disjunct_no_gen
+disjunct-written-beside-a-check	gens	x: {a: {b: 1.0} & must(map, "m")} | {a: {b: 1.0}}	{"x":{"a":{"b":1}}}
+disjunct-written-beside-a-check-another-number	errc	x: {a: {b: 1.0} & must(map, "m")} | {a: {b: 1}}	disjunct_no_gen
 disjunct-null-top-unresolved	errc	x:null|any	disjunct_no_gen
 disjunct-top-null-unresolved	errc	x:any|null	disjunct_no_gen
 disjunct-scalar-unresolved	errc	x:1|2	disjunct_no_gen

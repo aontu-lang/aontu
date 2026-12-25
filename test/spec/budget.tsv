@@ -328,7 +328,7 @@ budget-depth-self-read-in-an-optional-member	errc	x: {&: {c: $.y.a}, b: 3, a?: (
 budget-depth-self-read-through-two-generators	errc	x: each({c: pack({&: {c: 1}, c: $.x}, _)}, _)	unify_cycle
 budget-depth-self-read-through-two-generators-twice	errc	x: each({c: pack({&: map, c: $.x, b: $.x.a}, _)}, _)	unify_cycle
 budget-depth-self-read-as-a-generators-template	errc	x: pack({&: $.x, c: 1, b: {c: $.x}}, {a: _})	map
-budget-depth-self-read-in-a-checks-argument	errc	x: (*1 | 2) & must(filter({b: $.x}, string), "m")	mapval_no_gen
+budget-depth-self-read-in-a-checks-argument	errc	x: (*1 | 2) & must(filter({b: $.x}, string), "m")	empty
 budget-depth-self-read-in-a-checks-argument-holds	gens	x: ((*[number] | {b: 3}) & must(filter({c: boolean, b: maybe($.x)}, (string & must("a", "m"))), "m"))	{"x":{"b":3}}
 budget-depth-self-read-through-three-generators	errc	x: each({c: pack({&: pack({&: 1, c: boolean, a?: string, b: string}, _), a: type(integer), c: $.x, b: $.x.a}, _)}, _)	no_scalar_unify
 budget-depth-self-read-in-a-generators-data	errc	x: pack({&: $.x, c: [pack($.x.c, {a: _})], b: {b: [3, "a"], c: maybe($.x)}}, {a: _})	pack_data

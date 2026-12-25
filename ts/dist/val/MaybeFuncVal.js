@@ -70,23 +70,23 @@ class MaybeFuncVal extends FuncBaseVal_1.FuncBaseVal {
         while (true === arg.isMaybeFunc) {
             arg = arg.peg[0];
         }
-        return ctx._asking.has(this.askedAt) && true === arg.isRef && arg.site.url === path.site.url &&
+        return ctx.asks(this.askedAt) && true === arg.isRef && arg.site.url === path.site.url &&
             arg.site.row === path.site.row && arg.site.col === path.site.col;
     }
     // What the argument comes to, and whether it read this place: a cycle, which a choice drops with its arm.
     read(ctx, arg, sink) {
         const at = this.askedAt;
-        if (ctx._asking.has(at)) {
-            ctx._asking.set(at, true);
+        if (ctx.asks(at)) {
+            ctx.asksBack(at);
             sink.push((0, err_1.makeNilErr)(undefined, 'unify_cycle', arg, (0, top_1.top)()));
             return { out: sink[0], back: true };
         }
         ctx._asking.set(at, false);
         // Cloned rather than swapped and restored, the own-property hazard trialUnify documents at length.
         const actx = ctx.clone({ err: sink, collect: true });
+        actx._tried = ctx.tries;
         actx._trialMode = false;
         actx.aside = ctx.aside;
-        actx.judged = ctx.judged || true === ctx._trialMode;
         const out = (0, unify_1.unite)(actx, arg, (0, top_1.top)(), 'maybe');
         const back = true === ctx._asking.get(at);
         ctx._asking.delete(at);
@@ -100,8 +100,8 @@ class MaybeFuncVal extends FuncBaseVal_1.FuncBaseVal {
             (0, PrefVal_1.strayHeld)(ctx, [].concat(out.plainRefPath()))) {
             return this.place(new AbsentVal_1.AbsentVal({}, ctx));
         }
-        // ONLY a missing referent: a conflict inside the argument stays an error.
-        if (out.isNil && 'reference' === out.class) {
+        // ONLY a missing referent: a conflict inside the argument, or a cycle, stays an error.
+        if (out.isNil && 'reference' === out.class && 'path_cycle' !== out.why) {
             return this.place(new AbsentVal_1.AbsentVal({}, ctx));
         }
         for (const err of sink) {

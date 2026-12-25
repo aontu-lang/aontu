@@ -43,6 +43,18 @@ type AontuContextConfig = {
 }
 
 
+// What a value read when it met top in a pass, and what was held above that: with the same held there, it stands.
+type Met = {
+  pass: any, root: any, path: any[], trial: boolean, places: string[], errs: any[], end: number, view: any[]
+}
+
+// One reading of a written path at a place, still being made while `met` is unset, and how many maybe()s it began under.
+type Reading = { root: any, asked: number, met?: Met, val?: Val, errs?: any[], back?: Val }
+
+
+const REFUSED = '\u0004'
+
+
 class AontuContext {
   root?: Val   // Starting Val, root of paths.
   path: string[]  // Path to current Val.
@@ -111,7 +123,7 @@ class AontuContext {
   _pathidxNext: { n: number }
 
   // The recursion depth, how often it was refused, the last refusal, and the one each definition ran into.
-  _depth: { n: number, spent: number, cycles: number, cycle?: Val, of: Map<string, Val> }
+  _depth: { n: number, reach: number, spent: number, cycles: number, cycle?: Val, of: Map<string, Val> }
 
   _fixroot: any
 
@@ -125,6 +137,9 @@ class AontuContext {
 
   _meetsHeld?: boolean
 
+  // A default read as it stands alone.
+  _apart?: boolean
+
   // The place of the call whose argument is read: an arm written there stands at no place of the document.
   _callAt?: string
 
@@ -135,6 +150,13 @@ class AontuContext {
 
   // The other terms of a meet at a path, one of which is read apart from them.
   _restAt?: Map<string, Val[]>
+
+  // The places read so far, in order, and what the paths of this pass read, by the path as written and its place.
+  _read: string[]
+  taken: Map<string, Reading[]>
+
+  // The list a reading gathers its errors in, and the refused cycles that stand around it.
+  _around?: any[]
 
   budget: {
     passes: number, revisits: number, depth: number, alias: number,
@@ -150,6 +172,9 @@ class AontuContext {
   loads: IncludeLoad[]
 
   _trialMode?: boolean
+
+  // Within a trial, a maybe() reads with errors of its own.
+  _tried?: boolean
 
   _matchRead?: boolean
 
@@ -197,7 +222,7 @@ class AontuContext {
     this._undecided = new Map()
     this._asking = new Map()
     this._pathidxNext = { n: 1 }  // 0 reserved for the root path
-    this._depth = { n: 0, spent: 0, cycles: 0, of: new Map() }
+    this._depth = { n: 0, reach: Infinity, spent: 0, cycles: 0, of: new Map() }
     this._pathidx = 0
 
     this.manifest = []
@@ -217,6 +242,103 @@ class AontuContext {
       range: budget.range ?? 100000,
     }
     this._trials = { n: 0, memo: new Map(), range: 0 }
+    this._read = []
+    this.taken = new Map()
+  }
+
+
+  begins(cc: number): void {
+    this.cc = cc
+    this.seen = {}
+    this.tooDeep = new Map()
+    this.taken = new Map()
+  }
+
+
+  get tries(): boolean {
+    return true === this._trialMode || true === this._tried
+  }
+
+
+  readsAt(path: any[]): void {
+    this._read.push(path.join('\u0000'))
+  }
+
+
+  // What was read from a point on, each place once, and the errors recorded. A refused cycle depends on how deep it was
+  // met, so what met one is kept for no more than who asks next, with all the same held.
+  metSince(from: number, errs: any[] = []): Met {
+    const refused = this.refusedSince(from)
+    const places = refused ? [REFUSED] : [...new Set(this._read.splice(from))]
+    refused || places.forEach((to) => this._read.push(to))
+    return {
+      pass: this.taken, root: this.root, path: this.path, trial: this.tries, places, errs,
+      end: this._read.length, view: this.view(places),
+    }
+  }
+
+
+  metAgain(met?: Met): boolean {
+    const refused = REFUSED === met?.places[0]
+    const same = undefined !== met && met.pass === this.taken && met.root === this.root && sameItems(met.path, this.path) &&
+      (!met.trial || this.tries) && met.errs.every((e) => this.err.includes(e)) &&
+      (!refused || met.end === this._read.length) && sameItems(met.view, this.view(met.places))
+    if (same && !refused) {
+      met.places.forEach((to) => this._read.push(to))
+      met.places.filter((to) => to.startsWith('\u0003') && this._asking.has(to.slice(1)))
+        .forEach((to) => this._asking.set(to.slice(1), true))
+    }
+    return same
+  }
+
+
+  refuses(): void {
+    this._read.push(REFUSED)
+  }
+
+
+  refusedSince(from: number): boolean {
+    return this._read.includes(REFUSED, from)
+  }
+
+
+  // Whether a refused cycle is recorded here, or around the reading that gathers its errors here.
+  stands(cycle: any): boolean {
+    const stands = this.err.includes(cycle) || this._around?.[0] === this.err && this._around.includes(cycle)
+    stands && this.refuses()
+    return stands
+  }
+
+
+  around(own: any[]): any[] {
+    return [own, ...(this._around?.[0] === this.err ? this._around.slice(1) : []),
+      ...this.err.filter((e: any) => e === this._depth.cycle || 'unify_cycle' === e.why)]
+  }
+
+
+  // Whether the maybe() at a place is being asked.
+  asks(at: string): boolean {
+    this._read.push('\u0002' + at)
+    return this._asking.has(at)
+  }
+
+
+  // What the maybe() at a place asks has led back to it.
+  asksBack(at: string): void {
+    this._read.push('\u0003' + at)
+    this._asking.set(at, true)
+  }
+
+
+  // What reading these places depends on beside the tree: how the context reads, and what is held above them, or at all.
+  private view(places: string[]): any[] {
+    const it: any = this
+    const reads = [it.settle, it.still, it.aside, it.tmpl, it.judged, it._starred, it._apart, it.argsnap, it.argseen,
+      it.checkArg, it._callAt, it._meetsHeld, it._matchRead, it.feeds?.join('\u0000')]
+    return REFUSED === places[0] ? [...reads, this._armAt, this._restAt, this._besideAt] : [...reads,
+      ...places.filter((to) => to.startsWith('\u0002')).map((to) => this._asking.has(to.slice(1))),
+      ...heldAbove(this._armAt, places), ...heldAbove(this._restAt, places),
+      ...[...(this._besideAt ?? [])].filter(([key]) => places.includes('\u0001' + key)).flat(2)]
   }
 
 
@@ -264,7 +386,6 @@ class AontuContext {
   holdCall(path: string[], arm: Val, peer?: Val): AontuContext {
     const ctx = this.holdArm(path, arm, peer, true)
     ctx._callAt = this._callAt ?? path.join('\u0000')
-    ; (ctx as any).cc = undefined
     return ctx
   }
 
@@ -437,10 +558,20 @@ class AontuContext {
     return this._pathstr ??
       (this._pathstr = this.path.map(p => String(p).replaceAll('.', '\\.')).join('.'))
   }
-} /* node:coverage ignore next 8 */
+}
+
+
+const sameItems = (a: any[], b: any[]): boolean => a === b || (a.length === b.length && a.every((v, i) => v === b[i]))
+
+
+function heldAbove(held: Map<string, any[]> | undefined, places: string[]): any[] {
+  return [...(held ?? [])].filter(([key]) => places.some((to) => '' === key || to.startsWith(key + '\u0000'))).flat(2)
+} /* node:coverage ignore next 9 */
 
 
 export {
   AontuContext,
-  AontuContextConfig
+  AontuContextConfig,
+  Met,
+  Reading
 }

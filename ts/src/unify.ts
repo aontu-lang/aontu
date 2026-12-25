@@ -49,32 +49,47 @@ import { genOn } from './genrec'
 const CYCLE_FLOOR = 20
 // A trial drops the refusal and tries its next arm as deep, so past this many all is refused.
 const REFUSAL_LIMIT = 100
+// After a RangeError, the depth stays this far short of where it came, and no shallower than the floor.
+const RANGE_MARGIN = 40
+const RANGE_FLOOR = 100
 
 const refusedCycle = (ctx: AontuContext, a: any, b: any): Val | undefined => {
   const depth = ctx._depth
-  const deep = ctx.budget.depth <= depth.n
+  const deep = Math.min(ctx.budget.depth, depth.reach) <= depth.n
   const spent = REFUSAL_LIMIT <= depth.spent
   if (!deep && (undefined === depth.cycle || !(spent || CYCLE_FLOOR <= depth.n))) {
     return undefined
   }
-  if (!deep && ctx.err.includes(depth.cycle as any)) {
+  if (!deep && ctx.stands(depth.cycle)) {
     return depth.cycle
   }
-  if (deep) {
-    depth.spent++
-    depth.cycles++
+  depth.spent += deep && depth.n <= depth.reach ? 1 : 0
+  return deep || spent ? refuse(ctx, makeNilErr(ctx, 'unify_cycle', a, b), deep) : undefined
+}
+
+
+const refuse = (ctx: AontuContext, cycle: Val, deep: boolean): Val => {
+  ctx._depth.cycles += deep ? 1 : 0
+  ctx._depth.cycle = cycle
+  ctx.refuses()
+  return cycle
+}
+
+
+// A trial records its first error alone, so what fails after that is met again.
+const noteMet = (ctx: AontuContext, out: any, from: number[]): void => {
+  if (!out.done) {
+    out._met = true === ctx._trialMode && 0 < ctx.err.length ? undefined : ctx.metSince(from[0], ctx.err.slice(from[1]))
   }
-  if (deep || spent) {
-    depth.cycle = makeNilErr(ctx, 'unify_cycle', a, b)
-    return depth.cycle
-  }
-  return undefined
 }
 
 
 // An argument is driven alone, in its caller's stead.
 const driveArg = (ctx: AontuContext, arg: any): any => {
-  const errs = ctx.err.length
+  if (ctx.metAgain(arg._met)) {
+    return arg
+  }
+  const from = [ctx._read.length, ctx.err.length]
   const cycle = refusedCycle(ctx, arg, top())
   if (undefined !== cycle) {
     return cycle
@@ -82,7 +97,8 @@ const driveArg = (ctx: AontuContext, arg: any): any => {
   ctx._depth.n++
   try {
     const met = arg.unify(top(), ctx)
-    const out = true === met.isNil ? leftToCopies(ctx, met, arg, top(), errs) : met
+    const out = true === met.isNil ? leftToCopies(ctx, met, arg, top(), from[1]) : met
+    noteMet(ctx, out, from)
     return undefined === arg.reread ? out : rereadOn(ctx, out, arg, top())
   }
   finally {
@@ -252,12 +268,6 @@ function rereadOn(ctx: AontuContext, out: any, a: any, b: any): any {
 }
 
 
-// A path in it may read otherwise under another held arm, or once its place has met every term.
-const metTopThisPass = (ctx: AontuContext, v: any): boolean =>
-  undefined !== ctx.cc && v._tcc === ctx.cc && v._tpi === ctx.pathidx &&
-  v._tca === ctx._armAt && v._tcr === ctx._restAt
-
-
 // A call or a check refused over a kind, or over a default the data may replace, may stand where a copy reads.
 const readsKind = (read: Val[]): boolean => !read.some((a: any) => a.isNil) && !read.every(given)
 
@@ -274,7 +284,7 @@ function leftToCopies(ctx: AontuContext, out: any, a: any, b: any, errs: number)
     (!v.done && holdsRef(v, false, true))
   const terms: any[] = [...rereadTerms(a), ...rereadTerms(b)]
   const lost = terms.some((t) => true === t.lostArm)
-  if (true === ctx._trialMode || ctx.judged || !(ctx.aside || aside(a) || aside(b)) ||
+  if (ctx.tries || ctx.judged || !(ctx.aside || aside(a) || aside(b)) ||
     true === a?.isNil || true === b?.isNil || !terms.some(reads) ||
     ![out, ...ctx.err.slice(errs)].every((e: any) => lost || true === e.overKind)) {
     return out
@@ -355,10 +365,9 @@ const meet = (ctx: AontuContext, a: any, b: any, whence: string) => {
 
   // A meet the pass memo answers does no work, so it is not a revisit.
   const memoised = null != a && (null == b || true === b.isTop) && !a.done
-    && metTopThisPass(ctx, a)
+    && ctx.metAgain(a._met)
 
-  // Cycle-detection key. Use numeric path index for speed; fall back to
-  // full string key when debug is enabled so the saw value is human-readable.
+  // Cycle-detection key: the numeric path index for speed, or under debug the full string, to be readable.
   const saw = memoised ? undefined : ctx.opts.debug
     ? (a ? a.id + (a.done ? '' : '*') : '') + '~' +
       (b ? b.id + (b.done ? '' : '*') : '') + '@' + ctx.pathstr
@@ -456,17 +465,13 @@ const meet = (ctx: AontuContext, a: any, b: any, whence: string) => {
       }
 
       if (!out.done && !unified) {
-        if (metTopThisPass(ctx, out)) {
+        if (memoised || ctx.metAgain(out._met)) {
           why += 't'
         }
         else {
+          const from = [ctx._read.length, ctx.err.length]
           out = out.unify(top(), te ? ctx.clone({ explain: ec(te, 'ND') }) : ctx)
-          if (!out.done && undefined !== ctx.cc) {
-            ; (out as any)._tcc = ctx.cc
-            ; (out as any)._tpi = ctx.pathidx
-            ; (out as any)._tca = ctx._armAt
-            ; (out as any)._tcr = ctx._restAt
-          }
+          noteMet(ctx, out, from)
           why += 'T'
         }
       }
@@ -476,6 +481,10 @@ const meet = (ctx: AontuContext, a: any, b: any, whence: string) => {
         error: String(err?.message ?? err),
         ...(err instanceof RangeError ? { overflow: true } : {}),
       })
+      if (err instanceof RangeError) {
+        ctx._depth.reach = Math.max(RANGE_FLOOR, ctx._depth.n - RANGE_MARGIN)
+        refuse(ctx, out, true)
+      }
     }
     finally {
       ctx._depth.n--
@@ -560,10 +569,8 @@ function unmadeMeets(uctx: AontuContext, root: Val): void {
     for (let cc = 0, settle = false, still = false; cc < uctx.budget.passes && DONE !== out.dc; cc++) {
       put(out)
       let ctx: any = uctx.clone({ root: tree, err })
-      Object.assign(ctx, {
-        cc, settle, still, seen: {}, tooDeep: new Map(),
-        explain: null, untaken: undefined, prov: undefined, reads: undefined,
-      })
+      Object.assign(ctx, { settle, still, explain: null, untaken: undefined, prov: undefined, reads: undefined })
+      ctx.begins(cc)
       for (const key of at) {
         ctx = ctx.descend(key)
       }
@@ -880,10 +887,8 @@ class Unify {
         let settle = false
         let still = false
         for (this.cc = 0; this.cc < maxcc && DONE !== res.dc; this.cc++) {
-          uctx.cc = this.cc
-          uctx.seen = {}
-          uctx.tooDeep = new Map()
-
+          uctx.begins(this.cc)
+          uctx._read.length = 0
           uctx.settle = settle
           uctx.still = still
 

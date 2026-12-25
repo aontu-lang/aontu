@@ -147,7 +147,7 @@ class DisjunctVal extends JunctionVal {
     const ownUntaken = Object.prototype.hasOwnProperty.call(ctx, 'untaken')
     const savedUntaken = (ctx as any).untaken
     ; (ctx as any).untaken = undefined
-    let gate: number[] | undefined = undefined
+    let gate: [number, Val][] | undefined = undefined
     let waits: boolean | undefined = undefined
     let lost = this.lostArm
     try {
@@ -157,8 +157,9 @@ class DisjunctVal extends JunctionVal {
         ctx.err = trialErr
         const placed = true === v.fromPlace || (!peer.isTop && !reads(v))
 
+        const mine = freshPeer(ctx, member)
         oval[vI] = unite((te ? ctx.clone({ explain: ec(te, 'DIST:' + vI) }) : ctx)
-          .holdArm(this.path, prefInnerPeg(v), member), v, freshPeer(ctx, member), 'dj-peer')
+          .holdArm(this.path, prefInnerPeg(v), member), v, mine, 'dj-peer')
 
         // An arm's path into its own place that names nothing fails the arm, once all has settled.
         if (0 < trialErr.length || holdsUnmetNil(oval[vI]) ||
@@ -169,7 +170,7 @@ class DisjunctVal extends JunctionVal {
         else if (v instanceof PrefVal && !peer.isTop) {
           // A candidate for the admission gate below: a non-pref,
           // non-top peer met a preference inside this disjunction.
-          ; (gate = gate ?? []).push(vI)
+          ; (gate = gate ?? []).push([vI, mine])
         }
         else if (true === v.parentType) {
           oval[vI] = parentMarked(ctx, oval[vI], true)
@@ -184,23 +185,24 @@ class DisjunctVal extends JunctionVal {
       if (undefined !== gate) {
         // An arm `*x` is the arm `x` of rank one, with no parent type:
         // a peer its own value refuses kills it.
-        for (const gI of gate) {
-          const admitErr: any[] = []
-          ctx.err = admitErr
+        for (const gated of gate) {
+          const gI = gated[0]
           // The trial is against a CLONE: the preferred value must
           // stay pristine for the surviving preference (the
           // MatchFuncVal.resolve precedent).
-          const inner = prefInnerPeg(this.peg[gI] as PrefVal)
-          const met = unite(ctx.holdArm(this.path, inner, member),
-            inner.clone(ctx, { dup: true }), peer.clone(ctx, { dup: true }), 'dj-admit')
-          if (0 < admitErr.length || met.isNil) {
+          const pref = this.peg[gI] as PrefVal
+          const tried: any[] = pref.tried?.[0] === gated[1] ? pref.tried.slice(1) :
+            pref.meetArm(ctx, prefInnerPeg(pref), member)
+          const met = tried[0]
+          if (undefined === met) {
             oval[gI] = TRIAL_NIL
-            lost = this.lose(written, admitErr) || lost
+            lost = this.lose(written, tried[1]) || lost
           }
-          else if (unread(met)) {
+          else if (unsettled(met)) {
             // Its gate can't answer yet, so the arm stands with no parent type to fall back on, where paths can read it.
-            const stands = true === (peer as any).isBag && oval[gI] instanceof PrefVal
-            waits = !stands || true === waits
+            const reads = unread(met)
+            const stands = oval[gI] instanceof PrefVal && (true === (peer as any).isBag || !reads)
+            waits = reads ? !stands || true === waits : waits
             oval[gI] = stands ? (oval[gI] as PrefVal).armAlone(ctx) : oval[gI]
           }
         }
@@ -261,9 +263,9 @@ class DisjunctVal extends JunctionVal {
     else {
       out = new DisjunctVal({ peg: oval }, ctx)
       this.place(out)
+      out.dc = done ? DONE : this.dc + 1
     }
 
-    out.dc = done ? DONE : this.dc + 1
     if (annotated) {
       ride(out, undefined, peer)
     }
@@ -473,6 +475,14 @@ function inParts(v: any, which: (part: any) => boolean): boolean {
 function unread(v: any, which?: (ref: any) => boolean): boolean {
   const n: any = prefInnerPeg(v)
   return true === n.isRef ? undefined === which || which(n) : inParts(n, (k) => unread(k, which))
+}
+
+
+// Whether a path, a call, a sum, or a check in it still waits; a kind that nothing meets waits for nothing.
+function unsettled(v: any): boolean {
+  const n: any = true === v.isExpect ? v.peg : prefInnerPeg(v)
+  return true !== n.done && (true === n.isRef || true === n.isFunc || true === n.isOp || null != n.pending ||
+    inParts(n, unsettled))
 }
 
 
@@ -731,8 +741,11 @@ function armsAlike(arms: any[], ctx: AontuContext, plain: boolean): { out: any }
 
 
 function genShape(v: any, out: any): string {
-  if (true === v?.isPref || true === v?.isDisjunct) {
-    return genShape(v.isPref ? v.peg : v.arm(), out)
+  // A bag may stand beside its checks.
+  const held = true === v?.isPref ? v.peg : true === v?.isDisjunct ? v.arm() :
+    true === v?.isConjunct ? v.peg.find((t: any) => true === t.isBag) : undefined
+  if (undefined !== held) {
+    return genShape(held, out)
   }
   if ('number' === typeof out && true === v?.isScalar) {
     return (true === v.isInteger ? 'i' : true === v.isNumber ? 'f' : 'n') + exactJSON(out)
@@ -759,11 +772,12 @@ function holdsUnmetNil(v: any): boolean {
   return true === v?.isMap ?
     Object.keys(v.peg).some((k) => !v.optionalKeys.includes(k) && unmet(v.peg[k])) :
     true === v?.isList && v.peg.some(unmet)
-} /* node:coverage ignore next 8 */
+} /* node:coverage ignore next 9 */
 
 
 export {
   DisjunctVal,
   meetRanked,
   unread,
+  unsettled,
 }

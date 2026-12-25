@@ -279,15 +279,17 @@ func refusedCycle(ctx *Ctx, a, b Val) Val {
 		t := ctx.trialsOf()
 		t.spent++
 		t.cycles++
+		ctx.readsAt(refusedMark)
 		t.cycle = makeNilErr(ctx, "unify_cycle", a, b)
 		return t.cycle
 	}
 	if t := ctx.trials; nil != t && nil != t.cycle {
 		spent := refusalLimit <= t.spent
-		if (spent || cycleFloor < ctx.depth) && slices.Contains(ctx.err, t.cycle) {
+		if (spent || cycleFloor < ctx.depth) && ctx.stands(t.cycle) {
 			return t.cycle
 		}
 		if spent {
+			ctx.readsAt(refusedMark)
 			t.cycle = makeNilErr(ctx, "unify_cycle", a, b)
 			return t.cycle
 		}
@@ -349,17 +351,13 @@ func uniteRaw(ctx *Ctx, a, b Val) Val {
 	if b == nil || isTop(b) {
 		// No `a.Dc() == DONE` check: the fast path at the top already
 		// returned for that case, so nothing reaching here is done.
-		// Driven once a pass at a place: calls nest, and each would double the work.
-		at := slot
-		if nil == at {
-			at = a.vpath()
-		}
-		if a.drivenAt(ctx, at) {
+		if ctx.metAgain(a.metBy(a), slot, a.vpath()) {
 			return a
 		}
+		from, errs := ctx.mark(), len(ctx.err)
 		out := drive(a, top())
 		if DONE != out.Dc() {
-			out.setDriven(ctx, at)
+			out.setMet(out, ctx.metSince(from, slot, out.vpath(), ctx.err[min(errs, len(ctx.err)):]))
 		}
 		return out
 	}
@@ -778,10 +776,9 @@ func unifyRoot(root Val, ctx *Ctx) Val {
 		for cc := 0; cc < maxcc && res.Dc() != DONE; cc++ {
 			ctx.root = res
 			ctx.depth = 0
-			ctx.cc = cc
-			ctx.tooDeep = map[string]int{}
+			ctx.log = nil
+			ctx.begins(cc)
 			ctx.ways, ctx.bodies = map[wayKey]bool{}, map[string]Val{}
-
 			ctx.settle, ctx.still = settle, still
 
 			if cc == maxcc-1 {
@@ -928,8 +925,9 @@ func unmadeMeets(ctx *Ctx, root Val) {
 		for cc := 0; cc < maxcc && DONE != out.Dc(); cc++ {
 			put(out)
 			pass := *ctx
-			pass.root, pass.err, pass.depth, pass.cc = tree, errs, 0, cc
-			pass.tooDeep, pass.ways, pass.bodies = map[string]int{}, map[wayKey]bool{}, map[string]Val{}
+			pass.begins(cc)
+			pass.root, pass.err, pass.depth = tree, errs, 0
+			pass.ways, pass.bodies = map[wayKey]bool{}, map[string]Val{}
 			pass.settle, pass.still = settle, still
 			pass.untaken, pass.prov, pass.reads = nil, nil, nil
 			pass.slot = cp(at)

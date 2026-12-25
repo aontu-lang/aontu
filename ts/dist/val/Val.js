@@ -104,6 +104,7 @@ class Val {
         if (null != this.link) {
             out.link = this.link;
         }
+        out._met = this._met;
         if (null != this.linkto) {
             out.linkto = this.linkto;
         }
