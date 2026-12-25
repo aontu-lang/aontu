@@ -4,6 +4,8 @@ package aontu
 
 import (
 	"fmt"
+	"reflect"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -304,6 +306,37 @@ func TestFullMessageVariableSegmentOnceTwin(t *testing.T) {
 	want := "[aontu/unknown_var]: Cannot unify values at path $.K\n\nUnknown variable reference. The variable has not been defined.\n\n Cannot unify value: $\"ba\" with value: any\n  \u001b[34m--> <no-file>:1:4\n\u001b[34m  1 | \u001b[0mK: $ba.r\n         \u001b[34m^ value was: $\"ba\"\u001b[0m\n\u001b[34m  2 | \u001b[0m\n\u001b[34m  3 | \u001b[0m\n\n Cannot unify value: any with value: $\"ba\"\n  \u001b[34m--> <no-file>:-1:-1\n\u001b[34m  1 | \u001b[0mK: $ba.r\n      \u001b[34m^ value was: any\u001b[0m\n\u001b[34m  2 | \u001b[0m\n\u001b[34m  3 | \u001b[0m\n"
 	if got := err.Error(); got != want {
 		t.Fatalf("full message mismatch\n want: %q\n got:  %q", want, got)
+	}
+}
+
+func TestOperatorRefusalOnceTwin(t *testing.T) {
+	heading := regexp.MustCompile(`(?m)^\[aontu/([^\]]+)\]`)
+	for _, c := range []struct {
+		src  string
+		want []string
+	}{
+		{`x:$foo+1`, []string{"unknown_var"}},
+		{`a:(1+$.zz)&2`, []string{"no_path"}},
+		{`x: $foo+$bar`, []string{"unknown_var", "unknown_var"}},
+		{`x: (1+$foo)+2`, []string{"unknown_var"}},
+		{`x: 1+(1&2)`, []string{"scalar_value"}},
+		{`x: {&: {a: 1+$.zz}, b: {}}`, []string{"no_path"}},
+		{`x: upper("a"+$foo)`, []string{"unknown_var", "invalid-arg"}},
+		{`x: 1 & min(1+$foo)`, []string{"unknown_var", "invalid-arg"}},
+		{`x: 2 & nof(0, 1+$foo)`, []string{"unknown_var"}},
+		{`x: match(1+$foo, 1, 2)`, []string{"unknown_var", "match_none"}},
+	} {
+		_, err := New().Generate(c.src)
+		if nil == err {
+			t.Fatalf("expected error: %s", c.src)
+		}
+		var codes []string
+		for _, m := range heading.FindAllStringSubmatch(err.Error(), -1) {
+			codes = append(codes, m[1])
+		}
+		if !reflect.DeepEqual(codes, c.want) {
+			t.Fatalf("%s\n want: %q\n got:  %q", c.src, c.want, codes)
+		}
 	}
 }
 

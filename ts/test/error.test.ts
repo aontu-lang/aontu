@@ -464,6 +464,33 @@ describe('error', function() {
   })
 
 
+  it('operator-refusal-once-twin', () => {
+    const table: [string, string[]][] = [
+      ['x:$foo+1', ['unknown_var']],
+      ['a:(1+$.zz)&2', ['no_path']],
+      ['x: $foo+$bar', ['unknown_var', 'unknown_var']],
+      ['x: (1+$foo)+2', ['unknown_var']],
+      ['x: 1+(1&2)', ['scalar_value']],
+      ['x: {&: {a: 1+$.zz}, b: {}}', ['no_path']],
+      ['x: upper("a"+$foo)', ['unknown_var', 'invalid-arg']],
+      ['x: 1 & min(1+$foo)', ['unknown_var', 'invalid-arg']],
+      ['x: 2 & nof(0, 1+$foo)', ['unknown_var']],
+      ['x: match(1+$foo, 1, 2)', ['unknown_var', 'match_none']],
+    ]
+    for (const [src, want] of table) {
+      let err: any = undefined
+      try {
+        new Aontu().generate(src)
+      }
+      catch (e: any) {
+        err = e
+      }
+      const codes = [...(err?.message ?? '').matchAll(/^\[aontu\/([^\]]+)\]/gm)].map((m: any) => m[1])
+      expect([src, codes]).equal([src, want])
+    }
+  })
+
+
   it('func-residue-frame', () => {
     let err: any = undefined
     try {

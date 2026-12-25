@@ -6,6 +6,35 @@ package (`ts/`, npm `aontu`) and the Go module (`go/`,
 entries before it carry two numbers, and entries note which implementation
 each change affects.
 
+## Unreleased
+
+### An operation prints a refusal once
+
+Both engines (ruling 158 of the language refinement plan). An operation
+whose operand is refused kept its operands as written and drove them
+again on every pass, so each pass printed the refusal again. It is that
+refusal now, and it is printed once. An operand that the parser refuses
+gives its own code too, where the operation answered `mapval_no_gen`,
+and `vet` no longer adds a `mapval_no_gen` for the operation beside the
+refusal in the data. A written `nil` is no refusal, so `1 + nil` stays
+`mapval_no_gen`.
+
+| Document | 0.77.1 | Now |
+|---|---|---|
+| `x:$foo+1` | `unknown_var`, nine times | `unknown_var` |
+| `a:(1+$.zz)&2` | `no_path`, eighteen times | `no_path` |
+| `x: $foo + $bar` | `unknown_var` for each, nine times | `unknown_var` for each |
+| `x: 1 + 50%` | `mapval_no_gen` | `bare_punct` |
+
+A call over such an operation refuses its argument as it refuses any
+other refused one: `x: upper("a" + $foo)` prints `unknown_var` and then
+`invalid-arg`, as `x: upper($foo)` does.
+
+Rows: `plus-refused-operand*` in `test/spec/plus.tsv` and
+`vet-operator-refusal-*` in `test/spec/vet.tsv`. The row
+`edge-decimal-budget-sum` of `test/spec/edge.tsv` moves from
+`mapval_no_gen` to `decimal_budget`.
+
 ## 0.77.1 — 2026-12-25
 
 The defects found in 0.77.0, fixed in both engines, and the first

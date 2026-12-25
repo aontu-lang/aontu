@@ -149,7 +149,7 @@ that a fresh count would change.
 
 <!-- coverage-counts:begin shared -->
 
-The suite holds **70,905 cases across 170 files**:
+The suite holds **70,927 cases across 170 files**:
 
 | File | Cases | File | Cases |
 |------|------:|------|------:|
@@ -159,18 +159,18 @@ The suite holds **70,905 cases across 170 files**:
 | `def-bounds.tsv` | 4,563 | `rel.tsv` | 92 |
 | `def-subsume.tsv` | 4,440 | `abnf.tsv` | 90 |
 | `def-trial.tsv` | 1,302 | `constraint-nof.tsv` | 86 |
-| `vet.tsv` | 1,246 | `list.tsv` | 85 |
+| `vet.tsv` | 1,254 | `list.tsv` | 85 |
 | `def-verdict.tsv` | 1,194 | `gen-join.tsv` | 80 |
-| `def-choice.tsv` | 1,144 | `constraint-bound.tsv` | 76 |
-| `def-alias.tsv` | 1,089 | `num.tsv` | 76 |
-| `def-gen.tsv` | 705 | `constraint-when.tsv` | 75 |
-| `def-subsume-docs.tsv` | 656 | `jsonschema-upgrade.tsv` | 75 |
-| `annotation-gen.tsv` | 612 | `optional.tsv` | 73 |
-| `jsonschema-import.tsv` | 555 | `constraint-contains.tsv` | 72 |
-| `cursor.tsv` | 519 | `error.tsv` | 70 |
-| `pref.tsv` | 456 | `comprehension.tsv` | 67 |
-| `jsonschema.tsv` | 451 | `index.tsv` | 65 |
-| `view.tsv` | 437 | `plus.tsv` | 63 |
+| `def-choice.tsv` | 1,144 | `plus.tsv` | 77 |
+| `def-alias.tsv` | 1,089 | `constraint-bound.tsv` | 76 |
+| `def-gen.tsv` | 705 | `num.tsv` | 76 |
+| `def-subsume-docs.tsv` | 656 | `constraint-when.tsv` | 75 |
+| `annotation-gen.tsv` | 612 | `jsonschema-upgrade.tsv` | 75 |
+| `jsonschema-import.tsv` | 555 | `optional.tsv` | 73 |
+| `cursor.tsv` | 519 | `constraint-contains.tsv` | 72 |
+| `pref.tsv` | 456 | `error.tsv` | 70 |
+| `jsonschema.tsv` | 451 | `comprehension.tsv` | 67 |
+| `view.tsv` | 437 | `index.tsv` | 65 |
 | `ref.tsv` | 406 | `sort.tsv` | 62 |
 | `alias.tsv` | 402 | `rest.tsv` | 60 |
 | `number-tower.tsv` | 395 | `gen-each.tsv` | 59 |
