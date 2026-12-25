@@ -149,12 +149,12 @@ that a fresh count would change.
 
 <!-- coverage-counts:begin shared -->
 
-The suite holds **69,893 cases across 170 files**:
+The suite holds **69,898 cases across 170 files**:
 
 | File | Cases | File | Cases |
 |------|------:|------|------:|
 | `def-path.tsv` | 16,020 | `gen-key.tsv` | 100 |
-| `def-fragment.tsv` | 15,216 | `agg.tsv` | 96 |
+| `def-fragment.tsv` | 15,216 | `agg.tsv` | 99 |
 | `def-call.tsv` | 5,964 | `rel.tsv` | 92 |
 | `def-bounds.tsv` | 4,563 | `abnf.tsv` | 90 |
 | `def-subsume.tsv` | 4,440 | `constraint-nof.tsv` | 86 |
@@ -222,8 +222,8 @@ The suite holds **69,893 cases across 170 files**:
 | `query.tsv` | 110 | `container-path.tsv` | 7 |
 | `disjunct.tsv` | 109 | `comment.tsv` | 6 |
 | `constraint-length.tsv` | 108 | `aontu-scheme.tsv` | 4 |
-| `encode.tsv` | 105 | `include-trust.tsv` | 4 |
-| `elision.tsv` | 103 | `divergent.tsv` | 0 |
+| `elision.tsv` | 105 | `include-trust.tsv` | 4 |
+| `encode.tsv` | 105 | `divergent.tsv` | 0 |
 | `defaults-order.tsv` | 100 | `signature.tsv` | 0 |
 
 plus the `spread*.tsv` family: **26 files, 261 cases**, one spread topic per file.

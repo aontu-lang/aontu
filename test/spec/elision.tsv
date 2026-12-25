@@ -147,6 +147,8 @@ elided-unreached-generator-path	err	a: each([], {x:})	at path $.a.x\n
 elided-unreached-filter-path	err	a: filter([], {x:})	at path $.a.x\n
 elided-unreached-trial	errc	a: 1 & nof(0, {x:})	elided_value
 elided-unreached-trial-path	err	a: 1 & nof(0, {x:})	at path $.a.x\n
+elided-unreached-trial-argument-path	err	a: 1 & nof(0, [1, &:])	at path $.a\n
+elided-unreached-when-argument-path	err	a: 1 & when([1, &:], 2)	at path $.a\n
 elided-unreached-when-path	err	a: 1 & when(true, {x:}, 1)	at path $.a.x\n
 elided-unreached-match	errc	a: match(1, 2, {x:}, 3)	elided_value
 elided-unreached-match-path	err	a: match(1, 2, {x:}, 3)	at path $.a.x\n

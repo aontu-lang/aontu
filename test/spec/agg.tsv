@@ -217,3 +217,6 @@ type-fold-in-a-default	gens	t: type({n: list, s: *sum(sort(.n)) | integer})\nx: 
 # A bag in a call has a place, so its template meets its members there.
 sum-over-a-map-with-a-template	gens	x: sum({&: ..b, k: 1})\nb: 1	{"b":1,"x":1}
 sum-over-a-map-with-a-template-refused	errc	x: sum({&: ..b, k: 2})\nb: 1	scalar_value
+fold-refused-inside-calls-as-written	err	m: {a: 1}\nx: upper(lower(sum([$.m.a, true])))	Cannot resolve value: upper(lower(sum([$.m.a,true])))
+fold-refused-inside-a-copy-as-written	err	m: {a: 1}\nx: copy(upper(sum([$.m.a, true])))	Cannot resolve value: upper(sum([$.m.a,true]))
+fold-refused-over-a-map-as-written	err	m: {a: 1}\nx: upper(join(["a", $.m]))	Cannot resolve value: upper(join(["a",$.m]))

@@ -674,6 +674,9 @@ func makeConstraint(atom string, args []Val, sp int) *ConstraintVal {
 	}
 
 	args = atomArgs(atom, args)
+	if bandB[atom] {
+		c.asWritten = args
+	}
 
 	if trialAtoms[atom] {
 		for _, a := range args {

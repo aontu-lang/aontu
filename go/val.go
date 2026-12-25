@@ -862,11 +862,22 @@ func (e *AontuError) Error() string { return e.Msg }
 
 // An error's frame shows a call as written, not as driven or as copy() took it.
 func framed(v Val) string {
-	w := undriven(v, false)
-	if f, isCall := w.(*FuncVal); isCall && f.copyMade {
-		call := *f
-		call.copyMade = false
-		w = &call
+	w := asCalled(v)
+	if f, isCall := w.(*FuncVal); isCall {
+		f.copyMade = false
 	}
 	return w.Canon()
+}
+
+func asCalled(v Val) Val {
+	f, isCall := undriven(v, false).(*FuncVal)
+	if !isCall {
+		return v
+	}
+	call := *f
+	call.peg = make([]Val, len(f.peg))
+	for i, a := range f.peg {
+		call.peg[i] = asCalled(a)
+	}
+	return &call
 }
