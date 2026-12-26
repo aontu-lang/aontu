@@ -11,6 +11,7 @@ declare class CloseFuncVal extends FuncBaseVal {
     clone(ctx: AontuContext, spec?: ValSpec): Val;
     funcname(): string;
     get canon(): any;
+    get framed(): string;
     resolve(ctx: AontuContext, args: Val[]): any;
 }
 export { CloseFuncVal, arrived, mayBag, };

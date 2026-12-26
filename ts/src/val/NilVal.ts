@@ -139,6 +139,7 @@ class NilVal extends Val {
     // `{name}` in the message. A struct copy carries them in Go.
     out.details = this.details
     out.declaredAt = this.declaredAt
+    out.overKind = this.overKind
     return out
   }
 
