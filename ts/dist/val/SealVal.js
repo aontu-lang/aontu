@@ -100,10 +100,10 @@ function bagOf(v) {
 // Given a context, a template is sealed too: a new template to the members that met it open, which its
 // bag meets again. A literal is sealed as a copy (ruling 105), and `later` seals one that arrives (ruling 119).
 // `lent` says that the seal reached the value through a template.
-function sealTree(v, closed, dir = false, ctx, later, lent = false) {
+function sealTree(v, closed, dir = false, ctx, later, lent = false, fits = false, under = false) {
     const bag = bagOf(v);
     if (bag !== v) {
-        const again = sealTree(bag, closed, dir, ctx, later, lent);
+        const again = sealTree(bag, closed, dir, ctx, later, lent, fits, under);
         v.dc = again ? 0 : v.dc;
         return again;
     }
@@ -116,22 +116,32 @@ function sealTree(v, closed, dir = false, ctx, later, lent = false) {
     else if (true === v?.isRecurse) {
         v.uncopied();
     }
-    if ((true !== v?.isMap && true !== v?.isList) || (closed && true === v.opened)) {
+    // A close() reaches into no choice, so only what met the template sealed took its seal.
+    if (closed && fits && (true === v.isPref || true === v.isDisjunct)) {
+        const again = arms(v).map((arm) => sealTree(arm, closed, dir, ctx, later, lent, true, true)).includes(true);
+        v.dc = again ? 0 : v.dc;
+        return again;
+    }
+    const held = closed && true === v?.opened;
+    under = fits && (under || held);
+    if ((true !== v?.isMap && true !== v?.isList) || (under ? true !== v.reshut : held)) {
         return false;
     }
+    lent ||= under;
     // A bare close() over a sealed bag adds no key to it.
     v.lent = closed && (v.lent || (lent && (!v.closed || v.dirSealed)));
     v.dirUnder = closed && (v.dirUnder || (v.dirSealed && !dir));
     v.dirSealed = closed && dir && (!v.closed || v.dirSealed);
     v.closed = closed;
-    v.opened = !closed;
+    v.opened = held || !closed;
+    v.reshut = undefined;
     const cj = v.spread.cj;
     let tmpl = undefined;
     if (undefined !== ctx && (true === cj?.isMap || true === cj?.isList)) {
         if (true !== cj.closed) {
             tmpl = cj.clone(ctx, { path: cj.path });
             tmpl._sid = undefined;
-            sealTree(tmpl, true, false, ctx, later, true);
+            sealTree(tmpl, true, false, ctx, later, true, fits);
         }
     }
     else if (undefined !== ctx && null != cj) {
@@ -140,6 +150,7 @@ function sealTree(v, closed, dir = false, ctx, later, lent = false) {
     let again = undefined !== tmpl;
     const was = again && !dir ? (0, Val_1.spreadId)(cj) : undefined;
     if (again) {
+        tmpl._org = (0, Val_1.originId)(cj);
         v.spread.cj = tmpl;
     }
     for (const key of Object.keys(v.peg)) {
@@ -148,7 +159,7 @@ function sealTree(v, closed, dir = false, ctx, later, lent = false) {
         const has = undefined !== was && was === child._fits && true === child.done && meetsAlike(child);
         const made = true === child.isMap || true === child.isList || true === child.done ? undefined : later?.(child, lent);
         v.peg[key] = made ?? child;
-        again = undefined !== made || sealTree(child, closed, dir, ctx, later, lent) || again;
+        again = undefined !== made || sealTree(child, closed, dir, ctx, later, lent, fits || has, under) || again;
         if (has) {
             child._spr = (0, Val_1.spreadId)(tmpl);
         }
@@ -167,14 +178,21 @@ function sealless(v) {
     return true === v.isScalar || true === v.isScalarKind || (true === v.isExpect && sealless(v.peg)) ||
         ((true === v.isDisjunct || true === v.isPref) && arms(v).every(sealless));
 }
-// What meets a template sealed as it met it unsealed: nothing in it is held open or still to come.
-function meetsAlike(v) {
+// What meets a template sealed as it met it unsealed: nothing in it is still to come, or held
+// open with a seal no copy noted.
+function meetsAlike(v, under = false) {
     if (true === v.isMap || true === v.isList) {
-        return true !== v.opened && true !== v.openUnder && (null == v.spread?.cj || meetsAlike(v.spread.cj)) &&
-            Object.values(v.peg).every(meetsAlike);
+        under ||= v.opened;
+        if (true === v.openUnder || (under && undefined === v.reshut)) {
+            return false;
+        }
+        return (null == v.spread?.cj || meetsAlike(v.spread.cj)) && Object.values(v.peg).every((kid) => meetsAlike(kid, under));
     }
     if (true === v.isConjunct) {
-        return v.peg.every(meetsAlike);
+        return v.peg.every((term) => meetsAlike(term, under));
+    }
+    if (true === v.isPref || true === v.isDisjunct) {
+        return arms(v).every((arm) => meetsAlike(arm, true));
     }
     return sealless(v) || (true === v.isCopyFunc && !givesSeal(v, false));
 }
@@ -186,6 +204,11 @@ function markedElement(list, e) {
         (true === e?.mark?.type && true !== list.mark.type);
 }
 const LIFTED = ['hide', 'type', 'close', 'copy'];
+// Whether its template closed it, before a copy lifted that seal.
+function noteShut(v) {
+    const lent = true === v.spread?.cj?.lent;
+    v.reshut = !v.closed && !lent ? false : v.lent && !v.dirSealed && !v.dirUnder && (null == v.spread?.cj || lent) ? true : undefined;
+}
 function heldBy(v) {
     while (1 === v.peg?.length && true === v.isFunc && LIFTED.includes(v.funcname())) {
         v = v.peg[0];
@@ -227,6 +250,7 @@ function copied(v, path) {
     }
     else if (true === v.isJunction || true === v.isMap || true === v.isList) {
         const sealed = true === v.closed;
+        noteShut(v);
         v.closed = !path && (true === v.dirSealed || true === v.dirUnder);
         v.dirSealed = v.closed;
         v.opened ||= v.openUnder;
@@ -278,6 +302,7 @@ function unlent(t) {
         t.peg = unlent(t.peg);
     }
     else if (true === t.isJunction || ((true === t.isMap || true === t.isList) && (t.lent || !t.closed))) {
+        noteShut(t);
         if (true === t.lent) {
             t.closed = t.dirSealed = t.dirUnder;
             t.lent = t.dirUnder = false;

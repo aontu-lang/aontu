@@ -366,6 +366,7 @@ abstract class Val {
     }
     if (null != (this as any)._sid) {
       ; (out as any)._sid = (this as any)._sid
+      ; (out as any)._org = (this as any)._org
     }
 
     if (true === (this as any)[WRITTEN]) {
@@ -719,7 +720,14 @@ export type {
 }
 
 
+// The template a sealed one came from.
+function originId(cj: any): number {
+  return cj._org ?? spreadId(cj)
+}
+
+
 export {
+  originId,
   spreadId,
   Val,
   DONE,

@@ -44,7 +44,7 @@ import { VarVal } from './VarVal'
 import { AbsentVal } from './AbsentVal'
 import { prefInnerPeg } from './PrefVal'
 import { FeatureVal } from './FeatureVal'
-import { landing, pendingMarkWrapper, repathInstance } from './Val'
+import { landing, originId, pendingMarkWrapper, repathInstance, spreadId } from './Val'
 import { walkVals } from '../walk'
 import { integerDigits } from './numkind'
 import { BigIntegerVal } from './BigIntegerVal'
@@ -332,8 +332,34 @@ function leadsOut(tmpl: Val | undefined, root: Val, named: Set<any>, depth = 0):
 }
 
 
+// A default's parent type holds any for a call, which a close() around it seals.
+function lentAny(t: any): boolean {
+  return true === t?.isCloseFunc && true === t.lent && true === t.peg[0].isTop
+}
+
+
+// A template still to be read that meets itself sealed: the sealed one, for met as two every level below meets both.
+function oneTemplate(a: any, b: any, ctx: AontuContext): Val | undefined {
+  if (lentAny(a) || lentAny(b)) {
+    return lentAny(a) ? b : a
+  }
+  const lent: any = [a, b].find((t) => true === t.isCloseFunc && true === t.lent)
+  if (undefined === lent || originId(a) !== originId(b) || [a, b].some((t) => true === t.isMap || true === t.isList)) {
+    return undefined
+  }
+  spreadId(lent)
+  const out = lent.clone(ctx, { path: lent.path })
+  out.joined = true
+  return out
+}
+
+
 // Templates meet as one, but where a path leads out of either: there both stand, and each member reads them.
 function meetTemplates(a: Val, b: Val, ctx: AontuContext, why: string): Val {
+  const one = oneTemplate(a, b, ctx)
+  if (undefined !== one) {
+    return one
+  }
   const [own, met]: any[] = [templateCopy(a, ctx), templateCopy(b, ctx)]
   if (![own, met].some((t) => leadsOut(t, ctx.root as Val, new Set()))) {
     // However late they meet, each member makes a template's calls.
@@ -1395,7 +1421,7 @@ class RefVal extends FeatureVal {
     ].filter(p => '' != p).join(',')
   }
 
-} /* node:coverage ignore next 17 */
+} /* node:coverage ignore next 18 */
 
 
 export {
@@ -1406,6 +1432,7 @@ export {
   landedAt,
   landsOnly,
   member,
+  lentAny,
   meetTemplates,
   reads,
   asRead,

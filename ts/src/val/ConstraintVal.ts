@@ -1197,7 +1197,7 @@ class ConstraintVal extends FeatureVal {
     for (const f of this.fmts) {
       const why = formatWhy(f, peer.peg)
       if (undefined !== why) {
-        return makeNilErr(ctx, 'parse_failed', this.at(ctx, 'fmt:' + f.src), peer, 'parse',
+        return makeNilErr(ctx, 'parse_failed', this.at(ctx, 'fmt:' + f.src, peer), peer, 'parse',
           { reason: why })
       }
     }
@@ -1286,7 +1286,7 @@ class ConstraintVal extends FeatureVal {
           return this.overBudget(ctx, peer)
         }
         if (!held) {
-          return makeNilErr(ctx, 'rest', this.at(ctx, 'rest:' + restCanon(r)), peer, undefined, {
+          return makeNilErr(ctx, 'rest', this.at(ctx, 'rest:' + restCanon(r), peer), peer, undefined, {
             expected: restCanon(r),
             actual: peer.canon,
             key,
@@ -1330,7 +1330,7 @@ class ConstraintVal extends FeatureVal {
 
 
   private mustFails(ctx: AontuContext, peer: any, m: MustAtom): Val {
-    return makeNilErr(ctx, 'must', this.at(ctx, mustKey(m)), peer, undefined, {
+    return makeNilErr(ctx, 'must', this.at(ctx, mustKey(m), peer), peer, undefined, {
       message: m.msg.peg,
       expected: m.v.canon,
       actual: peer.canon,
@@ -1353,7 +1353,7 @@ class ConstraintVal extends FeatureVal {
         return this.overBudget(ctx, peer)
       }
       if (!taken) {
-        return makeNilErr(ctx, 'when', this.at(ctx, 'when:' + whenCanon(w)), peer, undefined, {
+        return makeNilErr(ctx, 'when', this.at(ctx, 'when:' + whenCanon(w), peer), peer, undefined, {
           expected: whenCanon(w),
           actual: peer.canon,
           branch: holds ? 'then' : 'else',
@@ -1385,7 +1385,7 @@ class ConstraintVal extends FeatureVal {
       }
       const open = n.cs.length - verdicts.length
       if ('none' === countSpan(n.count, k, k + open)) {
-        return makeNilErr(ctx, 'nof', this.at(ctx, 'nof:' + nofCanon(n)), peer, undefined, {
+        return makeNilErr(ctx, 'nof', this.at(ctx, 'nof:' + nofCanon(n), peer), peer, undefined, {
           expected: nofCanon(n),
           actual: peer.canon,
           count: countCanon(n.count),
@@ -1688,21 +1688,24 @@ class ConstraintVal extends FeatureVal {
 
 
   private fail(ctx: AontuContext, peer: Val, part?: any): Val {
-    return makeNilErr(ctx, 'constraint', this.at(ctx, part), peer, undefined, {
+    return makeNilErr(ctx, 'constraint', this.at(ctx, part, peer), peer, undefined, {
       expected: this.canon,
       actual: (peer as any)?.canon,
     })
   }
 
 
-  // The residual, sited where the part that refused was written.
-  private at(ctx: AontuContext, part: any): Val {
+  // The residual, sited where the part that refused was written, and placed at the container it refuses:
+  // one from a template settles where the template stands.
+  private at(ctx: AontuContext, part: any, peer: any): Val {
     const site = this.sites.get(part)
-    if (undefined === site) {
+    const moved = (true === peer?.isMap || true === peer?.isList) && this.path.join('\u0000') !== peer.path.join('\u0000')
+    if (undefined === site && !moved) {
       return this
     }
     const out = this.clone(ctx)
-    out.site = new Site(site)
+    out.site = undefined === site ? out.site : new Site(site)
+    out.path = moved ? peer.path : out.path
     return out
   }
 

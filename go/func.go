@@ -361,6 +361,8 @@ type FuncVal struct {
 	arrives bool
 	// lent: that seal is one a copy lifts from the template (ruling 164).
 	lent bool
+	// joined: that call met its template unsealed too, and a member meets the two's value from its own side.
+	joined bool
 	// captured marks a path() whose address was taken from a written reference or string: canon writes it once.
 	captured bool
 	// copyMade marks a call copy() took, so what it makes is a copy.
@@ -717,7 +719,11 @@ func (f *FuncVal) Unify(peer Val, ctx *Ctx) Val {
 			out = result
 		} else {
 			ctx.slot = base
-			out = unite(ctx, result, peer)
+			if f.joined {
+				out = unite(ctx, peer, result)
+			} else {
+				out = unite(ctx, result, peer)
+			}
 		}
 		propagateMarks(f, out)
 		// A conflict with a template that arrives keeps its own place (ruling 119).

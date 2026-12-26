@@ -12,6 +12,7 @@ declare abstract class BagVal extends FeatureVal {
     lent: boolean;
     dirUnder: boolean;
     openUnder: boolean;
+    reshut?: boolean;
     optionalKeys: string[];
     aliasKeys: string[];
     exportKeys: string[];

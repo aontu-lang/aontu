@@ -135,4 +135,5 @@ declare function noteUntaken(untaken: Map<string, any>, ref: any, at: any[]): vo
 declare function spreadWaits(ctx: any, ref: any, waits: boolean): void;
 declare function empty(o: any): boolean;
 export type { EmitOrigin, ValMark, ValSpec, };
-export { spreadId, Val, DONE, SPREAD, EMPTY_ERR, empty, landing, noteUntaken, repathInstance, spreadWaits, };
+declare function originId(cj: any): number;
+export { originId, spreadId, Val, DONE, SPREAD, EMPTY_ERR, empty, landing, noteUntaken, repathInstance, spreadWaits, };

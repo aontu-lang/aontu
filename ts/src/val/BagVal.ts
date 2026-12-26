@@ -42,6 +42,7 @@ abstract class BagVal extends FeatureVal {
   lent: boolean = false
   dirUnder: boolean = false
   openUnder: boolean = false
+  reshut?: boolean
   optionalKeys: string[] = []
 
   aliasKeys: string[] = []

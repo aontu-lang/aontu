@@ -17,7 +17,7 @@ declare function sealCjo(closed: boolean): number;
 declare function shutLater(ctx: AontuContext, t: any): Val;
 declare function shutTerms(t: any): Val[];
 declare function bagOf(v: any): any;
-declare function sealTree(v: any, closed: boolean, dir?: boolean, ctx?: AontuContext, later?: Later, lent?: boolean): boolean;
+declare function sealTree(v: any, closed: boolean, dir?: boolean, ctx?: AontuContext, later?: Later, lent?: boolean, fits?: boolean, under?: boolean): boolean;
 declare function markedElement(list: any, e: any): boolean;
 declare function plainCopy(v: any, path: boolean): Val;
 declare function dropPendingMarkWrappers(v: Val): Val;

@@ -199,6 +199,7 @@ func clonePathRec(v Val, path []string, deep bool) Val {
 		setSprOn(out, sprOf(v))
 		out.(sprVal).setFits(v.(sprVal).getFits())
 		out.(sprVal).setSid(v.(sprVal).getSid())
+		out.(sprVal).setOrg(v.(sprVal).getOrg())
 	}
 	return out
 }
@@ -418,7 +419,7 @@ func clonePathKind(v Val, path []string, deep bool) Val {
 		copyMarks(out, n)
 		return out
 	case *FuncVal:
-		out := &FuncVal{name: n.name, prepared: n.prepared, declared: n.declared, keyed: n.keyed, arrives: n.arrives, lent: n.lent, captured: n.captured, copyMade: n.copyMade, asks: n.asks}
+		out := &FuncVal{name: n.name, prepared: n.prepared, declared: n.declared, keyed: n.keyed, arrives: n.arrives, lent: n.lent, joined: n.joined, captured: n.captured, copyMade: n.copyMade, asks: n.asks}
 		out.dc = n.dc
 		out.site.sp = n.site.sp
 		out.path = overlayPath(path, n.path)

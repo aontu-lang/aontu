@@ -708,6 +708,9 @@ func (m *MapVal) Unify(peer Val, ctx *Ctx) Val {
 				cv = unite(ctx, child, top())
 			}
 			setSprOn(cv, sid)
+		} else if lentAny(m.spread) && metBy(peer, k, sid) {
+			// A default's parent type has no template, and the peer's member met it.
+			cv = child
 		} else {
 			// The template meets a member once it has decided.
 			if !isTop(spreadCj) && undecided(child) {

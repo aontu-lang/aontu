@@ -3,6 +3,7 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.EMPTY_ERR = exports.SPREAD = exports.DONE = exports.Val = void 0;
 exports.pendingMarkWrapper = pendingMarkWrapper;
+exports.originId = originId;
 exports.spreadId = spreadId;
 exports.empty = empty;
 exports.landing = landing;
@@ -174,6 +175,7 @@ class Val {
         if (null != this._sid) {
             ;
             out._sid = this._sid;
+            out._org = this._org;
         }
         if (true === this[provenance_1.WRITTEN]) {
             out[provenance_1.WRITTEN] = true;
@@ -455,4 +457,8 @@ function empty(o) {
         || (null != o && 'object' === typeof o && 0 === Object.keys(o).length)
         || false);
 } /* node:coverage ignore next 21 */
+// The template a sealed one came from.
+function originId(cj) {
+    return cj._org ?? spreadId(cj);
+}
 //# sourceMappingURL=Val.js.map

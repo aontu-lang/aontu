@@ -8,6 +8,7 @@ declare function asData(v: any, back?: boolean): Val;
 declare function rereadAt(ctx: AontuContext, v: any, path: string[], made?: boolean, back?: boolean): Val;
 declare function pendingCall(v: any): boolean;
 declare function byPlace(v: Val): boolean;
+declare function lentAny(t: any): boolean;
 declare function meetTemplates(a: Val, b: Val, ctx: AontuContext, why: string): Val;
 declare function member(v: any, part: any): any;
 declare function landPaths(tmpl: Val, base: string[]): void;
@@ -63,4 +64,4 @@ declare class RefVal extends FeatureVal {
     gen(ctx: AontuContext): undefined;
     inspection(): string;
 }
-export { asData, byPlace, holdsReread, landPaths, landedAt, landsOnly, member, meetTemplates, reads, asRead, pendingCall, rereadAt, RefVal, };
+export { asData, byPlace, holdsReread, landPaths, landedAt, landsOnly, member, lentAny, meetTemplates, reads, asRead, pendingCall, rereadAt, RefVal, };

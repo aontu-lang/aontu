@@ -93,7 +93,42 @@ func leadsOut(root, tmpl Val, named map[Val]bool, depth int) bool {
 
 // meetTemplates is one template of two, but where a path leads out of either: there both stand, and each member
 // reads them. However late they meet, each member makes a template's calls.
+// lentAny: a default's parent type holds any for a call, which a close() around it seals.
+func lentAny(t Val) bool {
+	f, ok := t.(*FuncVal)
+	return ok && f.lent && isTop(f.peg[0])
+}
+
+func metBy(peer Val, k string, sid Val) bool {
+	pm, ok := peer.(*MapVal)
+	return ok && nil != pm.peg[k] && sprOf(pm.peg[k]) == sid
+}
+
+// oneTemplate is a template still to be read that meets itself sealed: the sealed one, for met as two every level below meets both.
+func oneTemplate(a, b Val) Val {
+	if lentAny(a) {
+		return b
+	}
+	if lentAny(b) {
+		return a
+	}
+	f, ok := a.(*FuncVal)
+	if !ok || !f.lent {
+		f, ok = b.(*FuncVal)
+	}
+	if !ok || !f.lent || originID(a) != originID(b) || isBag(a) || isBag(b) {
+		return nil
+	}
+	spreadID(f)
+	out := clonePath(f, f.path).(*FuncVal)
+	out.joined = true
+	return out
+}
+
 func meetTemplates(ctx *Ctx, a, b Val) Val {
+	if one := oneTemplate(a, b); nil != one {
+		return one
+	}
 	own, met := templateCopy(a), templateCopy(b)
 	if !leadsOut(ctx.root, own, map[Val]bool{}, 0) && !leadsOut(ctx.root, met, map[Val]bool{}, 0) {
 		return ctx.setTmpl(func() Val { return unite(ctx, own, met) })

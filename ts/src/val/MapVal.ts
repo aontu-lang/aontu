@@ -30,7 +30,7 @@ import { makeNilErr, AontuError } from '../err'
 import {
   top
 } from './top'
-import { meetTemplates } from './RefVal'
+import { lentAny, meetTemplates } from './RefVal'
 
 
 import { ConjunctVal, sealsMade, unmarkedTemplate } from './ConjunctVal'
@@ -275,6 +275,11 @@ class MapVal extends BagVal {
         else if (!met && (member.isAbsent || undecided(member))) {
           oval = member
         }
+        // A default's parent type has no template, and the peer's member met it.
+        else if (!met && lentAny(this.spread.cj) && peer instanceof MapVal &&
+          (peer.peg[key] as any)?._spr === spreadId(spread_cj)) {
+          oval = child
+        }
         else {
           // No spread: the shared top, which nothing writes on.
           const key_spread_cj = TOP === spread_cj ? TOP : spread_cj.spreadClone(keyctx)
@@ -480,6 +485,7 @@ class MapVal extends BagVal {
     out.lent = this.lent
     out.dirUnder = this.dirUnder
     out.openUnder = this.openUnder
+    out.reshut = this.reshut
     out.isData = this.isData
     out.optionalKeys = [...this.optionalKeys]
     out.aliasKeys = [...this.aliasKeys]

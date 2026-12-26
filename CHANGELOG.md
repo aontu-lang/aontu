@@ -624,9 +624,17 @@ Row: `default-of-a-sealed-template` of `test/spec/recursion.tsv`.
 
 In `Tn: close({&: copy($.Tm), b: {}})` over the template before it, each level met every level below it twice, and
 twelve levels took seconds. A member now meets a template again only where that could give it a seal or a refusal it
-does not have. The answers are the same. A template with an `open()` member still costs more at each level.
+does not have. A member that is `open()` or a default costs the same at each level too. The verdicts are the same.
 
 Rows: `chain-of-copied-closed-*` and `member-*` of `test/spec/seal.tsv`.
+
+### `contains()` and `nof()` in a template are placed at the member
+
+Where `contains()`, `nof()`, `when()` or `rest()` in a copied template refused a list or a map, TypeScript placed the
+finding at the template. It names the member that holds the value now, as Go does: `$.x.b.a`.
+
+Rows: `nof-in-a-copied-template-is-placed-at-the-member` of `test/spec/constraint-nof.tsv` and
+`contains-in-a-copied-template-is-placed-at-the-member` of `test/spec/constraint-contains.tsv`.
 
 ## 0.77.1 — 2026-12-25
 
