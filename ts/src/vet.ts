@@ -13,6 +13,7 @@ import {
 import { descErr, framed, getHint, makeNilErr } from './err'
 import { codeClass } from './hints'
 import { aliasPathSegment } from './aliasname'
+import { ownRead } from './val/ConstraintVal'
 import { ConjunctVal, bareDirective, holdsRef, placeTerms, unmarkedTemplate } from './val/ConjunctVal'
 import { CloseFuncVal } from './val/CloseFuncVal'
 import { OpenFuncVal } from './val/OpenFuncVal'
@@ -807,9 +808,12 @@ export function vet(
   schemaCtx.awaits = true
   schemaCtx._loops = []
   const schemaVal: any = aontu.unify(schemaSrc, schemaOpts, schemaCtx)
-  if (0 < schemaCtx._loops.length) {
+  schemaCtx.root = schemaVal
+  const loops = schemaCtx._loops.map((v) => ({ ref: ownRead(v, v.path, schemaCtx), path: v.path }))
+    .filter(({ ref }) => undefined !== ref)
+  if (0 < loops.length) {
     schemaCtx.err = []
-    const { ref, path } = firstLoop(aontu.parse(schemaSrc, schemaOpts, aontu.ctx({ collect: true })), schemaCtx._loops)
+    const { ref, path } = firstLoop(aontu.parse(schemaSrc, schemaOpts, aontu.ctx({ collect: true })), loops)
     makeNilErr(schemaCtx, 'path_cycle', ref).path = path
   }
   let held = nilWithin(schemaVal)

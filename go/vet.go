@@ -242,6 +242,12 @@ func writtenIn(v Val) Val {
 	return out
 }
 
+// ownLoop is a path by which a check reads its own place, and that place.
+type ownLoop struct {
+	ref  *RefVal
+	path []string
+}
+
 // firstLoop is the first check, as the schema writes them, that holds one of these paths, and where. A template's stand
 // elsewhere, so a cycle that only those close is the first one met.
 func firstLoop(schema Val, loops []ownLoop) ownLoop {
@@ -798,10 +804,16 @@ func Vet(schemaSrc, dataSrc string, opts *VetOptions) VetReport {
 	schemaCtx := (&Ctx{root: schemaParsed, judged: true, awaits: true, vars: hostVals(options.HostVars),
 		src: schemaSrc, collect: true}).budgeted(options.Trust)
 	filed := filedPaths(schemaParsed)
-	schemaCtx.loops = &[]ownLoop{}
+	schemaCtx.loops = &[]*ConstraintVal{}
 	schemaVal := unifyRoot(schemaParsed, schemaCtx)
 	schemaCtx.root = schemaVal
-	if loops := *schemaCtx.loops; 0 < len(loops) {
+	var loops []ownLoop
+	for _, c := range *schemaCtx.loops {
+		if ref := c.ownRead(c.path, schemaCtx); nil != ref {
+			loops = append(loops, ownLoop{ref, c.path})
+		}
+	}
+	if 0 < len(loops) {
 		schemaCtx.err = nil
 		fresh, _ := schemaA.Parse(schemaSrc)
 		first := firstLoop(fresh, loops)

@@ -18,6 +18,7 @@ import {
   DONE,
 } from '../type'
 
+import { readsWaiting } from './ConstraintVal'
 import { AontuContext, type Reading } from '../ctx'
 import { landedName } from '../aliasname'
 
@@ -722,6 +723,10 @@ class RefVal extends FeatureVal {
     const found: any = this.find(ctx)
     if (null == found || (found instanceof RefVal && true !== (found as any).again)) {
       return { found }
+    }
+    // A copy of a check that waits would read its paths from here.
+    if (ctx.awaits && readsWaiting(ctx, this)) {
+      return {}
     }
     // A NAME IS WHERE THE VALUE ENTERED THIS PATH; find() answers a clone, so the use travels with it.
     const aname = this.aliasName

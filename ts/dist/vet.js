@@ -17,6 +17,7 @@ const node_path_1 = require("node:path");
 const err_1 = require("./err");
 const hints_1 = require("./hints");
 const aliasname_1 = require("./aliasname");
+const ConstraintVal_1 = require("./val/ConstraintVal");
 const ConjunctVal_1 = require("./val/ConjunctVal");
 const CloseFuncVal_1 = require("./val/CloseFuncVal");
 const OpenFuncVal_1 = require("./val/OpenFuncVal");
@@ -581,9 +582,12 @@ function vet(schemaSrc, dataSrc, opts) {
     schemaCtx.awaits = true;
     schemaCtx._loops = [];
     const schemaVal = aontu.unify(schemaSrc, schemaOpts, schemaCtx);
-    if (0 < schemaCtx._loops.length) {
+    schemaCtx.root = schemaVal;
+    const loops = schemaCtx._loops.map((v) => ({ ref: (0, ConstraintVal_1.ownRead)(v, v.path, schemaCtx), path: v.path }))
+        .filter(({ ref }) => undefined !== ref);
+    if (0 < loops.length) {
         schemaCtx.err = [];
-        const { ref, path } = firstLoop(aontu.parse(schemaSrc, schemaOpts, aontu.ctx({ collect: true })), schemaCtx._loops);
+        const { ref, path } = firstLoop(aontu.parse(schemaSrc, schemaOpts, aontu.ctx({ collect: true })), loops);
         (0, err_1.makeNilErr)(schemaCtx, 'path_cycle', ref).path = path;
     }
     let held = (0, walk_1.nilWithin)(schemaVal);

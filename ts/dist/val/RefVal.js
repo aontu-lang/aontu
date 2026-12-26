@@ -12,6 +12,7 @@ exports.member = member;
 exports.meetTemplates = meetTemplates;
 const utility_1 = require("../utility");
 const type_1 = require("../type");
+const ConstraintVal_1 = require("./ConstraintVal");
 const aliasname_1 = require("../aliasname");
 const err_1 = require("../err");
 const site_1 = require("../site");
@@ -565,6 +566,10 @@ class RefVal extends FeatureVal_1.FeatureVal {
         const found = this.find(ctx);
         if (null == found || (found instanceof RefVal && true !== found.again)) {
             return { found };
+        }
+        // A copy of a check that waits would read its paths from here.
+        if (ctx.awaits && (0, ConstraintVal_1.readsWaiting)(ctx, this)) {
+            return {};
         }
         // A NAME IS WHERE THE VALUE ENTERED THIS PATH; find() answers a clone, so the use travels with it.
         const aname = this.aliasName;
