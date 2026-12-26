@@ -2920,7 +2920,7 @@ class UniqueConstraintVal extends ConstraintVal {
   constructor(spec: ValSpec, ctx?: AontuContext) {
     super({ ...spec, atom: 'unique' }, ctx)
   }
-} /* node:coverage ignore next 32 */
+} /* node:coverage ignore next 34 */
 
 
 export {

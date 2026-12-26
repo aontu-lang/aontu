@@ -565,7 +565,7 @@ func (rv *RefVal) read(ctx *Ctx, slot []string) Val {
 		return found
 	}
 	// A copy of a check that waits would read its paths from here.
-	if ctx.awaits && readsWaiting(ctx, rv) {
+	if ctx.awaits && DONE != found.Dc() && readsWaiting(ctx, rv) {
 		return nil
 	}
 	if name, ok := rv.aliasName(); ok {

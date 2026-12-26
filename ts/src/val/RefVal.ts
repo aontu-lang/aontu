@@ -725,7 +725,7 @@ class RefVal extends FeatureVal {
       return { found }
     }
     // A copy of a check that waits would read its paths from here.
-    if (ctx.awaits && readsWaiting(ctx, this)) {
+    if (ctx.awaits && !found.done && readsWaiting(ctx, this)) {
       return {}
     }
     // A NAME IS WHERE THE VALUE ENTERED THIS PATH; find() answers a clone, so the use travels with it.

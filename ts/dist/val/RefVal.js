@@ -568,7 +568,7 @@ class RefVal extends FeatureVal_1.FeatureVal {
             return { found };
         }
         // A copy of a check that waits would read its paths from here.
-        if (ctx.awaits && (0, ConstraintVal_1.readsWaiting)(ctx, this)) {
+        if (ctx.awaits && !found.done && (0, ConstraintVal_1.readsWaiting)(ctx, this)) {
             return {};
         }
         // A NAME IS WHERE THE VALUE ENTERED THIS PATH; find() answers a clone, so the use travels with it.
