@@ -789,3 +789,4 @@ chain-of-copied-closed-lists	verdict	T0: close([&: [&: integer], []])\nT1: close
 member-open-in-the-template-closed-by-a-close-of-its-copy	verdict	T: close(open({&: {a: 1}, b?: {}}))\nx: close(copy($.T))	{"x":{"b":{"a":1,"b":1}}}	{"verdict":"invalid"}
 member-open-in-the-template-open-in-its-copy	verdict	T: close(open({&: {a: 1}, b?: {}}))\nx: copy($.T)	{"x":{"b":{"a":1,"b":1}}}	{"verdict":"valid"}
 chain-of-copied-closed-templates-with-an-open-member	verdict	T0: close({&: {a: open({})}, b: {}})\nT1: close({&: copy($.T0), b: {}})\nx: copy($.T1)	{"x":{"b":{"b":{"a":{"z":1}}}}}	{"verdict":"valid"}
+chain-of-copied-closed-templates-with-a-check-over-a-map	verdict	T0: close({&: {a: must({q: 1}, "m")}, b: {}})\nT1: close({&: copy($.T0), b: {}})\nx: copy($.T1)	{"x":{"b":{"b":{"a":{"q":2}}}}}	{"verdict":"invalid"}

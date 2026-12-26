@@ -290,8 +290,11 @@ func meetsAlike(v Val) bool {
 // sealless is a value with no map or list in it, which takes no seal and meets itself as itself.
 func sealless(v Val) bool {
 	switch n := v.(type) {
-	case *ScalarVal, *ScalarKindVal, *ConstraintVal:
+	case *ScalarVal, *ScalarKindVal:
 		return true
+	case *ConstraintVal:
+		return nil == n.pending && 0 == len(n.nofs)+len(n.whens)+len(n.contains)+len(n.rests) &&
+			!slices.ContainsFunc(n.musts, func(must constraintMust) bool { return !sealless(must.v) })
 	case *ExpectVal:
 		return sealless(n.peg)
 	case *DisjunctVal, *PrefVal:

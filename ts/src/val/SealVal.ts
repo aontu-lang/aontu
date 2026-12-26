@@ -186,7 +186,11 @@ function sealTree(v: any, closed: boolean, dir: boolean = false, ctx?: AontuCont
 
 // A value with no map or list in it, which takes no seal and meets itself as itself.
 function sealless(v: any): boolean {
-  return true === v.isScalar || true === v.isScalarKind || true === v.isConstraint || (true === v.isExpect && sealless(v.peg)) ||
+  if (true === v.isConstraint) {
+    return undefined === v.pending && 0 === v.nofs.length + v.whens.length + v.contains.length + v.rests.length &&
+      v.musts.every((must: any) => sealless(must.v))
+  }
+  return true === v.isScalar || true === v.isScalarKind || (true === v.isExpect && sealless(v.peg)) ||
     ((true === v.isDisjunct || true === v.isPref) && arms(v).every(sealless))
 }
 

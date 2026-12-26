@@ -160,7 +160,11 @@ function sealTree(v, closed, dir = false, ctx, later, lent = false) {
 }
 // A value with no map or list in it, which takes no seal and meets itself as itself.
 function sealless(v) {
-    return true === v.isScalar || true === v.isScalarKind || true === v.isConstraint || (true === v.isExpect && sealless(v.peg)) ||
+    if (true === v.isConstraint) {
+        return undefined === v.pending && 0 === v.nofs.length + v.whens.length + v.contains.length + v.rests.length &&
+            v.musts.every((must) => sealless(must.v));
+    }
+    return true === v.isScalar || true === v.isScalarKind || (true === v.isExpect && sealless(v.peg)) ||
         ((true === v.isDisjunct || true === v.isPref) && arms(v).every(sealless));
 }
 // What meets a template sealed as it met it unsealed: nothing in it is held open or still to come.
