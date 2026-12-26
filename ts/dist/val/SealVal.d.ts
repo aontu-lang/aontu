@@ -13,14 +13,16 @@ declare class SealVal extends FeatureVal {
 }
 type Later = (cj: Val) => Val | undefined;
 declare function sealCjo(closed: boolean): number;
+declare function shutLater(ctx: AontuContext, t: any): Val;
+declare function shutTerms(t: any): Val[];
 declare function bagOf(v: any): any;
 declare function sealTree(v: any, closed: boolean, dir?: boolean, ctx?: AontuContext, later?: Later): boolean;
 declare function markedElement(list: any, e: any): boolean;
 declare function plainCopy(v: any, path: boolean): Val;
 declare function dropPendingMarkWrappers(v: Val): Val;
 declare function liftCopy(v: Val, typed: boolean): Val;
-declare function fixSeals(v: any, path: boolean): void;
+declare function fixSeals(v: any): void;
 declare function sealBag(v: any, closed: boolean, dir?: boolean, ctx?: AontuContext, later?: Later): void;
 declare function sealChild(ctx: AontuContext, child: any, dir?: boolean, later?: Later): Val;
 declare const takes: (bag: any, peer: any) => boolean;
-export { SealVal, sealCjo, sealTree, sealBag, sealChild, bagOf, takes, fixSeals, markedElement, plainCopy, liftCopy, dropPendingMarkWrappers, };
+export { SealVal, sealCjo, shutLater, shutTerms, sealTree, sealBag, sealChild, bagOf, takes, fixSeals, markedElement, plainCopy, liftCopy, dropPendingMarkWrappers, };

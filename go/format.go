@@ -632,6 +632,13 @@ func fmtChainable(node *fmtNode) bool {
 	return "pair" == node.t && !node.alias
 }
 
+func fmtJoinTrails(inner, outer string) string {
+	if "" == inner {
+		return outer
+	}
+	return inner + trailGap + outer
+}
+
 func fmtChain(node *fmtNode) *fmtNode {
 	if "map" != node.t || "" != node.open || 1 != len(node.body) ||
 		!fmtChainable(node.body[0]) {
@@ -642,11 +649,7 @@ func fmtChain(node *fmtNode) *fmtNode {
 		return p
 	}
 	joined := *p
-	if "" == p.trail {
-		joined.trail = node.trail
-	} else {
-		joined.trail = p.trail + " " + node.trail
-	}
+	joined.trail = fmtJoinTrails(p.trail, node.trail)
 	return &joined
 }
 
@@ -1257,11 +1260,7 @@ func fmtMembers(p *fmtNode) ([]*fmtNode, bool) {
 		return nil, false
 	}
 	sunk := *last
-	if "" == last.trail {
-		sunk.trail = p.trail
-	} else {
-		sunk.trail = last.trail + " " + p.trail
-	}
+	sunk.trail = fmtJoinTrails(last.trail, p.trail)
 	return append(append([]*fmtNode{}, entries[:len(entries)-1]...), &sunk), true
 }
 
@@ -1442,11 +1441,7 @@ func fmtRepeatLines(entries []*fmtNode, prefix string, indent int) ([]fmtLine, b
 			// Onto the last line written for this entry, after its CLOSER
 			// where that line is a block.
 			last := &lines[len(lines)-1]
-			if "" == last.trail {
-				last.trail = trail
-			} else {
-				last.trail += trailGap + trail
-			}
+			last.trail = fmtJoinTrails(last.trail, trail)
 		}
 		out = append(out, lines...)
 	}

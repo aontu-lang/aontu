@@ -16,6 +16,7 @@ const hints_1 = require("../hints");
 const walk_1 = require("../walk");
 const Val_1 = require("./Val");
 const admission_1 = require("./admission");
+const ConjunctVal_1 = require("./ConjunctVal");
 const NilVal_1 = require("./NilVal");
 const FeatureVal_1 = require("./FeatureVal");
 const ExpectVal_1 = require("./ExpectVal");
@@ -251,8 +252,9 @@ function putKey(out, key, val) {
     }
 }
 // A template stands below the root, so a declaration in it is refused there.
-function templateDeclares(bag) {
-    const t = bag.spread?.cj;
+function templateDeclares(bag, ctx) {
+    const cj = bag.spread?.cj;
+    const t = undefined === cj ? undefined : (0, ConjunctVal_1.unmarkedTemplate)(cj, ctx);
     if (true !== t?.isMap) {
         return undefined;
     }

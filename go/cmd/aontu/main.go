@@ -794,15 +794,11 @@ func makeTrustWarn(stderr io.Writer) func(kind, path string) {
 			return
 		}
 		warned[key] = true
-		how := "outside the entry root"
-		if "pkg" == kind { //coverage:ignore Go has no package leg to warn about
-			how = "through package resolution"
-		}
 		fmt.Fprintf(stderr,
-			"aontu: warning: include resolved %s: %s"+
+			"aontu: warning: include resolved outside the entry root: %s"+
 				" (a future release will deny this by default;"+
 				" pass --trust system to keep it, or --include-root to confine)\n",
-			how, path)
+			path)
 	}
 }
 

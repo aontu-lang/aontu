@@ -63,7 +63,37 @@ func (s *SealVal) Unify(peer Val, ctx *Ctx) Val {
 		sealBag(c, s.closed, true, false)
 		return c
 	}
+	if s.closed {
+		return shutLater(peer)
+	}
 	return peer
+}
+
+// shutLater: a name's body stands where the name is used, so its bare close() waits on a term that holds
+// no key (ruling 161).
+func shutLater(t Val) Val {
+	switch t.(type) {
+	case *MapKindVal, *ListKindVal, *ConstraintVal:
+	default:
+		return t
+	}
+	at := t.vpath()
+	if 0 == len(at) || !aliasNameRe.MatchString(aliasBareName(at[0])) {
+		return t
+	}
+	out := clonePath(t, cp(at))
+	out.setShuts(true)
+	return out
+}
+
+// shutTerms: the terms a term adds to a meet, the close() that waits on it acting there.
+func shutTerms(t Val) []Val {
+	if !t.shut() {
+		return []Val{t}
+	}
+	bare := clonePath(t, cp(t.vpath()))
+	bare.setShuts(false)
+	return []Val{bare, newSeal(true)}
 }
 
 func pathOf(v Val) []string {
@@ -139,9 +169,11 @@ func sealTree(v Val, closed, dir, tmpl bool) bool {
 			sealTree(arm, false, false, false)
 		}
 	}
+	// A bare close() over a sealed bag adds no key to it.
 	switch b := v.(type) {
 	case *MapVal:
-		b.closed, b.opened, b.dirSealed = closed, !closed, closed && dir
+		b.dirSealed = closed && dir && (!b.closed || b.dirSealed)
+		b.closed, b.opened = closed, !closed
 		if tmpl {
 			b.spread, again = sealedTemplate(b.spread)
 		}
@@ -156,7 +188,8 @@ func sealTree(v Val, closed, dir, tmpl bool) bool {
 			b.dc = 0
 		}
 	case *ListVal:
-		b.closed, b.opened, b.dirSealed = closed, !closed, closed && dir
+		b.dirSealed = closed && dir && (!b.closed || b.dirSealed)
+		b.closed, b.opened = closed, !closed
 		if tmpl {
 			b.spread, again = sealedTemplate(b.spread)
 		}
@@ -320,23 +353,21 @@ func copied(v Val, path bool) (Val, bool, bool) {
 }
 
 // A copy stands at another place, so a seal its target's place made is a seal of the value there.
-func fixSeals(v Val, path bool) {
+func fixSeals(v Val) {
 	switch b := v.(type) {
 	case *MapVal:
 		b.dirSealed = false
 		for _, k := range b.keys {
-			fixSeals(b.peg[k], path)
+			fixSeals(b.peg[k])
 		}
 	case *ListVal:
 		b.dirSealed = false
 		for _, e := range b.peg {
-			fixSeals(e, path)
+			fixSeals(e)
 		}
 	default:
-		if path {
-			for _, arm := range arms(v) {
-				fixSeals(arm, path)
-			}
+		for _, arm := range arms(v) {
+			fixSeals(arm)
 		}
 	}
 }

@@ -9,9 +9,10 @@ declare function overKind(ctx: AontuContext, nil: any): Val;
 declare const lostToKind: (errs: any[]) => boolean;
 declare const framed: (v: any) => string;
 declare function descErr<NILS extends NilVal | NilVal[]>(err: NILS | any, errctx?: ErrContext): any;
+declare function failureText(ctx: AontuContext, path: string): string;
 declare class AontuError extends Error {
     aontu: boolean;
     constructor(msg: string, errs?: NilVal[]);
     errs: () => NilVal[];
 }
-export { getHint, lostToKind, makeNilErr, overKind, descErr, framed, AontuError, setColor, colorActive, };
+export { getHint, lostToKind, makeNilErr, overKind, descErr, failureText, framed, AontuError, setColor, colorActive, };

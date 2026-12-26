@@ -44,12 +44,12 @@ and carries no counts.
 
 ## Classes
 
-There are seven classes, and the registry holds **218** codes across
+There are seven classes, and the registry holds **219** codes across
 them.
 
 | class | codes | what went wrong |
 |---|---|---|
-| `parse` | 69 | the text is not a document |
+| `parse` | 70 | the text is not a document |
 | `conflict` | 69 | two values cannot both hold |
 | `incomplete` | 12 | nothing contradicts, but the value is not concrete |
 | `reference` | 37 | a name or path resolves to nothing |
@@ -107,7 +107,7 @@ engine raised takes the class from the same row, never one of its own.
 pins codes and classes rather than prose, so match on `code`, not on
 `message`.
 
-**Hint text.** All 218 codes have hint text. `aontu explain --list`
+**Hint text.** All 219 codes have hint text. `aontu explain --list`
 prints them one per line, with each code's class beside it; a code
 carrying no text would be marked `(no text)`, and none is. A finding
 carries that text under `hint` when it repeats a code the engine
@@ -232,6 +232,7 @@ twenty rows have no such section and carry no link.
 | `pack_data` | 0.53.0 | The first argument to `pack()` is not a bag. ([Generating children: `pack` and `each`](reference-language.md#generating-children-pack-and-each)) |
 | `pack_key` | 0.53.0 | A list packed by `pack()` holds an element that is not a string, or its third argument answers a key that is not one. ([Generating children: `pack` and `each`](reference-language.md#generating-children-pack-and-each)) |
 | `package_ext` | 0.77.0 | A package's `pkg.aontu` whose `text_ext` or `bytes_ext` is no list of extensions, or names an extension in both, met by an include that needs them. ([What pkg.aontu declares](reference-packages.md#what-pkgaontu-declares)) |
+| `package_invalid` | 0.77.2 | A `pkg.aontu` that does not evaluate, read to find a package's entry, the package an alias names or the lists an include needs. ([What pkg.aontu declares](reference-packages.md#what-pkgaontu-declares)) |
 | `parse` | 0.51.0 | The outer wrapper for a source that could not be turned into a document; the inner error carries the code that explains it. |
 | `parse_arg` | 0.63.0 | `parse()` was given something other than a grammar string and a text string. ([Grammars: `abnf()` and `parse()`](reference-language.md#grammars-abnf-and-parse)) |
 | `parse_bad_src` | 0.51.0 | The source handed in for parsing is not a non-empty string. |
@@ -292,7 +293,7 @@ twenty rows have no such section and carry no link.
 | `index_not_position` | 0.77.0 | The level `index()` names is a map's key, or past the top of the path, where `index()` answers only a list element's position. ([A position as an integer: `index`](reference-language.md#a-position-as-an-integer-index)) |
 | `inexact_divide` | 0.53.0 | An exact decimal operand given to `div`, `mod`, or `rem`; exact decimal division is not closed, so it is refused rather than rounded, while a `0d` biginteger divides. ([Arithmetic: `add` `sub` `mul` `div` `mod` `rem`](reference-language.md#arithmetic-add-sub-mul-div-mod-rem)) |
 | `inexact_integer_sum` | 0.51.0 | An `integer` result outside the integral, int64, exactly representable range. ([Arithmetic: `add` `sub` `mul` `div` `mod` `rem`](reference-language.md#arithmetic-add-sub-mul-div-mod-rem)) |
-| `invalid-arg` | 0.51.0 | An argument does not match the expected type or format, or a spread stands among a call's arguments. ([How a call is checked](reference-functions.md#how-a-call-is-checked)) |
+| `invalid-arg` | 0.51.0 | An argument does not match the expected type or format, a spread stands among a call's arguments, or a constraint's argument holds a value that the parse refuses. ([How a call is checked](reference-functions.md#how-a-call-is-checked)) |
 | `join_member` | 0.54.0 | A member of the bag `join()` folds is not text and never will be. ([Folding to a string: `join`](reference-language.md#folding-to-a-string-join)) |
 | `key_level` | 0.51.0 | The argument to `key()` is not a level. ([How a call is checked](reference-functions.md#how-a-call-is-checked)) |
 | `list` | 0.51.0 | A list was expected and the value is of another kind. ([Container kinds: `map` and `list`](reference-language.md#container-kinds-map-and-list)) |

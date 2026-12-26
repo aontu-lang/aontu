@@ -641,15 +641,48 @@ gen-custom-gives-no-value	errc	x: "a" & gen({custom: string})	gen_custom
 # the expression declares acyclic() that loops gives no output.
 gen-custom-relation-checked	errc	v: 1 & gen({custom: {a: {dep: relate() & acyclic() & path(..b)}, b: {dep: relate() & path(..a)}}})	gen_custom
 gen-custom-relation-passes	gens	v: 1 & gen({custom: {a: {dep: relate() & acyclic() & path(..b)}, b: {}}})	{"v":{"a":{"dep":"..b"},"b":{}}}
-# So is a value the parse refuses in it, as an elided value or a spread
-# among a call's arguments, in both ports (ruling 147); Go dropped the
-# member that held it.
-gen-custom-spread-among-arguments	errc	x: "a" & gen({custom: upper(_, &: 1)})	gen_custom
-gen-custom-elided-member	errc	v: 1 & gen({custom: {a: _, t: {x:}}})	gen_custom
-gen-custom-elided-element	errc	v: 1 & gen({custom: [_, ,]})	gen_custom
-gen-custom-elided	errc	v: 1 & gen({custom: })	gen_custom
-gen-custom-unknown-function	errc	v: "a" & gen({custom: nosuch(_)})	gen_custom
-gen-custom-bare-punct	errc	v: "a" & gen({custom: {b: 50%}})	gen_custom
+# A value the parse refuses in it is that refusal, as an elided value or a
+# spread among a call's arguments, in both ports (ruling 154).
+gen-custom-spread-among-arguments	errc	x: "a" & gen({custom: upper(_, &: 1)})	invalid-arg
+gen-custom-elided-member	errc	v: 1 & gen({custom: {a: _, t: {x:}}})	elided_value
+gen-custom-elided-element	errc	v: 1 & gen({custom: [_, ,]})	elided_value
+gen-custom-elided	errc	v: 1 & gen({custom: })	elided_value
+gen-custom-unknown-function	errc	v: "a" & gen({custom: nosuch(_)})	unknown_function
+gen-custom-bare-punct	errc	v: "a" & gen({custom: {b: 50%}})	bare_punct
+gen-custom-written-nil	errc	v: "a" & gen({custom: nil})	gen_custom
+gen-custom-written-nil-cause	err	v: "a" & gen({custom: nil})	stopped by:  literal_nil
+gen-custom-written-nil-member	errc	v: "a" & gen({custom: {b: nil}})	gen_custom
+gen-custom-written-nil-element	errc	v: 1 & gen({custom: [_, nil]})	gen_custom
+# Ruling 154: a refused value in the expression is that refusal, at its own
+# place, wherever the call stands.
+gen-custom-refused-elided-top	errc	v: "a" & gen({custom: })	elided_value
+gen-custom-refused-elided-top-path	err	v: "a" & gen({custom: })	at path $.v.custom\n
+gen-custom-refused-elided-nested	errc	v: "a" & gen({custom: {a: _, t: {x:}}})	elided_value
+gen-custom-refused-elided-nested-path	err	v: "a" & gen({custom: {a: _, t: {x:}}})	at path $.v.custom.t.x\n
+gen-custom-refused-elided-element	errc	v: "a" & gen({custom: [_, ,]})	elided_value
+gen-custom-refused-elided-element-path	err	v: "a" & gen({custom: [_, ,]})	at path $.v.custom.1\n
+gen-custom-refused-elided-tail	errc	v: "a" & gen({custom: {t: }})	elided_value
+gen-custom-refused-elided-tail-path	err	v: "a" & gen({custom: {t: }})	at path $.v.custom.t\n
+gen-custom-refused-punct	errc	v: "a" & gen({custom: 50%})	bare_punct
+gen-custom-refused-punct-path	err	v: "a" & gen({custom: 50%})	at path $.v.custom\n
+gen-custom-refused-punct-nested	errc	v: "a" & gen({custom: {b: 50%}})	bare_punct
+gen-custom-refused-punct-nested-path	err	v: "a" & gen({custom: {b: 50%}})	at path $.v.custom.b\n
+gen-custom-refused-typed	errc	v: "a" & gen({custom: type({x:})})	elided_value
+gen-custom-refused-typed-path	err	v: "a" & gen({custom: type({x:})})	at path $.v.custom.x\n
+gen-custom-refused-hidden	errc	v: "a" & gen({custom: hide({x: 50%})})	bare_punct
+gen-custom-refused-hidden-path	err	v: "a" & gen({custom: hide({x: 50%})})	at path $.v.custom.x\n
+gen-custom-refused-call	errc	v: "a" & gen({custom: upper(50%)})	bare_punct
+gen-custom-refused-call-path	err	v: "a" & gen({custom: upper(50%)})	at path $.v.custom\n
+gen-custom-refused-operation	errc	v: "a" & gen({custom: _ + 50%})	bare_punct
+gen-custom-refused-operation-path	err	v: "a" & gen({custom: _ + 50%})	at path $.v.custom\n
+gen-custom-refused-frame	err	v: "a" & gen({custom: {b: 50%}})	--> <no-file>:1:29
+gen-custom-refused-check	errc	v: "a" & gen({custom: 1 & nof(0, 50%)})	invalid-arg
+gen-custom-refused-template-path	err	t: {&: string & gen({custom: {x: 50%}})}	at path $.t.&.custom.x\n
+gen-custom-refused-copy-path	err	t: {&: string & gen({custom: {x: 50%}}), a: "x"}	at path $.t.a.custom.x\n
+gen-custom-refused-unused-name-path	err	%u = string & gen({custom: {x: 50%}})\nk: 1	at path $.%u.custom.x\n
+gen-custom-refused-rival-path	err	a: *1 | gen({custom: 50%})	at path $.a.custom\n
+gen-custom-refused-vet-schema	vet	x: string & gen({custom: {b: 50%}})	x: "a"	{"findings":[{"class":"parse","code":"bare_punct","path":"$.x.custom.b","pointer":"/x/custom/b","severity":"error","sites":[{"col":32,"file":"schema","len":1,"role":"schema","row":1,"src":"%","value":"nil"}]}],"truncated":false,"verdict":"error"}
+gen-custom-fine-map	gens	v: "a" & gen({custom: {b: _}})	{"v":{"b":"a"}}
 gen-custom-refusal-names-the-place	err	m: {&: string & gen({custom: upper(_) + $.x})}, m: k: "a"	at path $.m.k
 gen-custom-key-is-not-the-members	gens	m: {k: "ada" & gen({custom: key()})}	{"m":{"k":""}}
 gen-custom-hole-outside-the-call	errc	s: hide({custom: upper(_)}), x: "a" & gen($.s)	hole_unbound

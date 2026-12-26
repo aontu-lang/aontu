@@ -60,7 +60,7 @@ type AontuOptions = {
   // Host bindings for `$name`: --var's source, or with `text` --var-text's.
   hostVars?: HostVars
 
-  trustWarn?: (kind: 'escape' | 'pkg', path: string) => void
+  trustWarn?: (kind: 'escape', path: string) => void
   trustWarnRoot?: string
 }
 

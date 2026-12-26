@@ -165,6 +165,8 @@ abstract class Val {
   link?: string
   // A link's target path, and each template with the target it meets.
   linkto?: string[]
+  // A bare close() of a name's body, which found no map or list there to seal.
+  shuts?: boolean
   flows?: [string, Val][]
   // The templates of the `relate()` calls met here, and whether one was
   // written at this value itself, where canon writes it back.
@@ -295,6 +297,9 @@ abstract class Val {
       out.link = this.link
     }
     out._met = this._met
+    if (true === this.shuts) {
+      out.shuts = true
+    }
     if (null != this.linkto) {
       out.linkto = this.linkto
     }

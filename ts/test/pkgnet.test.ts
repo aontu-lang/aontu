@@ -23,6 +23,7 @@ import {
 } from '../dist/pkg-net'
 import type { PkgHttp, Served } from '../dist/pkg-net'
 import { zipCanonical, sha256Hex } from '../dist/pkg-zip'
+import { Aontu } from '../dist/aontu'
 import { readLock, ARCHIVE_LIMITS } from '../dist/pkg'
 import { cacheSeenDir, cacheStoreDir, moduleDir } from '../dist/mod'
 
@@ -846,6 +847,12 @@ describe('pkg-net', () => {
       'pkg: {path: "corp.example/service", version: "1.4.1", main: "main.aontu"}\n')) }])
     Assert.match((await run(w, http, 'sync', [app])).out,
       /refused: manifest_invalid: the package file inside corp.example\/service 1.4.2 disagrees with the manifest/)
+    serve([good[0], { path: 'pkg.aontu', data: new Uint8Array(Buffer.from(
+      'pkg: {path: "corp.example/service", version: "1.4.2", main: 1 & 2}\n')) }])
+    Assert.ok((await run(w, http, 'sync', [app])).out.includes(
+      '\nrefused: package_invalid: package file does not evaluate: corp.example/service 1.4.2/pkg.aontu ' +
+      '(scalar_value: Cannot unify values at path $.pkg.main)\n'))
+    Assert.deepEqual(Fs.readdirSync(Path.join(w.cache, 'aontu', 'pkg', 'tmp')), [])
     // A file only the manifest's lists admit, which the package file
     // inside must name too.
     const logo = { path: 'logo.png', data: new Uint8Array([0x89, 0x50, 0x4e, 0x47]) }
@@ -1133,6 +1140,12 @@ describe('pkg-net', () => {
     Fs.writeFileSync(Path.join(app, 'pkg.aontu'), 'dep: {')
     Assert.match(editDeps(app, { op: 'add', key: 'corp.example/service', v: '1.4.2' }, options) as string,
       /did not take/)
+    // A second version for an entry leaves a file that does not evaluate.
+    Fs.writeFileSync(Path.join(app, 'pkg.aontu'), 'dep: {"corp.example/service": {v: "1.4.2"}}\n')
+    Assert.match(editDeps(app, { op: 'add', key: 'corp.example/service', v: '1.4.3' }, options) as string,
+      /did not take/)
+    Assert.equal(Fs.readFileSync(Path.join(app, 'pkg.aontu'), 'utf8'),
+      'dep: {"corp.example/service": {v: "1.4.2"}}\n')
     Fs.writeFileSync(Path.join(app, 'pkg.aontu'), 'dep: {}')
     Assert.equal(editDeps(app, { op: 'add', key: 'corp.example/service', v: '1.4.2' }, options), undefined)
     Assert.equal(Fs.readFileSync(Path.join(app, 'pkg.aontu'), 'utf8'),
@@ -1380,6 +1393,68 @@ describe('pkg-net', () => {
       ['--yes', '--key', w.key, '--token', token, '--write', 'https://write.example', pub])
     Assert.equal(untok.code, 0)
     Assert.equal(JSON.parse(Buffer.from(posted.parts.manifest).toString('utf8')).publisher, undefined)
+  })
+
+
+  // Twin: go/pkgnet_test.go TestPkgEveryVerbRefusesABrokenPackageFile.
+  test('every-verb-refuses-a-broken-package-file', async () => {
+    const w = world()
+    const http = dirHttp(w.repo)
+    await publish(w, publisher(w, 'service', '1.4.2', SERVICE))
+    const app = consumer(w, '"corp.example/service": {v: "1.4.2"}')
+    Assert.equal((await run(w, http, 'sync', [app])).code, 0)
+    const dep = Path.join(app, 'aontu_meta', 'vendor', 'corp.example', 'service')
+    const own = Path.join(app, 'pkg.aontu')
+    const main = Path.join(dep, 'main.aontu')
+    const [ownText, depText] = [own, Path.join(dep, 'pkg.aontu')].map((f) => Fs.readFileSync(f, 'utf8'))
+    const refused = async (verb: string, args: string[], file: string): Promise<void> => {
+      const r = await run(w, http, verb, args)
+      Assert.equal(r.code, 1, verb + r.out + r.err)
+      Assert.match(r.out, /^verdict: refused\n/)
+      Assert.ok(r.out.endsWith('refused: package_invalid: package file does not evaluate: ' + file +
+        ' (scalar_value: Cannot unify values at path $.n)\n'), verb + r.out)
+    }
+    const verbs: [string, string[]][] = [
+      ['pkg', ['tidy', app]], ['pkg', ['verify', app]], ['pkg', ['tree', app]],
+      ['sync', [app]], ['why', ['corp.example/service', app]],
+    ]
+
+    Fs.writeFileSync(own, ownText + 'n: 1 & 2\n')
+    for (const [verb, args] of [...verbs, ['pkg', ['manifest', app]], ['pkg', ['outdated', app]],
+      ['publish', [app]], ['get', ['corp.example/service', app]], ['add', ['corp.example/other', app]],
+      ['remove', ['corp.example/service', app]]] as [string, string[]][]) {
+      await refused(verb, args, own)
+    }
+    Assert.equal(Fs.readFileSync(own, 'utf8'), ownText + 'n: 1 & 2\n')
+    Fs.writeFileSync(own, ownText)
+
+    Fs.writeFileSync(Path.join(dep, 'pkg.aontu'), depText + 'n: 1 & 2\n')
+    for (const [verb, args] of [...verbs, ['pkg', ['refreeze', app]]] as [string, string[]][]) {
+      await refused(verb, args, Path.join(dep, 'pkg.aontu'))
+    }
+    // A gate reads the prior version's own file.
+    await refused('pkg', ['manifest', '--against', dep, publisher(w, 'service', '1.4.3', SERVICE)],
+      Path.join(dep, 'pkg.aontu'))
+    Assert.ok(Fs.existsSync(main))
+  })
+
+
+  // Twin: go/pkgnet_test.go TestPkgPublishNamesABrokenPredecessor.
+  test('publish-names-a-broken-predecessor', async () => {
+    // It imports a package the archive does not carry, so its package
+    // file evaluates in its own project and not in the next one's.
+    const w = world()
+    const prior = publisher(w, 'service', '1.4.2', SERVICE,
+      'dep: {"corp.example/exts": {v: "1.0.0"}}\nn: @"corp.example/exts"\n')
+    write(prior, {
+      'aontu_meta/vendor/corp.example/exts/pkg.aontu': 'pkg: {path: "corp.example/exts", version: "1.0.0"}\n',
+      'aontu_meta/vendor/corp.example/exts/main.aontu': '["md"]\n',
+    })
+    Assert.equal((await publish(w, prior)).code, 0)
+    const next = await publish(w, publisher(w, 'service', '1.4.3', SERVICE))
+    Assert.equal(next.code, 1)
+    Assert.ok(next.out.includes('refused: package_invalid: package file does not evaluate: ' +
+      'corp.example/service 1.4.2/pkg.aontu (module_missing: module not fetched: corp.example/exts (run: aontu sync))'), next.out)
   })
 
 
@@ -1773,8 +1848,6 @@ describe('pkg-net', () => {
       return { server, url: 'http://127.0.0.1:' + (server.address() as any).port }
     }
     const saved = { ...REQUEST_LIMITS }
-    REQUEST_LIMITS.stallMs = 300
-    REQUEST_LIMITS.publishMs = 300
     const parts = { manifest: new Uint8Array(), proof: new Uint8Array(), archive: new Uint8Array() }
     const reached: string[] = []
     const servers = [
@@ -1787,11 +1860,11 @@ describe('pkg-net', () => {
         let n = 0
         const tick = setInterval(() => {
           res.write('x')
-          if (8 === ++n) {
+          if (20 === ++n) {
             clearInterval(tick)
             res.end()
           }
-        }, 50)
+        }, 100)
       }),
       await listen((req, res) => {
         reached.push(req.headers.authorization ?? '')
@@ -1805,15 +1878,21 @@ describe('pkg-net', () => {
     }))
     try {
       const [mute, halt, slow, , moved] = servers
+      // A busy machine can only lengthen a wait: the limit is short where
+      // no answer is the answer, and out of its reach where one must come.
+      REQUEST_LIMITS.stallMs = 300
+      REQUEST_LIMITS.publishMs = 300
       Assert.equal((await defaultHttp().get(mute.url + '/x')).status, 0)
       Assert.equal((await defaultHttp().get(halt.url + '/x')).status, 0)
-      const got = await defaultHttp().get(slow.url + '/x')
-      Assert.equal(got.status, 200)
-      Assert.equal(Buffer.from(got.body).toString(), 'xxxxxxxx')
       Assert.equal((await defaultHttp().post(mute.url + '/v1/publish', parts, 'tok')).status, 0)
       Assert.equal((await defaultHttp().post(halt.url + '/v1/publish', parts, 'tok')).status, 0)
       Assert.equal((await defaultHttp().get(':bad url')).status, 0)
       Assert.equal((await defaultHttp().post(':bad url', parts, '')).status, 0)
+      REQUEST_LIMITS.stallMs = 1500
+      REQUEST_LIMITS.publishMs = saved.publishMs
+      const got = await defaultHttp().get(slow.url + '/x')
+      Assert.equal(got.status, 200)
+      Assert.equal(Buffer.from(got.body).toString(), 'x'.repeat(20))
       Assert.equal((await defaultHttp().post(moved.url + '/v1/publish', parts, 'tok')).status, 307)
       Assert.deepEqual(reached, [])
     }
@@ -1849,6 +1928,77 @@ describe('pkg-net', () => {
       pins['corp.example/top'].canon, 'corp.example/top'))
     Assert.deepEqual(Object.keys(kept).sort(), ['corp.example/a', 'corp.example/base'])
     Assert.equal(kept['corp.example/base'].v, '1.1.0')
+  })
+
+
+  // Twin: go/pkgnet_test.go TestAPackageFileReadsItsDependencies.
+  test('a-package-file-reads-its-dependencies', async () => {
+    const w = world()
+    await publish(w, publisher(w, 'exts', '1.0.0', '["md"]\n'))
+    const dir = publisher(w, 'service', '1.0.0', 'notes: @"./notes.md"\n',
+      'pkg: text_ext: @"corp.example/exts"\ndep: {"corp.example/exts": {v: "1.0.0"}}\n' + REPO_BLOCK)
+    write(dir, { 'notes.md': 'hi' })
+    // The verb that would fetch exts reads the file that needs it.
+    const first = await run(w, dirHttp(w.repo), 'sync', [dir])
+    Assert.match(first.out, /refused: package_invalid: .*module not fetched: corp.example\/exts/)
+    write(dir, {
+      'aontu_meta/vendor/corp.example/exts/pkg.aontu': 'pkg: {path: "corp.example/exts", version: "1.0.0"}\n',
+      'aontu_meta/vendor/corp.example/exts/main.aontu': '["md"]\n',
+    })
+    Assert.equal((await run(w, dirHttp(w.repo), 'sync', [dir])).code, 0)
+    const sent = await publish(w, dir)
+    Assert.equal(sent.code, 0, sent.out)
+
+    Fs.rmSync(w.cache, { recursive: true })
+    const app = consumer(w, '"corp.example/service": {v: "1.0.0"}')
+    const r = await run(w, dirHttp(w.repo), 'sync', [app])
+    Assert.equal(r.code, 0, r.out)
+    Assert.deepEqual(new Aontu().generate('svc: @"corp.example/service"',
+      { path: Path.join(app, 'main.aontu') }), { svc: { notes: 'hi' } })
+  })
+
+
+  // Twin: go/pkgnet_test.go TestThePublishersClosureIsTheConsumers.
+  test('the-publishers-closure-is-the-consumers', async () => {
+    const w = world()
+    const http = dirHttp(w.repo)
+    const evaluate = (app: string): any => new Aontu({ mod: { cache: Path.join(w.cache, 'aontu', 'pkg') } } as any)
+      .generate(Fs.readFileSync(Path.join(app, 'main.aontu'), 'utf8'), { path: Path.join(app, 'main.aontu') })
+    await publish(w, publisher(w, 'common', '1.0.0', 'x: 1\nlimits: close({})\n'))
+    await publish(w, publisher(w, 'common', '1.1.0', 'x: 1\nlimits: close({y?: integer})\n'))
+    const common = '"corp.example/common": {v: "1.0.0"}'
+    Assert.equal((await publish(w, await publisherWith(w, 'd1', '1.0.0',
+      'c: @"corp.example/common"\n', common))).code, 0)
+    // d1 reads common 1.1.0 in p's vendor tree, and 1.0.0 in its own.
+    const p = await publish(w, await publisherWith(w, 'p', '1.0.0',
+      'd: @"corp.example/d1"\nown: @"corp.example/common"\n',
+      common.replace('1.0.0', '1.1.0') + ', "corp.example/d1": {v: "1.0.0"}'))
+    Assert.equal(p.code, 0, p.out)
+    // And over q, which names no common of its own.
+    const q = await publish(w, await publisherWith(w, 'q', '1.0.0', 'p: @"corp.example/p"\n',
+      '"corp.example/p": {v: "1.0.0"}'))
+    Assert.equal(q.code, 0, q.out)
+
+    Fs.rmSync(w.cache, { recursive: true })
+    const app = consumer(w, '"corp.example/q": {v: "1.0.0"}')
+    write(app, { 'main.aontu': 'q: @"corp.example/q"\nq: p: d: c: limits: y: 2\n' })
+    const r = await run(w, http, 'sync', [app])
+    Assert.equal(r.code, 0, r.out)
+    const lock = readLock(app)
+    Assert.deepEqual(Object.keys(lock).map((k) => k + ' ' + lock[k].v), [
+      'corp.example/common 1.1.0', 'corp.example/d1 1.0.0', 'corp.example/p 1.0.0', 'corp.example/q 1.0.0'])
+    const want = { q: { p: {
+      d: { c: { x: 1, limits: { y: 2 } } }, own: { x: 1, limits: {} },
+    } } }
+    Assert.deepEqual(evaluate(app), want)
+
+    // The store keeps d1 under the canon its publisher gave it, which the
+    // project's lock does not name; the vendor verb makes the tree again.
+    Fs.rmSync(Path.join(app, 'aontu_meta', 'vendor'), { recursive: true })
+    Assert.throws(() => evaluate(app), /module integrity: corp\.example\/q expected /)
+    Assert.equal((await run(w, http, 'pkg', ['vendor', app])).code, 0)
+    Assert.deepEqual(evaluate(app), want)
+    Assert.equal((await run(w, http, 'pkg', ['verify', app])).code, 0)
   })
 
 

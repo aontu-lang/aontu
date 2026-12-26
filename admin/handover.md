@@ -1,8 +1,9 @@
 # Handover: the lang refinement plan
 
 Where the work on [the lang refinement plan](../sketch/LANG-REFINEMENT-PLAN.0.md)
-stands on 2026-12-25, with rulings 126 to 150 built and 0.77.0
-released, and what whoever takes it on needs to know. Read
+stands on 2026-12-25, with 0.77.1 released, rulings 151 to 169 ruled
+and the first ten of them built, and what whoever takes it on needs to
+know. Read
 [the first section](#start-here-what-is-left) first, for what is left
 and what each of it waits on. The plan is the design: its parts, its
 rulings and its order. This note is the state of the work against it,
@@ -12,49 +13,63 @@ merged pull requests stay current, and this note does not.
 
 ## Start here: what is left
 
-Nothing of this work is in flight. Every ruling is built, and 0.77.0 is
-released with it, on npm and as the tags `v0.77.0` and `go/v0.77.0`.
-#1317 dates the changelog, whose entry for 0.77.0 opens with what a
-project moving from 0.76 meets.
+0.77.1 is released, on npm and as the tags `v0.77.1` and `go/v0.77.1`,
+with the binaries, the Linux packages, the image and the release page
+that 0.77.0 went without: #1318 fixed the packager, and builds the same
+packages in the daily run. It carries what was found in 0.77.0 after its
+release: finding 241, a conflict that a marked value lost, findings 248
+to 250 and 253, and the search for cycles over plain data. Its entry in
+the changelog opens with what a project moving to it meets. The image is
+pushed and still private, which
+[an owner of the organisation changes](#what-waits-on-the-maintainer).
 
-0.77.0 has no binaries, Linux packages, image or release page. The
-packager needed a newer Go than its job allows, and failed after both
-tags were out. #1318 fixes the script, builds the same packages in the
-daily run, builds CG3, and raises the two time limits that runs had
-reached.
+The maintainer ruled on 2026-12-25 on every question put and on the five
+issues that asked for a ruling, taking each recommendation: rulings 151
+to 169 of the plan. The pull request that carries this note builds the
+first ten in both engines, under Unreleased in the changelog. The rest
+are in flight, and each pull request that lands one moves its row here:
 
-The pull request that carries this note fixes what was found in 0.77.0
-after its release: finding 241, a conflict that a marked value lost, and
-findings 248 to 250 and 253, met on the way. Of findings 195 to 255 the
-others are what stands.
+| Rulings | What moves | State |
+|---|---|---|
+| 151, 157, 160 | an include's file, a package file that fails, a closure's lockfile | built in both engines |
+| 152 to 154, 158 | the refusals still lost or repeated | built in both engines |
+| 155, 156 | the anchored path of `vet`, joined trailing comments | built in both engines |
+| 161 | a bare `close()` in a name's body | built in both engines, which now part from the definition where a name is an arm of a choice or its default: [the first question below](#settled-building-rulings-151-to-169) |
+| 162, 166, 167 | a hidden member in a check, a member beside a disjunction, a default's parent type | the definition, being built |
+| 163, 165, 168, 169 | a check that waits in `vet`, #1275, #1304, #1315 | built in both engines on the branches `claude/happy-sagan-unfzdd-r163`, `-r165`, `-r168` and `-r169`; each waits for the definition's half, since one change carries the two |
+| 164 | a copied template's seal | both engines, being built |
 
-- **`aontu-lang/system`** is on 0.77.0, by #43 there: the
-  specification, the Worker on the engine's own reading of a package
-  file's lists (finding 126), and step 22 accepting a package whose own
-  lists admit its files. Its pull request lists six points for a
-  decision, and changes none of them.
+Ruling 159 keeps what was built, and ruling 170 is the release.
+
+- **`aontu-lang/system`** is on 0.77.1, by #44 there. The move to
+  0.77.0, #43 there, brought the specification, the Worker on the
+  engine's own reading of a package file's lists (finding 126), and
+  step 22 accepting a package whose own lists admit its files. That
+  pull request lists six points for a decision, and changes none of
+  them.
 - **`aontu-lang/mod`**: #14 there says in `PROOF-CONTRACT.md` how a
   client's acquire and sync read a package's extension lists, the second
   half of ruling 149. It is merged.
 
 What is left, in the order to take it:
 
-1. **Release the next patch version**, once the maintainer says so. It
-   brings the packages that 0.77.0 went without, and the fixes under
-   Unreleased in the changelog. Check first that the daily run's
-   `Release packages` job is green.
-2. **Build what the answers to
-   [the questions put and not answered](#put-and-not-answered) rule.**
-   Nothing else in the plan can start before someone outside it moves.
-   Five issues ask for a ruling too: #1275, #1289, #1291, #1304 and
-   #1315, each with a recommendation. Six more still say so in their
-   titles, but are ruled in `sketch/DEFINITION.0.md` and wait to be
-   built: #1228, #1229 and #1230 by its decisions 139 to 141, #1232 and
-   #1233 by 143 and 144, and #1246 by 157. The definition's own work
-   takes those in turn.
-3. **After a release of `@tabnas/expr` past 0.6.4**: raise the pins,
+1. **Build rulings 162 to 169**, as the table above lists them. Where a
+   ruling moves the engines and the definition both, one change carries
+   the two, since the definition's generated rows are checked against
+   both engines. The five issues close with their rulings: #1275,
+   #1289, #1291, #1304 and #1315.
+2. **Release 0.77.2**, once the maintainer says so, with what is under
+   Unreleased in the changelog. `package_invalid`, the one code these
+   rulings add, says 0.77.2 in `test/spec/errcodes.tsv` and in the
+   error reference, so a release under another number moves both.
+3. **The six issues the definition already rules.** They still ask for
+   a ruling in their titles, but are ruled in
+   `sketch/DEFINITION.0.md` and wait to be built: #1228, #1229 and
+   #1230 by its decisions 139 to 141, #1232 and #1233 by 143 and 144,
+   and #1246 by 157. The definition's own work takes those in turn.
+4. **After a release of `@tabnas/expr` past 0.6.4**: raise the pins,
    which closes IS3 and the rest of C6, then the input and output tasks.
-4. **CG5**, with access to `aontu-lang/web`.
+5. **CG5**, with access to `aontu-lang/web`.
 
 ## Where it stands
 
@@ -107,22 +122,25 @@ file operand read by its extension is done; the pins, the output flag,
    unblocks IS3 and the rest of C6, then the pins and the input and
    output tasks after them. By ruling, raising the pins is a change of
    its own.
-2. **The next patch version**, for the binaries, the Linux packages,
-   the image and the release page that 0.77.0 went without.
+2. **The container image made public.** `ghcr.io/aontu-lang/aontu`
+   holds 0.77.1 and `latest` for both architectures, and is private, as
+   a new package of an organisation is. An owner makes it public once,
+   in the package's settings, and nothing in a run can. Until then a
+   pull without a login is refused.
 3. **Access to `aontu-lang/web`**, for CG5.
 4. **The kind under a hover.** Since LS2 both servers call `null`
    *null* and a `path(...)` value *path*, where TypeScript said
    *scalar*. Whether those two words stay is open.
 5. **Whether to file the findings below that no ruling covers**: 1 to
-   21, 33 to 36, 46 to 48, 91, 96 to 100, 102, 103, 105 to 111, 113 to
-   125, 127 to 129, 131 to 141, 147, 148, 166 to 170, 173 to 187, 195
-   to 240, 242 to 247, 251, 252, 254 and 255. Each of the others says
-   whether it is ruled or fixed.
+   21, 33 to 36, 46 to 48, 91, 96 to 98, 102, 105 to 108, 110, 111, 113
+   to 124, 127 to 129, 132 to 140, 147, 148, 166 to 170, 173 to 179,
+   181, 183 to 187, 195 to 240, 242 to 247, 251, 252, 255 and 256 to
+   289. Each of the others says whether it is ruled or fixed.
    And the questions in the last section, each settled conservatively in
    the building and each the maintainer's to change.
-6. **The questions put on 2026-12-23**, the last section's first part:
-   fifteen that need a ruling, one built as recommended, and the choices
-   settled building rulings 144 and 147 to 149.
+6. **The choices settled building rulings 151 to 169**, the last
+   section's first part. The first of them is the one to read: after
+   ruling 161 the engines part from the definition.
 7. **A release of `@tabnas/parser`** whose rules share one accessor for
    `node`, which takes a third off TypeScript's time over plain data
    (finding 206).
@@ -1582,6 +1600,208 @@ turned up, on the engines it leaves. The two engines answer each alike.
     `x: [&: {k: 1}, hide({}), maybe($.z)] & [any]` is `[{}]` in both
     engines, the template not met, and `[{"k":1}]` in the definition and
     with either element taken away.
+256. **A shared dependency can't be raised.** A project holds `d1`
+     1.0.0, whose own dependency is `common` 1.0.0. `aontu add
+     corp.example/common@1.1.0` there is `verdict: error`, and the
+     addition is taken back: "corp.example/d1: does not evaluate on its
+     own; nothing to pin". `aontu get` answers the same. The resolution
+     evaluates `d1` under the lockfile from before the change. Both
+     engines do it, as in 0.77.1. A project whose `pkg.aontu` names both
+     versions before its first `sync` resolves and evaluates. This
+     stands next to ruling 160, and the building of that ruling
+     recommends fixing it next.
+257. **A project with a raised dependency needs its vendor tree.** The
+     user cache keeps a package under the canon its publisher gave it,
+     which is not what the lockfile pins once a dependency beneath it is
+     raised. With `d1` over `common` 1.0.0 and the project's lockfile at
+     1.1.0, and no vendor tree, the import of `d1` is `module_missing`
+     in both engines, as in 0.77.1. Where another package imports `d1`,
+     the refusal is `module_integrity` on that package, which
+     `TestThePublishersClosureIsTheConsumers` of `go/pkgnet_test.go`
+     holds. `aontu pkg vendor` repairs both, and the reference says so.
+258. **A `pkg.aontu` that includes a package can't be synced.** With
+     `note: @"corp.example/common"` in it, and that package not yet in
+     the vendor tree, `aontu sync` is refused in both engines:
+     `package_invalid`, whose cause is `module_missing`. That is ruling
+     157's doing. 0.77.1 answered `verdict: ok`, having read the file as
+     one with no dependencies, and fetched nothing. The reference says
+     that the package must be vendored first.
+259. **A relative include under a `{mem}` trust profile.** From the
+     document `/v/main.aontu`, `@"./w.aontu"` does not find the key
+     `/v/w.aontu` of the profile: both engines answer
+     `multisource_not_found`, as in 0.77.1. `@"/v/w.aontu"` finds it.
+260. **The path of a refused key in a template.** `a: {&: {x=y: 1}, b:
+     {}}` is `bare_punct` in both engines, at `$.a.&.x=y` in TypeScript
+     and at `$.a.x=y` in Go. 0.77.1 parted in the same way.
+261. **A refused value in an option of `gen()` other than `custom`.**
+     `x: 1 & gen({form: 50%})` is `func_arg` at `$.x` in both engines,
+     as in 0.77.1, so the value's own code, `bare_punct`, and its place
+     are lost. Ruling 154 speaks of `custom` alone.
+262. **The path of a refused value in a list's template.** For the data
+     `x: [&: {z: 50%}, {}]`, `vet` names `$.x.&.z` in TypeScript and
+     `$.x.z` in Go, and so under an anchor, `$.a.x.&.z` and `$.a.x.z`.
+     0.77.1 parted in the same way. For a map's template both say
+     `$.x.z`.
+263. **A path from the top, in data under an anchor.** With the schema
+     `a: {b: number}`, `--at $.a` and a data file of the three lines `b:
+     1`, `x: $.a.c` and `c: 5`, Go's `vet` says `valid` and TypeScript's
+     `no_path` at `$.a.x`. 0.77.1 parted too.
+264. **A relative path in data under an anchor.** With the same schema
+     and anchor, and `x: .c` on the second line, both engines say
+     `no_path` at `$.a.x`, as 0.77.1 did at `$.x`. The same data is
+     `valid` against `b: number` with no anchor.
+265. **The site of a key that `--closed` refuses, in Go.** With the
+     schema `b: number` and data of the two lines `b: 1` and `x: 1&2`,
+     the site of the `closed` finding is the data's 2:6 in TypeScript.
+     In Go it has the role `schema` and no position. 0.77.1 parted in
+     the same way.
+266. **The key that `--closed` refuses in a data format.** For the
+     schema `b: number` and a data file of YAML, TOML, INI, JSON5 or
+     jsonic that writes `b` and `x`, the `closed` finding is at `$` in
+     TypeScript and at `$.x` in Go. Under `--at $.a` it is at `$.a` and
+     at `$.a.x`. For JSON both name the key. 0.77.1 parted in the same
+     way.
+267. **The column of a YAML syntax error.** It is one or two further on
+     in TypeScript. For the two lines `b: 1` and ` c: 2`, the second
+     indented by one space, Go's `vet` says 1:5 and TypeScript's 1:6.
+     For the text ``b: `x``, Go reports the syntax error at 1:4 and
+     TypeScript reads a string. The first is so in 0.77.1.
+268. **The sites of `mapval_spread_required` in Go.** With the schema
+     `a: {b: number} & {c: string}`, `--at $.a` and the data `b: 1`,
+     both of the finding's sites have a position in TypeScript, 1:22 and
+     1:4, and neither has one in Go. 0.77.1 parted in the same way.
+269. **What `--no-fill` finds of data that is one marked value.** With
+     the schema `a: {b: number}` and `--at $.a`, the data `hide({y:})`
+     has the finding `vet_filled` at `$.a` in TypeScript, beside the two
+     that both engines give, and not in Go. For `hide({b: 1})` the one
+     finding is at `$.a` in TypeScript and at `$.a.b` in Go. The
+     verdicts agree, and 0.77.1 parted in the same way.
+270. **An anchor with a quoted key.** `--at '$."p q"'` is `no_path` in
+     both engines, where `--at '$.p q'` reaches the key. A key that
+     holds a dot has no spelling at all: for `"p.q": {b: number}`, both
+     `$."p.q"` and `$.p.q` are `no_path`. 0.77.1 is the same.
+271. **An `open()` beside a map, met with a sealed name.** With `%Y =
+     open() & {b: 1}` and `%C = close({b: 1})`, `x: %Y & %C & {c: 1}` is
+     `closed` in both engines and in 0.77.1, and `{"b":1,"c":1}` in the
+     definition. `x: open() & {b: 1} & %C & {c: 1}` is refused in the
+     same way: the engines give the `open()` to the first term only. `x:
+     open() & %C & {c: 1}` has both keys.
+272. **A bare `close()` beside a kind, met from outside.** With the
+     schema `x: {u: {c: 1}} & {u: close() & map}`, `vet` calls the data
+     `{"x":{"u":{"d":1}}}` `valid` in both engines and in 0.77.1, since
+     they drop the `close()`. The definition says `invalid`. In a name's
+     body the `close()` now waits, by ruling 161.
+273. **An arm with a bare `close()`, in a template.** With the schema
+     `x: {&: ((close() & {b: 1}) | 2) & {c: 1}}`, the data
+     `{"x":{"m":{"c":1}}}` is `invalid` in both engines and in 0.77.1,
+     `empty` at `$.x.m`. The definition says `valid`.
+274. **A bare `close()` beside a template.** `x: close() & {&: {b: 1}} &
+     {m: {c: 1}}` is `{"x":{"m":{"b":1,"c":1}}}` in both engines and in
+     0.77.1. The definition refuses it, since it seals the template too.
+     Ruling 161 carried that difference to a name with such a body: `%Y
+     = close() & {&: {b: 1}}` with `x: %Y & {m: {c: 1}}` was `closed` in
+     0.77.1, the definition's verdict, and generates now.
+275. **An `open()` around a bare `close()`.** With the schema `x:
+     open(close() & {b: 1})`, the data `{"x":{"d":1}}` is `valid` in
+     both engines and in 0.77.1, and `invalid` in the definition.
+276. **Two forms that the definition reads otherwise, met on the way.**
+     `x: path() & path($.y)` beside `y: 1` is `"$.y"` in both engines,
+     and the definition gives it no value. `x: contains(3) & [1, &:
+     integer] & [_, 3]` is `hole_unbound` in both, and `[1,3]` in the
+     definition. 0.77.1 answers as the engines do.
+277. **A `copy()` over a bare `close()`, in the definition.** It
+     generates nothing for `x: copy(close() & {b: 1})`, nor with the
+     body in a name. Both engines and 0.77.1 give `{"x":{"b":1}}`.
+278. **A bound over a field, exported to JSON Schema.** `{lo: integer,
+     hi: min(.lo)}` exports `"hi": false`, a schema that refuses every
+     value of a required member, and the loss report names `lo` alone.
+     This shows on the branch of ruling 163,
+     `claude/happy-sagan-unfzdd-r163`, which is not merged yet, and in
+     0.77.1. Both engines agree.
+279. **A length over a field, exported to JSON Schema.** `{n: integer,
+     s: string & len(.n)}` exports `"minLength": 1` for `s`, and the
+     loss report names `n` alone. This shows on the same branch and in
+     0.77.1, and both engines agree.
+280. **The value that a finding shows for a call in a sealed map.** With
+     the schema `r: close({a: "a"|"b", b: pref(above($.r.a))})` and the
+     data `{"r":{}}`, both engines say `incomplete`. The site of
+     `mapval_required` at `$.r.b` shows `close(pref(above($.r.a)))` in
+     TypeScript and `pref(above($.r.a))` in Go. This shows on the branch
+     of ruling 163, `claude/happy-sagan-unfzdd-r163`, which is not
+     merged yet. 0.77.1 called the schema itself an `error`, in both
+     engines.
+281. **The place of a finding in a hidden template that a path copies.**
+     With the schema `T: hide({c: boolean, b: pref(below(.c)), a: string
+     & min($.r.b)})` and `r: $.T`, and the data `{"r":{"b":1}}`, one of
+     the three findings is at `$.T.a` in TypeScript and at `$.r.a` in
+     Go. The verdict is `invalid` in both. This shows on the branch of
+     ruling 163, `claude/happy-sagan-unfzdd-r163`, which is not merged
+     yet. 0.77.1 called the schema an `error` at `$.T.a`, in both
+     engines.
+282. **A default's list template that names a name with no recursion.**
+     With `%u = {k: 1}` and `x: *{a: [&: %u]}`, the data
+     `{"x":{"a":[{"k":"s"}]}}` is `valid` in both engines, since such a
+     template takes any element. With `{k: 1}` written out in place of
+     `%u` it is `invalid`. This shows on the branch of ruling 169,
+     `claude/happy-sagan-unfzdd-r169`, which is not merged yet, and in
+     0.77.1. That branch lifts the name where it leads to a recursion,
+     and its building recommends the same lift here, by dropping the
+     test for one in `recursionAt`.
+283. **A document compared with itself, where a default holds a
+     recursive name.** For `%t = {k: 1, b?: %t}` with `x: *{a: %t}`,
+     `aontu subsume` of the file against itself under the profile
+     `defaults` is `subsumes` in TypeScript. In Go it is
+     `does_not_subsume`, `compat_default_changed` at `$.x`. The profile
+     `gen` parts in the same way, and `values` agrees. This shows on the
+     same branch, on the tree without it and in 0.77.1. `DIVERGENCE.md`
+     does not hold it.
+284. **Data that two arms of a recursive choice could read.** With `%s =
+     close({k: integer}) | close({k: integer, c: {&: %s}})` and `x: {a:
+     %s}`, the data `{"x":{"a":{"k":2,"c":{"p":{"k":3}}}}}` is `invalid`
+     in both engines, `empty` at `$.x.a`, though the second arm admits
+     it. With `"c":{}` it is `valid`. This shows on the same branch and
+     in 0.77.1, with no default in the document.
+285. **A relative path and a path from the top that lead to each
+     other.** `t: {k?: ..q}` with `q: {j?: $.t}` is `error` for all
+     data, `no_path` at `$.q.j.k`, in both engines. This shows on the
+     branch of ruling 168, `claude/happy-sagan-unfzdd-r168`, which is
+     not merged yet, and in 0.77.1.
+286. **The canonical form of a `must()` over a relative recursion.** `t:
+     type({v: integer, k?: must(..t, "m")})` with `x: $.t` prints the
+     template twice, under `t` and under `x`. That text does not read
+     back: it is `no_path` at `$.x.k.k` for all data, in both engines.
+     This shows on the branch of ruling 168,
+     `claude/happy-sagan-unfzdd-r168`, which is not merged yet, and no
+     row holds it. 0.77.1 refused the document itself.
+287. **The place of a finding in a pair of relative templates.** With
+     `a: {x?: ..b}` and `b: {y?: ..a}`, the data `{"a":{"x":{}}}` is
+     `no_path` at `$.b.y.x.y` in both engines, where `$.a.x.y` would
+     name the data. This shows on the branch of ruling 168,
+     `claude/happy-sagan-unfzdd-r168`, which is not merged yet. 0.77.1
+     named `$.a.x.y`, but called the schema an `error` for all data.
+288. **A path in the middle of a call that opens with a path crashes
+     TypeScript.** `x: match($.k, 2, $.y, 1)` beside `k: 2` and `y: 1`
+     ends in "unexpected error: Maximum call stack size exceeded", and
+     `q: match($.k, 1, $.k, 3)` beside `k: 1` does too. Go answers 1 for
+     both. The recursion is in the parse, inside `@tabnas/expr` 0.5.10,
+     so 0.77.1 has it. Every call seen to crash has a bare path as its
+     first argument, and a path of one step as a later argument that is
+     not the last: `match($.k, $.y, 1)`, `match(.k, 2, .y, 1)`,
+     `match($.k, 2, $."y", 1)`, `match($.k, 2, $.y, 1, 3)` and
+     `match($.k, 2, "a", 2, $.y, 1)`. So does `rep($.k, 2, $.y, 1)`,
+     which Go refuses for its count of arguments. These don't crash:
+     either path in parentheses; `$.y.z`, `$.y + 0` or a name, `%y`, in
+     place of the later path; a value as the first argument; `match($.k,
+     2, $.y)`, where the path is last; and a list, `[$.k, 2, $.y, 1]`.
+     To avoid the crash, write `($.y)`.
+289. **A slow runner alone can reach the daily run's time limit.** The
+     job `TypeScript (ubuntu-latest, latest)` reached its 20 minutes on
+     the release commit of 0.77.1 with no row stalled. Every timed test
+     ran about 2.7 times slower than in the green run an hour earlier,
+     on the same tree and the same Node: `helpdoc` took 147 s against 54
+     s, the importer's forms 434 s against 157 s, and the JSON Schema
+     round trip 548 s against 194 s. The run after it passed. The stall
+     watchdog prints nothing in such a run, since no row stalls.
 
 ## The language server, for what follows
 
@@ -1745,41 +1965,288 @@ waits to release.
 
 ## Questions for the maintainer
 
-### Put and not answered
+### Settled building rulings 151 to 169
+
+Where one of these rulings was silent, the building chose,
+conservatively, and the maintainer can change any of the choices. Each
+item says what was built and, where the building has one, its
+recommendation. Item 1 comes first because the engines and the
+definition no longer agree there. The rest follow the order of the
+rulings.
+
+1. **Does a name written as an arm or a default take the keys of its use
+   (ruling 161)?** Here the engines part from the definition, where they
+   agreed in 0.77.1. Each row below has `%Y = close() & {b: 1}`.
+   TypeScript and Go answer alike on every one. The definition's answers
+   are those of its build before these rulings, and match 0.77.1's.
+
+   | `x` | Both engines now | 0.77.1 and the definition |
+   |---|---|---|
+   | `(%Y \| 2) & {c: 1}` | `{"b":1,"c":1}` | refused |
+   | `(*%Y \| 2) & {c: 1}` | `{"b":1,"c":1}` | refused |
+   | `*%Y & {c: 1}` | `{"b":1,"c":1}` | refused |
+   | `%Z & {c: 1}`, with `%Z = %Y \| 2` | `{"b":1,"c":1}` | refused |
+   | `({u: %Y} \| 2) & {u: {c: 1}}` | `{"u":{"b":1,"c":1}}` | refused |
+   | `%Y \| 2`, then `x: {c: 1}` | `{"b":1,"c":1}` | refused |
+   | `(%Y \| 2) & {b: 1, c?: 1}` | `{"b":1,"c":1}` | `{"b":1}` |
+   | `(%Y \| {d: 1}) & {c: 1}` | `disjunct_no_gen` | `{"c":1,"d":1}` |
+
+   The definition contradicts itself here. It accepts the key with the
+   body written out, `((close() & {b: 1}) | 2) & {c: 1}`. It accepts it
+   in a template, `{&: %Y | 2, m: {c: 1}}`, under `maybe(%Y | 2)`, and
+   beside another choice, `(%Y | 2) & (3 | {c: 1})`. The engines give
+   both keys for all four. It refuses only where the arm meets plain
+   terms at its own place, since `Decls.readArms` reads an arm that
+   writes a name before the meet.
+
+   A recursive name is the second case. For `%R = close() & {v: integer,
+   k?: %R}` with `x: %R & {v: 1, w: 5, k: {v: 2}}`, both engines
+   generate the value, `w` in it, as 0.77.1 did. The definition refuses
+   it, since it never expands a recursive name.
+
+   Built: the engines read the call where the name is used, in every
+   place. Recommended for both cases: the definition moves. To keep its
+   present answer for an arm, the engines would have to seal an arm that
+   writes a name before it meets the terms beside it, and only outside
+   templates and calls. No shared row holds any of these documents.
+2. **Does Go supply the extension under a `{mem}` trust profile (ruling
+   151)?** With the keys `/v/w.aontu` and `/v/lib2/index.aontu`,
+   `@"/v/w"` and `@"/v/lib2"` find them in both engines. In 0.77.1 Go
+   answered `multisource_not_found`, and the ruling doesn't name this.
+   Built: Go reads the same three names there as on disk. Recommended:
+   keep it.
+3. **Does a nested declaration that nothing generates stay accepted
+   (ruling 152)?** `a: *1 | {%m = 1}` is `{"a":1}` in both engines, as
+   in 0.77.1, though the reference calls `alias_not_toplevel` a refusal
+   of the parse. The parser accepts such a map, and unification refuses
+   it, as in `a: {%m = 1}`. A check for it was built and taken out
+   again, since it refused two stored rows,
+   `emit-alias-decl-is-not-a-member` and
+   `filter-alias-decl-is-not-a-member`. Recommended: leave it.
+4. **Does every check refuse a refused argument as `invalid-arg` (ruling
+   153)?** The ruling's example is `nof`. Built: every constraint call
+   does, so `1 & nof(0, 50%)`, `1 & min({x: 50%})`, `1 & neq(50%)` and
+   `[1] & unique(50%)` are all `invalid-arg` at the call. 0.77.1 gave
+   the value 1 for the first. Recommended: keep it.
+5. **Does a call that is refused before evaluation keep its own code in
+   a check's argument (ruling 153)?** `a: 1 & nof(0, nosuch(1))` is
+   `unknown_function` and `a: 1 & nof(0, upper())` is `func_arity`, in
+   both engines and in 0.77.1. Built: unchanged, since such a call is
+   refused so anywhere. Recommended: keep it.
+6. **Does canon drop an arm that a refused argument spoils (ruling
+   153)?** `a: *1 | when({x:}, 2)` is refused in both engines, as it was
+   in 0.77.1. Its canon was `{"a":*1|when({"x":nil},2)}` and is
+   `{"a":*1}`, so its hash moves too, and that text generates where the
+   document doesn't. The building gives no recommendation.
+7. **Is a refused check reported at each path that reads it (ruling
+   153)?** `b: $.a` above `a: 1 & nof(0, 50%)` reports `invalid-arg` at
+   `$.b` and at `$.a`, as `1 & 2` in that place reports `scalar_value`
+   at both. The ruling on repeated refusals says "once". Recommended:
+   keep it, as for a conflict.
+8. **Do an unknown function and a spread leave `gen_custom` too (ruling
+   154)?** `"a" & gen({custom: nosuch(_)})` is now `unknown_function`,
+   and `"a" & gen({custom: upper(_, &: 1)})` is `invalid-arg`, each at
+   the field's `custom`. Both were `gen_custom` in 0.77.1. Recommended:
+   keep it.
+9. **Is a refused custom expression in a template reported at each
+   member (ruling 154)?** `t: {&: gen({custom: 50%}), a: "x", b: "y"}`
+   reports `bare_punct` at `$.t.a.custom` and at `$.t.b.custom`, in both
+   engines. `vet` reports it once, at `$.t.&.custom`. Recommended: keep
+   it.
+10. **Do the refusals on which the engines agreed move under an anchor
+    (ruling 155)?** The ruling speaks of Go. With the schema `a: {b:
+    number}` and `--at $.a`, the data `x: 50%` was refused at `$.x` in
+    both engines, and is refused at `$.a.x` now. Built: both moved, by
+    the ruling's principle, for a refusal at the top of the data, in an
+    arm or in a declaration. Recommended: keep it.
+11. **Do `closed` and `no_path` move with them (ruling 155)?** With the
+    same schema and anchor, `t: 2` under `--closed` is refused at
+    `$.a.t`, and `x: $.nope` at `$.a.x`. Both were at the data's own
+    path in 0.77.1. Six stored rows moved. A tool that added the anchor
+    itself must stop, as the changelog says. Recommended: keep it.
+12. **Where does data stand that doesn't parse (ruling 155)?** A YAML
+    file of the two lines `b: 1` and ` c: 2` is `syntax` at `$` under
+    `--at $.a`, in both engines, since it has no value to place.
+    Recommended: keep it.
+13. **Where does a refusal in a template of the data stand (ruling
+    155)?** With `--at $.a`, the data `x: {&: {z: 50%}, w: {}}` is
+    refused at `$.a.x.z` in both engines, the template's place, as it is
+    at `$.x.z` with no anchor. TypeScript said `$.a.x.w.z`. Recommended:
+    keep it.
+14. **Do the warnings under an anchor move too (ruling 155)?** The
+    schema `a: {old?: deprecate(integer, "gone"), b: number}` under
+    `--at $.a` warns `deprecated` at `$.old`, and `a: {b: *1.5 |
+    integer}` warns `pref_not_instance` at `$.b`, in both engines and in
+    0.77.1. Built: left as they were, since the ruling speaks of
+    refusals. The building asks this one, and gives no recommendation.
+15. **Does an incomplete package file refuse the import (ruling 157)?**
+    A vendored package whose `pkg.aontu` says `version: string` is
+    `package_invalid`, and so is one that says `main: string`. 0.77.1
+    read the entry `main.aontu` for both. Built: a file fails when
+    `aontu pkg.aontu` refuses it. That moved one stored row, now
+    `mod-file-does-not-evaluate`. Recommended: keep it.
+16. **Is `package_invalid` the name, and `parse` the class (ruling
+    157)?** No existing code fitted. Its text names the file and the
+    cause, `package file does not evaluate: <file> (mapval_no_gen: …)`.
+    Recommended: keep both.
+17. **Does a written `nil` under an operator stay unresolved (ruling
+    158)?** `a: 1 + nil` is `mapval_no_gen` at `$.a` in both engines, as
+    in 0.77.1, where `a: 1 + $foo` is `unknown_var`, once. A written
+    `nil` is no refusal. Recommended: keep it.
+18. **Does a project inside another still fall back to the outer
+    lockfile (ruling 160)?** `inner/pkg.aontu`, with no lockfile of its
+    own, and an import of `corp.example/common` that the project around
+    it pins: both engines read the package through the outer project, as
+    in 0.77.1. The ruling doesn't say. Recommended: keep it.
+19. **Is it right that the hash of `copy(%Y)` moves (ruling 161)?** With
+    `%Y = close() & {b: 1}` and `x: copy(%Y)`, the data `{"x":{"c":1}}`
+    was `valid` in 0.77.1 and is `invalid`, in both engines and in the
+    definition. The copy keeps the seal, so its hash and its answer to
+    `aontu subsume` change. `copy(close() & {b: 1})`, with no name,
+    answered so already. Recommended: keep it.
+20. **Does a check wait for a field that has a default (ruling 163)?**
+    This and the next four show on the branch
+    `claude/happy-sagan-unfzdd-r163`. `lo: *1 | integer` with `hi:
+    min(.lo)` is `error` in both engines, even for the data
+    `{"lo":3,"hi":4}`, as in 0.77.1, since a default is a value.
+    `min(.lo + 0)` over the same field is judged with the data: `valid`
+    for that data, `invalid` for `"hi":2`. Built: unchanged.
+    Recommended: a ruling that lets the default wait too.
+21. **Is a field left out under a lone check `incomplete` (ruling
+    163)?** `lo: integer` with `t: min($.lo)` and the data `{"t":1}` was
+    `invalid` in 0.77.1 and is `incomplete` in both engines, `valid`
+    under `--partial`. The definition's generated rows bd66 to bd71 hold
+    the old answer. Recommended: keep it, since the ruling says so and
+    the place of the check no longer matters.
+22. **Do calls wait as checks do (ruling 163)?** `c: string` with `u:
+    upper(.c)` is `error`, `func_arg` at `$.u`, in both engines, even
+    for the data `{"c":"a","u":"A"}`. Built: the ruling is read as one
+    on checks alone. The building gives no other recommendation.
+23. **Are bounds that contradict each other judged with the data (ruling
+    163)?** `lo: integer` and `hi: integer` with `t: min(.lo) &
+    max(.hi)`, and the data `{"lo":3,"hi":1,"t":2}`, is `invalid`,
+    `constraint` at `$.t`, where 0.77.1 called the schema an `error`.
+    Built: before the data only the kinds are compared. The building
+    gives no other recommendation.
+24. **Does a name for a kind make a check wait (ruling 163)?** `%lo =
+    integer` with `hi: min(%lo)` is refused with `invalid-arg` at `$.hi`
+    in both engines, `invalid` for the data `{"hi":4}`, as in 0.77.1.
+    Built: unchanged, since a name is no field that the data can fill.
+    The building gives no other recommendation.
+25. **Does a spread meet a member in another term of the meet (ruling
+    165)?** This and the next show on the branch
+    `claude/happy-sagan-unfzdd-r165`. With `k: integer` and `y:
+    $.x.q.b`, both `x: {q: {}} & match($.k, 2, {&: {b: $.y}}, {})` and
+    `x: {&: {b: $.y}} & match($.k, 2, {q: {}}, {})` are `path_cycle`,
+    the schema's error. In 0.77.1 they were `incomplete` with no data
+    and `invalid` with `{"k":1}`. The ruling speaks of a cycle in one
+    result, so this goes a step past its words. Recommended: keep it,
+    since the cycle is an error already with the member written out, `x:
+    {q: {b: $.y}} & match($.k, 2, {}, {})`.
+26. **Is a cycle in an arm of a choice `path_cycle` too (#1255, beside
+    ruling 165)?** `x: {q: {}, &: {b: $.y}} | {q: {b: 1}}` with `y:
+    $.x.q.b` is `invalid` in both engines, `disjunct_no_gen` at `$.x`,
+    and so it is with the member written out, `x: {q: {b: $.y}} | {q:
+    {b: 1}}`. 0.77.1 is the same, and the definition says `error`. Not
+    built: the search for cycles never steps into an arm. It is no
+    question, though: ruling 139 makes a cycle in any arm of a choice
+    the schema's error, #1255 holds these documents as a defect of both
+    engines, and the build of ruling 139, #1228, carries the fix.
+27. **Is a level that the schema itself writes refused for all data
+    (ruling 168)?** This and the next four show on the branch
+    `claude/happy-sagan-unfzdd-r168`. `t: type({v: integer, k?: ..t &
+    {w: 1}})` with `x: $.t` is `error`, `no_path` at `$.t.k.k`, for all
+    data. 0.77.1 answered `valid` for `{"x":{"v":1}}`, which leaves `k`
+    out. It is the one answer found that went from accepted to refused
+    with no data at the level, and the ruling doesn't name it. Built so
+    because the reference speaks of a level that "the data or the schema
+    writes", and because `%T` with such a body already answers so.
+    Recommended: keep it.
+28. **Is a second level that the data reach `invalid` (ruling 168)?**
+    For `t: type({v: integer, k?: ..t})` with `x: $.t`, the data
+    `{"x":{"v":1,"k":{"v":2}}}` is `invalid`, `no_path` at `$.x.k.k`,
+    and so is the data one level deeper. 0.77.1 said `incomplete`. The
+    ruling says that the second level is `no_path` where the data reach
+    it, so the building took `invalid`, in line with those words, since
+    the fault comes with the data. The definition's half has yet to
+    confirm it. Recommended: keep it.
+29. **Does a level opened by a path from the top read its relative paths
+    there (ruling 168)?** For `t: type({v: integer, j?: $.t, k?: ..t})`
+    with `x: $.t`, the data `{"x":{"v":1,"j":{"v":2}}}` was `valid` in
+    0.77.1 and is `no_path` at `$.x.j.k` in both engines. Recommended:
+    keep it, since the path reads where that level stands.
+30. **Does `maybe(..t)` stay as it was (ruling 168)?** For `t: type({v:
+    integer, k?: maybe(..t)})` with `x: $.t`, the data
+    `{"x":{"v":1,"k":{"v":2}}}` is `valid` in both engines, as in
+    0.77.1: the second level is absent. Recommended: keep it.
+31. **Does a choice drop the arm whose path is missing (ruling 168)?**
+    For `t: type({v: integer, k?: null | ..t})` with `x: $.t`, the
+    second level takes `null` alone. So
+    `{"x":{"v":1,"k":{"v":2,"k":null}}}` is `valid`, and a map in that
+    place is `invalid`, `scalar_kind` at `$.x.k.k`. 0.77.1 said
+    `incomplete` for both. Recommended: keep it.
+32. **Can a canon row hold a `super()` that its source doesn't write
+    (ruling 169)?** This and the next three show on the branch
+    `claude/happy-sagan-unfzdd-r169`. With `N: {k: 1, b?: $.N}`, the
+    canon of `x: *{a: $.N} & {a: {k: 2}}` writes `x` as
+    `{"a":{"b"?:super($.N),"k":2}}`. 0.77.1 wrote `super($.N)` there
+    twice. The gate that canon writes no call its source lacks refuses a
+    row for it, so no row holds the print. Recommended: list `super`
+    beside a lone default in that gate,
+    `TestCanonWritesNoCallTheSourceLacks` in Go, and add the rows.
+33. **Does a default over a lifted value lift it again (ruling 169)?**
+    With `%t = {k: 1, b?: %t}` and `y: *{a: %t} & {a: {k: 2}}`, the
+    canon of `x: *$.y & {a: {k: 3}}` holds `super(super(%t))` in both
+    engines. 0.77.1 wrote `{"a":{"k":3}}`. Recommended: keep it.
+34. **Does a default that names its own place wait (ruling 169)?** For
+    `x: *{k: 1, b?: $.x}`, the data `{"x":{"k":2,"b":{"k":3}}}` is
+    `incomplete` in both engines, `mapval_no_gen` at `$.x.b`, as in
+    0.77.1. The name is the place that holds the data, and unfolding it
+    did not end. Recommended: keep it.
+35. **What does a written `super()` give for a lifted recursion (ruling
+    169)?** With the `%t` and the `y` of the second item before this
+    one, `x: super($.y)` has the canon `{"a":{"b"?:any,"k":integer}}` in
+    both engines, so the recursion is `any` there. 0.77.1 left the call
+    as written. Recommended: leave it to later work on `super()`.
+
+### Put on 2026-12-23, ruled on 2026-12-25
 
 Found or settled building rulings 144 and 147 to 149, and put to the
-maintainer on 2026-12-23. The answers become rulings 151 onward in the
-plan. Each carries a recommendation.
+maintainer on 2026-12-23, each with a recommendation. The maintainer
+took every recommendation on 2026-12-25: rulings 151 to 164 of the
+plan, in the order of this list, and the five issues after them as 165
+to 169.
 
-Seventeen follow, the last seven found after the first ten were put. The
-sixth is built as recommended, 14 and 16 turned out to be decided
-already, and the others need a ruling:
+Seventeen follow, the last seven found after the first ten were put. 14
+and 16 turned out to be decided already, the sixth stands with the
+tenth as ruling 159, and each of the others names its ruling:
 
 1. **TypeScript's extra include searches** (findings 99, 100 and 131).
    Go's answer, that an include reads only the file its path names,
    is recommended; the other choices add the searches to Go, or record
-   them in `DIVERGENCE.md`.
+   them in `DIVERGENCE.md`. Ruled so: ruling 151.
 2. **Every refusal where nothing generates.** Ruling 147 refuses an
    elided value in a value never generated; other refusals there still
    pass in both engines: `t: {&: {a: 50%}}` gives `{"t":{}}` and
    `a: *1 | 50%` gives `{"a":1}`. Recommended: refuse every parse
    refusal there. The walk is in place; only the code it tests for, in
    `elidedIn` of `ts/src/walk.ts` and `go/walk.go`, widens, keeping a
-   written `nil` out.
+   written `nil` out. Ruled so: ruling 152.
 3. **A trial whose argument is a refused value.** Built at parse,
    `nof` and `when` take it as a schema that admits nothing, so
    `a: 1 & nof(0, [1, &:])` is now `elided_value` at `$.a`; while
    the trial is pending, the same argument is `invalid-arg` there,
    as it is for `neq` and `must`. Recommended: `invalid-arg` at the
-   trial in both cases.
+   trial in both cases. Ruled so: ruling 153.
 4. **A refused value inside a `gen()` custom expression** answers
    `gen_custom` with the cause `literal_nil`, its own code and place
    lost, since the expression is held as text; an elision under
    `type()` there is accepted. Recommended: read the expression's
    parsed value for refusals before it becomes text, in both ports.
+   Ruled so: ruling 154.
 5. **Which path `vet` reports under an anchor** (finding 103).
    Recommended: TypeScript's `$.a.t.x`, the place in the document that
-   the anchor makes of the data.
+   the anchor makes of the data. Ruled so: ruling 155.
 6. **A refused call named as written.** Built as recommended, since a
    `vet` report names the call too and has to read the same in both
    engines: `m: {a: 1}` with `K: upper(join(["a", $.m]))` names
@@ -1788,14 +2255,15 @@ already, and the others need a ruling:
 7. **One spelling for two joined trailing comments.** The formatter's
    repeat path writes `# inner  # outer` with two spaces, and its chain
    and merge paths with one. Recommended: two spaces everywhere, the
-   rows moving with it.
+   rows moving with it. Ruled so: ruling 156.
 8. **A package file that fails to evaluate** (finding 125).
    Recommended: the import is refused, rather than resolved as if the
-   file declared nothing.
+   file declared nothing. Ruled so: ruling 157.
 9. **An operator's repeated refusal** (finding 109). Recommended:
    fixed under ruling 147, as its first frame defect was.
+   Ruled so: ruling 158.
 10. **The choices settled in the building**, below. Recommended: keep
-    them all, as ruling 146 kept the last batch's.
+    them all, as ruling 146 kept the last batch's. Ruled so: ruling 159.
 11. **Which lockfile answers for a package in a closure** (finding 141).
     The language reference says the
     vendor tree is flat and holds each package once, at the highest of
@@ -1803,17 +2271,17 @@ already, and the others need a ruling:
     package in the store answers by its own. The choices: the importing
     project's lockfile answers for the whole closure, as the reference
     says, or each package keeps the versions its own lockfile pins.
-    Recommended: the importing project's.
+    Recommended: the importing project's. Ruled so: ruling 160.
 12. **A bare `close()` in a name's body** (finding 180). The engines
     seal the name's own value, so `%Y = close() & {b: 1}` refuses a use
     `%Y & {c: 1}`; the definition reads the call where the name is used,
     beside `{c: 1}`. Recommended: the definition's reading, since a name
-    stands for what it is written as.
+    stands for what it is written as. Ruled so: ruling 161.
 13. **What a check reads of a hidden member** (finding 182). For the
     engines `nof(1, {a: 1, z: 2})` sees the `z` that `hide(2)` marks,
     and for the definition it does not. Recommended: the engines'
     answer, since `match` reads hidden members too, and the definition
-    moves.
+    moves. Ruled so: ruling 162.
 14. **Whether a path to a member of a type is a closed instance**
     (finding 179). Decided: it is, the engines' answer, by decision 67
     of `sketch/DEFINITION.0.md`, under which the seal holds for an
@@ -1828,7 +2296,7 @@ already, and the others need a ruling:
     the data. Evaluation lets it wait in such a body since #1270, and
     `vet` a `must()` beside the map, `{…} & must({hi: min(.lo)}, "m")`
     (#1312). Recommended: `vet` lets it wait too, in all three, after
-    0.77.0.
+    0.77.0. Ruled so: ruling 163.
 16. **A conflict in a body that nothing reads** (finding 202).
     Decided: refused. Decision 17 says so of a name's body, and the
     definition's verdict is `error` for one in a hidden value and in a
@@ -1840,7 +2308,7 @@ already, and the others need a ruling:
     `copy(close(v))` is `copy(v)` for any `v`, wherever the copy is
     written. The reference page calls a copy open, and only a seal
     written in the template is the template's own. Both engines and the
-    definition would move.
+    definition would move. Ruled so: ruling 164.
 
 The choices settled in the building:
 
@@ -2391,9 +2859,10 @@ findings 61 and 62, in #1268. Rulings 144, 147 and 148, with findings
 60 and 85 and what bringing the package system over found, are in #1270;
 ruling 145 and the first half of ruling 149 are merged in the package
 system's repository, and the second half in the client's. 0.77.0 is
-released by ruling 150. Next: the patch version and the questions put,
-as the first section orders them. CG5 goes once the maintainer supplies
-the access; the pins, and the input and output tasks after them, once
-the parser is released.
+released by ruling 150, and 0.77.1 by ruling 170, with the packages
+of a release. Rulings 151 to 158, 160 and 161 are built in both
+engines (#1327). Next: rulings 162 to 169, as the first section orders
+them. CG5 goes once the maintainer supplies the access; the pins, and
+the input and output tasks after them, once the parser is released.
 The 129 open issues each have their place in
 [the issue plan](issue-plan.md).

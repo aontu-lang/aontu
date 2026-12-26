@@ -934,6 +934,12 @@ func TestPkgBytesBeforeMeaningRefusals(t *testing.T) {
 	refusedWith(t, w.sync(app, false).Refusal, "module_integrity", `means aon1-.*, and the manifest pins aon1-A+`)
 	serve([]ZipEntry{good[0], {Path: "pkg.aontu", Data: []byte("pkg: {path: \"corp.example/service\", version: \"1.4.1\", main: \"main.aontu\"}\n")}}, none)
 	refusedWith(t, w.sync(app, false).Refusal, "manifest_invalid", `package file inside corp.example/service 1.4.2 disagrees`)
+	serve([]ZipEntry{good[0], {Path: "pkg.aontu", Data: []byte("pkg: {path: \"corp.example/service\", version: \"1.4.2\", main: 1 & 2}\n")}}, none)
+	refusedWith(t, w.sync(app, false).Refusal, "package_invalid", `^package file does not evaluate: corp.example/service 1.4.2/pkg.aontu `+
+		`\(scalar_value: Cannot unify values at path \$.pkg.main\)$`)
+	if left, _ := os.ReadDir(filepath.Join(w.cache, "tmp")); 0 != len(left) {
+		t.Fatalf("left unpacked: %v", left)
+	}
 	// A file only the manifest's lists admit, which the package file
 	// inside must name too.
 	logo := ZipEntry{Path: "logo.png", Data: []byte{0x89, 0x50, 0x4e, 0x47}}
@@ -1189,6 +1195,14 @@ func TestEditDeps(t *testing.T) {
 	if bad := EditDeps(app, DepEdit{Op: "add", Key: "corp.example/service", V: "1.4.2"}, w.opts); !strings.Contains(bad, "did not take") {
 		t.Fatal(bad)
 	}
+	// A second version for an entry leaves a file that does not evaluate.
+	write(t, pkgAon, "dep: {\"corp.example/service\": {v: \"1.4.2\"}}\n")
+	if bad := EditDeps(app, DepEdit{Op: "add", Key: "corp.example/service", V: "1.4.3"}, w.opts); !strings.Contains(bad, "did not take") {
+		t.Fatal(bad)
+	}
+	if "dep: {\"corp.example/service\": {v: \"1.4.2\"}}\n" != mustRead(t, pkgAon) {
+		t.Fatalf("not restored: %q", mustRead(t, pkgAon))
+	}
 	write(t, pkgAon, "dep: {}")
 	if bad := EditDeps(app, DepEdit{Op: "add", Key: "corp.example/service", V: "1.4.2"}, w.opts); "" != bad {
 		t.Fatal(bad)
@@ -1436,6 +1450,80 @@ func TestPkgPublishGatesAndRefusals(t *testing.T) {
 	if 0 != DefaultHTTP().Get(":bad url").Status || 0 != DefaultHTTP().Post(":bad url", PublishParts{}, "").Status {
 		t.Fatal("a bad url answers")
 	}
+}
+
+// Twin: ts/test/pkgnet.test.ts every-verb-refuses-a-broken-package-file.
+func TestPkgEveryVerbRefusesABrokenPackageFile(t *testing.T) {
+	w := newNetWorld(t)
+	w.mustPublish(w.publisher("service", "1.4.2", netService, ""))
+	app := w.consumer("\"corp.example/service\": {v: \"1.4.2\"}", "")
+	if r := w.sync(app, false); "ok" != r.Verdict {
+		t.Fatalf("sync: %+v", r)
+	}
+	dep := filepath.Join(app, "aontu_meta", "vendor", "corp.example", "service")
+	own, theirs := filepath.Join(app, "pkg.aontu"), filepath.Join(dep, "pkg.aontu")
+	ownText, theirText := mustRead(t, own), mustRead(t, theirs)
+	refused := func(verb, verdict string, refusal *PkgRefusalReport, file string) {
+		t.Helper()
+		want := "package_invalid: package file does not evaluate: " + file +
+			" (scalar_value: Cannot unify values at path $.n)"
+		if "refused" != verdict || want != refusalText(refusal) {
+			t.Errorf("%s: %s %s", verb, verdict, refusalText(refusal))
+		}
+	}
+	verbs := func(file string) {
+		t.Helper()
+		tidy := PkgTidy(app, w.opts)
+		refused("tidy", tidy.Verdict, tidy.Refusal, file)
+		verify := PkgVerify(app, w.opts)
+		refused("verify", verify.Verdict, verify.Refusal, file)
+		tree := PkgTree(app, w.opts)
+		refused("tree", tree.Verdict, tree.Refusal, file)
+		sync := w.sync(app, false)
+		refused("sync", sync.Verdict, sync.Refusal, file)
+		why := PkgWhy(app, w.opts, "corp.example/service")
+		refused("why", why.Verdict, why.Refusal, file)
+	}
+
+	write(t, own, ownText+"n: 1 & 2\n")
+	verbs(own)
+	manifest := PkgManifestOf(app, "", w.opts)
+	refused("manifest", manifest.Verdict, manifest.Refusal, own)
+	outdated := PkgOutdated(app, w.opts, w.http, SyncArgs{})
+	refused("outdated", outdated.Verdict, outdated.Refusal, own)
+	published := w.publish(app)
+	refused("publish", published.Verdict, published.Refusal, own)
+	get, _ := PkgGet(app, w.opts, w.http, "corp.example/service", ChangeArgs{Mode: "get"})
+	refused("get", get.Verdict, get.Refusal, own)
+	remove, _ := PkgRemove(app, w.opts, w.http, "corp.example/service", SyncArgs{})
+	refused("remove", remove.Verdict, remove.Refusal, own)
+	if ownText+"n: 1 & 2\n" != mustRead(t, own) || "none" != get.Change || "none" != remove.Change {
+		t.Fatal("the package file changed")
+	}
+	write(t, own, ownText)
+
+	write(t, theirs, theirText+"n: 1 & 2\n")
+	verbs(theirs)
+	refreeze := PkgRefreeze(app, w.opts)
+	refused("refreeze", refreeze.Verdict, refreeze.Refusal, theirs)
+	// A gate reads the prior version's own file.
+	gate := PkgManifestOf(w.publisher("service", "1.4.3", netService, ""), dep, w.opts)
+	refused("against", gate.Verdict, gate.Refusal, theirs)
+}
+
+// Twin: ts/test/pkgnet.test.ts publish-names-a-broken-predecessor. It
+// imports a package the archive does not carry, so its package file
+// evaluates in its own project and not in the next one's.
+func TestPkgPublishNamesABrokenPredecessor(t *testing.T) {
+	w := newNetWorld(t)
+	prior := w.publisher("service", "1.4.2", netService,
+		"dep: {\"corp.example/exts\": {v: \"1.0.0\"}}\nn: @\"corp.example/exts\"\n")
+	exts := filepath.Join(prior, "aontu_meta", "vendor", "corp.example", "exts")
+	write(t, filepath.Join(exts, "pkg.aontu"), "pkg: {path: \"corp.example/exts\", version: \"1.0.0\"}\n")
+	write(t, filepath.Join(exts, "main.aontu"), "[\"md\"]\n")
+	w.mustPublish(prior)
+	refusedWith(t, w.publish(w.publisher("service", "1.4.3", netService, "")).Refusal, "package_invalid",
+		`^package file does not evaluate: corp.example/service 1.4.2/pkg.aontu \(module_missing: module not fetched: corp.example/exts \(run: aontu sync\)\)$`)
 }
 
 func TestPkgPublishReadsThePredecessor(t *testing.T) {
@@ -1845,7 +1933,6 @@ func TestTheTransportReadsToTheCap(t *testing.T) {
 func TestAStalledRequestIsNoAnswerAndAPublishFollowsNoRedirect(t *testing.T) {
 	savedStall, savedPublish := RequestStall, PublishDeadline
 	defer func() { RequestStall, PublishDeadline = savedStall, savedPublish }()
-	RequestStall, PublishDeadline = 300*time.Millisecond, 300*time.Millisecond
 	// Silent before the headers; silent after the first bytes; slow, but
 	// never quiet for long; a redirect, and its target.
 	mute := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, req *http.Request) {
@@ -1864,8 +1951,8 @@ func TestAStalledRequestIsNoAnswerAndAPublishFollowsNoRedirect(t *testing.T) {
 	defer halt.Close()
 	slow := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, _ *http.Request) {
 		rw.WriteHeader(200)
-		for range 8 {
-			time.Sleep(50 * time.Millisecond)
+		for range 20 {
+			time.Sleep(100 * time.Millisecond)
 			_, _ = rw.Write([]byte("x"))
 			rw.(http.Flusher).Flush()
 		}
@@ -1883,20 +1970,24 @@ func TestAStalledRequestIsNoAnswerAndAPublishFollowsNoRedirect(t *testing.T) {
 	defer moved.Close()
 
 	client := DefaultHTTP()
+	// A busy machine can only lengthen a wait: the limit is short where
+	// no answer is the answer, and out of its reach where one must come.
+	RequestStall, PublishDeadline = 300*time.Millisecond, 300*time.Millisecond
 	if r := client.Get(mute.URL + "/x"); 0 != r.Status {
 		t.Fatalf("mute: %d", r.Status)
 	}
 	if r := client.Get(halt.URL + "/x"); 0 != r.Status {
 		t.Fatalf("halt: %d", r.Status)
 	}
-	if r := client.Get(slow.URL + "/x"); 200 != r.Status || "xxxxxxxx" != string(r.Body) {
-		t.Fatalf("slow: %d %q", r.Status, r.Body)
-	}
 	if r := client.Post(mute.URL+"/v1/publish", PublishParts{}, "tok"); 0 != r.Status {
 		t.Fatalf("mute publish: %d", r.Status)
 	}
 	if r := client.Post(halt.URL+"/v1/publish", PublishParts{}, "tok"); 0 != r.Status {
 		t.Fatalf("halt publish: %d", r.Status)
+	}
+	RequestStall, PublishDeadline = 1500*time.Millisecond, savedPublish
+	if r := client.Get(slow.URL + "/x"); 200 != r.Status || strings.Repeat("x", 20) != string(r.Body) {
+		t.Fatalf("slow: %d %q", r.Status, r.Body)
 	}
 	if r := client.Post(moved.URL+"/v1/publish", PublishParts{}, "tok"); 307 != r.Status || 0 != len(reached) {
 		t.Fatalf("redirect: %d %v", r.Status, reached)
@@ -1923,6 +2014,101 @@ func TestAClosureKeepsTheHighestVersionAnyDependencyRequires(t *testing.T) {
 	kept := readLock(cacheStoreDir(w.cache, pins["corp.example/top"].Canon, "corp.example/top"))
 	if 2 != len(kept) || "1.0.0" != kept["corp.example/a"].V || "1.1.0" != kept["corp.example/base"].V {
 		t.Fatalf("store: %+v", kept)
+	}
+}
+
+// Twin: ts/test/pkgnet.test.ts a-package-file-reads-its-dependencies.
+func TestAPackageFileReadsItsDependencies(t *testing.T) {
+	w := newNetWorld(t)
+	w.mustPublish(w.publisher("exts", "1.0.0", "[\"md\"]\n", ""))
+	dir := w.publisher("service", "1.0.0", "notes: @\"./notes.md\"\n",
+		"pkg: text_ext: @\"corp.example/exts\"\ndep: {\"corp.example/exts\": {v: \"1.0.0\"}}\n"+w.repoBlock())
+	write(t, filepath.Join(dir, "notes.md"), "hi")
+	// The verb that would fetch exts reads the file that needs it.
+	refusedWith(t, w.sync(dir, false).Refusal, "package_invalid", `module not fetched: corp.example/exts`)
+	exts := filepath.Join(dir, "aontu_meta", "vendor", "corp.example", "exts")
+	write(t, filepath.Join(exts, "pkg.aontu"), "pkg: {path: \"corp.example/exts\", version: \"1.0.0\"}\n")
+	write(t, filepath.Join(exts, "main.aontu"), "[\"md\"]\n")
+	if r := w.sync(dir, false); "ok" != r.Verdict {
+		t.Fatalf("sync: %s %s", r.Verdict, refusalText(r.Refusal))
+	}
+	w.mustPublish(dir)
+
+	if err := os.RemoveAll(w.cache); nil != err {
+		t.Fatal(err)
+	}
+	app := w.consumer("\"corp.example/service\": {v: \"1.0.0\"}", "")
+	if r := w.sync(app, false); "ok" != r.Verdict {
+		t.Fatalf("sync: %s %s", r.Verdict, refusalText(r.Refusal))
+	}
+	a := NewWithBase(app)
+	if out, err := a.Generate("svc: @\"corp.example/service\""); nil != err || "map[svc:map[notes:hi]]" != fmt.Sprint(out) {
+		t.Fatalf("consumer: %v %v", out, err)
+	}
+}
+
+// Twin: ts/test/pkgnet.test.ts the-publishers-closure-is-the-consumers.
+func TestThePublishersClosureIsTheConsumers(t *testing.T) {
+	w := newNetWorld(t)
+	evaluate := func(app string) string {
+		a := NewWithBase(app)
+		a.File = filepath.Join(app, "main.aontu")
+		a.ModCache = w.cache
+		out, err := a.Generate(mustRead(t, a.File))
+		if nil != err {
+			return headline(err.Error())
+		}
+		text, _ := json.Marshal(out)
+		return string(text)
+	}
+	w.mustPublish(w.publisher("common", "1.0.0", "x: 1\nlimits: close({})\n", ""))
+	w.mustPublish(w.publisher("common", "1.1.0", "x: 1\nlimits: close({y?: integer})\n", ""))
+	w.mustPublish(w.publisherWith("d1", "1.0.0", "c: @\"corp.example/common\"\n",
+		"\"corp.example/common\": {v: \"1.0.0\"}", ""))
+	// d1 reads common 1.1.0 in p's vendor tree, and 1.0.0 in its own.
+	w.mustPublish(w.publisherWith("p", "1.0.0", "d: @\"corp.example/d1\"\nown: @\"corp.example/common\"\n",
+		"\"corp.example/common\": {v: \"1.1.0\"}, \"corp.example/d1\": {v: \"1.0.0\"}", ""))
+	// And over q, which names no common of its own.
+	w.mustPublish(w.publisherWith("q", "1.0.0", "p: @\"corp.example/p\"\n", "\"corp.example/p\": {v: \"1.0.0\"}", ""))
+
+	if err := os.RemoveAll(w.cache); nil != err {
+		t.Fatal(err)
+	}
+	app := w.consumer("\"corp.example/q\": {v: \"1.0.0\"}", "")
+	write(t, filepath.Join(app, "main.aontu"), "q: @\"corp.example/q\"\nq: p: d: c: limits: y: 2\n")
+	if r := w.sync(app, false); "ok" != r.Verdict {
+		t.Fatalf("sync: %s %s", r.Verdict, refusalText(r.Refusal))
+	}
+	lock := readLock(app)
+	held := []string{}
+	for _, key := range sortedKeys(lock) {
+		held = append(held, key+" "+lock[key].V)
+	}
+	if got := strings.Join(held, ", "); "corp.example/common 1.1.0, corp.example/d1 1.0.0, "+
+		"corp.example/p 1.0.0, corp.example/q 1.0.0" != got {
+		t.Fatalf("lock: %s", got)
+	}
+	want := `{"q":{"p":{"d":{"c":{"limits":{"y":2},"x":1}},"own":{"limits":{},"x":1}}}}`
+	if got := evaluate(app); want != got {
+		t.Fatalf("consumer: %s", got)
+	}
+
+	// The store keeps d1 under the canon its publisher gave it, which the
+	// project's lock does not name; the vendor verb makes the tree again.
+	if err := os.RemoveAll(filepath.Join(app, "aontu_meta", "vendor")); nil != err {
+		t.Fatal(err)
+	}
+	if got := evaluate(app); !strings.HasPrefix(got, "[aontu/module_integrity]: module integrity: corp.example/q expected ") {
+		t.Fatalf("without the vendor tree: %s", got)
+	}
+	if r := PkgVendor(app, w.opts); "ok" != r.Verdict {
+		t.Fatalf("vendor: %+v", r)
+	}
+	if got := evaluate(app); want != got {
+		t.Fatalf("vendored again: %s", got)
+	}
+	if r := PkgVerify(app, w.opts); "ok" != r.Verdict {
+		t.Fatalf("verify: %+v", r)
 	}
 }
 

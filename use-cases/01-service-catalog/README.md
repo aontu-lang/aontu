@@ -310,8 +310,8 @@ merged model, `get` slices and query results; grep-by-error-code
       actual:   "platform crew"
       data: data/candidate-malformed.json:3:12 ("platform crew")
       schema: spec.aontu:36:18 (re("^team-[a-z]+$"))
-    $.teir: closed [conflict]
-      [aontu/closed]: Cannot resolve value at path $.teir
+    $.spec.CandidateShape.teir: closed [conflict]
+      [aontu/closed]: Cannot resolve value at path $.spec.CandidateShape.teir
       data: data/candidate-malformed.json:4:11 (2)
     ```
 

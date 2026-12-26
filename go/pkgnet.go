@@ -169,12 +169,8 @@ func strList(v any) []string {
 // both.
 func repoConfig(root string, opts *PkgOptions, over RepoOverrides) RepoConfig {
 	repo := map[string]any{}
-	if data, err := os.ReadFile(filepath.Join(root, pkgFile)); nil == err {
-		if gen, ok := evalPkg(toValidSource(string(data)), filepath.Join(root, pkgFile), opts).gen.(map[string]any); ok {
-			if r, ok := gen["repo"].(map[string]any); ok {
-				repo = r
-			}
-		}
+	if r, ok := pkgFileGen(filepath.Join(root, pkgFile), opts)["repo"].(map[string]any); ok {
+		repo = r
 	}
 
 	trust := map[string]TrustEntry{"*": {Signer: "forge", Inclusion: "required"}}
@@ -566,9 +562,12 @@ type acquired struct {
 	manifestDigest string
 	deps           map[string]Dependency
 	dir            string
-	// closure is the lock of everything beneath it: what the module was
-	// evaluated against, so a dependant evaluates against the same.
+	// closure is the lock of everything beneath it, each with the canon its
+	// own manifest pins, which is its key in the store.
 	closure []LockEntry
+	// raised is whether a package beneath it reads another version than it
+	// was published against.
+	raised bool
 }
 
 type acquireCtx struct {
@@ -1015,6 +1014,7 @@ func acquire(ctx *acquireCtx, pkg, asked string, depth int) *acquired {
 	// evaluated in its publisher's context, which is what its canon pins.
 	deps := manifestDeps(manifest)
 	pins := []LockEntry{}
+	under := []*acquired{}
 	for _, key := range sortedKeys(deps) {
 		target := deps[key].Pkg
 		if "" == target {
@@ -1025,6 +1025,7 @@ func acquire(ctx *acquireCtx, pkg, asked string, depth int) *acquired {
 			target = key
 		}
 		dep := acquire(ctx, target, deps[key].V, depth+1)
+		under = append(under, dep)
 		e := LockEntry{Key: key, V: dep.version, Canon: dep.canon, Archive: dep.archive, Manifest: dep.manifestDigest}
 		if isAlias(key) {
 			e.Pkg = target
@@ -1034,13 +1035,27 @@ func acquire(ctx *acquireCtx, pkg, asked string, depth int) *acquired {
 		}
 	}
 	sort.Slice(pins, func(i, j int) bool { return pins[i].Key < pins[j].Key })
+	raised := slices.ContainsFunc(under, func(dep *acquired) bool {
+		return dep.raised || slices.ContainsFunc(dep.closure, func(c LockEntry) bool {
+			return slices.ContainsFunc(pins, func(p LockEntry) bool { return p.Key == c.Key && p.Canon != c.Canon })
+		})
+	})
 
 	tmp := filepath.Join(ctx.cache, "tmp", randomHex())
 	_ = os.MkdirAll(filepath.Join(tmp, metaDir), 0o755)
 	writeTree(tmp, entries)
 	_ = os.WriteFile(filepath.Join(tmp, metaDir, "manifest.aontu"), manifestBytes, 0o600)
 	_ = os.WriteFile(filepath.Join(tmp, metaDir, "proof.aontu"), proofBytes, 0o600)
-	self := packageSelf(tmp, ctx.opts)
+	// The store tree keeps the pins of the closure beneath it. The vendored
+	// copy loses them, and resolves against the consumer's lock instead.
+	if 0 < len(pins) {
+		_ = writeLock(tmp, pins, ctx.opts)
+	}
+	var self PackageSelf
+	if ref := catchRefusal(func() { self = packageSelf(tmp, ctx.opts) }); nil != ref {
+		_ = os.RemoveAll(tmp)
+		refuse(ref.Code, unpackedAs(ref.Message, tmp, pkg, version), pkg)
+	}
 	mods, _ := manifest["modules"].([]any)
 	mod, _ := mods[0].(map[string]any)
 	main, _ := mod["main"].(string)
@@ -1052,11 +1067,15 @@ func acquire(ctx *acquireCtx, pkg, asked string, depth int) *acquired {
 		refuse("manifest_invalid", "the package file inside "+pkg+" "+version+
 			" disagrees with the manifest", pkg)
 	}
-	// The store tree keeps its own lock: the closure it was verified
-	// against, so it verifies again from the cache alone. The vendored
-	// copy loses it, and resolves against the consumer's lock instead.
-	if 0 < len(pins) {
-		_ = writeLock(tmp, pins, ctx.opts)
+	// The publisher evaluated over a flat vendor tree. Where a package
+	// beneath reads a raised version there, its canon is not the one its
+	// manifest pins, so the tree is made again and pinned as it stands.
+	vendor := filepath.Join(tmp, metaDir, vendorDir)
+	if raised {
+		for _, e := range pins {
+			_ = vendorCopy(cacheStoreDir(ctx.cache, e.Canon, lockPkg(e)), moduleDir(vendor, e.Key))
+		}
+		_ = writeLock(tmp, PkgResolve(tmp, ctx.opts).Lock, ctx.opts)
 	}
 	// The entry is in the archive: the manifest named it among the
 	// files and every listed file was unpacked.
@@ -1077,6 +1096,10 @@ func acquire(ctx *acquireCtx, pkg, asked string, depth int) *acquired {
 		refuse("module_integrity", pkg+" "+version+" means "+means+", and the manifest pins "+canon, pkg)
 	}
 
+	if raised {
+		_ = os.RemoveAll(vendor)
+		_ = writeLock(tmp, pins, ctx.opts)
+	}
 	dir := cacheStoreDir(ctx.cache, got.hash, pkg)
 	_ = os.RemoveAll(dir)
 	_ = os.MkdirAll(filepath.Dir(dir), 0o755)
@@ -1095,7 +1118,7 @@ func acquire(ctx *acquireCtx, pkg, asked string, depth int) *acquired {
 
 	out := &acquired{
 		pkg: pkg, version: version, canon: got.hash, archive: Sha256Hex(zip),
-		manifestDigest: manifestDigest, deps: deps, dir: dir, closure: pins,
+		manifestDigest: manifestDigest, deps: deps, dir: dir, closure: pins, raised: raised,
 	}
 	ctx.acquired[id] = out
 	ctx.fetched = append(ctx.fetched, pkg+" "+version)
@@ -1130,6 +1153,12 @@ func manifestDeps(manifest map[string]any) map[string]Dependency {
 		out[k] = Dependency{V: ver, Pkg: pkg}
 	}
 	return out
+}
+
+// unpackedAs names a tree unpacked under a random name by its package
+// instead.
+func unpackedAs(message, tmp, pkg, version string) string {
+	return strings.ReplaceAll(message, tmp+string(filepath.Separator), pkg+" "+version+"/")
 }
 
 type PkgSyncReport struct {
@@ -1425,14 +1454,11 @@ func EditDeps(root string, edit DepEdit, opts *PkgOptions) string {
 		after = strings.Join(lines, "\n")
 	}
 	_ = os.WriteFile(file, []byte(after), 0o600)
-	deps := declaredDeps(file, opts)
-	_, declared := deps[edit.Key]
-	held := evalPkg(toValidSource(after), file, opts).ok
-	if "remove" == edit.Op {
-		held = held && !declared
-	} else {
-		held = held && declared && deps[edit.Key].V == edit.V
-	}
+	held := false
+	_ = catchRefusal(func() {
+		dep, declared := declaredDeps(file, opts)[edit.Key]
+		held = declared == ("remove" != edit.Op) && ("remove" == edit.Op || dep.V == edit.V)
+	})
 	if !held {
 		_ = os.WriteFile(file, []byte(before), 0o600)
 		return "the edit to " + pkgFile + " did not take; edit it by hand"
@@ -1467,6 +1493,18 @@ func ParsePkgSpec(spec string) (pkg, version, bad string) {
 	return pkg, version, ""
 }
 
+// projectDeps is what the project declares, or the refused report.
+func projectDeps(root string, opts *PkgOptions) (map[string]Dependency, *PkgChangeReport) {
+	var declared map[string]Dependency
+	ref := catchRefusal(func() { declared = declaredDeps(filepath.Join(root, pkgFile), opts) })
+	if nil == ref {
+		return declared, nil
+	}
+	report := PkgChangeReport{PkgSyncReport: emptySync(), Change: "none"}
+	report.Verdict, report.Refusal = "refused", ref.report()
+	return nil, &report
+}
+
 // PkgGet is `aontu add` and `aontu get`: a dependency declared or
 // raised, then a sync. `add` refuses what is already declared and
 // names `get`. A non-empty usage answer is the caller's to print.
@@ -1475,7 +1513,10 @@ func PkgGet(root string, opts *PkgOptions, http PkgHTTP, spec string, args Chang
 	if "" != bad {
 		return PkgChangeReport{}, bad
 	}
-	declared := declaredDeps(filepath.Join(root, pkgFile), opts)
+	declared, refused := projectDeps(root, opts)
+	if nil != refused {
+		return *refused, ""
+	}
 	have, has := declared[pkg]
 	if "add" == args.Mode && has {
 		return PkgChangeReport{}, pkg + " is already a dependency at " + have.V + " (aontu get raises it)"
@@ -1573,7 +1614,10 @@ func settled(root string, before snapshotOf, sync PkgSyncReport, change string) 
 
 // PkgRemove is `aontu remove`: the pair of `add`.
 func PkgRemove(root string, opts *PkgOptions, http PkgHTTP, pkg string, args SyncArgs) (PkgChangeReport, string) {
-	declared := declaredDeps(filepath.Join(root, pkgFile), opts)
+	declared, refused := projectDeps(root, opts)
+	if nil != refused {
+		return *refused, ""
+	}
 	if _, has := declared[pkg]; !has {
 		return PkgChangeReport{}, pkg + " is not a dependency of this project"
 	}
@@ -1587,14 +1631,23 @@ func PkgRemove(root string, opts *PkgOptions, http PkgHTTP, pkg string, args Syn
 }
 
 type PkgWhyReport struct {
-	Paths   [][]string `json:"paths"`
-	Pkg     string     `json:"pkg"`
-	Verdict string     `json:"verdict"`
+	Paths   [][]string        `json:"paths"`
+	Pkg     string            `json:"pkg"`
+	Refusal *PkgRefusalReport `json:"refusal,omitempty"`
+	Verdict string            `json:"verdict"`
 }
 
 // PkgWhy is `aontu why`: every chain of dependencies from the project
 // to a package, read from the lock and the package files in the store.
 func PkgWhy(root string, opts *PkgOptions, pkg string) PkgWhyReport {
+	var report PkgWhyReport
+	if ref := catchRefusal(func() { report = whyOf(root, opts, pkg) }); nil != ref {
+		report = PkgWhyReport{Paths: [][]string{}, Pkg: pkg, Refusal: ref.report(), Verdict: "refused"}
+	}
+	return report
+}
+
+func whyOf(root string, opts *PkgOptions, pkg string) PkgWhyReport {
 	locked := readLock(root)
 	self := packageSelf(root, opts)
 	rootKey := self.Path
@@ -1846,7 +1899,7 @@ func PkgPublish(root string, opts *PkgOptions, http PkgHTTP, args PublishArgs) P
 		Findings: local.Findings, Against: args.Against,
 	}
 	if "ok" != local.Verdict {
-		report.Verdict = local.Verdict
+		report.Verdict, report.Refusal = local.Verdict, local.Refusal
 		return report
 	}
 	m := local.Manifest
@@ -1907,7 +1960,10 @@ func PkgPublish(root string, opts *PkgOptions, http PkgHTTP, args PublishArgs) P
 		report.Against = m.Package + " " + newest.version
 		report.Findings = gate.Findings
 		if "ok" != gate.Verdict {
-			report.Verdict = gate.Verdict
+			report.Verdict, report.Refusal = gate.Verdict, gate.Refusal
+			if nil != gate.Refusal {
+				report.Refusal.Message = unpackedAs(gate.Refusal.Message, tmp, m.Package, newest.version)
+			}
 			gated = true
 		}
 	}); nil != ref {

@@ -149,7 +149,7 @@ class MapVal extends BagVal {
 
   unify(peer: Val, ctx: AontuContext): Val {
     ctx.holds(true)
-    const arooted = this.aliasDeclarationsAreRooted(ctx) ?? templateDeclares(this)
+    const arooted = this.aliasDeclarationsAreRooted(ctx) ?? templateDeclares(this, ctx)
     if (undefined !== arooted) {
       return arooted
     }

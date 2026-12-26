@@ -10,6 +10,7 @@ const MapVal_1 = require("./MapVal");
 const MetaFuncVal_1 = require("./MetaFuncVal");
 const StringVal_1 = require("./StringVal");
 const top_1 = require("./top");
+const walk_1 = require("../walk");
 class GenFuncVal extends FuncBaseVal_1.FuncBaseVal {
     // The custom expression is taken where the call is built: its hole is the call's.
     constructor(spec, ctx) {
@@ -42,6 +43,13 @@ class GenFuncVal extends FuncBaseVal_1.FuncBaseVal {
         const rec = true === spec.isString ? spec.place(new MapVal_1.MapVal({
             peg: { form: new StringVal_1.StringVal({ peg: spec.peg }, ctx) },
         }, ctx)) : spec;
+        const refused = rec.peg?.custom?.refusal;
+        if (undefined !== refused) {
+            const nil = refused[0].clone(ctx, { path: [...this.path, 'custom', ...refused[1]] });
+            nil.ownPlace = true;
+            ctx.adderr(nil);
+            return nil;
+        }
         if (true !== rec.isMap || !(0, MetaFuncVal_1.isData)(rec)) {
             return (0, err_1.makeNilErr)(ctx, 'func_arg', this, spec, undefined, {
                 func: 'gen',
@@ -67,7 +75,9 @@ function kept(record, own, ctx) {
         return record;
     }
     const out = own ?? record.clone(ctx);
-    out.peg.custom = custom.place(new CustomVal_1.CustomVal({ peg: custom.canon }, ctx));
+    const text = new CustomVal_1.CustomVal({ peg: custom.canon }, ctx);
+    text.refusal = (0, walk_1.refusedIn)(custom);
+    out.peg.custom = custom.place(text);
     return out;
 }
 //# sourceMappingURL=GenFuncVal.js.map

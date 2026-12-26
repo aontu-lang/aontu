@@ -489,7 +489,7 @@ class FuncBaseVal extends FeatureVal {
           propagateMarks(this, out)
 
           // A conflict with a template that arrives keeps its own place (ruling 119).
-          if (!(out.isNil && true === (this as any).arrives)) {
+          if (!(out.isNil && (true === (this as any).arrives || true === (out as any).ownPlace))) {
             // A rider's value is its argument, and a link's its address, written where it is.
             if (!(this.rides() || this.answersAt(out)) || out.site.row < 0) {
               out.site.row = this.site.row

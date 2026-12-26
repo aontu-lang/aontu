@@ -445,6 +445,9 @@ function unwrap(root) {
 function chainable(node) {
     return 'pair' === node.t && !node.alias;
 }
+function joinTrails(inner, outer) {
+    return undefined === inner ? outer : inner + TRAIL_GAP + outer;
+}
 function chain(node) {
     if ('map' !== node.t || undefined !== node.open || 1 !== node.body.length ||
         !chainable(node.body[0])) {
@@ -454,7 +457,7 @@ function chain(node) {
     if (undefined === node.trail) {
         return p;
     }
-    return { ...p, trail: undefined === p.trail ? node.trail : p.trail + ' ' + node.trail };
+    return { ...p, trail: joinTrails(p.trail, node.trail) };
 }
 // Braces stay before `(` or `.`, which would call the map or path into it.
 function entryOf(node, next) {
@@ -919,8 +922,7 @@ function members(p) {
     if (undefined === last || ('pair' !== last.t && 'spread' !== last.t)) {
         return undefined;
     }
-    const trail = undefined === last.trail ? p.trail : last.trail + ' ' + p.trail;
-    return entries.slice(0, -1).concat([{ ...last, trail }]);
+    return entries.slice(0, -1).concat([{ ...last, trail: joinTrails(last.trail, p.trail) }]);
 }
 function mergeRuns(body) {
     const out = [];
@@ -1054,7 +1056,7 @@ function repeatLines(entries, prefix, indent) {
             // Onto the last line written for this entry, after its CLOSER where
             // that line is a block.
             const last = lines[lines.length - 1];
-            last.trail = undefined === last.trail ? trail : last.trail + TRAIL_GAP + trail;
+            last.trail = joinTrails(last.trail, trail);
         }
         out.push(...lines);
     }

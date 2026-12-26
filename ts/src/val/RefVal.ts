@@ -1104,7 +1104,10 @@ class RefVal extends FeatureVal {
           else if (undefined === this.aliasKey) {
             asData(out)
           }
-          fixSeals(out, undefined === this.aliasKey)
+          // A name stands for what it is written as, so a bare close() in its body is the place's (ruling 161).
+          if (undefined === this.aliasKey) {
+            fixSeals(out)
+          }
 
           if (lifted) {
             out = liftCopy(out, typed && !this.copyFound)
@@ -1288,6 +1291,14 @@ class RefVal extends FeatureVal {
       'string' === typeof this.peg[0] &&
       ALIAS_NAME_RE.test(aliasBareName(this.peg[0])) ?
       this.peg[0] : undefined
+  }
+
+
+  // The value of the name it is, as it stands.
+  declared(ctx: AontuContext): Val | undefined {
+    const key = this.aliasKey
+    return undefined === key ? undefined :
+      declaration({ peg: [ctx.root, (ctx as any)._fixroot].filter((r) => null != r) }, key)
   }
 
 

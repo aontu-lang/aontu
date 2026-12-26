@@ -3363,6 +3363,9 @@ func buildCall(r *jsonic.Rule, name string, argterms []any) Val {
 
 	if constraintAtoms[name] {
 		cv := newConstraint(name, args, sp)
+		if slices.ContainsFunc(args, func(a Val) bool { return nil != refusedIn(a) }) {
+			cv.refuseArg()
+		}
 		stampSrc(cv, r)
 		return cv
 	}

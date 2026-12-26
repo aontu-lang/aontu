@@ -4076,6 +4076,112 @@ and 188 to 194). The first half of ruling 149 is merged in the package
 system's repository, as aontu-lang/system#42; the second half, the
 client's text, describes 0.77.0 and waits for the release of ruling 150.
 
+## The rulings on the open questions of rulings 144 to 149, on five issues and on 0.77.1
+
+Put to the maintainer on 2026-12-23 and again, each with a
+recommendation, on 2026-12-25, and ruled that day by one answer: every
+recommendation is taken, and 0.77.1 is published first. The handover
+lists each finding, and each issue holds its own table of answers.
+
+151. **An include reads only the file its path names** (findings 99,
+    100 and 131). Ruled: Go's answer. TypeScript no longer looks in
+    `node_modules`, up the folders or at `<name>/index.<name>.aontu`.
+    The other choices added the searches to Go, or recorded them in
+    `DIVERGENCE.md`.
+152. **Every parse refusal where nothing generates.** Ruled: a value
+    that the parser refuses is refused in a value that is never
+    generated too, as ruling 147 refuses an elided one there:
+    `t: {&: {a: 50%}}` and `a: *1 | 50%`. A written `nil` stays out of
+    it.
+153. **A trial whose argument is a refused value.** Ruled:
+    `invalid-arg` at the trial, whether the trial is built at parse or
+    is pending, as for `neq` and `must`.
+154. **A refused value inside a `gen()` custom expression.** Ruled:
+    its own code and place are reported. Both engines read the
+    expression's parsed value for refusals before it becomes text.
+155. **The path `vet` reports under an anchor** (finding 103). Ruled:
+    TypeScript's, `$.a.t.x`, the place in the document that the anchor
+    makes of the data. Go moves.
+156. **Two joined trailing comments.** Ruled: two spaces between them
+    on every path of the formatter, `# inner  # outer`, and the rows
+    move with it.
+157. **A package file that fails to evaluate** (finding 125). Ruled:
+    the import is refused and the refusal names the file, where it was
+    resolved as if the file declared nothing.
+158. **An operator's repeated refusal** (finding 109). Ruled: fixed
+    under ruling 147, so `x: $foo+1` prints its refusal once.
+159. **The choices settled in building rulings 144 and 147 to 149.**
+    Ruled: kept as built, as ruling 146 kept the last batch's. A
+    refused call named as written, the sixth question, stands with
+    them.
+160. **The lockfile that answers for a package in a closure** (finding
+    141). Ruled: the importing project's lockfile answers for the
+    whole closure, as the reference says of a flat vendor tree. The
+    other choice let each package keep the versions its own lockfile
+    pins.
+161. **A bare `close()` in a name's body** (finding 180). Ruled: the
+    definition's reading. The call is read where the name is used, so
+    `%Y = close() & {b: 1}` with `x: %Y & {c: 1}` seals `{b: 1, c: 1}`.
+    Both engines move.
+162. **What a check reads of a hidden member** (finding 182). Ruled:
+    the engines' answer. `nof(1, {a: 1, z: 2})` sees the `z` that
+    `hide(2)` marks, as `match` does. The definition moves.
+163. **Whether `vet` lets a check wait for the data.** Ruled: it does.
+    A check that reads a field with no value yet, as in
+    `r: {lo: integer, hi: integer & min(.lo)}`, is judged with the
+    data, in the definition and both engines.
+164. **A copy of a template that the `close()` around it closed**
+    (finding 254). Ruled: the copy opens it, so `copy(close(v))` is
+    `copy(v)` for any `v`, wherever the copy is written. Only a seal
+    written in the template is the template's own. Both engines and
+    the definition move.
+165. **A cycle that a spread closes in one result of a waiting
+    `match`** (#1275). Ruled: the schema's error, as the same cycle is
+    with the member written out, in every mode of `vet`. All three
+    move.
+166. **A member beside a disjunction that reads a key of its arms**
+    (#1289). Ruled: it reads its paths in each arm, as both engines
+    do. The definition moves, and the reference's sentence on a path
+    from outside into an arm with it.
+167. **What a default's parent type lifts** (#1291). Ruled: a member
+    that the default holds is lifted as the default alone holds it,
+    not as the rest of the schema narrows it. The engines and the row
+    `pref-lone-path-parent-arm-of-a-kind` stand, and the definition
+    moves.
+168. **A relative path in a template that leads back to it** (#1304).
+    Ruled: each level reads the path where it stands, as the reference
+    says of a relative path in a recursive name's body. The second
+    level is `no_path` where the data reach it. The definition moves
+    on the first row of the issue's table, and both engines on the
+    second and third.
+169. **The parent type of a recursive name** (#1315). Ruled: each
+    level's own parent type. The name unfolds one level where it meets
+    a map, and that level is lifted. Both engines and the definition
+    move, and what `super($.N)` prints on its own stays.
+170. **A release of 0.77.1.** Ruled: published as
+    [the release page](../docs/release-and-tag.md) says, over OIDC,
+    with the binaries, the Linux packages and the container image that
+    0.77.0 went out without.
+
+None of rulings 151 to 169 adds an entry to the table of translations
+([Changing what the language means](../docs/contributing/language-changes.md)).
+Each brings an engine or the definition to a rule that is already
+published or ruled, or gives an answer to a document that every release
+refused or left unresolved, so each lands as a defect fixed, with its
+rows and a changelog entry that names the answers that move. That
+reading is the building's, and the maintainer's to change.
+
+Where a ruling moves the engines and the definition both, rulings 163
+to 165, 168 and 169, one change carries the two: the definition's
+generated rows are checked against both engines, and its ledger of
+rows they answer otherwise is bounded at none.
+
+Rulings 151 to 158, 160 and 161 are built in both engines, by the pull
+request that carries this section, and ruling 170 is carried out.
+[The handover](../admin/handover.md#start-here-what-is-left) holds the
+state of the rest, the choices each building settled where its ruling
+was silent, and what it found and left.
+
 ## Where the plan meets the decision records
 
 On 2026-11-24 the owner asked that every decision record be confirmed
