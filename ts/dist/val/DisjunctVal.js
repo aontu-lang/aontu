@@ -586,30 +586,30 @@ function armsAlike(arms, ctx, plain) {
         if (0 === gI) {
             first = gout;
         }
-        else if (genShape(arms[gI], gout) !== genShape(arms[0], first)) {
+        else if (genShape(arms[gI], gout, ctx.probe) !== genShape(arms[0], first, ctx.probe)) {
             return undefined;
         }
     }
     return { out: first };
 }
-function genShape(v, out) {
+function genShape(v, out, probe) {
     // A bag may stand beside its checks.
     const held = true === v?.isPref ? v.peg : true === v?.isDisjunct ? v.arm() :
         true === v?.isConjunct ? v.peg.find((t) => true === t.isBag) : undefined;
     if (undefined !== held) {
-        return genShape(held, out);
+        return genShape(held, out, probe);
     }
     if ('number' === typeof out && true === v?.isScalar) {
         return (true === v.isInteger ? 'i' : true === v.isNumber ? 'f' : 'n') + (0, exactjson_1.exactJSON)(out);
     }
     if (null != out && 'object' === typeof out && !Array.isArray(out) && true === v?.isMap) {
-        return '{' + Object.keys(out).sort().map((k) => JSON.stringify(k) + ':' + genShape(v.peg[k], out[k])).join(',') + '}';
+        return '{' + Object.keys(out).sort().map((k) => JSON.stringify(k) + ':' + genShape(v.peg[k], out[k], probe)).join(',') + '}';
     }
-    // Generation drops marked and absent elements, so pair what remains.
-    const kids = true === v?.isList ? v.peg.filter((c) => !(c.mark?.type || c.mark?.hide) && true !== c.isAbsent &&
+    // Generation drops absent elements, and marked ones but under a probe, so pair what remains.
+    const kids = true === v?.isList ? v.peg.filter((c) => (probe || !(c.mark?.type || c.mark?.hide)) && true !== c.isAbsent &&
         true !== c.isMaybeFunc) : [];
     if (Array.isArray(out) && kids.length === out.length) {
-        return '[' + out.map((o, i) => genShape(kids[i], o)).join(',') + ']';
+        return '[' + out.map((o, i) => genShape(kids[i], o, probe)).join(',') + ']';
     }
     return (0, exactjson_1.exactJSON)(out);
 }

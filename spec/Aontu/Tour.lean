@@ -664,29 +664,26 @@ example : ¬ Instance .empty (.map [("x", false, .alias "U")] none false) (.map 
 /-- `{x: $.y, y: integer}`. -/
 abbrev refDoc (y : Val) : Val := .map [("x", false, .path [.key "y"]), ("y", false, y)] none false
 
-set_option maxHeartbeats 400000 in
 /-- `$.y` is declared as what the document holds at `y`: under
 `{"x": 1, "y": 1}` that is `integer & 1`, and the document is valid. -/
-example : vetP {} [] (refDoc .integer) (.map [("x", .integer 1), ("y", .integer 1)]) = .valid := by decide
+example : vetP {} [] (refDoc .integer) (.map [("x", .integer 1), ("y", .integer 1)]) = .valid := by decide +kernel
 
-set_option maxHeartbeats 400000 in
 /-- Under `{"x": 1, "y": 2}` it is `2`, which `x: 1` refuses. -/
-example : vetP {} [] (refDoc .integer) (.map [("x", .integer 1), ("y", .integer 2)]) = .invalid := by decide
+example : vetP {} [] (refDoc .integer) (.map [("x", .integer 1), ("y", .integer 2)]) = .invalid := by decide +kernel
 
-set_option maxHeartbeats 800000 in
 /-- `{x: $.y, y: any}` admits `{"x": {"a": 1, "b": 2}, "y": {"b": 2, "a": 1}}`:
 the two maps have the same members. -/
 example : vetP {} [] (refDoc .any)
     (.map [("x", .map [("a", .integer 1), ("b", .integer 2)]), ("y", .map [("b", .integer 2), ("a", .integer 1)])]) =
-      .valid := by decide
+      .valid := by decide +kernel
 
 /-- A path to nothing is an error: `{x: $.z, y: integer}`. -/
 example : vetP {} [] (.map [("x", false, .path [.key "z"]), ("y", false, .integer)] none false)
-    (.map [("x", .integer 1), ("y", .integer 1)]) = .error := by decide
+    (.map [("x", .integer 1), ("y", .integer 1)]) = .error := by decide +kernel
 
 /-- A document that reads only by its own paths is an error: `{a: $.b, b: $.a}`. -/
 example : vetP {} [] (.map [("a", false, .path [.key "b"]), ("b", false, .path [.key "a"])] none false)
-    (.map [("a", .integer 1), ("b", .integer 1)]) = .error := by decide
+    (.map [("a", .integer 1), ("b", .integer 1)]) = .error := by decide +kernel
 
 /-! ## The graph of names -/
 
@@ -889,10 +886,10 @@ example : vet {} [] (.map [("x", false, .integer)] none false) (.map []) = .inco
     vet { lax := true } [] (.map [("x", false, .integer)] none false) (.map []) = .valid := by decide
 
 /-- Without the fill, `valid` is `Instance`: `[*1]` against `[2]`, under
-no declaration, where a document reads as itself, its visible part the
-normal form of `[*1]`, staged. -/
+no declaration, where a document reads as itself, and what it's held to
+(`Decls.formS`) is the normal form of `[*1]`, staged. -/
 example : Instance (Decls.envE [])
-    ((normaliseD [] (Decls.readR [] (.list [.pref 1 (.lit (.num (.integer (.of 1))))] none false))).staged []).visible
+    (Decls.formS [] (Decls.readR [] (.list [.pref 1 (.lit (.num (.integer (.of 1))))] none false))).visible
     (.list [.integer 2]) :=
   vet_strict_valid_instance (m := { fill := false }) (ds := []) rfl rfl (by decide)
     ((vet_iff (m := { fill := false }) (ds := []) (by decide) (by decide) .valid).mp (by decide))

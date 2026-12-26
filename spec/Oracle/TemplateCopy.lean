@@ -191,6 +191,36 @@ def templateCopyCallCases : List (Decls × Val × Data) :=
     ([], m [("src", ks (.meet (.keyUp 1) (str "a"))), ("xs", c .pack [lst [str "k"], m [("v", n)]])], dm []),
     ([], m [("src", ks (.meet (str "a") (.keyUp 1))), ("xs", each (m [("v", n)]))], dm [])]
 
+/-- Decision 27: a template in `copy()`'s argument is read at each member
+of the copy. A `match` over `key(1)` whose result is taken by no pattern
+and by the pattern that is the member's key, against no data, a member
+the data adds and a value the result refuses; the same in a list, a level
+down, in a `copy` of a `copy` and in a `copy` of a `type`; a bare
+`key(1)`; a relative path; and a `match` whose taken result reads the
+place it stands at, an error whatever the data is. -/
+def copyArgTemplateCases : List (Decls × Val × Data) :=
+  let cp (v : Val) : Val := c .copy [v]
+  let x (v : Val) : Val := m [("x", v)]
+  let body (b : Val) : Val := .map [("r", false, m [("c", int 2)])] (some (m [("b", b)])) false
+  let q (k : String) (t : Val := int 5) : Val := .select (.keyUp 1) [(str k, t)] (some (int 1))
+  let xd (d : Data) : Data := dm [("x", d)]
+  let bd (k : String) (d : Data) : Data := dm [(k, dm [("b", d)])]
+  let four (S : Val) (f : Data → Data) (k : String) (good bad : Data) : List (Decls × Val × Data) :=
+    [([], S, dm []), ([], S, xd (f (bd k good))), ([], S, xd (f (bd k bad))), ([], S, xd (f (dm [("s", dm [])])))]
+  let cyc : Val := m [("x", cp (body (q "r" (p ["y"])))), ("y", c .maybe [p ["x", "r", "b"]]), ("k", .integer)]
+  four (x (cp (body (q "q")))) id "r" (j 1) (j 5) ++
+  four (x (cp (body (q "r")))) id "r" (j 5) (j 1) ++
+  four (x (cp (body (q "s")))) id "s" (j 5) (j 1) ++
+  four (x (cp (m [("w", body (q "q"))]))) (fun d => dm [("w", d)]) "r" (j 1) (j 5) ++
+  four (x (cp (cp (body (q "q"))))) id "r" (j 1) (j 5) ++
+  four (x (cp (type (body (q "q"))))) id "r" (j 1) (j 5) ++
+  four (x (cp (body (.keyUp 1)))) id "r" (js "r") (js "s") ++
+  four (x (cp (body (rel 1 ["c"])))) id "r" (j 2) (j 4) ++
+  (let l : Val := x (cp (.list [m []] (some (m [("b", q "0")])) false))
+   [([], l, dm []), ([], l, xd (jl [dm [("b", j 5)]])), ([], l, xd (jl [dm [("b", j 1)]])),
+    ([], l, xd (jl [dm [], dm [("b", j 1)]]))]) ++
+  [([], cyc, dm []), ([], cyc, dm [("k", j 2)])]
+
 /-- The rows of a template's copies, with their header. -/
 def pathRowsTemplateCopy : IO Unit := do
   IO.println "# A use a template holds reads as a copy standing at each instance (ruling 106,"
@@ -203,3 +233,8 @@ def pathRowsTemplateCopy : IO Unit := do
   IO.println "# one outside to a key a generator made, read the key where the copy stands."
   pathRows "ti" templateCopyCases
   pathRows "tk" templateCopyCallCases
+  IO.println "# Rows cg0 on hold a template in the argument of `copy()`, read at each member"
+  IO.println "# of the copy (decision 27): a `match` over `key(1)`, alone, in a list, a level"
+  IO.println "# down, in a `copy` of a `copy` and of a `type`, `key(1)` itself, a relative"
+  IO.println "# path, and a `match` whose taken result reads its own place, an error."
+  pathRows "cg" copyArgTemplateCases

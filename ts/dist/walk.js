@@ -27,7 +27,8 @@ function walkVals(v, visit, seen) {
     if (!visit(v)) {
         return;
     }
-    const peg = v.peg;
+    // A settled check asks no more of the arguments it was built of.
+    const peg = true === v.isConstraint && null == v.pending ? undefined : v.peg;
     if (Array.isArray(peg)) {
         for (const c of peg) {
             walkVals(c, visit, seen);

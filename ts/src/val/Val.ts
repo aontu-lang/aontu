@@ -622,8 +622,12 @@ function repathInstance(v: any, path: string[]): void {
     }
   }
   else if (Array.isArray(peg)) {
+    // A settled check shares its arguments with its copies, so a refusal among them keeps its own place.
+    const shared = true === v.isConstraint && null == v.pending
     for (const t of peg) {
-      repathInstance(t, path)
+      if (!shared || true !== t?.isNil) {
+        repathInstance(t, path)
+      }
     }
   }
   else if (true === peg?.isVal) {

@@ -105,7 +105,15 @@ declare class ConstraintVal extends FeatureVal {
     refusedArg?: boolean;
     invalidWhy?: string;
     overKind?: boolean;
+    never?: boolean;
+    drove?: {
+        pass: object;
+        root?: Val;
+        at: string;
+        args: any[];
+    };
     kept?: 'place' | 'data';
+    admits?: string[];
     asked?: string;
     nonEmpty?: boolean;
     emptyOk?: boolean;
@@ -121,6 +129,7 @@ declare class ConstraintVal extends FeatureVal {
     refuse(ctx?: AontuContext): Val;
     private condition;
     private placed;
+    private awaitsData;
     private settle;
     private admit;
     private check;
@@ -150,6 +159,7 @@ declare class ConstraintVal extends FeatureVal {
     same(peer: any): boolean;
 }
 declare function readsPlace(v: any, place: string[]): boolean;
+declare function ownRead(v: any, place: string[], ctx?: AontuContext): any;
 declare function constraintSubsumesConstraint(g: ConstraintVal, s: ConstraintVal): boolean | 'undecided';
 declare function constraintSubsumesKind(g: ConstraintVal, marker: any): boolean;
 declare function constraintAdmitsScalar(g: ConstraintVal, scalar: any): boolean | 'undecided';
@@ -204,4 +214,4 @@ declare function pendingNof(pending?: {
 declare class UniqueConstraintVal extends ConstraintVal {
     constructor(spec: ValSpec, ctx?: AontuContext);
 }
-export { normaliseRe, nofCounts, pendingNof, readsPlace, sideBounds, constraintSubsumesConstraint, constraintSubsumesKind, constraintAdmitsScalar, constraintAdmitsSize, ConstraintVal, MinConstraintVal, MaxConstraintVal, AboveConstraintVal, BelowConstraintVal, NeqConstraintVal, MulofConstraintVal, ReConstraintVal, FormatConstraintVal, LenConstraintVal, UniqueConstraintVal, MustConstraintVal, NofConstraintVal, WhenConstraintVal, ContainsConstraintVal, RestConstraintVal, };
+export { ownRead, normaliseRe, nofCounts, pendingNof, readsPlace, sideBounds, constraintSubsumesConstraint, constraintSubsumesKind, constraintAdmitsScalar, constraintAdmitsSize, ConstraintVal, MinConstraintVal, MaxConstraintVal, AboveConstraintVal, BelowConstraintVal, NeqConstraintVal, MulofConstraintVal, ReConstraintVal, FormatConstraintVal, LenConstraintVal, UniqueConstraintVal, MustConstraintVal, NofConstraintVal, WhenConstraintVal, ContainsConstraintVal, RestConstraintVal, };

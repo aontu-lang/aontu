@@ -50,6 +50,10 @@ declare class AontuContext {
     aside: boolean;
     tmpl: boolean;
     judged: boolean;
+    awaits: boolean;
+    _finds: [Val[], string][];
+    member: boolean;
+    keeps: boolean;
     vars: Record<string, Val>;
     texts?: Record<string, string>;
     src?: string;
@@ -95,6 +99,7 @@ declare class AontuContext {
     _fixroot: any;
     _tableNames?: Set<string>;
     _refused?: [Val, string[]];
+    _loops?: Val[];
     _ownroot: any;
     _armAt?: Map<string, [Val, Val | undefined, boolean]>;
     _meetsHeld?: boolean;
@@ -157,6 +162,8 @@ declare class AontuContext {
     holdRest(path: string[], terms: Val[]): AontuContext;
     holdBeside(path: string[], data?: Val, lit?: Val): AontuContext;
     setAside(tmpl?: boolean): AontuContext;
+    finding(at: [Val[], string]): AontuContext | undefined;
+    asWritten(): AontuContext;
     starred(): AontuContext;
     holds(keyed: boolean): void;
     keyedAt(path: string[]): boolean | undefined;

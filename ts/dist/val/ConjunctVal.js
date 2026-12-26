@@ -356,12 +356,13 @@ function norm(terms, carried, lift) {
     if (!sorted) {
         expand.sort((a, b) => a.cjo - b.cjo);
     }
-    // A repeated waiting match or default adds nothing, nor a residual met again.
+    // A repeated waiting match, check or default adds nothing, nor a residual met again.
     const seen = new Set();
     return expand.filter((t) => {
         const key = true === t.isRecurse ?
             '\u0000' + t.target.join('\u0000') :
-            (true === t.isMatchFunc && true !== t.done) || (waitsDefault(t) && !(0, rider_1.rides)(t)) ? t.canon : undefined;
+            null != t.pending ? t.canon + '\u0000' + t.path.join('\u0000') :
+                (true === t.isMatchFunc && true !== t.done) || (waitsDefault(t) && !(0, rider_1.rides)(t)) ? t.canon : undefined;
         return undefined === key || seen.size !== seen.add(key).size;
     });
 }

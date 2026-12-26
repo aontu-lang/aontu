@@ -206,3 +206,4 @@ must-reads-a-default-in-a-list-breaks	errc	v: {a: [*3 | 4], b: 2} & must({b: min
 must-over-a-list-of-defaults	gens	v: [*5 | 2, *3 | 4] & must([min(.1)], "m")	{"v":[5,3]}
 must-beside-a-meet-that-a-path-reads	gens	x: open({a: {n: 1}, e: .s + 1, s: integer}) & {a: {m: 1}} & must({s: min(.t)}, "m") & {s: 1, t: 1}\ny: $.x.a	{"x":{"a":{"m":1,"n":1},"e":2,"s":1,"t":1},"y":{"m":1,"n":1}}
 must-beside-a-meet-that-a-path-reads-first	gens	y: $.x.a\nx: open({a: {n: 1}, e: .s + 1, s: integer}) & {a: {m: 1}} & must({s: min(.t)}, "m") & {s: 1, t: 1}	{"x":{"a":{"m":1,"n":1},"e":2,"s":1,"t":1},"y":{"m":1,"n":1}}
+must-message-in-a-meet-that-reads-a-field	gens	a: "l"\nb: 1 & must(1, "low" & re(.a))	{"a":"l","b":1}

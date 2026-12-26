@@ -39,7 +39,17 @@ type Ctx struct {
 	// tmpl: templates meet, so what a path within them names stands at a member, not here.
 	tmpl bool
 	// judged: a verdict is on the schema as written, so what only a copy reads counts in it too.
-	judged   bool
+	judged bool
+	// awaits: the data are still to come, or meet the schema here, so a check over a field with no value waits for one.
+	awaits bool
+	// finds: the trials a member is being found by.
+	finds []foundTrial
+	// member: a schema is tried, so what a check in it reads stands beside it, and leads back to nothing.
+	member bool
+	// loops: the checks that read their own places, while the schema stands alone.
+	loops *[]*ConstraintVal
+	// keeps: what a check tries stays as written while a field it reads has no value.
+	keeps    bool
 	vars     map[string]Val // user-provided variables, resolved by $name
 	collect  bool
 	dropped  bool
@@ -232,7 +242,7 @@ func (c *Ctx) view(places []string) []any {
 		return "" == key ||
 			slices.ContainsFunc(places, func(to string) bool { return strings.HasPrefix(to, key+"\x00") })
 	}
-	out := []any{c.settle, c.still, c.aside, c.tmpl, c.judged, c.starred, c.apart, c.argsnap, c.argseen, c.checkArg,
+	out := []any{c.settle, c.still, c.aside, c.tmpl, c.judged, c.starred, c.apart, c.argsnap, c.argseen, c.checkArg, c.member,
 		strings.Join(c.callAt, "\x00"), c.meetsHeld, c.matchRead, strings.Join(c.feeds, "\x00")}
 	if isRefused(places) {
 		return append(out, c.heldNow)
@@ -486,4 +496,10 @@ func (c *Ctx) movesAt(path []string, at int) bool {
 	from, open := c.undecided[strings.Join(path[:at], "\x00")]
 	pos, ok := listIndex(path[at])
 	return open && ok && from < pos
+}
+
+// foundTrial: a member of a meet's terms, being met to find it.
+type foundTrial struct {
+	terms *Val
+	part  string
 }

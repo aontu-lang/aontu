@@ -794,6 +794,122 @@ theorem arm_trial_verdict_exact : ∀ c ∈ armTrialCases, ∀ (m : Mode) (v : V
     vet m c.1 c.2.1 c.2.2 = v ↔ Vet m c.1 c.2.1 c.2.2 v :=
   fun c hc _ v => vet_iff (armTrialCases_checkable c hc).1 (armTrialCases_checkable c hc).2 v
 
+/-- Trials beside a term that holds a member `hide` or `type` leaves out
+of the output (ruling 162): a trial reads that member as a `match` does.
+`nof` with a count of one and of none, over a member with a value, with
+a kind alone, marked by `type`, given by the data, and inside a member
+of its own; a branch that is sealed or that names no hidden member;
+`when` and `must`; `contains`, `rest`, `len` and `unique`, which read
+the members the output holds, alone and in a branch, and what a hidden
+member leaves of each element; a list with a hidden element; a spread's
+template that is a trial, and one that is a map, over a map and a list,
+with data; a disjunction and a lone default on either side; and a
+`match` and a `filter`. -/
+def hiddenTrialCases : List (Decls × Val × Data) :=
+  let h2 : Val := m [("a", int 1), ("z", hide (int 2))]
+  let hk : Val := m [("a", int 1), ("z", hide .integer)]
+  let h2i : Val := m [("a", .integer), ("z", hide (int 2))]
+  let hki : Val := m [("a", .integer), ("z", hide .integer)]
+  let b2 : Val := m [("a", int 1), ("z", int 2)]
+  let n1 (c : Val) : Val := .nof (int 1) [c]
+  let n0 (c : Val) : Val := .nof (int 0) [c]
+  let cnt (c : Val) (n : Val := .min (nb 1)) : Val := .contains c n
+  let dx (d : Data) : Data := dm [("x", d)]
+  let da1 : Data := dx (dm [("a", j 1)])
+  let z (v : Val) : Val := m [("z", v)]
+  let aa (v : Val) : Val := m [("a", v)]
+  [([], x (.meet h2 (n1 b2)), dm []),
+    ([], x (.meet h2 (n1 b2)), da1),
+    ([], x (.meet h2 (n0 b2)), dm []),
+    ([], x (.meet h2 (n0 b2)), da1),
+    ([], x (.meet h2 (n1 (aa (int 1)))), dm []),
+    ([], x (.meet h2 (n1 (cl [("a",int 1)]))), dm []),
+    ([], x (.meet h2 (n0 (cl [("a",int 1)]))), dm []),
+    ([], x (.meet h2i (n1 b2)), da1),
+    ([], x (.meet h2i (n1 b2)), dx (dm [("a", j 3)])),
+    ([], x (.meet h2i (n1 b2)), dx (dm [("a", j 1),("z", j 2)])),
+    ([], x (.meet hki (n1 b2)), dx (dm [("a", j 1),("z", j 2)])),
+    ([], x (.meet hki (n1 b2)), dx (dm [("a", j 1),("z", j 3)])),
+    ([], x (.meet hk (n1 (aa (int 2)))), dm []),
+    ([], x (.meet hk (n1 (aa (int 1)))), dm []),
+    ([], x (.meet hk (n1 b2)), dm []),
+    ([], x (.meet hk (n1 (m [("a", int 1),("z",.integer)]))), dm []),
+    ([], x (.meet hk (n0 b2)), dm []),
+    ([], x (.meet hk (n1 (m [("a", int 1),("z",str "s")]))), dm []),
+    ([], x (.meet (m [("a", int 1), ("z", type (int 2))]) (n1 b2)), dm []),
+    ([], x (.meet (m [("a", int 1), ("z", type (int 2))]) (n0 b2)), dm []),
+    ([], x (.meet (m [("a", int 1), ("z", type .integer)]) (n1 b2)), dm []),
+    ([], x (.meet h2 (.when (z (int 2)) (aa (int 1)) none)), dm []),
+    ([], x (.meet h2 (.when (z (int 2)) (aa (int 3)) none)), dm []),
+    ([], x (.meet h2 (.when (z (int 2)) (m [("b", int 3)]) none)), dm []),
+    ([], x (.meet h2 (.when (z (int 2)) (aa (int 3)) (some (aa (int 1))))), dm []),
+    ([], x (.meet h2 (.when (z (int 3)) (aa (int 3)) (some (aa (int 1))))), dm []),
+    ([], x (.meet h2 (.must (z (int 2)) "m")), dm []),
+    ([], x (.meet h2 (cnt (int 2))), dm []),
+    ([], x (.meet h2 (cnt (int 2) (int 1))), dm []),
+    ([], x (.meet h2 (cnt .integer (int 2))), dm []),
+    ([], x (.meet h2 (cnt .integer (int 1))), dm []),
+    ([], x (.meet h2 (.rest (int 1) [])), dm []),
+    ([], x (.meet h2 (.rest .integer [])), dm []),
+    ([], x (.meet h2 (.rest (int 1) [(none, some (str "z"), none)])), dm []),
+    ([], x (.meet h2 (.rest (int 1) [(none, some (str "a"), none)])), dm []),
+    ([], x (.meet h2 (.len (int 2))), dm []),
+    ([], x (.meet h2 (.len (int 1))), dm []),
+    ([], x (.meet (m [("a", int 1), ("z", hide (int 1))]) (.unique none)), dm []),
+    ([], x (.meet h2 (.unique none)), dm []),
+    ([], x (.meet (lst [h2]) (cnt (z (int 2)))), dm []),
+    ([], x (.meet (lst [h2]) (cnt (z (int 3)))), dm []),
+    ([], x (.meet (lst [int 1, hide (int 2)]) (cnt (int 2))), dm []),
+    ([], x (.meet (lst [int 1, hide (int 2)]) (cnt (int 1))), dm []),
+    ([], x (.meet (m [("p", h2)]) (n1 (m [("p", b2)]))), dm []),
+    ([], x (.meet (m [("p", h2)]) (cnt (z (int 2)))), dm []),
+    ([], x (ms [("p", h2)] (n1 b2)), dm []),
+    ([], x (ms [("p", h2)] (n0 b2)), dm []),
+    ([], x (ms [("p", h2)] (z (int 2))), dm []),
+    ([], x (ms [("p", hk)] (z (int 2))), dm []),
+    ([], x (.meet h2 (n1 (cnt (int 2)))), dm []),
+    ([], x (.meet h2 (n1 (.len (int 1)))), dm []),
+    ([], x (.meet h2 (.must (.len (int 1)) "m")), dm []),
+    ([], x (.meet h2 (n1 (.rest (int 1) []))), dm []),
+    ([], x (.or [(0, .meet h2 (n0 b2)), (0, m [("b", int 1)])]), dm []),
+    ([], x (.or [(0, .meet b2 (n0 b2)), (0, m [("b", int 1)])]), dm []),
+    ([], x (.meet (.or [(0, h2), (0, m [("b", int 1)])]) (n1 b2)), dm []),
+    ([], x (.meet (.or [(0, b2), (0, m [("b", int 1)])]) (n1 b2)), dm []),
+    ([], x (.meet (.pref 1 h2) (n1 b2)), dm []),
+    ([], x (.meet (.pref 1 h2) (n0 b2)), dm []),
+    ([], x (.meet (m [("a", int 1), ("z", hide (.or [(1, int 2), (0, .integer)]))]) (n1 b2)), dm []),
+    ([], x (ms [("p", h2i)] (z (int 2))), dx (dm [("p", dm [("a", j 1)])])),
+    ([], x (ms [("p", h2i)] (z (int 2))), dx (dm [("q", dm [("a", j 1)])])),
+    ([], x (ms [("p", h2i)] (z (int 2))), dx (dm [("p", dm [("a", j 1)]), ("q", dm [("z", j 2)])])),
+    ([], x (ms [("p", h2i)] (z (int 3))), dx (dm [("p", dm [("a", j 1)])])),
+    ([], x (tmpl (.meet h2i (n1 b2))), dx (dm [("p", dm [("a", j 1)])])),
+    ([], x (tmpl (.meet h2i (n1 b2))), dx (dm [("p", dm [("a", j 2)])])),
+    ([], x (.list [h2] (some (z (int 2))) false), dm []),
+    ([], x (.list [h2] (some (n1 b2)) false), dx (jl [dm [("a", j 1)]])),
+    ([], x (.select h2 [(b2, str "t")] (some (str "f"))), dm []),
+    ([], x (.select h2 [(z (int 3), str "t")] (some (str "f"))), dm []),
+    ([], x (.filter (m [("p", h2), ("q", b2), ("r", aa (int 1))]) (z (int 2))), dm [])]
+
+theorem hiddenTrialCases_checkable : ∀ c ∈ hiddenTrialCases,
+    (∀ d, d ∈ c.1 → d.2.CheckableA) ∧ (c.1.readR c.2.1).CheckableA := by decide
+
+theorem hidden_trial_verdict_exact : ∀ c ∈ hiddenTrialCases, ∀ (m : Mode) (v : Verdict),
+    vet m c.1 c.2.1 c.2.2 = v ↔ Vet m c.1 c.2.1 c.2.2 v :=
+  fun c hc _ v => vet_iff (hiddenTrialCases_checkable c hc).1 (hiddenTrialCases_checkable c hc).2 v
+
+/-- What a document with such a trial writes: the output without the
+member the trial reads, beside `nof`, `must` and `when`, in a template
+over it, and under a name. -/
+def hiddenTrialGenCases : List (Decls × Val) :=
+  let h2 : Val := m [("a", int 1), ("z", hide (int 2))]
+  let b2 : Val := m [("a", int 1), ("z", int 2)]
+  let z2 : Val := m [("z", int 2)]
+  let n1 : Val := .nof (int 1) [b2]
+  let doc (v : Val) : Decls × Val := ([], m [("x", v)])
+  [doc (.meet h2 n1), doc (.meet h2 (.must z2 "m")), doc (.meet h2 (.when z2 (m [("a", .integer)]) none)),
+    doc (.meet h2 (.len (int 1))), doc (ms [("p", h2)] n1), doc (ms [("p", h2)] z2),
+    ([("c", h2)], m [("x", .meet (.alias "c") n1)])]
+
 /-- The `trials` rows: each case's declarations and schema as one
 document, the schema a map written without its braces, in the three
 modes, with the one class `vet` gives. -/

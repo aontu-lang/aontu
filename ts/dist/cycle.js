@@ -23,7 +23,7 @@ const LIMIT = 1000;
 // itself with no key and no element between has no finite derivation, so it is refused before evaluation instead of by
 // a budget. A name is a path from the root, so one graph holds both, and a step into a member is the guard.
 function aliasCycle(ctx, root) {
-    const { all, idle, spread } = positions([root]);
+    const { all, idle, spread } = positions([{ v: root, took: [] }]);
     const starts = all.filter((path, i) => !idle[i] || spread.has(path.slice(0, -1).join('\u0000')));
     const found = closed(ctx, graph(root, starts), starts, all);
     if (undefined !== found) {
@@ -39,7 +39,7 @@ function aliasCycle(ctx, root) {
 function resultCycle(ctx, res) {
     const opened = new Map();
     let waits = false;
-    const open = (v) => {
+    const match = (v) => {
         if (true !== v.isMatchFunc || true === v.done) {
             return undefined;
         }
@@ -54,7 +54,17 @@ function resultCycle(ctx, res) {
         }
         return out;
     };
-    const { all } = positions([res], open);
+    // One copy for each step of a bag as written, however a walk comes to it, so that a walk ends.
+    const stood = new Map();
+    const spread = (bag, step) => {
+        const steps = stood.get(bag) ?? new Map();
+        stood.set(bag, steps);
+        const out = steps.get(step) ?? (0, PrefVal_1.placed)(bag.spread.cj, ctx, [...bag.path, step]);
+        steps.set(step, out);
+        return out;
+    };
+    const open = { match, spread: null == ctx._ownroot ? spread : undefined };
+    const { all } = positions([{ v: res, took: [] }], open);
     const g = graph(res, all, open);
     const found = waits ? closed(ctx, g, all, all) : undefined;
     if (undefined !== found) {
@@ -331,16 +341,10 @@ function termsAt(g, path, walk, took = []) {
     });
     let at = [{ v: g.root, took }];
     for (const step of path) {
-        const next = [];
         const terms = at.flatMap(bags);
-        for (const { v, took } of terms) {
-            if (true === v.isMap && Object.prototype.hasOwnProperty.call(v.peg, step)) {
-                next.push({ v: v.peg[step], took });
-            }
-            else if (true === v.isList && /^(0|[1-9][0-9]*)$/.test(step) && +step < v.peg.length) {
-                next.push({ v: v.peg[+step], took });
-            }
-        }
+        const holders = terms.filter(({ v }) => holds(v, step));
+        const lands = undefined === walk || undefined === g.open ? [] : landed(g.open, terms, holders, step);
+        const next = holders.map((h) => ({ ...h, v: h.v.peg[step] })).concat(lands);
         // A spread that is a path or a name meets each member (ruling 146), not a declared name. A settled tree holds it.
         if (undefined === walk && 0 < next.length && !terms.some(({ v }) => true === v.aliasKeys?.includes(step))) {
             next.push(...terms.filter(({ v }) => true === v.spread?.cj?.isRef).map(({ v, took }) => ({ v: v.spread.cj, took })));
@@ -348,6 +352,37 @@ function termsAt(g, path, walk, took = []) {
         at = next;
     }
     return at;
+}
+function holds(v, step) {
+    return true === v.isMap ? Object.prototype.hasOwnProperty.call(v.peg, step) :
+        true === v.isList && /^(0|[1-9][0-9]*)$/.test(step) && +step < v.peg.length;
+}
+// The spreads of the bags at a place, each as it stands on the member at a step, where one result of each choice holds
+// both (ruling 165). A bag's own members have met its spread already unless it's `raw`, as a result writes it.
+function landed(open, bags, holders, step) {
+    const { spread } = open;
+    if (undefined === spread || bags.some(({ v }) => true === v.aliasKeys?.includes(step))) {
+        return [];
+    }
+    const ways = (hs) => apart(hs.map(({ took }) => ({ v: undefined, took })));
+    const all = ways(holders);
+    return apart(bags.filter(({ v }) => undefined !== v.spread?.cj).flatMap((bag) => (true === bag.raw ? all : ways(holders.filter((h) => bag.v !== h.v)))
+        .flatMap((h) => h.took.reduce((terms, { by, at }) => terms.flatMap((t) => take(t, by, at)), [bag]))
+        .map(({ took }) => ({ v: spread(bag.v, step), took, raw: true }))));
+}
+// Each term by the fewest results it takes, which answer for more; past the limit, by those all its ways take.
+function apart(terms) {
+    const within = (a, b) => a.took.every((t) => b.took.some((u) => t.by === u.by && t.at === u.at));
+    const kept = new Map();
+    for (const term of terms) {
+        const had = kept.get(term.v) ?? [];
+        if (!had.some((h) => within(h, term))) {
+            const ways = had.filter((h) => !within(term, h)).concat(term);
+            const took = LIMIT < ways.length ? term.took.filter((t) => ways.every((w) => within({ v: w.v, took: [t] }, w))) : [];
+            kept.set(term.v, LIMIT < ways.length ? [{ ...term, took }] : ways);
+        }
+    }
+    return [...kept.values()].flat();
 }
 function follows(g, walk, term) {
     const under = term.took.map((t) => t.by + ':' + t.at).join();
@@ -362,26 +397,26 @@ function follows(g, walk, term) {
 }
 function unwrap(term, open, by, passed) {
     const { v, took } = term;
-    const opened = open?.(v);
+    const opened = open?.match(v);
     if (undefined !== opened) {
         passed?.push(...(opened.own ? [] : opened.choice.map((c) => ({ v: c, took }))));
         return taken(term, opened, by).flatMap((r) => unwrap(r, open, by, passed));
     }
     if (true === v?.isConjunct && Array.isArray(v.peg)) {
-        return v.peg.flatMap((t) => unwrap({ v: t, took }, open, by, passed));
+        return v.peg.flatMap((t) => unwrap({ ...term, v: t }, open, by, passed));
     }
     return true === v?.isFunc && RIDERS.has(v.funcname()) && null != v.peg[0] ?
-        unwrap({ v: v.peg[0], took }, open, by, passed) : [term];
+        unwrap({ ...term, v: v.peg[0] }, open, by, passed) : [term];
 }
 // The results a `match` stands for, each told as its choice's where the data still makes the choice.
 function taken({ v, took }, opened, by) {
-    return opened.results.flatMap((r, at) => undefined === by || 0 === opened.choice.length ? [{ v: r, took }] : take(took, by(v), at, r));
+    return opened.results.map((r) => ({ v: r, took, raw: true })).flatMap((r, at) => undefined === by || 0 === opened.choice.length ? [r] : take(r, by(v), at));
 }
 // A result as its choice's, or none where the way to it took another of them.
-function take(took, by, at, v) {
-    const had = took.find((t) => by === t.by);
-    return undefined === had ? [{ v, took: [...took, { by, at }].sort((a, b) => a.by - b.by) }] :
-        at === had.at ? [{ v, took }] : [];
+function take(term, by, at) {
+    const had = term.took.find((t) => by === t.by);
+    return undefined === had ? [{ ...term, took: [...term.took, { by, at }].sort((a, b) => a.by - b.by) }] :
+        at === had.at ? [term] : [];
 }
 // The places a term reads with no key and no element between. Only a trial's count and branches are read, so
 // `contains` keeps its member term and `rest` all but a cover's `if`, as the definition reads them.
@@ -394,7 +429,7 @@ function unguarded(g, term, from, source, out) {
         const to = target(v, from);
         return undefined === to ? out : (out.push({ ref: v, to, took }), out);
     }
-    const opened = g.open?.(v);
+    const opened = g.open?.match(v);
     if (undefined !== opened) {
         opened.choice.forEach((c) => unguarded(g, { v: c, took }, undefined === from ? v.path : from, source, out));
         taken(term, opened, g.by).forEach((r) => unguarded(g, r, from, source, out));
@@ -410,7 +445,7 @@ function unguarded(g, term, from, source, out) {
         // What a condition in a source reads from its child is still to be refused beneath the place (ruling 141).
         const unread = result && undefined === g.open || source && (0, PrefVal_1.landsElsewhere)(v, i);
         const at = !call || null === from ? from : unread ? null : (0, PrefVal_1.argPlace)(v, i, from ?? v.path);
-        const terms = result && undefined !== g.by ? take(took, g.by(v), i, k) : [{ v: k, took }];
+        const terms = result && undefined !== g.by ? take({ v: k, took }, g.by(v), i) : [{ v: k, took }];
         terms.forEach((t) => unguarded(g, t, at, source, out));
     });
     return out;
@@ -430,8 +465,12 @@ function trialArgs(v) {
         ...v.musts.map((m) => m.v),
     ];
 }
-function positions(terms, open, path = [], out = { all: [], idle: [], spread: new Set() }) {
-    for (const { v } of terms.flatMap((t) => unwrap({ v: t, took: [] }, open))) {
+// Once the tree settles, `bags` is all that stands at the place, and `terms` what is still to be walked, once each.
+function positions(terms, open, path = [], out = { all: [], idle: [], spread: new Set(), stands: new Map() }, bags) {
+    const walked = terms.flatMap((t) => unwrap(t, open));
+    const beside = bags ?? walked;
+    for (const bag of walked) {
+        const { v } = bag;
         if (true === v.isMap || true === v.isList) {
             if (true === v.spread?.cj?.isRef) {
                 out.spread.add(path.join('\u0000'));
@@ -440,7 +479,18 @@ function positions(terms, open, path = [], out = { all: [], idle: [], spread: ne
                 const { isMap, isList, isScalar } = v.peg[k];
                 out.all.push([...path, k]);
                 out.idle.push(true === isMap || true === isList || true === isScalar);
-                positions([v.peg[k]], open, [...path, k], out);
+                const own = { ...bag, v: v.peg[k] };
+                const at = [...path, k];
+                const id = at.join('\u0000');
+                let stand = out.stands.get(id);
+                const over = [];
+                if (undefined !== open && undefined === stand) {
+                    const holders = beside.filter((b) => holds(b.v, k));
+                    over.push(...landed(open, beside, holders, k));
+                    stand = holders.map((h) => ({ ...h, v: h.v.peg[k] })).concat(over).flatMap((t) => unwrap(t, open));
+                    out.stands.set(id, stand);
+                }
+                positions([own, ...over], open, at, out, stand);
             }
         }
     }

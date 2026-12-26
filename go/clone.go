@@ -86,7 +86,10 @@ func setPathsAt(v Val, own, path, written []string) {
 			setPaths(m.v, path)
 		}
 		for _, b := range n.settledTrials() {
-			setPaths(b, path)
+			// A settled check shares its arguments with its copies, so a refusal among them keeps its own place.
+			if !b.Nil() {
+				setPaths(b, path)
+			}
 		}
 	}
 }
@@ -280,7 +283,7 @@ func clonePathKind(v Val, path []string, deep bool) Val {
 		// A waiting atom's arguments are not: a trial settles them in place.
 		// One that a bag still settling has opened again is settled in a copy.
 		c := *n
-		c.path, c.kept = cp(path), ""
+		c.path, c.kept, c.admits = cp(path), "", nil
 		if nil != n.pending {
 			args := make([]Val, len(n.pending.args))
 			for i, a := range n.pending.args {

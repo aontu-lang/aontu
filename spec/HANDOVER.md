@@ -193,9 +193,8 @@ they answer `path_cycle`, since the search runs on every tree.
 - **#1273, #1274:** the definition misses a cycle through a spread that
   is a path at a member a `match` supplies, and is `incomplete` on
   `hide(…)` or `type(…)` around a whole document.
-- **#1275 needs a ruling:** a cycle a spread closes in one result of a
-  waiting `match` is the data's error in all three, where the same
-  member written out is the schema's.
+- **#1275 is ruled and built:** a cycle a spread closes in one result of
+  a waiting `match` is the schema's error in all three (decision 162).
 - **#1277:** a `match` whose pattern waits for the data takes its
   default in the definition, where both engines wait.
 - **#1278, on `main` alone:** Go never settles a `match` in a named body

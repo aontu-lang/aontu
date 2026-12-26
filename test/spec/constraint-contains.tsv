@@ -91,3 +91,5 @@ contains-by-a-path-reads-a-sum	gens	x: [{v: 1}, 2] & contains($.p)\np: {&: $.q}\
 contains-by-a-path-reads-a-sum-written-first	gens	q: sum([0, 1])\nx: [{v: 1}, 2] & contains($.p)\np: {&: $.q}	{"p":{},"q":1,"x":[{"v":1},2]}
 contains-in-a-template-reads-a-named-call	gens	x: [{v: 1}, 2] & contains({&: maybe($.q)})\nq: %R\n%R = at([1], 0)	{"q":1,"x":[{"v":1},2]}
 contains-in-a-template-reads-a-named-call-written-first	gens	q: %R\n%R = at([1], 0)\nx: [{v: 1}, 2] & contains({&: maybe($.q)})	{"q":1,"x":[{"v":1},2]}
+contains-count-over-a-meet-that-reads-a-field	gens	a: 1\nb: [1] & contains(1, integer & min(.a))	{"a":1,"b":[1]}
+contains-count-over-a-meet-that-reads-a-field-broken	errc	a: 3\nb: [1] & contains(1, integer & min(.a))	constraint

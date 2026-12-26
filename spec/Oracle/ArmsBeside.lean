@@ -327,6 +327,98 @@ def liftedAloneCases : List (Decls × Val × Data) :=
     [doc (.pref 1 nest) (xp (ab (j 6))), doc (.pref 1 nest) (xp (ab (.str "s")))] ++
     each (.or [(0, nest), (0, c1)]) xp ++ each (.or [(1, nest), (0, c1)]) xp
 
+/-- A default whose own member another term of the schema narrows
+(ruling 167): its parent type lifts what the member's path reads where
+the default stands alone, so `x: *{a: number, b: .a} & {a: 5}` takes any
+`b`. The two in either order, as one document, copied, in a template,
+beside one, sealed, inside a member, met there, in a list and under a
+name; a path two steps down and one from the root, and one through a
+third member; the default in an arm, and beside a choice; and a member
+the default lacks, two steps down, which the schema supplies. -/
+def heldAloneCases : List (Decls × Val × Data) :=
+  let half : Data := .num (.float (.dyadic 5 (-1)))
+  let a (v : Val) : Val := m [("a", v)]
+  let a5 : Val := a (int 5)
+  let own : Val := .pref 1 (m [("a", .number), ("b", rel 1 ["a"])])
+  let both : Val := .meet own a5
+  let deep (k : String) : Val := .pref 1 (m [("a", m [("m", .number)]), ("b", rel 1 ["a", k])])
+  let doc (v : Val) (d : Data) : Decls × Val × Data := ([], m [("x", v)], d)
+  let x (d : Data) : Data := dm [("x", d)]
+  let xp (d : Data) : Data := x (dm [("p", d)])
+  let b (d : Data) : Data := dm [("b", d)]
+  let ab (d : Data) : Data := dm [("a", j 5), ("b", d)]
+  let each (f : Data → Decls × Val × Data) : List (Decls × Val × Data) := [f half, f (js "s"), f (j 6)]
+  each (fun d => doc both (x (b d))) ++ each (fun d => doc both (x (ab d))) ++
+    [doc both (dm []), doc (.meet own (m [("a", int 5), ("b", .lit (.num (.float (.dyadic 5 (-1)))))])) (dm [])] ++
+    each (fun d => doc (.meet a5 own) (x (b d))) ++
+    each (fun d => ([], m [("t", m [("k", both)]), ("x", p ["t"])], x (dm [("k", b d)]))) ++
+    each (fun d => doc (tmpl both) (xp (b d))) ++
+    [doc (ms [("p", m [])] both) (xp (b half)), doc (ms [("p", own)] a5) (xp (b half)),
+      doc (.ride (.sealed true) both []) (x (b half)), doc (m [("p", both)]) (xp (b half)),
+      doc (.meet (m [("p", own)]) (m [("p", a5)])) (xp (b half)), doc (lst [both]) (x (jl [b half])),
+      ([("c", both)], m [("x", .alias "c")], x (b half)),
+      ([("c", own)], m [("x", .meet (.alias "c") a5)], x (b half)),
+      ([], m [("x", .meet (p ["t"]) own), ("t", a5)], x (b half)),
+      doc (.meet (deep "m") (a (m [("m", int 5)]))) (x (b half)),
+      doc (.meet (deep "n") (a (m [("m", int 5), ("n", int 5)]))) (x (b half)),
+      doc (.meet (.pref 1 (m [("a", .number), ("b", p ["x", "a"])])) a5) (x (b half)),
+      doc (.meet (.pref 1 (m [("a", .number), ("c", rel 1 ["a"]), ("b", rel 1 ["c"])])) a5) (x (b half)),
+      doc (.or [(0, m [("p", both)]), (0, m [("p", int 1)])]) (xp (b half)),
+      doc (.meet own (.or [(0, a5), (0, a (int 6))])) (x (ab half)),
+      doc (.meet own (.or [(0, a5), (0, .string)])) (x (ab half)),
+      doc (.meet own (.pref 1 a5)) (x (dm [("a", j 6), ("b", half)]))]
+
+/-- A member beside a disjunction that reads a key of its arms (ruling
+166) reads the key in each: beside a map, or beside another arm; beside
+a lone default; in a template over a member that is the disjunction and
+over an element; and beside a name for it. Each over data that takes an
+arm, one that contradicts it and none, then one arm that lacks the key,
+a path from the root, one through a call, a `match` and a sum, the two
+in statements of their own, under an optional key, inside a name's own
+body and beside a template that is the disjunction. -/
+def memberInArmsCases : List (Decls × Val × Data) :=
+  let k (n : ℤ) (h : IntegerLeaf n := by decide) : Val := m [("k", int n h)]
+  let u : Val := .or [(0, k 1), (0, k 2)]
+  let star : Val := .pref 1 (k 1)
+  let a (v : Val) : Val := m [("a", v)]
+  let one : Val := a (rel 1 ["k"])
+  let arm : Val := .or [(0, one), (0, .string)]
+  let tag : Val := .or [(0, m [("t", str "p")]), (0, m [("t", str "q")])]
+  let pu (v : Val) : Val := m [("p", v)]
+  let doc (v : Val) : Decls × Val := ([], m [("x", v)])
+  let named (b v : Val) : Decls × Val := ([("c", b)], m [("x", v)])
+  let c : Val := .alias "c"
+  let x (d : Data) : Data := dm [("x", d)]
+  let ka (n : ℤ) (h : IntegerLeaf n := by decide) : Data := dm [("k", j 2), ("a", j n h)]
+  let over (s : Decls × Val) (ds : List Data) : List (Decls × Val × Data) := ds.map fun d => (s.1, s.2, d)
+  let all (s : Decls × Val) (put : Data → Data := x) : List (Decls × Val × Data) :=
+    over s [dm [], put (ka 2), put (ka 1)]
+  let inP (d : Data) : Data := x (dm [("p", d)])
+  let inL (d : Data) : Data := x (jl [d])
+  all (doc (.meet u one)) ++ all (doc (.meet one u)) ++ all (doc (.meet u arm)) ++
+    all (doc (.meet star one)) ++ over (doc (.meet star one)) [x (dm [("k", j 2)])] ++
+    all (doc (ms [("p", u)] one)) inP ++ all (doc (ms [("p", star)] one)) inP ++
+    all (doc (.list [u] (some one) false)) inL ++
+    all (named u (.meet c one)) ++ all (named u (.meet c arm)) ++ all (named star (.meet c one)) ++
+    all (named u (ms [("p", c)] one)) inP ++
+    over (doc (.meet (.or [(0, k 1), (0, m [("j", int 2)])]) one))
+      [dm [], x (dm [("k", j 1), ("a", j 1)]), x (dm [("j", j 2), ("a", j 1)])] ++
+    all (doc (.meet u (a (p ["x", "k"])))) ++ all (doc (.meet u (a (.call .maybe [rel 1 ["k"]])))) ++
+    over (doc (.meet tag (m [("label", .call .plus [str "is-", rel 1 ["t"]])])))
+      [dm [], x (dm [("t", js "q")]), x (dm [("t", js "q"), ("label", js "is-q")]),
+        x (dm [("t", js "q"), ("label", js "is-p")])] ++
+    over (doc (.meet tag (m [("l", .select (rel 1 ["t"]) [(str "p", int 1), (str "q", int 2)] none)])))
+      [x (dm [("t", js "q"), ("l", j 2)]), x (dm [("t", js "q"), ("l", j 1)])] ++
+    all (doc (.meet (pu u) (pu one))) inP ++
+    all (doc (.meet (.map [("p", true, u)] none false) (.map [("p", true, one)] none false))) inP ++
+    all (doc (.meet (lst [u]) (lst [one]))) inL ++
+    all (named (.meet u one) c) ++ all (named (pu u) (.meet c (pu one))) inP ++
+    all (doc (.meet (.or [(0, pu (k 1)), (0, pu (k 2))]) (tmpl one))) inP ++
+    all (doc (.meet (.meet u one) (m [("b", rel 1 ["a"])]))) ++
+    all (doc (.ride (.sealed true) (.meet u one) [])) ++
+    all (doc (ms [("p", one)] u)) inP ++ all (doc (.meet (tmpl u) (pu one))) inP ++
+    all (doc (.list [one] (some u) false)) inL ++ all (named u (ms [("p", one)] c)) inP
+
 /-- Arms that differ only in a mark, which are two values, and arms whose
 marks stand on what each of them was tried against. -/
 def markedArmsCases : List (Decls × Val × Data) :=
@@ -532,10 +624,14 @@ def armsBesideRows : IO Unit := do
   IO.println "# arm's marks stand on no other arm's value, in rows ba720 on. A path waits for a"
   IO.println "# choice that may supply it, and names nothing where only a check stands beside it,"
   IO.println "# in rows ba774 on. Two paths that print alike but for their quotes are two, in"
-  IO.println "# rows ba801 on."
+  IO.println "# rows ba801 on. A default's parent type lifts a member the default holds as the"
+  IO.println "# default alone holds it (ruling 167), in rows ba828 on. A member beside a choice"
+  IO.println "# that reads a key only the arms hold reads it in each arm (ruling 166), in rows"
+  IO.println "# ba930 on."
   pathRows "ba" (armsBesideCases ++ checksBesideCases ++ equalArmsCases ++ armsWithPeerCases ++
     armsThatWaitCases ++ armsWithRestCases ++ armsLeftCases ++ operationsBesideCases ++ armsLostCases ++
-    liftedAloneCases ++ markedArmsCases ++ suppliedBesideCases ++ alikeStepsCases)
+    liftedAloneCases ++ markedArmsCases ++ suppliedBesideCases ++ alikeStepsCases ++ heldAloneCases ++
+    memberInArmsCases)
 
 def armsBesideGenRows : IO Unit := do
   IO.println "# What a member beside a choice or a lone default writes, in rows ba0 on, and an"
@@ -544,6 +640,8 @@ def armsBesideGenRows : IO Unit := do
   IO.println "# write theirs in rows ba38 on, and the arm that is left, where another marks a"
   IO.println "# member the document holds, in rows ba59 on. Row ba79 is a path that waits for"
   IO.println "# the last of three choices, and row ba80 a meet of two paths that print alike but"
-  IO.println "# for their quotes."
+  IO.println "# for their quotes. Row ba81 is a default met with a member it holds, narrowed."
   writeRows "ba" (armsBesideGenCases ++ armsWithPeerGenCases ++ armsLeftGenCases ++ markedArmsGenCases ++
-    [([], m [("x", threeChoices)]), alikeStepsMet])
+    [([], m [("x", threeChoices)]), alikeStepsMet,
+      ([], m [("x", .meet (.pref 1 (m [("a", .number), ("b", rel 1 ["a"])]))
+        (m [("a", int 5), ("b", .lit (.num (.float (.dyadic 5 (-1)))))]))])])
