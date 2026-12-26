@@ -2250,17 +2250,24 @@ turned up, on the engines it leaves. The two engines answer each alike.
      holds. Both engines answer as 0.77.1 does. The second is the
      definition's to mend. For the first no page says which is meant: no
      data can settle that `match`.
-336. **A cycle through a `match` pattern: TypeScript overflows its
-     stack, and in a template the engines part.** `r: {b: match(.a, .e,
-     5, any), e: above(.b), a: integer}` is a cycle: the pattern of `b`
-     reads `e`, and `e` reads `b`. Go answers `error`, `path_cycle` at
-     `$.r.b`, whatever the data. TypeScript throws `RangeError: Maximum
-     call stack size exceeded` for `{}`, `{"r": {"a": 4}}` and `{"r":
-     {"a": 4, "b": 5, "e": 9}}`, in 0.77.1 too, so this is older than
-     ruling 163. Go's answer is the right one, and the fix is
-     TypeScript's alone. In a template, `r: {&: {b: match(.a, .e, 5,
-     any), a: 1, e: above(.b)}}` with `{"r": {"k": {"a": 1, "b": 5}}}`,
-     TypeScript throws the same and Go says `incomplete`, in 0.77.1 too.
+336. **TypeScript's parser overflows its stack on a call whose first
+     two arguments each start with an operator and that takes a third,
+     and a cycle through a `match` pattern in a template parts the
+     engines.** `x: neq(.a, .z, 5)` throws `RangeError: Maximum call
+     stack size exceeded` in TypeScript, whatever else the schema and
+     the data hold. A path's leading dot counts as the operator, and so
+     do `*` and `-`: `match(.a, .e, 5, any)`, `min(.a, .b, 5)`,
+     `neq(..a, ..z, 5)`, `neq(*3, *4, 5)`, `neq(-1, -2, 5)` and
+     `neq(.a, *3, 5)` throw too, and so does `neq($.a, $.z, 5)`. Go
+     answers each. `neq(.a, .z)`, `neq(.a, 5, .z)`, `neq(5, .a, .b)`,
+     `neq((.a), .z, 5)`, `neq(*$.a, 3, 5)` and `nof(1, .a, .z, 5)`
+     don't throw. 0.77.1 throws the same, so this is older than ruling
+     163, and the fix is TypeScript's alone. It was found in `r: {b:
+     match(.a, .e, 5, any), e: above(.b), a: integer}`, a cycle that Go
+     calls an `error`, `path_cycle` at `$.r.b`, whatever the data. In a
+     template, `r: {&: {b: match(.a, .e, 5, any), a: 1, e:
+     above(.b)}}` with `{"r": {"k": {"a": 1, "b": 5}}}`, Go says
+     `incomplete`, in 0.77.1 too.
      With a check for the pattern, `match(.a, nof(1, 3, .e), 5, any)`,
      a verdict parts on that data: TypeScript says `invalid`, as the
      definition does, with `path_cycle` at `$.r.k.b`, and Go says
@@ -2284,7 +2291,8 @@ turned up, on the engines it leaves. The two engines answer each alike.
      with `{"r": {"a": 1, "b": 3, "e": 5}, "s": {"c": 5}}` is an
      `error` in the definition, and `valid` in both engines and in
      0.77.1. Of 808 documents compared, the engines give one verdict on
-     each, and 82 of the generated ones part from the definition, every
+     each but one, where TypeScript throws as finding 336 says, and 82
+     of the 693 generated ones part from the definition, every
      one with its check in an arm or beside a default: `8 | CHK`, `*5 |
      (integer & CHK)` or `(8 | CHK) & neq(.a)`. None of the 504 with the
      check at the top of its field parts. In 46 of the 82 the field
@@ -2381,6 +2389,18 @@ turned up, on the engines it leaves. The two engines answer each alike.
      engines and an `error` in the definition, and belongs with item
      22 above. The row `vet-check-waits-at-a-field-an-operation-reads`
      of `test/spec/vet.tsv` holds the engines' answer.
+344. **Go's parser drops the second argument of a call and reads the
+     first twice.** With `a: 7`, Go prints `x: neq(*$.a, *3, 5)` in
+     canonical form as `neq(5,7)`: the `*3` is gone, and `{"x": 3}` is
+     `valid`. With `b: 3` beside it, `neq(*$.a, *$.b, 5)` takes `{"x":
+     3}` too. It takes a first argument that is an operator over a
+     path, a second that starts with the same operator, and a third
+     argument: Go reads `neq((*$.a), *3, 5)`, `neq(*3, *$.a, 5)`,
+     `neq(*3, *4, 5)` and `neq(*$.a, *3)` as written. TypeScript throws
+     on the two that Go misreads, as finding 336 says, so no row can
+     hold either yet. 0.77.1 does the same. Where the cause lies isn't
+     settled. A call's arguments are read by `@tabnas/expr`, which both
+     engines pin at 0.5.10, and its Go port is the first place to look.
 
 ## The language server, for what follows
 
