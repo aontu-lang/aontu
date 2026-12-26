@@ -328,6 +328,10 @@ as `.d + 1 | "z"`, and reads them now.
 Rows: `vet-check-waits-*`, `vet-check-refused-*` and
 `vet-check-findings-*` in `test/spec/vet.tsv`.
 
+A finding on a value beside a check that waits names the place where the
+check is written, and so does one on a choice that the check emptied. It
+used to name no file, line or column for either.
+
 ## 0.77.1 — 2026-12-25
 
 The defects found in 0.77.0, fixed in both engines, and the first

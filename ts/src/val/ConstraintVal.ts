@@ -1067,11 +1067,15 @@ class ConstraintVal extends FeatureVal {
 
     const values = (from: any[]): any[] => atomArgs(pend.atom, from)
       .filter((_a, i) => VALUE_ARGS[pend.atom]?.includes(i) ?? true)
-    const held = ctx.awaits && values(args).some((a) => 'data' === a.kept)
-    if (held || (ctx.awaits && settled && readsKind(values(args)) &&
+    const [wrote, read] = [values(pend.args), values(args)]
+    const held = ctx.awaits && read.some((a) => 'data' === a.kept)
+    // A check written in the argument that has settled read its values already.
+    const open = read.filter((a, i) => wrote.length !== read.length || true !== wrote[i].isConstraint ||
+      true !== a.done || overOpen(a))
+    if (held || (ctx.awaits && settled && !read.some((a) => a.isNil) && readsKind(open) &&
       null != new ConstraintVal({ peg: args, atom: pend.atom }, ctx).invalid)) {
       // A path to a check that waits is no argument yet, whatever kinds that check admits.
-      if (this.awaitsData(pend.atom, values(pend.args), values(args), peer) ||
+      if (this.awaitsData(pend.atom, wrote, read, peer) ||
         (held && pend.args.some((a) => true === a?.isRef))) {
         this.kept = 'data'
         this.cjo = LATE_CJO

@@ -152,6 +152,7 @@ func (o *PlusOpVal) Unify(peer Val, ctx *Ctx) Val {
 	} else {
 		out = newConjunct([]Val{o, peer})
 		out.setvpath(cp(o.path))
+		o.sited(out)
 	}
 
 	if out.Dc() != DONE {

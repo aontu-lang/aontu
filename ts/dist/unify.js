@@ -440,6 +440,11 @@ const meet = (ctx, a, b, whence) => {
     if (undefined !== ctx.prov) {
         ctx.prov.record(ctx.path, a, b, out);
     }
+    // Under an anchor, the data's choice or default stands where it lands, not where the data wrote it:
+    // a check that waits in it reads from there.
+    if (undefined !== ctx._fixroot && (true === out?.isDisjunct || true === out?.isPref)) {
+        out.path = ctx.path;
+    }
     if (null != out && true === out.isVal && !out.isNil) {
         out = rideOn(ctx, markOn(ctx, out, a, b), a, b);
     }

@@ -223,10 +223,54 @@ func pointed(f VetFinding, path []string) VetFinding {
 	return f
 }
 
-func siteOf(v Val, prov vetProv, sources vetSources) *VetSite {
-	if v == nil {
+// writtenIn is where to read a meet that was made, not written: at a check in it, or at its first written term.
+func writtenIn(v Val) Val {
+	cj, ok := v.(*ConjunctVal)
+	if !ok || 0 <= cj.pos() {
+		return v
+	}
+	out := v
+	for _, term := range cj.peg {
+		t := writtenIn(term)
+		if _, check := t.(*ConstraintVal); check && 0 <= t.pos() {
+			return t
+		}
+		if 0 > out.pos() {
+			out = t
+		}
+	}
+	return out
+}
+
+// checkIn is the schema's first written check among the arms of a choice that it was met into and emptied.
+func checkIn(v Val, prov vetProv) Val {
+	var arms []Val
+	switch t := v.(type) {
+	case *ConstraintVal:
+		if 0 <= t.pos() && !prov.data[t.srcurl()] {
+			return t
+		}
+	case *ConjunctVal:
+		arms = t.peg
+	case *DisjunctVal:
+		arms = t.peg
+	case *PrefVal:
+		arms = []Val{t.peg}
+	}
+	var out Val
+	for _, arm := range arms {
+		if c := checkIn(arm, prov); nil != c && (nil == out || c.pos() < out.pos()) {
+			out = c
+		}
+	}
+	return out
+}
+
+func siteOf(made Val, prov vetProv, sources vetSources) *VetSite {
+	if made == nil {
 		return nil
 	}
+	v := writtenIn(made)
 	file := v.srcurl()
 	role := VetRoleSchema
 	if prov.data[file] {
@@ -239,7 +283,7 @@ func siteOf(v Val, prov vetProv, sources vetSources) *VetSite {
 	}
 	return &VetSite{
 		Col: col, File: prov.name(file, role), Len: v.srclen(), Role: role,
-		Row: row, Src: v.srctext(), Value: framed(v),
+		Row: row, Src: v.srctext(), Value: framed(made),
 	}
 }
 
@@ -259,7 +303,13 @@ func sitesOf(n *NilVal, prov vetProv, sources vetSources) []VetSite {
 	if s := siteOf(primary, prov, sources); s != nil {
 		sites = append(sites, *s)
 	}
-	if s := siteOf(n.secondary, prov, sources); s != nil {
+	secondary := n.secondary
+	if _, choice := primary.(*DisjunctVal); choice && isTop(secondary) {
+		if c := checkIn(primary, prov); nil != c {
+			secondary = c
+		}
+	}
+	if s := siteOf(secondary, prov, sources); s != nil {
 		sites = append(sites, *s)
 	}
 
@@ -790,12 +840,13 @@ func Vet(schemaSrc, dataSrc string, opts *VetOptions) VetReport {
 				}
 				if !admitted && 0 < len(rest) {
 					row, col := -1, -1
-					if 0 <= def.pos() {
-						row, col = rowCol(schemaSrc, def.pos())
+					at := writtenIn(def)
+					if 0 <= at.pos() {
+						row, col = rowCol(schemaSrc, at.pos())
 					}
 					site := &VetSite{Col: col, File: schemaURL,
-						Len: def.srclen(), Role: VetRoleSchema, Row: row,
-						Src: def.srctext(), Value: def.Canon()}
+						Len: at.srclen(), Role: VetRoleSchema, Row: row,
+						Src: at.srctext(), Value: def.Canon()}
 					lintFindings = append(lintFindings, pointed(VetFinding{
 						Code:     "pref_not_instance",
 						Class:    "compat",

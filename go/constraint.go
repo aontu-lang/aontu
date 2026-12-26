@@ -1213,9 +1213,20 @@ func (c *ConstraintVal) settle(peer Val, ctx *Ctx) Val {
 	if ctx.awaits {
 		read := c.values(args)
 		held := slices.ContainsFunc(read, func(a Val) bool { k, ok := a.(*ConstraintVal); return ok && "data" == k.kept })
-		if held || (settled && "" != built.invalid && readsKind(read)) {
+		// A check written in the argument that has settled read its values already.
+		wrote := c.values(c.pending.args)
+		var open []Val
+		for i, a := range read {
+			if len(wrote) == len(read) {
+				if _, check := wrote[i].(*ConstraintVal); check && DONE == a.Dc() && !overOpen(a, false) {
+					continue
+				}
+			}
+			open = append(open, a)
+		}
+		if held || (settled && "" != built.invalid && !slices.ContainsFunc(read, Val.Nil) && readsKind(open)) {
 			// A path to a check that waits is no argument yet, whatever kinds that check admits.
-			if c.awaitsData(c.values(c.pending.args), read, peer) ||
+			if c.awaitsData(wrote, read, peer) ||
 				(held && slices.ContainsFunc(c.pending.args, func(a Val) bool { _, ref := a.(*RefVal); return ref })) {
 				c.kept, c.late = "data", true
 				args, settled, moved = c.pending.args, false, false
