@@ -106,6 +106,12 @@ declare class ConstraintVal extends FeatureVal {
     invalidWhy?: string;
     overKind?: boolean;
     never?: boolean;
+    drove?: {
+        pass: object;
+        root?: Val;
+        at: string;
+        args: any[];
+    };
     kept?: 'place' | 'data';
     admits?: string[];
     asked?: string;

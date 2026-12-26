@@ -100,8 +100,31 @@ function writtenIn(v) {
     if (true !== v.isConjunct || 0 <= v.site.row) {
         return v;
     }
-    const terms = v.peg.map(writtenIn).filter((t) => 0 <= t.site.row);
-    return terms.find((t) => true === t.isConstraint) ?? terms[0] ?? v;
+    let out = v;
+    for (const term of v.peg) {
+        const t = writtenIn(term);
+        if (true === t.isConstraint && 0 <= t.site.row) {
+            return t;
+        }
+        if (0 > out.site.row) {
+            out = t;
+        }
+    }
+    return out;
+}
+// Where the check that holds this path is written, unless a template holds it: its copies stand elsewhere.
+function checkAt(schema, ref) {
+    let at;
+    const passed = new Set();
+    const each = (v, visit, seen = new Set()) => (0, walk_1.walkVals)(v, (t) => (visit(t), undefined === at), seen);
+    each(schema, (v) => {
+        each(v.spread?.cj, () => undefined, passed);
+        each(true === v.isConstraint ? v : undefined, (t) => {
+            at ??= true === t.isRef && t.site.row === ref.site.row && t.site.col === ref.site.col &&
+                t.site.url === ref.site.url ? v.path : undefined;
+        });
+    }, passed);
+    return at;
 }
 const waits = (v) => null != v.pending;
 // The schema's first written check among the arms of a choice that it was met into and emptied.
@@ -555,7 +578,14 @@ function vet(schemaSrc, dataSrc, opts) {
     const schemaCtx = aontu.ctx({ collect: true });
     schemaCtx.judged = true;
     schemaCtx.awaits = true;
+    schemaCtx._loop = {};
     const schemaVal = aontu.unify(schemaSrc, schemaOpts, schemaCtx);
+    if (undefined !== schemaCtx._loop.ref) {
+        schemaCtx.err = [];
+        const loop = (0, err_1.makeNilErr)(schemaCtx, 'path_cycle', schemaCtx._loop.ref);
+        loop.path = checkAt(aontu.parse(schemaSrc, schemaOpts, aontu.ctx({ collect: true })), loop.primary) ??
+            schemaCtx._loop.path;
+    }
     let held = (0, walk_1.nilWithin)(schemaVal);
     // As generation does (ruling 146), a name no declaration makes is refused
     // wherever it's written, and before a refused value nothing reaches.
@@ -712,8 +742,15 @@ function vet(schemaSrc, dataSrc, opts) {
         }
     }
     else {
-        ;
-        ctx._fixroot = schemaVal;
+        // The data meet the schema read again, where what a check tries stays as written while a field it reads has no value.
+        const keptCtx = aontu.ctx({ collect: true });
+        keptCtx.judged = keptCtx.awaits = keptCtx.keeps = true;
+        const kept = aontu.unify(schemaSrc, schemaOpts, keptCtx);
+        const keptAnchor = anchorAt(kept, at);
+        meetAnchor = keptAnchor ?? anchor;
+        ctx._fixroot = undefined === keptAnchor ? schemaVal : kept;
+        shut(meetAnchor);
+        stampUrl(kept, schemaUrl);
     }
     const directed = directedTemplates(meetAnchor);
     if (0 < directed.length && !(0, ConjunctVal_1.holdsRef)(meetAnchor)) {

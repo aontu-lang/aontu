@@ -51,6 +51,8 @@ declare class AontuContext {
     tmpl: boolean;
     judged: boolean;
     awaits: boolean;
+    member: boolean;
+    keeps: boolean;
     vars: Record<string, Val>;
     texts?: Record<string, string>;
     src?: string;
@@ -96,6 +98,10 @@ declare class AontuContext {
     _fixroot: any;
     _tableNames?: Set<string>;
     _refused?: [Val, string[]];
+    _loop?: {
+        ref?: any;
+        path?: string[];
+    };
     _ownroot: any;
     _armAt?: Map<string, [Val, Val | undefined, boolean]>;
     _meetsHeld?: boolean;

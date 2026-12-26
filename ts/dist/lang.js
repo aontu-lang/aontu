@@ -992,11 +992,7 @@ help isolate the syntax error.`,
             // A later argument was pathed as an element of the argument list,
             // and reads from the call's place, as the first does.
             if ('' !== fname && (true === out.isFunc || true === out.isConstraint)) {
-                for (const arg of out.peg) {
-                    if (true === arg?.isVal && out.path.length < arg.path.length) {
-                        rebasePaths(arg, arg.path.length, out.path, new Set());
-                    }
-                }
+                out.peg.forEach((arg) => argumentAt(arg, out.path));
             }
             return out;
         },
@@ -1872,6 +1868,18 @@ function rebasePaths(v, cut, base, seen) {
         null != peg && 'object' === typeof peg ? Object.values(peg) : [];
     kids.forEach((c) => rebasePaths(c, cut, base, seen));
     rebasePaths(v.spread?.cj, cut, base, seen);
+}
+// A term of an operator in a later argument was pathed as that argument was.
+function argumentAt(v, at) {
+    if (true !== v?.isVal) {
+        return;
+    }
+    if (at.length < v.path.length) {
+        rebasePaths(v, v.path.length, at, new Set());
+    }
+    if (Array.isArray(v.peg) && true !== v.isList && true !== v.isFunc && true !== v.isConstraint) {
+        v.peg.forEach((c) => argumentAt(c, at));
+    }
 }
 // An expression's evaluation copies a list without brackets element by
 // element, so the list carries its spread as an element, headed so.

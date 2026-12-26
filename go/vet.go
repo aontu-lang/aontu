@@ -242,6 +242,30 @@ func writtenIn(v Val) Val {
 	return out
 }
 
+// checkAt is where the check that holds this path is written, unless a template holds it: its copies stand elsewhere.
+func checkAt(schema Val, ref *RefVal) []string {
+	var at []string
+	passed := map[Val]bool{}
+	pass := func(Val) bool { return true }
+	walkVals(schema, func(v Val) bool {
+		switch bag := v.(type) {
+		case *MapVal:
+			walkVals(bag.spread, pass, passed)
+		case *ListVal:
+			walkVals(bag.spread, pass, passed)
+		case *ConstraintVal:
+			walkVals(v, func(t Val) bool {
+				if _, isRef := t.(*RefVal); isRef && nil == at && t.pos() == ref.pos() && t.srcurl() == ref.srcurl() {
+					at = v.vpath()
+				}
+				return true
+			}, map[Val]bool{})
+		}
+		return nil == at
+	}, passed)
+	return at
+}
+
 // waits: a check over what has no value yet.
 func waits(v Val) bool {
 	c, ok := v.(*ConstraintVal)
@@ -770,8 +794,19 @@ func Vet(schemaSrc, dataSrc string, opts *VetOptions) VetReport {
 	schemaCtx := (&Ctx{root: schemaParsed, judged: true, awaits: true, vars: hostVals(options.HostVars),
 		src: schemaSrc, collect: true}).budgeted(options.Trust)
 	filed := filedPaths(schemaParsed)
+	schemaCtx.loop = &ownLoop{}
 	schemaVal := unifyRoot(schemaParsed, schemaCtx)
 	schemaCtx.root = schemaVal
+	if ref := schemaCtx.loop.ref; nil != ref {
+		schemaCtx.err = nil
+		loop := makeNilErr(schemaCtx, "path_cycle", ref, nil)
+		loop.path = schemaCtx.loop.path
+		if fresh, ferr := schemaA.Parse(schemaSrc); nil == ferr {
+			if at := checkAt(fresh, ref); nil != at {
+				loop.path = at
+			}
+		}
+	}
 	held := nilWithin(schemaVal, "")
 	// As generation does (ruling 146), a name no declaration makes is refused
 	// wherever it's written, and before a refused value nothing reaches.
@@ -966,8 +1001,20 @@ func Vet(schemaSrc, dataSrc string, opts *VetOptions) VetReport {
 	}
 	shut(anchor)
 
-	meetAnchor := anchor
-	if "" == options.At {
+	meetAnchor, fixroot := anchor, schemaVal
+	if "" != options.At {
+		// The data meet the schema read again, where what a check tries stays as written while a field it reads has no
+		// value.
+		if fresh, ferr := schemaA.Parse(schemaSrc); nil == ferr {
+			kept := unifyRoot(fresh, (&Ctx{root: fresh, judged: true, awaits: true, keeps: true,
+				vars: hostVals(options.HostVars), src: schemaSrc, collect: true}).budgeted(options.Trust))
+			if keptAnchor := anchorAt(kept, options.At); nil != keptAnchor {
+				meetAnchor, fixroot = keptAnchor, kept
+			}
+			shut(meetAnchor)
+			stampURL(kept, schemaURL)
+		}
+	} else {
 		if freshSchema, ferr := schemaA.Parse(schemaSrc); nil == ferr {
 			meetAnchor = freshSchema
 			shut(meetAnchor)
@@ -998,7 +1045,7 @@ func Vet(schemaSrc, dataSrc string, opts *VetOptions) VetReport {
 	ctx := (&Ctx{root: root, awaits: true, vars: hostVals(options.HostVars), src: dataSrc,
 		collect: true}).budgeted(options.Trust)
 	if "" != options.At {
-		ctx.fixroot = schemaVal
+		ctx.fixroot = fixroot
 	}
 	ctx.ownroot = schemaVal
 	refused := refusedIn(dataVal)

@@ -15,6 +15,11 @@ type untakenRef struct {
 }
 
 // Ctx carries unification state: the root Val, for paths, and the collected errors.
+type ownLoop struct {
+	ref  *RefVal
+	path []string
+}
+
 type Ctx struct {
 	root Val
 	src  string
@@ -41,7 +46,13 @@ type Ctx struct {
 	// judged: a verdict is on the schema as written, so what only a copy reads counts in it too.
 	judged bool
 	// awaits: the data are still to come, or meet the schema here, so a check over a field with no value waits for one.
-	awaits   bool
+	awaits bool
+	// member: a schema is tried on a member, so what leads back to the check from there is no cycle.
+	member bool
+	// loop: the first path a check reads its own place by, while the schema stands alone.
+	loop *ownLoop
+	// keeps: what a check tries stays as written while a field it reads has no value.
+	keeps    bool
 	vars     map[string]Val // user-provided variables, resolved by $name
 	collect  bool
 	dropped  bool
@@ -234,7 +245,7 @@ func (c *Ctx) view(places []string) []any {
 		return "" == key ||
 			slices.ContainsFunc(places, func(to string) bool { return strings.HasPrefix(to, key+"\x00") })
 	}
-	out := []any{c.settle, c.still, c.aside, c.tmpl, c.judged, c.starred, c.apart, c.argsnap, c.argseen, c.checkArg,
+	out := []any{c.settle, c.still, c.aside, c.tmpl, c.judged, c.starred, c.apart, c.argsnap, c.argseen, c.checkArg, c.member,
 		strings.Join(c.callAt, "\x00"), c.meetsHeld, c.matchRead, strings.Join(c.feeds, "\x00")}
 	if isRefused(places) {
 		return append(out, c.heldNow)

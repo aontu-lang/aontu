@@ -56,7 +56,7 @@ import { walkVals } from '../walk'
 
 import { FeatureVal } from './FeatureVal'
 import { awaitsCall, trialUnify } from './FuncBaseVal'
-import { defaulted, effectiveScrutinee, generates } from './MatchFuncVal'
+import { defaulted, effectiveScrutinee, generates, given } from './MatchFuncVal'
 import { genPlain } from './genwrite'
 import { Site } from '../site'
 
@@ -641,6 +641,7 @@ class ConstraintVal extends FeatureVal {
   overKind?: boolean
   // Over a kind it takes no value of, so it waits for none.
   never?: boolean
+  drove?: { pass: object, root?: Val, at: string, args: any[] }
 
   // Why a check stays as written, for a copy of its place to read again: it reads the place, or a kind.
   kept?: 'place' | 'data'
@@ -976,7 +977,7 @@ class ConstraintVal extends FeatureVal {
     this.kept = undefined
     if (!readsPlace(arg, this.path)) {
       const next = drive(ctx)
-      this.kept = true === ctx.settle && overOpen(next) ? 'data' : undefined
+      this.kept = (true === ctx.settle || ctx.awaits) && overOpen(next) ? 'data' : undefined
       return overOpen(next) ? arg : next
     }
     // Another check says nothing of the place.
@@ -1020,7 +1021,8 @@ class ConstraintVal extends FeatureVal {
   // Whether the data may still give the values a check was refused for want of, and one the peer takes.
   private awaitsData(atom: string, written: any[], read: any[], peer: any): boolean {
     this.admits = undefined
-    if (!written.some(readsField) || read.some((a) => generates(a) && defaulted(a))) {
+    // No data gives a path back to where it stands a value.
+    if (!written.some(readsField) || read.some((a) => true === a.isRecurse || generates(a) && defaulted(a))) {
       return false
     }
     const over = mayTake(atom, read)
@@ -1040,23 +1042,38 @@ class ConstraintVal extends FeatureVal {
     let moved = false
     let args: any[] = []
     this.kept = 'must' === pend.atom ? this.kept : undefined
+    if (undefined !== ctx._loop && !ctx.member && !this.path.includes('&')) {
+      ctx._loop.ref ??= ownRead(this, this.path)
+      ctx._loop.path ??= undefined === ctx._loop.ref ? undefined : this.path
+    }
+    // A check that waits is met again beside each term of its meet, and reads once for them all.
+    const drove = ctx.awaits && this.drove?.pass === ctx.taken && this.drove?.root === ctx.root &&
+      this.drove?.at === this.path.join('\u0000') ? this.drove?.args : undefined
     for (const [i, arg] of pend.args.entries()) {
-      let next = arg
-      if ('rest' === pend.atom && 0 < i) {
+      let next = drove?.[i] ?? arg
+      if (undefined !== drove) {
+        // Read already.
+      }
+      else if ('rest' === pend.atom && 0 < i) {
         next = coverArg(ctx, arg, this.path)
       }
       else if (('nof' === pend.atom && 0 < i) || 'when' === pend.atom || 'rest' === pend.atom ||
         ('contains' === pend.atom && 0 === i)) {
-        next = trialArg(ctx, arg, this.path)
+        next = trialArg(ctx, arg, this.path, 'contains' === pend.atom || 'rest' === pend.atom)
       }
       else if (true !== arg?.done) {
         next = 'must' === pend.atom && 0 === i ? this.condition(ctx, arg, peer) :
           driveArg(ctx, ctx.awaits && arg.path.length >= ctx.path.length ? arg.clone(ctx, { dup: true }) : arg)
       }
+      if (ctx.keeps && TRIAL_ATOMS.includes(pend.atom) && readsOpen(ctx, arg)) {
+        next = arg
+      }
       settled = settled && true === next?.done && !starWaits(next) && !awaitsCall(ctx, next, this.path)
       moved = moved || next?.canon !== arg?.canon
       args.push(next)
     }
+
+    const driven = args
 
     const waiting = (): any => {
       const again: any = this.clone(ctx, { path: this.path })
@@ -1068,12 +1085,12 @@ class ConstraintVal extends FeatureVal {
     const values = (from: any[]): any[] => atomArgs(pend.atom, from)
       .filter((_a, i) => VALUE_ARGS[pend.atom]?.includes(i) ?? true)
     const [wrote, read] = [values(pend.args), values(args)]
-    const held = ctx.awaits && read.some((a) => 'data' === a.kept)
-    // An argument whose fields are read by checks alone has read its values once those settle.
-    const open = read.filter((a, i) => wrote.length !== read.length || !readsByCheck(wrote[i]) ||
-      true !== a.done || overOpen(a))
-    if (held || (ctx.awaits && settled && !read.some((a) => a.isNil) && readsKind(open) &&
-      null != new ConstraintVal({ peg: args, atom: pend.atom }, ctx).invalid)) {
+    const held = ctx.awaits && read.some((a) => 'data' === a.kept || (true === a.isConjunct && overOpen(a)))
+    // An argument waits for a field it reads itself, and for one a check in it reads.
+    const open = (): any[] => read.filter((a, i) => wrote.length !== read.length ||
+      true !== a.done || overOpen(a) || (!given(a) && (true === wrote[i].isRef || readsOpen(ctx, wrote[i]))))
+    if (held || (ctx.awaits && settled && !read.some((a) => a.isNil) && !read.every(given) &&
+      null != new ConstraintVal({ peg: args, atom: pend.atom }, ctx).invalid && readsKind(open()))) {
       // A path to a check that waits is no argument yet, whatever kinds that check admits.
       if (this.awaitsData(pend.atom, wrote, read, peer) ||
         (held && pend.args.some((a) => true === a?.isRef))) {
@@ -1106,7 +1123,7 @@ class ConstraintVal extends FeatureVal {
       const at = VALUE_ARGS[pend.atom]
       if (null != built.invalid && readsKind(args.filter((_a, i) => undefined === at || at.includes(i)))) {
         built.overKind = true
-        built.never = ctx.awaits && 0 === mayTake(pend.atom, read)?.length
+        built.never = ctx.awaits && (0 === mayTake(pend.atom, read)?.length || !readsKind(open()))
         built.asked = pend.atom + '(' + pend.args.map(asWritten).join(',') + ')'
       }
       const choice = byValue(pend.atom, atomArgs(pend.atom, args))
@@ -1139,6 +1156,8 @@ class ConstraintVal extends FeatureVal {
     if (ctx.awaits) {
       again.kept = this.kept
       again.admits = this.admits
+      again.drove = moved || 'must' === pend.atom ? undefined :
+        { pass: ctx.taken, root: ctx.root, at: this.path.join('\u0000'), args: driven }
     }
     again.path = this.path
     again.site.row = this.site.row
@@ -1790,6 +1809,7 @@ class ConstraintVal extends FeatureVal {
     out.rests = [...this.rests]
     // A copy of a waiting atom waits too; the constructor called it done.
     out.pending = this.pending
+    out.drove = this.drove
     if (null != this.pending) {
       out.dc = this.dc
       // An instance (`dup`) holds its own arguments: re-pathing one
@@ -2003,7 +2023,7 @@ function nofCanon(n: NofAtom): string {
 
 // A trial schema settles apart from the document: one that conflicts
 // admits nothing, while any other failure is the document's own.
-function trialArg(ctx: AontuContext, arg: any, path: string[]): any {
+function trialArg(ctx: AontuContext, arg: any, path: string[], member: boolean = false): any {
   if (true === arg?.done && !starWaits(arg)) {
     return arg
   }
@@ -2013,6 +2033,7 @@ function trialArg(ctx: AontuContext, arg: any, path: string[]): any {
   tctx._trialMode = false
   tctx.aside = ctx.aside
   ;(tctx as any).checkArg = true
+  tctx.member ||= member
   const next = driveArg(tctx, at)
   if (0 === tctx.err.length || !tctx.err.every((e: any) => 'conflict' === codeClass(e.why))) {
     for (const e of tctx.err) {
@@ -2074,15 +2095,32 @@ function readsField(v: any): boolean {
 }
 
 
-// Whether checks alone read the fields of what is written.
-function readsByCheck(v: any): boolean {
-  let [checks, other] = [false, false]
+// The path a waiting check reads a place by itself: a member's schema and a map step into what they hold.
+function ownRead(v: any, place: string[]): any {
+  const { atom, args } = v.pending ?? { args: [] }
+  let own: any
+  const visit = (t: any): boolean => {
+    const at: any[] | undefined = true !== t.isRef ? undefined : true === t.absolute ? t.peg : t.plainRefPath()
+    own ??= at?.join('\u0000') === place.join('\u0000') ? t : undefined
+    own ??= true === t.isConstraint ? ownRead(t, place) : undefined
+    return undefined === own && true !== t.isMap && true !== t.isConstraint
+  }
+  const from = 'rest' === atom ? args.length : 'contains' === atom ? 1 : 0
+  args.slice(from).forEach((arg: any) => walkVals(arg, visit, new Set()))
+  return own
+}
+
+
+// Whether a field read outside every check in what is written has no value yet, looked up as driving it doubles by level.
+function readsOpen(ctx: AontuContext, v: any): boolean {
+  let open = false
+  const tctx = ctx.clone({ err: [], collect: true })
   walkVals(v, (t: any) => {
-    checks ||= true === t.isConstraint
-    other ||= true === t.isRef && undefined === t.aliasKey
-    return true !== t.isConstraint
+    const field = true === t.isRef && undefined === t.aliasKey
+    open ||= field && !given(t.find(tctx, true))
+    return !open && !field && true !== t.isConstraint
   }, new Set())
-  return checks && !other
+  return open
 }
 
 

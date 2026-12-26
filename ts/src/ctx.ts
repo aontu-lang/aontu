@@ -72,6 +72,8 @@ class AontuContext {
   judged: boolean = false
   // The data are still to come, or meet the schema here: a check over a field with no value waits for one.
   awaits: boolean = false
+  member: boolean = false
+  keeps: boolean = false
   vars: Record<string, Val> = {}
   // The source of a value with no file, by its site's url: a binding's.
   texts?: Record<string, string>
@@ -132,6 +134,7 @@ class AontuContext {
   _tableNames?: Set<string>
 
   _refused?: [Val, string[]]
+  _loop?: { ref?: any, path?: string[] }
 
   _ownroot: any
 
@@ -336,7 +339,7 @@ class AontuContext {
   private view(places: string[]): any[] {
     const it: any = this
     const reads = [it.settle, it.still, it.aside, it.tmpl, it.judged, it._starred, it._apart, it.argsnap, it.argseen,
-      it.checkArg, it._callAt, it._meetsHeld, it._matchRead, it.feeds?.join('\u0000')]
+      it.checkArg, it.member, it._callAt, it._meetsHeld, it._matchRead, it.feeds?.join('\u0000')]
     return REFUSED === places[0] ? [...reads, this._armAt, this._restAt, this._besideAt] : [...reads,
       ...places.filter((to) => to.startsWith('\u0002')).map((to) => this._asking.has(to.slice(1))),
       ...heldAbove(this._armAt, places), ...heldAbove(this._restAt, places),
