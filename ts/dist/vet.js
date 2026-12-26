@@ -12,6 +12,7 @@ exports.coverThrough = coverThrough;
 exports.vetCoverage = vetCoverage;
 exports.vet = vet;
 const engine_1 = require("./engine");
+const unify_1 = require("./unify");
 const node_path_1 = require("node:path");
 const err_1 = require("./err");
 const hints_1 = require("./hints");
@@ -94,10 +95,29 @@ function filedFindings(docs, prov) {
         sites: [siteOf(ref, prov)],
     }, at)));
 }
-function siteOf(v, prov) {
-    if (null == v) {
+// Where to read a meet that was made, not written: at a check in it, or at its first written term.
+function writtenIn(v) {
+    if (true !== v.isConjunct || 0 <= v.site.row) {
+        return v;
+    }
+    const terms = v.peg.map(writtenIn).filter((t) => 0 <= t.site.row);
+    return terms.find((t) => true === t.isConstraint) ?? terms[0] ?? v;
+}
+const waits = (v) => null != v.pending;
+// The schema's first written check among the arms of a choice that it was met into and emptied.
+function checkIn(v, prov) {
+    if (true === v?.isConstraint) {
+        return 0 <= v.site.row && 'schema' === roleOf(v.site.url, prov) ? v : undefined;
+    }
+    const arms = true === v?.isConjunct || true === v?.isDisjunct ? v.peg : true === v?.isPref ? [v.peg] : [];
+    return arms.map((arm) => checkIn(arm, prov)).filter((c) => undefined !== c)
+        .sort((a, b) => a.site.row - b.site.row || a.site.col - b.site.col)[0];
+}
+function siteOf(made, prov) {
+    if (null == made) {
         return undefined;
     }
+    const v = writtenIn(made);
     const file = v.site.url;
     const role = roleOf(file, prov);
     return {
@@ -107,7 +127,7 @@ function siteOf(v, prov) {
         len: v.site.len,
         role,
         src: v.site.src,
-        value: (0, err_1.framed)(v),
+        value: (0, err_1.framed)(made),
     };
 }
 // The data site first — it is the thing to fix — then the schema site.
@@ -115,7 +135,8 @@ function siteOf(v, prov) {
 // projection, so the existing error.tsv assertions do not move.
 function sitesOf(nil, prov) {
     const sites = [siteOf(nil.primary ?? nil, prov)];
-    const secondary = siteOf(nil.secondary, prov);
+    const emptied = true === nil.primary?.isDisjunct && true === nil.secondary?.isTop;
+    const secondary = siteOf((emptied && checkIn(nil.primary, prov)) || nil.secondary, prov);
     if (null != secondary) {
         sites.push(secondary);
     }
@@ -533,6 +554,7 @@ function vet(schemaSrc, dataSrc, opts) {
     //    is never blamed for it.
     const schemaCtx = aontu.ctx({ collect: true });
     schemaCtx.judged = true;
+    schemaCtx.awaits = true;
     const schemaVal = aontu.unify(schemaSrc, schemaOpts, schemaCtx);
     let held = (0, walk_1.nilWithin)(schemaVal);
     // As generation does (ruling 146), a name no declaration makes is refused
@@ -636,8 +658,10 @@ function vet(schemaSrc, dataSrc, opts) {
                     generalUrl: schemaUrl, specificUrl: schemaUrl,
                     groot: schemaVal, sroot: schemaVal, pairs: (0, subsume_1.newPairs)(),
                 };
-                const admitted = rest.some((m) => 'yes' === (0, subsume_1.subsumeNode)(state, path, m, d));
+                // An alternative that waits for the data may yet admit the default.
+                const admitted = rest.some((m) => (0, unify_1.overOpen)(m) || (0, unify_1.holds)(m, waits) || 'yes' === (0, subsume_1.subsumeNode)(state, path, m, d));
                 if (!admitted && 0 < rest.length) {
+                    const { site } = writtenIn(d);
                     lintFindings.push(pointed({
                         code: 'pref_not_instance',
                         class: 'compat',
@@ -648,11 +672,11 @@ function vet(schemaSrc, dataSrc, opts) {
                             v.canon,
                         sites: [{
                                 file: schemaUrl,
-                                row: d.site?.row ?? -1,
-                                col: d.site?.col ?? -1,
-                                len: d.site?.len ?? -1,
+                                row: site.row,
+                                col: site.col,
+                                len: site.len,
                                 role: 'schema',
-                                src: d.site?.src ?? '',
+                                src: site.src,
                                 value: d.canon,
                             }],
                     }, path));
@@ -668,6 +692,7 @@ function vet(schemaSrc, dataSrc, opts) {
     };
     shut(anchor);
     const ctx = aontu.ctx({ collect: true });
+    ctx.awaits = true;
     let meetAnchor = anchor;
     if (null == at) {
         const meetCtx = aontu.ctx({ collect: true });
@@ -680,7 +705,9 @@ function vet(schemaSrc, dataSrc, opts) {
             // key's does; beside a reference, which reads the data, the root's terms meet first as it's read.
             meetAnchor.own = (0, ConjunctVal_1.placeTerms)(meetAnchor).some(ConjunctVal_1.bareDirective);
             if ((meetAnchor.own || 0 < directedTemplates(meetAnchor).length) && !(0, ConjunctVal_1.holdsRef)(meetAnchor)) {
-                meetAnchor = aontu.unify(meetAnchor, undefined, aontu.ctx({ collect: true }));
+                const ownCtx = aontu.ctx({ collect: true });
+                ownCtx.awaits = true;
+                meetAnchor = aontu.unify(meetAnchor, undefined, ownCtx);
             }
         }
     }
@@ -728,6 +755,7 @@ function vet(schemaSrc, dataSrc, opts) {
     }
     if (true === options.noFill && undefined !== generated) {
         const ownCtx = aontu.ctx({ collect: true });
+        ownCtx.awaits = true;
         const ownVal = aontu.parse(dataSrc, dataOpts, ownCtx);
         stampUrl(ownVal, dataUrl);
         const own = aontu.unify(ownVal, undefined, ownCtx);
@@ -763,7 +791,8 @@ function vet(schemaSrc, dataSrc, opts) {
         // The same file/role projection sitesOf makes: the url as stamped
         // (empty when the value belongs to neither document), the role by
         // comparing it to the data document's.
-        const file = v.site.url;
+        const { site } = writtenIn(v);
+        const file = site.url;
         findings.push(pointed({
             code: 'deprecated',
             class: 'compat',
@@ -772,11 +801,11 @@ function vet(schemaSrc, dataSrc, opts) {
             message: (0, utility_1.deprecationMessage)(v.deprecation),
             sites: [{
                     file: displayOf(file, roleOf(file, prov), prov),
-                    row: v.site.row ?? -1,
-                    col: v.site.col ?? -1,
-                    len: v.site.len ?? -1,
+                    row: site.row,
+                    col: site.col,
+                    len: site.len,
                     role: roleOf(file, prov),
-                    src: v.site.src ?? '',
+                    src: site.src,
                     value: v.canon,
                 }],
         }, path));

@@ -201,7 +201,7 @@ function holds(v: any, mark: (v: any) => boolean): boolean {
 
 // Whether a bound in it is over a value still a kind, or, with `nils`, over a default too.
 const overOpen = (v: any, nils?: boolean): boolean =>
-  holds(v, (n: any) => true === n.overKind && (true === nils || true !== n.isNil))
+  holds(v, (n: any) => 'data' === n.kept || (true === n.overKind && (true === nils || true !== n.isNil)))
 
 
 // A disjunction a meet or a call leaves ranks its defaults as a written one does (foldArms in
@@ -500,6 +500,12 @@ const meet = (ctx: AontuContext, a: any, b: any, whence: string) => {
 
   if (undefined !== ctx.prov) {
     ctx.prov.record(ctx.path, a, b, out)
+  }
+
+  // Under an anchor, the data's choice or default stands where it lands, not where the data wrote it:
+  // a check that waits in it reads from there.
+  if (undefined !== (ctx as any)._fixroot && (true === out?.isDisjunct || true === out?.isPref)) {
+    out.path = ctx.path
   }
 
   if (null != out && true === (out as any).isVal && !out.isNil) {

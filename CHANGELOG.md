@@ -285,6 +285,131 @@ Rows: `bare-close-in-a-name` on in `test/spec/alias.tsv`,
 `vet-bare-close-in-a-name-seals-the-meet` on in `test/spec/vet.tsv`, and
 `export-name-with-a-bare-close` on in `test/spec/jsonschema.tsv`.
 
+### A cycle a spread closes in one result of a waiting `match` is the schema's error
+
+Both engines and the definition (ruling 165, #1275). A path cycle that
+one result of a `match` the data decides closes is the schema's error,
+whatever the data takes. Where the result closed it through a spread, both engines met the
+spread with the result's members only once the data took the result, so
+the verdict turned on the data. The check for such cycles now reads a
+result's spread over the members beside it, as it reads a member written
+out, and both refuse the schema as `path_cycle`, in every mode of `vet`:
+
+| Schema, beside `k: integer` and `y: $.x.q.b` | Data | 0.77.1 | Now |
+|---|---|---|---|
+| `x: match($.k, 2, {q: {}, &: {b: $.y}}, {q: {b: 1}})` | none | `incomplete` | error |
+| the same | `{"k": 1}` | `valid` | error |
+| the same | `{"k": 2}` | `invalid` | error |
+| `x: {q: {}} & match($.k, 2, {&: {b: $.y}}, {})` | `{"k": 2}` | `invalid` | error |
+| `x: match($.k, 2, {q: {b: $.y}}, {q: {b: 1}})` | `{"k": 1}` | error | the same |
+
+A spread that names a path or an alias, one in a list, and one inside
+another spread count too, and so does a spread that stands beside the
+`match` and meets a member its result holds. A cycle still has to close
+within one result, so a spread in one result and a member in the other
+close none, and nor does a spread in a result that the schema leaves. A
+member that the data alone supplies closes no cycle of the schema's: for
+`x: match($.k, 2, {&: {b: $.y}}, {q: {b: 1}})` beside `y?: $.x.q.b`,
+data that gives `x.q` and takes the first result is `invalid`, as
+before.
+
+The definition refuses these schemas too (decision 162). It reads each
+result's spread over the members the schema puts at its place, and holds
+the result to the rule for path cycles, before any data.
+
+Rows: the `path-cycle-spread-` and `path-recursion-spread-` rows of
+`test/spec/budget.tsv`, and the rows from `wd0` on of
+`test/spec/def-path.tsv`.
+
+### `vet` lets a check wait for the data
+
+Both engines and the definition (ruling 163). `aontu vet` refused a schema for a check that
+reads a field with no value yet, such as `hi: integer & min(.lo)` beside
+`lo: integer`, before it read any data. Whether it did depended on where
+the check stood: beside a kind it was an `error`, in a template or in an
+arm it was judged with the data. Every check waits now, wherever the
+schema writes it: `min`, `max`, `above`, `below`, `neq`, `mulof`, `len`,
+`re`, `format`, `unique`, `contains`, `nof`, `when` and `must`.
+
+For `r: {lo: integer, hi: integer & min(.lo)}`:
+
+| Data | 0.77.1 | Now |
+|---|---|---|
+| `{"r": {"lo": 3, "hi": 4}}` | `error` | `valid` |
+| `{"r": {"lo": 3, "hi": 2}}` | `error` | `invalid` |
+| `{"r": {"hi": 4}}` | `error` | `incomplete`, and `valid` under `--partial` |
+
+The same schema in a `type()`, a `hide()` or a declared name answers the
+same, used or not, and so do these:
+
+| Schema | Data | 0.77.1 | Now |
+|---|---|---|---|
+| `r: {lo: integer, hi: min(.lo)}` | `{"r": {"hi": 4}}` | `invalid` | `incomplete` |
+| `r: {lo: 1 \| 3, hi: min(.lo)}` | `{"r": {"lo": 1, "hi": 2}}` | `error` | `valid` |
+| `r: {p: string, s: string & re(.p)}` | `{"r": {"p": "a", "s": "a"}}` | `error` | `valid` |
+
+What no data can mend is an `error` still: two values or two kinds that
+conflict, a check over a field that can only hold the wrong kind, such as
+`integer & min(.name)` beside `name: string`, and a cycle. So is a check
+over a field with a default, such as `lo: *1 | integer`. Evaluation, the JSON Schema
+export, `subsume` and `breaking` answer as before.
+
+A check that waits keeps every arm of a choice it meets. The Go engine
+refused them under `--at` where the field has the anchor's name: with
+`a: {b: integer, a: min(.b + 1)}` and the data `a: 1|2`,
+`vet --at '$.a'` answered `invalid`, and answers `incomplete` now, as
+TypeScript did. It also refused the arms beside a sum that waits, such
+as `.d + 1 | "z"`, and reads them now.
+
+Rows: `vet-check-waits-*`, `vet-check-refused-*` and
+`vet-check-findings-*` in `test/spec/vet.tsv`, and rows `ck0` on of
+`test/spec/def-path.tsv`, which the definition generates and which hold
+all three. Rows `bd66` to `bd71`, `bd123` to `bd131`, `bd144` to `bd146`
+and `bd162` to `bd164` there held the old answers.
+
+A finding on a value beside a check that waits names the place where the
+check is written, and so does one on a choice that the check emptied. It
+used to name no file, line or column for either.
+
+### The definition reads a hidden member in a trial
+
+The definition (ruling 162 of the language plan); both engines stand. A
+`nof`, a `must`, a `when` or a spread's template beside a member that
+`hide()` or `type()` marks reads that member, as `match` does. The
+definition read only the output, which leaves the member out, and both
+engines answered otherwise:
+
+| Schema | Data | The definition was | Both engines, and now all three |
+|---|---|---|---|
+| `x: {a: 1, z: hide(2)} & nof(1, {a: 1, z: 2})` | `{}` | `incomplete` | `valid` |
+| the same | `{"x": {"a": 1}}` | `incomplete` | `valid` |
+| `x: {a: 1, z: hide(2)} & len(1)` | `{}` | `invalid` | `valid` |
+| `x: {a: 1, z: hide(2)} & contains(2)` | `{}` | `incomplete` | `invalid` |
+
+`contains`, `rest`, `len` and `unique` try the members the output holds,
+as the last two rows show. The rows from `hm0` on of
+`test/spec/def-trial.tsv` hold each form.
+
+### The definition lifts a default's member as the default alone holds it
+
+The definition (#1291, ruling 167 of the language plan); both engines
+stand. A default's parent type takes what overrides the default. Where
+another term of the schema narrows a member the default holds itself, the
+definition lifted the narrowed value, and it lifts the default's own now,
+as both engines do:
+
+| Schema | Data | The definition was | Both engines, and now all three |
+|---|---|---|---|
+| `x: *{a: number, b: .a} & {a: 5}` | `{"x": {"b": 2.5}}` | `invalid` | `valid` |
+| the same | `{"x": {"b": "s"}}` | `invalid` | `valid` |
+| the same | `{"x": {"b": 6}}` | `valid` | `valid` |
+| `x: *{a: number, b: .a}` | `{"x": {"a": 5, "b": 2.5}}` | `valid` | `valid` |
+
+The one document `x: *{a: number, b: .a} & {a: 5, b: 2.5}` evaluates in
+all three. A member the default lacks is still the other terms' to
+supply. The rows from `ba828` on of `test/spec/def-path.tsv` hold each
+form.
+
 ## 0.77.1 — 2026-12-25
 
 The defects found in 0.77.0, fixed in both engines, and the first

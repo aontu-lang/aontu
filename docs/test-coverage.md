@@ -149,21 +149,21 @@ that a fresh count would change.
 
 <!-- coverage-counts:begin shared -->
 
-The suite holds **71,262 cases across 170 files**:
+The suite holds **72,929 cases across 170 files**:
 
 | File | Cases | File | Cases |
 |------|------:|------|------:|
-| `def-path.tsv` | 16,857 | `defaults-order.tsv` | 100 |
+| `def-path.tsv` | 17,910 | `defaults-order.tsv` | 100 |
 | `def-fragment.tsv` | 15,216 | `gen-key.tsv` | 100 |
 | `def-call.tsv` | 5,964 | `why.tsv` | 96 |
 | `def-bounds.tsv` | 4,563 | `rel.tsv` | 92 |
 | `def-subsume.tsv` | 4,440 | `abnf.tsv` | 90 |
-| `vet.tsv` | 1,333 | `constraint-nof.tsv` | 86 |
-| `def-trial.tsv` | 1,302 | `list.tsv` | 85 |
+| `vet.tsv` | 1,679 | `constraint-nof.tsv` | 86 |
+| `def-trial.tsv` | 1,515 | `list.tsv` | 85 |
 | `def-verdict.tsv` | 1,194 | `gen-join.tsv` | 80 |
 | `def-choice.tsv` | 1,144 | `plus.tsv` | 77 |
 | `def-alias.tsv` | 1,089 | `constraint-bound.tsv` | 76 |
-| `def-gen.tsv` | 705 | `num.tsv` | 76 |
+| `def-gen.tsv` | 713 | `num.tsv` | 76 |
 | `def-subsume-docs.tsv` | 656 | `constraint-when.tsv` | 75 |
 | `annotation-gen.tsv` | 644 | `jsonschema-upgrade.tsv` | 75 |
 | `jsonschema-import.tsv` | 555 | `optional.tsv` | 73 |
@@ -186,18 +186,18 @@ The suite holds **71,262 cases across 170 files**:
 | `subsume.tsv` | 228 | `gen-pack-key.tsv` | 51 |
 | `types.tsv` | 220 | `views.tsv` | 51 |
 | `errcodes.tsv` | 219 | `name-kind.tsv` | 50 |
-| `constraint-re.tsv` | 203 | `op-chars.tsv` | 49 |
-| `marks.tsv` | 203 | `outer.tsv` | 49 |
-| `maybe.tsv` | 201 | `gen-pack.tsv` | 42 |
-| `path.tsv` | 199 | `map.tsv` | 41 |
-| `constraint-cross.tsv` | 198 | `patch.tsv` | 41 |
-| `relation.tsv` | 192 | `deprecate.tsv` | 40 |
-| `root-paths.tsv` | 192 | `scalar.tsv` | 40 |
-| `gen-emit.tsv` | 189 | `containerkind.tsv` | 38 |
-| `duration.tsv` | 178 | `def-custom.tsv` | 38 |
-| `gen-match.tsv` | 178 | `aontu-system.tsv` | 37 |
-| `place.tsv` | 173 | `super.tsv` | 35 |
-| `budget.tsv` | 163 | `var.tsv` | 35 |
+| `budget.tsv` | 210 | `op-chars.tsv` | 49 |
+| `constraint-re.tsv` | 203 | `outer.tsv` | 49 |
+| `marks.tsv` | 203 | `gen-pack.tsv` | 42 |
+| `maybe.tsv` | 201 | `map.tsv` | 41 |
+| `path.tsv` | 199 | `patch.tsv` | 41 |
+| `constraint-cross.tsv` | 198 | `deprecate.tsv` | 40 |
+| `relation.tsv` | 192 | `scalar.tsv` | 40 |
+| `root-paths.tsv` | 192 | `containerkind.tsv` | 38 |
+| `gen-emit.tsv` | 189 | `def-custom.tsv` | 38 |
+| `duration.tsv` | 178 | `aontu-system.tsv` | 37 |
+| `gen-match.tsv` | 178 | `super.tsv` | 35 |
+| `place.tsv` | 173 | `var.tsv` | 35 |
 | `file.tsv` | 162 | `template.tsv` | 34 |
 | `str.tsv` | 161 | `reach.tsv` | 31 |
 | `uri.tsv` | 155 | `root-addresses.tsv` | 31 |
