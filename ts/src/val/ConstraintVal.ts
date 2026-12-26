@@ -1178,6 +1178,10 @@ class ConstraintVal extends FeatureVal {
     if (null == peer || (peer as any).isTop) {
       return again
     }
+    // No scalar has members, whatever the check waits for.
+    if (ctx.awaits && ctx.settle && 'contains' === pend.atom && (peer as any).isScalar) {
+      return again.fail(ctx, peer)
+    }
     // No nil-peer arm: `unite` returns a nil operand before dispatching
     // to any Val's unify (ts/src/unify.ts), so a nil never reaches here
     // — and were one to, the conjunct below folds to it unchanged.
@@ -2124,6 +2128,18 @@ function ownRead(v: any, place: string[], ctx?: AontuContext): any {
 }
 
 
+// The checks a choice met, which its meet put in each arm: they are the place's own, where an arm's stand in one alone.
+function metInEachArm(v: any): any[] {
+  const [first, ...rest] = true === v.isDisjunct ?
+    v.peg.map((arm: any) => termsWithin(true === arm.isPref ? arm.peg : arm).filter((t: any) => true === t.isConstraint)) : []
+  return (first ?? []).filter((check: any) =>
+    rest.every((arm: any[]) => arm.some((other: any) => sameSite(check.site, other.site))))
+}
+
+const termsWithin = (v: any): any[] => true === v.isConjunct ? v.peg : [v]
+const sameSite = (a: any, b: any): boolean => a.row === b.row && a.col === b.col && a.url === b.url
+
+
 // Whether a path in what is written, but for a name's, leads to a check that waits and stands beside no map.
 function readsWaiting(ctx: AontuContext, v: any): boolean {
   let waits = false
@@ -2134,6 +2150,7 @@ function readsWaiting(ctx: AontuContext, v: any): boolean {
     expects ||= true === t.isExpect
     waits ||= true === t.isConstraint && null != t.pending &&
       (!expects || t.pending.args.some((arg: any) => readsOpen(ctx, arg)))
+    metInEachArm(t).forEach(lead)
     const bag = true === t.isConjunct && t.peg.some((term: any) => true === term.isMap || true === term.isList)
     return !waits && !bag && true !== t.isDisjunct && true !== t.isMap && true !== t.isList && true !== t.isConstraint
   }
