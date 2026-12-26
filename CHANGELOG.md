@@ -307,12 +307,16 @@ in every mode of `vet`:
 A spread that names a path or an alias, one in a list, and one inside
 another spread count too, and so does a spread that stands beside the
 `match` and meets a member its result holds. A spread in a result of one
-`match` meets a member in a result of another too, where some data takes
-both: `x: match($.k, 2, {&: {b: $.y}}, {}) & match($.j, 2, {q: {}}, {q:
-{b: 1}})` beside `j: integer` was `valid` for `{"k": 1, "j": 1}` and is
-an error now. Within one `match` a cycle still has to close in one
-result, so a spread in one result and a member in the other close none,
-and nor does a spread in a result that the schema leaves. A member that
+`match` meets a member in a result of another too, at any depth, as
+members written out in the two do: `x: match($.k, 2, {&: {b: $.y}}, {})
+& match($.j, 2, {q: {}}, {q: {b: 1}})` beside `j: integer` was `valid`
+for `{"k": 1, "j": 1}` and is an error now. Two `match`es are one choice
+where they ask the same thing, the same subject and the same patterns.
+So `match($.k, 2, …) & match($.k, 3, …)` are two, and their results are
+read together though no `k` is 2 and 3, as 0.77.1 already read their
+members written out. Within one choice a cycle still has to close in
+one result, so a spread in one result and a member in the other close
+none, and nor does a spread in a result that the schema leaves. A member that
 the data alone supplies closes no cycle of the schema's: for `x:
 match($.k, 2, {&: {b: $.y}}, {q: {b: 1}})` beside `y?: $.x.q.b`, data
 that gives `x.q` and takes the first result is `invalid`, as before.
@@ -410,7 +414,7 @@ too. With `r: {a: integer, b: 2 | min(.a)}` and `s: {a: $.r.b}`,
 `incomplete` before that, and vet answers `error` at `$.r.b` now.
 
 What `contains` tries on a member doesn't stand at the place, and a map
-that `must`, `nof` or `when` tries reads the value beside it. A path to
+that `must` tries reads the value beside it. A path to
 the map that holds a check doesn't lead to the check either, and a
 `match` that the schema settles reads the result it takes alone. So
 `contains(min($.r.d))` and `neq($.r)` at `$.r.d`, and
@@ -448,6 +452,17 @@ TypeScript also reported a path as naming nothing where it waited for a
 call under `hide()`, so `r: hide({a: integer, c: match($.r.a, 1, 2, any)})`
 with `{"c": "x"}` at `$.r` was `invalid`, `no_path` at `$.r.c`. It is
 `incomplete` now, as in Go, since the data leave `a` out.
+
+Under `--at`, TypeScript also refused a template's member that reads its
+own document by the full path. `r: {&: {a?: integer, b?: integer &
+min($.r.k.a)}}` with `{"k": {"a": 1}}` at `$.r` was `invalid`, `no_path`
+at `$.r.k.b`. It is `valid` now, as Go always said.
+
+TypeScript reports a cycle that a `match` pattern closes in a member of
+a template, where the data supply the member. `r: {&: {b: match(.a,
+nof(1, 3, .e), 5, any), a: 1, e: above(.b)}}` with
+`{"r": {"k": {"a": 1, "b": 5}}}` is `invalid`, `path_cycle` at
+`$.r.k.b`, where 0.77.1 said `incomplete`. Go says `incomplete` still.
 
 A bound that no value meets is refused where its field and a list read
 each other. `b: (integer|string) & neq(.d)` beside

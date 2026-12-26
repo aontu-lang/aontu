@@ -5802,10 +5802,12 @@ until the phase that encodes it lands.
    `{a: min(9), b: 9 | (1 & min(.a))}` is an open choice though every `a`
    it admits refuses the arm. Two checks that wait on each other give
    neither field a value: in the schema they close a cycle, an `error`.
-   The definition's data holds plain values, so it reads no document
-   whose data closes one, which both engines answer `incomplete`. Two
-   that wait on each other from the arms of choices part the three,
-   before the ruling as after it, and stand with #1255.
+   Where the data alone supplies the member that closes one, as in
+   `r: {&: {b: min(.c), c: min(.b)}}` beside `{"r": {"k": {"b": 2}}}`,
+   the definition says `invalid`, as of any cycle only the data's tree
+   holds, and both engines say `incomplete`. Two that wait on each
+   other from the arms of choices part the three, before the ruling as
+   after it, and stand with #1255.
 
    Rows from `ck0` on of `test/spec/def-path.tsv` hold all three, those
    from `ck732` on a check inside a check's argument, rows from `cx0` on

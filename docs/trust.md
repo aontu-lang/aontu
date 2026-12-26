@@ -251,7 +251,11 @@ Four notes on how the budgets behave, and one caveat:
   paths followed on the way to one place, and 1000 searches of the places
   that lead to each other. Past either, the engine answers `path_cycle`
   for the first cycle it found, as if one result closed it, and no option
-  raises the bound. The shared `path-cycle-past-*` rows pin it.
+  raises the bound. The shared `path-cycle-past-*` rows pin it. A third
+  bound has no row: 1000 ways of taking results that lead to one value
+  at one place. Past it, the engine reads the value by the results that
+  all those ways take, so it can answer `path_cycle` for a cycle that no
+  data closes.
 - `unify_cycle` remains *suspicion*, not proof, which is why it is class
   `budget` and not `reference`: the revisit bound cannot distinguish a
   genuine cycle from a model too large to settle within it. A legal
