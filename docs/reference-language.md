@@ -871,9 +871,13 @@ The parent type of `%t` here is what `%s = {k: integer, b?: %s}` names. So
 its own `k`, and `{a: {b: 1}}` is `invalid`. This holds wherever a default
 holds the recursion: as its whole value, in a list or a template, in an arm
 of a choice, through a second name, and through a path to a recursive
-`type()`. The one exception is a path into the place it stands in, as in
-`x: *{k: 1, b?: $.x}`. That place holds the data as well as the default, so
-its lift stays unmade and data at `x.b` are `incomplete`. Ruling 169 set
+`type()`. A list's template is read at an element and lifted, as a map's is
+at a member, whether it names a recursion or not: with `%u = {k: 1}` and
+`x: *{a: [&: %u]}`, an element `{k: 3}` is `valid` and `{k: "s"}` is
+`invalid`. The one exception is a path into the place it stands in, as in
+`x: *{k: 1, b?: $.x}` or `x: *{k: 1, b?: ..x}`. That place holds the data
+as well as the default, so its lift stays unmade and data at `x.b` are
+`incomplete`. Ruling 169 set
 this, and the `pref-lone-recursive-*` rows in
 [`test/spec/pref.tsv`](../test/spec/pref.tsv) hold both engines to it. The
 definition gives the parent type of a recursive name a name of its own,
@@ -2710,6 +2714,57 @@ doesn't. Below the last level the data or the schema writes, the body
 reads at its own place. Both engines' evaluation still reads every
 level below the first at the body's own place, which #765 tracks.
 
+**A relative path back to its own template reads where each level
+stands too.** The same holds in a `type()`, a `hide()`, a plain member
+used through a path, and a spread's template. Take this template, whose
+optional `k` names the template one map up:
+
+```aontu
+t: type({ v:integer k?:..t })
+x: $.t
+```
+
+At `x.k` the path `..t` names `$.t`. At `x.k.k` it names `$.x.t`, and
+`x` holds no `t`, so the second level is `no_path`:
+
+| Data | `vet` |
+|---|---|
+| `{"x": {"v": 1}}` | `valid` |
+| `{"x": {"v": 1, "k": {"v": 2}}}` | `invalid`, `no_path` at `$.x.k.k` |
+| `{"x": {"v": 1, "k": {"v": 2, "k": {"v": 3}}}}` | `invalid`, `no_path` at `$.x.k.k` |
+| `{}` | `incomplete`, since `x` needs its `v` |
+
+The answers are the same under `--no-fill`, and under `--partial`
+except for the last, which is `valid`. Evaluation refuses the second
+and the third documents with the same code. A level opens only where the
+data writes it, and its paths are read as it opens, so the first
+document passes and the second doesn't. For a template that repeats at
+any depth, name it from the top, `k?: $.t`, or declare it,
+`%T = {v: integer, k?: %T}`.
+
+A default changes none of this. With `t: type({v: 1, k?: ..t})` and
+`x: *$.t`, the data `{v: 2}` are of the parent type and `valid`. The data
+`{v: 2, k: {v: 3}}` reach a level whose `..t` names nothing, so they are
+`no_path` at `$.x.k.k`. A path may lead back through a default too, as
+through the name or the path the default holds. With
+`t: type({v: integer, t: ..x})`, `%T = {v: integer, n?: ..t}` and
+`x: *%T`, the `..t` in `%T` leads through `t` and `x` to itself, so it's
+read only where the data write `n`. The rows
+`pref-lone-relative-recursion-*` in
+[`test/spec/pref.tsv`](../test/spec/pref.tsv) hold both engines to it.
+
+A path from the top may lead back through a relative one, and it's then
+the same recursion. With `t: type({v: integer, t: ..x})`, the member
+`n?` of `x: {v: integer, n?: $.t}` answers as `n?: ..t` does. The data
+`{v: 1}` for `x` are `valid`. The data `{v: 1, n: {v: 2}}` open the
+level, whose `..x` names nothing, so they are `no_path` at `$.x.n.t`. A
+member written `n: $.t`, without the `?`, needs the data to write it,
+and is `incomplete` until they do.
+
+[Subsumption](#recursive-positions) and the JSON Schema export find no
+one definition in the relative form, since its levels differ, and answer
+`undecided` and `lossy` there.
+
 **A recursive position read in its own place copies the data there.**
 In `a: {b: {c?: $.a.b}}`, the data at `a.b` is part of what `$.a.b`
 names, so every level of `c` holds a copy of it. The recursion unfolds
@@ -3815,12 +3870,17 @@ Example: `content("export const N = 1\n")`
 Deep copy of a value or referenced node. It clears the `type` and
 `hide` marks and any seal, at every depth, in a choice and a default
 too, of any argument, a literal's as a reference's, so the copy is
-visible and open. What `open()` holds stays held in the copy, and a seal
-written in a spread's template still closes each member that the
-template reaches. A call in
+visible and open. So `copy(close(v))` is `copy(v)` for any `v`, a map or
+a list with a template too, wherever the copy is written: the seal that
+[`close()`](#closed-values-close--open) puts on a template is lifted with
+the rest. What `open()` holds stays held in the copy, and a seal written
+in a spread's template still closes each member that the template
+reaches. A call in
 the argument reads its own arguments as it does outside a copy, and what
 it makes is copied. The definition holds it (`callTerm` in
-`spec/Aontu/Verdict.lean`), rows cp0 on of `test/spec/def-path.tsv`.
+`spec/Aontu/Verdict.lean`), rows cp0 on of `test/spec/def-path.tsv`, and
+rows `copy-opens-*` and `copy-keeps-*` of `test/spec/seal.tsv` hold both
+engines to what a copy does with a template.
 
 Example: `copy({a:1,b:2})`→`{a:1,b:2}`; `copy($.x)`
 
@@ -7997,6 +8057,24 @@ it open, and stops beneath where `open()` holds: with
 and admits one beside `y`. A path's copy of a sealed value takes the
 seal where the copy stands, its templates with it.
 
+`copy()` lifts the seal from the templates too, and the copy takes a new
+member and a new key in any member. The template still gives each member
+its keys, and a seal written in the template stays:
+
+```aontu
+y: close({ &: { a:1 }, b:a:1 })
+x: copy($.y) & { b:c:2 m:d:3 }
+```
+
+```json
+{"x":{"b":{"a":1,"c":2},"m":{"a":1,"d":3}},"y":{"b":{"a":1}}}
+```
+
+```
+copy(close({&: {a:1}})) & {m: {a:2}}          → error
+copy(close({&: close({a:1})})) & {m: {c:2}}   → error: closed
+```
+
 The definition's reader seals every literal map and list `close()`
 holds, a template among them, and marks the seal on a term that arrives
 (`sealed`, a rider of
@@ -10320,11 +10398,25 @@ generator over such a field wait the same way, such as `upper(.c)` where
 What two values or two kinds refuse doesn't wait. A document that holds
 `%T = {a: 1, b: .a & 2}` is an error, whether or not anything uses `%T`.
 
-`aontu vet` judges the body of a type, a hidden map or a name as it's
-written, so there the `hi` of `%Range` is an `error` whatever the data
-gives. A bound that stands alone, `hi: min(.lo)`, one in a template or
-an arm, and a [`must`](#band-b-must) beside the map are judged with the
-data.
+`aontu vet` has data still to come, so there each check over a field with
+no value waits for the data, wherever the schema writes it: beside a
+kind, in a type, a hidden map or a name, in a template or in an arm. For
+`r: {lo: integer, hi: integer & min(.lo)}`:
+
+| Data | `vet` | `--no-fill` | `--partial` |
+|---|---|---|---|
+| `{"r": {"lo": 3, "hi": 4}}` | `valid` | `valid` | `valid` |
+| `{"r": {"lo": 3, "hi": 2}}` | `invalid` | `invalid` | `invalid` |
+| `{"r": {"hi": 4}}` | `incomplete` | `incomplete` | `valid` |
+
+A choice with no default, an `any`, a bound and an optional field hold no
+value yet either. A field with a default holds one, so `vet` refuses a
+check over it whatever the data, as the output does.
+
+The schema is still an `error`, whatever the data, where no data can mend
+it. `hi: integer & min(.name)` with `name: string` is one, since a string
+bounds no integer, and so is a cycle. A call over such a field,
+`upper(.c)`, isn't a check, and `vet` refuses it where the output does.
 
 The definition reads a bound over a term as the bound itself once each
 argument reads as a number or a string, by `bndOf` in

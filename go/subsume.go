@@ -874,11 +874,14 @@ func subsumeRecursion(st *subState, path []string, g0, s0, g, s Val) string {
 	return out
 }
 
+// A path in a hash form, a relative one among them, or a name.
+var holdsPathRe = regexp.MustCompile(`\$\.|%|[:*|&(,\[]\.`)
+
 // subIdentical: values of one hash form are one value (use-cases/BUGS.md
 // 64), unless a recursion inside names a definition its own document holds.
 func subIdentical(g, s Val) bool {
 	h := hcanonIdentity(g)
-	return h == hcanonIdentity(s) && !strings.Contains(h, "$.") && !strings.Contains(h, "%")
+	return h == hcanonIdentity(s) && !holdsPathRe.MatchString(h)
 }
 
 // A template sealed as it arrives is what it names, sealed as a member is (ruling 119), and a
@@ -896,11 +899,11 @@ func subNamed(st *subState, root, v Val) Val {
 		}
 		r := inner.(*RefVal)
 		k, _ := r.aliasKey()
-		if waysBack(def, []string{k}, root, r.template).open {
+		if waysBack(def, []string{k}, root, r.template, nil).open {
 			return def
 		}
 		if _, ok := st.sealed[def]; !ok {
-			st.sealed[def] = sealChild(def, false, true)
+			st.sealed[def] = sealChild(def, false, true, false)
 		}
 		return st.sealed[def]
 	}
@@ -944,10 +947,17 @@ func subUnfold(st *subState, root, v Val) Val {
 	if !ok {
 		return v
 	}
-	body := walkTarget(root, r.target)
+	body := r.definition(root)
+	if nil != body && 0 < len(r.calls) {
+		of := subCalls{body, r.key()}
+		if nil == st.pairs.under[of] {
+			st.pairs.under[of] = r.underCalls(instanceClone(body, cp(body.vpath())))
+		}
+		body = st.pairs.under[of]
+	}
 	for n := 0; nil != body && n < r.lifted; n++ {
 		if nil == st.pairs.lifts[body] {
-			st.pairs.lifts[body] = superOf(cp(body.vpath()), body, func(ref *RefVal) *RecurseVal { return recursionAt(root, ref) })
+			st.pairs.lifts[body] = superOf(cp(body.vpath()), body, func(ref *RefVal) Val { return liftedAt(root, ref) })
 		}
 		body = st.pairs.lifts[body]
 	}
@@ -966,6 +976,13 @@ type subPairs struct {
 	unfolding map[[2]Val]bool
 	// lifts is each definition a lifted recursion names, lifted once so a recursion meets it again.
 	lifts map[Val]Val
+	// under is each one a recursion names in a copy() or an open(), as those leave it.
+	under map[subCalls]Val
+}
+
+type subCalls struct {
+	body Val
+	key  string
 }
 
 type subPair struct {
@@ -980,7 +997,7 @@ type subFrame struct {
 
 func newSubPairs() *subPairs {
 	return &subPairs{running: map[subPair]int{}, settled: map[subPair]string{},
-		pending: map[subPair]int{}, unfolding: map[[2]Val]bool{}, lifts: map[Val]Val{}}
+		pending: map[subPair]int{}, unfolding: map[[2]Val]bool{}, lifts: map[Val]Val{}, under: map[subCalls]Val{}}
 }
 
 // subAssume answers yes for a pair of bags already under comparison, so

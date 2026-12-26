@@ -42,7 +42,7 @@ func newPref(v Val) *PrefVal {
 }
 
 func (p *PrefVal) resuper() {
-	p.superpeg = superOf(cp(p.path), p.lone(), func(*RefVal) *RecurseVal { return nil })
+	p.superpeg = superOf(cp(p.path), p.lone(), func(*RefVal) Val { return nil })
 }
 
 func (p *PrefVal) regate(ctx *Ctx) {
@@ -119,18 +119,20 @@ func (p *PrefVal) ownOf(ctx *Ctx, alone Val) Val {
 // Ruling 40: the parent arm lifts the default as read on its own. A template reads its paths
 // at a member, so each meets one first, and the value that holds it is read again.
 func (p *PrefVal) parentArm(ctx *Ctx) Val {
-	return unite(ctx, p.typeOver(ctx), clonePath(p.superpeg, cp(p.path)))
+	return unite(ctx, p.typeOver(ctx, false), clonePath(p.superpeg, cp(p.path)))
 }
 
-func (p *PrefVal) typeOver(ctx *Ctx) Val {
+// typeOver: in a recursion's level, a relative path the level doesn't read stays, and reads where it stands.
+func (p *PrefVal) typeOver(ctx *Ctx, level bool) Val {
 	own := p.own(ctx)
-	if nil == ctx.ownroot && (nil == own || unread(own)) {
+	if (level || nil == ctx.ownroot) && (nil == own || unread(own)) {
 		// In one document its peers are the schema's too, so what it can't read alone lifts as they let it read.
 		own = prefInnerPeg(p)
 	}
 	if nil == own {
 		return clonePath(p.superpeg, cp(p.path))
 	}
+	was := own
 	if probe := probeOf(own); nil != probe {
 		if met := trialUnify(ctx, instanceClone(own, cp(p.path)), probe); nil != met {
 			if read := p.ownOf(ctx, met); nil != read {
@@ -138,7 +140,19 @@ func (p *PrefVal) typeOver(ctx *Ctx) Val {
 			}
 		}
 	}
-	return unprobe(superOf(cp(p.path), own, func(ref *RefVal) *RecurseVal { return recursionAt(ctx.root, ref) }))
+	// Under vet the root is a meet, which holds the declared names alone; a path is found in the schema's own tree.
+	root := func(ref *RefVal) Val {
+		if _, named := ref.aliasKey(); !named && nil != ctx.ownroot {
+			return ctx.ownroot
+		}
+		return ctx.root
+	}
+	return unprobe(superOf(cp(p.path), own, func(ref *RefVal) Val {
+		if lift := liftedAt(root(ref), ref); nil != lift || !level || !ref.isRelative() {
+			return lift
+		}
+		return instanceClone(ref, cp(ref.path))
+	}), was)
 }
 
 // A trial leaves on its peer what a path there reads and the marks the arm carries, so each meets a copy.
@@ -151,45 +165,88 @@ func freshPeer(peer Val) Val {
 
 const probeKey = reservedKeyPrefix + "probe"
 
-// probeOf gives each template that holds a path a member to read it at; nil where none does.
+// probeOf gives each template that holds a path a member, or an element, to read it at; nil where none does.
 func probeOf(v Val) Val {
-	m, ok := v.(*MapVal)
-	if !ok {
-		return nil
-	}
-	out := newMap()
-	for _, k := range m.keys {
-		if kid := probeOf(m.peg[k]); nil != kid {
-			out.set(k, kid)
+	switch n := v.(type) {
+	case *MapVal:
+		out := newMap()
+		out.optional = slices.Clone(n.optional)
+		for _, k := range n.keys {
+			if kid := probeOf(n.peg[k]); nil != kid {
+				out.set(k, kid)
+			}
 		}
-	}
-	if nil != m.spread {
-		inner := probeOf(m.spread)
-		if _, isMap := m.spread.(*MapVal); nil == inner && isMap && unread(m.spread) {
-			inner = newMap()
-		} else if nil == inner && unread(m.spread) {
-			inner = top()
-		}
-		if nil != inner {
+		if inner := probeAt(n.spread); nil != inner {
 			out.set(probeKey, inner)
 		}
+		if 0 < len(out.keys) {
+			return out
+		}
+	case *ListVal:
+		peg := make([]Val, 0, len(n.peg)+1)
+		found := false
+		for _, e := range n.peg {
+			kid := probeOf(e)
+			found = found || nil != kid
+			if nil == kid {
+				kid = top()
+			}
+			peg = append(peg, kid)
+		}
+		if inner := probeAt(n.spread); nil != inner {
+			return newList(append(peg, inner))
+		}
+		if found {
+			return newList(peg)
+		}
 	}
-	if 0 == len(out.keys) {
-		return nil
-	}
-	return out
+	return nil
 }
 
-// unprobe: the member a template was read at is the template's lift.
-func unprobe(v Val) Val {
-	if m, ok := v.(*MapVal); ok {
-		for _, k := range m.keys {
-			unprobe(m.peg[k])
+func probeAt(t Val) Val {
+	if nil == t {
+		return nil
+	}
+	inner := probeOf(t)
+	if nil == inner && unread(t) {
+		switch t.(type) {
+		case *MapVal:
+			return newMap()
+		case *ListVal:
+			return newList(nil)
 		}
-		if lift, has := m.peg[probeKey]; has {
-			m.spread = lift
-			delete(m.peg, probeKey)
-			m.keys = slices.DeleteFunc(m.keys, func(k string) bool { return probeKey == k })
+		return top()
+	}
+	return inner
+}
+
+// unprobe: the member or the element a template was read at is the template's lift, and `was` is what was probed.
+func unprobe(v, was Val) Val {
+	switch n := v.(type) {
+	case *MapVal:
+		from, ok := was.(*MapVal)
+		if !ok {
+			return v
+		}
+		if lift, has := n.peg[probeKey]; has {
+			n.spread = unprobe(lift, from.spread)
+			delete(n.peg, probeKey)
+			n.keys = slices.DeleteFunc(n.keys, func(k string) bool { return probeKey == k })
+		}
+		for _, k := range n.keys {
+			unprobe(n.peg[k], from.peg[k])
+		}
+	case *ListVal:
+		from, ok := was.(*ListVal)
+		if !ok {
+			return v
+		}
+		if at := len(from.peg); at < len(n.peg) {
+			n.spread = unprobe(n.peg[at], from.spread)
+			n.peg = n.peg[:at]
+		}
+		for i, e := range n.peg {
+			unprobe(e, from.peg[i])
 		}
 	}
 	return v

@@ -18,7 +18,7 @@ import { ALIAS_NAME_RE, aliasPathSegment } from './aliasname'
 import { settledTrials, walkVals } from './walk'
 import { sealish } from './val/ConjunctVal'
 import { top } from './val/top'
-import { containsRecurseOf, declaration, throughRider, unmarked, walkTarget } from './val/RecurseVal'
+import { containsRecurseOf, declaration, throughRider, underCalls, unmarked, walkTarget } from './val/RecurseVal'
 import { failureFinding } from './vet'
 import type { VetFinding } from './vet'
 import type { TrustOptions } from './type'
@@ -803,8 +803,10 @@ function fromValRef(ctx: Ctx, path: string[], v: any): any {
 // Whether a use adds a key to what a bare close() in its name's body seals, which the definition then refuses.
 function outgrown(def: any, use: any): boolean {
   if ((true === def.isMap && true === use.isMap) || (true === def.isList && true === use.isList)) {
+    // A sealed map's spread admits no key its body lacks, where a sealed list's admits a further element.
+    const sealed = true === def.isMap && true === def.dirSealed
     return Object.keys(use.peg).some((k) => {
-      const held = def.peg[k] ?? def.spread.cj
+      const held = def.peg[k] ?? (sealed ? undefined : def.spread.cj)
       return undefined === held ? true === def.dirSealed : outgrown(held, use.peg[k])
     })
   }
@@ -892,24 +894,37 @@ function targetValue(root: any, target: string[]): any {
 }
 
 
+// Whether a recursion's definition holds a seal outside its templates: a copy() or an open() of it is a definition of its own.
+function sealedWithin(root: any, v: any, seen: Set<string>): boolean {
+  if (true === v?.isRecurse) {
+    const at = v.target.join('\u0000')
+    return !seen.has(at) && sealedWithin(root, targetValue(root, v.target), seen.add(at))
+  }
+  const kids: any[] = true === v?.isPref ? [v.peg] : true === v?.isJunction || true === v?.isBag ? Object.values(v.peg) : []
+  return true === v?.closed || kids.some((kid) => sealedWithin(root, kid, seen))
+}
+
+
 // The definition a target names, found as a recursion's walk finds it: an
 // alias by its name, any other target by its path; a taken name gains a number.
-function defOf(ctx: Ctx, target: string[]): Def | undefined {
+function defOf(ctx: Ctx, target: string[], rec?: any): Def | undefined {
   const refs = ctx.refs
-  const key = target.join('\u0000')
+  const own = true === rec?.isRecurse && 0 < rec.calls.length && sealedWithin(refs.root, rec, new Set())
+  const key = own ? rec.key : target.join('\u0000')
   const known = refs.defs.get(key)
   if (undefined !== known) {
     return known
   }
-  const value = targetValue(refs.root, target)
+  let value = targetValue(refs.root, target)
   if (undefined === value) {
     return undefined
   }
+  value = own ? underCalls(rec, value.clone(refs.actx, { dup: true, path: value.path })) : value
   const path = target.map(aliasPathSegment)
   const alias = 1 === target.length && ALIAS_NAME_RE.test(path[0])
   const declared: string[] = identityTexts(value, 'defs')
-  const base = 1 === declared.length ? declared[0] :
-    alias ? defName(path[0].slice(1)) : path.join('.')
+  const base = [1 === declared.length ? declared[0] : alias ? defName(path[0].slice(1)) : path.join('.'),
+    ...own ? rec.calls : []].join('_')
   let name = base
   for (let i = 2; refs.names.has(name); i++) {
     name = base + '_' + i
@@ -944,8 +959,8 @@ function defRef(def: Def): string {
 
 
 // A target's $ref, its definition written the first time a real walk uses it.
-function refTo(ctx: Ctx, target: string[]): any {
-  const def = defOf(ctx, target)
+function refTo(ctx: Ctx, target: string[], rec?: any): any {
+  const def = defOf(ctx, target, rec)
   if (undefined === def) {
     return undefined
   }
@@ -1206,7 +1221,7 @@ function fromValInner(ctx: Ctx, path: string[], v: any): any {
 
   // A held reference, in a template or at a recursion, names its definition.
   const target = heldTarget(v)
-  const ref = undefined === target ? undefined : refTo(ctx, target)
+  const ref = undefined === target ? undefined : refTo(ctx, target, v)
   if (undefined !== ref) {
     loseRead(ctx, path, [(target as string[]).join('\u0000')])
     return ref
@@ -1472,8 +1487,8 @@ const SEAL_LOST = 'close() seals what this template makes where it is read, and 
 
 // The definition a held reference or a recursion names, where its path is written out.
 function heldTarget(v: any): string[] | undefined {
-  const target = true === v.isRecurse ? v.target : true === v.isRef && true === v.absolute ?
-    v.peg : undefined
+  const target = true === v.isRecurse && undefined === v.rel ? v.target :
+    true === v.isRef && true === v.absolute ? v.peg : undefined
   return undefined !== target && target.every((t: any) => 'string' === typeof t) ? target : undefined
 }
 

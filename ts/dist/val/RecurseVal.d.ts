@@ -10,15 +10,24 @@ declare class RecurseVal extends FeatureVal {
     counts: Counts;
     xc: number;
     reask: Val | undefined;
+    rel: any;
+    away: boolean;
     lifted: number;
+    calls: string[];
+    seals: boolean;
     constructor(spec: ValSpec, ctx?: AontuContext);
     clone(ctx: AontuContext, spec?: ValSpec): Val;
     lift(ctx: AontuContext): Val;
+    within(call: string): void;
+    uncopied(): void;
     private sameTarget;
+    private overCalled;
+    private sameRel;
     same(peer: any): boolean;
     private asked;
     private beside;
     private body;
+    definition(root: any): Val | undefined;
     private lifts;
     level(ctx: AontuContext): Val | undefined;
     unify(peer: Val, ctx: AontuContext): Val;
@@ -27,6 +36,7 @@ declare class RecurseVal extends FeatureVal {
     get canon(): string;
     gen(ctx: AontuContext): undefined;
 }
+export declare function underCalls(rec: RecurseVal, level: any): Val;
 declare function walkTarget(root: any, target: string[]): Val | undefined;
 export declare function standingPath(root: any, path: string[], counts: Counts, final?: boolean): string[] | undefined;
 export declare function standsNow(root: any, path: string[], counts: Counts): string[];
@@ -38,5 +48,7 @@ export declare function recursionAt(root: any, ref: any): RecurseVal | undefined
 declare function markCopied(level: Val, target: string): void;
 declare function bumpRecurse(v: any, xc: number): void;
 declare function containsRecurseOf(v: any, target: string[], root?: any, links?: boolean): boolean;
+declare const isRelative: (ref: any) => boolean;
+declare function leadsAs(ref: any, target: string[]): any;
 declare function leadsBack(ctx: AontuContext, ref: any, v: Val, target: string[]): boolean | undefined;
-export { RecurseVal, bumpRecurse, containsRecurseOf, leadsBack, markCopied, unmarked, walkTarget, };
+export { RecurseVal, bumpRecurse, containsRecurseOf, isRelative, leadsAs, leadsBack, markCopied, unmarked, walkTarget, };

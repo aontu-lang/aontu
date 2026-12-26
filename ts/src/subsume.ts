@@ -26,7 +26,7 @@ import { BigDecimalVal } from './val/BigDecimalVal'
 import { BooleanVal } from './val/BooleanVal'
 import { NullVal } from './val/NullVal'
 import { prefInnerPeg } from './val/PrefVal'
-import { containsRecurseOf, recursionAt, walkTarget } from './val/RecurseVal'
+import { containsRecurseOf, recursionAt, underCalls, walkTarget } from './val/RecurseVal'
 import { superOf } from './val/SuperFuncVal'
 import { arrived, mayBag } from './val/CloseFuncVal'
 
@@ -718,7 +718,7 @@ function subsumeRecursion(
 // recursion inside names a definition its own document holds.
 function identical(g: any, s: any): boolean {
   const h = hcanon(g, true)
-  return h === hcanon(s, true) && !/\$\.|%/.test(h)
+  return h === hcanon(s, true) && !/\$\.|%|[:*|&(,[]\./.test(h)
 }
 
 
@@ -784,10 +784,15 @@ function unfold(state: SubState, general: boolean, v: any): any {
   }
   const { root, ctx } = sideOf(state, general)
   const lifts = state.pairs.lifts
-  let body: any = walkTarget(root, v.target)
+  let body: any = v.definition(root)
+  if (undefined !== body && 0 < v.calls.length) {
+    const key = general + v.key
+    lifts.has(key) || lifts.set(key, underCalls(v, body.clone(ctx, { dup: true, path: body.path })))
+    body = lifts.get(key)
+  }
   for (let n = 0; undefined !== body && n < v.lifted; n++) {
     if (!lifts.has(body)) {
-      lifts.set(body, superOf(ctx, body, (ref) => recursionAt(root, ref)))
+      lifts.set(body, superOf(ctx, body, (ref) => recursionAt(root, ref)?.lift(ctx)))
     }
     body = lifts.get(body)
   }

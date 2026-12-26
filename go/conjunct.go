@@ -78,35 +78,43 @@ func templateKey(cj Val) string {
 			}
 		}
 	}
-	return key + sealsOf(cj, "")
+	return key + sealsOf(cj, "", true)
 }
 
-// sealsOf is each seal a value holds, by its place: a sealed bag, and a seal that arrives.
-func sealsOf(v Val, at string) string {
+// sealsOf is each seal a value holds, by its place: a sealed bag, and a seal that arrives. lent tells one a
+// copy lifts.
+func sealsOf(v Val, at string, lent bool) string {
 	out := ""
+	seal := func(lifts bool) {
+		if lent && lifts {
+			out += "\x03" + at
+		} else {
+			out += "\x01" + at
+		}
+	}
 	kids := func(peg []Val) {
 		for i, t := range peg {
-			out += sealsOf(t, at+"\x02"+itoa(i))
+			out += sealsOf(t, at+"\x02"+itoa(i), lent)
 		}
 	}
 	switch n := v.(type) {
 	case *MapVal:
 		if n.closed {
-			out += "\x01" + at
+			seal(n.lent)
 		}
 		for _, k := range sortedKeys(n.peg) {
-			out += sealsOf(n.peg[k], at+"\x02"+k)
+			out += sealsOf(n.peg[k], at+"\x02"+k, lent)
 		}
-		out += sealsOf(n.spread, at+"\x02&")
+		out += sealsOf(n.spread, at+"\x02&", lent)
 	case *ListVal:
 		if n.closed {
-			out += "\x01" + at
+			seal(n.lent)
 		}
 		kids(n.peg)
-		out += sealsOf(n.spread, at+"\x02&")
+		out += sealsOf(n.spread, at+"\x02&", lent)
 	case *FuncVal:
 		if n.arrives {
-			out += "\x01" + at
+			seal(n.lent)
 		}
 		kids(n.peg)
 	case *ConjunctVal:
@@ -114,7 +122,7 @@ func sealsOf(v Val, at string) string {
 	case *DisjunctVal:
 		kids(n.peg)
 	case *PrefVal:
-		out += sealsOf(n.peg, at+"\x02")
+		out += sealsOf(n.peg, at+"\x02", lent)
 	}
 	return out
 }
@@ -280,6 +288,10 @@ func (c *ConjunctVal) Unify(peer Val, ctx *Ctx) Val {
 			outvals = append(outvals, t0)
 			t0 = t1
 			continue
+		}
+		if rec, ok := t0.(*RecurseVal); ok && closes(t1) {
+			t0 = clonePath(rec, rec.path)
+			t0.(*RecurseVal).uncopied()
 		}
 		// A close() a term that is no bag would drop seals the bag met before it, or waits for one to come.
 		if closes(t1) && !bagOrDrives(t0) {
@@ -508,7 +520,7 @@ func lastBag(vs []Val) int {
 
 // sealsMade gives a member a sealed bag finds still to be made a seal of its own, which waits for its
 // value (ruling 128).
-func sealsMade(child Val) Val {
+func sealsMade(child Val, lent bool) Val {
 	terms := []Val{child}
 	if c, ok := child.(*ConjunctVal); ok {
 		terms = c.peg
@@ -517,7 +529,7 @@ func sealsMade(child Val) Val {
 		return child
 	}
 	s := newSeal(true)
-	s.beneath = true
+	s.beneath, s.lent = true, lent
 	out := newConjunct(append(slices.Clone(terms), s))
 	out.path = cp(child.vpath())
 	out.site.sp, out.site.spu, out.site.url, out.site.src = child.pos(), child.posu(), child.srcurl(), child.srctext()
@@ -625,7 +637,7 @@ func norm(terms []Val, carried *[]Val, lift bool) []Val {
 	sort.SliceStable(expand, func(i, j int) bool {
 		return expand[i].cjo() < expand[j].cjo()
 	})
-	// A repeated waiting match or default adds nothing, nor a residual met again.
+	// A repeated waiting match, check or default adds nothing, nor a residual met again.
 	seen := map[string]bool{}
 	out := expand[:0]
 	for _, t := range expand {
@@ -634,6 +646,8 @@ func norm(terms []Val, carried *[]Val, lift bool) []Val {
 			key = f.Canon()
 		} else if r, ok := t.(*RecurseVal); ok {
 			key = "\x00" + r.key()
+		} else if c, ok := t.(*ConstraintVal); ok && nil != c.pending {
+			key = c.Canon() + "\x00" + strings.Join(c.path, "\x00")
 		} else if waitsDefault(t) && !rides(t) {
 			key = t.Canon()
 		}

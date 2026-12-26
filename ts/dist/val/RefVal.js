@@ -10,6 +10,9 @@ exports.landedAt = landedAt;
 exports.landsOnly = landsOnly;
 exports.member = member;
 exports.meetTemplates = meetTemplates;
+exports.asRead = asRead;
+exports.pendingCall = pendingCall;
+exports.rereadAt = rereadAt;
 const utility_1 = require("../utility");
 const type_1 = require("../type");
 const aliasname_1 = require("../aliasname");
@@ -73,7 +76,10 @@ function asRead(v, arm = false) {
     if (!(v.reread ?? []).some((t) => placed(t))) {
         v.reread = undefined;
     }
-    if (true === v.isConjunct) {
+    if (true === v.isRecurse) {
+        v.away = undefined === v.reread;
+    }
+    else if (true === v.isConjunct) {
         v.peg.forEach((t) => asRead(t, arm));
     }
     else if (true === v.isDisjunct) {
@@ -97,14 +103,20 @@ function asData(v, back = false) {
     return v;
 }
 // A copy reads each relative path again where it stands (ruling 26), and a call made again (`made`) its arguments.
-function rereadAt(ctx, v, path, made) {
-    const terms = v.reread;
+// `back` reads only what leads back so.
+const isTyped = (v) => true === v?.mark?.type || true === v?.isTypeFunc ||
+    (true === v?.isHideFunc && isTyped(v.peg[0]));
+function rereadAt(ctx, v, path, made, back = false) {
+    // A level reads again a relative path that leads back, and what one reads in a meet.
+    const terms = !back || undefined !== v.rel || v.reread?.some((t) => t.back) ?
+        v.reread : undefined;
     if (undefined !== terms) {
         const again = terms.map((t) => {
             const c = t.clone(ctx, { path, dup: true });
             (0, Val_1.repathInstance)(c, path);
             c.reread = undefined;
             c.again = true === c.isRef;
+            c.back = false;
             return rereadAt(ctx, c, path, true);
         });
         const out = 1 === again.length ? again[0] :
@@ -117,7 +129,7 @@ function rereadAt(ctx, v, path, made) {
     for (const k of true === v.isPref ? ['peg'] : Object.keys(kids ?? {})) {
         // A list's position is a number in a path, as the parser records it.
         const at = true === v.isMap ? [...path, k] : true === v.isList ? [...path, +k] : path;
-        const kid = rereadAt(ctx, kids[k], at, beneath(v, made));
+        const kid = rereadAt(ctx, kids[k], at, beneath(v, made), back);
         if (kid !== kids[k]) {
             kids[k] = kid;
             v.dc = 0;
@@ -267,7 +279,7 @@ function meetTemplates(a, b, ctx, why) {
         return (0, unify_1.unite)(tctx, own, met, why);
     }
     const terms = (t) => true === t.isConjunct ? t.peg : [t];
-    const known = new Set(terms(own).map(BagVal_1.templateKey));
+    const known = new Set(terms(own).map((t) => (0, BagVal_1.templateKey)(t)));
     const more = terms(met).filter((t) => !known.has((0, BagVal_1.templateKey)(t)));
     return 0 === more.length ? a : a.place(new ConjunctVal_1.ConjunctVal({ peg: [...terms(own), ...more], path: a.path }, ctx));
 }
@@ -301,17 +313,22 @@ function callHolds(ctx, refpath) {
     return ctx._callAt === refpath.slice(0, at).join('\u0000') && undefined !== heldAt(ctx, refpath, at);
 }
 // Met with what they have; one a later meet could still narrow waits (null). A path read while they meet
-// takes only what is done there, as it can lead back here.
+// takes only what is done there, as it can lead back here, and one that does waits.
 function heldMet(ctx, mine, held, refpath, at) {
     let met = mine;
     let waits = true !== ctx.settle;
+    const around = ctx._meetsHeld ?? [];
+    const here = refpath.join('\u0000');
+    if (around.includes(here)) {
+        return null;
+    }
     const mctx = Object.create(ctx);
-    mctx._meetsHeld = true;
+    mctx._meetsHeld = [...around, here];
     for (const beside of besideArm(ctx, held, refpath, at)) {
         const theirs = below(beside);
         waits ||= undefined === theirs ? (0, PrefVal_1.lends)(...beside) : !theirs.done;
         if (undefined !== theirs && true !== met.isScalar && met.done &&
-            (theirs.done || true !== ctx._meetsHeld)) {
+            (theirs.done || 0 === around.length)) {
             met = (0, FuncBaseVal_1.trialUnify)(mctx, met.clone(ctx, { path: met.path }), (0, PrefVal_1.freshPeer)(ctx, theirs)) ?? met;
         }
     }
@@ -517,7 +534,8 @@ class RefVal extends FeatureVal_1.FeatureVal {
                     out = (0, err_1.makeNilErr)(ctx, 'ref[' + this.peg + ']', this, peer);
                 }
                 else if (this.samePath(peer)) {
-                    out = this;
+                    // Beside the path itself, a copy() of it opens nothing.
+                    out = this.copyFound ? peer : this;
                 }
                 else {
                     this.dc = type_1.DONE === this.dc ? type_1.DONE : this.dc + 1;
@@ -656,7 +674,7 @@ class RefVal extends FeatureVal_1.FeatureVal {
                 out = (0, err_1.makeNilErr)(ctx, 'path_cycle', this);
             }
             else {
-                out = this.residual(target, ctx);
+                out = this.residual(target, 0, ctx);
             }
         }
         else {
@@ -833,6 +851,7 @@ class RefVal extends FeatureVal_1.FeatureVal {
             }
             else if (pI === refpath.length) {
                 out = node;
+                const target = (0, RecurseVal_1.isRelative)(this) ? reduced : spelled;
                 if (undefined !== ctx.reads && null != node) {
                     // The root's own address is `$`, as the coverage walk spells
                     // it: a dot with nothing after it would match no path there.
@@ -864,9 +883,11 @@ class RefVal extends FeatureVal_1.FeatureVal {
                 }
                 // A check's own member that names the one it is met with copies it, and a path back in the copy is the recursion.
                 else if (null != out && !snap && refpath.join('\u0000') !== this.path.join('\u0000') &&
-                    (true === (back = (0, RecurseVal_1.leadsBack)(ctx, this, out, spelled)) ||
+                    (true === (back = (0, RecurseVal_1.leadsBack)(ctx, this, out, target)) ||
                         (undefined === back && (undefined !== this.aliasKey || !pendingCall(out))))) {
-                    out = this.residual([...spelled], ctx, undefined === back);
+                    const typed = isTyped(out);
+                    out = this.residual([...target], own, ctx, undefined === back);
+                    out.seals = true === this.across && !this.copyFound && typed;
                 }
                 // A hide() or type() still to settle is waited for, unless it reached back here above, or it never will.
                 else if (null != out && !snap && !this.mark._hide_found && true !== ctx.still &&
@@ -953,14 +974,18 @@ class RefVal extends FeatureVal_1.FeatureVal {
         return out;
     }
     // The recursion this path is, written where the path is.
-    residual(target, ctx, unsure) {
+    residual(target, own, ctx, unsure) {
         const reask = unsure ? this.clone(ctx, { path: this.path }) : undefined;
         if (undefined !== reask) {
             reask.template = this.template;
         }
-        const rec = new RecurseVal_1.RecurseVal({ target, xc: this.rxc, counts: this.counts(0), reask }, ctx);
+        const rec = new RecurseVal_1.RecurseVal({ target, xc: this.rxc, counts: this.counts(own), reask, rel: (0, RecurseVal_1.leadsAs)(this, target) }, ctx);
+        this.back = undefined !== rec.rel;
         rec.site = new site_1.Site(this.site);
         rec.path = [...this.path];
+        if (this.copyFound) {
+            rec.within('copy');
+        }
         return rec;
     }
     detectRefCycle(ctx) {
@@ -1049,7 +1074,7 @@ class RefVal extends FeatureVal_1.FeatureVal {
             sameSteps(this.froot, peer.froot) && sameSteps(this.peg, peer.peg);
     }
     same(peer) {
-        return this.samePath(peer) && this.waits === peer.waits;
+        return this.samePath(peer) && this.waits === peer.waits && this.copyFound === peer.copyFound;
     }
     clone(ctx, spec) {
         let out = super.clone(ctx, {
@@ -1070,6 +1095,7 @@ class RefVal extends FeatureVal_1.FeatureVal {
         out.unbound = this.unbound;
         out.froot = (0, Val_1.landing)(this, out.path);
         out.written = this.written;
+        out.back = this.back;
         return out;
     }
     // THE KEY THIS REFERENCE RESOLVES AGAINST, or undefined for a path
@@ -1134,6 +1160,6 @@ class RefVal extends FeatureVal_1.FeatureVal {
             this.prefix ? 'prefix' : '',
         ].filter(p => '' != p).join(',');
     }
-} /* node:coverage ignore next 14 */
+} /* node:coverage ignore next 17 */
 exports.RefVal = RefVal;
 //# sourceMappingURL=RefVal.js.map

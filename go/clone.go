@@ -280,7 +280,7 @@ func clonePathKind(v Val, path []string, deep bool) Val {
 		// A waiting atom's arguments are not: a trial settles them in place.
 		// One that a bag still settling has opened again is settled in a copy.
 		c := *n
-		c.path, c.kept = cp(path), ""
+		c.path, c.kept, c.admits = cp(path), "", nil
 		if nil != n.pending {
 			args := make([]Val, len(n.pending.args))
 			for i, a := range n.pending.args {
@@ -309,9 +309,7 @@ func clonePathKind(v Val, path []string, deep bool) Val {
 		// The source site travels with the clone (TS Val.clone copies
 		// site.row/col), so a ref-carried bag still frames at its brace.
 		out.site.sp = n.site.sp
-		out.closed = n.closed
-		out.opened = n.opened
-		out.dirSealed, out.isData = n.dirSealed, n.isData
+		out.seals, out.isData = n.seals, n.isData
 		out.optional = append([]string{}, n.optional...)
 		out.aliasKeys = append([]string{}, n.aliasKeys...)
 		if n.spread != nil {
@@ -327,9 +325,7 @@ func clonePathKind(v Val, path []string, deep bool) Val {
 		out.dc = n.dc
 		out.path = overlayPath(path, n.path)
 		out.site.sp = n.site.sp
-		out.closed = n.closed
-		out.opened = n.opened
-		out.dirSealed, out.isData, out.was, out.told = n.dirSealed, n.isData, n.was, n.told
+		out.seals, out.isData, out.was, out.told = n.seals, n.isData, n.was, n.told
 		if n.spread != nil {
 			out.spread = cloneAt(n.spread, append(cp(out.path), "&"), deep)
 		}
@@ -379,7 +375,7 @@ func clonePathKind(v Val, path []string, deep bool) Val {
 		// level it came from left off (BUGS.md §57).
 		out := &RefVal{absolute: n.absolute, prefix: n.prefix, hideFound: n.hideFound, copyFound: n.copyFound,
 			expansion: n.expansion, rxc: n.rxc, quoted: n.quoted, global: n.global, filed: n.filed, fileDepth: n.fileDepth,
-			unbound: n.unbound, source: n.asWritten()}
+			unbound: n.unbound, back: n.back, source: n.asWritten()}
 		out.dc = n.dc
 		out.site.sp = n.site.sp
 		// A `&`-spelt path (rootPaths) overlaid on an instance's drops the marker the instance has no segment for.
@@ -421,7 +417,7 @@ func clonePathKind(v Val, path []string, deep bool) Val {
 		copyMarks(out, n)
 		return out
 	case *FuncVal:
-		out := &FuncVal{name: n.name, prepared: n.prepared, declared: n.declared, keyed: n.keyed, arrives: n.arrives, captured: n.captured, copyMade: n.copyMade, asks: n.asks}
+		out := &FuncVal{name: n.name, prepared: n.prepared, declared: n.declared, keyed: n.keyed, arrives: n.arrives, lent: n.lent, captured: n.captured, copyMade: n.copyMade, asks: n.asks}
 		out.dc = n.dc
 		out.site.sp = n.site.sp
 		out.path = overlayPath(path, n.path)

@@ -517,9 +517,12 @@ type ConstraintVal struct {
 	// twin carries the same string.
 	invalidWhy string
 	overKind   bool
-	// kept: why a must's condition stays as written, for a copy of its place to read again: it reads the "place", or a
-	// kind the "data" replaces.
+	// kept: why a check stays as written, for a copy of its place to read again: it reads the "place", or a kind the
+	// "data" replaces.
 	kept string
+	// admits: what a check that waits for the data may still admit, nil where that is anything. late: it meets last.
+	admits []string
+	late   bool
 	// asked: the call as written, where a kind refused it.
 	asked string
 	// sites is the call each part of a residual met from several was
@@ -557,6 +560,45 @@ func byValue(atom string, args []Val) []Val {
 	return out
 }
 
+// argKinds and peerKinds: the kinds an atom reads and admits; one that names none here reads any that orders, and
+// admits what it read.
+var textKinds = []string{"string", "path"}
+var argKinds = map[string][]string{
+	"re": {"string"}, "format": {"string"}, "unique": {"string"}, "must": {"string"},
+	"mulof": {"number"}, "len": {"number"}, "nof": {"number"}, "contains": {"number"},
+}
+var peerKinds = map[string][]string{
+	"re": textKinds, "format": textKinds, "unique": {"bag"}, "contains": {"bag"}, "must": nil, "nof": nil,
+	"len": append([]string{"string", "path", "bag"}, sizedTypes()...),
+}
+
+func sizedTypes() []string {
+	out := []string{}
+	for _, t := range scalarTypes {
+		if nil != t.size {
+			out = append(out, t.name)
+		}
+	}
+	return out
+}
+
+// values: what an atom reads as a value.
+func (c *ConstraintVal) values(args []Val) []Val {
+	at, some := valueArgs[c.pending.atom]
+	out := []Val{}
+	for i, a := range atomArgs(c.pending.atom, args) {
+		if !some || slices.Contains(at, i) {
+			out = append(out, a)
+		}
+	}
+	return out
+}
+
+// readsKind: a value still a kind, or a default the data may replace, is among what was read.
+func readsKind(read []Val) bool {
+	return !slices.ContainsFunc(read, Val.Nil) && slices.ContainsFunc(read, func(a Val) bool { return !given(a) })
+}
+
 // coverKeys are what a cover record of rest() may hold: the condition on
 // the whole value, and the trial schemas of the keys and members it
 // evaluates.
@@ -567,7 +609,7 @@ func (c *ConstraintVal) bandBs() int {
 }
 
 func (c *ConstraintVal) cjo() int {
-	if c.refusedLate || nil != c.count || c.uniq || 0 < len(c.uniqBy) || 0 < c.bandBs()+len(c.contains) ||
+	if c.refusedLate || c.late || nil != c.count || c.uniq || 0 < len(c.uniqBy) || 0 < c.bandBs()+len(c.contains) ||
 		(nil != c.pending && lateAtom(c.pending.atom)) {
 		return sizingCjo
 	}
@@ -1106,8 +1148,39 @@ func taken(v Val) Val {
 	return value
 }
 
+// awaitsData: whether the data may still give the values a check was refused for want of, and one the peer takes.
+func (c *ConstraintVal) awaitsData(written, read []Val, peer Val) bool {
+	c.admits = nil
+	if !slices.ContainsFunc(written, readsField) ||
+		slices.ContainsFunc(read, func(a Val) bool { return generates(a) && defaulted(a) }) {
+		return false
+	}
+	atom := c.pending.atom
+	var over []string
+	for _, a := range read {
+		if need, named := argKinds[atom]; named {
+			over = narrow(over, narrow(mayBe(a), need))
+		} else {
+			over = narrow(over, orders(mayBe(a)))
+		}
+	}
+	met := mayBe(peer)
+	admits, named := peerKinds[atom]
+	if !named {
+		admits, met = over, orders(met)
+	}
+	if none(over) || none(narrow(admits, met)) {
+		return false
+	}
+	c.admits = admits
+	return true
+}
+
 func (c *ConstraintVal) settle(peer Val, ctx *Ctx) Val {
 	settled, moved := true, false
+	if "must" != c.pending.atom {
+		c.kept = ""
+	}
 	args := make([]Val, 0, len(c.pending.args))
 	for i, arg := range c.pending.args {
 		next := arg
@@ -1119,6 +1192,8 @@ func (c *ConstraintVal) settle(peer Val, ctx *Ctx) Val {
 		} else if DONE != arg.Dc() {
 			if "must" == c.pending.atom && 0 == i {
 				next = c.condition(ctx, arg, peer)
+			} else if ctx.awaits {
+				next = driveArg(ctx, cloneAt(arg, arg.vpath(), true))
 			} else {
 				next = driveArg(ctx, arg)
 			}
@@ -1135,6 +1210,44 @@ func (c *ConstraintVal) settle(peer Val, ctx *Ctx) Val {
 	built.mtype = c.mtype
 	built.mhide = c.mhide
 
+	if ctx.awaits {
+		read := c.values(args)
+		held := slices.ContainsFunc(read, func(a Val) bool { k, ok := a.(*ConstraintVal); return ok && "data" == k.kept })
+		// A check written in the argument that has settled read its values already.
+		wrote := c.values(c.pending.args)
+		var open []Val
+		for i, a := range read {
+			if len(wrote) == len(read) {
+				if _, check := wrote[i].(*ConstraintVal); check && DONE == a.Dc() && !overOpen(a, false) {
+					continue
+				}
+			}
+			open = append(open, a)
+		}
+		if held || (settled && "" != built.invalid && !slices.ContainsFunc(read, Val.Nil) && readsKind(open)) {
+			// A path to a check that waits is no argument yet, whatever kinds that check admits.
+			if c.awaitsData(wrote, read, peer) ||
+				(held && slices.ContainsFunc(c.pending.args, func(a Val) bool { _, ref := a.(*RefVal); return ref })) {
+				c.kept, c.late = "data", true
+				args, settled, moved = c.pending.args, false, false
+			} else if held {
+				ctx.awaits = false
+				defer func() { ctx.awaits = true }()
+				return c.settle(peer, ctx)
+			}
+		}
+		if slices.ContainsFunc(args, func(a Val) bool { return overOpen(a, false) }) {
+			c.kept = "data"
+		}
+		// Kept as read, checks that read each other would double at every pass.
+		for i, a := range args {
+			if _, choice := a.(*DisjunctVal); choice && isRef(c.pending.args[i]) && unsettled(a) {
+				args, settled, moved = c.pending.args, false, false
+				break
+			}
+		}
+	}
+
 	waiting := func() *ConstraintVal {
 		again := *c
 		again.pending = &constraintPending{atom: c.pending.atom, args: args}
@@ -1142,10 +1255,7 @@ func (c *ConstraintVal) settle(peer Val, ctx *Ctx) Val {
 	}
 
 	if settled {
-		at, some := valueArgs[c.pending.atom]
-		for i, a := range args {
-			built.overKind = built.overKind || ("" != built.invalid && (!some || slices.Contains(at, i)) && !given(a))
-		}
+		built.overKind = "" != built.invalid && readsKind(c.values(args))
 		if built.overKind {
 			built.asked = c.pending.atom + "(" + askedText(c.pending.args) + ")"
 		}
@@ -1177,8 +1287,13 @@ func (c *ConstraintVal) settle(peer Val, ctx *Ctx) Val {
 	// another waiting atom sees no progress, not a new term.
 	if !moved {
 		built = c
-	} else if nil == built.pending {
-		built = waiting()
+	} else {
+		if nil == built.pending {
+			built = waiting()
+		}
+		if ctx.awaits {
+			built.kept, built.admits = c.kept, c.admits
+		}
 	}
 	if nil == peer || isTop(peer) {
 		return built
@@ -2419,6 +2534,101 @@ func readsPlace(v Val, place []string) bool {
 		}
 	}
 	return slices.ContainsFunc(kids, func(c Val) bool { return nil != c && readsPlace(c, place) })
+}
+
+// readsField: whether it reads a path to a field, whose value the data may give, unlike a name's.
+func readsField(v Val) bool {
+	return holdsPath(v, func(t *RefVal) bool { _, named := t.aliasKey(); return !named })
+}
+
+// mayBe: the kinds a value may still turn out to be, nil where that is any.
+func mayBe(v Val) []string {
+	switch t := v.(type) {
+	case *PrefVal:
+		return mayBe(t.peg)
+	case *DisjunctVal:
+		out := []string{}
+		for _, m := range t.peg {
+			arm := mayBe(m)
+			if nil == arm {
+				return nil
+			}
+			out = append(out, arm...)
+		}
+		return out
+	case *ConjunctVal:
+		var out []string
+		for _, m := range t.peg {
+			out = narrow(out, mayBe(m))
+		}
+		return out
+	case *MapVal, *ListVal, *MapKindVal, *ListKindVal:
+		return []string{"bag"}
+	case *ConstraintVal:
+		if nil != t.admits {
+			return t.admits
+		}
+		if t.pathKind {
+			return []string{"path"}
+		}
+		if "" != t.domain {
+			return []string{t.domain}
+		}
+	case *ScalarKindVal:
+		return []string{kindName(t.kind)}
+	case *ScalarVal:
+		return []string{kindName(t.kind)}
+	}
+	return nil
+}
+
+func kindName(k Kind) string {
+	if t := typeOfKind(k); nil != t {
+		return t.name
+	}
+	switch k {
+	case KindString:
+		return "string"
+	case KindPath:
+		return "path"
+	case KindBoolean, KindNull:
+		return "none"
+	}
+	return "number"
+}
+
+func none(kinds []string) bool { return nil != kinds && 0 == len(kinds) }
+
+func narrow(a, b []string) []string {
+	if nil == a {
+		return b
+	}
+	if nil == b {
+		return a
+	}
+	out := []string{}
+	for _, k := range a {
+		if slices.Contains(b, k) {
+			out = append(out, k)
+		}
+	}
+	return out
+}
+
+// orders: text and a path order against each other, and a truth, a null, a map and a list against nothing.
+func orders(kinds []string) []string {
+	if nil == kinds {
+		return nil
+	}
+	out := []string{}
+	for _, k := range kinds {
+		if slices.Contains(textKinds, k) {
+			out = append(out, textKinds...)
+		} else if "none" != k && "bag" != k {
+			out = append(out, k)
+		}
+	}
+	return out
 }
 
 func holdsNil(v Val, only func(Val) bool) bool {

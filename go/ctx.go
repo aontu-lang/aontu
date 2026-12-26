@@ -32,7 +32,9 @@ type Ctx struct {
 	fixroot   Val
 	ownroot   Val
 	names     Val
-	settle    bool
+	// lifting: the recursions a level of which is being lifted, before any data.
+	lifting []string
+	settle  bool
 	// still: a settling pass changed nothing, so what still waits, waits for nothing.
 	still bool
 	// aside: only a copy reads what stands here, a declaration's body or one a type() or a hide() marks.
@@ -40,7 +42,9 @@ type Ctx struct {
 	// tmpl: templates meet, so what a path within them names stands at a member, not here.
 	tmpl bool
 	// judged: a verdict is on the schema as written, so what only a copy reads counts in it too.
-	judged   bool
+	judged bool
+	// awaits: the data are still to come, or meet the schema here, so a check over a field with no value waits for one.
+	awaits   bool
 	vars     map[string]Val // user-provided variables, resolved by $name
 	collect  bool
 	dropped  bool
@@ -88,7 +92,7 @@ type Ctx struct {
 
 	// The arm a disjunction holds at a path, with the peer it meets.
 	armAt     map[string]heldArm
-	meetsHeld bool
+	meetsHeld []string
 
 	// The place of the call whose argument is read: an arm written there stands at no place of the document.
 	callAt []string
@@ -233,8 +237,8 @@ func (c *Ctx) view(places []string) []any {
 		return "" == key ||
 			slices.ContainsFunc(places, func(to string) bool { return strings.HasPrefix(to, key+"\x00") })
 	}
-	out := []any{c.settle, c.still, c.aside, c.tmpl, c.judged, c.starred, c.apart, c.argsnap, c.argseen, c.checkArg,
-		strings.Join(c.callAt, "\x00"), c.meetsHeld, c.matchRead, strings.Join(c.feeds, "\x00")}
+	out := []any{c.settle, c.still, c.aside, c.tmpl, c.judged, c.starred, c.apart, strings.Join(c.lifting, "\x01"), c.argsnap, c.argseen, c.checkArg,
+		strings.Join(c.callAt, "\x00"), strings.Join(c.meetsHeld, "\x01"), c.matchRead, strings.Join(c.feeds, "\x00")}
 	if isRefused(places) {
 		return append(out, c.heldNow)
 	}

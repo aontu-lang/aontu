@@ -954,6 +954,10 @@ function lockOf(app) {
         Assert.match(Fs.readFileSync(Path.join(app, 'pkg.aontu'), 'utf8'), /^# "corp.example\/service" was here/);
         Fs.writeFileSync(Path.join(app, 'pkg.aontu'), 'dep: {');
         Assert.match((0, pkg_net_1.editDeps)(app, { op: 'add', key: 'corp.example/service', v: '1.4.2' }, options), /did not take/);
+        // A second version for an entry leaves a file that does not evaluate.
+        Fs.writeFileSync(Path.join(app, 'pkg.aontu'), 'dep: {"corp.example/service": {v: "1.4.2"}}\n');
+        Assert.match((0, pkg_net_1.editDeps)(app, { op: 'add', key: 'corp.example/service', v: '1.4.3' }, options), /did not take/);
+        Assert.equal(Fs.readFileSync(Path.join(app, 'pkg.aontu'), 'utf8'), 'dep: {"corp.example/service": {v: "1.4.2"}}\n');
         Fs.writeFileSync(Path.join(app, 'pkg.aontu'), 'dep: {}');
         Assert.equal((0, pkg_net_1.editDeps)(app, { op: 'add', key: 'corp.example/service', v: '1.4.2' }, options), undefined);
         Assert.equal(Fs.readFileSync(Path.join(app, 'pkg.aontu'), 'utf8'), 'dep: {}\ndep: "corp.example/service": { v: "1.4.2" }\n');
@@ -1562,8 +1566,6 @@ function lockOf(app) {
             return { server, url: 'http://127.0.0.1:' + server.address().port };
         };
         const saved = { ...pkg_net_1.REQUEST_LIMITS };
-        pkg_net_1.REQUEST_LIMITS.stallMs = 300;
-        pkg_net_1.REQUEST_LIMITS.publishMs = 300;
         const parts = { manifest: new Uint8Array(), proof: new Uint8Array(), archive: new Uint8Array() };
         const reached = [];
         const servers = [
@@ -1576,11 +1578,11 @@ function lockOf(app) {
                 let n = 0;
                 const tick = setInterval(() => {
                     res.write('x');
-                    if (8 === ++n) {
+                    if (20 === ++n) {
                         clearInterval(tick);
                         res.end();
                     }
-                }, 50);
+                }, 100);
             }),
             await listen((req, res) => {
                 reached.push(req.headers.authorization ?? '');
@@ -1594,15 +1596,21 @@ function lockOf(app) {
         }));
         try {
             const [mute, halt, slow, , moved] = servers;
+            // A busy machine can only lengthen a wait: the limit is short where
+            // no answer is the answer, and out of its reach where one must come.
+            pkg_net_1.REQUEST_LIMITS.stallMs = 300;
+            pkg_net_1.REQUEST_LIMITS.publishMs = 300;
             Assert.equal((await (0, pkg_net_1.defaultHttp)().get(mute.url + '/x')).status, 0);
             Assert.equal((await (0, pkg_net_1.defaultHttp)().get(halt.url + '/x')).status, 0);
-            const got = await (0, pkg_net_1.defaultHttp)().get(slow.url + '/x');
-            Assert.equal(got.status, 200);
-            Assert.equal(Buffer.from(got.body).toString(), 'xxxxxxxx');
             Assert.equal((await (0, pkg_net_1.defaultHttp)().post(mute.url + '/v1/publish', parts, 'tok')).status, 0);
             Assert.equal((await (0, pkg_net_1.defaultHttp)().post(halt.url + '/v1/publish', parts, 'tok')).status, 0);
             Assert.equal((await (0, pkg_net_1.defaultHttp)().get(':bad url')).status, 0);
             Assert.equal((await (0, pkg_net_1.defaultHttp)().post(':bad url', parts, '')).status, 0);
+            pkg_net_1.REQUEST_LIMITS.stallMs = 1500;
+            pkg_net_1.REQUEST_LIMITS.publishMs = saved.publishMs;
+            const got = await (0, pkg_net_1.defaultHttp)().get(slow.url + '/x');
+            Assert.equal(got.status, 200);
+            Assert.equal(Buffer.from(got.body).toString(), 'x'.repeat(20));
             Assert.equal((await (0, pkg_net_1.defaultHttp)().post(moved.url + '/v1/publish', parts, 'tok')).status, 307);
             Assert.deepEqual(reached, []);
         }

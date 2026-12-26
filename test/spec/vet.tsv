@@ -1651,17 +1651,17 @@ vet-type-key-beside-a-waiting-member	verdict	T: type({s: integer, n: key(), r: .
 vet-type-key-beside-a-waiting-member-with-no-fill	verdict	T: type({s: integer, n: key(), r: .s + 1})\nm: {a: $.T}	{"m":{"a":{"s":1,"n":"a"}}}	{"verdict":"incomplete","opts":{"noFill":true}}
 vet-type-key-beside-a-waiting-member-apart	verdict	T: type({s: integer, n: key(), r: .s + 1})\nm: {a: $.T}	{"m":{"a":{"s":1,"n":"T"}}}	{"verdict":"invalid"}
 
-# A check or a call over a field that is still a kind is an error where a schema states it, in a type, a name or a hidden map
-# too, used or not; an arm of a choice and a template read it with the data.
+# A call over a field that is still a kind is an error where a schema states it, in a type, a name or a hidden map too, used
+# or not; an arm of a choice and a template read it with the data. A check over one waits for the data wherever it stands.
 vet-check-over-a-kind	verdict	range: {lo: integer, hi: min(.lo)}	{"range":{"lo":3,"hi":4}}	{"verdict":"valid"}
 vet-check-over-a-kind-refused	verdict	range: {lo: integer, hi: min(.lo)}	{"range":{"lo":3,"hi":2}}	{"verdict":"invalid"}
-vet-check-over-a-kind-beside-a-kind	verdict	range: {lo: integer, hi: integer & min(.lo)}	{"range":{"lo":3,"hi":4}}	{"verdict":"error"}
-vet-type-check-over-a-kind	verdict	t: type({lo: integer, hi: integer & min(.lo)})\nrange: $.t	{"range":{"lo":3,"hi":4}}	{"verdict":"error"}
-vet-type-check-over-a-kind-with-no-fill	verdict	t: type({lo: integer, hi: integer & min(.lo)})\nrange: $.t	{"range":{"lo":3,"hi":4}}	{"verdict":"error","opts":{"noFill":true}}
-vet-type-check-over-a-kind-unused	verdict	t: type({lo: integer, hi: integer & min(.lo)})\nz: integer	{"z":1}	{"verdict":"error"}
-vet-name-check-over-a-kind	verdict	%t = {lo: integer, hi: integer & min(.lo)}\nrange: %t	{"range":{"lo":3,"hi":4}}	{"verdict":"error"}
-vet-name-check-over-a-kind-unused	verdict	%t = {lo: integer, hi: integer & min(.lo)}\nz: integer	{"z":1}	{"verdict":"error"}
-vet-hide-check-over-a-kind	verdict	t: hide({lo: integer, hi: integer & min(.lo)})\nrange: $.t	{"range":{"lo":3,"hi":4}}	{"verdict":"error"}
+vet-check-over-a-kind-beside-a-kind	verdict	range: {lo: integer, hi: integer & min(.lo)}	{"range":{"lo":3,"hi":4}}	{"verdict":"valid"}
+vet-type-check-over-a-kind	verdict	t: type({lo: integer, hi: integer & min(.lo)})\nrange: $.t	{"range":{"lo":3,"hi":4}}	{"verdict":"valid"}
+vet-type-check-over-a-kind-with-no-fill	verdict	t: type({lo: integer, hi: integer & min(.lo)})\nrange: $.t	{"range":{"lo":3,"hi":4}}	{"verdict":"valid","opts":{"noFill":true}}
+vet-type-check-over-a-kind-unused	verdict	t: type({lo: integer, hi: integer & min(.lo)})\nz: integer	{"z":1}	{"verdict":"valid"}
+vet-name-check-over-a-kind	verdict	%t = {lo: integer, hi: integer & min(.lo)}\nrange: %t	{"range":{"lo":3,"hi":4}}	{"verdict":"valid"}
+vet-name-check-over-a-kind-unused	verdict	%t = {lo: integer, hi: integer & min(.lo)}\nz: integer	{"z":1}	{"verdict":"valid"}
+vet-hide-check-over-a-kind	verdict	t: hide({lo: integer, hi: integer & min(.lo)})\nrange: $.t	{"range":{"lo":3,"hi":4}}	{"verdict":"valid"}
 vet-default-check-over-a-kind	verdict	range: {lo: integer, hi: *9 | integer & min(.lo)}	{"range":{"lo":3,"hi":4}}	{"verdict":"valid"}
 vet-default-check-over-a-kind-refused	verdict	range: {lo: integer, hi: *9 | integer & min(.lo)}	{"range":{"lo":3,"hi":2}}	{"verdict":"invalid"}
 vet-template-check-over-a-kind	verdict	range: {&: {lo: integer, hi: integer & min(.lo)}}	{"range":{"a":{"lo":3,"hi":4}}}	{"verdict":"valid"}
@@ -1772,6 +1772,363 @@ vet-must-in-a-hide-the-data-meets	vet	T: hide({s: integer, t: integer} & must({s
 vet-must-in-a-hide-the-data-breaks	vet	T: hide({s: integer, t: integer} & must({s: .t}, "m"))\nv: $.T	{"v": {"s": 2, "t": 1}}	{"findings":[{"actual":"{\\"s\\":2,\\"t\\":1}","class":"conflict","code":"must","expected":"{\\"s\\":1}","note":"m","path":"$.v","pointer":"/v","severity":"error","sites":[{"col":36,"file":"schema","len":-1,"role":"schema","row":1,"src":"","value":"must({\\"s\\":1},\\"m\\")"},{"col":9,"file":"schema","len":1,"role":"schema","row":1,"src":"{","value":"{\\"s\\":2,\\"t\\":1}"}]}],"truncated":false,"verdict":"invalid"}
 vet-must-in-a-published-name-the-data-breaks	vet	%T: {s: *1 | integer, t: *1 | integer} & must({s: .t}, "m")\nv: %T	{"v": {"s": 3, "t": 2}}	{"findings":[{"actual":"{\\"s\\":3,\\"t\\":2}","class":"conflict","code":"must","expected":"{\\"s\\":2}","note":"m","path":"$.v","pointer":"/v","severity":"error","sites":[{"col":42,"file":"schema","len":-1,"role":"schema","row":1,"src":"","value":"must({\\"s\\":2},\\"m\\")"},{"col":5,"file":"schema","len":1,"role":"schema","row":1,"src":"{","value":"{\\"s\\":3,\\"t\\":2}"}]}],"truncated":false,"verdict":"invalid"}
 
+# A check over a field with no value yet waits for the data, wherever it is written.
+vet-check-waits-in-place-met	verdict	r: {lo: integer, hi: integer & min(.lo)}	{"r": {"lo": 3, "hi": 4}}	{"verdict":"valid"}
+vet-check-waits-in-place-met-with-no-fill	verdict	r: {lo: integer, hi: integer & min(.lo)}	{"r": {"lo": 3, "hi": 4}}	{"verdict":"valid","opts":{"noFill":true}}
+vet-check-waits-in-place-met-under-partial	verdict	r: {lo: integer, hi: integer & min(.lo)}	{"r": {"lo": 3, "hi": 4}}	{"verdict":"valid","opts":{"partial":true}}
+vet-check-waits-in-place-broken	verdict	r: {lo: integer, hi: integer & min(.lo)}	{"r": {"lo": 3, "hi": 2}}	{"verdict":"invalid"}
+vet-check-waits-in-place-broken-with-no-fill	verdict	r: {lo: integer, hi: integer & min(.lo)}	{"r": {"lo": 3, "hi": 2}}	{"verdict":"invalid","opts":{"noFill":true}}
+vet-check-waits-in-place-broken-under-partial	verdict	r: {lo: integer, hi: integer & min(.lo)}	{"r": {"lo": 3, "hi": 2}}	{"verdict":"invalid","opts":{"partial":true}}
+vet-check-waits-in-place-left	verdict	r: {lo: integer, hi: integer & min(.lo)}	{"r": {"hi": 4}}	{"verdict":"incomplete"}
+vet-check-waits-in-place-left-with-no-fill	verdict	r: {lo: integer, hi: integer & min(.lo)}	{"r": {"hi": 4}}	{"verdict":"incomplete","opts":{"noFill":true}}
+vet-check-waits-in-place-left-under-partial	verdict	r: {lo: integer, hi: integer & min(.lo)}	{"r": {"hi": 4}}	{"verdict":"valid","opts":{"partial":true}}
+vet-check-waits-alone-met	verdict	r: {lo: integer, hi: min(.lo)}	{"r": {"lo": 3, "hi": 4}}	{"verdict":"valid"}
+vet-check-waits-alone-met-with-no-fill	verdict	r: {lo: integer, hi: min(.lo)}	{"r": {"lo": 3, "hi": 4}}	{"verdict":"valid","opts":{"noFill":true}}
+vet-check-waits-alone-met-under-partial	verdict	r: {lo: integer, hi: min(.lo)}	{"r": {"lo": 3, "hi": 4}}	{"verdict":"valid","opts":{"partial":true}}
+vet-check-waits-alone-broken	verdict	r: {lo: integer, hi: min(.lo)}	{"r": {"lo": 3, "hi": 2}}	{"verdict":"invalid"}
+vet-check-waits-alone-broken-with-no-fill	verdict	r: {lo: integer, hi: min(.lo)}	{"r": {"lo": 3, "hi": 2}}	{"verdict":"invalid","opts":{"noFill":true}}
+vet-check-waits-alone-broken-under-partial	verdict	r: {lo: integer, hi: min(.lo)}	{"r": {"lo": 3, "hi": 2}}	{"verdict":"invalid","opts":{"partial":true}}
+vet-check-waits-alone-left	verdict	r: {lo: integer, hi: min(.lo)}	{"r": {"hi": 4}}	{"verdict":"incomplete"}
+vet-check-waits-alone-left-with-no-fill	verdict	r: {lo: integer, hi: min(.lo)}	{"r": {"hi": 4}}	{"verdict":"incomplete","opts":{"noFill":true}}
+vet-check-waits-alone-left-under-partial	verdict	r: {lo: integer, hi: min(.lo)}	{"r": {"hi": 4}}	{"verdict":"valid","opts":{"partial":true}}
+vet-check-waits-beside-a-literal-met	verdict	r: {lo: integer, hi: 5 & min(.lo)}	{"r": {"lo": 3, "hi": 5}}	{"verdict":"valid"}
+vet-check-waits-beside-a-literal-met-with-no-fill	verdict	r: {lo: integer, hi: 5 & min(.lo)}	{"r": {"lo": 3, "hi": 5}}	{"verdict":"valid","opts":{"noFill":true}}
+vet-check-waits-beside-a-literal-met-under-partial	verdict	r: {lo: integer, hi: 5 & min(.lo)}	{"r": {"lo": 3, "hi": 5}}	{"verdict":"valid","opts":{"partial":true}}
+vet-check-waits-beside-a-literal-broken	verdict	r: {lo: integer, hi: 5 & min(.lo)}	{"r": {"lo": 7}}	{"verdict":"invalid"}
+vet-check-waits-beside-a-literal-broken-with-no-fill	verdict	r: {lo: integer, hi: 5 & min(.lo)}	{"r": {"lo": 7}}	{"verdict":"invalid","opts":{"noFill":true}}
+vet-check-waits-beside-a-literal-broken-under-partial	verdict	r: {lo: integer, hi: 5 & min(.lo)}	{"r": {"lo": 7}}	{"verdict":"invalid","opts":{"partial":true}}
+vet-check-waits-beside-a-literal-left	verdict	r: {lo: integer, hi: 5 & min(.lo)}	{"r": {"hi": 5}}	{"verdict":"incomplete"}
+vet-check-waits-beside-a-literal-left-with-no-fill	verdict	r: {lo: integer, hi: 5 & min(.lo)}	{"r": {"hi": 5}}	{"verdict":"incomplete","opts":{"noFill":true}}
+vet-check-waits-beside-a-literal-left-under-partial	verdict	r: {lo: integer, hi: 5 & min(.lo)}	{"r": {"hi": 5}}	{"verdict":"valid","opts":{"partial":true}}
+vet-check-waits-in-a-type-met	verdict	T: type({lo: integer, hi: integer & min(.lo)})\nr: $.T	{"r": {"lo": 3, "hi": 4}}	{"verdict":"valid"}
+vet-check-waits-in-a-type-met-with-no-fill	verdict	T: type({lo: integer, hi: integer & min(.lo)})\nr: $.T	{"r": {"lo": 3, "hi": 4}}	{"verdict":"valid","opts":{"noFill":true}}
+vet-check-waits-in-a-type-met-under-partial	verdict	T: type({lo: integer, hi: integer & min(.lo)})\nr: $.T	{"r": {"lo": 3, "hi": 4}}	{"verdict":"valid","opts":{"partial":true}}
+vet-check-waits-in-a-type-broken	verdict	T: type({lo: integer, hi: integer & min(.lo)})\nr: $.T	{"r": {"lo": 3, "hi": 2}}	{"verdict":"invalid"}
+vet-check-waits-in-a-type-broken-with-no-fill	verdict	T: type({lo: integer, hi: integer & min(.lo)})\nr: $.T	{"r": {"lo": 3, "hi": 2}}	{"verdict":"invalid","opts":{"noFill":true}}
+vet-check-waits-in-a-type-broken-under-partial	verdict	T: type({lo: integer, hi: integer & min(.lo)})\nr: $.T	{"r": {"lo": 3, "hi": 2}}	{"verdict":"invalid","opts":{"partial":true}}
+vet-check-waits-in-a-type-left	verdict	T: type({lo: integer, hi: integer & min(.lo)})\nr: $.T	{"r": {"hi": 4}}	{"verdict":"incomplete"}
+vet-check-waits-in-a-type-left-with-no-fill	verdict	T: type({lo: integer, hi: integer & min(.lo)})\nr: $.T	{"r": {"hi": 4}}	{"verdict":"incomplete","opts":{"noFill":true}}
+vet-check-waits-in-a-type-left-under-partial	verdict	T: type({lo: integer, hi: integer & min(.lo)})\nr: $.T	{"r": {"hi": 4}}	{"verdict":"valid","opts":{"partial":true}}
+vet-check-waits-in-a-hide-met	verdict	T: hide({lo: integer, hi: integer & min(.lo)})\nr: $.T	{"r": {"lo": 3, "hi": 4}}	{"verdict":"valid"}
+vet-check-waits-in-a-hide-met-with-no-fill	verdict	T: hide({lo: integer, hi: integer & min(.lo)})\nr: $.T	{"r": {"lo": 3, "hi": 4}}	{"verdict":"valid","opts":{"noFill":true}}
+vet-check-waits-in-a-hide-met-under-partial	verdict	T: hide({lo: integer, hi: integer & min(.lo)})\nr: $.T	{"r": {"lo": 3, "hi": 4}}	{"verdict":"valid","opts":{"partial":true}}
+vet-check-waits-in-a-hide-broken	verdict	T: hide({lo: integer, hi: integer & min(.lo)})\nr: $.T	{"r": {"lo": 3, "hi": 2}}	{"verdict":"invalid"}
+vet-check-waits-in-a-hide-broken-with-no-fill	verdict	T: hide({lo: integer, hi: integer & min(.lo)})\nr: $.T	{"r": {"lo": 3, "hi": 2}}	{"verdict":"invalid","opts":{"noFill":true}}
+vet-check-waits-in-a-hide-broken-under-partial	verdict	T: hide({lo: integer, hi: integer & min(.lo)})\nr: $.T	{"r": {"lo": 3, "hi": 2}}	{"verdict":"invalid","opts":{"partial":true}}
+vet-check-waits-in-a-hide-left	verdict	T: hide({lo: integer, hi: integer & min(.lo)})\nr: $.T	{"r": {"hi": 4}}	{"verdict":"incomplete"}
+vet-check-waits-in-a-hide-left-with-no-fill	verdict	T: hide({lo: integer, hi: integer & min(.lo)})\nr: $.T	{"r": {"hi": 4}}	{"verdict":"incomplete","opts":{"noFill":true}}
+vet-check-waits-in-a-hide-left-under-partial	verdict	T: hide({lo: integer, hi: integer & min(.lo)})\nr: $.T	{"r": {"hi": 4}}	{"verdict":"valid","opts":{"partial":true}}
+vet-check-waits-in-a-name-met	verdict	%T = {lo: integer, hi: integer & min(.lo)}\nr: %T	{"r": {"lo": 3, "hi": 4}}	{"verdict":"valid"}
+vet-check-waits-in-a-name-met-with-no-fill	verdict	%T = {lo: integer, hi: integer & min(.lo)}\nr: %T	{"r": {"lo": 3, "hi": 4}}	{"verdict":"valid","opts":{"noFill":true}}
+vet-check-waits-in-a-name-met-under-partial	verdict	%T = {lo: integer, hi: integer & min(.lo)}\nr: %T	{"r": {"lo": 3, "hi": 4}}	{"verdict":"valid","opts":{"partial":true}}
+vet-check-waits-in-a-name-broken	verdict	%T = {lo: integer, hi: integer & min(.lo)}\nr: %T	{"r": {"lo": 3, "hi": 2}}	{"verdict":"invalid"}
+vet-check-waits-in-a-name-broken-with-no-fill	verdict	%T = {lo: integer, hi: integer & min(.lo)}\nr: %T	{"r": {"lo": 3, "hi": 2}}	{"verdict":"invalid","opts":{"noFill":true}}
+vet-check-waits-in-a-name-broken-under-partial	verdict	%T = {lo: integer, hi: integer & min(.lo)}\nr: %T	{"r": {"lo": 3, "hi": 2}}	{"verdict":"invalid","opts":{"partial":true}}
+vet-check-waits-in-a-name-left	verdict	%T = {lo: integer, hi: integer & min(.lo)}\nr: %T	{"r": {"hi": 4}}	{"verdict":"incomplete"}
+vet-check-waits-in-a-name-left-with-no-fill	verdict	%T = {lo: integer, hi: integer & min(.lo)}\nr: %T	{"r": {"hi": 4}}	{"verdict":"incomplete","opts":{"noFill":true}}
+vet-check-waits-in-a-name-left-under-partial	verdict	%T = {lo: integer, hi: integer & min(.lo)}\nr: %T	{"r": {"hi": 4}}	{"verdict":"valid","opts":{"partial":true}}
+vet-check-waits-in-a-published-type-met	verdict	%T: type({lo: integer, hi: integer & min(.lo)})\nr: %T	{"r": {"lo": 3, "hi": 4}}	{"verdict":"valid"}
+vet-check-waits-in-a-published-type-met-with-no-fill	verdict	%T: type({lo: integer, hi: integer & min(.lo)})\nr: %T	{"r": {"lo": 3, "hi": 4}}	{"verdict":"valid","opts":{"noFill":true}}
+vet-check-waits-in-a-published-type-met-under-partial	verdict	%T: type({lo: integer, hi: integer & min(.lo)})\nr: %T	{"r": {"lo": 3, "hi": 4}}	{"verdict":"valid","opts":{"partial":true}}
+vet-check-waits-in-a-published-type-broken	verdict	%T: type({lo: integer, hi: integer & min(.lo)})\nr: %T	{"r": {"lo": 3, "hi": 2}}	{"verdict":"invalid"}
+vet-check-waits-in-a-published-type-broken-with-no-fill	verdict	%T: type({lo: integer, hi: integer & min(.lo)})\nr: %T	{"r": {"lo": 3, "hi": 2}}	{"verdict":"invalid","opts":{"noFill":true}}
+vet-check-waits-in-a-published-type-broken-under-partial	verdict	%T: type({lo: integer, hi: integer & min(.lo)})\nr: %T	{"r": {"lo": 3, "hi": 2}}	{"verdict":"invalid","opts":{"partial":true}}
+vet-check-waits-in-a-published-type-left	verdict	%T: type({lo: integer, hi: integer & min(.lo)})\nr: %T	{"r": {"hi": 4}}	{"verdict":"incomplete"}
+vet-check-waits-in-a-published-type-left-with-no-fill	verdict	%T: type({lo: integer, hi: integer & min(.lo)})\nr: %T	{"r": {"hi": 4}}	{"verdict":"incomplete","opts":{"noFill":true}}
+vet-check-waits-in-a-published-type-left-under-partial	verdict	%T: type({lo: integer, hi: integer & min(.lo)})\nr: %T	{"r": {"hi": 4}}	{"verdict":"valid","opts":{"partial":true}}
+vet-check-waits-in-a-template-met	verdict	r: {&: {lo: integer, hi: integer & min(.lo)}}	{"r": {"a": {"lo": 3, "hi": 4}}}	{"verdict":"valid"}
+vet-check-waits-in-a-template-met-with-no-fill	verdict	r: {&: {lo: integer, hi: integer & min(.lo)}}	{"r": {"a": {"lo": 3, "hi": 4}}}	{"verdict":"valid","opts":{"noFill":true}}
+vet-check-waits-in-a-template-met-under-partial	verdict	r: {&: {lo: integer, hi: integer & min(.lo)}}	{"r": {"a": {"lo": 3, "hi": 4}}}	{"verdict":"valid","opts":{"partial":true}}
+vet-check-waits-in-a-template-broken	verdict	r: {&: {lo: integer, hi: integer & min(.lo)}}	{"r": {"a": {"lo": 3, "hi": 2}}}	{"verdict":"invalid"}
+vet-check-waits-in-a-template-broken-with-no-fill	verdict	r: {&: {lo: integer, hi: integer & min(.lo)}}	{"r": {"a": {"lo": 3, "hi": 2}}}	{"verdict":"invalid","opts":{"noFill":true}}
+vet-check-waits-in-a-template-broken-under-partial	verdict	r: {&: {lo: integer, hi: integer & min(.lo)}}	{"r": {"a": {"lo": 3, "hi": 2}}}	{"verdict":"invalid","opts":{"partial":true}}
+vet-check-waits-in-a-template-left	verdict	r: {&: {lo: integer, hi: integer & min(.lo)}}	{"r": {"a": {"hi": 4}}}	{"verdict":"incomplete"}
+vet-check-waits-in-a-template-left-with-no-fill	verdict	r: {&: {lo: integer, hi: integer & min(.lo)}}	{"r": {"a": {"hi": 4}}}	{"verdict":"incomplete","opts":{"noFill":true}}
+vet-check-waits-in-a-template-left-under-partial	verdict	r: {&: {lo: integer, hi: integer & min(.lo)}}	{"r": {"a": {"hi": 4}}}	{"verdict":"valid","opts":{"partial":true}}
+vet-check-waits-in-a-list-template-met	verdict	r: [&: {lo: integer, hi: integer & min(.lo)}]	{"r": [{"lo": 3, "hi": 4}]}	{"verdict":"valid"}
+vet-check-waits-in-a-list-template-met-with-no-fill	verdict	r: [&: {lo: integer, hi: integer & min(.lo)}]	{"r": [{"lo": 3, "hi": 4}]}	{"verdict":"valid","opts":{"noFill":true}}
+vet-check-waits-in-a-list-template-met-under-partial	verdict	r: [&: {lo: integer, hi: integer & min(.lo)}]	{"r": [{"lo": 3, "hi": 4}]}	{"verdict":"valid","opts":{"partial":true}}
+vet-check-waits-in-a-list-template-broken	verdict	r: [&: {lo: integer, hi: integer & min(.lo)}]	{"r": [{"lo": 3, "hi": 4}, {"lo": 3, "hi": 2}]}	{"verdict":"invalid"}
+vet-check-waits-in-a-list-template-broken-with-no-fill	verdict	r: [&: {lo: integer, hi: integer & min(.lo)}]	{"r": [{"lo": 3, "hi": 4}, {"lo": 3, "hi": 2}]}	{"verdict":"invalid","opts":{"noFill":true}}
+vet-check-waits-in-a-list-template-broken-under-partial	verdict	r: [&: {lo: integer, hi: integer & min(.lo)}]	{"r": [{"lo": 3, "hi": 4}, {"lo": 3, "hi": 2}]}	{"verdict":"invalid","opts":{"partial":true}}
+vet-check-waits-in-a-list-template-left	verdict	r: [&: {lo: integer, hi: integer & min(.lo)}]	{"r": [{"hi": 4}]}	{"verdict":"incomplete"}
+vet-check-waits-in-a-list-template-left-with-no-fill	verdict	r: [&: {lo: integer, hi: integer & min(.lo)}]	{"r": [{"hi": 4}]}	{"verdict":"incomplete","opts":{"noFill":true}}
+vet-check-waits-in-a-list-template-left-under-partial	verdict	r: [&: {lo: integer, hi: integer & min(.lo)}]	{"r": [{"hi": 4}]}	{"verdict":"valid","opts":{"partial":true}}
+vet-check-waits-in-an-arm-met	verdict	r: {lo: integer, hi: integer & min(.lo)} | string	{"r": {"lo": 3, "hi": 4}}	{"verdict":"valid"}
+vet-check-waits-in-an-arm-met-with-no-fill	verdict	r: {lo: integer, hi: integer & min(.lo)} | string	{"r": {"lo": 3, "hi": 4}}	{"verdict":"valid","opts":{"noFill":true}}
+vet-check-waits-in-an-arm-met-under-partial	verdict	r: {lo: integer, hi: integer & min(.lo)} | string	{"r": {"lo": 3, "hi": 4}}	{"verdict":"valid","opts":{"partial":true}}
+vet-check-waits-in-an-arm-broken	verdict	r: {lo: integer, hi: integer & min(.lo)} | string	{"r": {"lo": 3, "hi": 2}}	{"verdict":"invalid"}
+vet-check-waits-in-an-arm-broken-with-no-fill	verdict	r: {lo: integer, hi: integer & min(.lo)} | string	{"r": {"lo": 3, "hi": 2}}	{"verdict":"invalid","opts":{"noFill":true}}
+vet-check-waits-in-an-arm-broken-under-partial	verdict	r: {lo: integer, hi: integer & min(.lo)} | string	{"r": {"lo": 3, "hi": 2}}	{"verdict":"invalid","opts":{"partial":true}}
+vet-check-waits-in-an-arm-left	verdict	r: {lo: integer, hi: integer & min(.lo)} | string	{"r": {"hi": 4}}	{"verdict":"incomplete"}
+vet-check-waits-in-an-arm-left-with-no-fill	verdict	r: {lo: integer, hi: integer & min(.lo)} | string	{"r": {"hi": 4}}	{"verdict":"incomplete","opts":{"noFill":true}}
+vet-check-waits-in-an-arm-left-under-partial	verdict	r: {lo: integer, hi: integer & min(.lo)} | string	{"r": {"hi": 4}}	{"verdict":"valid","opts":{"partial":true}}
+vet-check-waits-in-an-arm-of-the-field-met	verdict	r: {lo: integer, hi: integer & min(.lo) | "none"}	{"r": {"lo": 3, "hi": 4}}	{"verdict":"valid"}
+vet-check-waits-in-an-arm-of-the-field-met-with-no-fill	verdict	r: {lo: integer, hi: integer & min(.lo) | "none"}	{"r": {"lo": 3, "hi": 4}}	{"verdict":"valid","opts":{"noFill":true}}
+vet-check-waits-in-an-arm-of-the-field-met-under-partial	verdict	r: {lo: integer, hi: integer & min(.lo) | "none"}	{"r": {"lo": 3, "hi": 4}}	{"verdict":"valid","opts":{"partial":true}}
+vet-check-waits-in-an-arm-of-the-field-broken	verdict	r: {lo: integer, hi: integer & min(.lo) | "none"}	{"r": {"lo": 3, "hi": 2}}	{"verdict":"invalid"}
+vet-check-waits-in-an-arm-of-the-field-broken-with-no-fill	verdict	r: {lo: integer, hi: integer & min(.lo) | "none"}	{"r": {"lo": 3, "hi": 2}}	{"verdict":"invalid","opts":{"noFill":true}}
+vet-check-waits-in-an-arm-of-the-field-broken-under-partial	verdict	r: {lo: integer, hi: integer & min(.lo) | "none"}	{"r": {"lo": 3, "hi": 2}}	{"verdict":"invalid","opts":{"partial":true}}
+vet-check-waits-in-an-arm-of-the-field-left	verdict	r: {lo: integer, hi: integer & min(.lo) | "none"}	{"r": {"hi": 4}}	{"verdict":"incomplete"}
+vet-check-waits-in-an-arm-of-the-field-left-with-no-fill	verdict	r: {lo: integer, hi: integer & min(.lo) | "none"}	{"r": {"hi": 4}}	{"verdict":"incomplete","opts":{"noFill":true}}
+vet-check-waits-in-an-arm-of-the-field-left-under-partial	verdict	r: {lo: integer, hi: integer & min(.lo) | "none"}	{"r": {"hi": 4}}	{"verdict":"valid","opts":{"partial":true}}
+vet-check-waits-beside-a-default-met	verdict	r: {lo: integer, hi: *9 | integer & min(.lo)}	{"r": {"lo": 3, "hi": 4}}	{"verdict":"valid"}
+vet-check-waits-beside-a-default-met-with-no-fill	verdict	r: {lo: integer, hi: *9 | integer & min(.lo)}	{"r": {"lo": 3, "hi": 4}}	{"verdict":"valid","opts":{"noFill":true}}
+vet-check-waits-beside-a-default-met-under-partial	verdict	r: {lo: integer, hi: *9 | integer & min(.lo)}	{"r": {"lo": 3, "hi": 4}}	{"verdict":"valid","opts":{"partial":true}}
+vet-check-waits-beside-a-default-broken	verdict	r: {lo: integer, hi: *9 | integer & min(.lo)}	{"r": {"lo": 3, "hi": 2}}	{"verdict":"invalid"}
+vet-check-waits-beside-a-default-broken-with-no-fill	verdict	r: {lo: integer, hi: *9 | integer & min(.lo)}	{"r": {"lo": 3, "hi": 2}}	{"verdict":"invalid","opts":{"noFill":true}}
+vet-check-waits-beside-a-default-broken-under-partial	verdict	r: {lo: integer, hi: *9 | integer & min(.lo)}	{"r": {"lo": 3, "hi": 2}}	{"verdict":"invalid","opts":{"partial":true}}
+vet-check-waits-beside-a-default-left	verdict	r: {lo: integer, hi: *9 | integer & min(.lo)}	{"r": {"hi": 4}}	{"verdict":"incomplete"}
+vet-check-waits-beside-a-default-left-with-no-fill	verdict	r: {lo: integer, hi: *9 | integer & min(.lo)}	{"r": {"hi": 4}}	{"verdict":"incomplete","opts":{"noFill":true}}
+vet-check-waits-beside-a-default-left-under-partial	verdict	r: {lo: integer, hi: *9 | integer & min(.lo)}	{"r": {"hi": 4}}	{"verdict":"valid","opts":{"partial":true}}
+vet-check-waits-in-a-closed-map-met	verdict	r: close({lo: integer, hi: integer & min(.lo)})	{"r": {"lo": 3, "hi": 4}}	{"verdict":"valid"}
+vet-check-waits-in-a-closed-map-met-with-no-fill	verdict	r: close({lo: integer, hi: integer & min(.lo)})	{"r": {"lo": 3, "hi": 4}}	{"verdict":"valid","opts":{"noFill":true}}
+vet-check-waits-in-a-closed-map-met-under-partial	verdict	r: close({lo: integer, hi: integer & min(.lo)})	{"r": {"lo": 3, "hi": 4}}	{"verdict":"valid","opts":{"partial":true}}
+vet-check-waits-in-a-closed-map-broken	verdict	r: close({lo: integer, hi: integer & min(.lo)})	{"r": {"lo": 3, "hi": 2}}	{"verdict":"invalid"}
+vet-check-waits-in-a-closed-map-broken-with-no-fill	verdict	r: close({lo: integer, hi: integer & min(.lo)})	{"r": {"lo": 3, "hi": 2}}	{"verdict":"invalid","opts":{"noFill":true}}
+vet-check-waits-in-a-closed-map-broken-under-partial	verdict	r: close({lo: integer, hi: integer & min(.lo)})	{"r": {"lo": 3, "hi": 2}}	{"verdict":"invalid","opts":{"partial":true}}
+vet-check-waits-in-a-closed-map-left	verdict	r: close({lo: integer, hi: integer & min(.lo)})	{"r": {"hi": 4}}	{"verdict":"incomplete"}
+vet-check-waits-in-a-closed-map-left-with-no-fill	verdict	r: close({lo: integer, hi: integer & min(.lo)})	{"r": {"hi": 4}}	{"verdict":"incomplete","opts":{"noFill":true}}
+vet-check-waits-in-a-closed-map-left-under-partial	verdict	r: close({lo: integer, hi: integer & min(.lo)})	{"r": {"hi": 4}}	{"verdict":"valid","opts":{"partial":true}}
+vet-check-waits-from-the-root-met	verdict	lo: integer\nr: {hi: integer & min($.lo)}	{"lo": 3, "r": {"hi": 4}}	{"verdict":"valid"}
+vet-check-waits-from-the-root-met-with-no-fill	verdict	lo: integer\nr: {hi: integer & min($.lo)}	{"lo": 3, "r": {"hi": 4}}	{"verdict":"valid","opts":{"noFill":true}}
+vet-check-waits-from-the-root-met-under-partial	verdict	lo: integer\nr: {hi: integer & min($.lo)}	{"lo": 3, "r": {"hi": 4}}	{"verdict":"valid","opts":{"partial":true}}
+vet-check-waits-from-the-root-broken	verdict	lo: integer\nr: {hi: integer & min($.lo)}	{"lo": 3, "r": {"hi": 2}}	{"verdict":"invalid"}
+vet-check-waits-from-the-root-broken-with-no-fill	verdict	lo: integer\nr: {hi: integer & min($.lo)}	{"lo": 3, "r": {"hi": 2}}	{"verdict":"invalid","opts":{"noFill":true}}
+vet-check-waits-from-the-root-broken-under-partial	verdict	lo: integer\nr: {hi: integer & min($.lo)}	{"lo": 3, "r": {"hi": 2}}	{"verdict":"invalid","opts":{"partial":true}}
+vet-check-waits-from-the-root-left	verdict	lo: integer\nr: {hi: integer & min($.lo)}	{"r": {"hi": 4}}	{"verdict":"incomplete"}
+vet-check-waits-from-the-root-left-with-no-fill	verdict	lo: integer\nr: {hi: integer & min($.lo)}	{"r": {"hi": 4}}	{"verdict":"incomplete","opts":{"noFill":true}}
+vet-check-waits-from-the-root-left-under-partial	verdict	lo: integer\nr: {hi: integer & min($.lo)}	{"r": {"hi": 4}}	{"verdict":"valid","opts":{"partial":true}}
+vet-check-waits-at-a-map-met	verdict	T: {lo: integer, hi: integer & min(.lo)}	{"lo": 3, "hi": 4}	{"verdict":"valid","opts":{"at":"$.T"}}
+vet-check-waits-at-a-map-met-with-no-fill	verdict	T: {lo: integer, hi: integer & min(.lo)}	{"lo": 3, "hi": 4}	{"verdict":"valid","opts":{"at":"$.T","noFill":true}}
+vet-check-waits-at-a-map-met-under-partial	verdict	T: {lo: integer, hi: integer & min(.lo)}	{"lo": 3, "hi": 4}	{"verdict":"valid","opts":{"at":"$.T","partial":true}}
+vet-check-waits-at-a-map-broken	verdict	T: {lo: integer, hi: integer & min(.lo)}	{"lo": 3, "hi": 2}	{"verdict":"invalid","opts":{"at":"$.T"}}
+vet-check-waits-at-a-map-broken-with-no-fill	verdict	T: {lo: integer, hi: integer & min(.lo)}	{"lo": 3, "hi": 2}	{"verdict":"invalid","opts":{"at":"$.T","noFill":true}}
+vet-check-waits-at-a-map-broken-under-partial	verdict	T: {lo: integer, hi: integer & min(.lo)}	{"lo": 3, "hi": 2}	{"verdict":"invalid","opts":{"at":"$.T","partial":true}}
+vet-check-waits-at-a-map-left	verdict	T: {lo: integer, hi: integer & min(.lo)}	{"hi": 4}	{"verdict":"incomplete","opts":{"at":"$.T"}}
+vet-check-waits-at-a-map-left-with-no-fill	verdict	T: {lo: integer, hi: integer & min(.lo)}	{"hi": 4}	{"verdict":"incomplete","opts":{"at":"$.T","noFill":true}}
+vet-check-waits-at-a-map-left-under-partial	verdict	T: {lo: integer, hi: integer & min(.lo)}	{"hi": 4}	{"verdict":"valid","opts":{"at":"$.T","partial":true}}
+vet-check-waits-at-a-type-met	verdict	T: type({lo: integer, hi: integer & min(.lo)})	{"lo": 3, "hi": 4}	{"verdict":"valid","opts":{"at":"$.T"}}
+vet-check-waits-at-a-type-met-with-no-fill	verdict	T: type({lo: integer, hi: integer & min(.lo)})	{"lo": 3, "hi": 4}	{"verdict":"valid","opts":{"at":"$.T","noFill":true}}
+vet-check-waits-at-a-type-met-under-partial	verdict	T: type({lo: integer, hi: integer & min(.lo)})	{"lo": 3, "hi": 4}	{"verdict":"valid","opts":{"at":"$.T","partial":true}}
+vet-check-waits-at-a-type-broken	verdict	T: type({lo: integer, hi: integer & min(.lo)})	{"lo": 3, "hi": 2}	{"verdict":"invalid","opts":{"at":"$.T"}}
+vet-check-waits-at-a-type-broken-with-no-fill	verdict	T: type({lo: integer, hi: integer & min(.lo)})	{"lo": 3, "hi": 2}	{"verdict":"invalid","opts":{"at":"$.T","noFill":true}}
+vet-check-waits-at-a-type-broken-under-partial	verdict	T: type({lo: integer, hi: integer & min(.lo)})	{"lo": 3, "hi": 2}	{"verdict":"invalid","opts":{"at":"$.T","partial":true}}
+vet-check-waits-at-a-type-left	verdict	T: type({lo: integer, hi: integer & min(.lo)})	{"hi": 4}	{"verdict":"incomplete","opts":{"at":"$.T"}}
+vet-check-waits-at-a-type-left-with-no-fill	verdict	T: type({lo: integer, hi: integer & min(.lo)})	{"hi": 4}	{"verdict":"incomplete","opts":{"at":"$.T","noFill":true}}
+vet-check-waits-at-a-type-left-under-partial	verdict	T: type({lo: integer, hi: integer & min(.lo)})	{"hi": 4}	{"verdict":"valid","opts":{"at":"$.T","partial":true}}
+vet-check-waits-no-data-at-all	verdict	r: {lo: integer, hi: integer & min(.lo)}	{}	{"verdict":"incomplete"}
+vet-check-waits-no-data-at-all-with-no-fill	verdict	r: {lo: integer, hi: integer & min(.lo)}	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+vet-check-waits-no-data-at-all-under-partial	verdict	r: {lo: integer, hi: integer & min(.lo)}	{}	{"verdict":"valid","opts":{"partial":true}}
+vet-check-waits-no-data-for-the-check	verdict	r: {lo: integer, hi: integer & min(.lo)}	{"r": {"lo": 3}}	{"verdict":"incomplete"}
+vet-check-waits-no-data-for-the-check-with-no-fill	verdict	r: {lo: integer, hi: integer & min(.lo)}	{"r": {"lo": 3}}	{"verdict":"incomplete","opts":{"noFill":true}}
+vet-check-waits-no-data-for-the-check-under-partial	verdict	r: {lo: integer, hi: integer & min(.lo)}	{"r": {"lo": 3}}	{"verdict":"valid","opts":{"partial":true}}
+vet-check-waits-under-closed-met	verdict	{lo: integer, hi: integer & min(.lo)}	{"lo": 3, "hi": 4}	{"verdict":"valid","opts":{"closed":true}}
+vet-check-waits-under-closed-broken	verdict	{lo: integer, hi: integer & min(.lo)}	{"lo": 3, "hi": 2}	{"verdict":"invalid","opts":{"closed":true}}
+vet-check-waits-under-closed-left	verdict	{lo: integer, hi: integer & min(.lo)}	{"hi": 4}	{"verdict":"incomplete","opts":{"closed":true}}
+vet-check-waits-under-closed-and-a-new-key	verdict	{lo: integer, hi: integer & min(.lo)}	{"lo": 3, "hi": 4, "z": 1}	{"verdict":"invalid","opts":{"closed":true}}
+vet-check-waits-unused-type	verdict	T: type({lo: integer, hi: integer & min(.lo)})\nz: integer	{"z": 1}	{"verdict":"valid"}
+vet-check-waits-max-met	verdict	r: {hi: integer, lo: integer & max(.hi)}	{"r": {"hi": 3, "lo": 2}}	{"verdict":"valid"}
+vet-check-waits-max-broken	verdict	r: {hi: integer, lo: integer & max(.hi)}	{"r": {"hi": 3, "lo": 4}}	{"verdict":"invalid"}
+vet-check-waits-max-left	verdict	r: {hi: integer, lo: integer & max(.hi)}	{"r": {"lo": 2}}	{"verdict":"incomplete"}
+vet-check-waits-above-met	verdict	r: {lo: integer, hi: integer & above(.lo)}	{"r": {"lo": 3, "hi": 4}}	{"verdict":"valid"}
+vet-check-waits-above-broken	verdict	r: {lo: integer, hi: integer & above(.lo)}	{"r": {"lo": 3, "hi": 3}}	{"verdict":"invalid"}
+vet-check-waits-above-left	verdict	r: {lo: integer, hi: integer & above(.lo)}	{"r": {"hi": 3}}	{"verdict":"incomplete"}
+vet-check-waits-below-met	verdict	r: {hi: integer, lo: integer & below(.hi)}	{"r": {"hi": 3, "lo": 2}}	{"verdict":"valid"}
+vet-check-waits-below-broken	verdict	r: {hi: integer, lo: integer & below(.hi)}	{"r": {"hi": 3, "lo": 3}}	{"verdict":"invalid"}
+vet-check-waits-below-left	verdict	r: {hi: integer, lo: integer & below(.hi)}	{"r": {"lo": 3}}	{"verdict":"incomplete"}
+vet-check-waits-neq-met	verdict	r: {a: integer, b: integer, v: integer & neq(.a, .b)}	{"r": {"a": 1, "b": 2, "v": 3}}	{"verdict":"valid"}
+vet-check-waits-neq-broken	verdict	r: {a: integer, b: integer, v: integer & neq(.a, .b)}	{"r": {"a": 1, "b": 2, "v": 2}}	{"verdict":"invalid"}
+vet-check-waits-neq-left	verdict	r: {a: integer, b: integer, v: integer & neq(.a, .b)}	{"r": {"a": 1, "v": 3}}	{"verdict":"incomplete"}
+vet-check-waits-neq-over-a-list-met	verdict	r: {a: integer, v: integer & neq([.a, 2])}	{"r": {"a": 1, "v": 3}}	{"verdict":"valid"}
+vet-check-waits-neq-over-a-list-broken	verdict	r: {a: integer, v: integer & neq([.a, 2])}	{"r": {"a": 1, "v": 1}}	{"verdict":"invalid"}
+vet-check-waits-neq-over-a-list-left	verdict	r: {a: integer, v: integer & neq([.a, 2])}	{"r": {"v": 3}}	{"verdict":"incomplete"}
+vet-check-waits-mulof-met	verdict	r: {n: integer, v: integer & mulof(.n)}	{"r": {"n": 3, "v": 6}}	{"verdict":"valid"}
+vet-check-waits-mulof-broken	verdict	r: {n: integer, v: integer & mulof(.n)}	{"r": {"n": 3, "v": 7}}	{"verdict":"invalid"}
+vet-check-waits-mulof-left	verdict	r: {n: integer, v: integer & mulof(.n)}	{"r": {"v": 6}}	{"verdict":"incomplete"}
+vet-check-waits-re-met	verdict	r: {p: string, s: string & re(.p)}	{"r": {"p": "^a+$", "s": "aa"}}	{"verdict":"valid"}
+vet-check-waits-re-broken	verdict	r: {p: string, s: string & re(.p)}	{"r": {"p": "^a+$", "s": "b"}}	{"verdict":"invalid"}
+vet-check-waits-re-left	verdict	r: {p: string, s: string & re(.p)}	{"r": {"s": "b"}}	{"verdict":"incomplete"}
+vet-check-waits-re-refused-met	verdict	r: {p: string, s: string & re(.p)}	{"r": {"p": "a", "s": "a"}}	{"verdict":"valid"}
+vet-check-waits-re-refused-broken	verdict	r: {p: string, s: string & re(.p)}	{"r": {"p": "(", "s": "a"}}	{"verdict":"invalid"}
+vet-check-waits-re-refused-left	verdict	r: {p: string, s: string & re(.p)}	{"r": {"s": "a"}}	{"verdict":"incomplete"}
+vet-check-waits-format-met	verdict	r: {f: string, s: string & format(.f)}	{"r": {"f": "email", "s": "a@b.c"}}	{"verdict":"valid"}
+vet-check-waits-format-broken	verdict	r: {f: string, s: string & format(.f)}	{"r": {"f": "email", "s": "a"}}	{"verdict":"invalid"}
+vet-check-waits-format-left	verdict	r: {f: string, s: string & format(.f)}	{"r": {"s": "a"}}	{"verdict":"incomplete"}
+vet-check-waits-len-met	verdict	r: {n: integer, s: string & len(min(.n))}	{"r": {"n": 2, "s": "ab"}}	{"verdict":"valid"}
+vet-check-waits-len-broken	verdict	r: {n: integer, s: string & len(min(.n))}	{"r": {"n": 3, "s": "ab"}}	{"verdict":"invalid"}
+vet-check-waits-len-left	verdict	r: {n: integer, s: string & len(min(.n))}	{"r": {"s": "ab"}}	{"verdict":"incomplete"}
+vet-check-waits-len-over-a-choice-met	verdict	r: {n: 2|3, s: string & len(.n)}	{"r": {"n": 2, "s": "ab"}}	{"verdict":"valid"}
+vet-check-waits-len-over-a-choice-broken	verdict	r: {n: 2|3, s: string & len(.n)}	{"r": {"n": 3, "s": "ab"}}	{"verdict":"invalid"}
+vet-check-waits-len-over-a-choice-left	verdict	r: {n: 2|3, s: string & len(.n)}	{"r": {"s": "ab"}}	{"verdict":"incomplete"}
+vet-check-waits-unique-met	verdict	r: {k: string, l: [&: {id: integer}] & unique(.k)}	{"r": {"k": "id", "l": [{"id": 1}, {"id": 2}]}}	{"verdict":"valid"}
+vet-check-waits-unique-broken	verdict	r: {k: string, l: [&: {id: integer}] & unique(.k)}	{"r": {"k": "id", "l": [{"id": 1}, {"id": 1}]}}	{"verdict":"invalid"}
+vet-check-waits-unique-left	verdict	r: {k: string, l: [&: {id: integer}] & unique(.k)}	{"r": {"l": [{"id": 1}]}}	{"verdict":"incomplete"}
+vet-check-waits-contains-met	verdict	r: {n: integer, l: [&: integer] & contains(min(.n))}	{"r": {"n": 3, "l": [4]}}	{"verdict":"valid"}
+vet-check-waits-contains-broken	verdict	r: {n: integer, l: [&: integer] & contains(min(.n))}	{"r": {"n": 3, "l": [2]}}	{"verdict":"invalid"}
+vet-check-waits-contains-left	verdict	r: {n: integer, l: [&: integer] & contains(min(.n))}	{"r": {"l": [4]}}	{"verdict":"incomplete"}
+vet-check-waits-contains-count-met	verdict	r: {n: 1|2, l: [&: integer] & contains(1, .n)}	{"r": {"n": 1, "l": [1]}}	{"verdict":"valid"}
+vet-check-waits-contains-count-broken	verdict	r: {n: 1|2, l: [&: integer] & contains(1, .n)}	{"r": {"n": 2, "l": [1]}}	{"verdict":"invalid"}
+vet-check-waits-contains-count-left	verdict	r: {n: 1|2, l: [&: integer] & contains(1, .n)}	{"r": {"l": [1]}}	{"verdict":"incomplete"}
+vet-check-waits-nof-met	verdict	r: {n: integer, v: integer & nof(1, min(.n), 1)}	{"r": {"n": 3, "v": 4}}	{"verdict":"valid"}
+vet-check-waits-nof-broken	verdict	r: {n: integer, v: integer & nof(1, min(.n), 1)}	{"r": {"n": 3, "v": 2}}	{"verdict":"invalid"}
+vet-check-waits-nof-left	verdict	r: {n: integer, v: integer & nof(1, min(.n), 1)}	{"r": {"v": 4}}	{"verdict":"incomplete"}
+vet-check-waits-when-met	verdict	r: {n: integer, v: integer & when(min(.n), 5)}	{"r": {"n": 3, "v": 5}}	{"verdict":"valid"}
+vet-check-waits-when-broken	verdict	r: {n: integer, v: integer & when(min(.n), 5)}	{"r": {"n": 3, "v": 4}}	{"verdict":"invalid"}
+vet-check-waits-when-left	verdict	r: {n: integer, v: integer & when(min(.n), 5)}	{"r": {"v": 4}}	{"verdict":"incomplete"}
+vet-check-waits-must-met	verdict	r: {n: integer, v: integer & must(min(.n), "m")}	{"r": {"n": 3, "v": 4}}	{"verdict":"valid"}
+vet-check-waits-must-broken	verdict	r: {n: integer, v: integer & must(min(.n), "m")}	{"r": {"n": 3, "v": 2}}	{"verdict":"invalid"}
+vet-check-waits-must-left	verdict	r: {n: integer, v: integer & must(min(.n), "m")}	{"r": {"v": 4}}	{"verdict":"incomplete"}
+vet-check-waits-must-message-met	verdict	r: {m: string, v: integer & must(min(3), .m)}	{"r": {"m": "low", "v": 4}}	{"verdict":"valid"}
+vet-check-waits-must-message-broken	verdict	r: {m: string, v: integer & must(min(3), .m)}	{"r": {"m": "low", "v": 2}}	{"verdict":"invalid"}
+vet-check-waits-must-message-left	verdict	r: {m: string, v: integer & must(min(3), .m)}	{"r": {"v": 4}}	{"verdict":"incomplete"}
+vet-check-waits-over-text-met	verdict	r: {lo: string, hi: string & min(.lo)}	{"r": {"lo": "b", "hi": "c"}}	{"verdict":"valid"}
+vet-check-waits-over-text-broken	verdict	r: {lo: string, hi: string & min(.lo)}	{"r": {"lo": "b", "hi": "a"}}	{"verdict":"invalid"}
+vet-check-waits-over-text-left	verdict	r: {lo: string, hi: string & min(.lo)}	{"r": {"hi": "c"}}	{"verdict":"incomplete"}
+vet-check-waits-over-a-date-met	verdict	r: {lo: date, hi: date & min(.lo)}	r: {lo: date("2020-01-01"), hi: date("2021-01-01")}	{"verdict":"valid"}
+vet-check-waits-over-a-date-broken	verdict	r: {lo: date, hi: date & min(.lo)}	r: {lo: date("2020-01-01"), hi: date("2019-01-01")}	{"verdict":"invalid"}
+vet-check-waits-over-a-date-left	verdict	r: {lo: date, hi: date & min(.lo)}	r: {hi: date("2021-01-01")}	{"verdict":"incomplete"}
+vet-check-waits-over-a-path-met	verdict	r: {lo: path, hi: string & min(.lo)}	r: {lo: path($.a), hi: "b"}\na: 1	{"verdict":"valid"}
+vet-check-waits-over-a-path-left	verdict	r: {lo: path, hi: string & min(.lo)}	r: {hi: "b"}	{"verdict":"incomplete"}
+vet-check-waits-over-a-choice-met	verdict	r: {lo: 1|3, hi: integer & min(.lo)}	{"r": {"lo": 1, "hi": 2}}	{"verdict":"valid"}
+vet-check-waits-over-a-choice-broken	verdict	r: {lo: 1|3, hi: integer & min(.lo)}	{"r": {"lo": 3, "hi": 2}}	{"verdict":"invalid"}
+vet-check-waits-over-a-choice-left	verdict	r: {lo: 1|3, hi: integer & min(.lo)}	{"r": {"hi": 2}}	{"verdict":"incomplete"}
+vet-check-waits-over-kinds-met	verdict	r: {lo: integer|string, hi: integer & min(.lo)}	{"r": {"lo": 1, "hi": 2}}	{"verdict":"valid"}
+vet-check-waits-over-kinds-broken	verdict	r: {lo: integer|string, hi: integer & min(.lo)}	{"r": {"lo": 3, "hi": 2}}	{"verdict":"invalid"}
+vet-check-waits-over-kinds-left	verdict	r: {lo: integer|string, hi: integer & min(.lo)}	{"r": {"hi": 2}}	{"verdict":"incomplete"}
+vet-check-waits-over-any-met	verdict	r: {lo: any, hi: integer & min(.lo)}	{"r": {"lo": 1, "hi": 2}}	{"verdict":"valid"}
+vet-check-waits-over-any-broken	verdict	r: {lo: any, hi: integer & min(.lo)}	{"r": {"lo": 3, "hi": 2}}	{"verdict":"invalid"}
+vet-check-waits-over-any-left	verdict	r: {lo: any, hi: integer & min(.lo)}	{"r": {"hi": 2}}	{"verdict":"incomplete"}
+vet-check-waits-over-a-bound-met	verdict	r: {lo: integer & min(1), hi: integer & min(.lo)}	{"r": {"lo": 1, "hi": 2}}	{"verdict":"valid"}
+vet-check-waits-over-a-bound-broken	verdict	r: {lo: integer & min(1), hi: integer & min(.lo)}	{"r": {"lo": 3, "hi": 2}}	{"verdict":"invalid"}
+vet-check-waits-over-a-bound-left	verdict	r: {lo: integer & min(1), hi: integer & min(.lo)}	{"r": {"hi": 2}}	{"verdict":"incomplete"}
+vet-check-waits-over-an-optional-field-met	verdict	r: {lo?: integer, hi: integer & min(.lo)}	{"r": {"lo": 1, "hi": 2}}	{"verdict":"valid"}
+vet-check-waits-over-an-optional-field-broken	verdict	r: {lo?: integer, hi: integer & min(.lo)}	{"r": {"lo": 3, "hi": 2}}	{"verdict":"invalid"}
+vet-check-waits-over-an-optional-field-left	verdict	r: {lo?: integer, hi: integer & min(.lo)}	{"r": {"hi": 2}}	{"verdict":"incomplete"}
+vet-check-waits-over-a-sum-met	verdict	r: {n: integer, hi: integer & min(.n + 1)}	{"r": {"n": 1, "hi": 2}}	{"verdict":"valid"}
+vet-check-waits-over-a-sum-broken	verdict	r: {n: integer, hi: integer & min(.n + 1)}	{"r": {"n": 2, "hi": 2}}	{"verdict":"invalid"}
+vet-check-waits-over-a-sum-left	verdict	r: {n: integer, hi: integer & min(.n + 1)}	{"r": {"hi": 2}}	{"verdict":"incomplete"}
+vet-check-waits-over-a-waiting-check-met	verdict	r: {lo: integer, mi: integer & min(.lo), hi: integer & min(.mi)}	{"r": {"lo": 1, "mi": 2, "hi": 3}}	{"verdict":"valid"}
+vet-check-waits-over-a-waiting-check-broken	verdict	r: {lo: integer, mi: integer & min(.lo), hi: integer & min(.mi)}	{"r": {"lo": 1, "mi": 2, "hi": 1}}	{"verdict":"invalid"}
+vet-check-waits-over-a-waiting-check-left	verdict	r: {lo: integer, mi: integer & min(.lo), hi: integer & min(.mi)}	{"r": {"lo": 1, "hi": 3}}	{"verdict":"incomplete"}
+vet-check-waits-twice-met	verdict	r: {lo: integer, hi: integer, v: integer & min(.lo) & max(.hi)}	{"r": {"lo": 1, "hi": 3, "v": 2}}	{"verdict":"valid"}
+vet-check-waits-twice-broken	verdict	r: {lo: integer, hi: integer, v: integer & min(.lo) & max(.hi)}	{"r": {"lo": 1, "hi": 3, "v": 4}}	{"verdict":"invalid"}
+vet-check-waits-twice-left	verdict	r: {lo: integer, hi: integer, v: integer & min(.lo) & max(.hi)}	{"r": {"lo": 1, "v": 2}}	{"verdict":"incomplete"}
+vet-check-waits-in-a-pref-met	verdict	r: {n: integer, m: integer & pref(min(.n))}	{"r": {"n": 3, "m": 4}}	{"verdict":"valid"}
+vet-check-waits-in-a-pref-broken	verdict	r: {n: integer, m: integer & pref(min(.n))}	{"r": {"n": 3, "m": 2}}	{"verdict":"invalid"}
+vet-check-waits-in-a-pref-left	verdict	r: {n: integer, m: integer & pref(min(.n))}	{"r": {"m": 4}}	{"verdict":"incomplete"}
+vet-check-waits-over-a-choice-with-a-default-kind-met	verdict	r: {lo: *integer | string, hi: integer & min(.lo)}	{"r": {"lo": 3, "hi": 4}}	{"verdict":"valid"}
+vet-check-waits-over-a-choice-with-a-default-kind-broken	verdict	r: {lo: *integer | string, hi: integer & min(.lo)}	{"r": {"lo": 3, "hi": 2}}	{"verdict":"invalid"}
+vet-check-waits-over-a-choice-with-a-default-kind-left	verdict	r: {lo: *integer | string, hi: integer & min(.lo)}	{"r": {"hi": 4}}	{"verdict":"incomplete"}
+vet-check-waits-over-a-choice-with-an-open-arm-met	verdict	r: {lo: integer | unique(), hi: integer & min(.lo)}	{"r": {"lo": 3, "hi": 4}}	{"verdict":"valid"}
+vet-check-waits-over-a-choice-with-an-open-arm-broken	verdict	r: {lo: integer | unique(), hi: integer & min(.lo)}	{"r": {"lo": 3, "hi": 2}}	{"verdict":"invalid"}
+vet-check-waits-over-a-choice-with-an-open-arm-left	verdict	r: {lo: integer | unique(), hi: integer & min(.lo)}	{"r": {"hi": 4}}	{"verdict":"incomplete"}
+vet-check-waits-over-a-rule-met	verdict	r: {lo: integer & must(min(1), "m"), hi: integer & min(.lo)}	{"r": {"lo": 3, "hi": 4}}	{"verdict":"valid"}
+vet-check-waits-over-a-rule-broken	verdict	r: {lo: integer & must(min(1), "m"), hi: integer & min(.lo)}	{"r": {"lo": 3, "hi": 2}}	{"verdict":"invalid"}
+vet-check-waits-over-a-rule-left	verdict	r: {lo: integer & must(min(1), "m"), hi: integer & min(.lo)}	{"r": {"hi": 4}}	{"verdict":"incomplete"}
+vet-check-waits-beside-a-rule-that-waits-met	verdict	r: {lo: integer, k: integer, hi: integer & min(.lo) & must(min(.k), "m")}	{"r": {"lo": 3, "k": 1, "hi": 4}}	{"verdict":"valid"}
+vet-check-waits-beside-a-rule-that-waits-broken	verdict	r: {lo: integer, k: integer, hi: integer & min(.lo) & must(min(.k), "m")}	{"r": {"lo": 3, "k": 5, "hi": 4}}	{"verdict":"invalid"}
+vet-check-waits-beside-a-rule-that-waits-left	verdict	r: {lo: integer, k: integer, hi: integer & min(.lo) & must(min(.k), "m")}	{"r": {"lo": 3, "hi": 4}}	{"verdict":"incomplete"}
+vet-check-waits-over-a-field-whose-check-waits-for-another-kind-left	verdict	r: {lo: integer, p: string, a: min(.lo), hi: integer & neq(.a, .p)}	{}	{"verdict":"incomplete"}
+vet-check-waits-over-two-fields-one-of-the-wrong-kind-broken	verdict	a: neq($.d, $.c)\nd: integer\nc: 1|3	{"d": "a"}	{"verdict":"invalid"}
+vet-check-waits-over-a-written-path-and-a-text-met	verdict	q: 1\nr: {p: path($.q), n: string, hi: string & neq(.p, .n)}	{"r": {"n": "a", "hi": "b"}}	{"verdict":"valid"}
+vet-check-waits-over-a-written-path-and-a-text-broken	verdict	q: 1\nr: {p: path($.q), n: string, hi: string & neq(.p, .n)}	{"r": {"n": "a", "hi": "a"}}	{"verdict":"invalid"}
+vet-check-waits-over-a-written-path-and-a-text-left	verdict	q: 1\nr: {p: path($.q), n: string, hi: string & neq(.p, .n)}	{"r": {"hi": "b"}}	{"verdict":"incomplete"}
+vet-check-waits-over-a-bounded-path-left	verdict	r: {lo: path & min("a"), hi: string & min(.lo)}	r: {hi: "c"}	{"verdict":"incomplete"}
+# What no data mends is the schema's error still: two values or kinds that conflict, an argument that can be no value the
+# check takes, a cycle; and so is a check over a default, or over a name or a kind that is no field.
+vet-check-refused-over-a-string-beside-an-integer	verdict	r: {name: string, hi: integer & min(.name)}	{"r":{"name":"a","hi":4}}	{"verdict":"error"}
+vet-check-refused-over-a-boolean	verdict	r: {a: boolean, hi: integer & min(.a)}	{"r":{"a":true,"hi":4}}	{"verdict":"error"}
+vet-check-refused-over-a-map	verdict	r: {a: map, hi: integer & min(.a)}	{}	{"verdict":"error"}
+vet-check-refused-over-a-list-of-kinds	verdict	r: {a: [integer], hi: integer & min(.a)}	{}	{"verdict":"error"}
+vet-check-refused-over-a-null	verdict	r: {a: null, hi: integer & neq(.a)}	{}	{"verdict":"error"}
+vet-check-refused-over-an-integer-in-re	verdict	r: {p: integer, s: string & re(.p)}	{}	{"verdict":"error"}
+vet-check-refused-over-a-path-in-re	verdict	r: {p: path, s: string & re(.p)}	{}	{"verdict":"error"}
+vet-check-refused-over-a-string-in-len	verdict	r: {n: string, s: string & len(.n)}	{}	{"verdict":"error"}
+vet-check-refused-over-a-string-in-a-size	verdict	r: {n: string, s: string & len(min(.n))}	{}	{"verdict":"error"}
+vet-check-refused-in-a-size-beside-an-integer	verdict	r: {n: integer, s: integer & len(min(.n))}	{}	{"verdict":"error"}
+vet-check-refused-over-two-kinds	verdict	r: {a: integer, b: string, v: neq(.a, .b) & 1}	{}	{"verdict":"error"}
+vet-check-refused-between-two-kinds	verdict	r: {lo: integer, n: string, hi: min(.lo) & max(.n)}	{}	{"verdict":"error"}
+vet-check-refused-beside-two-kinds	verdict	r: {lo: integer, hi: min(.lo) & integer & string}	{}	{"verdict":"error"}
+vet-check-refused-beside-two-bounds	verdict	r: {lo: integer, hi: above(10) & min(.lo) & below(3)}	{}	{"verdict":"error"}
+vet-check-refused-beside-a-map	verdict	r: {lo: integer, hi: {a: 1} & min(.lo)}	{}	{"verdict":"error"}
+vet-check-refused-in-an-unused-type	verdict	T: type({name: string, hi: integer & min(.name)})\nz: integer	{"z":1}	{"verdict":"error"}
+vet-check-refused-over-a-default	verdict	r: {lo: *1 | integer, hi: integer & min(.lo)}	{"r":{"lo":3,"hi":4}}	{"verdict":"error"}
+vet-check-refused-over-a-name-of-a-kind	verdict	%lo = integer\nhi: integer & min(%lo)	{"hi":4}	{"verdict":"error"}
+vet-check-refused-over-a-written-kind	verdict	hi: integer & min(integer | string)	{"hi":4}	{"verdict":"error"}
+vet-check-refused-beside-a-truth	verdict	r: {lo: any, hi: true & min(.lo)}	{"r":{"lo":3,"hi":true}}	{"verdict":"error"}
+vet-check-refused-over-a-map-or-a-list	verdict	r: {lo: {a: integer} | [integer], hi: integer & min(.lo)}	{"r":{"hi":3}}	{"verdict":"error"}
+vet-check-refused-over-a-text-under-a-rule	verdict	r: {lo: string & must(len(2), "m"), hi: integer & min(.lo)}	{"r":{"hi":3}}	{"verdict":"error"}
+vet-check-refused-over-a-bounded-path	verdict	r: {lo: path & min("a"), hi: integer & min(.lo)}	{"r":{"hi":3}}	{"verdict":"error"}
+vet-check-refused-over-a-list-with-a-rule	verdict	r: {n: integer, l: [1] & when(min(1), min(1)), hi: integer & neq(.l, .n)}	{}	{"verdict":"error"}
+vet-check-refused-over-no-field	verdict	hi: integer & min($.lo)	{"lo":1,"hi":4}	{"verdict":"error"}
+vet-check-refused-over-its-own-ring	verdict	r: {lo: integer & max(.hi), hi: integer & min(.lo)}	{"r":{"lo":3,"hi":4}}	{"verdict":"error"}
+vet-check-refused-by-a-value	verdict	r: {lo: 3, hi: 2 & min(.lo)}	{}	{"verdict":"error"}
+vet-check-refused-over-a-boolean-the-data-leaves	verdict	r: {a: boolean, hi: min(.a)}	{"r":{"hi":4}}	{"verdict":"invalid"}
+vet-check-refused-over-a-kind-the-data-gives-wrong	verdict	r: {lo: integer|boolean, hi: integer & min(.lo)}	{"r":{"lo":true,"hi":4}}	{"verdict":"invalid"}
+# The findings of a check that waited.
+vet-check-findings-met	vet	r: {lo: integer, hi: integer & min(.lo)}	{"r": {"lo": 3, "hi": 4}}	{"findings":[],"truncated":false,"verdict":"valid"}
+vet-check-findings-broken	vet	r: {lo: integer, hi: integer & min(.lo)}	{"r": {"lo": 3, "hi": 2}}	{"findings":[{"actual":"2","class":"conflict","code":"constraint","expected":"min(3)","path":"$.r.hi","pointer":"/r/hi","severity":"error","sites":[{"col":23,"file":"data","len":1,"role":"data","row":1,"src":"2","value":"2"},{"col":32,"file":"schema","len":-1,"role":"schema","row":1,"src":"","value":"min(3)"}]}],"truncated":false,"verdict":"invalid"}
+vet-check-findings-left	vet	r: {lo: integer, hi: integer & min(.lo)}	{"r": {"hi": 4}}	{"findings":[{"class":"incomplete","code":"mapval_no_gen","path":"$.r.hi","pointer":"/r/hi","severity":"error","sites":[{"col":22,"file":"schema","len":7,"role":"schema","row":1,"src":"integer","value":"4&min(.lo)"}]}],"truncated":false,"verdict":"incomplete"}
+vet-check-findings-left-under-partial	vet	r: {lo: integer, hi: integer & min(.lo)}	{"r": {"hi": 4}}	{"findings":[{"class":"incomplete","code":"mapval_no_gen","path":"$.r.hi","pointer":"/r/hi","severity":"error","sites":[{"col":22,"file":"schema","len":7,"role":"schema","row":1,"src":"integer","value":"4&min(.lo)"}]}],"opts":{"partial":true},"truncated":false,"verdict":"valid"}
+vet-check-findings-no-data-with-no-fill	vet	r: {lo: integer, hi: integer & min(.lo)}	{}	{"findings":[{"class":"incomplete","code":"vet_filled","path":"$.r","pointer":"/r","severity":"error","sites":[{"col":4,"file":"schema","len":1,"role":"schema","row":1,"src":"{","value":"{\\"hi\\":integer&min(.lo),\\"lo\\":integer}"}]},{"class":"incomplete","code":"mapval_no_gen","path":"$.r.hi","pointer":"/r/hi","severity":"error","sites":[{"col":22,"file":"schema","len":7,"role":"schema","row":1,"src":"integer","value":"integer&min(.lo)"}]}],"opts":{"noFill":true},"truncated":false,"verdict":"incomplete"}
+vet-check-findings-left-in-a-type	vet	T: type({lo: integer, hi: integer & min(.lo)})\nr: $.T	{"r": {"hi": 4}}	{"findings":[{"class":"incomplete","code":"mapval_required","path":"$.r.hi","pointer":"/r/hi","severity":"error","sites":[{"col":27,"file":"schema","len":7,"role":"schema","row":1,"src":"integer","value":"4&min(.lo)"}]}],"truncated":false,"verdict":"incomplete"}
+vet-check-findings-refused-for-good	vet	r: {name: string, hi: integer & min(.name)}	{}	{"findings":[{"class":"conflict","code":"invalid-arg","path":"$.r.hi","pointer":"/r/hi","severity":"error","sites":[{"col":33,"file":"schema","len":-1,"role":"schema","row":1,"src":"","value":"min(.name)"}]}],"truncated":false,"verdict":"error"}
+vet-check-findings-beside-a-default-warns-of-nothing	vet	r: {lo: integer, hi: *9 | integer & min(.lo)}	{"r": {"lo": 3}}	{"findings":[],"truncated":false,"verdict":"valid"}
+vet-check-findings-left-in-an-arm	vet	r: {lo: integer, hi: integer & min(.lo)} | string	{"r": {"hi": 4}}	{"findings":[{"class":"incomplete","code":"mapval_no_gen","path":"$.r.hi","pointer":"/r/hi","severity":"error","sites":[{"col":22,"file":"schema","len":7,"role":"schema","row":1,"src":"integer","value":"4&min(.lo)"}]}],"truncated":false,"verdict":"incomplete"}
+vet-check-findings-left-beside-a-list	vet	r: {k: string, l: [&: {id: integer}] & unique(.k)}	{"r": {"l": [{"id": 1}]}}	{"findings":[{"class":"incomplete","code":"mapval_no_gen","path":"$.r.k","pointer":"/r/k","severity":"error","sites":[{"col":8,"file":"schema","len":6,"role":"schema","row":1,"src":"string","value":"string"}]},{"class":"incomplete","code":"conjunct","path":"$.r.l","pointer":"/r/l","severity":"error","sites":[{"col":19,"file":"schema","len":1,"role":"schema","row":1,"src":"[","value":"[&:{\\"id\\":integer},{\\"id\\":1}]&unique(.k)"}]}],"truncated":false,"verdict":"incomplete"}
+# A choice beside a check that waits keeps its arms, under an anchor whose name the field shares too.
+vet-check-waits-choice-anchored-min	verdict	a: {b: integer, a: min(.b)}	a: 1|2	{"verdict":"incomplete","opts":{"at":"$.a"}}
+vet-check-waits-choice-anchored-min-of-a-sum	verdict	a: {b: integer, a: min(.b + 1)}	a: 1|2	{"verdict":"incomplete","opts":{"at":"$.a"}}
+vet-check-waits-choice-anchored-max	verdict	a: {b: integer, a: max(.b + 1)}	a: 1|2	{"verdict":"incomplete","opts":{"at":"$.a"}}
+vet-check-waits-choice-anchored-neq	verdict	a: {b: integer, a: neq(.b)}	a: 1|2	{"verdict":"incomplete","opts":{"at":"$.a"}}
+vet-check-waits-choice-anchored-mulof	verdict	a: {b: integer, a: mulof(.b)}	a: 1|2	{"verdict":"incomplete","opts":{"at":"$.a"}}
+vet-check-waits-choice-anchored-nof	verdict	a: {b: integer, a: nof(1, min(.b), 7)}	a: 1|2	{"verdict":"incomplete","opts":{"at":"$.a"}}
+vet-check-waits-choice-anchored-when	verdict	a: {b: integer, a: when(min(.b + 1), 5)}	a: 1|2	{"verdict":"incomplete","opts":{"at":"$.a"}}
+vet-check-waits-choice-anchored-must	verdict	a: {b: integer, a: must(min(.b), "m")}	a: 1|2	{"verdict":"incomplete","opts":{"at":"$.a"}}
+vet-check-waits-choice-anchored-beside-a-kind	verdict	a: {b: integer, a: integer & min(.b + 1)}	a: 1|2	{"verdict":"incomplete","opts":{"at":"$.a"}}
+vet-check-waits-choice-anchored-len	verdict	a: {b: integer, a: len(min(.b))}	a: "x"|"yy"	{"verdict":"incomplete","opts":{"at":"$.a"}}
+vet-check-waits-choice-anchored-under-partial	verdict	a: {b: integer, a: min(.b + 1)}	a: 1|2	{"verdict":"valid","opts":{"at":"$.a","partial":true}}
+vet-check-waits-choice-anchored-under-no-fill	verdict	a: {b: integer, a: min(.b + 1)}	a: 1|2	{"verdict":"incomplete","opts":{"at":"$.a","noFill":true}}
+vet-check-waits-choice-anchored-with-a-default	verdict	a: {b: integer, a: min(.b + 1)}	a: *1|2	{"verdict":"incomplete","opts":{"at":"$.a"}}
+vet-check-waits-choice-anchored-with-a-default-elsewhere	verdict	a: {b: integer, c: min(.b)}	c: *1|2	{"verdict":"incomplete","opts":{"at":"$.a"}}
+vet-check-waits-choice-anchored-in-the-schema	verdict	a: {b: integer, a: (1|2) & min(.b + 1)}	{}	{"verdict":"incomplete","opts":{"at":"$.a"}}
+vet-check-waits-choice-anchored-met	verdict	a: {b: integer, a: min(.b + 1)}	b: 1\na: 1|2	{"verdict":"valid","opts":{"at":"$.a"}}
+vet-check-waits-choice-anchored-broken	verdict	a: {b: integer, a: min(.b + 1)}	b: 2\na: 1|2	{"verdict":"invalid","opts":{"at":"$.a"}}
+vet-check-waits-choice-anchored-deeper	verdict	a: a: {b: integer, a: min(.b + 1)}	a: 1|2	{"verdict":"incomplete","opts":{"at":"$.a.a"}}
+vet-check-waits-choice-anchored-with-a-path-in-an-arm	verdict	a: {b: integer, a: any}	b: 3\na: {n: 1, m: .n} | "z"	{"verdict":"incomplete","opts":{"at":"$.a"}}
+vet-check-waits-choice-of-a-sum	verdict	a: {a: integer|string, d: mulof("b"), b: (.d + 1 | "z") & nof(.a, 7)}	a: {b: integer & min(.d) | string}	{"verdict":"incomplete"}
+# Two checks that read each other through a choice keep their paths, so the loop ends.
+vet-check-waits-choice-loop-over-a-size	verdict	r: {&: {a: *1|integer, b: 9 | len(.a)}}	r: {k: {a: min(.b) | 2}}	{"verdict":"incomplete"}
+vet-check-waits-choice-loop-over-a-bound	verdict	r: {&: {a: *1|integer, b: 9 | max(.a)}}	r: {k: {a: min(.b) | 2}}	{"verdict":"incomplete"}
+vet-check-waits-choice-loop-over-a-bound-with-a-default	verdict	r: {&: {a: *1|integer, b: *9 | integer & min(.a)}}	r: {k: {a: min(.b) | 2}}	{"verdict":"incomplete"}
+vet-check-waits-choice-loop-over-a-when	verdict	r: {&: {a: *1|integer, b: *9 | any & when(len(.a), .a)}}	r: {k: {a: min(.b) | 2}}	{"verdict":"valid"}
+vet-check-findings-of-a-choice-under-an-anchor	vet	a: {b: integer, a: min(.b + 1)}	a: 1|2	{"findings":[{"class":"incomplete","code":"disjunct_no_gen","path":"$.a.a","pointer":"/a/a","severity":"error","sites":[{"col":4,"file":"data","len":1,"role":"data","row":1,"src":"1","value":"(min(.b+1)&1)|(min(.b+1)&2)"}]},{"class":"incomplete","code":"mapval_no_gen","path":"$.a.b","pointer":"/a/b","severity":"error","sites":[{"col":8,"file":"schema","len":7,"role":"schema","row":1,"src":"integer","value":"integer"}]}],"opts":{"at":"$.a"},"truncated":false,"verdict":"incomplete"}
+vet-check-findings-of-a-default-under-an-anchor	vet	a: {b: integer, c: min(.b)}	c: *1|2	{"findings":[{"class":"incomplete","code":"mapval_no_gen","path":"$.a.b","pointer":"/a/b","severity":"error","sites":[{"col":8,"file":"schema","len":7,"role":"schema","row":1,"src":"integer","value":"integer"}]},{"class":"incomplete","code":"conjunct","path":"$.a.c","pointer":"/a/c","severity":"error","sites":[{"col":20,"file":"schema","len":3,"role":"schema","row":1,"src":"min","value":"1&min(.b)"}]}],"opts":{"at":"$.a"},"truncated":false,"verdict":"incomplete"}
+vet-check-findings-of-a-sum-in-a-choice	vet	a: {a: integer|string, d: mulof("b"), b: (.d + 1 | "z") & nof(.a, 7)}	a: {b: integer & min(.d) | string}	{"findings":[{"class":"incomplete","code":"disjunct_no_gen","path":"$.a.a","pointer":"/a/a","severity":"error","sites":[{"col":8,"file":"schema","len":7,"role":"schema","row":1,"src":"integer","value":"integer|string"}]},{"class":"incomplete","code":"mapval_no_gen","path":"$.a.d","pointer":"/a/d","severity":"error","sites":[{"col":27,"file":"schema","len":5,"role":"schema","row":1,"src":"mulof","value":"constraint()"}]},{"class":"incomplete","code":"disjunct_no_gen","path":"$.a.b","pointer":"/a/b","severity":"error","sites":[{"col":42,"file":"schema","len":1,"role":"schema","row":1,"src":"(","value":"(.d+1&integer&min(.d)&nof(.a,7))|(.d+1&string&nof(.a,7))|(\\"z\\"&nof(.a,7))"}]}],"truncated":false,"verdict":"incomplete"}
+# A meet nobody wrote is named where its check was written, in whichever document wrote it.
+vet-check-findings-of-a-loop-through-a-choice	vet	r: {&: {a: *1|integer, b: 9 | len(.a)}}	r: {k: {a: min(.b) | 2}}	{"findings":[{"class":"incomplete","code":"conjunct","path":"$.r.k.a","pointer":"/r/k/a","severity":"error","sites":[{"col":12,"file":"data","len":3,"role":"data","row":1,"src":"min","value":"1&min(.b)"}]},{"class":"incomplete","code":"disjunct_no_gen","path":"$.r.k.b","pointer":"/r/k/b","severity":"error","sites":[{"col":27,"file":"schema","len":1,"role":"schema","row":1,"src":"9","value":"9|len(.a)"}]}],"truncated":false,"verdict":"incomplete"}
+vet-check-findings-of-a-value-beside-a-check	vet	r: {b: integer, a: min(.b)}	r: {a: 1}	{"findings":[{"class":"incomplete","code":"mapval_no_gen","path":"$.r.a","pointer":"/r/a","severity":"error","sites":[{"col":20,"file":"schema","len":3,"role":"schema","row":1,"src":"min","value":"1&min(.b)"}]}],"truncated":false,"verdict":"incomplete"}
+vet-check-findings-of-a-check-the-data-wrote	vet	r: {b: integer, a: integer}	r: {a: min(.b)}	{"findings":[{"class":"incomplete","code":"mapval_no_gen","path":"$.r.a","pointer":"/r/a","severity":"error","sites":[{"col":8,"file":"data","len":3,"role":"data","row":1,"src":"min","value":"integer&min(.b)"}]}],"truncated":false,"verdict":"incomplete"}
+vet-check-findings-of-a-sum-beside-a-check	vet	r: {b: integer, c: integer, a: .c + 1}	r: {a: 10 & max($.r.b)}	{"findings":[{"class":"incomplete","code":"mapval_no_gen","path":"$.r.a","pointer":"/r/a","severity":"error","sites":[{"col":8,"file":"data","len":2,"role":"data","row":1,"src":"10","value":".c+1&10&max($.r.b)"}]}],"truncated":false,"verdict":"incomplete"}
+vet-check-findings-of-a-default-beside-a-check	vet	r: {b: integer, a: (*1 | 2) & min(.b)}	r: {}	{"findings":[{"class":"incomplete","code":"mapval_no_gen","path":"$.r.b","pointer":"/r/b","severity":"error","sites":[{"col":8,"file":"schema","len":7,"role":"schema","row":1,"src":"integer","value":"integer"}]},{"class":"incomplete","code":"conjunct","path":"$.r.a","pointer":"/r/a","severity":"error","sites":[{"col":31,"file":"schema","len":3,"role":"schema","row":1,"src":"min","value":"1&min(.b)"}]}],"truncated":false,"verdict":"incomplete"}
+vet-check-findings-of-a-default-no-arm-admits	vet	r: {b: integer, a: *(1 & min(.b)) | "z"}	r: {}	{"findings":[{"class":"incomplete","code":"mapval_no_gen","path":"$.r.b","pointer":"/r/b","severity":"error","sites":[{"col":8,"file":"schema","len":7,"role":"schema","row":1,"src":"integer","value":"integer"}]},{"class":"incomplete","code":"conjunct","path":"$.r.a","pointer":"/r/a","severity":"error","sites":[{"col":21,"file":"schema","len":1,"role":"schema","row":1,"src":"(","value":"1&min(.b)"}]},{"class":"compat","code":"pref_not_instance","path":"$.r.a","pointer":"/r/a","severity":"warning","sites":[{"col":21,"file":"schema","len":1,"role":"schema","row":1,"src":"(","value":"1&min(.b)"}]}],"truncated":false,"verdict":"incomplete"}
+vet-check-findings-of-an-emptied-choice	vet	a: {b: integer, a: min(.b)}	a: {b: 5, a: 1|2}	{"findings":[{"class":"conflict","code":"empty","path":"$.a.a","pointer":"/a/a","severity":"error","sites":[{"col":14,"file":"data","len":1,"role":"data","row":1,"src":"1","value":"(min(.b)&1)|(min(.b)&2)"},{"col":20,"file":"schema","len":3,"role":"schema","row":1,"src":"min","value":"min(.b)"}]}],"truncated":false,"verdict":"invalid"}
+vet-check-findings-of-an-emptied-choice-with-a-default	vet	a: {b: integer, a: min(.b)}	a: {b: 5, a: *1|2}	{"findings":[{"class":"conflict","code":"empty","path":"$.a.a","pointer":"/a/a","severity":"error","sites":[{"col":14,"file":"data","len":1,"role":"data","row":1,"src":"*","value":"*min(.b)&1|(min(.b)&2)"},{"col":20,"file":"schema","len":3,"role":"schema","row":1,"src":"min","value":"min(.b)"}]}],"truncated":false,"verdict":"invalid"}
+vet-check-waits-choice-emptied-by-the-data	verdict	a: {b: integer, a: any}	a: {b: 5, a: (1|2) & min(.b)}	{"verdict":"invalid"}
+# The engines write one text for a check in close(), a check met twice and a check in a default under an anchor.
+vet-check-findings-in-a-closed-default	vet	r: close({b: integer, a: pref(min(.b))})	r: {}	{"findings":[{"class":"incomplete","code":"mapval_required","path":"$.r.a","pointer":"/r/a","severity":"error","sites":[{"col":26,"file":"schema","len":4,"role":"schema","row":1,"src":"pref","value":"pref(min(.b))"}]}],"truncated":false,"verdict":"incomplete"}
+vet-check-findings-of-a-check-met-twice	vet	r: {b: 1|3, a: number & must(.b, "m") & neq($.r.b)}	r: {a: *integer}	{"findings":[{"class":"incomplete","code":"disjunct_no_gen","path":"$.r.b","pointer":"/r/b","severity":"error","sites":[{"col":8,"file":"schema","len":1,"role":"schema","row":1,"src":"1","value":"1|3"}]},{"class":"incomplete","code":"conjunct","path":"$.r.a","pointer":"/r/a","severity":"error","sites":[{"col":41,"file":"schema","len":3,"role":"schema","row":1,"src":"neq","value":"integer&must(1|3,\\"m\\")&neq($.r.b)"}]}],"truncated":false,"verdict":"incomplete"}
+vet-check-findings-of-a-default-that-lands-under-an-anchor	vet	a: close({d: 1|2, c: must(nof(1, min(.d)), "m") | integer, a: neq(.c + 1, .c)})	{a: *1}	{"findings":[{"class":"incomplete","code":"disjunct_no_gen","path":"$.a.d","pointer":"/a/d","severity":"error","sites":[{"col":14,"file":"schema","len":1,"role":"schema","row":1,"src":"1","value":"1|2"}]},{"class":"incomplete","code":"disjunct_no_gen","path":"$.a.c","pointer":"/a/c","severity":"error","sites":[{"col":22,"file":"schema","len":4,"role":"schema","row":1,"src":"must","value":"must(nof(1,min(.d)),\\"m\\")|integer"}]},{"class":"incomplete","code":"conjunct","path":"$.a.a","pointer":"/a/a","severity":"error","sites":[{"col":63,"file":"schema","len":3,"role":"schema","row":1,"src":"neq","value":"neq(.c+1,.c)&1"}]}],"opts":{"at":"$.a"},"truncated":false,"verdict":"incomplete"}
+# A check written in an argument has settled once its own fields have: len() then refuses one it cannot count by.
+vet-check-waits-argument-settled	verdict	r: {a: 2, b: len(must(min(.a), "m"))}	r: {b: "z"}	{"verdict":"invalid"}
+vet-check-waits-argument-settled-by-the-data	verdict	r: {a: integer, b: len(must(min(.a), "m"))}	r: {a: 2, b: "z"}	{"verdict":"invalid"}
+vet-check-waits-argument-settled-in-a-list	verdict	r: {b: "b", a: len(neq([.b, 2]))}	r: {a: [3, 4]}	{"verdict":"invalid"}
+vet-check-waits-argument-open	verdict	r: {a: integer, b: len(must(min(.a), "m"))}	r: {b: "z"}	{"verdict":"incomplete"}
+vet-check-findings-of-a-default-over-a-choice-that-waits-warns-of-nothing	vet	r: {b: integer, d: below(.b) | "z", a: (integer | *5) & neq($.r.d, 2)}	r: {b: 3, d: 1}	{"findings":[],"truncated":false,"verdict":"valid"}
+# What a kind refuses in a hidden type waits there, and stands where the type is used.
+vet-check-findings-of-a-check-refused-in-a-hidden-type-and-its-use	vet	T: hide({c: boolean, b: pref(below(.c)), a: string & min($.r.b)})\nr: $.T	r: {b: 1}	{"findings":[{"class":"incomplete","code":"mapval_no_gen","path":"$.r.c","pointer":"/r/c","severity":"error","sites":[{"col":13,"file":"schema","len":7,"role":"schema","row":1,"src":"boolean","value":"boolean"}]},{"class":"conflict","code":"invalid-arg","path":"$.r.b","pointer":"/r/b","severity":"error","sites":[{"col":25,"file":"schema","len":4,"role":"schema","row":1,"src":"pref","value":"below(.c)"}]},{"class":"conflict","code":"invalid-arg","path":"$.r.a","pointer":"/r/a","severity":"error","sites":[{"col":54,"file":"schema","len":-1,"role":"schema","row":1,"src":"","value":"constraint()"}]}],"truncated":false,"verdict":"invalid"}
+
 # A finding stands at the member a template meets, and names what refuses as its message does.
 vet-template-default-clash-at-the-member	vet	x: {&: {p: *"b" | *"a"}, b: {p: 3 | 4}}	{}	{"findings":[{"class":"conflict","code":"pref_rank_clash","path":"$.x.b.p","pointer":"/x/b/p","severity":"error","sites":[{"col":19,"file":"schema","len":1,"role":"schema","row":1,"src":"*","value":"*\\"a\\""},{"col":12,"file":"schema","len":1,"role":"schema","row":1,"src":"*","value":"*\\"b\\""}]}],"truncated":false,"verdict":"error"}
 vet-template-default-emptied-at-the-member	vet	x: {&: {p: "a" | *3}, b: {p: *"a" | any}}	{}	{"findings":[{"class":"conflict","code":"empty","path":"$.x.b.p","pointer":"/x/b/p","severity":"error","sites":[{"col":30,"file":"schema","len":1,"role":"schema","row":1,"src":"*","value":"*\\"a\\""},{"col":18,"file":"schema","len":1,"role":"schema","row":1,"src":"*","value":"*3"}]}],"truncated":false,"verdict":"error"}
@@ -1791,6 +2148,78 @@ vet-checked-map-over-a-scalar	vet	v: {s: integer, e: integer} & must({e: min(.s)
 vet-copied-checked-type-over-a-scalar	vet	T: type({s: integer, e: integer} & must({e: min(.s)}, "m"))\nv: $.T	{"v": 5}	{"findings":[{"class":"conflict","code":"map","path":"$.v","pointer":"/v","severity":"error","sites":[{"col":7,"file":"data","len":1,"role":"data","row":1,"src":"5","value":"5"},{"col":9,"file":"schema","len":1,"role":"schema","row":1,"src":"{","value":"{\\"e\\":integer,\\"s\\":integer}"}]}],"truncated":false,"verdict":"invalid"}
 vet-computed-arm-over-a-scalar	vet	v: type({s: integer, e: match(.s, 1, 2, 3)}) | integer	{"v": 5}	{"findings":[],"truncated":false,"verdict":"valid"}
 
+# A relative path that leads back to the template around it reads where each
+# level stands: the second level names nothing, and is `no_path` there.
+relative-recursion-type-first	vet	t: type({v: integer, k?: ..t})\nx: $.t	{"x": {"v": 1}}	{"findings":[],"truncated":false,"verdict":"valid"}
+relative-recursion-type-second	vet	t: type({v: integer, k?: ..t})\nx: $.t	{"x": {"v": 1, "k": {"v": 2}}}	{"findings":[{"class":"reference","code":"no_path","path":"$.x.k.k","pointer":"/x/k/k","severity":"error","sites":[{"col":26,"file":"schema","len":1,"role":"schema","row":1,"src":".","value":"..t"}]}],"truncated":false,"verdict":"invalid"}
+relative-recursion-type-third	vet	t: type({v: integer, k?: ..t})\nx: $.t	{"x": {"v": 1, "k": {"v": 2, "k": {"v": 3}}}}	{"findings":[{"class":"reference","code":"no_path","path":"$.x.k.k","pointer":"/x/k/k","severity":"error","sites":[{"col":26,"file":"schema","len":1,"role":"schema","row":1,"src":".","value":"..t"}]}],"truncated":false,"verdict":"invalid"}
+relative-recursion-type-first-partial	vet	t: type({v: integer, k?: ..t})\nx: $.t	{"x": {"v": 1}}	{"findings":[],"opts":{"partial":true},"truncated":false,"verdict":"valid"}
+relative-recursion-type-second-partial	vet	t: type({v: integer, k?: ..t})\nx: $.t	{"x": {"v": 1, "k": {"v": 2}}}	{"findings":[{"class":"reference","code":"no_path","path":"$.x.k.k","pointer":"/x/k/k","severity":"error","sites":[{"col":26,"file":"schema","len":1,"role":"schema","row":1,"src":".","value":"..t"}]}],"opts":{"partial":true},"truncated":false,"verdict":"invalid"}
+relative-recursion-type-third-partial	vet	t: type({v: integer, k?: ..t})\nx: $.t	{"x": {"v": 1, "k": {"v": 2, "k": {"v": 3}}}}	{"findings":[{"class":"reference","code":"no_path","path":"$.x.k.k","pointer":"/x/k/k","severity":"error","sites":[{"col":26,"file":"schema","len":1,"role":"schema","row":1,"src":".","value":"..t"}]}],"opts":{"partial":true},"truncated":false,"verdict":"invalid"}
+relative-recursion-type-first-nofill	verdict	t: type({v: integer, k?: ..t})\nx: $.t	{"x": {"v": 1}}	{"opts":{"noFill":true},"verdict":"valid"}
+relative-recursion-type-second-nofill	vet	t: type({v: integer, k?: ..t})\nx: $.t	{"x": {"v": 1, "k": {"v": 2}}}	{"findings":[{"class":"reference","code":"no_path","path":"$.x.k.k","pointer":"/x/k/k","severity":"error","sites":[{"col":26,"file":"schema","len":1,"role":"schema","row":1,"src":".","value":"..t"}]}],"opts":{"noFill":true},"truncated":false,"verdict":"invalid"}
+relative-recursion-type-third-nofill	vet	t: type({v: integer, k?: ..t})\nx: $.t	{"x": {"v": 1, "k": {"v": 2, "k": {"v": 3}}}}	{"findings":[{"class":"reference","code":"no_path","path":"$.x.k.k","pointer":"/x/k/k","severity":"error","sites":[{"col":26,"file":"schema","len":1,"role":"schema","row":1,"src":".","value":"..t"}]}],"opts":{"noFill":true},"truncated":false,"verdict":"invalid"}
+relative-recursion-type-no-data	vet	t: type({v: integer, k?: ..t})\nx: $.t	{}	{"findings":[{"class":"incomplete","code":"mapval_required","path":"$.x.v","pointer":"/x/v","severity":"error","sites":[{"col":13,"file":"schema","len":7,"role":"schema","row":1,"src":"integer","value":"integer"}]}],"truncated":false,"verdict":"incomplete"}
+relative-recursion-hide-first	vet	t: hide({v: integer, k?: ..t})\nx: $.t	{"x": {"v": 1}}	{"findings":[],"truncated":false,"verdict":"valid"}
+relative-recursion-hide-second	vet	t: hide({v: integer, k?: ..t})\nx: $.t	{"x": {"v": 1, "k": {"v": 2}}}	{"findings":[{"class":"reference","code":"no_path","path":"$.x.k.k","pointer":"/x/k/k","severity":"error","sites":[{"col":26,"file":"schema","len":1,"role":"schema","row":1,"src":".","value":"..t"}]}],"truncated":false,"verdict":"invalid"}
+relative-recursion-hide-third	vet	t: hide({v: integer, k?: ..t})\nx: $.t	{"x": {"v": 1, "k": {"v": 2, "k": {"v": 3}}}}	{"findings":[{"class":"reference","code":"no_path","path":"$.x.k.k","pointer":"/x/k/k","severity":"error","sites":[{"col":26,"file":"schema","len":1,"role":"schema","row":1,"src":".","value":"..t"}]}],"truncated":false,"verdict":"invalid"}
+relative-recursion-hide-second-partial	vet	t: hide({v: integer, k?: ..t})\nx: $.t	{"x": {"v": 1, "k": {"v": 2}}}	{"findings":[{"class":"reference","code":"no_path","path":"$.x.k.k","pointer":"/x/k/k","severity":"error","sites":[{"col":26,"file":"schema","len":1,"role":"schema","row":1,"src":".","value":"..t"}]}],"opts":{"partial":true},"truncated":false,"verdict":"invalid"}
+relative-recursion-hide-second-nofill	vet	t: hide({v: integer, k?: ..t})\nx: $.t	{"x": {"v": 1, "k": {"v": 2}}}	{"findings":[{"class":"reference","code":"no_path","path":"$.x.k.k","pointer":"/x/k/k","severity":"error","sites":[{"col":26,"file":"schema","len":1,"role":"schema","row":1,"src":".","value":"..t"}]}],"opts":{"noFill":true},"truncated":false,"verdict":"invalid"}
+relative-recursion-name-first	vet	%T = {v: integer, k?: ..t}\nt: hide(%T)\nx: %T	x: {"v": 1}	{"findings":[],"truncated":false,"verdict":"valid"}
+relative-recursion-name-second	vet	%T = {v: integer, k?: ..t}\nt: hide(%T)\nx: %T	x: {"v": 1, "k": {"v": 2}}	{"findings":[{"class":"reference","code":"no_path","path":"$.x.k.k","pointer":"/x/k/k","severity":"error","sites":[{"col":23,"file":"schema","len":1,"role":"schema","row":1,"src":".","value":"..t"}]}],"truncated":false,"verdict":"invalid"}
+relative-recursion-name-third	vet	%T = {v: integer, k?: ..t}\nt: hide(%T)\nx: %T	x: {"v": 1, "k": {"v": 2, "k": {"v": 3}}}	{"findings":[{"class":"reference","code":"no_path","path":"$.x.k.k","pointer":"/x/k/k","severity":"error","sites":[{"col":23,"file":"schema","len":1,"role":"schema","row":1,"src":".","value":"..t"}]}],"truncated":false,"verdict":"invalid"}
+relative-recursion-name-second-partial	vet	%T = {v: integer, k?: ..t}\nt: hide(%T)\nx: %T	x: {"v": 1, "k": {"v": 2}}	{"findings":[{"class":"reference","code":"no_path","path":"$.x.k.k","pointer":"/x/k/k","severity":"error","sites":[{"col":23,"file":"schema","len":1,"role":"schema","row":1,"src":".","value":"..t"}]}],"opts":{"partial":true},"truncated":false,"verdict":"invalid"}
+relative-recursion-name-second-nofill	vet	%T = {v: integer, k?: ..t}\nt: hide(%T)\nx: %T	x: {"v": 1, "k": {"v": 2}}	{"findings":[{"class":"reference","code":"no_path","path":"$.x.k.k","pointer":"/x/k/k","severity":"error","sites":[{"col":23,"file":"schema","len":1,"role":"schema","row":1,"src":".","value":"..t"}]}],"opts":{"noFill":true},"truncated":false,"verdict":"invalid"}
+relative-recursion-member-first	vet	t: {v: *0 | integer, k?: ..t}\nx: $.t	{"x": {"v": 1}}	{"findings":[],"truncated":false,"verdict":"valid"}
+relative-recursion-member-second	vet	t: {v: *0 | integer, k?: ..t}\nx: $.t	{"x": {"v": 1, "k": {"v": 2}}}	{"findings":[{"class":"reference","code":"no_path","path":"$.x.k.k","pointer":"/x/k/k","severity":"error","sites":[{"col":26,"file":"schema","len":1,"role":"schema","row":1,"src":".","value":"..t"}]}],"truncated":false,"verdict":"invalid"}
+relative-recursion-member-third	vet	t: {v: *0 | integer, k?: ..t}\nx: $.t	{"x": {"v": 1, "k": {"v": 2, "k": {"v": 3}}}}	{"findings":[{"class":"reference","code":"no_path","path":"$.x.k.k","pointer":"/x/k/k","severity":"error","sites":[{"col":26,"file":"schema","len":1,"role":"schema","row":1,"src":".","value":"..t"}]}],"truncated":false,"verdict":"invalid"}
+relative-recursion-member-second-partial	vet	t: {v: *0 | integer, k?: ..t}\nx: $.t	{"x": {"v": 1, "k": {"v": 2}}}	{"findings":[{"class":"reference","code":"no_path","path":"$.x.k.k","pointer":"/x/k/k","severity":"error","sites":[{"col":26,"file":"schema","len":1,"role":"schema","row":1,"src":".","value":"..t"}]}],"opts":{"partial":true},"truncated":false,"verdict":"invalid"}
+relative-recursion-member-second-nofill	vet	t: {v: *0 | integer, k?: ..t}\nx: $.t	{"x": {"v": 1, "k": {"v": 2}}}	{"findings":[{"class":"incomplete","code":"vet_filled","path":"$.t","pointer":"/t","severity":"error","sites":[{"col":4,"file":"schema","len":1,"role":"schema","row":1,"src":"{","value":"{\\"k\\"?:..t,\\"v\\":*0|integer}"}]},{"class":"reference","code":"no_path","path":"$.x.k.k","pointer":"/x/k/k","severity":"error","sites":[{"col":26,"file":"schema","len":1,"role":"schema","row":1,"src":".","value":"..t"}]}],"opts":{"noFill":true},"truncated":false,"verdict":"invalid"}
+relative-recursion-spread-first	vet	m: {&: {v: integer, k?: ..a}, a: {v: *2 | integer}}	{"m": {"b": {"v": 1}}}	{"findings":[],"truncated":false,"verdict":"valid"}
+relative-recursion-spread-second	vet	m: {&: {v: integer, k?: ..a}, a: {v: *2 | integer}}	{"m": {"b": {"v": 1, "k": {"v": 2}}}}	{"findings":[{"class":"reference","code":"no_path","path":"$.m.b.k.k","pointer":"/m/b/k/k","severity":"error","sites":[{"col":25,"file":"schema","len":1,"role":"schema","row":1,"src":".","value":"..a"}]}],"truncated":false,"verdict":"invalid"}
+relative-recursion-spread-third	vet	m: {&: {v: integer, k?: ..a}, a: {v: *2 | integer}}	{"m": {"b": {"v": 1, "k": {"v": 2, "k": {"v": 3}}}}}	{"findings":[{"class":"reference","code":"no_path","path":"$.m.b.k.k","pointer":"/m/b/k/k","severity":"error","sites":[{"col":25,"file":"schema","len":1,"role":"schema","row":1,"src":".","value":"..a"}]}],"truncated":false,"verdict":"invalid"}
+relative-recursion-spread-second-partial	vet	m: {&: {v: integer, k?: ..a}, a: {v: *2 | integer}}	{"m": {"b": {"v": 1, "k": {"v": 2}}}}	{"findings":[{"class":"reference","code":"no_path","path":"$.m.b.k.k","pointer":"/m/b/k/k","severity":"error","sites":[{"col":25,"file":"schema","len":1,"role":"schema","row":1,"src":".","value":"..a"}]}],"opts":{"partial":true},"truncated":false,"verdict":"invalid"}
+relative-recursion-spread-second-nofill	vet	m: {&: {v: integer, k?: ..a}, a: {v: *2 | integer}}	{"m": {"b": {"v": 1, "k": {"v": 2}}}}	{"findings":[{"class":"reference","code":"no_path","path":"$.m.b.k.k","pointer":"/m/b/k/k","severity":"error","sites":[{"col":25,"file":"schema","len":1,"role":"schema","row":1,"src":".","value":"..a"}]},{"class":"incomplete","code":"vet_filled","path":"$.m.a","pointer":"/m/a","severity":"error","sites":[{"col":34,"file":"schema","len":1,"role":"schema","row":1,"src":"{","value":"{\\"k\\"?:..a,\\"v\\":*2|integer}"}]}],"opts":{"noFill":true},"truncated":false,"verdict":"invalid"}
+relative-recursion-list-first	vet	t: type({v: integer, ks?: [&: ...t]})\nx: $.t	{"x": {"v": 1, "ks": []}}	{"findings":[],"truncated":false,"verdict":"valid"}
+relative-recursion-list-second	vet	t: type({v: integer, ks?: [&: ...t]})\nx: $.t	{"x": {"v": 1, "ks": [{"v": 2}]}}	{"findings":[],"truncated":false,"verdict":"valid"}
+relative-recursion-list-third	vet	t: type({v: integer, ks?: [&: ...t]})\nx: $.t	{"x": {"v": 1, "ks": [{"v": 2, "ks": [{"v": 3}]}]}}	{"findings":[{"class":"reference","code":"no_path","path":"$.x.ks.0.ks.&","pointer":"/x/ks/0/ks/&","severity":"error","sites":[{"col":31,"file":"schema","len":1,"role":"schema","row":1,"src":".","value":"...t"}]}],"truncated":false,"verdict":"invalid"}
+relative-recursion-list-third-partial	vet	t: type({v: integer, ks?: [&: ...t]})\nx: $.t	{"x": {"v": 1, "ks": [{"v": 2, "ks": [{"v": 3}]}]}}	{"findings":[{"class":"reference","code":"no_path","path":"$.x.ks.0.ks.&","pointer":"/x/ks/0/ks/&","severity":"error","sites":[{"col":31,"file":"schema","len":1,"role":"schema","row":1,"src":".","value":"...t"}]}],"opts":{"partial":true},"truncated":false,"verdict":"invalid"}
+relative-recursion-list-third-nofill	vet	t: type({v: integer, ks?: [&: ...t]})\nx: $.t	{"x": {"v": 1, "ks": [{"v": 2, "ks": [{"v": 3}]}]}}	{"findings":[{"class":"reference","code":"no_path","path":"$.x.ks.0.ks.&","pointer":"/x/ks/0/ks/&","severity":"error","sites":[{"col":31,"file":"schema","len":1,"role":"schema","row":1,"src":".","value":"...t"}]}],"opts":{"noFill":true},"truncated":false,"verdict":"invalid"}
+relative-recursion-controls-path-third	vet	t: type({v: integer, k?: $.t})\nx: $.t	{"x": {"v": 1, "k": {"v": 2, "k": {"v": 3}}}}	{"findings":[],"truncated":false,"verdict":"valid"}
+relative-recursion-controls-name-third	vet	%T = {v: integer, k?: %T}\nx: %T	x: {"v": 1, "k": {"v": 2, "k": {"v": 3}}}	{"findings":[],"truncated":false,"verdict":"valid"}
+relative-recursion-at-its-own-place-first	vet	x: {n: {v: integer, k?: ..n}}	{"x": {"n": {"v": 1}}}	{"findings":[],"truncated":false,"verdict":"valid"}
+relative-recursion-at-its-own-place-second	vet	x: {n: {v: integer, k?: ..n}}	{"x": {"n": {"v": 1, "k": {"v": 2}}}}	{"findings":[{"class":"conflict","code":"scalar_value","path":"$.x.n.k.v","pointer":"/x/n/k/v","severity":"error","sites":[{"col":33,"file":"data","len":1,"role":"data","row":1,"src":"2","value":"2"},{"col":19,"file":"data","len":1,"role":"data","row":1,"src":"1","value":"1"}]},{"class":"reference","code":"no_path","path":"$.x.n.k.k","pointer":"/x/n/k/k","severity":"error","sites":[{"col":25,"file":"schema","len":1,"role":"schema","row":1,"src":".","value":"..n"}]}],"truncated":false,"verdict":"invalid"}
+relative-recursion-at-its-own-place-third	vet	x: {n: {v: integer, k?: ..n}}	{"x": {"n": {"v": 1, "k": {"v": 1}}}}	{"findings":[{"class":"reference","code":"no_path","path":"$.x.n.k.k","pointer":"/x/n/k/k","severity":"error","sites":[{"col":25,"file":"schema","len":1,"role":"schema","row":1,"src":".","value":"..n"}]}],"truncated":false,"verdict":"invalid"}
+relative-recursion-beside-a-copy-first	vet	x: {n: {v: integer, k?: ..n}, m: .n}	{"x": {"n": {"v": 1}}}	{"findings":[],"truncated":false,"verdict":"valid"}
+relative-recursion-beside-a-copy-second	vet	x: {n: {v: integer, k?: ..n}, m: .n}	{"x": {"n": {"v": 1}, "m": {"v": 1, "k": {"v": 1}}}}	{"findings":[{"class":"reference","code":"no_path","path":"$.x.m.k.k","pointer":"/x/m/k/k","severity":"error","sites":[{"col":25,"file":"schema","len":1,"role":"schema","row":1,"src":".","value":"..n"}]}],"truncated":false,"verdict":"invalid"}
+relative-recursion-names-another-member-left-out	vet	t: type({v: integer, k?: ..t, t?: {w: integer}})\nx: $.t	{"x": {"v": 1, "k": {"v": 2}}}	{"findings":[],"truncated":false,"verdict":"valid"}
+relative-recursion-names-another-member-given	vet	t: type({v: integer, k?: ..t, t?: {w: integer}})\nx: $.t	{"x": {"v": 1, "k": {"v": 2, "k": {"w": 3}}}}	{"findings":[],"truncated":false,"verdict":"valid"}
+relative-recursion-names-another-member-refused	vet	t: type({v: integer, k?: ..t, t?: {w: integer}})\nx: $.t	{"x": {"v": 1, "k": {"v": 2, "k": {"w": "a"}}}}	{"findings":[{"class":"conflict","code":"no_scalar_unify","path":"$.x.k.k.w","pointer":"/x/k/k/w","severity":"error","sites":[{"col":41,"file":"data","len":3,"role":"data","row":1,"src":"\\"a\\"","value":"\\"a\\""},{"col":39,"file":"schema","len":7,"role":"schema","row":1,"src":"integer","value":"integer"}]}],"truncated":false,"verdict":"invalid"}
+relative-recursion-written-twice-first	vet	t: type({v: integer, k?: ..t})\nx: {v: integer, k?: ..t}	{"x": {"v": 1}}	{"findings":[],"truncated":false,"verdict":"valid"}
+relative-recursion-written-twice-second	vet	t: type({v: integer, k?: ..t})\nx: {v: integer, k?: ..t}	{"x": {"v": 1, "k": {"v": 2}}}	{"findings":[{"class":"reference","code":"no_path","path":"$.x.k.k","pointer":"/x/k/k","severity":"error","sites":[{"col":26,"file":"schema","len":1,"role":"schema","row":1,"src":".","value":"..t"}]}],"truncated":false,"verdict":"invalid"}
+relative-recursion-through-another-first	vet	t: type({v: integer, k?: ..q})\nq: type({w: integer, j?: ..t})\nx: $.t	{"x": {"v": 1}}	{"findings":[],"truncated":false,"verdict":"valid"}
+relative-recursion-through-another-second	vet	t: type({v: integer, k?: ..q})\nq: type({w: integer, j?: ..t})\nx: $.t	{"x": {"v": 1, "k": {"w": 2}}}	{"findings":[{"class":"reference","code":"no_path","path":"$.x.k.j","pointer":"/x/k/j","severity":"error","sites":[{"col":26,"file":"schema","len":1,"role":"schema","row":2,"src":".","value":"..t"}]}],"truncated":false,"verdict":"invalid"}
+relative-recursion-beside-a-path-from-the-top-first	vet	t: type({v: integer, j?: $.t, k?: ..t})\nx: $.t	{"x": {"v": 1}}	{"findings":[],"truncated":false,"verdict":"valid"}
+relative-recursion-beside-a-path-from-the-top-second	vet	t: type({v: integer, j?: $.t, k?: ..t})\nx: $.t	{"x": {"v": 1, "j": {"v": 2}}}	{"findings":[{"class":"reference","code":"no_path","path":"$.x.j.k","pointer":"/x/j/k","severity":"error","sites":[{"col":35,"file":"schema","len":1,"role":"schema","row":1,"src":".","value":"..t"}]}],"truncated":false,"verdict":"invalid"}
+relative-recursion-beside-a-term-first	vet	t: type({v: integer, k?: (..t & {w: 1})})\nx: $.t	{"x": {"v": 1}}	{"findings":[{"class":"reference","code":"no_path","path":"$.t.k.k","pointer":"/t/k/k","severity":"error","sites":[{"col":27,"file":"schema","len":1,"role":"schema","row":1,"src":".","value":"..t"}]}],"truncated":false,"verdict":"error"}
+relative-recursion-in-close-first	vet	t: type({v: integer, k?: close(..t)})\nx: $.t	{"x": {"v": 1}}	{"findings":[],"truncated":false,"verdict":"valid"}
+relative-recursion-in-close-second	vet	t: type({v: integer, k?: close(..t)})\nx: $.t	{"x": {"v": 1, "k": {"v": 2}}}	{"findings":[{"class":"reference","code":"no_path","path":"$.x.k.k","pointer":"/x/k/k","severity":"error","sites":[{"col":32,"file":"schema","len":1,"role":"schema","row":1,"src":".","value":"..t"}]}],"truncated":false,"verdict":"invalid"}
+relative-recursion-in-copy-first	vet	t: type({v: integer, k?: copy(..t)})\nx: $.t	{"x": {"v": 1}}	{"findings":[],"truncated":false,"verdict":"valid"}
+relative-recursion-in-copy-second	vet	t: type({v: integer, k?: copy(..t)})\nx: $.t	{"x": {"v": 1, "k": {"v": 2}}}	{"findings":[{"class":"reference","code":"no_path","path":"$.x.k.k","pointer":"/x/k/k","severity":"error","sites":[{"col":26,"file":"schema","len":4,"role":"schema","row":1,"src":"copy","value":"..t"}]}],"truncated":false,"verdict":"invalid"}
+relative-recursion-in-must-first	vet	t: type({v: integer, k?: must(..t, "m")})\nx: $.t	{"x": {"v": 1}}	{"findings":[],"truncated":false,"verdict":"valid"}
+relative-recursion-in-must-second	vet	t: type({v: integer, k?: must(..t, "m")})\nx: $.t	{"x": {"v": 1, "k": {"v": 2}}}	{"findings":[{"actual":"{\\"v\\":2}","class":"conflict","code":"must","expected":"..t","note":"m","path":"$.x.k","pointer":"/x/k","severity":"error","sites":[{"col":21,"file":"data","len":1,"role":"data","row":1,"src":"{","value":"{\\"v\\":2}"},{"col":26,"file":"schema","len":-1,"role":"schema","row":1,"src":"","value":"must(..t,\\"m\\")"}]}],"truncated":false,"verdict":"invalid"}
+relative-recursion-through-a-copy-first	vet	t: type({v: integer, k?: ..u})\nu: hide(.t)\nx: $.t	{"x": {"v": 1}}	{"findings":[],"truncated":false,"verdict":"valid"}
+relative-recursion-through-a-copy-second	vet	t: type({v: integer, k?: ..u})\nu: hide(.t)\nx: $.t	{"x": {"v": 1, "k": {"v": 2}}}	{"findings":[{"class":"reference","code":"no_path","path":"$.x.k.k","pointer":"/x/k/k","severity":"error","sites":[{"col":26,"file":"schema","len":1,"role":"schema","row":1,"src":".","value":"..u"}]}],"truncated":false,"verdict":"invalid"}
+relative-recursion-in-a-relative-spread-at-its-name	vet	t: type({v: integer, k?: ..t})\nx: {&: ..t}	{"x": {"t": {"v": 1}}}	{"findings":[],"truncated":false,"verdict":"valid"}
+relative-recursion-in-a-relative-spread-elsewhere	vet	t: type({v: integer, k?: ..t})\nx: {&: ..t}	{"x": {"a": {"v": 1}}}	{"findings":[{"class":"reference","code":"no_path","path":"$.x.a.k","pointer":"/x/a/k","severity":"error","sites":[{"col":26,"file":"schema","len":1,"role":"schema","row":1,"src":".","value":"..t"}]}],"truncated":false,"verdict":"invalid"}
+relative-recursion-in-a-relative-spread-second	vet	t: type({v: integer, k?: ..t})\nx: {&: ..t}	{"x": {"t": {"v": 1, "k": {"v": 1}}}}	{"findings":[{"class":"reference","code":"no_path","path":"$.x.t.k.k","pointer":"/x/t/k/k","severity":"error","sites":[{"col":26,"file":"schema","len":1,"role":"schema","row":1,"src":".","value":"..t"}]}],"truncated":false,"verdict":"invalid"}
+relative-recursion-of-a-hidden-member-copied	vet	t: {m: hide(..t)}\nx: {t: ..t}	{"x": {"t": {}}}	{"findings":[{"class":"incomplete","code":"recursion_unexpanded","path":"$.x.t.m","pointer":"/x/t/m","severity":"error","sites":[{"col":13,"file":"schema","len":1,"role":"schema","row":1,"src":".","value":"..t"}]}],"truncated":false,"verdict":"incomplete"}
+relative-recursion-copied-beside-a-path-from-the-top-checked	vet	t: type({v: integer, t?: must($.t, "m"), n?: $.t, k?: .n})\nx: $.t	{"x": {"v": 1, "t": {"v": 2}}}	{"findings":[],"truncated":false,"verdict":"valid"}
+relative-recursion-copied-beside-a-path-from-the-top-third	vet	t: type({v: integer, t?: must($.t, "m"), n?: $.t, k?: .n})\nx: $.t	{"x": {"v": 1, "k": {"v": 2, "k": {"v": 3}}}}	{"findings":[],"truncated":false,"verdict":"valid"}
+relative-recursion-copied-before-a-path-from-the-top-third	vet	t: type({v: integer, k?: .n, n?: $.t})\nx: $.t	{"x": {"v": 1, "k": {"v": 2, "k": {"v": 3}}}}	{"findings":[],"truncated":false,"verdict":"valid"}
+relative-recursion-in-maybe-second	vet	t: type({v: integer, k?: maybe(..t)})\nx: $.t	{"x": {"v": 1, "k": {"v": 2}}}	{"findings":[],"truncated":false,"verdict":"valid"}
+relative-recursion-in-a-choice-second	vet	t: type({v: integer, k?: (null | ..t)})\nx: $.t	{"x": {"v": 1, "k": {"v": 2}}}	{"findings":[],"truncated":false,"verdict":"valid"}
+relative-recursion-in-a-choice-third	vet	t: type({v: integer, k?: (null | ..t)})\nx: $.t	{"x": {"v": 1, "k": {"v": 2, "k": {"v": 3}}}}	{"findings":[{"class":"conflict","code":"scalar_kind","path":"$.x.k.k","pointer":"/x/k/k","severity":"error","sites":[{"col":35,"file":"data","len":1,"role":"data","row":1,"src":"{","value":"{\\"v\\":3}"},{"col":27,"file":"schema","len":4,"role":"schema","row":1,"src":"null","value":"null"}]}],"truncated":false,"verdict":"invalid"}
 # --- a refusal of the data under an anchor -----------------------------
 # Its path is the place the anchor gives the data: `$.a.t.x` for `t: {x:}`
 # under `$.a`.
@@ -1890,3 +2319,6 @@ vet-bare-close-of-a-kind-below-a-name	verdict	%Y = {u: close() & map}\nx: %Y & {
 vet-bare-close-of-a-kind-in-an-arm	verdict	%Y = close() & (map | 2)\nx: %Y & {c: 1}	{"x": {"d": 1}}	{"verdict":"invalid"}
 vet-bare-close-of-a-map-kind-at-a-key	verdict	x: close() & map	{"x": {"d": 1}}	{"verdict":"valid"}
 vet-bare-close-of-a-kind-below-a-name-by-path	verdict	%Y = {u: close() & map}\nz: {u: {c: 1}}\nx: $.z & %Y	{"x": {"u": {"d": 1}}}	{"verdict":"invalid"}
+
+# Coverage names a declared name as it's written.
+vet-coverage-unused-name	vet	%T = {v: 1}\nt: 1	x: {m: 1}	{"coverage":{"checked":0,"declared":3,"leaves":1,"unchecked":["$.x"],"unused":["$.%T","$.t"],"vacuous":true},"findings":[],"opts":{"coverage":true},"truncated":false,"verdict":"valid"}

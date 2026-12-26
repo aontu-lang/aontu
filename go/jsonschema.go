@@ -978,12 +978,12 @@ func schemaFromValRef(sc *schemaCtx, path []string, v Val) any {
 	}
 	defs := []*schemaDef{}
 	for _, key := range v.viaRec() {
-		defs = append(defs, schemaDefOf(sc, []string{key}))
+		defs = append(defs, schemaDefOf(sc, []string{key}, nil))
 	}
 	own := schemaPlainOf(sc, path, v)
 	for _, def := range defs {
 		if own.text == schemaPlainOf(sc, def.path, def.value).text {
-			return schemaRefTo(sc, def.target)
+			return schemaRefTo(sc, def.target, nil)
 		}
 	}
 	out := own.schema
@@ -1005,7 +1005,8 @@ func outgrown(def, use Val) bool {
 		if u, ok := use.(*MapVal); ok {
 			return slices.ContainsFunc(u.keys, func(k string) bool {
 				held := d.peg[k]
-				if nil == held {
+				// A sealed map's spread admits no key its body lacks, where a sealed list's admits a further element.
+				if nil == held && !d.dirSealed {
 					held = d.spread
 				}
 				return outgrownAt(held, u.peg[k], d.dirSealed)
@@ -1147,7 +1148,7 @@ func schemaBeside(sc *schemaCtx, defs []*schemaDef, out any) any {
 	for _, k := range differ(best) {
 		res[k] = obj[k]
 	}
-	for k, x := range schemaRefTo(sc, best.target).(map[string]any) {
+	for k, x := range schemaRefTo(sc, best.target, nil).(map[string]any) {
 		res[k] = x
 	}
 	return res
@@ -1185,20 +1186,49 @@ func schemaText(v any) string {
 	return string(b)
 }
 
+// schemaSealedWithin is whether a recursion's definition holds a seal outside its templates: a copy() or an open() of it
+// is a definition of its own.
+func schemaSealedWithin(root, v Val, seen map[string]bool) bool {
+	kids := arms(v)
+	switch n := v.(type) {
+	case *RecurseVal:
+		at := strings.Join(n.target, "\x00")
+		if seen[at] {
+			return false
+		}
+		seen[at] = true
+		return schemaSealedWithin(root, walkTarget(root, n.target), seen)
+	case *MapVal:
+		for _, k := range n.keys {
+			kids = append(kids, n.peg[k])
+		}
+	case *ListVal:
+		kids = n.peg
+	}
+	return sealsOn(v).closed || slices.ContainsFunc(kids, func(kid Val) bool { return schemaSealedWithin(root, kid, seen) })
+}
+
 // schemaDefOf is the definition a reference names, by the path it reaches
 // from the root, through a rider or into the map term of a meet as a
 // recursion's walk does: an alias by its name, as the importer spelled
 // the $defs key it came from, and any other target by its path. A name
 // another target took gains a number.
-func schemaDefOf(sc *schemaCtx, target []string) *schemaDef {
+func schemaDefOf(sc *schemaCtx, target []string, rec *RecurseVal) *schemaDef {
 	refs := sc.refs
 	key := strings.Join(target, "\x00")
+	own := nil != rec && 0 < len(rec.calls) && schemaSealedWithin(refs.root, rec, map[string]bool{})
+	if own {
+		key = rec.key()
+	}
 	if def, ok := refs.defs[key]; ok {
 		return def
 	}
 	value := walkTarget(refs.root, target)
 	if nil == value {
 		return nil
+	}
+	if own {
+		value = rec.underCalls(instanceClone(value, cp(value.vpath())))
 	}
 	path := make([]string, len(target))
 	for i, seg := range target {
@@ -1209,6 +1239,9 @@ func schemaDefOf(sc *schemaCtx, target []string) *schemaDef {
 		base = declared[0]
 	} else if 1 == len(target) && aliasNameRe.MatchString(path[0]) {
 		base = schemaDefName(path[0][1:])
+	}
+	if own {
+		base += "_" + strings.Join(rec.calls, "_")
 	}
 	name := base
 	for i := 2; refs.names[name]; i++ {
@@ -1256,8 +1289,8 @@ func schemaDefRef(def *schemaDef) string {
 // schemaRefTo is a reference's $ref, its definition written out the
 // first time a walk that is not scratch uses it; nil where it reaches
 // nothing.
-func schemaRefTo(sc *schemaCtx, target []string) any {
-	def := schemaDefOf(sc, target)
+func schemaRefTo(sc *schemaCtx, target []string, rec *RecurseVal) any {
+	def := schemaDefOf(sc, target, rec)
 	if nil == def {
 		return nil
 	}
@@ -1802,7 +1835,10 @@ func schemaFromValInner(sc *schemaCtx, path []string, v Val) any {
 	// A reference the meet holds, in a template or at a recursion, is the
 	// definition it names.
 	case *RecurseVal:
-		if ref := schemaRefTo(sc, t.target); nil != ref {
+		if nil != t.rel {
+			break
+		}
+		if ref := schemaRefTo(sc, t.target, t); nil != ref {
 			sc.loseRead(path, []string{strings.Join(t.target, "\x00")})
 			return ref
 		}
@@ -1815,7 +1851,7 @@ func schemaFromValInner(sc *schemaCtx, path []string, v Val) any {
 			}
 		}
 		if t.absolute && len(target) == len(t.peg) {
-			if ref := schemaRefTo(sc, target); nil != ref {
+			if ref := schemaRefTo(sc, target, nil); nil != ref {
 				sc.loseRead(path, []string{strings.Join(target, "\x00")})
 				return ref
 			}
@@ -2361,7 +2397,7 @@ func schemaSealedOut(sc *schemaCtx, path []string, r Val) any {
 			}
 		}
 		if len(target) == len(t.peg) {
-			def = schemaDefOf(sc, target)
+			def = schemaDefOf(sc, target, nil)
 			links = t.template
 		}
 	}
@@ -2379,11 +2415,11 @@ func schemaSealedOut(sc *schemaCtx, path []string, r Val) any {
 		return out
 	}
 	if nil == def {
-		return schemaFromVal(sc, path, sealChild(bag, false, true))
+		return schemaFromVal(sc, path, sealChild(bag, false, true, false))
 	}
 	sealed := bag
-	if !waysBack(bag, def.target, refs.root, links).open {
-		sealed = sealChild(bag, false, true)
+	if !waysBack(bag, def.target, refs.root, links, nil).open {
+		sealed = sealChild(bag, false, true, false)
 	}
 	if sealed == bag || refs.sealing[def] {
 		if sealed != bag {
@@ -2396,7 +2432,7 @@ func schemaSealedOut(sc *schemaCtx, path []string, r Val) any {
 	sc.loseRead(path, []string{strings.Join(def.target, "\x00")})
 	own := schemaPlainOf(sc, path, sealed)
 	if own.text == schemaPlainOf(sc, def.path, def.value).text {
-		return schemaRefTo(sc, def.target)
+		return schemaRefTo(sc, def.target, nil)
 	}
 	if sc.scratch {
 		return schemaBeside(sc, []*schemaDef{def}, own.schema)
@@ -2420,7 +2456,7 @@ func schemaArmOut(sc *schemaCtx, path []string, r Val, sealed bool) any {
 		return false
 	}
 	if sealed {
-		met = sealChild(met, false, true)
+		met = sealChild(met, false, true, false)
 	}
 	return schemaFromVal(sc, path, met)
 }

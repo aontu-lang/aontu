@@ -4,6 +4,7 @@
 import type { HostVars, TrustOptions, Val } from './type'
 
 import { sharedEngine } from './engine'
+import { holds, overOpen } from './unify'
 import {
   dirname, isAbsolute, join as pathJoin, relative as pathRelative,
   resolve as pathResolve,
@@ -217,10 +218,35 @@ function filedFindings(docs: any[], prov: Prov): VetFinding[] {
 }
 
 
-function siteOf(v: any, prov: Prov): VetSite | undefined {
-  if (null == v) {
+// Where to read a meet that was made, not written: at a check in it, or at its first written term.
+function writtenIn(v: any): any {
+  if (true !== v.isConjunct || 0 <= v.site.row) {
+    return v
+  }
+  const terms = v.peg.map(writtenIn).filter((t: any) => 0 <= t.site.row)
+  return terms.find((t: any) => true === t.isConstraint) ?? terms[0] ?? v
+}
+
+
+const waits = (v: any): boolean => null != v.pending
+
+
+// The schema's first written check among the arms of a choice that it was met into and emptied.
+function checkIn(v: any, prov: Prov): any {
+  if (true === v?.isConstraint) {
+    return 0 <= v.site.row && 'schema' === roleOf(v.site.url, prov) ? v : undefined
+  }
+  const arms = true === v?.isConjunct || true === v?.isDisjunct ? v.peg : true === v?.isPref ? [v.peg] : []
+  return arms.map((arm: any) => checkIn(arm, prov)).filter((c: any) => undefined !== c)
+    .sort((a: any, b: any) => a.site.row - b.site.row || a.site.col - b.site.col)[0]
+}
+
+
+function siteOf(made: any, prov: Prov): VetSite | undefined {
+  if (null == made) {
     return undefined
   }
+  const v = writtenIn(made)
   const file = v.site.url
   const role = roleOf(file, prov)
   return {
@@ -230,7 +256,7 @@ function siteOf(v: any, prov: Prov): VetSite | undefined {
     len: v.site.len,
     role,
     src: v.site.src,
-    value: framed(v),
+    value: framed(made),
   }
 }
 
@@ -241,7 +267,8 @@ function siteOf(v: any, prov: Prov): VetSite | undefined {
 function sitesOf(nil: any, prov: Prov): VetSite[] {
   const sites: VetSite[] = [siteOf(nil.primary ?? nil, prov) as VetSite]
 
-  const secondary = siteOf(nil.secondary, prov)
+  const emptied = true === nil.primary?.isDisjunct && true === nil.secondary?.isTop
+  const secondary = siteOf((emptied && checkIn(nil.primary, prov)) || nil.secondary, prov)
   if (null != secondary) {
     sites.push(secondary)
   }
@@ -750,6 +777,7 @@ export function vet(
   //    is never blamed for it.
   const schemaCtx = aontu.ctx({ collect: true })
   schemaCtx.judged = true
+  schemaCtx.awaits = true
   const schemaVal: any = aontu.unify(schemaSrc, schemaOpts, schemaCtx)
   let held = nilWithin(schemaVal)
   // As generation does (ruling 146), a name no declaration makes is refused
@@ -859,9 +887,11 @@ export function vet(
           generalUrl: schemaUrl, specificUrl: schemaUrl,
           groot: schemaVal, sroot: schemaVal, pairs: newPairs(),
         }
+        // An alternative that waits for the data may yet admit the default.
         const admitted = rest.some(
-          (m: any) => 'yes' === subsumeNode(state, path, m, d))
+          (m: any) => overOpen(m) || holds(m, waits) || 'yes' === subsumeNode(state, path, m, d))
         if (!admitted && 0 < rest.length) {
+          const { site } = writtenIn(d)
           lintFindings.push(pointed({
             code: 'pref_not_instance',
             class: 'compat',
@@ -872,11 +902,11 @@ export function vet(
               v.canon,
             sites: [{
               file: schemaUrl,
-              row: d.site?.row ?? -1,
-              col: d.site?.col ?? -1,
-              len: d.site?.len ?? -1,
+              row: site.row,
+              col: site.col,
+              len: site.len,
               role: 'schema',
-              src: d.site?.src ?? '',
+              src: site.src,
               value: d.canon,
             }],
           }, path))
@@ -894,6 +924,7 @@ export function vet(
   shut(anchor)
 
   const ctx = aontu.ctx({ collect: true })
+  ctx.awaits = true
   let meetAnchor: any = anchor
   if (null == at) {
     const meetCtx = aontu.ctx({ collect: true })
@@ -906,7 +937,9 @@ export function vet(
       // key's does; beside a reference, which reads the data, the root's terms meet first as it's read.
       meetAnchor.own = placeTerms(meetAnchor).some(bareDirective)
       if ((meetAnchor.own || 0 < directedTemplates(meetAnchor).length) && !holdsRef(meetAnchor)) {
-        meetAnchor = aontu.unify(meetAnchor, undefined, aontu.ctx({ collect: true }))
+        const ownCtx = aontu.ctx({ collect: true })
+        ownCtx.awaits = true
+        meetAnchor = aontu.unify(meetAnchor, undefined, ownCtx)
       }
     }
   }
@@ -957,6 +990,7 @@ export function vet(
 
   if (true === options.noFill && undefined !== generated) {
     const ownCtx: any = aontu.ctx({ collect: true })
+    ownCtx.awaits = true
     const ownVal: any = aontu.parse(dataSrc, dataOpts, ownCtx)
     stampUrl(ownVal, dataUrl)
     const own: any = aontu.unify(ownVal, undefined, ownCtx)
@@ -994,7 +1028,8 @@ export function vet(
     // The same file/role projection sitesOf makes: the url as stamped
     // (empty when the value belongs to neither document), the role by
     // comparing it to the data document's.
-    const file = v.site.url
+    const { site } = writtenIn(v)
+    const file = site.url
     findings.push(pointed({
       code: 'deprecated',
       class: 'compat',
@@ -1003,11 +1038,11 @@ export function vet(
       message: deprecationMessage(v.deprecation),
       sites: [{
         file: displayOf(file, roleOf(file, prov), prov),
-        row: v.site.row ?? -1,
-        col: v.site.col ?? -1,
-        len: v.site.len ?? -1,
+        row: site.row,
+        col: site.col,
+        len: site.len,
         role: roleOf(file, prov),
-        src: v.site.src ?? '',
+        src: site.src,
         value: v.canon,
       }],
     }, path))

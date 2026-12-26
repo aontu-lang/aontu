@@ -19,6 +19,8 @@ class AontuContext {
         this.tmpl = false;
         // A verdict is on the schema as written, so what only a copy reads counts in it too.
         this.judged = false;
+        // The data are still to come, or meet the schema here: a check over a field with no value waits for one.
+        this.awaits = false;
         this.vars = {};
         this.probe = false;
         this.root = cfg.root;
@@ -133,8 +135,8 @@ class AontuContext {
     // What reading these places depends on beside the tree: how the context reads, and what is held above them, or at all.
     view(places) {
         const it = this;
-        const reads = [it.settle, it.still, it.aside, it.tmpl, it.judged, it._starred, it._apart, it.argsnap, it.argseen,
-            it.checkArg, it._callAt, it._meetsHeld, it._matchRead, it.feeds?.join('\u0000')];
+        const reads = [it.settle, it.still, it.aside, it.tmpl, it.judged, it._starred, it._apart, it._lifting?.join('\u0001'), it.argsnap, it.argseen,
+            it.checkArg, it._callAt, it._meetsHeld?.join('\u0001'), it._matchRead, it.feeds?.join('\u0000')];
         return REFUSED === places[0] ? [...reads, this._armAt, this._restAt, this._besideAt] : [...reads,
             ...places.filter((to) => to.startsWith('\u0002')).map((to) => this._asking.has(to.slice(1))),
             ...heldAbove(this._armAt, places), ...heldAbove(this._restAt, places),
@@ -197,6 +199,11 @@ class AontuContext {
         const ctx = Object.create(this);
         ctx.aside = true;
         ctx.tmpl = tmpl;
+        return ctx;
+    }
+    asWritten() {
+        const ctx = Object.create(this);
+        ctx.awaits = false;
         return ctx;
     }
     starred() {

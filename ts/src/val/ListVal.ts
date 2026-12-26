@@ -15,7 +15,7 @@ import {
 import { AontuContext } from '../ctx'
 import { unite } from '../unify'
 
-import { sealChild, takes } from './SealVal'
+import { joinSeals, sealChild, takes } from './SealVal'
 
 import {
   propagateMarks,
@@ -244,6 +244,7 @@ class ListVal extends BagVal {
 
     out.closed = this.closed
     out.dirSealed = this.dirSealed && (true !== (peer as any).closed || true === (peer as any).dirSealed)
+    joinSeals(out, this, peer)
     // A member any term holds open stays open, whichever side holds it.
     out.opened = this.opened || true === (peer as any).opened
     out.optionalKeys = [...this.optionalKeys]
@@ -408,7 +409,7 @@ class ListVal extends BagVal {
           const peerctx = ctx.descend(peerkey)
 
           if (this.closed && undefined !== child) {
-            child = out.peg[peerkey] = sealsMade(peerctx, sealChild(peerctx, child, this.dirSealed))
+            child = out.peg[peerkey] = sealsMade(peerctx, sealChild(peerctx, child, this.dirSealed, undefined, this.lent), this.lent)
           }
 
           let oval = out.peg[peerkey] =
@@ -464,7 +465,7 @@ class ListVal extends BagVal {
 
       if (!out.isNil && (out as any).closed) {
         for (const key of Object.keys(out.peg)) {
-          out.peg[key] = sealChild(ctx.descend(key), out.peg[key], (out as any).dirSealed)
+          out.peg[key] = sealChild(ctx.descend(key), out.peg[key], (out as any).dirSealed, undefined, (out as any).lent)
         }
       }
 
@@ -503,6 +504,9 @@ class ListVal extends BagVal {
     out.closed = this.closed
     out.opened = this.opened
     out.dirSealed = this.dirSealed
+    out.lent = this.lent
+    out.dirUnder = this.dirUnder
+    out.openUnder = this.openUnder
     out.isData = this.isData
     out.was = this.was
     out.told = this.told

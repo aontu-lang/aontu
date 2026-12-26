@@ -132,6 +132,7 @@ class NilVal extends Val {
 
     out.primary = this.primary
     out.secondary = this.secondary
+    out.attempt = this.attempt
 
     out.msg = this.msg
     out.attempt = this.attempt
@@ -139,6 +140,7 @@ class NilVal extends Val {
     // `{name}` in the message. A struct copy carries them in Go.
     out.details = this.details
     out.declaredAt = this.declaredAt
+    out.overKind = this.overKind
     return out
   }
 

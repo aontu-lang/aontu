@@ -533,7 +533,7 @@ function subsumeRecursion(state, path, g0, s0, g, s) {
 // recursion inside names a definition its own document holds.
 function identical(g, s) {
     const h = (0, hcanon_1.hcanon)(g, true);
-    return h === (0, hcanon_1.hcanon)(s, true) && !/\$\.|%/.test(h);
+    return h === (0, hcanon_1.hcanon)(s, true) && !/\$\.|%|[:*|&(,[]\./.test(h);
 }
 const sideOf = (state, general) => general ?
     { root: state.groot, ctx: state.gctx, sealed: state.sealed } :
@@ -589,10 +589,15 @@ function unfold(state, general, v) {
     }
     const { root, ctx } = sideOf(state, general);
     const lifts = state.pairs.lifts;
-    let body = (0, RecurseVal_1.walkTarget)(root, v.target);
+    let body = v.definition(root);
+    if (undefined !== body && 0 < v.calls.length) {
+        const key = general + v.key;
+        lifts.has(key) || lifts.set(key, (0, RecurseVal_1.underCalls)(v, body.clone(ctx, { dup: true, path: body.path })));
+        body = lifts.get(key);
+    }
     for (let n = 0; undefined !== body && n < v.lifted; n++) {
         if (!lifts.has(body)) {
-            lifts.set(body, (0, SuperFuncVal_1.superOf)(ctx, body, (ref) => (0, RecurseVal_1.recursionAt)(root, ref)));
+            lifts.set(body, (0, SuperFuncVal_1.superOf)(ctx, body, (ref) => (0, RecurseVal_1.recursionAt)(root, ref)?.lift(ctx)));
         }
         body = lifts.get(body);
     }

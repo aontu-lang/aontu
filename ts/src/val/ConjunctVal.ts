@@ -145,6 +145,10 @@ class ConjunctVal extends JunctionVal {
     for (let pI = 0; pI < upeer.length; pI++) {
       let t1 = upeer[pI + 1]
 
+      if (true === (t0 as any).isRecurse && null != t1 && closes(t1)) {
+        t0 = t0.clone(ctx, { path: t0.path })
+        ;(t0 as any).uncopied()
+      }
 
       if (null == t1) {
         outvals.push(t0)
@@ -363,12 +367,12 @@ const pending = (t: any): boolean =>
 const sealsItself = (t: any): boolean => true === t.isSeal || true === t.isCloseFunc || true === t.isOpenFunc
 
 // A member a sealed bag finds still to be made takes a seal of its own, which waits for its value (ruling 128).
-function sealsMade(ctx: AontuContext, child: Val): Val {
+function sealsMade(ctx: AontuContext, child: Val, lent: boolean): Val {
   const terms: Val[] = true === child.isConjunct ? (child as any).peg : [child]
   if (!terms.some(pending) || terms.some(sealsItself)) {
     return child
   }
-  const seal = new SealVal({ closed: true, beneath: true } as any, ctx)
+  const seal = new SealVal({ closed: true, beneath: true, lent } as any, ctx)
   const out = child.place(new ConjunctVal({ peg: [...terms, seal] }, ctx))
   out.path = child.path
   return out
@@ -471,12 +475,13 @@ function norm(terms: Val[], carried: Val[], lift: boolean): Val[] {
   }
 
 
-  // A repeated waiting match or default adds nothing, nor a residual met again.
+  // A repeated waiting match, check or default adds nothing, nor a residual met again.
   const seen = new Set<string>()
   return expand.filter((t: any) => {
     const key: string | undefined = true === t.isRecurse ?
       '\u0000' + t.key :
-      (true === t.isMatchFunc && true !== t.done) || (waitsDefault(t) && !rides(t)) ? t.canon : undefined
+      null != t.pending ? t.canon + '\u0000' + t.path.join('\u0000') :
+        (true === t.isMatchFunc && true !== t.done) || (waitsDefault(t) && !rides(t)) ? t.canon : undefined
     return undefined === key || seen.size !== seen.add(key).size
   })
 }

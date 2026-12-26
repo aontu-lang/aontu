@@ -31,7 +31,7 @@ import { meetRanked, unread, unsettled } from './DisjunctVal'
 import { ConjunctVal } from './ConjunctVal'
 import { genHeld } from '../genrec'
 import { member, reads } from './RefVal'
-import { recursionAt, throughWrap } from './RecurseVal'
+import { isRelative, recursionAt, throughWrap } from './RecurseVal'
 import { WRAPPERS } from './FuncBaseVal'
 import { repathInstance } from './Val'
 import { grouped } from './PlusOpVal'
@@ -340,7 +340,6 @@ class PrefVal extends FeatureVal {
   // The last peer its value met, what the two make, and what refused them.
   tried?: [Val, Val | undefined, any[]]
 
-  // Its value reads as absent.
   absent?: boolean
 
   // Its value as it was before its paths were read, which changes what stands there.
@@ -444,15 +443,21 @@ class PrefVal extends FeatureVal {
   }
 
 
-  typeOver(ctx: AontuContext): Val {
+  typeOver(ctx: AontuContext, level = false): Val {
     const alone = this.readAlone(ctx)
-    // In one document its peers are the schema's too, so what it can't read alone lifts as they let it read.
-    const own = null == (ctx as any)._ownroot && (undefined === alone || unread(alone)) ? prefInnerPeg(this) : alone
+    // In one document its peers are the schema's too, so what it can't read alone lifts as they let it read. In a
+    // recursion's level, a relative path stays, to read where it stands.
+    const aside = level || null == (ctx as any)._ownroot
+    const own = aside && (undefined === alone || unread(alone)) ? prefInnerPeg(this) : alone
     const probe = undefined === own ? undefined : probeOf(ctx, own)
     const met = undefined === probe ? undefined : trialUnify(ctx, (own as Val).clone(ctx, { dup: true }), probe)
     const read = (undefined === met ? undefined : this.readAlone(ctx, met)) ?? own
+    const stays = (ref: Val): Val | undefined =>
+      level && isRelative(ref) ? ref.clone(ctx, { path: ref.path } as any) : undefined
+    // Under vet the root is a meet, which holds the declared names alone; a path is found in the schema's own tree.
+    const root = (ref: any): any => undefined === ref.aliasKey ? ctx._ownroot ?? ctx.root : ctx.root
     return undefined === read ? placed(this.superpeg, ctx, this.path) :
-      unprobe(superOf(ctx, read, (ref) => recursionAt(ctx.root, ref)))
+      unprobe(superOf(ctx, read, (ref) => recursionAt(root(ref), ref)?.lift(ctx) ?? stays(ref)), own)
   }
 
 

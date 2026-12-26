@@ -36,7 +36,7 @@ declare class PrefVal extends FeatureVal {
     private readAlone;
     private readOn;
     private parentArm;
-    typeOver(ctx: AontuContext): Val;
+    typeOver(ctx: AontuContext, level?: boolean): Val;
     private waitsForPath;
     private stray;
     armAlone(ctx: AontuContext): Val;
