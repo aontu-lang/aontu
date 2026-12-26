@@ -895,15 +895,16 @@ class Unify {
         const maxcc = uctx.budget.passes
         let prevCanon: string | undefined = undefined
         let lastCanon: string | undefined = undefined
-        let settle = false
-        let still = false
-        for (this.cc = 0; this.cc < maxcc && DONE !== res.dc; this.cc++) {
+        // A pass that changes nothing spends no budget, or a value could stop short of its settling.
+        let moved = 0
+        let quiet = 0
+        for (this.cc = 0; moved < maxcc && (this.cc < maxcc || quiet < 3) && DONE !== res.dc; this.cc++) {
           uctx.begins(this.cc)
           uctx._read.length = 0
-          uctx.settle = settle
-          uctx.still = still
+          uctx.settle = 0 < quiet
+          uctx.still = 1 < quiet
 
-          if (this.cc === maxcc - 1) {
+          if (maxcc - 1 <= this.cc) {
             prevCanon = lastCanon ?? res.canon
           }
 
@@ -911,9 +912,8 @@ class Unify {
 
           if (DONE !== res.dc) {
             const nowCanon = res.canon
-            const same = undefined !== lastCanon && lastCanon === nowCanon
-            still = settle && same
-            settle = same
+            quiet = undefined !== lastCanon && lastCanon === nowCanon ? quiet + 1 : 0
+            moved += 0 === quiet ? 1 : 0
             lastCanon = nowCanon
           }
 

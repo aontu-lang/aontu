@@ -699,7 +699,7 @@ func waysAcross(v Val, target []string, root Val, links bool, rel *RefVal, acros
 		if (nil != rel || across) && slices.ContainsFunc(v.rereads(), within) {
 			return true
 		}
-		if arms := v.choice(); across && nil != arms && within(arms) {
+		if arms := v.choice(); across && nil == rel && nil != arms && within(arms) {
 			return true
 		}
 		back, may := false, nil != rel || !across || by

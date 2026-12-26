@@ -1275,6 +1275,9 @@ func superOf(path []string, v Val, arm liftArm) Val {
 	// A call here is one still waiting on a hole, and an unmade call's
 	// parent type is any, whatever its superior() says it would make.
 	case *FuncVal, *PlusOpVal:
+		if f, ok := v.(*FuncVal); ok && nil != arm && "pref" == f.name && 1 == len(f.peg) {
+			return superOf(path, f.peg[0], arm)
+		}
 		return liftAt(path, v, top())
 
 	// A kind argument climbs the KIND lattice -- super(integer) and

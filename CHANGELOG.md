@@ -520,7 +520,13 @@ opens isn't looked up where a template and a path lead round to it:
 | `t: {v: null \| ..u, &: ..t}`, `u: {m?: $.t}` | `{}` | `error`, `no_path` at `$.u.m.v` | `incomplete` |
 | `t: {v?: ..u, &: ..t}`, `u: {m?: $.t}` | `{}` | `error`, `no_path` at `$.u.m.v` | `valid` |
 | `t: *{v: 1, k: match(1, 1, ..t)}`, `x: *$.t` | `{}` | `error`, `no_path` at `$.t.k.k` | `incomplete` |
+| `t: *{v: 1, k?: match(1, 1, ..t)}`, `x: *$.t` | `{}` | `error`, `no_path` at `$.t.k.k` | `valid` |
+| `t: *{v: 1, k?: match(1, 1, ..t)}`, `x: *$.t` | `{"x": {"v": 1, "k": {"v": 1}}}` | `error`, `no_path` at `$.t.k.k` | `invalid`, `no_path` at `$.x.k.k` |
 | `t: {v: integer, k?: ..t, u?: ..x}`, `x: $.t` | `{"x": {"v": 1, "u": {"v": 1}}}` | `incomplete` | `invalid`, `no_path` at `$.x.u.k` |
+
+A pass over the document that changes nothing no longer spends the pass
+budget, so a path that names nothing is reported where the document used
+to stop a pass short of it.
 
 A level that the data open reads each relative path in it where the level
 stands, under a path from the top too. A second term that the schema

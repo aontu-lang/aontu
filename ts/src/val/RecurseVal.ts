@@ -636,7 +636,7 @@ function waysBack(v: Val, target: string[], root?: any, links = false, rel?: any
     const within = (e: any): boolean => follow(e, place, way, inside, each, past, by)
     const member = (e: any, k: any): boolean => follow(e, [...place, String(k)], way, inside, each, true, by)
     // A level the data has reached still leads where the path it read does.
-    if ((undefined !== rel || across) && true === v.reread?.some(within) || across && undefined !== v.arms && within(v.arms)) {
+    if ((undefined !== rel || across) && true === v.reread?.some(within) || across && undefined === rel && undefined !== v.arms && within(v.arms)) {
       return true
     }
     const peg: any = v.peg

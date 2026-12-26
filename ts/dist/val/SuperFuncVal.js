@@ -157,8 +157,8 @@ function superOf(ctx, v, arm) {
         }
         return v.place(out);
     }
-    if (true === v.isPref) {
-        return superOf(ctx, v.peg, arm);
+    if (true === v.isPref || undefined !== arm && true === v.isPrefFunc && 1 === v.peg.length) {
+        return superOf(ctx, true === v.isPref ? v.peg : v.peg[0], arm);
     }
     // A choice lifts arm by arm: super(1|2) is integer, super(1|"a") is
     // integer|string. An arm whose lift is top absorbs the whole answer
