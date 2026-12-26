@@ -423,6 +423,10 @@ func (r *RecurseVal) Unify(peer Val, ctx *Ctx) Val {
 		bumpRecurse(level, r.xc+1)
 		cycles := trials.cycles
 		out := metData(unite(ctx, level, peer))
+		// A level still to be read keeps the meet that holds it open.
+		if c, ok := out.(*ConjunctVal); ok && DONE != c.dc {
+			c.waits = true
+		}
 		if cycles != trials.cycles {
 			trials.cycleOf[key] = trials.cycle
 			if nil != ctx.tooDeep {
@@ -636,6 +640,10 @@ func waysBack(v Val, target []string, root Val, links bool, rel *RefVal) *ways {
 			given, how := answers(v)
 			if f, ok := v.(*FuncVal); ok && nil != rel && "maybe" == f.name {
 				given = nil
+			}
+			// A relative path leads through a default as through what the default holds.
+			if _, ok := v.(*PrefVal); ok && nil != rel {
+				how = wayOpen
 			}
 			if each {
 				how = max(how, wayHeld)

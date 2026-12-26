@@ -343,7 +343,14 @@ the way to write one that repeats. A path is printed as it was written,
 
 It holds in a default too, whose parent type lifts each level: with
 `t: type({v: 1, k?: ..t})` and `x: *$.t`, the data `{v: 2}` are `valid`,
-and `{v: 2, k: {v: 3}}` are `no_path` at `$.x.k.k`.
+and `{v: 2, k: {v: 3}}` are `no_path` at `$.x.k.k`. A path that leads
+back through a default is a recursion as one through the name is. With
+`t: type({v: integer, t: ..x})` and `%T = {v: integer, n?: ..t}`,
+`x: *%T` was `no_path` at `$.%T.n.t` for all data, and `{v: 1}` is
+`valid` now, as for `x: %T`. In the same way, with
+`t: type({v: integer, t: ..x})`, the data `{v: 2}` for
+`x: *{v: 1, n?: $.t}` were `valid`, and are `no_path` at `$.x.n.t`, as
+`x: {v: 1, n?: $.t}` always was.
 
 Rows: the `relative-recursion` rows in `test/spec/vet.tsv`,
 `test/spec/recursion.tsv`, `test/spec/jsonschema.tsv` and

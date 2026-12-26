@@ -2734,7 +2734,12 @@ any depth, name it from the top, `k?: $.t`, or declare it,
 A default changes none of this. With `t: type({v: 1, k?: ..t})` and
 `x: *$.t`, the data `{v: 2}` are of the parent type and `valid`. The data
 `{v: 2, k: {v: 3}}` reach a level whose `..t` names nothing, so they are
-`no_path` at `$.x.k.k`. The rows `pref-lone-relative-recursion-*` in
+`no_path` at `$.x.k.k`. A path may lead back through a default too, as
+through the name or the path the default holds. With
+`t: type({v: integer, t: ..x})`, `%T = {v: integer, n?: ..t}` and
+`x: *%T`, the `..t` in `%T` leads through `t` and `x` to itself, so it's
+read only where the data write `n`. The rows
+`pref-lone-relative-recursion-*` in
 [`test/spec/pref.tsv`](../test/spec/pref.tsv) hold both engines to it.
 
 [Subsumption](#recursive-positions) and the JSON Schema export find no

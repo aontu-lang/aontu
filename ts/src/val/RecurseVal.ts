@@ -248,7 +248,11 @@ class RecurseVal extends FeatureVal {
       markCopied(level, key)
       bumpRecurse(level, this.xc + 1)
       const cycles = ctx._depth.cycles
-      const out = metData(unite(ctx, level, peer, 'recurse-expand'))
+      const out: any = metData(unite(ctx, level, peer, 'recurse-expand'))
+      // A level still to be read keeps the meet that holds it open.
+      if (true === out.isConjunct && !out.done) {
+        out.waits = true
+      }
       if (cycles !== ctx._depth.cycles) {
         ctx.tooDeep.set(key + '\u0000' + peer.canon, this.xc)
         ctx._depth.of.set(key, ctx._depth.cycle as Val)
@@ -442,7 +446,6 @@ function recurs(root: any, v: any, trail: string[], done: Set<string>): boolean 
 }
 
 
-// The recursion a template's name leads to, as the value it stands for is read at no member yet.
 export function recursionAt(root: any, ref: any): RecurseVal | undefined {
   const target = namedPlace(ref)
   if (undefined === target || !recurs(root, ref, [], new Set())) {
@@ -601,7 +604,9 @@ function waysBack(v: Val, target: string[], root?: any, links = false, rel?: any
       called ||= undefined === to
       return follow(to, way, false, false, past)
     }
-    const [given, from] = undefined !== rel && true === v.isMaybeFunc ? [[], OPEN] : answers(v)
+    // A relative path leads through a default as through what the default holds.
+    const [given, from] = undefined !== rel && true === v.isMaybeFunc ? [[], OPEN] :
+      undefined !== rel && true === v.isPref ? [[v.peg], OPEN] : answers(v)
     const how = each ? Math.max(from, HELD) : from
     const back = true === v.isMap && null != peg ? Object.keys(peg).some((k) => member(peg[k])) :
       true === v.isList && Array.isArray(peg) ? peg.some(member) :
