@@ -275,9 +275,11 @@ function termsHold(ctx: AontuContext, terms: Val[], kids: Val[], part: any): Val
   }
   const known = (t: Val): boolean => keptCheck(t) || (undefined !== bagIn(t) &&
     (null == bagIn(t).spread.cj || undefined !== (markedChild(t, part) as any)?._spr))
-  let met: Val | undefined = terms.every(known) && kids.every((k: any) => k.done) ? kids[0] : undefined
+  // A path in what is met here leads back to it: the terms as they stand are what it reads.
+  const tctx = ctx.finding([terms, part])
+  let met: Val | undefined = undefined !== tctx && terms.every(known) && kids.every((k: any) => k.done) ? kids[0] : undefined
   for (const kid of kids.slice(1)) {
-    met = undefined === met ? met : trialUnify(ctx, met.clone(ctx), kid.clone(ctx))
+    met = undefined === met ? met : trialUnify(tctx as AontuContext, met.clone(ctx), kid.clone(ctx))
   }
   return met ?? new ConjunctVal({ peg: kids }, ctx)
 }

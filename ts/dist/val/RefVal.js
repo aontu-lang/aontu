@@ -219,9 +219,11 @@ function termsHold(ctx, terms, kids, part) {
     }
     const known = (t) => (0, FuncBaseVal_1.keptCheck)(t) || (undefined !== bagIn(t) &&
         (null == bagIn(t).spread.cj || undefined !== markedChild(t, part)?._spr));
-    let met = terms.every(known) && kids.every((k) => k.done) ? kids[0] : undefined;
+    // A path in what is met here leads back to it: the terms as they stand are what it reads.
+    const tctx = ctx.finding([terms, part]);
+    let met = undefined !== tctx && terms.every(known) && kids.every((k) => k.done) ? kids[0] : undefined;
     for (const kid of kids.slice(1)) {
-        met = undefined === met ? met : (0, FuncBaseVal_1.trialUnify)(ctx, met.clone(ctx), kid.clone(ctx));
+        met = undefined === met ? met : (0, FuncBaseVal_1.trialUnify)(tctx, met.clone(ctx), kid.clone(ctx));
     }
     return met ?? new ConjunctVal_1.ConjunctVal({ peg: kids }, ctx);
 }

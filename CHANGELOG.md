@@ -417,6 +417,12 @@ the map that holds a check doesn't lead to the check either, and a
 `x: {b: integer} & must({b: min(.b)}, "m")`, are judged with the data as
 before.
 
+A path in a list's template that names no field is reported as such under
+`hide()`, `type()` and `close()` too. The template was read inside itself
+until the depth budget ran out, so `r: hide({c: .b, b: [&: neq(.a)]})`
+with `{"r": {"b": [1, 2]}}` said `unify_cycle` in 0.77.1. It says
+`no_path` at `$.r.b.0` now, as without `hide()`.
+
 Rows: `vet-check-*` in `test/spec/vet.tsv`, and rows `ck0` on of
 `test/spec/def-path.tsv`, which the definition generates and which hold
 all three. Rows `bd66` to `bd71`, `bd123` to `bd131`, `bd144` to `bd146`

@@ -910,7 +910,13 @@ func termsHold(ctx *Ctx, terms, kids []Val, part string) Val {
 		kid := markedChild(t, part)
 		return nil == template || (nil != kid && nil != sprOf(kid))
 	}
-	met := kids[0]
+	// A path in what is met here leads back to it: the terms as they stand are what it reads.
+	at, finds, met := foundTrial{&terms[0], part}, ctx.finds, kids[0]
+	if slices.Contains(finds, at) {
+		met = nil
+	}
+	ctx.finds = append(slices.Clone(finds), at)
+	defer func() { ctx.finds = finds }()
 	for i, t := range terms {
 		if !known(t) || (i < len(kids) && DONE != kids[i].Dc()) {
 			met = nil
