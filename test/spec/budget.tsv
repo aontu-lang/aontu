@@ -409,3 +409,11 @@ budget-chain-10-of-copies-exhausts	errc	c10: copy($.c9)\nc9: copy($.c8)\nc8: cop
 budget-chain-10-of-copies-written-first-to-last	gens	c0: {x: 1}\nc1: copy($.c0)\nc2: copy($.c1)\nc3: copy($.c2)\nc4: copy($.c3)\nc5: copy($.c4)\nc6: copy($.c5)\nc7: copy($.c6)\nc8: copy($.c7)\nc9: copy($.c8)\nc10: copy($.c9)	{"c0":{"x":1},"c1":{"x":1},"c10":{"x":1},"c2":{"x":1},"c3":{"x":1},"c4":{"x":1},"c5":{"x":1},"c6":{"x":1},"c7":{"x":1},"c8":{"x":1},"c9":{"x":1}}
 
 budget-chain-9-of-nested-maybes-resolves	gens	c1: maybe(maybe($.c2))\nc2: maybe(maybe($.c3))\nc3: maybe(maybe($.c4))\nc4: maybe(maybe($.c5))\nc5: maybe(maybe($.c6))\nc6: maybe(maybe($.c7))\nc7: maybe(maybe($.c8))\nc8: maybe(maybe($.c9))\nc9: maybe(maybe($.c10))\nc10: 1	{"c1":1,"c10":1,"c2":1,"c3":1,"c4":1,"c5":1,"c6":1,"c7":1,"c8":1,"c9":1}
+
+# A pass that changes nothing spends no budget, so a link that waits for the document to settle costs what it changes.
+budget-chain-8-of-sums-of-a-list-resolves	gens	c8: sum([$.c7])\nc7: sum([$.c6])\nc6: sum([$.c5])\nc5: sum([$.c4])\nc4: sum([$.c3])\nc3: sum([$.c2])\nc2: sum([$.c1])\nc1: sum([$.c0])\nc0: 1	{"c0":1,"c1":1,"c2":1,"c3":1,"c4":1,"c5":1,"c6":1,"c7":1,"c8":1}
+budget-chain-9-of-sums-of-a-list-exhausts	errc	c9: sum([$.c8])\nc8: sum([$.c7])\nc7: sum([$.c6])\nc6: sum([$.c5])\nc5: sum([$.c4])\nc4: sum([$.c3])\nc3: sum([$.c2])\nc2: sum([$.c1])\nc1: sum([$.c0])\nc0: 1	budget_passes
+budget-chain-8-of-picks-resolves	gens	c8: at([$.c7], 0)\nc7: at([$.c6], 0)\nc6: at([$.c5], 0)\nc5: at([$.c4], 0)\nc4: at([$.c3], 0)\nc3: at([$.c2], 0)\nc2: at([$.c1], 0)\nc1: at([$.c0], 0)\nc0: 1	{"c0":1,"c1":1,"c2":1,"c3":1,"c4":1,"c5":1,"c6":1,"c7":1,"c8":1}
+budget-chain-9-of-picks-exhausts	errc	c9: at([$.c8], 0)\nc8: at([$.c7], 0)\nc7: at([$.c6], 0)\nc6: at([$.c5], 0)\nc5: at([$.c4], 0)\nc4: at([$.c3], 0)\nc3: at([$.c2], 0)\nc2: at([$.c1], 0)\nc1: at([$.c0], 0)\nc0: 1	budget_passes
+budget-chain-4-of-lists-resolves	gens	c4: each($.c3, _)\nc3: each($.c2, _)\nc2: each($.c1, _)\nc1: each($.c0, _)\nc0: [1]	{"c0":[1],"c1":[1],"c2":[1],"c3":[1],"c4":[1]}
+budget-chain-5-of-lists-exhausts	errc	c5: each($.c4, _)\nc4: each($.c3, _)\nc3: each($.c2, _)\nc2: each($.c1, _)\nc1: each($.c0, _)\nc0: [1]	budget_passes

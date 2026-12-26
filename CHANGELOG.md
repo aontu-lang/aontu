@@ -508,6 +508,16 @@ own. Such a template back to its own holder, as in
 `x: *{v: 1, k?: {&: ...x}}`, ran for ten seconds or more, and answers at
 once.
 
+A pass of the evaluation that changes nothing spends none of the pass
+budget, so a chain written last to first whose links wait for the document
+to settle has room for more of them. The default budget of nine runs at
+most 30 passes:
+
+| Longest chain written last to first | 0.77.1 | Now |
+|---|---|---|
+| `sum([$.next])`, `at([$.next], 0)` | 4 | 8 |
+| `each($.next, _)` | 2 | 4 |
+
 A default over a relative path answers as one over the same path from the
 top, whichever of the two statements stands first. A level that nothing
 opens isn't looked up where a template and a path lead round to it:
