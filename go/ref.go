@@ -564,6 +564,10 @@ func (rv *RefVal) read(ctx *Ctx, slot []string) Val {
 	if fr, chain := found.(*RefVal); nil == found || chain && !fr.again {
 		return found
 	}
+	// A copy of a check that waits would read its paths from here.
+	if ctx.awaits && readsWaiting(ctx, rv) {
+		return nil
+	}
 	if name, ok := rv.aliasName(); ok {
 		found.setVia(rv.site.sp, rv.site.url, name)
 	}

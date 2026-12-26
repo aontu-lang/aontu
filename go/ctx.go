@@ -15,11 +15,6 @@ type untakenRef struct {
 }
 
 // Ctx carries unification state: the root Val, for paths, and the collected errors.
-type ownLoop struct {
-	ref  *RefVal
-	path []string
-}
-
 type Ctx struct {
 	root Val
 	src  string
@@ -47,10 +42,10 @@ type Ctx struct {
 	judged bool
 	// awaits: the data are still to come, or meet the schema here, so a check over a field with no value waits for one.
 	awaits bool
-	// member: a schema is tried on a member, so what leads back to the check from there is no cycle.
+	// member: a schema is tried, so what a check in it reads stands beside it, and leads back to nothing.
 	member bool
-	// loop: the first path a check reads its own place by, while the schema stands alone.
-	loop *ownLoop
+	// loops: the checks that read their own places, while the schema stands alone.
+	loops *[]*ConstraintVal
 	// keeps: what a check tries stays as written while a field it reads has no value.
 	keeps    bool
 	vars     map[string]Val // user-provided variables, resolved by $name

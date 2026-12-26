@@ -134,7 +134,7 @@ class AontuContext {
   _tableNames?: Set<string>
 
   _refused?: [Val, string[]]
-  _loop?: { ref?: any, path?: string[] }
+  _loops?: Val[]
 
   _ownroot: any
 

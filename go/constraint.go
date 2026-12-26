@@ -1061,6 +1061,8 @@ func (c *ConstraintVal) refuse(ctx *Ctx) Val {
 func (c *ConstraintVal) condition(ctx *Ctx, arg, peer Val) Val {
 	was := c.kept
 	c.kept = ""
+	defer func(member bool) { ctx.member = member }(ctx.member)
+	ctx.member = true
 	if !readsPlace(arg, c.path) {
 		if next := driveArg(ctx, cloneAt(arg, arg.vpath(), true)); !overOpen(next, false) {
 			return next
@@ -1201,8 +1203,10 @@ func (c *ConstraintVal) settle(peer Val, ctx *Ctx) Val {
 	if "must" != c.pending.atom {
 		c.kept = ""
 	}
-	if nil != ctx.loop && nil == ctx.loop.ref && !ctx.member && !slices.Contains(c.path, "&") {
-		ctx.loop.ref, ctx.loop.path = c.ownRead(c.path), c.path
+	if nil != ctx.loops && !ctx.member && !slices.Contains(c.path, "&") {
+		if nil != c.ownRead(c.path, nil) {
+			*ctx.loops = append(*ctx.loops, c)
+		}
 	}
 	args := make([]Val, 0, len(c.pending.args))
 	// A check that waits is met again beside each term of its meet, and reads once for them all.
@@ -1210,15 +1214,26 @@ func (c *ConstraintVal) settle(peer Val, ctx *Ctx) Val {
 	if !ctx.awaits || nil == ctx.pass || nil != drove && (drove.pass != ctx.pass || drove.root != ctx.root || !slices.Equal(drove.at, c.path)) {
 		drove = nil
 	}
+	// A check that waits is read where it's written, so a path to one is left as it stands.
+	behind := false
+	slot, member := ctx.slot, ctx.member
+	// What an argument reads is copied to the place, and doesn't stand there.
+	ctx.member = true
 	for i, arg := range c.pending.args {
+		// Driving a list or map moves it.
+		ctx.slot = slot
 		next := arg
+		waits := ctx.awaits && readsWaiting(ctx, arg)
+		behind = behind || waits
 		if nil != drove {
 			next = drove.args[i]
+		} else if waits {
+			next = arg
 		} else if "rest" == c.pending.atom && 0 < i {
 			next = coverArg(ctx, arg, c.path)
 		} else if ("nof" == c.pending.atom && 0 < i) || "when" == c.pending.atom || "rest" == c.pending.atom ||
 			("contains" == c.pending.atom && 0 == i) {
-			next = trialArg(ctx, arg, "contains" == c.pending.atom || "rest" == c.pending.atom)
+			next = trialArg(ctx, arg)
 		} else if DONE != arg.Dc() {
 			if "must" == c.pending.atom && 0 == i {
 				next = c.condition(ctx, arg, peer)
@@ -1236,6 +1251,7 @@ func (c *ConstraintVal) settle(peer Val, ctx *Ctx) Val {
 		args = append(args, next)
 	}
 
+	ctx.member = member
 	driven := args
 
 	built := makeConstraint(c.pending.atom, args, c.site.sp)
@@ -1264,9 +1280,9 @@ func (c *ConstraintVal) settle(peer Val, ctx *Ctx) Val {
 			}
 			return out
 		}
-		if held || (settled && "" != built.invalid && !slices.ContainsFunc(read, Val.Nil) && readsKind(open())) {
+		if behind || held || (settled && "" != built.invalid && !slices.ContainsFunc(read, Val.Nil) && readsKind(open())) {
 			// A path to a check that waits is no argument yet, whatever kinds that check admits.
-			if c.awaitsData(wrote, read, peer) ||
+			if c.awaitsData(wrote, read, peer) || behind ||
 				(held && slices.ContainsFunc(c.pending.args, func(a Val) bool { _, ref := a.(*RefVal); return ref })) {
 				c.kept, c.late = "data", true
 				args, settled, moved = c.pending.args, false, false
@@ -1280,11 +1296,13 @@ func (c *ConstraintVal) settle(peer Val, ctx *Ctx) Val {
 			c.kept = "data"
 		}
 		// Kept as read, checks that read each other would double at every pass.
+		doubles := false
 		for i, a := range args {
-			if _, choice := a.(*DisjunctVal); choice && isRef(c.pending.args[i]) && unsettled(a) {
-				args, settled, moved = c.pending.args, false, false
-				break
-			}
+			_, choice := a.(*DisjunctVal)
+			doubles = doubles || choice && isRef(c.pending.args[i]) && unsettled(a)
+		}
+		if !settled || doubles {
+			args, settled, moved = c.pending.args, false, false
 		}
 	}
 
@@ -1315,7 +1333,7 @@ func (c *ConstraintVal) settle(peer Val, ctx *Ctx) Val {
 
 	// Settled, a path that leads below the check's own place is the schema's error: no argument supplies a member.
 	if ctx.settle && ("when" == c.pending.atom || "nof" == c.pending.atom) && (nil == peer || isTop(peer)) {
-		for _, a := range args {
+		for _, a := range driven {
 			if stray := strictStray(a, c.path); nil != stray {
 				return makeNilErr(ctx, "no_path", stray, nil)
 			}
@@ -2486,7 +2504,7 @@ func pendingNof(p *constraintPending) (constraintNof, bool) {
 func coverArg(ctx *Ctx, arg Val, path []string) Val {
 	m, ok := arg.(*MapVal)
 	if !ok {
-		return trialArg(ctx, arg, false)
+		return trialArg(ctx, arg)
 	}
 	if DONE == m.Dc() {
 		return m
@@ -2501,7 +2519,7 @@ func coverArg(ctx *Ctx, arg Val, path []string) Val {
 			at = instanceClone(at, nil)
 			setPaths(at, path)
 		}
-		out.peg[k] = trialArg(ctx, at, false)
+		out.peg[k] = trialArg(ctx, at)
 		done = done && DONE == out.peg[k].Dc()
 	}
 	if done {
@@ -2512,13 +2530,13 @@ func coverArg(ctx *Ctx, arg Val, path []string) Val {
 
 // trialArg settles a trial schema apart from the document: one that
 // conflicts admits nothing, while any other failure is the document's.
-func trialArg(ctx *Ctx, arg Val, member bool) Val {
+func trialArg(ctx *Ctx, arg Val) Val {
 	if DONE == arg.Dc() && !starWaits(arg) {
 		return arg
 	}
 	tctx := trialCtx(ctx)
 	tctx.untaken, tctx.checkArg, tctx.aside = ctx.untaken, true, ctx.aside
-	tctx.member = ctx.member || member
+	tctx.member = true
 	next := driveArg(tctx, arg)
 	conflicts := 0 < len(tctx.err)
 	for _, e := range tctx.err {
@@ -2587,8 +2605,9 @@ func readsField(v Val) bool {
 	return holdsPath(v, func(t *RefVal) bool { _, named := t.aliasKey(); return !named })
 }
 
-// ownRead: the path a waiting check reads its own place by: a member's schema and a map step into what they hold.
-func (c *ConstraintVal) ownRead(place []string) *RefVal {
+// ownRead: the path a waiting check reads a place by itself: a member's schema and a map step into what they hold. With a
+// context, a match that the schema settles there stands for the result it takes.
+func (c *ConstraintVal) ownRead(place []string, ctx *Ctx) *RefVal {
 	if nil == c.pending {
 		return nil
 	}
@@ -2600,18 +2619,33 @@ func (c *ConstraintVal) ownRead(place []string) *RefVal {
 		args = args[1:]
 	}
 	var own *RefVal
+	var visit func(t Val) bool
+	visit = func(t Val) bool {
+		stands := false
+		switch n := t.(type) {
+		case *RefVal:
+			if nil == own && n.readsAt(place) {
+				own = n
+			}
+		case *ConstraintVal:
+			if nil == own {
+				own = n.ownRead(place, ctx)
+			}
+			stands = true
+		case *MapVal:
+			stands = true
+		case *FuncVal:
+			if nil != ctx && selects(n) && DONE != n.Dc() {
+				var taken Val
+				if taken, stands = matchSettledOn(ctx, n); stands && !taken.Nil() {
+					walkVals(taken, visit, map[Val]bool{})
+				}
+			}
+		}
+		return nil == own && !stands
+	}
 	for _, arg := range args {
-		walkVals(arg, func(t Val) bool {
-			if ref, ok := t.(*RefVal); ok && nil == own && ref.readsAt(place) {
-				own = ref
-			}
-			held, check := t.(*ConstraintVal)
-			if check && nil == own {
-				own = held.ownRead(place)
-			}
-			_, bag := t.(*MapVal)
-			return nil == own && !check && !bag
-		}, map[Val]bool{})
+		walkVals(arg, visit, map[Val]bool{})
 	}
 	return own
 }
@@ -2622,6 +2656,54 @@ func (rv *RefVal) readsAt(place []string) bool {
 		return false
 	}
 	return len(place) == len(rv.peg) && rv.absolute || len(place) == len(rv.plainRefPath())
+}
+
+// readsWaiting: whether a path in what is written, but for a name's, leads to a check that waits and stands beside no map.
+func readsWaiting(ctx *Ctx, v Val) bool {
+	waits, tctx := false, trialCtx(ctx)
+	// What a template requires settles only when read, so its check waits for its fields alone.
+	var lead func(t Val) bool
+	expects := false
+	lead = func(t Val) bool {
+		stands := false
+		switch n := t.(type) {
+		case *ConstraintVal:
+			stands = true
+			waits = waits || nil != n.pending &&
+				(!expects || slices.ContainsFunc(n.pending.args, func(arg Val) bool { return readsOpen(ctx, arg) }))
+		case *MapVal, *DisjunctVal:
+			stands = true
+		case *ConjunctVal:
+			stands = slices.ContainsFunc(n.peg, isBag)
+		case *ExpectVal:
+			expects = true
+		}
+		return !waits && !stands
+	}
+	var visit func(t Val) bool
+	visit = func(t Val) bool {
+		stands := false
+		switch n := t.(type) {
+		case *RefVal:
+			if _, named := n.aliasKey(); !named {
+				expects = false
+				walkVals(n.find(tctx, true), lead, map[Val]bool{})
+			}
+		case *ConstraintVal, *MapVal, *NilVal:
+			stands = true
+		case *FuncVal:
+			if stands = selects(n) && DONE != n.Dc(); stands {
+				choice, _ := matchParts(n.peg)
+				taken, _ := matchSettledOn(tctx, n)
+				for _, read := range append(slices.Clone(choice), taken) {
+					walkVals(read, visit, map[Val]bool{})
+				}
+			}
+		}
+		return !waits && !stands
+	}
+	walkVals(v, visit, map[Val]bool{})
+	return waits
 }
 
 // readsOpen: whether a field read outside every check in what is written has no value yet, looked up as driving it

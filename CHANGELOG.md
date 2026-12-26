@@ -350,6 +350,7 @@ same, used or not, and so do these:
 | Schema | Data | 0.77.1 | Now |
 |---|---|---|---|
 | `r: {lo: integer, hi: min(.lo)}` | `{"r": {"hi": 4}}` | `invalid` | `incomplete` |
+| `r: {&: {c: integer, d: min(.c), a: must(.d, "m")}}` | `{"r": {"k": {"a": 4}}}` | `invalid` | `incomplete` |
 | `r: {lo: 1 \| 3, hi: min(.lo)}` | `{"r": {"lo": 1, "hi": 2}}` | `error` | `valid` |
 | `r: {p: string, s: string & re(.p)}` | `{"r": {"p": "a", "s": "a"}}` | `error` | `valid` |
 
@@ -377,12 +378,18 @@ depth and in every check that takes one:
 | `r: {a: integer, b: integer & must(below(integer & min(.a)), "m")}` | `{"r": {"a": 1, "b": 4}}` | `error` | `invalid` |
 | `r: {a: integer, b: integer & below(min(min(.a)))}` | `{"r": {"a": 1, "b": 4}}` | `error` | `invalid` |
 
+The Go engine read a path in an argument after a list from the list's
+place: `nof([1], upper(.a))` was `no_path` a level below its field, and
+is `invalid-arg` at the field now, as in TypeScript.
+
 The last two take no value whatever `a` holds, since a bound over a
 check is no bound: they are `incomplete` until `a` has a value, and
 `invalid` with one.
 
 A check that reads its own place is an `error`, `path_cycle`, whatever
-the data, through a copy or a template as well as written out:
+the data. It was one where the schema writes it out, and is one through
+a copy, through a template, in the arm of a choice and in the result
+that a `match` takes as well:
 
 | Schema | Data | 0.77.1 | Now |
 |---|---|---|---|
@@ -390,14 +397,21 @@ the data, through a copy or a template as well as written out:
 | the same | `{"r": {"d": 5}}` | `invalid` | `error` at `$.T.d` |
 | `r: {&: {d: neq($.r.x.d)}, x: {}}` | `{}` | `incomplete` | `error` at `$.r.x.d` |
 | the same | `{"r": {"x": {"d": 5}}}` | `invalid` | `error` at `$.r.x.d` |
+| `T: type({d: when($.r.d, 7)})`, `r: $.T` | `{"r": {"d": 5}}` | `valid` | `error` at `$.T.d` |
+| `T: type({d: 1 \| neq($.r.d)})`, `r: $.T` | `{"r": {"d": 1}}` | `valid` | `error` at `$.T.d` |
+| `r: *{a: *3 \| len($.r.a)} \| {d: len(.a), b: maybe(.b)}` | `{}` with `--partial` | `valid` | `error` at `$.r.a` |
+| `r: {a: any & neq(.a)} \| {c: string}` | `{}` | `incomplete` | `error` at `$.r.a` |
+| `r: {a: integer & min(match(1, 1, .a, 2, 3))}` | `{"r": {"a": 5}}` | `incomplete` | `error` at `$.r.a` |
 
-A schema that `contains` tries on a member doesn't stand at the place,
-and a path to the map that holds the check doesn't lead to the check.
-So `contains(min($.r.d))` and `neq($.r)` at `$.r.d` are judged with the
-data as before.
+What `contains` tries on a member doesn't stand at the place, and a map
+that `must`, `nof` or `when` tries reads the value beside it. A path to
+the map that holds a check doesn't lead to the check either, and a
+`match` that the schema settles reads the result it takes alone. So
+`contains(min($.r.d))` and `neq($.r)` at `$.r.d`, and
+`x: {b: integer} & must({b: min(.b)}, "m")`, are judged with the data as
+before.
 
-Rows: `vet-check-waits-*`, `vet-check-refused-*` and
-`vet-check-findings-*` in `test/spec/vet.tsv`, and rows `ck0` on of
+Rows: `vet-check-*` in `test/spec/vet.tsv`, and rows `ck0` on of
 `test/spec/def-path.tsv`, which the definition generates and which hold
 all three. Rows `bd66` to `bd71`, `bd123` to `bd131`, `bd144` to `bd146`
 and `bd162` to `bd164` there held the old answers.
