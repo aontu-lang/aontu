@@ -597,9 +597,10 @@ With `%T = close({a: 1, k?: %T})`, and the data under `x`:
 - **The JSON Schema export writes the open one apart.** `x: copy(%T)` was
   a `$ref` to the closed definition. It is a `$ref` to `T_copy`, and
   `open(%T)` to `T_open`, where the definition holds a seal.
-- **Such a document has a new hash.** The canonical form of a recursion
-  names the call around it, as in `copy(%T)`. A lockfile that pins a
-  package with one needs `aontu sync` again.
+- **Such a document has a new hash.** The hash form of a recursion names
+  the call around it, as in `copy(%T)`, and the canonical form names the
+  recursion alone. A lockfile that pins a package with one needs
+  `aontu sync` again.
 - **A copy beside its own path opens nothing.** With `T: close({a: 1})`,
   `x: copy($.T) & $.T` took any key of the data in `vet`. It refuses
   them, as `x: $.T` does.
@@ -608,6 +609,16 @@ Rows: `copy-*-recursive-*`, `open-*-recursive-*`,
 `close-*-recursive-*` and `copy-beside-its-closed-path-*` of
 `test/spec/seal.tsv`, the last rows of `test/spec/recursion.tsv` and
 `test/spec/jsonschema.tsv`, and `cu0` on of `test/spec/def-path.tsv`.
+
+### `vet` compares a default that is a sealed template
+
+`vet` warns of a default that is no instance of the other arms. Where the
+default was a sealed bag whose template names a value, the comparison
+panicked in Go and threw in TypeScript. With `%A = {a: 1}`, the document
+`x: *close({&: %A}) | {&: {a: 1}}` is `valid` in both now, and has no
+warning.
+
+Row: `default-of-a-sealed-template` of `test/spec/recursion.tsv`.
 
 ## 0.77.1 — 2026-12-25
 

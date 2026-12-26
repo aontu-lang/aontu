@@ -237,7 +237,8 @@ function seals(v, at, lent) {
         true === v.isPref ? [['', peg]] :
             true === v.isList || true === v.isConjunct || true === v.isDisjunct || true === v.isFunc ?
                 peg.map((t, i) => [i, t]) : [];
-    return (true === v.closed || true === v.arrives ? (lent && v.lent && !v.dirUnder ? '\x03' : '\x01') + at : '') +
+    return (true === v.isRecurse ? v.calls.join() : '') +
+        (true === v.closed || true === v.arrives ? (lent && v.lent && !v.dirUnder ? '\x03' : '\x01') + at : '') +
         kids.map(([k, t]) => seals(t, at + '\x02' + k, lent)).join('') +
         (null == v.spread?.cj ? '' : seals(v.spread.cj, at + '\x02&', lent));
 }

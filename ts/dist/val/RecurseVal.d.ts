@@ -34,6 +34,7 @@ declare class RecurseVal extends FeatureVal {
     get targetSpelling(): string;
     get key(): string;
     get canon(): string;
+    spelled(under: string[]): string;
     gen(ctx: AontuContext): undefined;
 }
 export declare function underCalls(rec: RecurseVal, level: any): Val;

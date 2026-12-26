@@ -56,6 +56,13 @@ func (p *PrefVal) regate(ctx *Ctx) {
 	}
 }
 
+// relift: a call that reached into the default reaches its parent type too.
+func (p *PrefVal) relift() {
+	if nil == p.narrowed {
+		p.regate(nil)
+	}
+}
+
 func (p *PrefVal) restand(met Val) Val {
 	out := met
 	for rI := 0; rI <= p.rank; rI++ {

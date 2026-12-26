@@ -207,8 +207,11 @@ func sealTree(v Val, closed, dir, tmpl, lent bool) bool {
 		for _, arm := range arms(v) {
 			sealTree(arm, false, false, false, false)
 		}
-		if r, ok := v.(*RecurseVal); ok {
-			r.within("open")
+		switch n := v.(type) {
+		case *RecurseVal:
+			n.within("open")
+		case *PrefVal:
+			n.relift()
 		}
 	}
 	switch b := v.(type) {
@@ -367,6 +370,7 @@ func copied(v Val, path bool) (Val, bool, bool) {
 		opened = n.copyMade
 	case *PrefVal:
 		n.peg = member(n.peg)
+		n.relift()
 	case *ConjunctVal:
 		each(n.peg)
 	case *DisjunctVal:

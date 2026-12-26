@@ -184,14 +184,14 @@ class RecurseVal extends FeatureVal_1.FeatureVal {
         if (undefined !== this.rel) {
             (0, RefVal_1.asRead)(level);
         }
-        return this.lifts(ctx, underCalls(this, (0, SealVal_1.liftCopy)((0, RefVal_1.rereadAt)(ctx, level, ctx.path, undefined, undefined === this.rel), this.seals && !this.calls.includes('copy'))));
+        // The calls go round the lift, as one still to be made has no parent type.
+        return underCalls(this, this.lifts(ctx, (0, SealVal_1.liftCopy)((0, RefVal_1.rereadAt)(ctx, level, ctx.path, undefined, undefined === this.rel), this.seals && !this.calls.includes('copy'))));
     }
     unify(peer, ctx) {
         const p = peer;
         if (null == peer || true === p.isTop) {
             return undefined === this.reask ? this : this.asked(ctx);
         }
-        // The same fixpoint twice is one fixpoint.
         if (this.sameTarget(p)) {
             return undefined === this.reask ? this : peer;
         }
@@ -262,7 +262,11 @@ class RecurseVal extends FeatureVal_1.FeatureVal {
         return [this.lifted + this.calls.join(), ...this.target].join('\u0000');
     }
     get canon() {
-        const calls = [...Array(this.lifted).fill('super'), ...this.calls];
+        return this.spelled([]);
+    }
+    // The calls lift seals, which the hash form writes and canon leaves out.
+    spelled(under) {
+        const calls = [...Array(this.lifted).fill('super'), ...under];
         return calls.map((call) => call + '(').join('') + this.targetSpelling + ')'.repeat(calls.length);
     }
     gen(ctx) {
@@ -271,15 +275,32 @@ class RecurseVal extends FeatureVal_1.FeatureVal {
     }
 }
 exports.RecurseVal = RecurseVal;
+const shuts = (t) => true === t.isSeal || (true === t.isCloseFunc && 0 === t.peg.length);
+// What a level still waits for is opened once it is there, so that the level stays the map it is.
+function openLater(v) {
+    if (true === v.done) {
+        return v;
+    }
+    if (true === v.isBag || (true === v.isJunction && !v.peg.some(shuts))) {
+        for (const k of Object.keys(v.peg)) {
+            v.peg[k] = openLater(v.peg[k]);
+        }
+    }
+    else if (true === v.isPref) {
+        v.peg = openLater(v.peg);
+    }
+    else if (true === v.isRef || true === v.isFunc || true === v.isConjunct) {
+        const open = v.place(new OpenFuncVal_1.OpenFuncVal({ peg: [v] }));
+        open.path = v.path;
+        return open;
+    }
+    return v;
+}
 // A level of a recursion, which the copy() and the open() around it reach as they reach any other value.
 function underCalls(rec, level) {
     if (rec.calls.includes('open')) {
-        if (true !== level.done) {
-            level = level.place(new OpenFuncVal_1.OpenFuncVal({ peg: [level] }));
-        }
-        else {
-            (0, SealVal_1.sealBag)(level, false);
-        }
+        (0, SealVal_1.sealBag)(level, false);
+        level = openLater(level);
     }
     return rec.calls.includes('copy') ?
         (0, SealVal_1.plainCopy)(level, 1 < rec.target.length || !aliasname_1.ALIAS_NAME_RE.test((0, aliasname_1.aliasBareName)(rec.target[0]))) : level;
