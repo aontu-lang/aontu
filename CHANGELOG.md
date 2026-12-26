@@ -445,6 +445,20 @@ It reads `a`, as the Go engine did. Rows:
 `contains-count-over-a-meet-*` in `test/spec/constraint-contains.tsv`
 and `must-message-in-a-meet-*` in `test/spec/constraint-must.tsv`.
 
+### The definition waits with a check over a `match`
+
+The definition; both engines stand. A `match` whose subject has no value
+yet has none either, so a check over it waits for the data. The
+definition refused the schema:
+
+| Schema | Data | The definition was | Both engines, and now all three |
+|---|---|---|---|
+| `a: integer`, `c: min(match($.a, 2, 3, 4))` | `{"a": 2, "c": 3}` | `error` | `valid` |
+| the same | `{"a": 1, "c": 3}` | `error` | `invalid` |
+| the same | `{"c": 3}` | `error` | `incomplete` |
+
+The rows from `cy0` on of `test/spec/def-path.tsv` hold each form.
+
 ### The definition reads a hidden member in a trial
 
 The definition (ruling 162 of the language plan); both engines stand. A

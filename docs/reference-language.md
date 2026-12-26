@@ -10304,8 +10304,9 @@ kind, in a type, a hidden map or a name, in a template or in an arm. For
 | `{"r": {"lo": 3, "hi": 2}}` | `invalid` | `invalid` | `invalid` |
 | `{"r": {"hi": 4}}` | `incomplete` | `incomplete` | `valid` |
 
-A choice with no default, an `any`, a bound and an optional field hold no
-value yet either. A field with a default holds one, so `vet` refuses a
+A choice with no default, an `any`, a bound, an optional field and a
+`match` whose subject has no value hold no value yet either.
+A field with a default holds one, so `vet` refuses a
 check over it whatever the data, as the output does.
 
 The schema is still an `error`, whatever the data, where no data can mend

@@ -5,6 +5,9 @@ import Oracle.Base
 open Aontu
 open Case
 
+/-- A choice of two arms with no default. -/
+def or2_ (a b : Val) : Val := .or [(0, a), (0, b)]
+
 /-- Ruling 163: a check whose argument is or holds a path to a field with
 no value yet waits for the data, wherever the schema writes it. Each
 shape stands against data that gives the field a value the check admits
@@ -274,6 +277,48 @@ def waitChainCases : List (Decls × Val × Data) :=
    ([], same, d [("k", dm [("a", j 1), ("b", j 2)]), ("a", j 4), ("b", j 3)]), ([], ring, e),
    ([], ring, d [("a", j 1), ("b", j 1), ("c", j 1), ("d", j 1)])]
 
+/-- A `match` whose subject has no value yet has none either, so a check
+over it waits: each bound, a size and a count over one, written in the
+check or read by a path, whatever its results are; its subject a choice,
+a default, an optional field and a check that waits; in a `+`, a
+template, an arm and a trial. A result no bound takes is the data's
+fault, and a subject none of its patterns could take the schema's. -/
+def waitMatchCases : List (Decls × Val × Data) :=
+  let i : Val := .integer
+  let mt (s : Val) (a b : Val) : Val := .select s [(int 2, a)] (some b)
+  let mn (v : Val) : Val := bnd .min [v]
+  let e : Data := dm []
+  let c_ (k : Val) (v : Val) : Val := m [("a", k), ("c", v)]
+  let ac (a c : Data) : Data := dm [("a", a), ("c", c)]
+  let a34 : Val := mt (p ["a"]) (int 3) (int 4)
+  let two (S : Val) (a c : Data) : List (Decls × Val × Data) := [([], S, ac a c), ([], S, dm [("c", c)])]
+  let at_ : Val := m [("r", tmpl (m [("a", i), ("c", mn (mt (rel 1 ["a"]) (int 3) (int 4)))]))]
+  let k (l : List (String × Data)) : Data := dm [("r", dm [("k", dm l)])]
+  let own : Val := m [("r", m [("a", i), ("b", mt (rel 1 ["a"]) i (int 4)), ("c", bnd .neq [rel 1 ["b"]])])]
+  let d (l : List (String × Data)) : Data := dm [("r", dm l)]
+  let far : Val := m [("a", i), ("b", .meet i (mn (p ["a"]))), ("c", mn (mt (p ["b"]) (int 3) (int 4)))]
+  [([], m [("a", i), ("k", m [("c", mn a34)])], dm [("a", j 1), ("k", dm [("c", j 4)])]),
+   ([], m [("a", i), ("k", m [("c", mn a34)])], dm [("k", dm [("c", j 4)])])] ++
+  two (c_ i (mn a34)) (j 1) (j 3) ++ [([], c_ i (mn a34), e)] ++ two (c_ i (.meet i (mn a34))) (j 2) (j 3) ++
+  two (c_ i (.meet i (bnd .neq [a34, int 5]))) (j 2) (j 4) ++ two (c_ i (bnd .mulof [a34])) (j 2) (j 7) ++
+  two (c_ i (.meet .string (.len a34))) (j 2) (js "abc") ++
+  two (c_ i (.contains (int 1) (mt (p ["a"]) (int 1) (int 2)))) (j 2) (jl [j 1]) ++
+  two (c_ i (.meet i (.nof (mt (p ["a"]) (int 1) (int 0)) [.min (nb 3)]))) (j 2) (j 4) ++
+  [([], m [("a", i), ("m", a34), ("c", mn (p ["m"]))], ac (j 1) (j 4)),
+   ([], m [("a", i), ("m", a34), ("c", mn (p ["m"]))], dm [("c", j 4)])] ++
+  two (c_ (or2_ (int 1) (int 2)) (mn a34)) (j 2) (j 3) ++ two (c_ (.or [(1, int 1), (0, i)]) (mn a34)) (j 2) (j 3) ++
+  [([], .map [("a", true, i), ("c", false, mn a34)] none false, ac (j 2) (j 3)),
+   ([], .map [("a", true, i), ("c", false, mn a34)] none false, dm [("c", j 5)])] ++
+  [([], far, dm [("a", j 1), ("b", j 2), ("c", j 3)]), ([], far, e)] ++
+  two (c_ i (mn (c .plus [int 1, a34]))) (j 2) (j 4) ++
+  [([], at_, k [("a", j 2), ("c", j 3)]), ([], at_, k [("a", j 2), ("c", j 1)]), ([], at_, k [("c", j 3)])] ++
+  two (c_ i (or2_ (int 5) (mn a34))) (j 2) (j 5) ++ two (c_ i (.meet i (.must (bnd .below [a34]) "m"))) (j 2) (j 2) ++
+  two (c_ i (.meet i (mn (mt (p ["a"]) (.lit (.bool true)) (.lit (.bool false)))))) (j 2) (j 1) ++
+  two (c_ i (.meet i (mn (mt (p ["a"]) (str "x") (str "y"))))) (j 2) (j 1) ++
+  two (c_ i (.meet .string (mn a34))) (j 2) (js "x") ++
+  [([], own, d [("a", j 2), ("b", j 5), ("c", j 6)]), ([], own, d [("a", j 2), ("b", j 5), ("c", j 5)]), ([], own, d [("a", j 2), ("c", j 6)])] ++
+  [([], c_ .string (.meet i (mn (.select (p ["a"]) [(int 2, int 3)] none))), e)]
+
 def checksWaitRows : IO Unit := do
   IO.println "# A check over a path to a field with no value yet waits for the data (ruling"
   IO.println "# 163, decision 164), in rows ck0 on: each bound, a size, a count and a check"
@@ -283,3 +328,5 @@ def checksWaitRows : IO Unit := do
   IO.println "# A check over a check that waits waits with it, however long the chain, in rows"
   IO.println "# cx0 on, and a chain that closes on itself is a cycle still."
   pathRows "cx" waitChainCases
+  IO.println "# A check over a `match` that waits on its subject waits too, in rows cy0 on."
+  pathRows "cy" waitMatchCases

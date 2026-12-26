@@ -2015,13 +2015,20 @@ def Val.isName : Val → Bool
   | .alias _ => true
   | _ => false
 
+/-- Whether a term is a `match`. -/
+def Val.isMatch : Val → Bool
+  | .select _ _ _ => true
+  | _ => false
+
 /-- Whether a term in normal form has no value yet: a call that waits,
-and a kind, a bound or a choice that generates nothing. A default is a
-value, and so is a map or a list whatever it holds. -/
+a kind, a bound or a choice that generates nothing, and a `match` whose
+subject does. A default is a value, and so is a map or a list whatever it
+holds. -/
 def Decls.noValue (ds : Decls) (w : Val) : Bool :=
   w.stalls || match w.unride with
   | .lit _ | .addr _ | .map _ _ _ | .list _ _ _ | .nil | .nothing | .absent | .alias _ | .path _
-  | .select _ _ _ | .filter _ _ | .call _ _ | .hole | .key | .keyUp _ => false
+  | .filter _ _ | .call _ _ | .hole | .key | .keyUp _ => false
+  | .select s _ _ => !ds.hasValue (normaliseD ds s)
   | u => !u.dead && !ds.hasValue w
 
 /-- Whether a term holds a path the document reads (`pathName`). -/
@@ -2083,14 +2090,14 @@ def Decls.boundWaits (ds : Decls) (b : Bnd) (args : List Val) : Option (List Dom
 
 /-- How a size or a count `c` reads where it reads a path: as it stands
 where it is a value, a number's kind or a bound; `some true` where it has
-no value yet, a call that waits, a choice with no default, `any` or a
-trial, and `some false` where no number can come of it. -/
+no value yet, a call or a `match` that waits, a choice with no default,
+`any` or a trial, and `some false` where no number can come of it. -/
 def Decls.countWaits (ds : Decls) (c : Val) : Option Bool :=
   if !c.readsPath then none else
   let w := ds.argOf c
   if w.dead || w.isAbsent then none else
   if !(c.argDoms w).contains .num then some false else
-  if ds.waitsIn c && (w.stalls || w.unride.unsized ||
+  if ds.waitsIn c && (w.stalls || w.unride.unsized || w.unride.isMatch ||
       (w.choiceLeft && !ds.hasValue w)) then some true else none
 
 /-- The term that waits (`Val.waiting`) for a check over `args` whose

@@ -5783,8 +5783,9 @@ until the phase that encodes it lands.
    `a` given, the argument is still a kind or a bound and names no end,
    so `below(integer & min(.a))` admits nothing and the data is `invalid`.
 
-   A kind, a bound, `any`, a choice with no default and another check that
-   waits have no value yet. A default is a value, so a check over one is
+   A kind, a bound, `any`, a choice with no default, a `match` whose
+   subject has none and another check that waits have no value yet. A
+   default is a value, so a check over one is
    an `error` still (row `bd72`), and so is one over a field that no value
    could make a check of, beside anything the check could then hold. The
    readings the ruling doesn't state are the engines', each stated as a
@@ -5805,7 +5806,7 @@ until the phase that encodes it lands.
 
    Rows from `ck0` on of `test/spec/def-path.tsv` hold all three, those
    from `ck732` on a check inside a check's argument, rows from `cx0` on
-   a chain of checks, and
+   a chain of checks, rows from `cy0` on a check over a `match`, and
    `bd66` to `bd71`, `bd123` to `bd131`, `bd144` to `bd146` and `bd162` to
    `bd164` moved with the ruling. The `vet-check-` rows of
    `test/spec/vet.tsv` hold the engines on the forms the definition

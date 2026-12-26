@@ -8854,8 +8854,9 @@ def Decls.checksWait (ds : Decls) : ℕ → Val → Val
 ```
 
 A kind, a bound, `any` and a choice with no default have no value yet
-(`Decls.noValue`), and nor does another check that waits, or an optional
-field left out. A check over one that waits is known to wait only once
+(`Decls.noValue`), and nor does another check that waits, a `match` whose
+subject has none, or an optional field left out.
+A check over one that waits is known to wait only once
 that one does, so `Decls.awaitRounds` reads the bodies again until a
 round changes none, and a chain of any length waits. A default is a value, so `min(.lo)` over
 `lo: *1 | integer` stays the error the last paragraphs make it. The term
@@ -8887,7 +8888,7 @@ the sum keeps leave a cycle through the check a cycle. The tree the data
 reads in is read the same way, with what the data gave: `hi: 4` alone is
 `incomplete`, and `valid` under `--partial`, since the check still waits,
 where `lo: 3` beside it makes `min(3)`. Rows `ck0` on hold these
-readings, and rows `cx0` on a chain of checks.
+readings, rows `cx0` on a chain of checks, and rows `cy0` on a check over a `match`.
 
 A bound in a generator's template or in a `filter`'s condition reads
 a relative path where its instance lands, as step 27 reads a template
