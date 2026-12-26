@@ -470,6 +470,25 @@ all three. A member the default lacks is still the other terms' to
 supply. The rows from `ba828` on of `test/spec/def-path.tsv` hold each
 form.
 
+### The definition reads a member beside a disjunction in each arm
+
+The definition (#1289, ruling 166 of the language plan); both engines
+stand. In `x: ({k: 1} | {k: 2}) & {a: .k}`, `a` reads a key that only the
+arms hold. The definition refused the schema, and it reads the member in
+each arm now, as both engines do:
+
+| Data | The definition was | Both engines, and now all three |
+|---|---|---|
+| `{}` | `error` | `incomplete` |
+| `{"x": {"k": 2, "a": 2}}` | `error` | `valid` |
+| `{"x": {"k": 2, "a": 1}}` | `error` | `invalid` |
+
+The same holds beside a lone default, `x: *{k: 1} & {a: .k}`, for a
+template over a member or an element that is a disjunction, and beside a
+name for the disjunction. A path from any other place into an arm still
+names nothing. The language reference states the rule, and the rows from
+`ba930` on of `test/spec/def-path.tsv` hold each form.
+
 ## 0.77.1 — 2026-12-25
 
 The defects found in 0.77.0, fixed in both engines, and the first

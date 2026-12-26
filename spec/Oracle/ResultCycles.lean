@@ -235,8 +235,8 @@ members read each other or the member's own, where the member is
 optional, where a rider or a mark rides the result, and through another
 path, and so where the reader alone is a `match` and the spread stands
 outside one. The member may stand beside the `match` or in another one's
-result, and so may the spread, but not each in a result no data takes
-together. No member closes none: not where the result has none, though
+result, and so may the spread, a level down or more, but not each in another
+result of one choice. No member closes none: not where the result has none, though
 the data give one, nor where a generator makes it. Nor does a result the
 schema leaves, one the reader's own result leaves, a key between, or a
 key that a `match` in the template tells apart. A `match` over a path is
@@ -260,6 +260,12 @@ def spreadCycleCases : List (Decls × Val × Data) :=
   let j2 (r t : Val) : Val := .select (p ["j"]) [(int 2, r)] (some t)
   let own (v : Val) : Val := m [("q", e), ("k", v)]
   let loose (s : Val) : Val := .map [("k", false, .integer), ("x", false, s), ("y", true, xqb)] none false
+  let bc : Val := m [("b", rel 1 ["c"]), ("c", rel 1 ["b"])]
+  let two (x : Val) : List (Decls × Val × Data) :=
+    let s := m [k, ("j", .integer), ("x", x)]
+    let kj (a b : Data) : Data := dm [("k", a), ("j", b)]
+    [([], s, d0), ([], s, kj (j 2) (j 2)), ([], s, kj (j 1) (j 1)), ([], s, kj (j 2) (j 1)), ([], s, kj (j 1) (j 2))]
+  let r1 : Val := m [("q", m [("r", e)])]
   [([], doc (k2 (m [("q", b y)]) qb1), d0),
     ([], doc (k2 (m [("q", b y)]) qb1), d 1),
     ([], doc (k2 q0 qb1), d0),
@@ -335,7 +341,15 @@ def spreadCycleCases : List (Decls × Val × Data) :=
     ([], lst [m [("k", .integer), ("x", .select (.path [.idx 0, .key "k"]) [(int 2, ms [("q", e)] (b (.path [.idx 0, .key "y"])))] (some qb1)),
         ("y", .path [.idx 0, .key "x", .key "q", .key "b"])]], jl [d 1]),
     ([("t", m [("k", .integer), ("x", .select (rel 1 ["k"]) [(int 2, ms [("q", e)] (b (rel 3 ["y"])))] (some qb1)), ("y", rel 1 ["x", "q", "b"])])],
-      m [("a", .alias "t")], dm [("a", d 1)])]
+      m [("a", .alias "t")], dm [("a", d 1)])] ++
+  two (.meet (k2 (m [("q", tmpl bc)]) e) (j2 r1 e)) ++
+  two (k2 (m [("q", ms [("r", e)] bc)]) e) ++
+  two (.meet (k2 (m [("q", tmpl bc)]) e) (j2 r1 (m [("q", m [("s", int 1)])]))) ++
+  two (.meet (k2 (m [("p", m [("q", tmpl bc)])]) e) (j2 (m [("p", r1)]) e)) ++
+  two (.meet (k2 (m [("q", tmpl bc)]) e) (j2 (m [("p", m [("r", e)])]) e)) ++
+  two (.meet (k2 (m [("r", m [("c", int 1)])]) e) (j2 (m [("r", tmpl (m [("c", rel 1 ["c"])]))]) e)) ++
+  two (.meet (k2 (m [("r", m [("c", int 1)])]) e) (j2 (m [("r", tmpl (m [("c", int 1)]))]) e)) ++
+  two (k2 (m [("r", ms [("c", int 1)] (m [("c", rel 1 ["c"])]))]) e)
 
 def resultCycleRows : IO Unit := do
   IO.println "# A cycle any result of a `match` the data decides closes is the schema's"

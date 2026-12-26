@@ -174,9 +174,71 @@ def waitChoiceCases : List (Decls × Val × Data) :=
    ([], r (m [("b", i), ("a", .meet (bnd .min [c .plus [rel 1 ["b"], int 1]]) (or2 (int 1) (int 2)))]), d [("b", j 1)]),
    ([], m [("n", str "a"), ("v", .meet .listKind (.len (p ["n"])))], e)]
 
+/-- A check in the argument of another check waits for its own field, and
+once the field has a value the argument is read as it stands: a kind or a
+bound orders nothing, so a bound over it admits nothing, and counts as a
+size does. A meet or a choice that holds a check is an argument alike.
+Each shape stands against data that gives the field a value and data that
+leaves it out, under each bound, a size, the counts of `contains` and
+`nof`, and in a trial, an arm, a type and a deeper check; then over a
+field of a kind the check can't take, a default, and a check that reads
+the list it stands in, or its own place, written, through a spread or
+through a copy. -/
+def nestedWaitCases : List (Decls × Val × Data) :=
+  let i : Val := .integer
+  let or2 (a b : Val) : Val := .or [(0, a), (0, b)]
+  let a : Val := rel 1 ["a"]
+  let mn (v : Val) : Val := bnd .min [v]
+  let bl (v : Val) : Val := bnd .below [v]
+  let ia : Val := .meet i (mn a)
+  let am : Val := .meet (mn a) (.max (nb 9))
+  let ch : Val := or2 ia .string
+  let c1 (v : Val) : Val := .contains v (.min (nb 1))
+  let R (k : Val) (v : Val) : Val := m [("r", m [("a", k), ("b", v)])]
+  let d (l : List (String × Data)) : Data := dm [("r", dm l)]
+  let l2 : Data := jl [j 1, j 2]
+  let two (v : Val) (x : Data) (b : Data) (k : Val := i) : List (Decls × Val × Data) :=
+    [([], R k v, d [("a", x), ("b", b)]), ([], R k v, d [("b", b)])]
+  let bad (v : Val) (k : Val := .string) : List (Decls × Val × Data) := [([], R k v, dm [])]
+  let w (c : Val) : Val := m [("r", m [("a", i), ("c", .meet (str "x") c), ("b", c1 a)])]
+  two (or2 (int 1) (bl ia)) (j 2) (j 1) ++ two (.meet i (bl ia)) (j 2) (j 1) ++ two (bl am) (j 3) (j 4) ++
+  two (.meet i (bl (mn a))) (j 2) (j 3) ++ two (bl ch) (j 2) (j 1) ++ two (bl ia) (j 2) (j 1) ++
+  two (.meet (str "x") (.when (int 5) (mn ia) none)) (j 2) (js "x") ++
+  two (.meet i (.when (bl ia) (int 5) none)) (j 2) (j 1) ++
+  [([], w (.when (int 5) (mn (mn (rel 1 ["b"]))) none), d [("a", j 2), ("b", l2), ("c", js "x")]),
+   ([], w (.when (int 5) (mn (mn (rel 1 ["b"]))) none), d [("a", j 2), ("c", js "x")])] ++
+  two (.meet i (mn ia)) (j 2) (j 3) ++ two (.meet i (bnd .max [ia])) (j 2) (j 1) ++
+  two (.meet i (bnd .above [am])) (j 2) (j 3) ++ two (.meet i (bnd .mulof [ia])) (j 2) (j 4) ++
+  two (.meet i (bnd .neq [ia, int 2])) (j 2) (j 3) ++ two (.meet i (bnd .neq [lst [.meet i (mn (p ["r", "a"])), int 2]])) (j 2) (j 3) ++
+  two (.meet .string (.len ia)) (j 1) (js "ab") ++ two (.meet .string (.len ia)) (j 3) (js "ab") ++
+  two (.meet .string (.len am)) (j 1) (js "ab") ++ two (.meet .string (.len ch)) (j 1) (js "ab") ++
+  two (.meet .listKind (.contains (int 1) ia)) (j 1) l2 ++ two (.meet .listKind (.contains (int 1) ia)) (j 3) l2 ++
+  two (.contains (int 1) am) (j 1) l2 ++ two (.contains (int 1) (mn a)) (j 3) l2 ++
+  two (.meet .listKind (c1 (bl ia))) (j 1) l2 ++
+  two (.meet i (.nof ia [.min (nb 3)])) (j 1) (j 4) ++ two (.meet i (.nof am [.min (nb 3)])) (j 2) (j 4) ++
+  two (.meet i (.nof (int 0) [bl ia])) (j 1) (j 4) ++ two (.meet i (.must (bl ia) "m")) (j 1) (j 4) ++
+  two (.meet i (bl (.meet i (mn ia)))) (j 1) (j 4) ++ two (.meet i (bl (mn (mn a)))) (j 1) (j 4) ++
+  two (.meet i (bl (.meet i (mn (c .plus [a, int 0]))))) (j 1) (j 4) ++
+  two (or2 (.meet i (bl ia)) .string) (j 2) (js "s") ++ two (or2 (.meet i (bl ia)) .string) (j 2) (j 1) ++
+  two (.meet i (bl ia)) (j 2) (j 1) (or2 (int 1) (int 2)) ++ two (.meet i (bl ia)) (j 2) (j 1) .any ++
+  two (.meet i (bl ia)) (j 2) (j 1) (.or [(1, int 1), (0, i)]) ++ two (.meet i (bl ia)) (j 2) (j 1) (int 2) ++
+  (let t := m [("T", type (m [("a", i), ("b", .meet i (bl ia))])), ("r", p ["T"])]
+   [([], t, d [("a", j 2), ("b", j 1)]), ([], t, d [("b", j 1)]), ([], t, dm [])]) ++
+  bad (.meet i (bl ia)) ++ bad (bl am) ++ bad (.meet i (bl (mn a))) ++ bad (.meet .string (bl ia)) i ++
+  bad (.meet .string (.len ia)) ++ bad (.meet .listKind (.contains (int 1) ia)) ++ bad (or2 (int 1) (bl ia)) ++
+  (let own := m [("r", m [("a", .meet .listKind (c1 (mn (p ["r", "a"]))))])]
+   [([], own, d [("a", jl [j 1])])]) ++
+  (let own := m [("d", bnd .neq [p ["r", "x", "d"]])]
+   let spread := m [("r", ms [("x", m [])] own)]
+   let written := m [("r", m [("x", own)])]
+   let copy := m [("T", type (m [("d", bnd .neq [p ["r", "d"]])])), ("r", p ["T"])]
+   let x5 := d [("x", dm [("d", j 5)])]
+   [([], spread, x5), ([], spread, dm []), ([], written, x5), ([], written, dm []),
+    ([], copy, d [("d", j 5)]), ([], copy, dm [])])
+
 def checksWaitRows : IO Unit := do
   IO.println "# A check over a path to a field with no value yet waits for the data (ruling"
   IO.println "# 163, decision 164), in rows ck0 on: each bound, a size, a count and a check"
   IO.println "# inside a trial, wherever the schema writes it. What no data can mend stays"
   IO.println "# the schema's error."
-  pathRows "ck" (checkWaitCases ++ waitChoiceCases)
+  pathRows "ck" (checkWaitCases ++ waitChoiceCases ++ nestedWaitCases)

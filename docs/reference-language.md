@@ -2522,10 +2522,15 @@ document uses the name and at its own place. An arm whose path names
 nothing there drops out, as a dead arm does, and so does one whose path
 names a member the data kills, so that over `name: "y"` an arm
 `{a: {name: string, url: string}}` beside that one takes the data. A
-path from outside into an arm names nothing, unless the meet leaves the
-disjunction one arm: in `x: (%T | null) & %T` with `%T = {a: 1, b: .a}`,
-the copy beside the disjunction reads `b` as the one arm's `a`, since
-`null` meets a map in nothing. Both engines read a path in an arm where
+member beside a disjunction reads a key of its arms in each arm, as it
+would as an arm itself: in `x: ({k: 1} | {k: 2}) & {a: .k}`, `a` is `1`
+in one arm and `2` in the other, so `{k: 2, a: 2}` passes and
+`{k: 2, a: 1}` doesn't. So does a member beside a lone preference or
+beside a name for the disjunction, and one a spread's template lands
+there. A path from any other place into an arm names nothing, unless the
+meet leaves the disjunction one arm: beside `x: {k: 1} | {k: 2}`, the
+path `$.x.k` is `no_path`, and beside `x: ({k: 1} | {k: 2}) & {k: 2}` it
+reads `2`. Both engines read a path in an arm where
 the disjunction holds it, so over `hosts: {a: {name: "x", url: "y"}}`
 the first arm refuses the data through `url` and the second takes it. A
 path that names a member the arm doesn't write waits for the terms the
