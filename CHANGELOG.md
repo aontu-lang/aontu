@@ -367,6 +367,35 @@ refused them under `--at` where the field has the anchor's name: with
 TypeScript did. It also refused the arms beside a sum that waits, such
 as `.d + 1 | "z"`, and reads them now.
 
+A check inside the argument of a check settles with its field, at any
+depth and in every check that takes one:
+
+| Schema | Data | 0.77.1 | Now |
+|---|---|---|---|
+| `r: {a: integer, b: list & contains(1, integer & min(.a))}` | `{"r": {"a": 1, "b": [1, 2]}}` | `error` | `valid` |
+| the same | `{"r": {"a": 3, "b": [1, 2]}}` | `error` | `invalid` |
+| `r: {a: integer, b: integer & must(below(integer & min(.a)), "m")}` | `{"r": {"a": 1, "b": 4}}` | `error` | `invalid` |
+| `r: {a: integer, b: integer & below(min(min(.a)))}` | `{"r": {"a": 1, "b": 4}}` | `error` | `invalid` |
+
+The last two take no value whatever `a` holds, since a bound over a
+check is no bound: they are `incomplete` until `a` has a value, and
+`invalid` with one.
+
+A check that reads its own place is an `error`, `path_cycle`, whatever
+the data, through a copy or a template as well as written out:
+
+| Schema | Data | 0.77.1 | Now |
+|---|---|---|---|
+| `T: type({d: neq($.r.d)})`, `r: $.T` | `{}` | `incomplete` | `error` at `$.T.d` |
+| the same | `{"r": {"d": 5}}` | `invalid` | `error` at `$.T.d` |
+| `r: {&: {d: neq($.r.x.d)}, x: {}}` | `{}` | `incomplete` | `error` at `$.r.x.d` |
+| the same | `{"r": {"x": {"d": 5}}}` | `invalid` | `error` at `$.r.x.d` |
+
+A schema that `contains` tries on a member doesn't stand at the place,
+and a path to the map that holds the check doesn't lead to the check.
+So `contains(min($.r.d))` and `neq($.r)` at `$.r.d` are judged with the
+data as before.
+
 Rows: `vet-check-waits-*`, `vet-check-refused-*` and
 `vet-check-findings-*` in `test/spec/vet.tsv`, and rows `ck0` on of
 `test/spec/def-path.tsv`, which the definition generates and which hold
@@ -376,6 +405,31 @@ and `bd162` to `bd164` there held the old answers.
 A finding on a value beside a check that waits names the place where the
 check is written, and so does one on a choice that the check emptied. It
 used to name no file, line or column for either.
+
+### `vet --at` reads the data in `contains`, `nof`, `when` and `must`
+
+Both engines. Under `--at`, these four read a field of the data as the
+kind the schema gives it, not as its value. `vet` called wrong data
+`valid` and right data `invalid`. With `--at '$.r'`:
+
+| Schema | Data | 0.77.1 | Now |
+|---|---|---|---|
+| `r: {a: integer, b: list & contains(.a)}` | `{"a": 1, "b": [2]}` | `valid` | `invalid` |
+| `r: {a: integer, b: integer & must(.a, "m")}` | `{"a": 1, "b": 2}` | `valid` | `invalid` |
+| `r: {a: string, b: string & nof(0, .a)}` | `{"a": "x", "b": "y"}` | `invalid` | `valid` |
+| `r: {a: integer, b: integer & when(.a, 5)}` | `{"a": 1, "b": 2}` | `invalid` | `valid` |
+
+They answer as the same data under `r` always did. Rows:
+`vet-at-check-*` and `vet-check-findings-at-*` in `test/spec/vet.tsv`.
+
+### A path in a later argument of `contains` or `must` reads from the call's place
+
+TypeScript only. A path that was a term of `&` or `|` in an argument
+after the first was read one level too deep, so
+`b: [1] & contains(1, integer & min(.a))` beside `a: 1` didn't resolve.
+It reads `a`, as the Go engine did. Rows:
+`contains-count-over-a-meet-*` in `test/spec/constraint-contains.tsv`
+and `must-message-in-a-meet-*` in `test/spec/constraint-must.tsv`.
 
 ### The definition reads a hidden member in a trial
 
