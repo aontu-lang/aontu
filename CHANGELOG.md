@@ -311,6 +311,13 @@ type. `aontu subsume` compares two such defaults by what the names lift to,
 where it called any two with names spelled alike equal. What `super($.N)`
 prints, and what it takes where a document writes it, stay as they were.
 
+The definition moves with the engines. It read the parent type of a
+recursive name as the name itself, so it refused each overriding value
+above, and now declares it as a name whose body is lifted level by level.
+A default directly inside another, over a name or a path, as in
+`x: *{a: *%t}`, was lifted twice there and is lifted once, as both engines
+lift it. The generated rows are `dl0` on in `test/spec/def-path.tsv`.
+
 Rows: `pref-lone-recursive-*` in `test/spec/pref.tsv`. Two rows of
 `test/spec/recursion.tsv` report the refusal as `empty`, at the default,
 where they reported `mapval_no_gen`.

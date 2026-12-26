@@ -693,6 +693,7 @@ def main (args : List String) : IO UInt32 := do
     armsBesideRows
     readsBackRows
     defaultReadingsRows
+    recursiveDefaultRows
     ownPlaceRows
     pathRows "dp" dataPathCases
     pathRows "mv" (moveCases ++ moveReadCases ++ moveListCases)

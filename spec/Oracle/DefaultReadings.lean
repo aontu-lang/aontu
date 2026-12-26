@@ -1,7 +1,7 @@
 import Oracle.Gen
 
-/-! The oracle's cases for a default that holds another default, a call or a check that waits, or a call over a
-path that leads back to the default itself. -/
+/-! The oracle's cases for a default that holds another default, a call or a check that waits, a call over a
+path that leads back to the default itself, or a name that refers to itself. -/
 
 open Aontu
 open Case
@@ -227,6 +227,69 @@ def maybeLeadsBackCases : List (Decls × Val × Data) :=
     ([], ab (may "a") (starred (rel 1 ["a"]) (int 1)), e), ([], ab (may "a") (starred (rel 1 ["a"]) (int 1)), one "b"),
     ([], ab (may "a") (int 1), e), ([], each, e), ([], each, dm [("x", dm [("k", one "a")])])]
 
+/-- Ruling 169: the parent type of a name that refers to itself lifts
+each level, so a default over a recursion takes at each level what its
+parent type takes at the first. The document of the ruling comes first,
+against a value of the kind of the default's own at one level and at
+two, a level that lacks the key, one of another kind, one two levels
+down, and the default's own value; then the recursion as the default
+itself, its optional level a list's elements, a list's template or a
+map's, through two names, a name declared by a type and one whose
+members read a path beside them; a sealed one; a level that is a choice,
+and one the recursion must hold; a default over the lifted value of
+another; a default in a default; and one a template, a result or a
+name's own body holds. -/
+def recursiveDefaultCases : List (Decls × Val × Data) :=
+  let t : Val := .alias "t"
+  let own (v : Val) : Val := mo [("k", false, int 1), ("b", true, v)]
+  let T (v : Val) : Decls := [("t", v)]
+  let R : Decls := T (own t)
+  let at' (v : Val) : Val := m [("x", v)]
+  let a (v : Val) : Val := at' (lone (m [("a", v)]))
+  let xd (d : Data) : Data := dm [("x", d)]
+  let ad (d : Data) : Data := xd (dm [("a", d)])
+  let lv (n b : Data) : Data := dm [("k", n), ("b", b)]
+  let e (n : Data) : Data := dm [("k", n)]
+  let good : Data := lv (j 2) (e (j 3))
+  let bad : Data := lv (j 2) (e (.str "s"))
+  let lacks : Data := dm [("b", e (j 2))]
+  let listed : Decls := T (m [("k", int 1), ("c", .list [] (some t) false)])
+  let cs (n c : Data) : Data := dm [("k", n), ("c", c)]
+  let two : Decls := [("t", own (.alias "u")), ("u", mo [("n", false, str "s"), ("a", true, t)])]
+  let na (n : Data) : Data := lv (j 2) (dm [("n", .str "t"), ("a", e n)])
+  let N : Val := type (own (p ["N"]))
+  let doc (v : Val) : Val := m [("N", N), ("x", lone (m [("a", v)]))]
+  let beside : Decls := T (mo [("k", false, int 1), ("j", false, rel 1 ["k"]), ("b", true, t)])
+  let kj (n o : Data) (b : List (String × Data)) : Data := dm ([("k", n), ("j", o)] ++ b)
+  let sealedT : Decls := T (.map [("k", false, int 1), ("b", true, .ride (.sealed false) t [])] none true)
+  let least : Decls := T (.or [(0, cl [("k", int 1)]), (0, cl [("k", int 1), ("b", .ride (.sealed false) t [])])])
+  let y (v : Val) : Val := m [("y", v), ("x", lone (p ["y"]))]
+  let deep (n : Data) : Data := ad (lv (j 3) (e n))
+  let half : Data := .num (.float (.dyadic 5 (-1)))
+  [(R, a t, ad (e (j 2))), (R, a t, ad good), (R, a t, ad lacks), (R, a t, ad (dm [("b", j 1)])),
+    (R, a t, ad (lv (j 2) (lv (j 3) (e (.str "s"))))), (R, a t, ad (lv (j 1) (e (j 1)))), (R, a t, dm []),
+    (R, at' (lone t), xd good), (R, at' (lone t), xd bad),
+    (R, a (.list [t] none true), ad (jl [good])), (R, a (.list [t] none true), ad (jl [bad])),
+    (listed, a t, ad (cs (j 2) (jl [cs (j 3) (jl [])]))), (listed, a t, ad (cs (j 2) (jl [cs (.str "s") (jl [])]))),
+    (T (own (tmpl t)), a t, ad (lv (j 2) (dm [("p", e (j 3))]))),
+    (T (own (tmpl t)), a t, ad (lv (j 2) (dm [("p", e (.str "s"))]))),
+    (two, a t, ad (na (j 3))), (two, a t, ad (na (.str "z"))),
+    ([], doc (p ["N"]), ad good), ([], doc (p ["N"]), ad bad),
+    (beside, a t, ad (kj (j 2) (j 2) [("b", kj (j 3) (j 4) [])])),
+    (beside, a t, ad (kj (j 2) (j 2) [("b", kj (j 3) (.str "s") [])])),
+    (sealedT, a t, ad good), (sealedT, a t, ad (lv (j 2) (dm [("k", j 3), ("z", j 1)]))),
+    (T (own (.or [(0, .lit (.bool false)), (0, t)])), a t, ad (lv (j 2) (lv (j 3) (.bool true)))),
+    (T (own (.or [(0, .lit (.bool false)), (0, t)])), a t, ad (lv (j 2) (lv (j 3) (j 7)))),
+    (T (m [("k", int 1), ("b", t)]), a t, ad good), (least, a t, ad good), (least, a t, ad bad),
+    (R, y (lone (m [("a", t)])), deep (j 2)), (R, y (lone (m [("a", t)])), deep half),
+    (R, y (.meet (lone (m [("a", t)])) (m [("a", m [("k", int 2)])])), deep half),
+    (R, y (.meet (lone (m [("a", t)])) (m [("a", m [("k", int 2)])])), deep (.str "s")),
+    (R, a (lone t), ad good), (R, a (lone t), ad (e half)), (T (m [("k", int 1)]), a (lone t), ad (e half)),
+    (T (own (lone t)), a t, ad (lv (j 1) (e half))), (T (own (lone t)), at' t, xd (lv (j 1) good)),
+    (R, at' (tmpl (lone t)), xd (dm [("p", good)])), (R, at' (tmpl (lone t)), xd (dm [("p", bad)])),
+    (R, at' (tmpl (lone t)), xd (dm [("p", lacks)])),
+    (R, at' (.list [] (some (lone t)) false), xd (jl [good])), (R, at' (.list [] (some (lone t)) false), xd (jl [bad]))]
+
 /-- The rows of these cases. -/
 def defaultReadingsRows : IO Unit := do
   IO.println "# A default that holds another default, a call or a check that waits, or a"
@@ -242,6 +305,15 @@ def defaultReadingsRows : IO Unit := do
   pathRows "dd" (nestedDefaultCases ++ starredWaitsCases ++ defaultLeadsBackCases ++ defaultLinksCases ++
     defaultBesideSumCases ++ failsInPlaceCases ++ starredInCheckCases ++ checkedArmCases ++
     admitsApartCases ++ maybeLeadsBackCases)
+
+/-- The rows of a default over a recursion. -/
+def recursiveDefaultRows : IO Unit := do
+  IO.println "# A default over a name that refers to itself, in rows dl0 on: its parent type"
+  IO.println "# refers to itself too, each level the parent type of the name's own (ruling"
+  IO.println "# 169). The level at one key, in a list, under a template, through two names, a"
+  IO.println "# declared type, a seal and a choice; a default over a value lifted already; a"
+  IO.println "# default in a default; and one a template or the name's own body holds."
+  pathRows "dl" recursiveDefaultCases
 
 /-- What the settled ones write. -/
 def defaultReadingsGenRows : IO Unit := do

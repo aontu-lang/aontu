@@ -875,7 +875,11 @@ of a choice, through a second name, and through a path to a recursive
 `x: *{k: 1, b?: $.x}`. That place holds the data as well as the default, so
 its lift stays unmade and data at `x.b` are `incomplete`. Ruling 169 set
 this, and the `pref-lone-recursive-*` rows in
-[`test/spec/pref.tsv`](../test/spec/pref.tsv) hold both engines to it.
+[`test/spec/pref.tsv`](../test/spec/pref.tsv) hold both engines to it. The
+definition gives the parent type of a recursive name a name of its own,
+whose body refers to that name in turn (`Decls.lift` in
+[`spec/Aontu/Paths.lean`](../spec/Aontu/Paths.lean)), and rows `dl0` on of
+[`test/spec/def-path.tsv`](../test/spec/def-path.tsv) are what it answers.
 
 **Two defaults of the same rank must agree.** `a:*1` beside `a:*7` is
 `pref_rank_clash`, in that spelling and in `a:*1|*7`: the disagreement

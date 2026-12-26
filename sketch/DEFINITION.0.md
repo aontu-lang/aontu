@@ -5629,6 +5629,36 @@ until the phase that encodes it lands.
    `match` that reads its own place there stand for every result (#1183).
    The case is now the one with `{b: 2}`, whose default closes the cycle.
 
+165. **The parent type of a recursive name under a default.** Raised by
+   #1315. `*x` is `x | super(x)`, and `Val.super` lifts a name to
+   itself, so with `%t = {k: 1, b?: %t}` and `x: *{a: %t}` the parent arm
+   held `%t` as written and the definition refused `{a: {k: 2}}`, which
+   both engines left `incomplete`. **Ruled 2026-12-25 (ruling 169, the
+   project's owner): each level takes its own parent type**, so the
+   parent type of `%t` is what `%s = {k: integer, b?: %s}` names.
+   **Built 2026-12-26** in the definition, after both engines. The parent
+   type of a recursive name is a name of its own (`liftName`), and its
+   body is the name's body as it reads on its own, lifted, each recursive
+   name in it read as that name's parent type (`Decls.lift`,
+   `Decls.withLifts`, `Decls.callsMade`). It stays a residual where the
+   recursion does and unfolds a level where a map or a list meets it. Four
+   parent types above any value is above every kind, so the fourth is its
+   own. `Val.super` still lifts a name to itself, which is what a
+   `super()` a document writes answers, where both engines leave the call
+   unmade. A default no disjunction's reading reaches, in a template, a
+   result or a name's body, is written as its two arms
+   (`Val.parented`), and the second carries the mark of a parent type
+   (`Val.parentOf`), so that a default around it lifts the value it
+   prefers and not the pair (`Val.unparented`, `Decls.nodeHeld`). That moved a reading
+   without a recursion too: in `x: *{a: *%t}` with `%t = {k: 1}` the
+   definition lifted `k` twice and took `{a: {k: 2.5}}`, which both
+   engines refuse. Rows `dl0` on of `test/spec/def-path.tsv` hold all
+   three. Two families have none, since the definition doesn't finish
+   reading them, with a default or without: a recursion written beside a
+   map, as in `%t = {k: 1, b?: %t & {z: 1}}`, and a default that reads
+   its own place, `x: *{k: 1, b?: $.x}`, which both engines leave
+   `incomplete`.
+
 ## 8. Risks
 
 | Risk | Mitigation |

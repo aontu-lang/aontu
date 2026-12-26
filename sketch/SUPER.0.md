@@ -98,7 +98,11 @@ Ruling 169 takes that phase for a default alone. The parent arm of a
 lone `*x` lifts a recursion as `RecurseVal.lifted`, which expands one
 level per meet and lifts it, prints as the call does, and refuses at gen
 as a recursion does. A `super()` the document writes keeps the symbolic
-call above.
+call above. The definition moved the same way (decision 165 of
+[DEFINITION.0.md](DEFINITION.0.md)): the parent type of a recursive name is
+a name it declares, whose body is the name's own lifted, each recursion in
+it read as its parent type in turn. A `super()` the document writes still
+lifts a recursive name to the name itself there.
 
 ## The null print ambiguity (recorded, not fixed)
 
