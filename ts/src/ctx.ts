@@ -99,8 +99,7 @@ class AontuContext {
   // The provenance recorder: every descended and cloned context inherits it, so one run has one record.
   prov?: any
 
-  // The read set (RENDER.0.md P7), or undefined for an uninstrumented
-  // run. Inherited exactly as `prov` is.
+  // The read set (RENDER.0.md P7), or undefined for an uninstrumented run. Inherited exactly as `prov` is.
   reads?: Set<string>
 
   err: any[]
