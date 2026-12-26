@@ -3,37 +3,83 @@
 
 import type { Val } from './type'
 
-import { RESERVED_KEY_PREFIX } from './aliasname'
 import { makeNilErr } from './err'
-import { under } from './utility'
-import { argPlace, landsElsewhere, placed } from './val/PrefVal'
+import { trialMeet } from './val/admission'
+import { bagMembers } from './val/members'
+import { packMembers } from './val/PackFuncVal'
+import { fillPlace } from './val/PlaceVal'
+import { argPlace, landsElsewhere, placed, walked } from './val/PrefVal'
+import { top } from './val/top'
 import { walkVals } from './walk'
 
 
-// A path steps through these as through the value they hold.
+// A step into one of these reads through to what its first argument holds.
 const RIDERS = new Set(['hide', 'type', 'meta', 'deprecate', 'ident', 'close', 'open'])
+const HOLDERS = new Set([...RIDERS, 'copy', 'move', 'pref', 'super'])
 
-// A generator merges what it makes into its own place, so a source
-// beneath that place reads what it makes: a cycle (ruling 134).
-const MAKERS = new Set(['pack', 'each', 'filter', 'apply', 'emit'])
+// The members of a place wait for nothing these read: a check, an annotation, an address, a position, and a `maybe()`.
+const ASKS = new Set(['acyclic', 'inverse', 'relate', 'path', 'gen', 'key', 'index', 'outer', 'maybe'])
+
+// A generator merges what it makes into its own place, so its source is read before any member there (ruling 134).
+const MAKERS = new Set(['pack', 'each', 'apply', 'emit'])
+
+// Before the index of an element that leaves its list, where no path leads.
+const LEFT = '\u0001'
 
 const OPEN = 1
 const DONE = 2
 
-// What a generator makes is read as a place of its own, beneath the generator's.
-const MADE = RESERVED_KEY_PREFIX + 'made'
+// What a value holds: a reference, a path among them, a template with a path in it, and of a name, a choice.
+const REF = 1
+const PATH = 2
+const LANDS = 4
+const PICKS = 8
 
 
-// The paths one walk follows and the searches one knot of places takes: past either, the first cycle found stands.
+// The searches one knot of places takes, and the places one waits for: past either, the first cycle found stands.
 const LIMIT = 1000
 
+// The ways to a place or to what stands there that are told apart, and how much further down than it one may lead.
+const WAYS = 100
+const DEEPER = 32
 
-// A result on the way to a term or a read: the choice it is of, and which one it is.
+
+// An arm of a choice or a result of a `match` on the way to a term or a read: the choice it is of, and which one it is.
 type Took = { by: number, at: number }
 
-type Term = { v: any, took: Took[] }
+// Which result a `match` takes is evaluation's to say, so before it a cycle that takes one is refused only where the
+// document writes all it passes. What anything else gives counts as the other side of one more choice.
+const RESULT: Took = { by: -1, at: 0 }
+const GIVEN: Took = { by: -1, at: 1 }
 
-type Read = { ref: any, to: string[], took: Took[] }
+// The names a term is read through, the last one first. One without a key parts those at a place from those above it.
+type Via = { key?: string, up?: Via, n: number }
+
+// A term at a place: `again` below a name it's read through once more, `inner` in an arm, a default, a call or a name,
+// `called` in a call that isn't a generator's source, `more` by a further way to what stands there already, `laid` in a
+// generator's template, `use` its uses of names, and the arguments it `asks` for, where the others stand as terms of
+// their own.
+type Term = {
+  v: any, took: Took[], via?: Via, again: boolean, made: boolean, inner?: boolean, called?: boolean, more?: boolean,
+  laid?: boolean, use?: string, asks?: number[], steps?: Ways & { on?: number }
+}
+
+// The members a place has for sure for what reads it so: a spread, or a source's `pack`, which takes a list's strings,
+// or `each`. A term leaves one out in the arms of `hid`, or, where it `moves` them, any. `unsure`: there could be more.
+type Mode = 'steps' | 'texts' | 'items'
+type Ways = Map<string, Took[][]>
+type Steps = Ways & { on?: number, hid: Ways, moves: boolean, unsure: boolean }
+
+// What stands at a place: the terms that read something or have members, and the arms the others stand in. `above`
+// holds the places above it whose terms give members of their own.
+type Place = {
+  path: string[], terms: Term[], bare: Took[][], above: Place[],
+  on?: number, steps?: Steps, texts?: Steps, items?: Steps, hands?: Read[]
+}
+
+// A place read: by which reference, in a term at which place, whether a generator there hands it to its members, and
+// whether the places beneath that one read what stands beneath it (`on`).
+type Read = { ref: any, to: string[], took: Took[], at: string[], made: boolean, on?: boolean }
 
 type Follow = (path: string[]) => Read[]
 
@@ -42,91 +88,160 @@ type Frame = { id: string, path: string[], reads: Read[], at: number }
 // A search from each place of `from` in turn, now at the place `at`: `state` holds the places read to the end.
 type Search = { from: string[][], at: number, state: Map<string, number> }
 
-// What a `match` still to be made stands for: the results it could take, and what it chooses by. Where that reads the
-// place it stands at (`own`), the data supplies it.
-type Opened = { results: any[], choice: any[], own: boolean }
+// What a `match` still to be made at a place stands for: the results it could take, what it chooses by, the arguments
+// that `asks` for, and whether the tree has `said` what that reads.
+type Opened = { results: any[], choice: any[], asks: number[], said: boolean }
 
-type Open = (v: any) => Opened | undefined
+// How a search reads a settled tree: what a `match` opens to at a place, the members a generator there has, and its
+// template with the one it's handed.
+type Open = {
+  match: (v: any, at: string[]) => Opened
+  members: (v: any, at: string[]) => Map<string, any>
+  hand: (v: any, at: string[], step: string) => any
+}
 
-type By = (match: any) => number
+type By = (v: any, at: string[], use?: string) => number
 
+// A way to what stands at a place: the place it has come to, the arms it takes, and the way it comes `from`.
+type Way = { path: string[], took: Took[], from: number }
+
+type Name = { bodies: any[], holds: number, climbs: boolean, uses: Set<string> }
+
+// `plain` is the graph with the choices not told apart, `ways` the arms in which something stands at a place, `stands`
+// whether anything does, `gone` whether it could be absent, `lacks` whether anything could, and `kept` what lists hold.
 type Graph = {
   root: any
   open?: Open
   by?: By
+  plain?: Graph
+  names: Map<string, Name>
+  holds: Map<any, number>
+  places: Map<string, Place>
   reads: Map<string, Read[]>
-  made: Map<string, Read[]>
-  readers: Map<string, string[][]>
-  beneath: Map<string, string[][]>
-  led: Map<string, Set<string>>
-  spent: boolean
+  ways: Map<string, Took[][]>
+  stands: Map<string, boolean>
+  gone: Map<string, boolean>
+  lacks?: boolean
+  kept: Map<any, any>
+  left: number
+  on: number
+  low: number
+  loose: (() => unknown)[]
 }
-
-// A walk to a place once the tree settles: what the results it passes are chosen by, and the paths it has followed,
-// each once under the same results.
-type Walk = { passed: Term[], seen: Map<any, Set<string>>, count: number }
 
 
 // THE ALIAS-CYCLE RULE (decisions 1, 2 and 7 of sketch/DEFINITION.0.md section 7): a name or a path that reaches
 // itself with no key and no element between has no finite derivation, so it is refused before evaluation instead of by
-// a budget. A name is a path from the root, so one graph holds both, and a step into a member is the guard.
+// a budget. A name is a path from the root, so one graph holds both, and a step into a member is the guard. An arm of a
+// choice that closes a cycle refuses the document (ruling 139).
 function aliasCycle(ctx: any, root: Val): Val | undefined {
-  const { all, idle, spread } = positions([root])
-  const starts = all.filter((path, i) => !idle[i] || spread.has(path.slice(0, -1).join('\u0000')))
-  const found = closed(ctx, graph(root, starts), starts, all)
+  const found = closed(ctx, root)
   if (undefined !== found) {
     const nil: any = makeNilErr(ctx, 'path_cycle', found.ref)
-    nil.path = found.path
+    nil.path = asWritten(found.at)
     return nil
   }
   return undefined
 }
 
 
-// Once the tree settles, a `match` the schema leaves to the data stands for every result the data could take, so a
-// cycle one of them closes, or what it chooses by, is the schema's error, whatever the data (ruling 142). One the
-// schema settles, wherever another's result holds it, stands for the result it takes.
+// Once the tree settles, the paths still in it are searched again, with what evaluation has made. A `match` the schema
+// leaves to the data stands for every result the data could take, so a cycle one of them closes, or what it chooses by,
+// is the schema's error, whatever the data (ruling 142). One the schema settles, wherever another's result holds it,
+// stands for the result it takes.
 function resultCycle(ctx: any, res: Val): void {
-  const opened = new Map<any, Opened>()
-  let waits = false
-  const open: Open = (v: any) => {
-    if (true !== v.isMatchFunc || true === v.done) {
-      return undefined
-    }
-    let out = opened.get(v)
-    if (undefined === out) {
-      const own = v.readsOwn()
-      const taken: any = own ? undefined : v.settledOn(ctx)
-      waits ||= undefined === taken
-      out = undefined !== taken ? { results: taken.isNil ? [] : [taken], choice: [], own } :
-        { results: v.results(ctx), choice: v.choice(), own }
-      opened.set(v, out)
-    }
-    return out
+  const known = new Map<string, any>()
+  // What reads alike at a place is one value there, so that a choice in it is one choice.
+  const alike = (v: any, from: string[], what: string, make: (at: string[]) => any): any => {
+    const at = asWritten(from)
+    const id = v.id + idOf(at) + ' ' + what
+    known.has(id) || known.set(id, make(at))
+    return known.get(id)
   }
-  const { all } = positions([res], open)
-  const g = graph(res, all, open)
-  const found = waits ? closed(ctx, g, all, all) : undefined
+  const members = (v: any, at: string[]): Map<string, any> => alike(v, at, 'members', (at) => membersOf(ctx, v, at))
+  const found = closed(ctx, res, {
+    members,
+    match: (v, at) => alike(v, at, 'match', (at) => {
+      const match = idOf(at) === idOf(v.path) ? v : placed(v, ctx, at)
+      // The data supplies what one reads at its own place.
+      const taken: any = match.readsOwn() ? undefined : match.settledOn(ctx)
+      if (undefined !== taken) {
+        return { results: taken.isNil ? [] : [taken], choice: [], asks: [], said: true }
+      }
+      const choice: any[] = match.choice()
+      return {
+        results: match.results(ctx), choice, asks: choice.map((k) => match.peg.indexOf(k)),
+        said: choice.every((k) => says(res, k))
+      }
+    }),
+    hand: (v, at, step) => {
+      const member = members(v, at).get(asWritten([step])[0])
+      return undefined === member ? v.peg[1] : alike(v, at, '=' + member.canon, () => fillPlace(v.peg[1], member, ctx))
+    },
+  })
   if (undefined !== found) {
-    makeNilErr(ctx, 'path_cycle', found.ref).path = found.path
+    makeNilErr(ctx, 'path_cycle', found.ref).path = asWritten(found.at)
   }
 }
 
 
-// The read a cycle is refused at, if any. No data takes a choice both ways, so a cycle that has to is none (decision
-// 158): where there is one, it's looked for again with the choices told apart, from all places, since each one beneath
-// a generator reads what it makes then.
-function closed(ctx: any, g: Graph, starts: string[][], all: string[][]): { ref: any, path: string[] } | undefined {
-  const found = cycleIn({ from: starts, at: 0, state: new Map() }, (path) => edges(g, path))
+// The members a generator hands its template, by the step each lands at: those the schema settles.
+function membersOf(ctx: any, call: any, at: string[]): Map<string, any> {
+  const from = Object.assign(ctx.clone({ err: [], path: at, collect: true }),
+    { untaken: undefined, taken: new Map(), argsnap: true })
+  const source = trialMeet(from, placed(call.peg[0], from, at), top())
+  const all: any = true === call.isApplyFunc ? [{ key: '', val: source }] :
+    true === call.isPackFunc ? packMembers(from, source, undefined) :
+      bagMembers(source, from)?.map(({ val }, i) => ({ key: '' + i, val }))
+  return new Map((Array.isArray(all) ? all : [])
+    .filter(({ val }) => true === val.done && true !== val.isNil && true !== val.isAbsent)
+    .map(({ key, val }) => [key, val]))
+}
+
+
+// Whether a tree holds what a value reads, a kind the data fills too.
+function says(root: any, value: any): boolean {
+  return !has(value, (v) => {
+    const to = true === v.isRef ? v.plainRefPath() : undefined
+    const at = undefined === to ? undefined : walked(root, to)
+    return true === v.isRef ? 0 !== at?.[1].length || true !== at[0].done : readsMember(v)
+  })
+}
+
+
+function has(value: any, is: (v: any) => boolean): boolean {
+  let out = false
+  walkVals(value, (v: any) => !(out ||= is(v)), new Set())
+  return out
+}
+
+
+function selects(v: any): boolean {
+  return true === v.isMatchFunc && true !== v.done
+}
+
+
+function readsMember(v: any): boolean {
+  return true === v.isPlace || true === v.isOuterFunc
+}
+
+
+// The read a cycle is refused at, if any. No data takes more than one arm of a choice, or more than one result of a
+// `match`, so a cycle that has to is none (decision 158): where there is one, it's looked for again with the choices
+// told apart.
+function closed(ctx: any, root: any, open?: Open): Read | undefined {
+  const g = graph(root, open)
+  if (0 === (holds(g, root) & REF)) {
+    return undefined
+  }
+  const found = cycleIn({ from: starts(g), at: 0, state: new Map() }, (path) => reads(g, path))
   if (undefined === found) {
     return undefined
   }
-  const told = graph(g.root, all, g.open, teller(ctx))
-  const agreed = agreeing(all, (path) => told.spent ? [] : edges(told, path))
-  const cycle = told.spent ? found : agreed
-  const at = cycle?.find((frame) => frame.path.includes(MADE)) ?? cycle?.[0]
-  return undefined === at ? undefined :
-    { ref: followed(at).ref, path: at.path.filter((step) => MADE !== step) }
+  const told = { ...graph(root, open, teller(ctx)), plain: g }
+  const cycle = agreeing(starts(told), (path) => reads(told, path)) ?? (0 > told.left ? found : undefined)
+  const at = cycle?.find((frame) => followed(frame).made) ?? cycle?.[0]
+  return undefined === at ? undefined : followed(at)
 }
 
 
@@ -178,7 +293,7 @@ function knotOf(at: string[], follow: Follow): Map<string, string[]> {
     }
     return out
   }
-  const readers = new Map<string, string[][]>()
+  const readers = new Map<string, string[][]>([[at.join('\u0000'), []]])
   reach((path) => follow(path).map((read) => {
     add(readers, read.to.join('\u0000'), path)
     return read.to
@@ -195,44 +310,54 @@ function clash(took: Took[]): number | undefined {
 }
 
 
-// Numbers the choice a `match` makes: what it chooses by as written, each path spelled from the root, so that those
-// spelled alike take the same result. What reads otherwise elsewhere, a template's path too, ties it to its own place.
+// Numbers the choice a value makes at a place: a disjunction's by the value and the place, a `match`'s by what it
+// chooses by as written, each path spelled from the root, so that those spelled alike take the same result. What reads
+// otherwise elsewhere, a template's path too, ties it to its own place.
 function teller(ctx: any): By {
-  const known = new Map<any, number>()
+  const known = new Map<any, Map<string, number>>()
   const keys = new Map<string, number>()
-  return (match) => {
-    let by = known.get(match)
+  let next = 0
+  return (v, at, use = '') => {
+    const seen = known.get(v) ?? new Map<string, number>()
+    known.set(v, seen)
+    const id = idOf(at) + use
+    let by = seen.get(id)
     if (undefined === by) {
-      let own = false
-      const spelt = match.asked().map((arg: any) => {
-        const copy = placed(arg, ctx, match.path)
-        const lands = new Set<any>()
-        walkVals(copy, (v: any) => {
-          // An address is the text its path spells.
-          if (true === v.isPathFunc) {
-            v.peg = v.prepare(undefined, v.peg)
-          }
-          if (true === v.isFunc) {
-            v.peg.forEach((t: any, i: number) => landsElsewhere(v, i) && walkVals(t, () => true, lands))
-          }
-          const to = true === v.isRef && undefined === v.aliasKey && (true === v.absolute || !lands.has(v)) ?
-            v.plainRefPath() : undefined
-          own ||= true === v.isKeyFunc || true === v.isPlace || true === v.isOuterFunc ||
-            (true === v.isRef && undefined === to && (true !== v.absolute || undefined !== v.aliasKey))
-          if (undefined !== to) {
-            Object.assign(v, { peg: to, absolute: true, froot: undefined, global: false })
-          }
-          return true
-        }, new Set())
-        return copy.canon
-      })
-      const key = JSON.stringify([spelt, own ? match.path : []])
-      by = keys.get(key) ?? keys.size
-      keys.set(key, by)
-      known.set(match, by)
+      const key = true === v.isMatchFunc ? choiceOf(ctx, v, at) : undefined
+      by = keys.get(key ?? '') ?? next++
+      undefined === key || keys.set(key, by)
+      seen.set(id, by)
     }
     return by
   }
+}
+
+
+function choiceOf(ctx: any, match: any, at: string[]): string {
+  let own = false
+  const spelt = match.asked().map((arg: any) => {
+    const copy = placed(arg, ctx, at)
+    const lands = new Set<any>()
+    walkVals(copy, (v: any) => {
+      // An address is the text its path spells.
+      if (true === v.isPathFunc) {
+        v.peg = v.prepare(undefined, v.peg)
+      }
+      if (true === v.isFunc) {
+        v.peg.forEach((t: any, i: number) => landsElsewhere(v, i) && walkVals(t, () => true, lands))
+      }
+      const to = true === v.isRef && undefined === v.aliasKey && (true === v.absolute || !lands.has(v)) ?
+        v.plainRefPath() : undefined
+      own ||= true === v.isKeyFunc || true === v.isPlace || true === v.isOuterFunc ||
+        (true === v.isRef && undefined === to && (true !== v.absolute || undefined !== v.aliasKey))
+      if (undefined !== to) {
+        Object.assign(v, { peg: to, absolute: true, froot: undefined, global: false })
+      }
+      return true
+    }, new Set())
+    return copy.canon
+  })
+  return JSON.stringify([spelt, own ? at : []])
 }
 
 
@@ -279,28 +404,6 @@ function cycleIn(s: Search, follow: Follow): Frame[] | undefined {
 }
 
 
-// Each place's reads, the places that read each place, and the places read beneath each one, so that a generator's
-// check walks back from what lies beneath its place instead of on from each of its sources.
-function graph(root: any, starts: string[][], open?: Open, by?: By): Graph {
-  const g: Graph = {
-    root, open, by, reads: new Map(), made: new Map(), readers: new Map(), beneath: new Map(), led: new Map(),
-    spent: false,
-  }
-  for (const from of starts) {
-    for (const { to } of reads(g, from)) {
-      const id = to.join('\u0000')
-      if (!g.readers.has(id)) {
-        for (let i = 0; i < to.length; i++) {
-          add(g.beneath, to.slice(0, i).join('\u0000'), to)
-        }
-      }
-      add(g.readers, id, from)
-    }
-  }
-  return g
-}
-
-
 function add(map: Map<string, string[][]>, id: string, path: string[]): void {
   const at = map.get(id)
   if (undefined === at) {
@@ -312,208 +415,860 @@ function add(map: Map<string, string[][]>, id: string, path: string[]): void {
 }
 
 
-// What a place reads. A generator there whose source leads beneath the place reads what it makes, a cycle of its own
-// until the results on the way are told: then what it makes reads the source, and each place beneath reads that.
-function edges(g: Graph, path: string[]): Read[] {
-  if (undefined === g.by) {
-    return reads(g, path).concat(made(g, path).map((read) => ({ ...read, to: path })))
+function graph(root: any, open?: Open, by?: By): Graph {
+  return {
+    root, open, by, names: namesOf(root), holds: new Map(), places: new Map(), reads: new Map(), ways: new Map(),
+    stands: new Map(), gone: new Map(), kept: new Map(), left: 100 * LIMIT, on: 0, low: Infinity, loose: []
   }
-  if (MADE === path[path.length - 1]) {
-    return made(g, path.slice(0, -1))
-  }
-  const upto = path.map((_, i) => path.slice(0, i)).concat([path])
-  return reads(g, path).concat(upto.flatMap((at) =>
-    made(g, at).slice(0, 1).map(({ ref }) => ({ ref, to: [...at, MADE], took: [] }))))
 }
 
 
-// A generator a result holds is no source here: which one the data takes is still to say (ruling 139).
-function made(g: Graph, path: string[]): Read[] {
-  const id = path.join('\u0000')
-  let out = g.made.get(id)
-  if (undefined === out) {
-    out = termsAt(g, path).flatMap((term) => sources(term.v, []))
-      .flatMap((v) => unguarded(g, { v, took: [] }, undefined, true, []))
-      .filter((read) => beneathFrom(g, path, read.to))
-    g.made.set(id, out)
+// What is asked for on the way to itself isn't whole yet: `low` is the outermost such one, by how deep it's built.
+function asked<T extends { on?: number }>(g: Graph, what: T): T {
+  g.low = Math.min(g.low, what.on ?? g.low)
+  return what
+}
+
+
+// Ends the building of something. What was built from one that wasn't whole yet is forgotten once that one is.
+function whole<T extends { on?: number }>(g: Graph, what: T, forget: () => unknown): T {
+  g.on--
+  if (g.low < g.on) {
+    g.loose.push(forget)
+  }
+  else {
+    g.loose.splice(0).forEach((forget) => forget())
+    g.low = Infinity
+  }
+  what.on = undefined
+  return what
+}
+
+
+// Whether a place no walk down the document reaches, or a name's use, is still to be paid for: a chain of names or of
+// paths can lead to ever more of them.
+function pays(g: Graph, cost: number): boolean {
+  g.left -= cost
+  return 0 <= g.left
+}
+
+
+// Whether a search that tells the choices apart has taken all its steps: the first cycle found stands then.
+function spent(g: Graph): boolean {
+  return undefined !== g.by && 0 > g.left
+}
+
+
+function idOf(path: string[]): string {
+  return path.map((step) => '\u0000' + step).join('')
+}
+
+
+// The names a document declares, with what their bodies hold, through the names they use too, and whether one holds a
+// relative path that leads out of it, which reads otherwise at each use.
+function namesOf(root: any): Map<string, Name> {
+  const names = new Map<string, Name>()
+  const roots = (v: any): any[] => true === v.isMap ? [v] : true === v.isConjunct ? v.peg.flatMap(roots) : []
+  for (const m of roots(root)) {
+    for (const key of m.aliasKeys) {
+      const name = names.get(key) ?? { bodies: [], holds: 0, climbs: false, uses: new Set() }
+      name.bodies.push(m.peg[key])
+      names.set(key, name)
+    }
+  }
+  names.forEach((name, key) => name.bodies.forEach((body) => {
+    name.holds |= survey(name, body, [key])
+  }))
+  const users = new Map<string, string[]>()
+  names.forEach((name, key) => name.uses.forEach((use) => users.set(use, [...(users.get(use) ?? []), key])))
+  const todo = [...names.keys()]
+  while (0 < todo.length) {
+    const key = todo.pop() as string
+    const { holds, climbs } = names.get(key) as Name
+    for (const user of users.get(key) ?? []) {
+      const name = names.get(user) as Name
+      const more = name.holds | holds
+      if (more !== name.holds || climbs && !name.climbs) {
+        Object.assign(name, { holds: more, climbs: climbs || name.climbs })
+        todo.push(user)
+      }
+    }
+  }
+  return names
+}
+
+
+function survey(name: Name, v: any, at: string[]): number {
+  if (true === v.isRef) {
+    const key = v.aliasKey
+    if (undefined !== key) {
+      name.uses.add(key)
+      return REF
+    }
+    name.climbs ||= true !== v.absolute && leadsOut(v, at)
+    return REF | PATH
+  }
+  let out = true === v.isDisjunct || selects(v) ? PICKS : 0
+  for (const [kid, place] of parts(v, at)) {
+    out |= survey(name, kid, place)
+  }
+  for (const kid of templates(v)) {
+    const held = survey(name, kid, [...at, '&'])
+    out |= 0 === (held & PATH) ? held : held | LANDS
   }
   return out
 }
 
 
-function reads(g: Graph, path: string[]): Read[] {
-  const id = path.join('\u0000')
-  let out = g.reads.get(id)
+// Whether a relative path in a name's body at `at` names a place outside the name's own.
+function leadsOut(ref: any, at: string[]): boolean {
+  return (undefined === ref.froot || ref.froot.includes('&')) && ref.plainRefPath(at)?.[0] !== at[0]
+}
+
+
+// The values one holds, each with the place it stands at, its templates aside.
+function parts(v: any, at: string[]): [any, string[]][] {
+  const kids: [any, string[]][] = true === v.isMap ? Object.keys(v.peg).map((k) => [v.peg[k], [...at, k]]) :
+    true === v.isList ? v.peg.map((e: any, i: number) => [e, [...at, '' + i]]) :
+      true === v.isConstraint ? trialArgs(v).map((k) => [k, at]) :
+        true === v.isFunc ? v.peg.flatMap((k: any, i: number) => templates(v).includes(k) ? [] :
+          [[k, argPlace(v, i, at) ?? [...at, '&']]]) :
+          (Array.isArray(v.peg) ? v.peg : [v.peg]).map((k: any) => [k, at])
+  return kids.filter(([k]) => true === k?.isVal)
+}
+
+
+// What a value lands on members: a spread's, or that of a `pack` or an `each` that names no key of its own.
+function templates(v: any): any[] {
+  return true === v.isMap || true === v.isList ? (null == v.spread?.cj ? [] : [v.spread.cj]) :
+    (true === v.isPackFunc || true === v.isEachFunc) && 2 === v.peg.length ? [v.peg[1]] : []
+}
+
+
+function holds(g: Graph, v: any): number {
+  // A default is done while the call in it waits, and so is a map around it.
+  if (true === v.isScalar ||
+    undefined !== g.open && true === v.done && (true === v.isFunc || true === v.isConstraint)) {
+    return 0
+  }
+  let out = g.holds.get(v)
   if (undefined === out) {
-    const walk: Walk = { passed: [], seen: new Map(), count: 0 }
-    out = termsAt(g, path, undefined === g.open ? undefined : walk).concat(walk.passed)
-      .flatMap((term) => unguarded(g, term, undefined, false, []))
+    if (true === v.isRef) {
+      out = REF | (undefined === v.aliasKey ? PATH : g.names.get(v.aliasKey)?.holds ?? 0)
+    }
+    else {
+      out = 0
+      for (const [kid] of parts(v, [])) {
+        out |= holds(g, kid)
+      }
+      for (const kid of undefined === g.open || true === v.isFunc ? templates(v) : []) {
+        const held = holds(g, kid)
+        out |= 0 === (held & PATH) ? held : held | LANDS
+      }
+    }
+    g.holds.set(v, out)
+  }
+  return out
+}
+
+
+// The arms both readings take together, in the order of their choices, or none where they part on one.
+function both(a: Took[], b: Took[]): Took[] | undefined {
+  const out: Took[] = []
+  let i = 0
+  for (const t of b) {
+    while (i < a.length && a[i].by < t.by) {
+      out.push(a[i++])
+    }
+    if (i < a.length && a[i].by === t.by && a[i++].at !== t.at) {
+      return undefined
+    }
+    out.push(t)
+  }
+  return i === out.length ? a : [...out, ...a.slice(i)]
+}
+
+
+// Each of these ways with the arms already taken, where the two agree. What the document writes has one way to it, so a
+// further one is paid for, and a long one.
+function along(g: Graph, took: Took[], ways: Took[][]): Took[][] {
+  return ways.flatMap((way, i) => {
+    const cost = (0 < i ? 1 : 0) + (way.length >> 2)
+    const on = 0 === cost || pays(g, cost) ? both(took, way) : undefined
+    return undefined === on ? [] : [on]
+  })
+}
+
+
+function arm(g: Graph, took: Took[], v: any, at: string[], i: number, use?: string): Took[] | undefined {
+  return undefined === g.by ? took :
+    both(took, [...(undefined === g.open && true === v.isMatchFunc ? [RESULT] : []), { by: g.by(v, at, use), at: i }])
+}
+
+
+function given(g: Graph, took: Took[]): Took[] {
+  return undefined === g.by || undefined !== g.open ? took : both(took, [GIVEN]) as Took[]
+}
+
+
+// What stands at a place, from what stands at the place above it. A name's own place lies in no other.
+function place(g: Graph, path: string[]): Place {
+  const id = idOf(path)
+  const had = g.places.get(id)
+  if (undefined !== had) {
+    return asked(g, had)
+  }
+  const out: Place = { path, terms: [], bare: [], above: [], on: g.on++ }
+  g.places.set(id, out)
+  const name = 1 === path.length ? g.names.get(path[0]) : undefined
+  const up = 0 === path.length || undefined !== name ? undefined : place(g, path.slice(0, -1))
+  const given: Term[] = undefined !== up ? members(g, up, path[path.length - 1]) :
+    (name?.bodies ?? [g.root]).map((v) => ({ v, took: [], via: within(undefined, path[0]), again: false, made: false }))
+  given.forEach((t) => stand(g, out, t))
+  openNames(g, out)
+  out.above = undefined === up ? [] : up.terms.some((t) => gives(g, t)) ? [...up.above, up] : up.above
+  return whole(g, out, () => g.places.delete(id))
+}
+
+
+// Adds what a term stands for at a place: a meet's terms, what a rider or a default holds, each arm of a choice, and
+// once the tree settles, each result of a `match` that waits.
+function stand(g: Graph, at: Place, t: Term): void {
+  const { v } = t
+  if (true === t.more && !pays(g, 1)) {
+    return
+  }
+  const opened = opens(g, v, at.path, t.laid)
+  const asks: number[] = [...opened?.asks ?? []]
+  if (undefined !== opened) {
+    opened.results.forEach((r, i) => {
+      const took = 0 === opened.choice.length ? t.took : arm(g, t.took, v, at.path, i, t.use)
+      undefined === took || stand(g, at, { ...t, v: r, took })
+    })
+  }
+  else if (true === v.isConjunct) {
+    for (const k of v.peg) {
+      stand(g, at, { ...t, v: k })
+    }
+  }
+  else if (true === v.isDisjunct) {
+    for (let i = 0; i < v.peg.length; i++) {
+      const took = arm(g, t.took, v, at.path, i, t.use)
+      undefined === took || stand(g, at, { ...t, v: v.peg[i], took, inner: true })
+    }
+  }
+  else if (true === v.isPref) {
+    stand(g, at, { ...t, v: v.peg, inner: true })
+  }
+  else if (true === v.isFunc && true === v.peg[0]?.isVal && (HOLDERS.has(v.funcname()) || true === v.isFilterFunc ||
+    true === v.isMaybeFunc && true !== held(v.peg[0]).isRef)) {
+    const call = !RIDERS.has(v.funcname())
+    const made = t.made || true === v.isFilterFunc
+    stand(g, at, { ...t, v: v.peg[0], made, inner: t.inner || call, called: t.called || call && !made })
+    v.peg.forEach((_: any, i: number) => 0 < i && asks.push(i))
+  }
+  else if (true === v.isApplyFunc && true === v.peg[1]?.isVal) {
+    // A call on an absent argument is no call.
+    if (!lacks(g, v.peg[0], at.path) || true === g.open?.members(v, at.path).has('')) {
+      stand(g, at, {
+        ...t, v: handedTo(g, v, at.path, ''), inner: true, called: t.called || !t.made, laid: true
+      })
+    }
+    asks.push(0)
+  }
+  else if (true === v.isMap || true === v.isList || 0 < templates(v).length || 0 !== holds(g, v)) {
+    at.terms.push(t)
+  }
+  else if (true !== v.isAbsent && true !== v.isNil) {
+    at.bare.push(t.took)
+  }
+  0 < asks.length && 0 !== holds(g, v) && at.terms.push({ ...t, asks })
+}
+
+
+// A template's `match` is left to evaluation where it chooses by what the tree doesn't say yet.
+function opens(g: Graph, v: any, at: string[], laid?: boolean): Opened | undefined {
+  const opened = selects(v) ? g.open?.match(v, at) : undefined
+  return true === laid && false === opened?.said ? { ...opened, results: [] } : opened
+}
+
+
+function handedTo(g: Graph, v: any, at: string[], step: string): any {
+  return undefined === g.open || !has(v.peg[1], readsMember) ? v.peg[1] : g.open.hand(v, at, step)
+}
+
+
+function held(v: any): any {
+  return true === v?.isFunc && HOLDERS.has(v.funcname()) ? held(v.peg[0]) : v
+}
+
+
+function within(up?: Via, key?: string): Via | undefined {
+  return undefined === key && undefined === up?.key ? up : { key, up, n: 1 + (up?.n ?? 0) }
+}
+
+
+// How many places up a term is read through a name, 0 for its own place.
+function through(via: Via | undefined, key: string): number | undefined {
+  let up = 0
+  for (; undefined !== via; via = via.up) {
+    if (key === via.key) {
+      return up
+    }
+    up += undefined === via.key ? 1 : 0
+  }
+  return undefined
+}
+
+
+// A name's body is read at the name's own place, and here as well where it reads otherwise here: where a path in it
+// leads out of it, or into what another term writes, or a template in it lands on what one does.
+function openNames(g: Graph, at: Place): void {
+  const { terms } = at
+  const named = (t: Term): Name | undefined => true === t.v.isRef ? g.names.get(t.v.aliasKey) : undefined
+  const due = terms.some((t, i) => {
+    const name = named(t)
+    return undefined !== name && (name.climbs || picks(g, name, at.path) || 0 !== (name.holds & PATH) &&
+      terms.some((o, j) => i !== j && (0 !== (name.holds & LANDS) || 0 !== (holds(g, o.v) & PATH))))
+  })
+  for (let i = 0; due && i < terms.length; i++) {
+    const t = terms[i]
+    const name = named(t)
+    const key = t.v.aliasKey
+    const up = through(t.via, key)
+    const own = undefined !== name && picks(g, name, at.path)
+    if (undefined !== name && 0 !== up && pays(g, at.path.length + 1 + ((t.via?.n ?? 0) >> 8))) {
+      const more = {
+        ...t, via: within(t.via, key), again: t.again || undefined !== up, inner: true, called: true,
+        use: own ? [t.use, g.by?.(t.v, at.path, t.use)].join() : t.use
+      }
+      name.bodies.forEach((body) => stand(g, at, { ...more, v: body }))
+      own && terms.splice(i--, 1)
+    }
+  }
+}
+
+
+// Whether a name holds a choice, which the search tells apart at each use of it: its body stands there in its place.
+// With half the steps spent, it's read at the name's own place alone, as it is on the way there.
+function picks(g: Graph, name: Name, at: string[]): boolean {
+  return undefined !== g.by && 0 !== (name.holds & PICKS) && !g.names.has(at[0]) && g.left > 50 * LIMIT
+}
+
+
+// What stands at a member: what each term of the place writes there, and its template where one of them does.
+function members(g: Graph, up: Place, step: string): Term[] {
+  const out: Term[] = []
+  for (const t of up.terms) {
+    const { v } = t
+    const add = (kid: any, took: Took[], inner = t.inner, more = t.more): void => {
+      out.push({
+        v: kid, took: inner ? given(g, took) : took, via: within(t.via), again: t.again, made: false, more, use: t.use,
+        laid: t.laid || true === v.isFunc
+      })
+    }
+    const kids = written(g, v)
+    if (Object.prototype.propertyIsEnumerable.call(kids, step)) {
+      add(kids[step], t.took)
+    }
+    for (const kid of landing(g, v)) {
+      along(g, t.took, (true === v.isFunc ? madeBy(g, up.path, t) : stepsAt(g, up, 'steps')).get(step) ?? [])
+        .forEach((on, i) => add(true === v.isFunc ? handedTo(g, v, up.path, step) : kid, on,
+          t.inner || true !== kid.isRef, t.more || 0 < i))
+    }
+  }
+  return out
+}
+
+
+// What a map or list holds, by step. No index leads to an element that leaves its list, nor to or past one that could.
+function written(g: Graph, v: any): any {
+  if (true !== v.isList) {
+    return true === v.isMap ? v.peg : []
+  }
+  let out = g.kept.get(v)
+  if (undefined === out) {
+    const at: any = out = {}
+    let to = 0
+    let sure = true
+    v.peg.forEach((e: any, i: number) => {
+      const leaves = marked(e)
+      sure &&= leaves || true === e.isPref || undefined !== g.open || !marked(e, true)
+      at[leaves || !sure ? LEFT + i : '' + to++] = e
+    })
+    g.kept.set(v, out)
+  }
+  return out
+}
+
+
+function asWritten(path: string[]): string[] {
+  return path.map((step) => LEFT === step[0] ? step.slice(1) : step)
+}
+
+
+// A settled tree holds what its spreads landed.
+function landing(g: Graph, v: any): any[] {
+  return undefined === g.open || true === v.isFunc ? templates(v) : []
+}
+
+
+// Adds a way, unless one of those known takes no arm it doesn't. Past the limit any arms do.
+function widened(ways: Took[][], took: Took[]): Took[][] {
+  return ways.some((t) => took === both(took, t)) ? ways : WAYS > ways.length ? [...ways, took] : [[]]
+}
+
+
+function noted(steps: Ways, step: string, took: Took[]): void {
+  steps.set(step, widened(steps.get(step) ?? [], took))
+}
+
+
+function stepsAt(g: Graph, at: Place, mode: Mode): Steps {
+  const had = at[mode]
+  if (undefined !== had) {
+    return asked(g, had)
+  }
+  const out: Steps = Object.assign(new Map(), { on: g.on++, hid: new Map(), moves: false, unsure: false })
+  at[mode] = out
+  // A longer chain of places that rest on each other takes all the steps, since the walk nests once for each.
+  if (LIMIT < g.on) {
+    g.left = -1
+  }
+  else {
+    const terms = at.terms.filter((t) => undefined === t.asks)
+    const moves = terms.filter((t) => stepsOf(g, at.path, t, mode, out))
+    out.moves = 0 < moves.length
+    const met = moves.flatMap((t) => along(g, t.took, terms.filter((o) => o !== t).map((o) => o.took)))
+      .reduce(widened, [])
+    undefined === g.by || out.forEach((ways, step) => {
+      const off = [...met, ...out.hid.get(step) ?? []]
+      const clear = ways.filter((way) => off.every((by) => undefined === both(way, by)))
+      0 < clear.length ? out.set(step, clear) : out.delete(step)
+    })
+  }
+  return whole(g, out, () => at[mode] = undefined)
+}
+
+
+// Notes the members a term surely writes: none that could be absent or stands beneath a `filter`, nor in a source one
+// that is optional or could be hidden. An element after one that could leave has no place, but a path counts an absent
+// one. Says whether the term could leave out or move the members of those it's met with, as a spread's mark could.
+function stepsOf(g: Graph, path: string[], t: Term, mode: Mode, out: Steps): boolean {
+  const { v } = t
+  const took = t.inner ? given(g, t.took) : t.took
+  const list = true === v.isList || true === v.isEachFunc
+  const source = 'steps' !== mode
+  const veils = source && true !== v.isFunc && templates(v).some((k) => marked(k, true))
+  let moves = veils
+  const write = (step: string, val: any, ways: Took[][], optional: boolean = false): boolean => {
+    const hides = (list || source) && marked(val, true) || lacks(g, val, [...path, step])
+    const sure = !(hides || veils || t.made || optional)
+    out.unsure ||= !sure
+    moves ||= list && !sure
+    sure && ways.forEach((way) => noted(out, step, way))
+    hides && !list && ways.forEach((way) => noted(out.hid, step, way))
+    return sure
+  }
+  if (true === v.isMap) {
+    Object.keys(v.peg).forEach((k) =>
+      v.aliasKeys.includes(k) || write(k, v.peg[k], [took], source && v.optionalKeys.includes(k)))
+  }
+  else if (true === v.isList) {
+    let to = 0
+    let moved = false
+    Object.values(written(g, v)).forEach((e: any, i: number) => {
+      const sure = ('texts' !== mode || true === e.isString) && write('texts' === mode ? e.peg : '' + to, e, [took])
+      to += sure || true === e.isNil ? 1 : 0
+      moved ||= marked(e, true)
+      sure && !moved && !source && noted(out, '' + i, took)
+    })
+  }
+  else if (true === v.isRef) {
+    const to = target(g, v, path)
+    const from = undefined === to ? undefined : stepsAt(g, place(g, to), mode)
+    out.unsure ||= t.made || false !== from?.unsure
+    moves = false !== from?.moves
+    if (undefined !== from) {
+      t.made || handOn(g, from, took, out)
+      handOn(g, from.hid, took, out.hid)
+    }
+  }
+  else if (0 < templates(v).length && !('texts' === mode && list)) {
+    madeBy(g, path, t).forEach((ways, step) => write(step, v.peg[1], ways))
+  }
+  return moves
+}
+
+
+// The members a generator makes, of those its source has. Of the unsure ones, a settled tree says which are there.
+function madeBy(g: Graph, path: string[], t: Term): Ways {
+  const { v } = t
+  if (undefined !== t.steps) {
+    return asked(g, t.steps)
+  }
+  const source: Place = { path, terms: [], bare: [], above: [] }
+  const out: Ways & { on?: number } = Object.assign(new Map(), { on: g.on++ })
+  t.steps = out
+  stand(g, source, { ...t, v: v.peg[0], made: false, steps: undefined })
+  const from = stepsAt(g, source, true === v.isPackFunc ? 'texts' : 'items')
+  const left = true === v.isEachFunc && marked(v.peg[1]) ? LEFT : ''
+  handOn(g, true === v.isPackFunc ? from : numbered(g, from, left), [], out)
+  from.unsure && g.open?.members(v, path).forEach((_, step) => noted(out, left + step, t.took))
+  return whole(g, out, () => t.steps = undefined)
+}
+
+
+// Notes the members another place or a source gives, where the arms `took` hold.
+function handOn(g: Graph, from: Ways, took: Took[], out: Ways): void {
+  const on = given(g, took)
+  from.forEach((ways, step) => along(g, on, ways).forEach((way) => noted(out, step, way)))
+}
+
+
+// Whether a value at a place could be absent, or `nil`, which leaves an optional member out: a path to nothing, which
+// only a `maybe` leaves so, or whatever but a default holds one of these outside its own members.
+function lacks(g: Graph, v: any, at: string[], deep: number = DEEPER): boolean {
+  g.lacks ??= has(g.root, (v) => true === v.isMaybeFunc || true === v.isAbsent || true === v.isNil)
+  if (!g.lacks) {
+    return false
+  }
+  if (true === v.isRef) {
+    const to = 0 < deep ? target(g, v, at) : undefined
+    const id = idOf(to ?? [])
+    let out = undefined === to ? true : g.gone.get(id)
+    if (undefined === out) {
+      g.gone.set(id, true)
+      const { terms, bare } = place(g, to as string[])
+      out = 0 === terms.length + bare.length || terms.some((t) => lacks(g, t.v, to as string[], deep - 1))
+      g.gone.set(id, out)
+    }
+    return out
+  }
+  return true === v.isAbsent || true === v.isNil ||
+    true !== v.isPref && around(v, at).some(([k, on]) => lacks(g, k, on, deep))
+}
+
+
+function around(v: any, at: string[]): [any, string[]][] {
+  return true === v.isMap || true === v.isList ? [] : parts(v, at)
+}
+
+
+// Whether a value carries a mark of its own, for sure or, with `could`, by what a call makes or the arm a choice keeps.
+function marked(v: any, could: boolean = false): boolean {
+  const call = true === v.isFunc ? v.funcname() : ''
+  return true === v.mark?.hide || true === v.mark?.type || 'hide' === call || 'type' === call ||
+    (could || true === v.isConjunct ? around(v, []) : RIDERS.has(call) ? around(v, []).slice(0, 1) : [])
+      .some(([k]) => marked(k, could))
+}
+
+
+// The members an `each` makes: in any arms, as many as its source has there together. Past the limit all count.
+function numbered(g: Graph, from: Ways, left: string): Ways {
+  const out: Ways = new Map()
+  const all = [...from.values()]
+  const known = new Map<string, Took[]>([['[]', []]])
+  new Map(all.flat().map((way) => [JSON.stringify(way), way])).forEach((way) =>
+    [...known.values()].forEach((at) => {
+      const on = WAYS >= known.size && pays(g, 1) && both(at, way)
+      on && known.set(JSON.stringify(on), on)
+    }))
+  const past = WAYS < known.size
+  known.forEach((at) => all.filter((ways) => past || ways.some((way) => pays(g, 1) && at === both(at, way)))
+    .forEach((_, i) => noted(out, left + i, at)))
+  return out
+}
+
+
+// The places a cycle is looked for from: the top, and each where a term that reads something stands itself, in the
+// order the document writes them. Members that only templates reach, by the same ways, are alike.
+function starts(g: Graph): string[][] {
+  const out: string[][] = []
+  const visit = (path: string[]): void => {
+    if (spent(g)) {
+      return
+    }
+    const at = place(g, path)
+    const terms = at.terms.filter((t) => !t.again)
+    if (terms.some((t) => true !== t.v.isMap && true !== t.v.isList && 0 !== holds(g, t.v))) {
+      out.push(path)
+    }
+    const steps = new Map<string, string>()
+    terms.forEach((t, i) => {
+      const { v } = t
+      const kids = written(g, v)
+      for (const k of Object.keys(kids)) {
+        0 === holds(g, kids[k]) || steps.set(k, k)
+      }
+      for (const kid of landing(g, v)) {
+        const bits = holds(g, kid)
+        const own = 0 !== (bits & LANDS) ||
+          undefined !== g.open && has(kid, (o) => selects(o) || readsMember(o))
+        0 === bits || (true === v.isFunc ? madeBy(g, path, t) : stepsAt(g, at, 'steps')).forEach((ways, k) =>
+          steps.set(k, own ? k : (steps.get(k) ?? '\u0000') + i + JSON.stringify(ways)))
+      }
+    })
+    const seen = new Set<string>()
+    steps.forEach((like, k) => seen.has(like) || (seen.add(like), visit([...path, k])))
+  }
+  visit([])
+  return out
+}
+
+
+// What a place waits for: what each term there reads, and what each term above hands to all beneath it. With the
+// choices told apart, a read is one in each of the arms that something stands in at the place it names.
+function reads(g: Graph, path: string[]): Read[] {
+  const id = idOf(path)
+  let out = spent(g) ? [] : g.reads.get(id)
+  if (undefined === out) {
+    const at = place(g, path)
+    out = at.terms.flatMap((t) => own(g, path, t, t.asks))
+    for (const up of at.above) {
+      up.hands ??= up.terms.flatMap((t) => gives(g, t) ? handed(g, up.path, t) : [])
+      for (const read of up.hands) {
+        const to = read.on ? [...read.to, ...path.slice(up.path.length)] : read.to
+        if (read.on && !g.places.has(idOf(to)) && !pays(g, to.length)) {
+          continue
+        }
+        undefined === read.ref.aliasKey && read.on && out.push(read)
+        out.push({ ...read, to })
+      }
+    }
+    out = undefined === g.by ? out : out.flatMap((read) => {
+      const arms = read.made ? [read.took] : ways(g, read.to).map((way) => both(read.took, way))
+      const on = arms.includes(read.took) ? [read] :
+        arms.flatMap((took) => undefined === took ? [] : [{ ...read, took }])
+      return read.made ? on : [...on, ...applied(g, read)]
+    })
     g.reads.set(id, out)
   }
   return out
 }
 
 
-// The sources of the generators a term stands for at its own place.
-function sources(v: any, out: any[]): any[] {
-  if (true === v?.isFunc && MAKERS.has(v.funcname())) {
-    out.push(v.peg[0])
-  }
-  else if (true === v?.isVal && true !== v.isMap && true !== v.isList &&
-    true !== v.isRef && true !== v.isConstraint) {
-    const kids: any[] = true === v.isFunc ?
-      (RIDERS.has(v.funcname()) ? [v.peg[0]] : []) :
-      Array.isArray(v.peg) ? v.peg : [v.peg]
-    for (const k of kids) {
-      sources(k, out)
+// What an `apply` above the place read asks for: a path beneath one waits for that, whatever its template has there.
+function applied(g: Graph, { to, took }: Read): Read[] {
+  return standing(g, to).above.flatMap((up) =>
+    up.terms.flatMap((t) => true === t.v.isApplyFunc ? handed(g, up.path, t) : []).flatMap((read) => {
+      const on = both(took, read.took)
+      return undefined === on ? [] : [{ ...read, took: on }]
+    }))
+}
+
+
+// The arms in which something stands at a place: where a term writes it, where a path above leads to such a place, and
+// where a generator above may make it. Where nothing stands, a path names nothing, and no cycle passes. Past the limit
+// any arms do, unless the ways left all lead ever further down.
+function ways(g: Graph, to: string[]): Took[][] {
+  const plain = g.plain as Graph
+  let out = g.ways.get(idOf(to))
+  if (undefined === out) {
+    const seen = new Set<string>()
+    const todo: Way[] = stands(plain, to) ? [{ path: to, took: [], from: -1 }] : []
+    out = []
+    for (let i = 0; i < todo.length; i++) {
+      const { path, took } = todo[i]
+      const id = idOf(path) + JSON.stringify(took)
+      if (!seen.has(id)) {
+        seen.add(id)
+        if (WAYS < seen.size) {
+          out = todo.slice(i).every((way) => descends(todo, way)) ? out : [[]]
+          break
+        }
+        const { there, next } = beyond(g, path)
+        for (const t of there) {
+          const way = both(took, t)
+          out = undefined === way ? out : widened(out, way)
+        }
+        if (out.some((way) => way.every((t) => GIVEN === t))) {
+          break
+        }
+        next.forEach((lead) => {
+          const way = both(took, lead.took)
+          undefined !== way && lead.to.length < to.length + DEEPER && pays(g, lead.to.length) &&
+            stands(plain, lead.to) && todo.push({ path: lead.to, took: way, from: i })
+        })
+      }
     }
+    g.ways.set(idOf(to), out)
   }
   return out
 }
 
 
-// Whether a place, or one its names lead to, lies beneath `at`: the
-// places that lead beneath `at` are found once for each `at`.
-function beneathFrom(g: Graph, at: string[], from: string[]): boolean {
-  if (at.length < from.length && under(at, from)) {
-    return true
+// Whether a way passes a place that is its own with steps left out, as it does where a path leads into its own place.
+function descends(todo: Way[], way: Way): boolean {
+  const { path } = way
+  for (let up = todo[way.from]; undefined !== up; up = todo[up.from]) {
+    const more = path.length - up.path.length
+    const at = up.path.findIndex((step, i) => step !== path[i])
+    if (0 < more && (0 > at || up.path.every((step, i) => i < at || step === path[i + more]))) {
+      return true
+    }
   }
-  const id = at.join('\u0000')
-  let led = g.led.get(id)
-  if (undefined === led) {
-    led = new Set<string>()
-    const todo = [...(g.beneath.get(id) ?? [])]
-    while (0 < todo.length) {
-      const pid = (todo.pop() as string[]).join('\u0000')
-      if (!led.has(pid)) {
-        led.add(pid)
-        for (const reader of g.readers.get(pid) ?? []) {
-          todo.push(reader)
+  return false
+}
+
+
+// Whether something stands at a place in any arms. A path that leads into its own place could lead ever further down.
+function stands(g: Graph, to: string[]): boolean {
+  const todo = [{ path: to, from: -1 }]
+  const seen = new Set<string>()
+  let known = g.stands.get(idOf(to))
+  for (let i = 0; undefined === known && i < todo.length && LIMIT > seen.size; i++) {
+    const { path } = todo[i]
+    const id = idOf(path)
+    if (!seen.has(id) && path.length < to.length + DEEPER) {
+      seen.add(id)
+      const { there, next } = beyond(g, path)
+      if (0 < there.length || next.some((lead) => true === g.stands.get(idOf(lead.to)))) {
+        known = true
+        for (let at = i; -1 < at; at = todo[at].from) {
+          g.stands.set(idOf(todo[at].path), true)
         }
       }
+      next.forEach((lead) => false === g.stands.get(idOf(lead.to)) || todo.push({ path: lead.to, from: i }))
     }
-    g.led.set(id, led)
   }
-  return led.has(from.join('\u0000'))
+  if (undefined === known) {
+    seen.forEach((id) => g.stands.set(id, false))
+  }
+  return true === known
 }
 
 
-// The place a reference names, or none where a call or a template's place decides it.
-function target(ref: any, from: From): string[] | undefined {
-  return true !== ref.absolute && null === from ? undefined : ref.plainRefPath(from)
+// The arms in which a term stands at a place, or a generator or a `filter` above may make one, and the places the paths
+// above lead to for it, with their arms.
+function beyond(g: Graph, path: string[]): { there: Took[][], next: { to: string[], took: Took[] }[] } {
+  const at = standing(g, path)
+  const there = at.path.length === path.length ? [...at.terms.map((t) => t.took), ...at.bare] : []
+  const next: { to: string[], took: Took[] }[] = []
+  for (const up of at.above) {
+    for (const t of up.terms.filter((t) => gives(g, t))) {
+      const to = true === t.v.isRef ? target(g, t.v, up.path) : undefined
+      undefined === to || next.push({ to: [...to, ...path.slice(up.path.length)], took: t.took })
+      undefined === t.asks && (t.made || makes(t.v)) && there.push(t.took)
+    }
+  }
+  return { there, next }
 }
 
 
-// The terms at a place. Once the tree settles, a step reads through a path to what it names and through a `match` to
-// its results.
-function termsAt(g: Graph, path: string[], walk?: Walk, took: Took[] = []): Term[] {
-  const bags = (term: Term): Term[] => unwrap(term, walk && g.open, g.by, walk?.passed).flatMap((u) => {
-    if (undefined === walk || true !== u.v.isRef || !follows(g, walk, u)) {
-      return [u]
+// The place itself where something stands there, or the nearest one on the way to it where nothing does.
+function standing(g: Graph, path: string[]): Place {
+  let at = place(g, [])
+  for (let i = 1; i <= path.length; i++) {
+    at = place(g, path.slice(0, i))
+    if (0 === at.terms.length + at.bare.length) {
+      break
     }
-    const to = target(u.v, undefined)
-    return undefined === to ? [] : termsAt(g, to, walk, u.took).flatMap(bags)
-  })
-  let at: Term[] = [{ v: g.root, took }]
-  for (const step of path) {
-    const next: Term[] = []
-    const terms = at.flatMap(bags)
-    for (const { v, took } of terms) {
-      if (true === v.isMap && Object.prototype.hasOwnProperty.call(v.peg, step)) {
-        next.push({ v: v.peg[step], took })
-      }
-      else if (true === v.isList && /^(0|[1-9][0-9]*)$/.test(step) && +step < v.peg.length) {
-        next.push({ v: v.peg[+step], took })
-      }
-    }
-    // A spread that is a path or a name meets each member (ruling 146), not a declared name. A settled tree holds it.
-    if (undefined === walk && 0 < next.length && !terms.some(({ v }) => true === v.aliasKeys?.includes(step))) {
-      next.push(...terms.filter(({ v }) => true === v.spread?.cj?.isRef).map(({ v, took }) => ({ v: v.spread.cj, took })))
-    }
-    at = next
   }
   return at
 }
 
 
-function follows(g: Graph, walk: Walk, term: Term): boolean {
-  const under = term.took.map((t) => t.by + ':' + t.at).join()
-  const seen = walk.seen.get(term.v) ?? new Set()
-  walk.seen.set(term.v, seen)
-  if (seen.has(under)) {
-    return false
+function makes(v: any): boolean {
+  return true === v.isFunc && MAKERS.has(v.funcname())
+}
+
+
+// What a term reads: all of it, or the arguments it `asks` for. A generator's source counts whatever stands there.
+function own(g: Graph, at: string[], t: Term, asks?: number[], source: boolean = false): Read[] {
+  const { v, via } = t
+  const out: Read[] = []
+  const add = (made: boolean): Add => (ref, to, took) => out.push({ ref, to, took, at, made })
+  if (undefined === asks && !makes(v)) {
+    // A name's body stands here as a term of its own.
+    unguarded(g, { ...t, via: undefined === v.aliasKey ? via : within(via, v.aliasKey) }, at, source, add(t.made))
   }
-  seen.add(under)
-  g.spent ||= undefined !== g.by && LIMIT < ++walk.count
-  return !g.spent
-}
-
-
-function unwrap(term: Term, open?: Open, by?: By, passed?: Term[]): Term[] {
-  const { v, took } = term
-  const opened = open?.(v)
-  if (undefined !== opened) {
-    passed?.push(...(opened.own ? [] : opened.choice.map((c) => ({ v: c, took }))))
-    return taken(term, opened, by).flatMap((r) => unwrap(r, open, by, passed))
+  else {
+    (asks ?? v.peg.map((_: any, i: number) => i)).forEach((i: number) =>
+      unguarded(g, { ...t, v: v.peg[i] }, argPlace(v, i, at), source, add(t.made || makes(v) && 0 === i)))
   }
-  if (true === v?.isConjunct && Array.isArray(v.peg)) {
-    return v.peg.flatMap((t: any) => unwrap({ v: t, took }, open, by, passed))
-  }
-  return true === v?.isFunc && RIDERS.has(v.funcname()) && null != v.peg[0] ?
-    unwrap({ v: v.peg[0], took }, open, by, passed) : [term]
+  return out
 }
 
 
-// The results a `match` stands for, each told as its choice's where the data still makes the choice.
-function taken({ v, took }: Term, opened: Opened, by?: By): Term[] {
-  return opened.results.flatMap((r, at) =>
-    undefined === by || 0 === opened.choice.length ? [{ v: r, took }] : take(took, by(v), at, r))
+// Whether the members of a term's place wait for what it reads.
+function gives(g: Graph, { v, asks }: Term): boolean {
+  return true !== v.isMap && true !== v.isList && true !== v.isConstraint && 0 !== holds(g, v) &&
+    (true !== v.isFunc || !ASKS.has(v.funcname()) &&
+      (undefined === asks || true === v.isMatchFunc || true === v.isApplyFunc))
 }
 
 
-// A result as its choice's, or none where the way to it took another of them.
-function take(took: Took[], by: number, at: number, v: any): Term[] {
-  const had = took.find((t) => by === t.by)
-  return undefined === had ? [{ v, took: [...took, { by, at }].sort((a, b) => a.by - b.by) }] :
-    at === had.at ? [{ v, took }] : []
+// What a term that gives members hands to all beneath its place: of a path, what it names, and what stands there; of a
+// name, that alone; of a generator, its source; of a `match`, what it chooses by, unless that reads what it makes; of
+// any other call, all it reads.
+function handed(g: Graph, at: string[], t: Term): Read[] {
+  const { v } = t
+  const asks: number[] | undefined = true === v.isMatchFunc ?
+    t.asks ?? v.choice().map((k: any) => v.peg.indexOf(k)) : makes(v) ? [0] : undefined
+  const took = !t.called && (t.made || makes(v)) ? t.took : given(g, t.took)
+  const all = own(g, at, { ...t, took }, asks, makes(v)).map((read) => ({ ...read, on: true === v.isRef }))
+  return true === v.isMatchFunc && all.some(({ to }) => at.length < to.length && at.every((k, i) => k === to[i])) ?
+    [] : all
 }
 
 
-// Where a relative reference reads from: its own place, the one its call reads it from, or nowhere the walk can say.
-type From = string[] | null | undefined
+type Add = (ref: any, to: string[], took: Took[]) => void
 
 
-// The places a term reads with no key and no element between. Only a trial's count and branches are read, so
-// `contains` keeps its member term and `rest` all but a cover's `if`, as the definition reads them.
-function unguarded(g: Graph, term: Term, from: From, source: boolean, out: Read[]): Read[] {
-  const { v, took } = term
-  if (true !== v?.isVal || true === v.isMap || true === v.isList) {
-    return out
+// The place a reference names, or none where a call or a template's place decides it, or a name's use does.
+function target(g: Graph, ref: any, from: string[] | null): string[] | undefined {
+  return true !== ref.absolute && (null === from || g.names.has(from[0]) && leadsOut(ref, from)) ? undefined :
+    ref.plainRefPath(from)
+}
+
+
+// The places a term reads with no key and no element between, `from` the place it reads from, where the walk can say.
+// Only a trial's count and branches are read, so `contains` keeps its member term and `rest` all but a cover's `if`, as
+// the definition reads them.
+function unguarded(g: Graph, t: Term, from: string[] | null, source: boolean, add: Add): void {
+  const { v, via } = t
+  let { took } = t
+  if (true !== v?.isVal || true === v.isMap || true === v.isList || 0 === holds(g, v)) {
+    return
   }
   if (true === v.isRef) {
-    const to = target(v, from)
-    return undefined === to ? out : (out.push({ ref: v, to, took }), out)
+    const to = target(g, v, from)
+    // A relative path in a name's body reads as written there at the top alone.
+    if (null !== from && 1 < from.length && true !== v.absolute && undefined !== via?.key && !g.names.has(from[0])) {
+      took = given(g, took)
+    }
+    const name = null === from ? undefined : g.names.get(v.aliasKey)
+    const own = undefined !== name && picks(g, name, from as string[])
+    const opens = undefined !== name && (name.climbs || own) && 0 !== through(via, v.aliasKey) &&
+      pays(g, 1 + ((via?.n ?? 0) >> 2))
+    undefined === to || opens && own || add(v, to, took)
+    if (opens) {
+      const more = { ...t, took, via: within(via, v.aliasKey) }
+      name.bodies.forEach((body) => unguarded(g, { ...more, v: body }, from, source, add))
+    }
+    return
   }
-  const opened = g.open?.(v)
+  const opened = opens(g, v, from ?? v.path, t.laid)
   if (undefined !== opened) {
-    opened.choice.forEach((c: any) => unguarded(g, { v: c, took }, undefined === from ? v.path : from, source, out))
-    taken(term, opened, g.by).forEach((r) => unguarded(g, r, from, source, out))
-    return out
+    opened.choice.forEach((c) => unguarded(g, { ...t, v: c }, from, source, add))
+    opened.results.forEach((r, i) => {
+      const on = 0 === opened.choice.length ? took : arm(g, took, v, from ?? v.path, i)
+      undefined === on || unguarded(g, { ...t, v: r, took: on }, from, source, add)
+    })
+    return
   }
   const kids: any[] = true === v.isConstraint ? trialArgs(v) :
     true === v.isFunc ? callArgs(v, source) :
       Array.isArray(v.peg) ? v.peg : [v.peg]
-  const call = true === v.isConstraint || true === v.isFunc
   const asked: any[] = true === v.isMatchFunc ? v.choice() : kids
   kids.forEach((k: any, i: number) => {
+    // Of a result, only what it names from the root is read before evaluation.
     const result = !asked.includes(k)
-    // What a condition in a source reads from its child is still to be refused beneath the place (ruling 141).
-    const unread = result && undefined === g.open || source && landsElsewhere(v, i)
-    const at = !call || null === from ? from : unread ? null : argPlace(v, i, from ?? v.path)
-    const terms = result && undefined !== g.by ? take(took, g.by(v), i, k) : [{ v: k, took }]
-    terms.forEach((t) => unguarded(g, t, at, source, out))
+    const at = null === from || result ? null : true === v.isFunc ? argPlace(v, i, from) : from
+    const on = result || true === v.isDisjunct ? arm(g, took, v, from ?? v.path, i) : took
+    undefined === on || unguarded(g, { ...t, v: k, took: on }, at, source, add)
   })
-  return out
 }
 
 
@@ -533,29 +1288,6 @@ function trialArgs(v: any): any[] {
         .map((c: any) => c.peg.if) : args),
     ...v.musts.map((m: any) => m.v),
   ]
-}
-
-
-// Every place the document writes, in the order it writes them. An `idle` one holds a literal, a map or a list, so it
-// reads nothing, unless it's a member of a place in `spread`, where a path spread over the members meets it.
-type Places = { all: string[][], idle: boolean[], spread: Set<string> }
-
-function positions(terms: any[], open?: Open, path: string[] = [],
-  out: Places = { all: [], idle: [], spread: new Set() }): Places {
-  for (const { v } of terms.flatMap((t: any) => unwrap({ v: t, took: [] }, open))) {
-    if (true === v.isMap || true === v.isList) {
-      if (true === v.spread?.cj?.isRef) {
-        out.spread.add(path.join('\u0000'))
-      }
-      for (const k of Object.keys(v.peg)) {
-        const { isMap, isList, isScalar } = v.peg[k]
-        out.all.push([...path, k])
-        out.idle.push(true === isMap || true === isList || true === isScalar)
-        positions([v.peg[k]], open, [...path, k], out)
-      }
-    }
-  }
-  return out
 } /* node:coverage ignore next 6 */
 
 

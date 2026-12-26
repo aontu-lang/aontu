@@ -15,6 +15,7 @@ exports.argPlace = argPlace;
 exports.landsElsewhere = landsElsewhere;
 exports.namesNothing = namesNothing;
 exports.awaitedAt = awaitedAt;
+exports.walked = walked;
 exports.placed = placed;
 const type_1 = require("../type");
 const unify_1 = require("../unify");
@@ -577,5 +578,5 @@ function prefText(v, text, lent = false) {
     const inner = true === peg.isPref && '' === (0, rider_1.riderText)('', peg) &&
         !peg.mark.type && !peg.mark.hide ? prefText(peg, text, narrowed) : text(peg);
     return '*' + (0, PlusOpVal_1.grouped)(inner, narrowed ? '|+' : '&|+');
-} /* node:coverage ignore next 20 */
+} /* node:coverage ignore next 21 */
 //# sourceMappingURL=PrefVal.js.map

@@ -35,8 +35,8 @@ beneath its place stands for every result. A pattern that is a path
 leading elsewhere closes none, and a `match` with one waits for it, in
 a result or not. A generator whose source leads beneath its place
 through a result, or in a result of a `match` the source is, is a
-cycle, but not yet one a result holds; and a path that steps through
-another path reads what that one names. A template in a result reads
+cycle, and so is one a result holds (ruling 139); and a path that steps
+through another path reads what that one names. A template in a result reads
 at its members once the data takes the result, so a cycle it closes is
 the data's, a path or a map; one the document writes, a path to a
 waiting `match` or to a member it supplies, reads there already. A

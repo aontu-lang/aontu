@@ -1669,14 +1669,6 @@ schema or in a body: one the reading couldn't make. -/
 def Decls.loadsLeft (ds : Decls) (S : Val) : Bool :=
   (ds.loaded S).2.holdsLoad || ((ds.loaded S).1.any fun d => d.2.holdsLoad) || ds.takesLeft S
 
-/-- Whether a document can't be read: it still holds a load
-(`Decls.loadsLeft`), or a spread's template that, as the document
-writes it, holds a preference clash (`Decls.templatesClash`, ruling 90),
-which can give no member a default whatever lands on it. Either is an
-`error` before anything else is asked. -/
-def Decls.unread (ds : Decls) (S : Val) : Bool :=
-  ds.loadsLeft S || (ds.loaded S).1.templatesClash (ds.loaded S).2
-
 /-- A variable's step: the text of the scalar the calling program binds
 it to, a string as itself, a number as `Number.text` writes it and a
 boolean as `true` or `false`, as both ports take a step only from a
@@ -1877,23 +1869,40 @@ def Val.overKids (f : List Seg → Val → Val) (pos : List Seg) : Val → Val
   | .link v t => .link (f pos v) (f pos t)
   | v => v
 
-/-- Whether a term reads the same wherever it stands: it holds no name,
-no term a place settles (`Val.isUnbound`), no address of a source still
-to land (`Val.isRootAddr`), where any other is text, and no path that
-starts from where it stands, as one that starts from a body's own place
-(`Seg.own`) doesn't. -/
+/-- Whether a name is one a path is read as (`pathName`): `$` alone, or
+`$` and a step, so that a variable's name, `$` and a letter, and an
+arm's own name (`Val.armed`), `$|`, are no path's. -/
+def pathNamed (n : String) : Bool :=
+  match n.toList with
+  | ['$'] => true
+  | '$' :: c :: _ => c == '.' || c == '#' || c == '$' || c == '^' || c == '%'
+  | _ => false
+
+/-- The name a path is read as (`pathName`), of an arm's own name for it
+(`Val.armed`); any other name as it is. -/
+def unarmed (n : String) : String :=
+  match n.toList with
+  | '$' :: '|' :: cs => String.mk (cs.dropWhile fun c => c == '|' || c.isDigit)
+  | _ => n
+
+/-- Whether a term reads the same wherever it stands: it holds no name
+but a path's (`pathNamed`), no term a place settles (`Val.isUnbound`),
+no address of a source still to land (`Val.isRootAddr`), where any other
+is text, and no path that starts from where it stands, as one that
+starts from a body's own place (`Seg.own`) doesn't. -/
 def Val.placeless (v : Val) : Bool :=
   !v.holds fun
-    | .alias _ => true
+    | .alias n => !pathNamed n
     | .path p => p.any fun | .up _ | .node | .lands _ => true | _ => false
     | w => w.isUnbound || w.isRootAddr
 
 /-- The label of the choice a selection at `pos` makes: its scrutinee
-and its patterns as written, held as data (`Val.quote`), beside `pos`
-where one of them reads otherwise elsewhere (`Val.placeless`). Selections
-one label names take the same result, whatever the data. -/
+and its patterns, held as data (`Val.quote`), each path as its name
+(`Val.named`), in an arm too (`unarmed`), beside `pos` where one of them
+reads otherwise elsewhere (`Val.placeless`). Selections one label names
+take the same result, whatever the data. -/
 def choiceLabel (pos : List Seg) (s : Val) (arms : List (Val × Val)) : Data :=
-  let c : Val := .list (s :: arms.map (·.1)) none false
+  let c := (Val.select s (arms.map fun a => (a.1, .any)) none).named.mapNames fun n => some (.alias (unarmed n))
   .list (c.quote :: if c.placeless then [] else pos.map Seg.quote)
 
 /-- The key a label is held under in the record of a pattern's rider,
@@ -3825,15 +3834,6 @@ the document with the arm in the disjunction's place, its templates at
 the members it holds there, and its paths as names of the arm's own,
 declared from that document's roots. -/
 
-/-- Whether a name is one a path is read as (`pathName`): `$` alone, or
-`$` and a step, so that a variable's name, `$` and a letter, and an
-arm's own name (`Val.armed`), `$|`, are no path's. -/
-def pathNamed (n : String) : Bool :=
-  match n.toList with
-  | ['$'] => true
-  | '$' :: c :: _ => c == '.' || c == '#' || c == '$' || c == '^' || c == '%'
-  | _ => false
-
 mutual
 /-- The term with each name a path is read as (`pathName`, which begins
 with `$`) read under a name of the arm's own: `$`, `pre`, and the
@@ -4380,6 +4380,677 @@ among them, and each selection labelled by its choice
 def Decls.preparedD (ds : Decls) (S : Val) (j : Data) : Decls × Val :=
   ds.labelled S (ds.prepared S (ds.linkReader S j) (fun d T => d.rootsD T j) (some j))
 
+/-! ## A cycle, whichever arm holds it
+
+No data completes a document in which a place has to be read before
+itself, so such a cycle refuses the document, whichever arm of a choice
+and whichever result of a selection holds it (rulings 139 and 142). The
+rounds read an arm where it holds, and there a path that waits for its
+own place names nothing, as a path to nothing does. So a document is
+asked for its cycles as it's written: what each place needs before it's
+known (`Decls.needs`), the arms told apart, since no data takes two arms
+of one choice. A path to a place where nothing stands names nothing, and
+no cycle passes there: `n: $.n.a | 3` is 3. A member the data writes can
+close a cycle too, through a template that lands on it, and that is the
+data's fault. -/
+
+/-- The arms a reading takes: each choice, by its label, beside the
+number of the arm or the result it takes. -/
+abbrev Arms := List (Data × ℕ)
+
+/-- Whether two readings take the same arm of each choice they both
+pass. -/
+def Arms.agree (a b : Arms) : Bool := a.all fun x => b.all fun y => x.1 != y.1 || x.2 == y.2
+
+/-- Whether a reading that takes the arms `b` takes all of `a`. -/
+def Arms.within (a b : Arms) : Bool := a.all b.contains
+
+/-- The arms a reading can take of several ways together: every union of
+those that agree, the empty one first. -/
+def Arms.unions (ways : List Arms) : List Arms :=
+  ways.foldl (fun us w => us.foldl (fun out u =>
+    let v := (u ++ w).eraseDups
+    if w.agree u && !out.any fun o => o.within v && v.within o then out ++ [v] else out) us) [[]]
+
+/-- The readings of `rs` that agree with the arms `as`, those arms taken
+too. -/
+def Arms.taking (as : Arms) (rs : List (Arms × List Seg)) : List (Arms × List Seg) :=
+  (rs.filter fun r => as.agree r.1).map fun r => (as ++ r.1, r.2)
+
+/-- A term as it stands at a place: the arms a reading takes to it, the
+names it's read through, whether it stands in a result a selection still
+to be made could take, whether it's a generator, or a `filter`'s source,
+which is read whether anything stands at the place it names or not, its
+position in what the place is given, which tells the choices at one place
+apart, the term, and where a mark or a `filter` stands around it, what
+those make of all they hold in those arms. -/
+structure Standing where
+  took : Arms
+  via : List String
+  waits : Bool
+  made : Bool
+  pos : List ℕ
+  v : Val
+  whole : Option Val
+
+/-- The places a document writes, with what stands at each. -/
+abbrev Places := List (List Seg × List Standing)
+
+/-- A step as a path writes it, an index as a key. -/
+def Seg.asKey : Seg → Seg
+  | .idx i => .key (toString i)
+  | s => s
+
+/-- The place a path written at `here` names, if any: a relative one read
+from there (`climb`), its variables bound (`Decls.bindSeg`), and each
+index it writes a key (`Seg.asKey`). -/
+def Decls.placeOf (ds : Decls) (here : List Seg) (p : List Seg) : Option (List Seg) :=
+  let read (p : List Seg) : Option (List Seg) := (p.mapM ds.bindSeg).map (·.map Seg.asKey)
+  match p with
+  | .up k :: r => (read (unmarkSteps r)).bind (climb here k)
+  | p => if placePath p then read p else none
+
+/-- What a document's selections are read under: its paths and names as
+declarations (`Decls.takersIn`), which read each place from outside its
+arms, the places, by which each is read in the arms taken, how deep the
+document goes (`Decls.depth`), and whether it writes a `maybe`, without
+which nothing is absent. -/
+structure Under where
+  decls : Decls
+  places : Places
+  deep : ℕ
+  lacks : Bool
+
+/-- A place's step as a key read there has it, a numeral as the index a
+path names an element by. -/
+def Seg.landing : Seg → Step
+  | .key k => .seg (match k.toNat? with
+    | some i => if toString i == k then .idx i else .key k
+    | none => .key k)
+  | s => .seg s
+
+/-- A term as it reads at `here`: its paths placed (`Val.placed`), and
+its keys and indices read (`Val.keysIn`), at a name's own place those
+that read a step of the body. -/
+def Val.standing (here : List Seg) (v : Val) : Val :=
+  match here with
+  | .own _ :: r => (v.placed here).keysIn (r.map Seg.landing)
+  | _ => (v.placed here).keysIn (here.map Seg.landing) true
+
+/-- Whether a term stands at a place as what another there reads alone
+(`Decls.standsF`), so that it gives the place no value. -/
+def Val.askedAlone : Val → Bool
+  | .select _ arms none => arms.all fun a => match a.2 with | .any => true | _ => false
+  | .filter .any _ | .call .apply [_] => true
+  | _ => false
+
+/-- The terms that stand at the place `p` in arms that agree with `took`,
+as the places `T` have them, each placed, beside the arms it stands in:
+those there, and those where a path above leads, `n` paths on. -/
+def Decls.heldAt (ds : Decls) (T : Places) : ℕ → Arms → List Seg → List (Arms × Val)
+  | 0, _, _ => []
+  | n + 1, took, p => (List.range (p.length + 1)).flatMap fun k =>
+      ((T.lookup (p.take k)).getD []).flatMap fun t =>
+        if !took.agree t.took || t.v.askedAlone then []
+        else if k == p.length then [(t.took, t.v.placed p)]
+        else match t.v with
+          | .path q => (ds.placeOf (p.take k) q).toList.flatMap fun q =>
+              (ds.heldAt T n (t.took ++ took) (q ++ p.drop k)).map fun u => ((t.took ++ u.1).eraseDups, u.2)
+          | _ => []
+
+/-- What stands at each place the paths `ps` name in arms that agree with
+`took` (`Decls.heldAt`), and at each place those terms read, `n` places
+long, each path once, as written at `here`. A place that a `filter` makes
+isn't read as what it holds, nor one below `here`, which the data
+supply. -/
+def Decls.heldFrom (ds : Decls) (W : Under) (here : List Seg) (took : Arms) :
+    ℕ → List (List Seg) → List (List Seg × List (Arms × Val)) → List (List Seg × List (Arms × Val))
+  | 0, _, hs | _, [], hs => hs
+  | n + 1, p :: ps, hs =>
+    let filters (q : List Seg) : Bool := (List.range (q.length + 1)).any fun k =>
+      ((W.places.lookup (q.take k)).getD []).any fun t => match t.v with | .filter .. => true | _ => false
+    let ts := ((ds.placeOf here p).toList.filter fun q => !here.isPrefixOf q && !filters q).flatMap
+      (ds.heldAt W.places W.deep took)
+    let new := (ts.flatMap (·.2.paths)).eraseDups.filter fun q => !(p :: ps ++ hs.map (·.1)).contains q
+    ds.heldFrom W here took n (ps ++ new) (hs ++ [(p, ts)])
+
+/-- The declarations a term at `here` is read under in the arms `took`,
+and the arms in which more stands at a place it reads: a place that only
+some arms give something is what they give it where `took` takes them
+(`Decls.heldFrom`), as a path and as data (`Decls.dataBody`), and any
+other what `W` has it as, but for what `W` lacks or has as written. -/
+def Decls.readAt (ds : Decls) (W : Under) (here : List Seg) (took : Arms) (v : Val) : Decls × List Arms :=
+  let hs := (ds.heldFrom W here took (W.deep + W.places.length) v.paths.eraseDups []).filter
+    fun h => h.2.any (!·.1.isEmpty) || !W.decls.any fun d => d.1 == pathName h.1 && d.2.paths.isEmpty
+  let had := (hs.filter fun h => h.2.all (·.1.within took)).flatMap fun h => h.2.flatMap fun t =>
+    [(pathName h.1, t.2.named), (dataName h.1, (ds.dataBody h.1 t.2).named)]
+  ((W.decls.filter fun d => !had.any (·.1 == d.1)) ++ had,
+    ((hs.flatMap (·.2)).map (·.1)).eraseDups.filter fun as => !as.within took)
+
+/-- What a term at `here`, its paths names, makes there under `D`. -/
+def Decls.madeAt (D : Decls) (here : List Seg) (v : Val) : Val :=
+  (normaliseD D (resolveD D none (some (here.map Seg.landing)) (D.read v).filled)).armRead
+
+/-- Whether a term is a mark, `type()` or `hide()`. -/
+def Val.isMark : Val → Bool
+  | .ride .type _ _ | .ride .hide _ _ => true
+  | _ => false
+
+/-- Whether a term could read as absence: a path, a name or a call, and a
+meet of two such, where an `any` says nothing. -/
+def Val.mayLack : Val → Bool
+  | .path _ | .alias _ | .call _ _ | .select _ _ _ | .filter _ _ | .any => true
+  | .ride _ v _ | .link v _ => v.mayLack
+  | .meet a b => a.mayLack && b.mayLack
+  | _ => false
+
+/-- Whether a term at `here` is absent in the arms `took`. -/
+def Decls.lacksAt (ds : Decls) (W : Under) (here : List Seg) (took : Arms) (v : Val) : Bool :=
+  let v := v.standing here
+  W.lacks && v.mayLack && ((ds.readAt W here took v).1.madeAt here v.named).isAbsent
+
+/-- The elements of a list at `here` in the arms `took`, each beside the
+steps a path leads to it by. One that's absent or marked leaves the list,
+whose others close up, and stands where no path leads (`Seg.asKey`). A
+path names an element after an absent one by the step it's written at
+too. -/
+def Decls.elementsAt (ds : Decls) (W : Under) (here : List Seg) (took : Arms) (items : List Val) :
+    List (List Seg × Val) :=
+  let left (v : Val) : Bool × Bool :=
+    if v.holds Val.isMark || W.lacks && v.mayLack then
+      let v := v.standing here
+      let r := (ds.readAt W here took v).1.madeAt here v.named
+      (r.marked, r.marked || r.isAbsent)
+    else (false, false)
+  let ls := items.map left
+  (items.zip ls).zipIdx.map fun e =>
+    let step (ls : List Bool) : Seg := Seg.asKey (.idx ((ls.take e.2).count false))
+    (if e.1.2.2 then [.idx e.2] else [step (ls.map (·.1)), step (ls.map (·.2))].eraseDups, e.1.1)
+
+/-- Whether a term is a `filter` or holds one. -/
+def Val.filters (v : Val) : Bool := v.holds fun | .filter _ _ => true | _ => false
+
+/-- A bag as written without its spreads, but for what a `filter` tries. -/
+def Val.unspread : Val → Val
+  | .meet a b => .meet a.unspread b.unspread
+  | .ride k v r => .ride k v.unspread r
+  | .link v t => .link v.unspread t
+  | .map fs _ c => .map fs none c
+  | .list items _ c => .list items none c
+  | v => v
+
+/-- What the terms `ts` give a place together in the arms `took`. -/
+def Standing.together (ts : List Standing) (took : Arms) : Val :=
+  (meetAll ((ts.filter fun t => t.took.within took && !t.v.askedAlone).map fun t => t.whole.getD t.v)).getD .any
+
+/-- Whether the terms `ts` at `here`, read together in the arms `took`,
+have a member at `s`: one the generator `f` takes of its source, which it
+reads as data (`Decls.dataArg`), or, with none, one a spread lands on,
+which is any that isn't absent or `nil`. -/
+def Decls.givesAt (ds : Decls) (W : Under) (here : List Seg) (f : Option Fn) (ts : List Standing)
+    (took : Arms) (s : Seg) : Bool :=
+  let v := (Standing.together ts took).standing here
+  let D := (ds.readAt W here took v).1
+  let r := D.madeAt here (if f.isNone then v.unspread.named else D.dataArg v.named)
+  match f with
+  | some .pack => ((r.keyedMembers D).getD []).any fun m => Seg.key m.1 == s
+  | some _ => ((r.segMembers D).getD []).any fun m => m.1.asKey == s
+  | none => match r.bag with
+    | .map fs _ _ => fs.any fun m => Seg.key m.1 == s && !(m.2.2.isAbsent || m.2.2.isVoid)
+    | .list items _ _ => items.zipIdx.any fun e => Seg.asKey (.idx e.2) == s && !e.1.isVoid
+    | _ => false
+
+/-- Whether a term is a bag whose spread holds a mark. -/
+def Val.veils : Val → Bool
+  | .map _ (some v) _ | .list _ (some v) _ => v.holds Val.isMark
+  | _ => false
+
+/-- The members the terms `ts` at `here` give, of those `ks` that they
+write, each in its arms: one that a term leaves open (`false`), as a
+spread that holds a mark leaves each for a generator, counts where they
+give it, read together (`Decls.givesAt`), once the places a document
+writes are known. -/
+def Decls.given (ds : Decls) (W : Under) (here : List Seg) (f : Option Fn) (ts : List Standing)
+    (ks : List (Arms × Seg × Bool)) : List (Arms × Seg) :=
+  (ks.filter fun k => W.places.isEmpty || (ks.all fun j => j.2.1 != k.2.1 || j.2.2) &&
+    !(f.isSome && ts.any (·.v.veils)) || ds.givesAt W here f ts k.1 k.2.1).map fun k => (k.1, k.2.1)
+
+/-- The results a selection at `here` can take in the arms `took` that
+lead to it, each beside the arms it takes besides: the one it takes as
+what it chooses by reads there (`Decls.readAt`, `Decls.taken`), if any,
+and every one, labelled by its choice (`choiceLabel`), where it waits, or
+where a path it chooses by names nothing there. Where only some arms say
+what stands at a place it chooses by, it's read in each of them, `n`
+choices long. -/
+def Decls.resultsAt (ds : Decls) (W : Under) (here : List Seg) (s : Val) (arms : List (Val × Val))
+    (d : Option Val) : ℕ → Arms → List (Arms × Val)
+  | 0, _ => []
+  | n + 1, took =>
+    let rs := (arms.map (·.2) ++ d.toList).zipIdx
+    let s' := s.standing here
+    let ps := arms.map fun a => (a.1.standing here, Val.any)
+    let D := ds.readAt W here took (.select s' ps none)
+    if D.2.isEmpty then
+      let ns := (Val.select s' ps none).named.refs
+      match if (ns ++ ns.flatMap (D.1.reach D.1.succ)).all fun n => D.1.any (·.1 == n)
+        then D.1.taken s' ps (some .any) else none with
+      | some i => (rs.filter (·.2 == i)).map fun r => ([], r.1)
+      | none => rs.map fun r => ([(choiceLabel here s' ps, r.2)], r.1)
+    else D.2.flatMap fun as =>
+      let as := as.filter fun a => !took.contains a
+      (ds.resultsAt W here s arms d n (as ++ took)).map fun r => (as ++ r.1, r.2)
+
+/-- Whether a function gives the places below it nothing they'd wait for:
+a check, an annotation, an address, a position, and a `maybe`, which a
+path that names nothing leaves absent. -/
+def Fn.asks : Fn → Bool
+  | .bnd _ | .acyclic | .inverse | .relate | .path | .gen | .index | .outer | .maybe => true
+  | _ => false
+
+/-- A template with the member `m` it's handed in place of each hole, and
+of each `outer` that reads that far, `d` generators down, as `resolveD`
+binds them (`Val.bindIn`), `n` deep. A spread binds none, so its template
+stays as written (ruling 34). -/
+def Val.handed (m : Val) : ℕ → ℕ → Val → Val
+  | 0, _, v => v
+  | n + 1, d, v =>
+    match v with
+    | .hole => if d == 0 then m else v
+    | .call .outer args => if levelOf args == some d then m else v
+    | .map fs spread closed => .map (fs.map fun f => (f.1, f.2.1, Val.handed m n d f.2.2)) spread closed
+    | .list items spread closed => .list (items.map (Val.handed m n d)) spread closed
+    | .filter s c => .filter (Val.handed m n d s) (Val.handed m n (d + 1) c)
+    | .call f (s :: ts) =>
+      let d' := if [Fn.each, .pack, .apply, .emit].contains f then d + 1 else d
+      .call f (Val.handed m n d s :: ts.map (Val.handed m n d'))
+    | v => v.overKids (fun _ => Val.handed m n d) []
+
+/-- Whether a template reads the member it's handed. -/
+def Val.readsHanded (v : Val) : Bool :=
+  v.holds fun | .hole | .call .outer _ => true | _ => false
+
+/-- The member at `s` of a generator's source as the source writes it,
+`n` deep: the path to it where the source is one, or a name, a map's
+member, a list's element, and of a choice or a selection, what each arm
+or result that has one writes; a hole where it writes none. -/
+def Val.memberAt (s : Seg) : ℕ → Val → Val
+  | 0, _ => .hole
+  | n + 1, v =>
+    let any (vs : List Val) : Val :=
+      match (vs.map (Val.memberAt s n)).filter fun | .hole => false | _ => true with
+      | [] => .hole
+      | [w] => w
+      | ws => .or (ws.map fun w => (0, w))
+    match v with
+    | .path p => .path (p ++ [s])
+    | .alias a => .path [.key ("%" ++ a), s]
+    | .map fs _ _ => (fieldsMeet fs s.text).getD .hole
+    | .list items _ _ => (s.text.toNat?.bind fun i => items[i]?).getD .hole
+    | .ride _ v _ | .pref _ v | .call .copy [v] | .call .move [v] => Val.memberAt s n v
+    | .meet a b =>
+      match Val.memberAt s n a, Val.memberAt s n b with
+      | .hole, w | w, .hole => w
+      | v, w => .meet v w
+    | .or arms => any (arms.map (·.2))
+    | .select _ arms d => any (arms.map (·.2) ++ d.toList)
+    | _ => .hole
+
+/-- The member a generator at `here` over `v` hands its template at `s`:
+its value where the source read under `D` settles one, and what the
+source writes there otherwise (`Val.memberAt`). -/
+def Decls.handsAt (D : Decls) (here : List Seg) (f : Fn) (v : Val) (s : Seg) (n : ℕ) : Val :=
+  let r := D.madeAt here (v.standing here).named
+  let m := if f == .pack then (r.keyedMembers D).bind fun ms => ms.lookup s.text
+    else (r.members D).bind fun ms => s.text.toNat?.bind fun i => ms[i]?
+  match m.bind (outputD D) with
+  | some x => x.term
+  | none => Val.memberAt s n (v.standing here)
+
+/-- The template `v` of a generator at `here` over `c` as it lands at `s`
+in the arms `took`: with the member it's handed (`Decls.handsAt`) in place
+of what reads it. -/
+def Decls.landsAt (ds : Decls) (W : Under) (here : List Seg) (took : Arms) (f : Fn) (c v : Val) (s : Seg) (n : ℕ) : Val :=
+  if v.readsHanded then Val.handed ((ds.readAt W here took (c.standing here)).1.handsAt here f c s n) n 0 v else v
+
+/-- The places a term at `here` reads with no key and no element between,
+`n` deep, `took` the arms that lead to it and `via` the names it's read
+through: a path's in the arms `on` gives for the place it names, a
+name's in its bodies, a `filter`'s condition's from the member it tries,
+a selection's by what it chooses by and by each result it can take
+(`Decls.resultsAt`), and a generator's by its source alone, since its
+template stands at each member. -/
+def Decls.readsF (ds : Decls) (W : Under) (took : Arms) :
+    ℕ → (List Seg → List Arms) → List Seg → List String → Val → List (Arms × List Seg)
+  | 0, _, _, _, _ => []
+  | n + 1, on, here, via, v =>
+    match v with
+    | .path p => (ds.placeOf here p).toList.flatMap fun q => (on q).map fun as => (as, q)
+    | .alias a =>
+      if via.contains a then [] else (ds.filter (·.1 == a)).flatMap fun d => ds.readsF W took n on here (a :: via) d.2
+    | .map .. | .list .. | .call .path _ | .call .relate _ => []
+    | .contains _ c | .link c _ | .call .each (c :: _) | .call .pack (c :: _) | .call .emit (c :: _)
+    | .call .apply (c :: _) => ds.readsF W took n on here via c
+    | .rest _ cs => cs.flatMap fun c => c.1.toList.flatMap (ds.readsF W took n on here via)
+    | .select s arms d =>
+      (s :: arms.map (·.1)).flatMap (ds.readsF W took n on here via) ++
+        (ds.resultsAt W here s arms d n took).flatMap fun r => Arms.taking r.1 (ds.readsF W took n on here via r.2)
+    | .filter s c => ds.readsF W took n on here via s ++ ds.readsF W took n on (here ++ [.up 0]) via c
+    | v => v.kids.flatMap (ds.readsF W took n on here via)
+
+/-- What the place `rest` below `here` needs of a term at `here` that is
+no map and no list, `on` as `Decls.readsF` has it: of a path, the place
+it names and that place's own `rest`; of a selection, what it chooses by,
+unless that reads into the place the selection stands at (decisions 63
+and 85); and of any other call, all it reads. A check gives no member, so
+no place below it needs what it reads. -/
+def Decls.readsAbove (ds : Decls) (W : Under) (on : List Seg → List Arms) (n : ℕ) (here rest : List Seg)
+    (t : Standing) : List (Arms × List Seg) :=
+  let rs := ds.readsF W t.took n on here t.via t.v
+  match t.v with
+  | .path _ => rs.flatMap fun r => r :: r.1.taking ((on (r.2 ++ rest)).map fun as => (as, r.2 ++ rest))
+  | .select .. =>
+    if (ds.readsF W t.took n (fun _ => [[]]) here t.via t.v).any fun r => here.isPrefixOf r.2 && r.2 != here then []
+    else rs
+  | .call f _ => if f.asks then [] else rs
+  | _ => []
+
+/-- What stands at `here` where a term does, `n` deep: a meet's terms,
+what a rider, a default, a copy and a `filter` hold, a name's bodies,
+unless the term is read through the name already, and each arm of a
+choice and each result a selection can take, the arm noted. A selection
+stands there too as what it chooses by, a `filter` as its condition and
+an `apply` as its source; where what the selection chooses by or that
+source is absent, nothing else of the term stands. -/
+def Decls.standsF (ds : Decls) (W : Under) (here : List Seg) : ℕ → Standing → List Standing
+  | 0, _ => []
+  | n + 1, t =>
+    let go (i : ℕ) (as : Arms) (v : Val) : List Standing :=
+      if t.took.agree as then ds.standsF W here n { t with took := as ++ t.took, pos := i :: t.pos, v } else []
+    match t.v with
+    | .meet a b => go 0 [] a ++ go 1 [] b
+    | .ride k v r => (go 0 [] v).map fun u =>
+        if (Val.ride k .any []).isMark then { u with whole := some (.ride k (u.whole.getD u.v) r) } else u
+    | .call .copy [v] => (go 0 [] v).map fun u =>
+        if v.holds Val.isMark then { u with whole := some (.call .copy [u.whole.getD u.v]) } else u
+    | .pref _ v | .link v _ | .call .move [v] | .call .pref [v] | .call .super [v] => go 0 [] v
+    | .call .maybe [v] =>
+      match v.unride with
+      | .path _ | .alias _ => [t]
+      | v => go 0 [] v
+    | .call .each _ | .call .pack _ | .call .emit _ => [{ t with made := true }]
+    | .call .apply (s :: v :: _) =>
+      { t with v := .call .apply [s], made := true } ::
+        if ds.lacksAt W here t.took s then [] else go 0 [] (if v.readsHanded then Val.handed (s.standing here) n 0 v else v)
+    | .filter s c =>
+      let us := go 0 [] s
+      { t with v := .filter .any c } :: us.map fun u =>
+        { u with made := true, whole := some (.filter (Standing.together us u.took) c) }
+    | .alias a =>
+      if t.via.contains a then []
+      else (ds.filter (·.1 == a)).zipIdx.flatMap fun d =>
+        ds.standsF W here n { t with via := a :: t.via, pos := d.2 :: t.pos, v := d.1.2 }
+    | .or arms => arms.zipIdx.flatMap fun a =>
+        go a.2 [(.list (.list (t.pos.map quoteNat) :: here.map Seg.quote), a.2)] a.1.2
+    | .select s arms d =>
+      { t with v := .select s (arms.map fun a => (a.1, .any)) none } ::
+        (if ds.lacksAt W here t.took s then [] else ds.resultsAt W here s arms d n t.took).zipIdx.flatMap fun r =>
+          (go r.2 r.1.1 r.1.2).map fun u => { u with waits := u.waits || !r.1.1.isEmpty }
+    | _ => [t]
+
+/-- The members a term at `here` writes, `n` deep, each beside the arms
+that lead to it and whether it's there for sure, for the generator `f`
+whose source the term gives, or else for a spread: a map's keys, a list's
+indices, those at the place a path names, as `T` has it, and those a
+generator makes of its source's (`Decls.given`): `each` as many elements
+as stand there together, each in the fewest arms that give so many, and
+`pack` a member for each key, or for each string of a list. A member that
+could be absent isn't sure, nor is one beneath a `filter`; nor, for a
+spread, is a `nil`, and, for a generator, an optional or a marked one, nor
+an element a list leaves out (`Decls.elementsAt`). An `each` whose
+template is marked makes elements that leave the list, so no path leads to
+one. A term a path led to on the way (`seen`) isn't followed again: that
+would only add arms. -/
+def Decls.keysF (ds : Decls) (W : Under) (T : Places) :
+    ℕ → List (List Seg × List ℕ) → Option Fn → List Seg → Standing → List (Arms × Seg × Bool)
+  | 0, _, _, _, _ => []
+  | n + 1, seen, f, here, t =>
+    let source (f : Fn) (s : Val) : List (Arms × Seg) :=
+      let us := ds.standsF W here n { t with pos := 0 :: t.pos, v := s, whole := none }
+      ds.given W here (some f) us (us.flatMap (ds.keysF W T n seen (some f) here))
+    let held : Bool := t.whole.all fun w => f.isNone && !w.filters
+    let there (v : Val) : Bool := held && !(W.lacks && v.mayLack) && !(f.isNone && v.holds Val.isVoid)
+    let sure (o : Bool) (v : Val) : Bool := there v && (f.isNone || !(o || v.holds Val.isMark))
+    match t.v with
+    | .map fs _ _ => fs.map fun m => (t.took, .key m.1, sure m.2.1 m.2.2)
+    | .list items _ _ =>
+      (ds.elementsAt W here t.took items).flatMap fun e =>
+        let ss := if f.isNone then e.1 else if f == some .pack then e.2.text?.toList.map .key else e.1.getLast?.toList
+        ss.map fun s => (t.took, s, held && !(f.isNone && e.2.holds Val.isVoid) && e.1.all fun s => s.asKey == s)
+    | .path p => (ds.placeOf here p).toList.flatMap fun q => ((T.lookup q).getD []).flatMap fun u =>
+        if t.took.agree u.took && !seen.contains (q, u.pos)
+        then (ds.keysF W T n ((q, u.pos) :: seen) f q { u with took := t.took ++ u.took }).map fun k =>
+          (k.1, k.2.1, held && k.2.2)
+        else []
+    | .call .pack [s, v] => (source .pack s).map fun k => (k.1, k.2, sure false v)
+    | .call .each [s, v] =>
+      let ks := if f == some .pack then [] else source .each s
+      let us := Arms.unions (ks.map (·.1)).eraseDups
+      let count (as : Arms) : ℕ := ((ks.filter fun k => k.1.within as).map (·.2)).eraseDups.length
+      us.flatMap fun as =>
+        let had := (us.filter fun u => u.within as && !as.within u).map count
+        ((List.range (count as)).drop (had.foldl max 0)).map fun i =>
+          (as, if v.marked then .idx i else Seg.asKey (.idx i), there v && !v.holds Val.isMark)
+    | _ => []
+
+/-- What stands at the member `s` of a place where the terms `ts` stand,
+`n` deep: a map's member and a list's element, a generator's template
+where it makes the member (`Decls.keysF`), with the member it's handed
+(`Decls.landsAt`), and each spread's, with the arms of the term that
+writes the member, where that gives one (`Decls.given`). A spread in a
+result a selection could still take, and one that would meet only a
+member such a result writes, wait for the data to take the result (ruling
+124). -/
+def Decls.standsIn (ds : Decls) (W : Under) (T : Places) (n : ℕ) (here : List Seg) (ts : List Standing)
+    (s : Seg) : List Standing :=
+  let on (t : Standing) : List (Arms × Seg × Bool) := (ds.keysF W T n [] none here t).filter (·.2.1 == s)
+  let ws := ((ds.given W here none ts ((ts.filter fun t => !t.waits).flatMap on)).map (·.1)).eraseDups
+  ts.flatMap fun t =>
+    let put (as : Arms) (i : ℕ) (v : Val) : Standing :=
+      { t with took := as, made := false, pos := i :: t.pos, v, whole := none }
+    let sp (v : Option Val) : List Standing :=
+      if t.waits then []
+      else v.toList.flatMap fun v => (ws.filter t.took.agree).map fun as => put (t.took ++ as).eraseDups 0 v
+    match t.v with
+    | .map fs v _ => (((fs.filter fun f => Seg.key f.1 == s).zipIdx 1).map fun f => put t.took f.2 f.1.2.2) ++ sp v
+    | .list items v _ => ((ds.elementsAt W here t.took items).filter (·.1.contains s)).map (fun e => put t.took 1 e.2) ++ sp v
+    | .call f [c, v] =>
+      if f == .each || f == .pack then ((on t).map (·.1)).eraseDups.map fun as => put as 0 (ds.landsAt W here as f c v s n) else []
+    | _ => []
+
+/-- How deep a document's terms go, each name's bodies read once. -/
+def Decls.depth (ds : Decls) (S : Val) : ℕ := S.size + ds.bodiesSize + 2
+
+/-- The places a document writes from `here` on, `m` deep, with what
+stands at each, the terms `ts` given there: a template stands at each
+member written, and a name's bodies where the name does, but not again
+below themselves, where they only repeat. -/
+def Decls.placesF (ds : Decls) (W : Under) (T : Places) (n : ℕ) :
+    ℕ → List Seg → List Standing → Places
+  | 0, _, _ => []
+  | m + 1, here, ts =>
+    let os := ts.flatMap (ds.standsF W here n)
+    (here, os) :: (os.flatMap fun t => (ds.keysF W T n [] none here t).map (·.2.1)).eraseDups.flatMap fun s =>
+      match ds.standsIn W T n here os s with
+      | [] => []
+      | ts => ds.placesF W T n m (here ++ [s]) ts
+
+/-- What the place of the name `a` is given (`Seg.own`): its bodies. -/
+def Decls.bodiesAt (ds : Decls) (a : String) : List Standing :=
+  (ds.filter (·.1 == a)).zipIdx.map fun d => ⟨[], [a], false, false, [d.2], d.1.2, none⟩
+
+/-- The places a document writes, in its schema and at each name's own
+place (`Seg.own`), `k` rounds: a member that waits for another place's,
+as a generator's does for its source's, is found once that place is. -/
+def Decls.placesR (ds : Decls) (W : Under) (S : Val) : ℕ → Places → Places
+  | 0, T => T
+  | k + 1, T =>
+    let n := ds.depth S
+    let T' := ds.placesF W T n n [] [⟨[], [], false, false, [0], S, none⟩] ++
+      (ds.map (·.1)).eraseDups.flatMap fun a => ds.placesF W T n n [Seg.own a] (ds.bodiesAt a)
+    let size (T : Places) : List ℕ := T.map (·.2.length)
+    if size T' == size T then T else ds.placesR W S k T'
+
+/-- The places a document writes (`Decls.placesR`). -/
+def Decls.places (ds : Decls) (W : Under) (S : Val) : Places := ds.placesR W S (ds.depth S) []
+
+/-- The terms on the way to the place `rest` below `here`, each beside
+the place it stands at and what is left of the way from there, the terms
+`ts` given at `here`. A name stands again below itself here, since a path
+can lead there. -/
+def Decls.wayF (ds : Decls) (W : Under) (T : Places) (n : ℕ) :
+    List Seg → List Standing → List Seg → List (List Seg × List Seg × Standing)
+  | here, ts, [] => (ts.flatMap (ds.standsF W here n)).map fun t => (here, [], t)
+  | here, ts, s :: rest =>
+    let os := ts.flatMap (ds.standsF W here n)
+    (os.map fun t => (here, s :: rest, t)) ++
+      ds.wayF W T n (here ++ [s]) ((ds.standsIn W T n here os s).map fun t => { t with via := [] }) rest
+
+/-- The terms on the way to a place (`Decls.wayF`), from the schema's
+top, or from the name's own place it lies in. -/
+def Decls.way (ds : Decls) (W : Under) (S : Val) (T : Places) (p : List Seg) :
+    List (List Seg × List Seg × Standing) :=
+  match p with
+  | .own a :: r => ds.wayF W T (ds.depth S) [.own a] (ds.bodiesAt a) r
+  | _ => ds.wayF W T (ds.depth S) [] [⟨[], [], false, false, [0], S, none⟩] p
+
+/-- The arms in which something stands at one of the places `ps`, each
+beside the arms that lead to it, `k` places on: those of a term there, of
+a generator above it, which may make it, and those in which something
+stands where a path above it leads. A path that leads into its own place
+can lead ever further down, and names nothing there. -/
+def Decls.standsAt (ds : Decls) (W : Under) (S : Val) (T : Places) :
+    ℕ → List (Arms × List Seg) → List (Arms × List Seg) → List Arms
+  | 0, _, _ | _, _, [] => []
+  | k + 1, seen, r :: ps =>
+    if seen.contains r then ds.standsAt W S T k seen ps
+    else
+      let ts := ((ds.way W S T r.2).filter fun w => r.1.agree w.2.2.took).map fun w =>
+        (w.1, w.2.1, r.1 ++ w.2.2.took, w.2.2.v)
+      (ts.flatMap fun
+        | (_, [], as, _) | (_, _, as, .call .each _) | (_, _, as, .call .pack _) | (_, _, as, .call .emit _) => [as]
+        | _ => []) ++
+        ds.standsAt W S T k (r :: seen) (ps ++ ts.flatMap fun
+          | (here, s :: rest, as, .path p) => (ds.placeOf here p).toList.map fun q => (as, q ++ s :: rest)
+          | _ => [])
+
+/-- What a place needs before it's known, each need beside the arms it
+stands in: what it needs of each term on the way to it
+(`Decls.readsAbove`), and what each term at the place itself reads, in
+the arms where something stands at the place read (`Decls.standsAt`). A
+generator reads its source in any arm. -/
+def Decls.needs (ds : Decls) (W : Under) (S : Val) (T : Places) (p : List Seg) : List (Arms × List Seg) :=
+  let n := ds.depth S
+  ((ds.way W S T p).flatMap fun (here, rest, t) =>
+    let on (q : List Seg) : List Arms := if t.made then [[]] else (ds.standsAt W S T n [] [([], q)]).eraseDups
+    t.took.taking (if rest.isEmpty then ds.readsF W t.took n on here t.via t.v
+      else ds.readsAbove W on n here rest t)).eraseDups
+
+/-- Whether a document writes a term `p` holds of. -/
+def Decls.holds (ds : Decls) (S : Val) (p : Val → Bool) : Bool := S.holds p || ds.any (·.2.holds p)
+
+/-- Whether a term may leave out a member, for what lands on each: a mark,
+an optional member, a `nil`, a `filter` or a `maybe`. -/
+def Val.leavesOut (v : Val) : Bool :=
+  match v with
+  | .map fs _ _ => fs.any (·.2.1)
+  | .filter _ _ | .call .maybe _ => true
+  | v => v.isMark || v.isVoid
+
+/-- Whether a term lands a template on members, or on a value. -/
+def Val.lands : Val → Bool
+  | .map _ (some _) _ | .list _ (some _) _ | .call .pack _ | .call .each _ | .call .apply _ => true
+  | _ => false
+
+/-- What a document's selections are read under (`Under`), `L` the document
+with its links read and `rl` reading a document to its roots: the
+document's paths, and those of each term where it stands
+(`Decls.places`), declared as names from the roots, as `Decls.takers`
+declares them, and those places; none where the document writes no
+selection, and lands no template on members that it may leave out. -/
+def Decls.takersIn (ds : Decls) (S : Val) (rl : Decls → Val → List Val) (L : Decls × Val) : Decls × Places :=
+  if ds.selects S || ds.holds S Val.lands && ds.holds S Val.leavesOut then
+    let ds' : Decls := L.1.map fun d => (d.1, d.2.opened)
+    let ps := ds.places ⟨[], [], ds.depth S, false⟩ S
+    let ts := ps.flatMap fun p => p.2.map fun t => t.v.placed p.1
+    ((Decls.withPathsFrom ds' (.list (L.2.opened :: ts) none false) (rl ds' L.2.opened)).1.callsMade, ps)
+  else ([], [])
+
+/-- What each place needs (`Decls.needs`), from the places `ps` on, `k`
+rounds of the places a need names. -/
+def Decls.needsTable (ds : Decls) (W : Under) (S : Val) (T : Places) :
+    ℕ → List (List Seg) → List (List Seg × List (Arms × List Seg)) → List (List Seg × List (Arms × List Seg))
+  | 0, _, t => t
+  | k + 1, ps, t =>
+    let new := (ps.filter fun p => !t.any (·.1 == p)).eraseDups.map fun p => (p, ds.needs W S T p)
+    if new.isEmpty then t else ds.needsTable W S T k (new.flatMap fun e => e.2.map (·.2)) (t ++ new)
+
+/-- What each place needs as declarations, the arms left out: a name for
+each place, whose body reads the names of the places it needs. -/
+def needsDecls (t : List (List Seg × List (Arms × List Seg))) : Decls :=
+  t.map fun e => (pathName e.1, e.2.foldl (fun acc r => .meet acc (.alias (pathName r.2))) .any)
+
+/-- The readings `rs` but for each that takes the arms of one before it
+and maybe more to the same place, since that one leads wherever it does. -/
+def Arms.fewest (rs : List (Arms × List Seg)) : List (Arms × List Seg) :=
+  rs.foldl (fun fs r => if fs.any fun f => f.2 == r.2 && f.1.all r.1.contains then fs else fs ++ [r]) []
+
+/-- Whether one of the readings `rs` leads back to `a` within `n` places,
+one arm taken of each choice, `t` what each place needs. -/
+def leadsBack (t : List (List Seg × List (Arms × List Seg))) (a : List Seg) : ℕ → List (Arms × List Seg) → Bool
+  | 0, _ => false
+  | n + 1, rs => rs.any (·.2 == a) ||
+      leadsBack t a n (Arms.fewest (rs ++ rs.flatMap fun r => r.1.taking ((t.lookup r.2).getD [])))
+
+/-- Whether a place needs itself before it's known, one arm taken of each
+choice, the selections read under `D` (`Decls.takersIn`). Where none does
+with the arms left out, as the rule for names tells it (`Decls.guardedB`),
+none does with them. -/
+def Decls.cyclicBy (ds : Decls) (D : Decls × Places) (S : Val) : Bool :=
+  let lacks := ds.holds S fun | .call .maybe _ => true | _ => false
+  let T := ds.places ⟨D.1, D.2, ds.depth S, lacks⟩ S
+  let W : Under := ⟨D.1, T, ds.depth S, lacks⟩
+  let t := ds.needsTable W S T (ds.depth S) (T.map (·.1)) []
+  let u := needsDecls t
+  !u.guardedB &&
+    (let on := t.filter fun e => u.unguardedB (pathName e.1)
+     on.any fun e => leadsBack on e.1 on.length e.2)
+
+/-- Whether a document holds a cycle as it's written. One that writes no
+path holds none but a name's own (`Decls.guardedB`). -/
+def Decls.cyclic (ds : Decls) (S : Val) : Bool :=
+  !(ds.docPaths S).isEmpty && ds.cyclicBy (ds.takersIn S Decls.rootsS (ds.linked S Decls.rootsS)) S
+
+/-- Whether a document met with the data holds a cycle, which a member
+the data writes can close. -/
+def Decls.cyclicD (ds : Decls) (S : Val) (j : Data) : Bool :=
+  !(ds.docPaths S).isEmpty &&
+    ds.cyclicBy (ds.takersIn (.meet S j.term) (ds.linkReader S j) (ds.linked S (ds.linkReader S j) (some j)))
+      (.meet S j.term)
+
+/-- Whether a document can't be read: it still holds a load
+(`Decls.loadsLeft`); a spread's template that, as the document writes
+it, holds a preference clash (`Decls.templatesClash`, ruling 90), which
+can give no member a default whatever lands on it; or a cycle
+(`Decls.cyclic`, ruling 139), which no data completes. Each is an
+`error` before anything else is asked. -/
+def Decls.unread (ds : Decls) (S : Val) : Bool :=
+  ds.loadsLeft S || (ds.loaded S).1.templatesClash (ds.loaded S).2 || (ds.loaded S).1.cyclic (ds.loaded S).2
+
+/-- A verdict where the data may close a cycle, `c` saying whether it
+does (`Decls.cyclicD`): `invalid` then, but for an `error`, which is the
+schema's whatever the data is. -/
+def Verdict.closing (c : Bool) (v : Verdict) : Verdict := if c && v != .error then .invalid else v
+
 theorem hideAt_checkableA : ∀ p, (hideAt p).CheckableA
   | [] => .ride .any
   | .key _ :: p => .map (fun _ _ _ hv => by
@@ -4686,15 +5357,19 @@ it loads read in where it loads them (`Decls.loaded`), and its verdict
 as `VetL` gives it; an `error` where a load is left the reading couldn't
 make (`Decls.loadsLeft`), wherever it stands, since both ports read
 every load before anything else reads the document, so a selection
-that leaves the load's arm out doesn't excuse it; and an `error` where
-a spread's template holds a preference clash as written
-(`Decls.unread`, ruling 90). -/
+that leaves the load's arm out doesn't excuse it; an `error` where a
+spread's template holds a preference clash as written, and where the
+document holds a cycle (`Decls.unread`, rulings 90 and 139); and
+`invalid` where the data closes one (`Decls.cyclicD`). -/
 def VetP (m : Mode) (ds : Decls) (S : Val) (j : Data) (v : Verdict) : Prop :=
-  if ds.unread S then v = .error else VetL m (ds.loaded S).1 (ds.loaded S).2 j v
+  if ds.unread S then v = .error
+  else ∃ w, VetL m (ds.loaded S).1 (ds.loaded S).2 j w ∧
+    v = w.closing ((ds.loaded S).1.cyclicD (ds.loaded S).2 j)
 
 /-- The verdict with paths, computed. -/
 def vetP (m : Mode) (ds : Decls) (S : Val) (j : Data) : Verdict :=
-  if ds.unread S then .error else vetL m (ds.loaded S).1 (ds.loaded S).2 j
+  if ds.unread S then .error
+  else (vetL m (ds.loaded S).1 (ds.loaded S).2 j).closing ((ds.loaded S).1.cyclicD (ds.loaded S).2 j)
 
 /-! ## Paths read as names keep a term checkable -/
 
@@ -9172,32 +9847,34 @@ theorem vetL_iff {m : Mode} {ds : Decls} {S : Val} {j : Data} (hb : ∀ d, d ∈
   vetA_iff (ds := (ds.preparedS S).1) (S := (ds.preparedS S).2) (ds' := (ds.preparedD S j).1)
     (S' := (ds.preparedD S j).2) h.1 h.2 v
 
-/-- `vetP` computes `VetP` on every document whose bodies, sources and
-schema read no pattern and no format. -/
-theorem vetP_iff {m : Mode} {ds : Decls} {S : Val} {j : Data} (hb : ∀ d, d ∈ ds → d.2.CheckableA)
-    (hS : S.CheckableA) (v : Verdict) : vetP m ds S j = v ↔ VetP m ds S j v := by
+/-- `vetP` computes `VetP` where `vetL` computes `VetL` on the document
+with its sources read in. -/
+theorem vetP_iff_vetL {m : Mode} {ds : Decls} {S : Val} {j : Data}
+    (h : ∀ w, vetL m (ds.loaded S).1 (ds.loaded S).2 j = w ↔ VetL m (ds.loaded S).1 (ds.loaded S).2 j w)
+    (v : Verdict) : vetP m ds S j = v ↔ VetP m ds S j v := by
   unfold vetP VetP
   by_cases hl : ds.unread S = true
   · rw [if_pos hl, if_pos hl]
     exact eq_comm
   · rw [if_neg hl, if_neg hl]
-    exact vetL_iff (Decls.loaded_bodies_checkableA hb) (Decls.loaded_checkableA hb hS) v
+    exact ⟨fun e => ⟨_, (h _).mp rfl, e.symm⟩, fun ⟨w, hw, e⟩ => by rw [e, (h w).mpr hw]⟩
 
-/-- Whether a document leaves no load unmade and the checker can read
-the document its verdict hands `vet` with the data's paths read as
-names, computed: what a document whose selection the schema leaves open
-for the data needs. -/
+/-- `vetP` computes `VetP` on every document whose bodies, sources and
+schema read no pattern and no format. -/
+theorem vetP_iff {m : Mode} {ds : Decls} {S : Val} {j : Data} (hb : ∀ d, d ∈ ds → d.2.CheckableA)
+    (hS : S.CheckableA) (v : Verdict) : vetP m ds S j = v ↔ VetP m ds S j v :=
+  vetP_iff_vetL (vetL_iff (Decls.loaded_bodies_checkableA hb) (Decls.loaded_checkableA hb hS)) v
+
+/-- Whether the checker can read the document a document's verdict hands
+`vet` with the data's paths read as names, computed: what one whose
+selection the schema leaves open for the data needs. -/
 def Decls.readsPD (ds : Decls) (S : Val) (j : Data) : Bool :=
-  !ds.unread S &&
-    ((ds.loaded S).1.preparedD (ds.loaded S).2 j).1.readsDB ((ds.loaded S).1.preparedD (ds.loaded S).2 j).2 j
+  ((ds.loaded S).1.preparedD (ds.loaded S).2 j).1.readsDB ((ds.loaded S).1.preparedD (ds.loaded S).2 j).2 j
 
 /-- `vetP` computes `VetP` on every document `Decls.readsPD` reads. -/
 theorem vetP_iff_readsD {m : Mode} {ds : Decls} {S : Val} {j : Data} (h : ds.readsPD S j = true)
-    (v : Verdict) : vetP m ds S j = v ↔ VetP m ds S j v := by
-  simp only [Decls.readsPD, Bool.and_eq_true, Bool.not_eq_true'] at h
-  unfold vetP VetP
-  rw [if_neg (by simp [h.1]), if_neg (by simp [h.1])]
-  exact vetA_iff_readsD h.2 v
+    (v : Verdict) : vetP m ds S j = v ↔ VetP m ds S j v :=
+  vetP_iff_vetL (vetA_iff_readsD h) v
 
 /-! ## The output with paths -/
 

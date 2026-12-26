@@ -10,4 +10,5 @@ export declare function armAdmits(arm: Val, ctx: AontuContext, own: any): boolea
 export declare function sealedMiss(pattern: any, own: any): boolean;
 export declare function ownJson(value: Val, ctx: AontuContext): any;
 export declare function unmarkedTrial(v: any, ctx: AontuContext, all: boolean): Val;
+export declare function trialMeet(tctx: any, trial: Val, value: Val): any;
 export declare function admitsSettled(ctx: AontuContext, trial: Val, value: Val, own: any, path: string[], marked?: boolean): boolean | undefined;

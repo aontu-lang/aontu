@@ -79,6 +79,7 @@
 5	view.test.ts
 5	translate.test.ts
 5	trace.test.ts
+5	cycle.test.ts
 6	cli.test.ts
 6	pkgnet.test.ts
 6	trust.test.ts

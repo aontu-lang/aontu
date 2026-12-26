@@ -637,6 +637,16 @@ oc2	gens	"k": 2, "x": match(filter([1, 2], $.k), close([2]), 5, 1)	{"k":2,"x":5}
 oc3	gens	"k": 1, "x": match(filter([1, 2], $.k), close([2]), 5, 1)	{"k":1,"x":1}
 oc4	gens	"k": 1, "x": match({"p": 1}, {"p": $.k}, 5, 1)	{"k":1,"x":5}
 oc5	gens	"k": 2, "x": match({"p": $.k}, {"p": 1}, 5, 1)	{"k":2,"x":1}
+# What a document writes whose cycle would take both arms of a choice, or lead
+# through a place where nothing stands (ruling 139): rows ac0 on.
+ac0	gens	"x": ({"a": $.x.b, "b": 1}) | ({"a": 1, "b": $.x.a})	{"x":{"a":1,"b":1}}
+ac1	gens	"x": ({"a": $.x.b.c, "b": 1}) | ({"a": 1, "b": $.x.a})	{"x":{"a":1,"b":1}}
+ac2	gens	"n": ($.n.a) | (3)	{"n":3}
+ac3	gens	"n": ($.n.a.b) | (3)	{"n":3}
+ac4	gens	"n": (copy($.n.a)) | (3)	{"n":3}
+ac5	gens	"n": (($.n.a) & (3)) | (3)	{"n":3}
+ac6	gens	"n": ($.m.a) | ({"z": 1}), "m": $.n	{"m":{"z":1},"n":{"z":1}}
+ac7	gens	"x": filter([1], (..b) | (1)), "b": 1	{"b":1,"x":[1]}
 # A filter keeps a child each of whose values its condition admits, whatever
 # ranks the meet stacks on a preferred arm (ruling 51, #963), in rows fr0 on.
 fr0	gens	"x": filter({"a": *(1) | (2), "b": (2) | *(1), "c": 1}, *(1) | (2))	{"x":{"a":1,"b":1,"c":1}}

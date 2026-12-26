@@ -50,8 +50,8 @@ ADR-105 in [`ADR.md`](../ADR.md).
   1,442 theorems, none resting on `sorry`. The oracle is `Oracle.lean`
   and 74 modules in `spec/Oracle/`, 19,061 lines.
 - **The thirteen rulings of 2026-12-10**, decisions 139 to 151: 142 and
-  145 to 151 are built and merged, 143 is begun, 140 is built since, and
-  139, 141, and 144 aren't started.
+  145 to 151 are built and merged, 143 is begun, 139 and 140 are built
+  since, and 141 and 144 aren't started.
 - **Two rulings of 2026-12-17**, decisions 157 and 158: 158 is built,
   and 157, which isn't started, comes next. #1246, yes: a relative path
   inside a list element that a mark leaves out,
@@ -73,17 +73,9 @@ takes, wherever another's result holds it. The cases are in
 `match` with a pattern that is a path not read yet waits for it
 (`selectRead`).
 
-What's left, each in an issue or a ruling of its own:
+Ruling 139's build has since settled the cycles that one side missed.
+What's left:
 
-- Four kinds of cycle both engines refuse and the definition misses:
-  through a call over a waiting `match` (#1203), through a result
-  written as a path to a member (#1206), through a pattern that is a
-  path where the subject is settled (#1269), and through the results of
-  a `match` that reads its own place, which `Val.dropSelf` drops whole
-  (#1183).
-- A cycle both engines miss and the definition refuses: through a member
-  that a generator in a result makes, `pack({a: 1}, $.y)`, which belongs
-  to ruling 139 (#1228).
 - The definition refuses a `match` inside a result that reads beneath
   its own place, `x: match($.k, 2, {b: integer} & match($.x.b, 1, {c: 1},
   {c: 2}), {c: 3})`, which both engines answer as decision 63 rules:
@@ -100,17 +92,57 @@ generators and on the limit both stop at, are in `test/spec/budget.tsv`.
 
 What's left, each in an issue of its own:
 
-- A generator over a waiting `match` is a cycle in the definition
-  whichever result closes it, since no call over one reads yet (#1203).
-- A `match` in a result that reads its own place still stands there for
-  every result in both engines, where the definition takes the result
-  its own `b: 1` picks in `{b: 1} & match(1, $.x.b, {c: 1}, {c: $.y})`
-  (#1183).
+- The definition refuses a generator over a waiting `match` whether or
+  not a result closes a cycle, since no call over one reads yet (#1203).
 - `ra` has no case of a name whose body chooses by its own member,
   `%c = {k: integer, a: match(.k, 2, .b, 1), b: match(.k, 2, 1, .a)}`.
-  The definition reads one as TypeScript does, but takes about a minute
-  over it in Lean's interpreter, before this ruling too, and Go leaves
-  it waiting (#1278). Add one with #1278's fix.
+  The definition takes about a minute over it in Lean's interpreter.
+
+## Ruling 139: built
+
+Ruling 139 (#1228): a cycle in any arm of a choice is the schema's
+error. The definition dropped a failing arm with a generator beneath its
+own place, and both engines missed a cycle in an arm below the top
+(#1255), so all three moved. All three now ask for the cycles of the
+document as it's written: which places it writes, what each needs before
+it's known, and which arms lead there. In the definition that is
+`Decls.cyclic`, which `Decls.unread` asks before the rounds, and
+`Decls.cyclicD` for a member only the data writes. In the engines it's
+`closed` in `ts/src/cycle.ts` and `cycleClosed` in `go/cycle.go`, before
+evaluation and once the tree settles. Decision 139 in §7 of the design
+note says what was left to the build. The cases are in
+`spec/Oracle/ArmCycles.lean`, rows `ac0` on of
+`test/spec/def-path.tsv` and of `test/spec/def-gen.tsv`.
+
+What's left, each in an issue of its own:
+
+- `d: $.d.y`, where nothing stands beneath `d`, is the definition's
+  `error` and a lost path in both engines (#1310).
+- A template that is a path back to its own call, `each([1], $.a)` at
+  `a`, is a cycle in both engines and none in the definition (#1302,
+  which needs a ruling).
+- The definition gives no answer for a cycle beside a `match` that
+  stands at one of its places (#1206), since its rounds don't finish.
+- A `match` in a generator's template, where the source waits or the
+  `match` chooses by a member beside it in a result that isn't taken:
+  the definition refuses a cycle through it, and both engines leave it to
+  the data (#1232). `x: match($.k, 2, pack({q: 1}, {c: 1, b: match((.c),
+  1, $.y, 1)}), {z: 1})` beside `k: integer` and `y: maybe($.x.q.b)` is
+  an `error` there, and in both engines `invalid` once `k` is 2.
+- A member that a waiting `match` could hide or leave absent, in a
+  generator's source or beside a spread: the definition refuses a cycle
+  at it, and both engines leave it to the data (#1232). In an arm, and
+  in a result that isn't taken, they also leave open the members of a
+  source whose spread holds a mark, and those of two lists that meet
+  where an element could leave one.
+- Both engines make a generator's member for an absent one of a map, and a
+  spread's template lands on one that a path leaves absent (#1330). A
+  template that reads its own place is a cycle there in both, in an arm
+  as at the top, and none in the definition.
+- Where a meet leaves a hidden value of an element that was a choice or a
+  default, both engines drop the element, and still find a cycle at the
+  written positions after it (#1299): evaluation does at the top, and the
+  search in an arm.
 
 ## Ruling 143: begun, not pushed
 
@@ -121,53 +153,63 @@ schema's error once evaluation takes its result. A `keyed` in a
 generator's source stays as both engines read it.
 
 The work began on #1254's first commit, `e1880fdf`, and wasn't pushed.
-Its diff is the appendix. Rulings 142 and 158 have since rewritten the
-walk it touches, so apply it by hand. The checks before evaluation read
-a `match` by its subject alone, and the result-cycle pass reads where
-each `match` lands:
+Its diff is the appendix. Rulings 139, 142 and 158 have since rewritten
+the walk it touches, so apply it by hand. The late search,
+`resultCycle`, already runs over every path left in a settled tree, so
+the second document is an `error` in all three. What's left to take from
+the diff:
 
-- `ts/src/cycle.ts` and `go/cycle.go`: `callArgs` gives a `match`'s
-  subject alone everywhere, not only in a generator's source, so
-  `refsOf` and `unguarded` lose their `source` parameter, and the
-  result-cycle search runs on every tree that isn't done.
+- `ts/src/cycle.ts` and `go/cycle.go`: before evaluation the search
+  reads a `match` by what it chooses by alone, its subject and its
+  patterns, and leaves its results to the late search. It leaves them
+  already where anything but the document's own maps, lists, and meets
+  leads there, what a generator reads of its source aside: `RESULT` and
+  `GIVEN` (`cycleResult` and `cycleGiven` in Go) mark the two sides of a
+  choice no cycle can take both of. Once every result is left to the
+  late search, both marks go.
+- The same two files: what's left of a recursion (`RecurseVal`) reads
+  the path it came from. The definition refuses
+  `x: pack(each([1], "s"), {k: $.x.s.k})`, and both engines answer
+  `incomplete` with `recursion_unexpanded`.
 - `ts/src/val/RefVal.ts` and `go/ref.go`: a path that names its own
   whole place counts as degenerate except while a call's arguments are
-  read (`argsnap`), and the chase for a reference cycle follows a
-  `match`'s subject alone.
+  read (`argsnap`), and the chase for a reference cycle follows what a
+  `match` chooses by alone.
 
-On `main` the search runs only while some `match` waits (`waits`). The
-diff runs it always, so drop that gate and its variable, and check that
-no existing row moves. Against the definition:
+What the ruling has to move, with the answers since ruling 139's build:
 
-| Schema | The definition | Both engines on `main` | Both engines with the diff |
+| Schema | The ruling | The definition | Both engines |
 |---|---|---|---|
-| `a: match(0, 1, $.a, 2)` | `valid`, `incomplete`, `valid` | `error` | as the definition |
-| `a: match(0, $.a, 1, 2)` | `valid`, `incomplete`, `valid` | `error` | as the definition |
-| `b: match(0, 1, $.c, 2)`, `c: $.b` | `valid`, `incomplete`, `valid` | `error` | as the definition |
-| `a: {t: {k: {}}} & pack(match(1, 1, $.a.t, {k: {}}), {x: 1})` | `error` | `incomplete` | as the definition |
-| `a: {t: {k: {}}} & pack(match(0, 1, {k: {}}, $.a.t), {x: 1})` | `error` | `incomplete` | as the definition |
-| `a: match($.a, 1, 2, 3)` | `incomplete`, `incomplete`, `valid` | `error` | `error` |
-| `k: 0`, `x: match($.k, 1, $.x, 2)` | `valid`, `incomplete`, `valid` | TypeScript throws (#1248), Go `error` | TypeScript throws, Go as the definition |
-| `a: {t: {k: {}}} & pack(match(0, $.a.t, {q: 1}, {k: {}}), {x: 1})` | `valid`, `incomplete`, `valid` | `incomplete` | `incomplete` |
-| `a: match(0, $.b, 1, 2)`, `b: $.a` | `valid`, `incomplete`, `valid` | `error` | `incomplete` |
+| `a: match(0, 1, $.a, 2)` | `valid`, `incomplete`, `valid` | as the ruling | `error` |
+| `b: match(0, 1, $.c, 2)`, `c: $.b` | `valid`, `incomplete`, `valid` | as the ruling | `error` |
+| `k: 0`, `x: match($.k, 1, $.x, 2)` | `valid`, `incomplete`, `valid` | `error` | `error` |
 
-Six more cases agree in all three already, with the diff and without
-it. The sixth row is ruling 140's, which has since moved the definition
-to the engines' `error`, and the seventh is #1248. The last two read a path in
-a pattern, which the definition answers and both engines, with the
-diff, wait on. That's an engine defect to file, outside ruling 143.
+The definition answers the third wrongly since ruling 158's build, which
+declares each result apart before it knows which one the schema settles
+the `match` on. Its repair belongs to this ruling: `Decls.withPathsFrom`
+tells results apart only where the declarations left after the settled
+calls are made still hold a cycle.
 
-The diff settles one more. In `x: $.y` beside `y: {b: $.x.b}` the member
-reads itself through `x`. The definition refuses it, and both engines on
-`main` answer `incomplete` with `recursion_unexpanded`. With the diff
-they answer `path_cycle`, since the search runs on every tree.
+Cycles through a result the data or the schema does take, which the
+definition refuses and both engines still miss, or report as the data's:
+
+| Schema | Both engines |
+|---|---|
+| `x: {a: match(1, 1, $.x.a, 1)} \| {z: 1}` | `incomplete` (`disjunct_no_gen`) |
+| `x: {k: 1} & ({k: "never", a: match(1, 1, $.x.a, 1)} \| {a: 1})` | `valid` |
+| `x: {a: $.y}`, `z: $.x`, `y: match(1, 1, $.z.a, 1)` | `invalid` (`path_cycle`) |
+| `k: integer`, `x: *{a: match($.k, 1, 1, $.y)}`, `y: $.x.a \| 5` | `incomplete` (`mapval_no_gen`) |
+| `k: integer`, `x: {a: $.y}`, `y: match($.k, 1, 1, .x.a) \| 5` | `incomplete` (`disjunct_no_gen`) |
+
+The first is a recursion the settled tree still holds, which the late
+search doesn't read. The second stands in an arm that another conflict
+drops, so no tree is left to search. The last two wait for the data.
 
 ## The other rulings to build
 
 | Ruling | Issue | What moves |
 |---|---|---|
-| 139 | #1228 | the definition: a cycle in any arm of a choice is the schema's error, an arm that fails included; both engines stand, and #1255, their half below the top, can go with it |
-| 141 | #1230 | the definition and both engines: a generator's source that reads beneath the generator's place anywhere, its members included, is a cycle |
+| 141 | #1230 | the definition and both engines: a generator's source that reads beneath the generator's place anywhere, its members included, is a cycle; a condition in it is one since ruling 139's build |
 | 144 | #1233 | the definition: a named `emit` table is `valid` as the inline one is; both engines read a path into the node, in a named table, from the node |
 | 157 | #1246 | the definition, as above |
 
@@ -182,28 +224,20 @@ they answer `path_cycle`, since the search runs on every tree.
   out of rows until it's fixed.
 - **#1251:** an `emit` body's spread that names the piece's own member
   is an `error` in the definition and `incomplete` in both engines.
-- **#1255:** a path cycle in an arm of a choice, below the top: the
-  definition refuses the schema, and both engines miss the cycle.
-- **#1269:** the definition misses a path cycle through a `match`'s
-  pattern where the subject is settled, which both engines refuse.
-- **#1271, #1272:** both engines leave a `match` waiting inside
+- **#1271:** both engines leave a `match` waiting inside
   `deprecate(…)`, `close(…)`, `open(…)` or a mark where the data has
-  settled it, and miss a path cycle there that runs through a spread that
-  is a path.
-- **#1273, #1274:** the definition misses a cycle through a spread that
-  is a path at a member a `match` supplies, and is `incomplete` on
-  `hide(…)` or `type(…)` around a whole document.
-- **#1275 needs a ruling:** a cycle a spread closes in one result of a
-  waiting `match` is the data's error in all three, where the same
-  member written out is the schema's.
+  settled it.
+- **#1274:** the definition is `incomplete` on `hide(…)` or `type(…)`
+  around a whole document.
+- **#1275 is ruled, and not built:** a cycle a spread closes in one
+  result of a waiting `match` is the data's error in all three, where
+  the same member written out is the schema's. Ruling 165 of
+  `sketch/LANG-REFINEMENT-PLAN.0.md` makes it the schema's in all three.
+  In the definition a spread in a result is `Standing.waits`, and in the
+  engines the search after evaluation (`landing` in `ts/src/cycle.ts`,
+  `go/cycle.go`) reads no spread of a map.
 - **#1277:** a `match` whose pattern waits for the data takes its
   default in the definition, where both engines wait.
-- **#1278, on `main` alone:** Go never settles a `match` in a named body
-  that chooses by a sibling. A copy shares the call's arguments with the
-  body, so the subject reads there. Copying a `match`'s arguments with it
-  in `clonePathKind` settled every case tried.
-- **#1279, on `main` alone:** both engines report a path that leads,
-  through another path, to a value still to settle as `ref`.
 - **To file:** the last two rows of ruling 143's table.
 
 ## How the work goes

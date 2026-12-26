@@ -255,13 +255,13 @@ address-relative-slash	errc	a: {}\nb: relate() & ".a/b"	rel_address
 # A FORWARD link that also FLOWS: the target is written after the link,
 # and the template meets it all the same.
 flow-forward	gens	b: relate({k:1}) & path($.a)\na: {}	{"a":{"k":1},"b":"$.a"}
-# A FLOW WHOSE TARGET GOES AWAY. Moving the target itself leaves its
-# parent unsettled, so the address names nothing in the evaluated
-# document and the link refuses -- the address, not the flow, is what
-# the document got wrong. Moving the target's PARENT hides the parent
-# where it stands, so the address still names the node, the template
-# meets it, and the moved copy carries it.
-flow-target-moved-away	errc	a: {t: {}}\nb: relate({k:1}) & path($.a.t)\na: move($.a.t)	rel_unresolved
+# A FLOW WHOSE TARGET GOES AWAY. Moving the target, or its PARENT,
+# hides it where it stands, so the address still names the node, the
+# template meets it, and the moved copy carries it. Moving the target
+# into its own parent is a cycle, as any path from a place to beneath it
+# is.
+flow-lands-then-its-target-moves	gens	a: {t: {}}\nb: relate({k:1}) & path($.a.t)\nc: move($.a.t)	{"a":{},"b":"$.a.t","c":{"k":1}}
+flow-target-moved-into-its-parent	errc	a: {t: {}}\nb: relate({k:1}) & path($.a.t)\na: move($.a.t)	path_cycle
 flow-lands-then-its-parent-moves	gens	a: {t: {}}\nb: relate({k:1}) & path($.a.t)\nc: move($.a)	{"b":"$.a.t","c":{"t":{"k":1}}}
 # A preference sends the links in its own value only where that value stands:
 # beside a peer that refuses it the preference stands as its parent type, which

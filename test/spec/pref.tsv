@@ -686,6 +686,11 @@ own-place-alone	errc	n: $.n.a	ref
 own-place-pref-in-a-template	errc	x: {&: {n: pref(.n) & integer}, k: {}}	path_cycle
 own-place-pref-of-a-sum-in-a-template	errc	x: {&: {n: pref(.n + 1) & integer}, k: {}}	path_cycle
 own-place-pref-read-back-in-a-template	errc	x: {&: {n: pref(.m) & integer, m: .n}, k: {}}	path_cycle
+# A `match` gives such a value once evaluation takes the result, so it's refused then.
+own-place-pref-of-a-result	errc	x: {n: pref(match(1, 2, 2, .n)) & integer}	path_cycle
+own-place-pref-in-a-result	errc	x: {n: match(1, 2, 2, pref(.m)) & integer, m: .n}	path_cycle
+own-place-call-of-a-result	errc	x: {n: upper(match(1, 2, "a", .n))}	path_cycle
+own-place-call-in-a-result	errc	x: {n: match(1, 2, "a", upper(.m)), m: .n}	path_cycle
 
 # A published name is a member too, and each keeps its body's paths to its own place.
 published-name-with-a-default-that-reads-its-place	gens	%T: *{n: .k} | {}\nx: {&: %T, p: {k: 2}}	{"T":{},"x":{"p":{"k":2,"n":2}}}

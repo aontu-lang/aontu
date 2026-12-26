@@ -246,12 +246,23 @@ Four notes on how the budgets behave, and one caveat:
   `path-cycle-func-routed`, `-msg` and `path-cycle-func-chain`
   rows: together with `path-cycle-func-no-cycle`, which pins that an
   ordinary function chain is still not a cycle.
-- A cycle that needs two results of one `match` is no cycle, and telling
-  the results apart has a bound of its own, the same in both ports: 1000
-  paths followed on the way to one place, and 1000 searches of the places
-  that lead to each other. Past either, the engine answers `path_cycle`
-  for the first cycle it found, as if one result closed it, and no option
-  raises the bound. The shared `path-cycle-past-*` rows pin it.
+- A cycle that needs two results of one `match`, or two arms of one
+  choice, is no cycle, and telling them apart has a bound of its own, the
+  same in both ports: 1000 searches of the places that lead to each other,
+  100 ways to what stands at one place or to one member, 100 sets of arms
+  for an `each` to count its elements in, and 100000 steps down the paths
+  and names that lead there. A chain of 1000 places that take their
+  members from each other uses up the steps. Past any of these, the
+  engine answers `path_cycle` for the first cycle it found, as if one
+  result closed it, and no option raises the bound. The shared
+  `path-cycle-past-*` rows pin the first. Each use of a name is a choice
+  of its own for the first half of those steps. Past that, the uses left
+  count as one, and evaluation answers for a cycle that needs two arms of
+  that one.
+- The search for cycles before evaluation takes 100000 such steps too,
+  and leaves a cycle further on to evaluation, which the pass budget
+  bounds. It follows 32 links to a value that could be absent, and leaves
+  what stands past them to evaluation too.
 - `unify_cycle` remains *suspicion*, not proof, which is why it is class
   `budget` and not `reference`: the revisit bound cannot distinguish a
   genuine cycle from a model too large to settle within it. A legal

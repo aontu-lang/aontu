@@ -8,6 +8,94 @@ each change affects.
 
 ## Unreleased
 
+### A cycle in one arm of a choice is the schema's error, wherever it stands
+
+Both engines and the definition (ruling 139: #1228, #1255). No data
+completes an arm that closes a path cycle, so the document is refused
+whichever arm the data takes, as `a: $.a | 1` already was. **This is
+breaking.** Below the top both engines missed such an arm. They left the
+choice waiting, or took the arm beside it:
+
+| Document | 0.77.1 | Now |
+|---|---|---|
+| `x: {k: 1} & ({k: "never", a: $.y} \| {a: 1})`, `y: $.x.a` | `{"x": {"a": 1, "k": 1}, "y": 1}` | `path_cycle` |
+| `x: {a: .a} \| {z: 1}` | `disjunct_no_gen` | `path_cycle` |
+| `x: {k: {}, &: {a: maybe(.a) \| 3}}` | `{"x": {"k": {"a": 3}}}` | `path_cycle` |
+| `x: {k: {}, &: {a: .a + 1}}` | `mapval_no_gen` | `path_cycle` |
+| `a: {t: {k: 1}} & copy($.a.t)` | `mapval_no_gen` | `path_cycle` |
+| `a: each(filter([1], .b), 1)` | `{"a": []}` | `path_cycle` |
+
+The search reads a document place by place now, as the definition does:
+what stands at each, what it needs first, and which arms lead there. So
+it finds more than the arms of a choice. A spread's template counts at
+each member that uses it (#1322), and so does a spread that is a path in
+a sealed or marked map (#1272). A path, a `copy()` or a `move()` that
+reads what stands beneath its own place is a cycle, as a generator's
+source is. A result a waiting `match` could take counts with the
+generators in it, and with an arm of its own. The condition of a
+`filter` that is a generator's source is read as any other `filter`'s,
+which is the part of ruling 141 (#1230) that comes with this one. Once
+the tree settles the search runs over every path left in it, so it also
+finds cycles that only evaluation brings out: through the keys an `each`
+makes for a `pack`, or a source that a settled `match` gives a
+generator.
+
+What closes no cycle keeps its answer. No data takes two arms of one
+choice, so `x: {a: $.x.b, b: 1} | {a: 1, b: $.x.a}` is
+`{"x": {"a": 1, "b": 1}}`. Each use of a name chooses for itself,
+though, so a cycle can take one arm at one use and another at the next.
+A path to a place where nothing stands names nothing, so `n: $.n.a | 3`
+is 3. A result a `match` doesn't take closes none where a path above, a
+call, a template, an arm, or a member of a name leads to it, so with
+`x: {a: $.y}` and `z: $.x`, `y: match(1, 1, 1, $.z.a)` is still 1. Only
+evaluation can say which result that is, so a cycle through the one a
+settled `match` does take can still be missed there (ruling 143, #1232).
+
+A `match` in a generator's template chooses where the template lands, by
+the member it's handed and the keys there. So
+`x: pack({q: 1, r: 2}, {b: match(_, 1, $.y, 1)}) | {z: 1}` is refused
+beside `y: maybe($.x.q.b)`, whose member is 1, and keeps its answer
+beside `y: maybe($.x.r.b)`. Both engines leave such a `match` to
+evaluation where the generator's source still waits, and in a result
+that isn't taken yet where the `match` chooses by a member beside it.
+The definition refuses a cycle there (#1232).
+
+A template closes a cycle only at a member that takes it. A generator
+makes none for a member of its source that is marked `hide()` or
+`type()`, that is optional and generates nothing, or that a `filter`
+drops, so `x: pack({k: hide(1)}, {a: .a})` is still `{"x": {}}`. A
+spread meets each member but an absent one or a `nil`. Where the text
+leaves it open whether a member is there, evaluation says. A list closes
+up over a hidden element here, as it does for a path. So
+`x: [hide({a: $.y}), 1]` beside `y: maybe($.x.0.a)`, which both engines
+refused, is `{"x": [1]}`, and the cycle in `x: [hide(1), {a: .a}]` is
+reported at `$.x.0.a`. Both engines still make a generator's member for
+an absent one of a map, so a template that reads its own place is a
+cycle there (#1330).
+
+The search has limits: 100 ways to take arms on the way to one place or
+one member, 100 sets of arms for an `each` to count its elements in, a
+chain of 1000 places that take their members from each other, and 100000
+steps in all, beside the 1000 searches of one knot of places it had. The
+limit on the paths followed to one place is gone, so choices that double
+the ways there no longer make a cycle where none is.
+
+The definition moves where both engines stood. It dropped an arm whose
+generator read beneath its own place, and answered for the arm beside
+it. It also asks for cycles of the document as it's written now, not of
+what its rounds leave, so it finds those that ran through a call over a
+`match` that waits (#1203), a result written as a path (#1206), a
+pattern (#1269), a spread that is a path (#1273), and a `match` that
+reads its own place (#1183).
+
+Rows: `ac0` on in `test/spec/def-path.tsv` and in
+`test/spec/def-gen.tsv`, and four of a value that reads its own place
+through a result, in `test/spec/pref.tsv`. Six rows of
+`test/spec/def-path.tsv` move (`wc219` to `wc224`), two of
+`test/spec/maybe.tsv`, and one each of `test/spec/refer.tsv` and
+`test/spec/budget.tsv`. Two new ones in `test/spec/vet.tsv` hold the
+place a cycle in a list with a hidden element is reported at.
+
 ### The formatter puts two spaces between joined trailing comments
 
 Both engines (ruling 156). Where a map loses its braces, the comment
