@@ -1655,8 +1655,8 @@ until the phase that encodes it lands.
    stands, refuses every value (`Judge.nothing`), generates nothing,
    and the meet makes it `nil` against all but `any` (`nothingOr`).
    `bndOf` in `spec/Aontu/Verdict.lean` makes it of a bound over an
-   argument outside its domain, a kind, a bound, a pattern and a meet
-   among them (`Val.noEnd`), and refuses a bound over a choice
+   argument outside its domain, a kind, a bound, a pattern, a trial and
+   a meet among them (`Val.noEnd`), and refuses a bound over a choice
    (`Val.isChoice`). Rows bd45 to bd71 and bd78 to bd80 read `invalid`
    where they read `error`, ten cases join them as rows bd102 to
    bd131, and both ports answer every row as the definition does
@@ -1666,7 +1666,10 @@ until the phase that encodes it lands.
    trial admits no size (`Val.unsized` in `spec/Aontu/Admits.lean`), as
    both ports refuse either its argument, and `resolveD` makes such a
    size `Val.nothing`, as `bndOf` makes a bound, so that it refuses at
-   the meet. Fourteen cases join the rows as bd132 to bd173.
+   the meet. Fourteen cases join the rows as bd132 to bd173. A trial
+   alone in a bound, as in `min(contains(2))`, was left out of
+   `Val.noEnd`, so the schema was refused where both ports refuse the
+   data; it joined on 2026-12-26, with rows cz0 on.
 29. **A call over a hole the document leaves unfilled.** Raised
    2026-10-24 by decision 21's build. The definition fills a hole from
    the document alone, and reads a call over a hole that no peer in the

@@ -459,6 +459,15 @@ definition refused the schema:
 
 The rows from `cy0` on of `test/spec/def-path.tsv` hold each form.
 
+### The definition makes a bound over a trial admit nothing
+
+The definition; both engines stand. A trial names no end for a bound, so
+`min(contains(2))` admits nothing, as `min(integer)` does, and data that
+meets it is `invalid`. The definition refused the schema, an `error`
+whatever the data. The same holds of `nof`, `must`, `when` and `rest`,
+and of a path to a field that `contains` alone holds. The rows from `cz0`
+on of `test/spec/def-path.tsv` hold each form.
+
 ### The definition reads a hidden member in a trial
 
 The definition (ruling 162 of the language plan); both engines stand. A

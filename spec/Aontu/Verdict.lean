@@ -1433,13 +1433,14 @@ def Val.boundEnd? : Val → Option Bound
 
 /-- Whether a term in normal form can name no bound's end at all: a
 boolean, `null`, a map or a list, a kind or `any`, a bound, a pattern,
-a meet, or an atom that admits nothing. -/
+a trial, a meet, or an atom that admits nothing. -/
 def Val.noEnd : Val → Bool
   | .lit (.bool _) | .lit .null | .map _ _ _ | .list _ _ _ => true
   | .integer | .float | .biginteger | .bigdecimal | .number | .string | .anyString | .boolean
   | .mapKind | .listKind | .pathKind | .typedKind _ | .any => true
   | .min _ | .max _ | .above _ | .beneath _ | .neq _ | .mulof _ | .len _ | .unique _ => true
   | .re _ | .format _ | .grammar _ | .meet _ _ | .nothing => true
+  | .nof _ _ | .must _ _ | .when _ _ _ | .contains _ _ | .rest _ _ => true
   | _ => false
 
 /-- A disjunction in normal form whose arms are one arm of rank `0`

@@ -8770,8 +8770,8 @@ its arguments, as both engines read `neq([1, 3])` as `neq(1, 3)`, so
 elements is no argument either, so `neq([1 | 3])` is an error. A list
 among them, and an empty list, name no end.
 
-A boolean, `null`, a container, a kind, a bound, a pattern or a meet
-names no end, and neither do a number and a string together under
+A boolean, `null`, a container, a kind, a bound, a pattern, a trial or a
+meet names no end, and neither do a number and a string together under
 `neq`, so a bound over one is outside its domain and admits nothing,
 however its argument is written, as both engines answer. Nor does a
 written `nil`, so `min(nil)` and `neq(nil, 2)` refuse `1`, as

@@ -4215,6 +4215,70 @@ cy134	verdict	"r": {"a": integer, "b": match(.a, 2, integer, 4), "c": neq(.b)}	{
 cy135	verdict	"a": string, "c": (integer) & (min(match($.a, 2, 3)))	{}	{"verdict":"error"}
 cy136	verdict	"a": string, "c": (integer) & (min(match($.a, 2, 3)))	{}	{"verdict":"error","opts":{"noFill":true}}
 cy137	verdict	"a": string, "c": (integer) & (min(match($.a, 2, 3)))	{}	{"verdict":"error","opts":{"partial":true}}
+# A trial names no end, so a bound over one admits nothing, in rows cz0 on.
+cz0	verdict	"c": min(contains(2))	{"c": 3}	{"verdict":"invalid"}
+cz1	verdict	"c": min(contains(2))	{"c": 3}	{"verdict":"invalid","opts":{"noFill":true}}
+cz2	verdict	"c": min(contains(2))	{"c": 3}	{"verdict":"invalid","opts":{"partial":true}}
+cz3	verdict	"c": min(contains(2))	{}	{"verdict":"incomplete"}
+cz4	verdict	"c": min(contains(2))	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+cz5	verdict	"c": min(contains(2))	{}	{"verdict":"valid","opts":{"partial":true}}
+cz6	verdict	"c"?: min(contains(2))	{}	{"verdict":"valid"}
+cz7	verdict	"c"?: min(contains(2))	{}	{"verdict":"valid","opts":{"noFill":true}}
+cz8	verdict	"c"?: min(contains(2))	{}	{"verdict":"valid","opts":{"partial":true}}
+cz9	verdict	"c": min(nof(0, 1))	{"c": 3}	{"verdict":"invalid"}
+cz10	verdict	"c": min(nof(0, 1))	{"c": 3}	{"verdict":"invalid","opts":{"noFill":true}}
+cz11	verdict	"c": min(nof(0, 1))	{"c": 3}	{"verdict":"invalid","opts":{"partial":true}}
+cz12	verdict	"c": min(must(integer, "m"))	{"c": 3}	{"verdict":"invalid"}
+cz13	verdict	"c": min(must(integer, "m"))	{"c": 3}	{"verdict":"invalid","opts":{"noFill":true}}
+cz14	verdict	"c": min(must(integer, "m"))	{"c": 3}	{"verdict":"invalid","opts":{"partial":true}}
+cz15	verdict	"c": min(must(2, "m"))	{"c": 3}	{"verdict":"invalid"}
+cz16	verdict	"c": min(must(2, "m"))	{"c": 3}	{"verdict":"invalid","opts":{"noFill":true}}
+cz17	verdict	"c": min(must(2, "m"))	{"c": 3}	{"verdict":"invalid","opts":{"partial":true}}
+cz18	verdict	"c": min(when(1, 2))	{"c": 3}	{"verdict":"invalid"}
+cz19	verdict	"c": min(when(1, 2))	{"c": 3}	{"verdict":"invalid","opts":{"noFill":true}}
+cz20	verdict	"c": min(when(1, 2))	{"c": 3}	{"verdict":"invalid","opts":{"partial":true}}
+cz21	verdict	"c": min(when(1, 2, 3))	{"c": 3}	{"verdict":"invalid"}
+cz22	verdict	"c": min(when(1, 2, 3))	{"c": 3}	{"verdict":"invalid","opts":{"noFill":true}}
+cz23	verdict	"c": min(when(1, 2, 3))	{"c": 3}	{"verdict":"invalid","opts":{"partial":true}}
+cz24	verdict	"c": max(contains(2))	{"c": 3}	{"verdict":"invalid"}
+cz25	verdict	"c": max(contains(2))	{"c": 3}	{"verdict":"invalid","opts":{"noFill":true}}
+cz26	verdict	"c": max(contains(2))	{"c": 3}	{"verdict":"invalid","opts":{"partial":true}}
+cz27	verdict	"c": above(contains(2))	{"c": 3}	{"verdict":"invalid"}
+cz28	verdict	"c": above(contains(2))	{"c": 3}	{"verdict":"invalid","opts":{"noFill":true}}
+cz29	verdict	"c": above(contains(2))	{"c": 3}	{"verdict":"invalid","opts":{"partial":true}}
+cz30	verdict	"c": below(contains(2))	{"c": 3}	{"verdict":"invalid"}
+cz31	verdict	"c": below(contains(2))	{"c": 3}	{"verdict":"invalid","opts":{"noFill":true}}
+cz32	verdict	"c": below(contains(2))	{"c": 3}	{"verdict":"invalid","opts":{"partial":true}}
+cz33	verdict	"c": mulof(contains(2))	{"c": 3}	{"verdict":"invalid"}
+cz34	verdict	"c": mulof(contains(2))	{"c": 3}	{"verdict":"invalid","opts":{"noFill":true}}
+cz35	verdict	"c": mulof(contains(2))	{"c": 3}	{"verdict":"invalid","opts":{"partial":true}}
+cz36	verdict	"c": neq(contains(2))	{"c": 3}	{"verdict":"invalid"}
+cz37	verdict	"c": neq(contains(2))	{"c": 3}	{"verdict":"invalid","opts":{"noFill":true}}
+cz38	verdict	"c": neq(contains(2))	{"c": 3}	{"verdict":"invalid","opts":{"partial":true}}
+cz39	verdict	"c": neq(1, contains(2))	{"c": 3}	{"verdict":"invalid"}
+cz40	verdict	"c": neq(1, contains(2))	{"c": 3}	{"verdict":"invalid","opts":{"noFill":true}}
+cz41	verdict	"c": neq(1, contains(2))	{"c": 3}	{"verdict":"invalid","opts":{"partial":true}}
+cz42	verdict	"r": {"c": min(.b), "b": contains(2)}	{"r": {"c": 3, "b": [1, 2]}}	{"verdict":"invalid"}
+cz43	verdict	"r": {"c": min(.b), "b": contains(2)}	{"r": {"c": 3, "b": [1, 2]}}	{"verdict":"invalid","opts":{"noFill":true}}
+cz44	verdict	"r": {"c": min(.b), "b": contains(2)}	{"r": {"c": 3, "b": [1, 2]}}	{"verdict":"invalid","opts":{"partial":true}}
+cz45	verdict	"r": {"c": min(.b), "b": contains(2)}	{}	{"verdict":"incomplete"}
+cz46	verdict	"r": {"c": min(.b), "b": contains(2)}	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+cz47	verdict	"r": {"c": min(.b), "b": contains(2)}	{}	{"verdict":"valid","opts":{"partial":true}}
+cz48	verdict	"r": {"c": min(min(.b)), "b": contains(2)}	{"r": {"c": 3, "b": [1, 2]}}	{"verdict":"invalid"}
+cz49	verdict	"r": {"c": min(min(.b)), "b": contains(2)}	{"r": {"c": 3, "b": [1, 2]}}	{"verdict":"invalid","opts":{"noFill":true}}
+cz50	verdict	"r": {"c": min(min(.b)), "b": contains(2)}	{"r": {"c": 3, "b": [1, 2]}}	{"verdict":"invalid","opts":{"partial":true}}
+cz51	verdict	"c": (string) | (min(contains(2)))	{"c": "a"}	{"verdict":"valid"}
+cz52	verdict	"c": (string) | (min(contains(2)))	{"c": "a"}	{"verdict":"valid","opts":{"noFill":true}}
+cz53	verdict	"c": (string) | (min(contains(2)))	{"c": "a"}	{"verdict":"valid","opts":{"partial":true}}
+cz54	verdict	"c": (string) | (min(contains(2)))	{"c": 3}	{"verdict":"invalid"}
+cz55	verdict	"c": (string) | (min(contains(2)))	{"c": 3}	{"verdict":"invalid","opts":{"noFill":true}}
+cz56	verdict	"c": (string) | (min(contains(2)))	{"c": 3}	{"verdict":"invalid","opts":{"partial":true}}
+cz57	verdict	"c": (integer) & (must(min(contains(2)), "m"))	{"c": 3}	{"verdict":"invalid"}
+cz58	verdict	"c": (integer) & (must(min(contains(2)), "m"))	{"c": 3}	{"verdict":"invalid","opts":{"noFill":true}}
+cz59	verdict	"c": (integer) & (must(min(contains(2)), "m"))	{"c": 3}	{"verdict":"invalid","opts":{"partial":true}}
+cz60	verdict	"c": (integer) & (min(contains(2)))	{"c": 3}	{"verdict":"error"}
+cz61	verdict	"c": (integer) & (min(contains(2)))	{"c": 3}	{"verdict":"error","opts":{"noFill":true}}
+cz62	verdict	"c": (integer) & (min(contains(2)))	{"c": 3}	{"verdict":"error","opts":{"partial":true}}
 # No data takes two results of a `match`, so a cycle has to close within one
 # (decision 158), in rows ra0 on; `match`es that choose by the same subject
 # and patterns take the same result, so they are read as one.

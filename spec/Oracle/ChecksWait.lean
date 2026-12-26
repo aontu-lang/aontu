@@ -319,6 +319,27 @@ def waitMatchCases : List (Decls × Val × Data) :=
   [([], own, d [("a", j 2), ("b", j 5), ("c", j 6)]), ([], own, d [("a", j 2), ("b", j 5), ("c", j 5)]), ([], own, d [("a", j 2), ("c", j 6)])] ++
   [([], c_ .string (.meet i (mn (.select (p ["a"]) [(int 2, int 3)] none))), e)]
 
+/-- A trial names no end, so a bound over one admits nothing and the data
+that meets it is refused: each trial under a bound, each bound over one,
+written there or read by a path, in an arm, a trial and an optional field
+left out. A kind of number beside it is the schema's error. -/
+def boundOverTrialCases : List (Decls × Val × Data) :=
+  let i : Val := .integer
+  let ct : Val := .contains (int 2) (.min (nb 1))
+  let mn (v : Val) : Val := bnd .min [v]
+  let c_ (v : Val) : Val := m [("c", v)]
+  let c3 : Data := dm [("c", j 3)]
+  let r (b c : Val) : Val := m [("r", m [("c", c), ("b", b)])]
+  let b2 : Data := dm [("r", dm [("c", j 3), ("b", jl [j 1, j 2])])]
+  [([], c_ (mn ct), c3), ([], c_ (mn ct), dm []), ([], .map [("c", true, mn ct)] none false, dm []),
+   ([], c_ (mn (.nof (int 0) [int 1])), c3), ([], c_ (mn (.must i "m")), c3), ([], c_ (mn (.must (int 2) "m")), c3),
+   ([], c_ (mn (.when (int 1) (int 2) none)), c3), ([], c_ (mn (.when (int 1) (int 2) (some (int 3)))), c3),
+   ([], c_ (bnd .max [ct]), c3), ([], c_ (bnd .above [ct]), c3), ([], c_ (bnd .below [ct]), c3),
+   ([], c_ (bnd .mulof [ct]), c3), ([], c_ (bnd .neq [ct]), c3), ([], c_ (bnd .neq [int 1, ct]), c3),
+   ([], r ct (mn (rel 1 ["b"])), b2), ([], r ct (mn (rel 1 ["b"])), dm []), ([], r ct (mn (mn (rel 1 ["b"]))), b2),
+   ([], c_ (or2_ .string (mn ct)), dm [("c", js "a")]), ([], c_ (or2_ .string (mn ct)), c3),
+   ([], c_ (.meet i (.must (mn ct) "m")), c3), ([], c_ (.meet i (mn ct)), c3)]
+
 def checksWaitRows : IO Unit := do
   IO.println "# A check over a path to a field with no value yet waits for the data (ruling"
   IO.println "# 163, decision 164), in rows ck0 on: each bound, a size, a count and a check"
@@ -330,3 +351,5 @@ def checksWaitRows : IO Unit := do
   pathRows "cx" waitChainCases
   IO.println "# A check over a `match` that waits on its subject waits too, in rows cy0 on."
   pathRows "cy" waitMatchCases
+  IO.println "# A trial names no end, so a bound over one admits nothing, in rows cz0 on."
+  pathRows "cz" boundOverTrialCases

@@ -10318,8 +10318,8 @@ The definition reads a bound over a term as the bound itself once each
 argument reads as a number or a string, by `bndOf` in
 [`spec/Aontu/Verdict.lean`](../spec/Aontu/Verdict.lean). An argument
 outside the bound's domain, a written `nil`, a boolean, `null`, a
-container, a kind, a bound, a pattern or a meet, or a number and a
-string together under `neq`, makes a bound that admits nothing, whatever
+container, a kind, a bound, a pattern, a trial or a meet, or a number and
+a string together under `neq`, makes a bound that admits nothing, whatever
 form the argument takes, so data that meets it is `invalid`, and in a `filter`'s
 condition it refuses each member the condition tries. An argument that is
 or holds a path to a field with no value yet makes no bound:
