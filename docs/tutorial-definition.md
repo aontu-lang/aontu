@@ -11792,9 +11792,12 @@ def Decls.preparedFrom (ds : Decls) (r : Decls → Val → List Val) (root : Val
     (L : Decls × Val) : Decls × Val :=
   let isBody (n : String) : Bool := ds.withRel.any (·.1 == n)
   let places := L.1.usePlaces L.2
-  let orNames := (L.1.filter fun d => !isBody d.1 && !(d.2.armNodes []).isEmpty).map (·.1)
-  let T := L.2.unfoldAt orNames.contains fun n => expandF L.1 1 (.alias n)
-  let P := (L.1.membersRead (L.1.armsRead W root [] [] T) root []).distributed
+  let nb := L.1.nodeBodies
+  let read (v : Val) : Val := (v.besideMet nb).distributed
+  let orNames := (L.1.filter fun d => !isBody d.1 &&
+    (!((read d.2).armNodes []).isEmpty || (d.2.readsPlace && d.2.holdsBody nb))).map (·.1)
+  let T := ((L.2.unfoldAt orNames.contains fun n => expandF L.1 1 (.alias n)).landChoices (·.holdsBody nb) []).besideMet nb
+  let P := read (L.1.membersRead (L.1.armsRead W root [] [] T) root [])
   let ns := P.armNodes []
   let armRoot (n : List ℕ × List Seg × Val) (a : Val) : Val := L.1.treeAt r (P.chooseAt n.1 a) n.2.1
   let reached := L.1.reached T root ++ L.1.armsReached root [] T ++
@@ -11805,7 +11808,7 @@ def Decls.preparedFrom (ds : Decls) (r : Decls → Val → List Val) (root : Val
     ns.flatMap fun n => n.2.2.nodeArms.flatMap fun a =>
       L.1.reached a.2 (armRoot n a.2) ++ L.1.armsReached (armRoot n a.2) [] a.2
   let ds' : Decls := L.1.map fun d =>
-    (d.1, if isBody d.1 then (L.1.ownRead W d).distributed
+    (d.1, if isBody d.1 then read (L.1.ownRead W (d.1, d.2.landChoices (·.holdsBody nb) []))
       else if reached.contains d.1 then (L.1.copyArms W root places d).neutral
       else if d.2.relTable then d.2.neutral else d.2)
   let armUses := (List.range L.1.length).foldl
@@ -12097,16 +12100,27 @@ rank weaker, so that the reading still lifts what the value reads as
 <!-- test: quote spec/Aontu/Paths.lean -->
 ```lean
 def Val.meetOrs (v : Val) : Val :=
-  match v.splitOrs.1 ++ (v.splitOrs.2.filter Val.isPrefB).map Val.prefArms with
-  | as :: more =>
-    if 2 ≤ more.length + 1 &&
-        (v.splitOrs.1.any (·.any (·.2.armReads)) ||
-          (v.splitOrs.2.filter Val.isPrefB).any (·.nodeArms.any (·.2.armReads))) then
-      .or ((more.foldl orMeet as).map
-        fun p => (p.1, (v.splitOrs.2.filter fun c => !c.isPrefB).foldl .meet p.2))
-    else v
-  | [] => v
+  if v.conjunctAny Val.isNodeB then
+    let prefs := v.splitOrs.2.filter Val.isPrefB
+    let others := v.splitOrs.2.filter fun c => !c.isPrefB
+    let reads := others.any Val.readsPlace
+    match v.splitOrs.1 ++ prefs.map (if reads then Val.prefAlone else Val.prefArms) with
+    | as :: more =>
+      if reads || (!more.isEmpty && (v.splitOrs.1.any (·.any (·.2.armReads)) ||
+          prefs.any (·.nodeArms.any (·.2.armReads)))) then
+        .or ((more.foldl orMeet as).map fun p => (p.1, others.foldl .meet p.2))
+      else v
+    | [] => v
+  else v
 ```
+
+A conjunct that is no arm is a disjunction of one, so a member that
+reads its place beside one disjunction is met with each of its arms too:
+in `x: ({k: 1} | {k: 2}) & {a: .k}`, `a` reads `1` in one arm and `2` in
+the other, as `{a: .k} | string` would (ruling 166). Where the two are
+written apart, as a template and the member it lands on, two statements,
+or a name for the disjunction and the member beside it, the definition
+brings them together first (`Val.besideMet`).
 
 `orMeet` ranks the arms it makes as the meet ranks them, the stronger
 side outermost and two sides of one rank as `nodeTie` meets them, so a

@@ -3006,7 +3006,9 @@ dr89	verdict	"a": *(maybe($.gone)) | (3)	{"a": 3}	{"verdict":"valid","opts":{"pa
 # choice that may supply it, and names nothing where only a check stands beside it,
 # in rows ba774 on. Two paths that print alike but for their quotes are two, in
 # rows ba801 on. A default's parent type lifts a member the default holds as the
-# default alone holds it (ruling 167), in rows ba828 on.
+# default alone holds it (ruling 167), in rows ba828 on. A member beside a choice
+# that reads a key only the arms hold reads it in each arm (ruling 166), in rows
+# ba930 on.
 ba0	verdict	"x": ((({"k": 1}) | ({"k": 2})) & ({"a": .k})) & ({"k": 2})	{}	{"verdict":"valid"}
 ba1	verdict	"x": ((({"k": 1}) | ({"k": 2})) & ({"a": .k})) & ({"k": 2})	{}	{"verdict":"incomplete","opts":{"noFill":true}}
 ba2	verdict	"x": ((({"k": 1}) | ({"k": 2})) & ({"a": .k})) & ({"k": 2})	{}	{"verdict":"valid","opts":{"partial":true}}
@@ -3937,6 +3939,261 @@ ba926	verdict	"x": (*{"a": number, "b": .a}) & (({"a": 5}) | (string))	{"x": {"a
 ba927	verdict	"x": (*{"a": number, "b": .a}) & (*{"a": 5})	{"x": {"a": 6, "b": 2.5}}	{"verdict":"invalid"}
 ba928	verdict	"x": (*{"a": number, "b": .a}) & (*{"a": 5})	{"x": {"a": 6, "b": 2.5}}	{"verdict":"invalid","opts":{"noFill":true}}
 ba929	verdict	"x": (*{"a": number, "b": .a}) & (*{"a": 5})	{"x": {"a": 6, "b": 2.5}}	{"verdict":"invalid","opts":{"partial":true}}
+ba930	verdict	"x": (({"k": 1}) | ({"k": 2})) & ({"a": .k})	{}	{"verdict":"incomplete"}
+ba931	verdict	"x": (({"k": 1}) | ({"k": 2})) & ({"a": .k})	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+ba932	verdict	"x": (({"k": 1}) | ({"k": 2})) & ({"a": .k})	{}	{"verdict":"valid","opts":{"partial":true}}
+ba933	verdict	"x": (({"k": 1}) | ({"k": 2})) & ({"a": .k})	{"x": {"k": 2, "a": 2}}	{"verdict":"valid"}
+ba934	verdict	"x": (({"k": 1}) | ({"k": 2})) & ({"a": .k})	{"x": {"k": 2, "a": 2}}	{"verdict":"valid","opts":{"noFill":true}}
+ba935	verdict	"x": (({"k": 1}) | ({"k": 2})) & ({"a": .k})	{"x": {"k": 2, "a": 2}}	{"verdict":"valid","opts":{"partial":true}}
+ba936	verdict	"x": (({"k": 1}) | ({"k": 2})) & ({"a": .k})	{"x": {"k": 2, "a": 1}}	{"verdict":"invalid"}
+ba937	verdict	"x": (({"k": 1}) | ({"k": 2})) & ({"a": .k})	{"x": {"k": 2, "a": 1}}	{"verdict":"invalid","opts":{"noFill":true}}
+ba938	verdict	"x": (({"k": 1}) | ({"k": 2})) & ({"a": .k})	{"x": {"k": 2, "a": 1}}	{"verdict":"invalid","opts":{"partial":true}}
+ba939	verdict	"x": ({"a": .k}) & (({"k": 1}) | ({"k": 2}))	{}	{"verdict":"incomplete"}
+ba940	verdict	"x": ({"a": .k}) & (({"k": 1}) | ({"k": 2}))	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+ba941	verdict	"x": ({"a": .k}) & (({"k": 1}) | ({"k": 2}))	{}	{"verdict":"valid","opts":{"partial":true}}
+ba942	verdict	"x": ({"a": .k}) & (({"k": 1}) | ({"k": 2}))	{"x": {"k": 2, "a": 2}}	{"verdict":"valid"}
+ba943	verdict	"x": ({"a": .k}) & (({"k": 1}) | ({"k": 2}))	{"x": {"k": 2, "a": 2}}	{"verdict":"valid","opts":{"noFill":true}}
+ba944	verdict	"x": ({"a": .k}) & (({"k": 1}) | ({"k": 2}))	{"x": {"k": 2, "a": 2}}	{"verdict":"valid","opts":{"partial":true}}
+ba945	verdict	"x": ({"a": .k}) & (({"k": 1}) | ({"k": 2}))	{"x": {"k": 2, "a": 1}}	{"verdict":"invalid"}
+ba946	verdict	"x": ({"a": .k}) & (({"k": 1}) | ({"k": 2}))	{"x": {"k": 2, "a": 1}}	{"verdict":"invalid","opts":{"noFill":true}}
+ba947	verdict	"x": ({"a": .k}) & (({"k": 1}) | ({"k": 2}))	{"x": {"k": 2, "a": 1}}	{"verdict":"invalid","opts":{"partial":true}}
+ba948	verdict	"x": (({"k": 1}) | ({"k": 2})) & (({"a": .k}) | (string))	{}	{"verdict":"incomplete"}
+ba949	verdict	"x": (({"k": 1}) | ({"k": 2})) & (({"a": .k}) | (string))	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+ba950	verdict	"x": (({"k": 1}) | ({"k": 2})) & (({"a": .k}) | (string))	{}	{"verdict":"valid","opts":{"partial":true}}
+ba951	verdict	"x": (({"k": 1}) | ({"k": 2})) & (({"a": .k}) | (string))	{"x": {"k": 2, "a": 2}}	{"verdict":"valid"}
+ba952	verdict	"x": (({"k": 1}) | ({"k": 2})) & (({"a": .k}) | (string))	{"x": {"k": 2, "a": 2}}	{"verdict":"valid","opts":{"noFill":true}}
+ba953	verdict	"x": (({"k": 1}) | ({"k": 2})) & (({"a": .k}) | (string))	{"x": {"k": 2, "a": 2}}	{"verdict":"valid","opts":{"partial":true}}
+ba954	verdict	"x": (({"k": 1}) | ({"k": 2})) & (({"a": .k}) | (string))	{"x": {"k": 2, "a": 1}}	{"verdict":"invalid"}
+ba955	verdict	"x": (({"k": 1}) | ({"k": 2})) & (({"a": .k}) | (string))	{"x": {"k": 2, "a": 1}}	{"verdict":"invalid","opts":{"noFill":true}}
+ba956	verdict	"x": (({"k": 1}) | ({"k": 2})) & (({"a": .k}) | (string))	{"x": {"k": 2, "a": 1}}	{"verdict":"invalid","opts":{"partial":true}}
+ba957	verdict	"x": (*{"k": 1}) & ({"a": .k})	{}	{"verdict":"valid"}
+ba958	verdict	"x": (*{"k": 1}) & ({"a": .k})	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+ba959	verdict	"x": (*{"k": 1}) & ({"a": .k})	{}	{"verdict":"valid","opts":{"partial":true}}
+ba960	verdict	"x": (*{"k": 1}) & ({"a": .k})	{"x": {"k": 2, "a": 2}}	{"verdict":"valid"}
+ba961	verdict	"x": (*{"k": 1}) & ({"a": .k})	{"x": {"k": 2, "a": 2}}	{"verdict":"valid","opts":{"noFill":true}}
+ba962	verdict	"x": (*{"k": 1}) & ({"a": .k})	{"x": {"k": 2, "a": 2}}	{"verdict":"valid","opts":{"partial":true}}
+ba963	verdict	"x": (*{"k": 1}) & ({"a": .k})	{"x": {"k": 2, "a": 1}}	{"verdict":"invalid"}
+ba964	verdict	"x": (*{"k": 1}) & ({"a": .k})	{"x": {"k": 2, "a": 1}}	{"verdict":"invalid","opts":{"noFill":true}}
+ba965	verdict	"x": (*{"k": 1}) & ({"a": .k})	{"x": {"k": 2, "a": 1}}	{"verdict":"invalid","opts":{"partial":true}}
+ba966	verdict	"x": (*{"k": 1}) & ({"a": .k})	{"x": {"k": 2}}	{"verdict":"valid"}
+ba967	verdict	"x": (*{"k": 1}) & ({"a": .k})	{"x": {"k": 2}}	{"verdict":"incomplete","opts":{"noFill":true}}
+ba968	verdict	"x": (*{"k": 1}) & ({"a": .k})	{"x": {"k": 2}}	{"verdict":"valid","opts":{"partial":true}}
+ba969	verdict	"x": {"p": ({"k": 1}) | ({"k": 2}), &: {"a": .k}}	{}	{"verdict":"incomplete"}
+ba970	verdict	"x": {"p": ({"k": 1}) | ({"k": 2}), &: {"a": .k}}	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+ba971	verdict	"x": {"p": ({"k": 1}) | ({"k": 2}), &: {"a": .k}}	{}	{"verdict":"valid","opts":{"partial":true}}
+ba972	verdict	"x": {"p": ({"k": 1}) | ({"k": 2}), &: {"a": .k}}	{"x": {"p": {"k": 2, "a": 2}}}	{"verdict":"valid"}
+ba973	verdict	"x": {"p": ({"k": 1}) | ({"k": 2}), &: {"a": .k}}	{"x": {"p": {"k": 2, "a": 2}}}	{"verdict":"valid","opts":{"noFill":true}}
+ba974	verdict	"x": {"p": ({"k": 1}) | ({"k": 2}), &: {"a": .k}}	{"x": {"p": {"k": 2, "a": 2}}}	{"verdict":"valid","opts":{"partial":true}}
+ba975	verdict	"x": {"p": ({"k": 1}) | ({"k": 2}), &: {"a": .k}}	{"x": {"p": {"k": 2, "a": 1}}}	{"verdict":"invalid"}
+ba976	verdict	"x": {"p": ({"k": 1}) | ({"k": 2}), &: {"a": .k}}	{"x": {"p": {"k": 2, "a": 1}}}	{"verdict":"invalid","opts":{"noFill":true}}
+ba977	verdict	"x": {"p": ({"k": 1}) | ({"k": 2}), &: {"a": .k}}	{"x": {"p": {"k": 2, "a": 1}}}	{"verdict":"invalid","opts":{"partial":true}}
+ba978	verdict	"x": {"p": *{"k": 1}, &: {"a": .k}}	{}	{"verdict":"valid"}
+ba979	verdict	"x": {"p": *{"k": 1}, &: {"a": .k}}	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+ba980	verdict	"x": {"p": *{"k": 1}, &: {"a": .k}}	{}	{"verdict":"valid","opts":{"partial":true}}
+ba981	verdict	"x": {"p": *{"k": 1}, &: {"a": .k}}	{"x": {"p": {"k": 2, "a": 2}}}	{"verdict":"valid"}
+ba982	verdict	"x": {"p": *{"k": 1}, &: {"a": .k}}	{"x": {"p": {"k": 2, "a": 2}}}	{"verdict":"valid","opts":{"noFill":true}}
+ba983	verdict	"x": {"p": *{"k": 1}, &: {"a": .k}}	{"x": {"p": {"k": 2, "a": 2}}}	{"verdict":"valid","opts":{"partial":true}}
+ba984	verdict	"x": {"p": *{"k": 1}, &: {"a": .k}}	{"x": {"p": {"k": 2, "a": 1}}}	{"verdict":"invalid"}
+ba985	verdict	"x": {"p": *{"k": 1}, &: {"a": .k}}	{"x": {"p": {"k": 2, "a": 1}}}	{"verdict":"invalid","opts":{"noFill":true}}
+ba986	verdict	"x": {"p": *{"k": 1}, &: {"a": .k}}	{"x": {"p": {"k": 2, "a": 1}}}	{"verdict":"invalid","opts":{"partial":true}}
+ba987	verdict	"x": [({"k": 1}) | ({"k": 2}), &: {"a": .k}]	{}	{"verdict":"incomplete"}
+ba988	verdict	"x": [({"k": 1}) | ({"k": 2}), &: {"a": .k}]	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+ba989	verdict	"x": [({"k": 1}) | ({"k": 2}), &: {"a": .k}]	{}	{"verdict":"valid","opts":{"partial":true}}
+ba990	verdict	"x": [({"k": 1}) | ({"k": 2}), &: {"a": .k}]	{"x": [{"k": 2, "a": 2}]}	{"verdict":"valid"}
+ba991	verdict	"x": [({"k": 1}) | ({"k": 2}), &: {"a": .k}]	{"x": [{"k": 2, "a": 2}]}	{"verdict":"valid","opts":{"noFill":true}}
+ba992	verdict	"x": [({"k": 1}) | ({"k": 2}), &: {"a": .k}]	{"x": [{"k": 2, "a": 2}]}	{"verdict":"valid","opts":{"partial":true}}
+ba993	verdict	"x": [({"k": 1}) | ({"k": 2}), &: {"a": .k}]	{"x": [{"k": 2, "a": 1}]}	{"verdict":"invalid"}
+ba994	verdict	"x": [({"k": 1}) | ({"k": 2}), &: {"a": .k}]	{"x": [{"k": 2, "a": 1}]}	{"verdict":"invalid","opts":{"noFill":true}}
+ba995	verdict	"x": [({"k": 1}) | ({"k": 2}), &: {"a": .k}]	{"x": [{"k": 2, "a": 1}]}	{"verdict":"invalid","opts":{"partial":true}}
+ba996	verdict	%c = ({"k": 1}) | ({"k": 2})\n"x": (%c) & ({"a": .k})	{}	{"verdict":"incomplete"}
+ba997	verdict	%c = ({"k": 1}) | ({"k": 2})\n"x": (%c) & ({"a": .k})	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+ba998	verdict	%c = ({"k": 1}) | ({"k": 2})\n"x": (%c) & ({"a": .k})	{}	{"verdict":"valid","opts":{"partial":true}}
+ba999	verdict	%c = ({"k": 1}) | ({"k": 2})\n"x": (%c) & ({"a": .k})	{"x": {"k": 2, "a": 2}}	{"verdict":"valid"}
+ba1000	verdict	%c = ({"k": 1}) | ({"k": 2})\n"x": (%c) & ({"a": .k})	{"x": {"k": 2, "a": 2}}	{"verdict":"valid","opts":{"noFill":true}}
+ba1001	verdict	%c = ({"k": 1}) | ({"k": 2})\n"x": (%c) & ({"a": .k})	{"x": {"k": 2, "a": 2}}	{"verdict":"valid","opts":{"partial":true}}
+ba1002	verdict	%c = ({"k": 1}) | ({"k": 2})\n"x": (%c) & ({"a": .k})	{"x": {"k": 2, "a": 1}}	{"verdict":"invalid"}
+ba1003	verdict	%c = ({"k": 1}) | ({"k": 2})\n"x": (%c) & ({"a": .k})	{"x": {"k": 2, "a": 1}}	{"verdict":"invalid","opts":{"noFill":true}}
+ba1004	verdict	%c = ({"k": 1}) | ({"k": 2})\n"x": (%c) & ({"a": .k})	{"x": {"k": 2, "a": 1}}	{"verdict":"invalid","opts":{"partial":true}}
+ba1005	verdict	%c = ({"k": 1}) | ({"k": 2})\n"x": (%c) & (({"a": .k}) | (string))	{}	{"verdict":"incomplete"}
+ba1006	verdict	%c = ({"k": 1}) | ({"k": 2})\n"x": (%c) & (({"a": .k}) | (string))	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+ba1007	verdict	%c = ({"k": 1}) | ({"k": 2})\n"x": (%c) & (({"a": .k}) | (string))	{}	{"verdict":"valid","opts":{"partial":true}}
+ba1008	verdict	%c = ({"k": 1}) | ({"k": 2})\n"x": (%c) & (({"a": .k}) | (string))	{"x": {"k": 2, "a": 2}}	{"verdict":"valid"}
+ba1009	verdict	%c = ({"k": 1}) | ({"k": 2})\n"x": (%c) & (({"a": .k}) | (string))	{"x": {"k": 2, "a": 2}}	{"verdict":"valid","opts":{"noFill":true}}
+ba1010	verdict	%c = ({"k": 1}) | ({"k": 2})\n"x": (%c) & (({"a": .k}) | (string))	{"x": {"k": 2, "a": 2}}	{"verdict":"valid","opts":{"partial":true}}
+ba1011	verdict	%c = ({"k": 1}) | ({"k": 2})\n"x": (%c) & (({"a": .k}) | (string))	{"x": {"k": 2, "a": 1}}	{"verdict":"invalid"}
+ba1012	verdict	%c = ({"k": 1}) | ({"k": 2})\n"x": (%c) & (({"a": .k}) | (string))	{"x": {"k": 2, "a": 1}}	{"verdict":"invalid","opts":{"noFill":true}}
+ba1013	verdict	%c = ({"k": 1}) | ({"k": 2})\n"x": (%c) & (({"a": .k}) | (string))	{"x": {"k": 2, "a": 1}}	{"verdict":"invalid","opts":{"partial":true}}
+ba1014	verdict	%c = *{"k": 1}\n"x": (%c) & ({"a": .k})	{}	{"verdict":"valid"}
+ba1015	verdict	%c = *{"k": 1}\n"x": (%c) & ({"a": .k})	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+ba1016	verdict	%c = *{"k": 1}\n"x": (%c) & ({"a": .k})	{}	{"verdict":"valid","opts":{"partial":true}}
+ba1017	verdict	%c = *{"k": 1}\n"x": (%c) & ({"a": .k})	{"x": {"k": 2, "a": 2}}	{"verdict":"valid"}
+ba1018	verdict	%c = *{"k": 1}\n"x": (%c) & ({"a": .k})	{"x": {"k": 2, "a": 2}}	{"verdict":"valid","opts":{"noFill":true}}
+ba1019	verdict	%c = *{"k": 1}\n"x": (%c) & ({"a": .k})	{"x": {"k": 2, "a": 2}}	{"verdict":"valid","opts":{"partial":true}}
+ba1020	verdict	%c = *{"k": 1}\n"x": (%c) & ({"a": .k})	{"x": {"k": 2, "a": 1}}	{"verdict":"invalid"}
+ba1021	verdict	%c = *{"k": 1}\n"x": (%c) & ({"a": .k})	{"x": {"k": 2, "a": 1}}	{"verdict":"invalid","opts":{"noFill":true}}
+ba1022	verdict	%c = *{"k": 1}\n"x": (%c) & ({"a": .k})	{"x": {"k": 2, "a": 1}}	{"verdict":"invalid","opts":{"partial":true}}
+ba1023	verdict	%c = ({"k": 1}) | ({"k": 2})\n"x": {"p": %c, &: {"a": .k}}	{}	{"verdict":"incomplete"}
+ba1024	verdict	%c = ({"k": 1}) | ({"k": 2})\n"x": {"p": %c, &: {"a": .k}}	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+ba1025	verdict	%c = ({"k": 1}) | ({"k": 2})\n"x": {"p": %c, &: {"a": .k}}	{}	{"verdict":"valid","opts":{"partial":true}}
+ba1026	verdict	%c = ({"k": 1}) | ({"k": 2})\n"x": {"p": %c, &: {"a": .k}}	{"x": {"p": {"k": 2, "a": 2}}}	{"verdict":"valid"}
+ba1027	verdict	%c = ({"k": 1}) | ({"k": 2})\n"x": {"p": %c, &: {"a": .k}}	{"x": {"p": {"k": 2, "a": 2}}}	{"verdict":"valid","opts":{"noFill":true}}
+ba1028	verdict	%c = ({"k": 1}) | ({"k": 2})\n"x": {"p": %c, &: {"a": .k}}	{"x": {"p": {"k": 2, "a": 2}}}	{"verdict":"valid","opts":{"partial":true}}
+ba1029	verdict	%c = ({"k": 1}) | ({"k": 2})\n"x": {"p": %c, &: {"a": .k}}	{"x": {"p": {"k": 2, "a": 1}}}	{"verdict":"invalid"}
+ba1030	verdict	%c = ({"k": 1}) | ({"k": 2})\n"x": {"p": %c, &: {"a": .k}}	{"x": {"p": {"k": 2, "a": 1}}}	{"verdict":"invalid","opts":{"noFill":true}}
+ba1031	verdict	%c = ({"k": 1}) | ({"k": 2})\n"x": {"p": %c, &: {"a": .k}}	{"x": {"p": {"k": 2, "a": 1}}}	{"verdict":"invalid","opts":{"partial":true}}
+ba1032	verdict	"x": (({"k": 1}) | ({"j": 2})) & ({"a": .k})	{}	{"verdict":"valid"}
+ba1033	verdict	"x": (({"k": 1}) | ({"j": 2})) & ({"a": .k})	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+ba1034	verdict	"x": (({"k": 1}) | ({"j": 2})) & ({"a": .k})	{}	{"verdict":"valid","opts":{"partial":true}}
+ba1035	verdict	"x": (({"k": 1}) | ({"j": 2})) & ({"a": .k})	{"x": {"k": 1, "a": 1}}	{"verdict":"incomplete"}
+ba1036	verdict	"x": (({"k": 1}) | ({"j": 2})) & ({"a": .k})	{"x": {"k": 1, "a": 1}}	{"verdict":"incomplete","opts":{"noFill":true}}
+ba1037	verdict	"x": (({"k": 1}) | ({"j": 2})) & ({"a": .k})	{"x": {"k": 1, "a": 1}}	{"verdict":"valid","opts":{"partial":true}}
+ba1038	verdict	"x": (({"k": 1}) | ({"j": 2})) & ({"a": .k})	{"x": {"j": 2, "a": 1}}	{"verdict":"valid"}
+ba1039	verdict	"x": (({"k": 1}) | ({"j": 2})) & ({"a": .k})	{"x": {"j": 2, "a": 1}}	{"verdict":"incomplete","opts":{"noFill":true}}
+ba1040	verdict	"x": (({"k": 1}) | ({"j": 2})) & ({"a": .k})	{"x": {"j": 2, "a": 1}}	{"verdict":"valid","opts":{"partial":true}}
+ba1041	verdict	"x": (({"k": 1}) | ({"k": 2})) & ({"a": $.x.k})	{}	{"verdict":"incomplete"}
+ba1042	verdict	"x": (({"k": 1}) | ({"k": 2})) & ({"a": $.x.k})	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+ba1043	verdict	"x": (({"k": 1}) | ({"k": 2})) & ({"a": $.x.k})	{}	{"verdict":"valid","opts":{"partial":true}}
+ba1044	verdict	"x": (({"k": 1}) | ({"k": 2})) & ({"a": $.x.k})	{"x": {"k": 2, "a": 2}}	{"verdict":"valid"}
+ba1045	verdict	"x": (({"k": 1}) | ({"k": 2})) & ({"a": $.x.k})	{"x": {"k": 2, "a": 2}}	{"verdict":"valid","opts":{"noFill":true}}
+ba1046	verdict	"x": (({"k": 1}) | ({"k": 2})) & ({"a": $.x.k})	{"x": {"k": 2, "a": 2}}	{"verdict":"valid","opts":{"partial":true}}
+ba1047	verdict	"x": (({"k": 1}) | ({"k": 2})) & ({"a": $.x.k})	{"x": {"k": 2, "a": 1}}	{"verdict":"invalid"}
+ba1048	verdict	"x": (({"k": 1}) | ({"k": 2})) & ({"a": $.x.k})	{"x": {"k": 2, "a": 1}}	{"verdict":"invalid","opts":{"noFill":true}}
+ba1049	verdict	"x": (({"k": 1}) | ({"k": 2})) & ({"a": $.x.k})	{"x": {"k": 2, "a": 1}}	{"verdict":"invalid","opts":{"partial":true}}
+ba1050	verdict	"x": (({"k": 1}) | ({"k": 2})) & ({"a": maybe(.k)})	{}	{"verdict":"incomplete"}
+ba1051	verdict	"x": (({"k": 1}) | ({"k": 2})) & ({"a": maybe(.k)})	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+ba1052	verdict	"x": (({"k": 1}) | ({"k": 2})) & ({"a": maybe(.k)})	{}	{"verdict":"valid","opts":{"partial":true}}
+ba1053	verdict	"x": (({"k": 1}) | ({"k": 2})) & ({"a": maybe(.k)})	{"x": {"k": 2, "a": 2}}	{"verdict":"valid"}
+ba1054	verdict	"x": (({"k": 1}) | ({"k": 2})) & ({"a": maybe(.k)})	{"x": {"k": 2, "a": 2}}	{"verdict":"valid","opts":{"noFill":true}}
+ba1055	verdict	"x": (({"k": 1}) | ({"k": 2})) & ({"a": maybe(.k)})	{"x": {"k": 2, "a": 2}}	{"verdict":"valid","opts":{"partial":true}}
+ba1056	verdict	"x": (({"k": 1}) | ({"k": 2})) & ({"a": maybe(.k)})	{"x": {"k": 2, "a": 1}}	{"verdict":"invalid"}
+ba1057	verdict	"x": (({"k": 1}) | ({"k": 2})) & ({"a": maybe(.k)})	{"x": {"k": 2, "a": 1}}	{"verdict":"invalid","opts":{"noFill":true}}
+ba1058	verdict	"x": (({"k": 1}) | ({"k": 2})) & ({"a": maybe(.k)})	{"x": {"k": 2, "a": 1}}	{"verdict":"invalid","opts":{"partial":true}}
+ba1059	verdict	"x": (({"t": "p"}) | ({"t": "q"})) & ({"label": ("is-") + (.t)})	{}	{"verdict":"incomplete"}
+ba1060	verdict	"x": (({"t": "p"}) | ({"t": "q"})) & ({"label": ("is-") + (.t)})	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+ba1061	verdict	"x": (({"t": "p"}) | ({"t": "q"})) & ({"label": ("is-") + (.t)})	{}	{"verdict":"valid","opts":{"partial":true}}
+ba1062	verdict	"x": (({"t": "p"}) | ({"t": "q"})) & ({"label": ("is-") + (.t)})	{"x": {"t": "q"}}	{"verdict":"valid"}
+ba1063	verdict	"x": (({"t": "p"}) | ({"t": "q"})) & ({"label": ("is-") + (.t)})	{"x": {"t": "q"}}	{"verdict":"incomplete","opts":{"noFill":true}}
+ba1064	verdict	"x": (({"t": "p"}) | ({"t": "q"})) & ({"label": ("is-") + (.t)})	{"x": {"t": "q"}}	{"verdict":"valid","opts":{"partial":true}}
+ba1065	verdict	"x": (({"t": "p"}) | ({"t": "q"})) & ({"label": ("is-") + (.t)})	{"x": {"t": "q", "label": "is-q"}}	{"verdict":"valid"}
+ba1066	verdict	"x": (({"t": "p"}) | ({"t": "q"})) & ({"label": ("is-") + (.t)})	{"x": {"t": "q", "label": "is-q"}}	{"verdict":"valid","opts":{"noFill":true}}
+ba1067	verdict	"x": (({"t": "p"}) | ({"t": "q"})) & ({"label": ("is-") + (.t)})	{"x": {"t": "q", "label": "is-q"}}	{"verdict":"valid","opts":{"partial":true}}
+ba1068	verdict	"x": (({"t": "p"}) | ({"t": "q"})) & ({"label": ("is-") + (.t)})	{"x": {"t": "q", "label": "is-p"}}	{"verdict":"invalid"}
+ba1069	verdict	"x": (({"t": "p"}) | ({"t": "q"})) & ({"label": ("is-") + (.t)})	{"x": {"t": "q", "label": "is-p"}}	{"verdict":"invalid","opts":{"noFill":true}}
+ba1070	verdict	"x": (({"t": "p"}) | ({"t": "q"})) & ({"label": ("is-") + (.t)})	{"x": {"t": "q", "label": "is-p"}}	{"verdict":"invalid","opts":{"partial":true}}
+ba1071	verdict	"x": (({"t": "p"}) | ({"t": "q"})) & ({"l": match(.t, "p", 1, "q", 2)})	{"x": {"t": "q", "l": 2}}	{"verdict":"valid"}
+ba1072	verdict	"x": (({"t": "p"}) | ({"t": "q"})) & ({"l": match(.t, "p", 1, "q", 2)})	{"x": {"t": "q", "l": 2}}	{"verdict":"valid","opts":{"noFill":true}}
+ba1073	verdict	"x": (({"t": "p"}) | ({"t": "q"})) & ({"l": match(.t, "p", 1, "q", 2)})	{"x": {"t": "q", "l": 2}}	{"verdict":"valid","opts":{"partial":true}}
+ba1074	verdict	"x": (({"t": "p"}) | ({"t": "q"})) & ({"l": match(.t, "p", 1, "q", 2)})	{"x": {"t": "q", "l": 1}}	{"verdict":"invalid"}
+ba1075	verdict	"x": (({"t": "p"}) | ({"t": "q"})) & ({"l": match(.t, "p", 1, "q", 2)})	{"x": {"t": "q", "l": 1}}	{"verdict":"invalid","opts":{"noFill":true}}
+ba1076	verdict	"x": (({"t": "p"}) | ({"t": "q"})) & ({"l": match(.t, "p", 1, "q", 2)})	{"x": {"t": "q", "l": 1}}	{"verdict":"invalid","opts":{"partial":true}}
+ba1077	verdict	"x": ({"p": ({"k": 1}) | ({"k": 2})}) & ({"p": {"a": .k}})	{}	{"verdict":"incomplete"}
+ba1078	verdict	"x": ({"p": ({"k": 1}) | ({"k": 2})}) & ({"p": {"a": .k}})	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+ba1079	verdict	"x": ({"p": ({"k": 1}) | ({"k": 2})}) & ({"p": {"a": .k}})	{}	{"verdict":"valid","opts":{"partial":true}}
+ba1080	verdict	"x": ({"p": ({"k": 1}) | ({"k": 2})}) & ({"p": {"a": .k}})	{"x": {"p": {"k": 2, "a": 2}}}	{"verdict":"valid"}
+ba1081	verdict	"x": ({"p": ({"k": 1}) | ({"k": 2})}) & ({"p": {"a": .k}})	{"x": {"p": {"k": 2, "a": 2}}}	{"verdict":"valid","opts":{"noFill":true}}
+ba1082	verdict	"x": ({"p": ({"k": 1}) | ({"k": 2})}) & ({"p": {"a": .k}})	{"x": {"p": {"k": 2, "a": 2}}}	{"verdict":"valid","opts":{"partial":true}}
+ba1083	verdict	"x": ({"p": ({"k": 1}) | ({"k": 2})}) & ({"p": {"a": .k}})	{"x": {"p": {"k": 2, "a": 1}}}	{"verdict":"invalid"}
+ba1084	verdict	"x": ({"p": ({"k": 1}) | ({"k": 2})}) & ({"p": {"a": .k}})	{"x": {"p": {"k": 2, "a": 1}}}	{"verdict":"invalid","opts":{"noFill":true}}
+ba1085	verdict	"x": ({"p": ({"k": 1}) | ({"k": 2})}) & ({"p": {"a": .k}})	{"x": {"p": {"k": 2, "a": 1}}}	{"verdict":"invalid","opts":{"partial":true}}
+ba1086	verdict	"x": ({"p"?: ({"k": 1}) | ({"k": 2})}) & ({"p"?: {"a": .k}})	{}	{"verdict":"valid"}
+ba1087	verdict	"x": ({"p"?: ({"k": 1}) | ({"k": 2})}) & ({"p"?: {"a": .k}})	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+ba1088	verdict	"x": ({"p"?: ({"k": 1}) | ({"k": 2})}) & ({"p"?: {"a": .k}})	{}	{"verdict":"valid","opts":{"partial":true}}
+ba1089	verdict	"x": ({"p"?: ({"k": 1}) | ({"k": 2})}) & ({"p"?: {"a": .k}})	{"x": {"p": {"k": 2, "a": 2}}}	{"verdict":"valid"}
+ba1090	verdict	"x": ({"p"?: ({"k": 1}) | ({"k": 2})}) & ({"p"?: {"a": .k}})	{"x": {"p": {"k": 2, "a": 2}}}	{"verdict":"valid","opts":{"noFill":true}}
+ba1091	verdict	"x": ({"p"?: ({"k": 1}) | ({"k": 2})}) & ({"p"?: {"a": .k}})	{"x": {"p": {"k": 2, "a": 2}}}	{"verdict":"valid","opts":{"partial":true}}
+ba1092	verdict	"x": ({"p"?: ({"k": 1}) | ({"k": 2})}) & ({"p"?: {"a": .k}})	{"x": {"p": {"k": 2, "a": 1}}}	{"verdict":"invalid"}
+ba1093	verdict	"x": ({"p"?: ({"k": 1}) | ({"k": 2})}) & ({"p"?: {"a": .k}})	{"x": {"p": {"k": 2, "a": 1}}}	{"verdict":"invalid","opts":{"noFill":true}}
+ba1094	verdict	"x": ({"p"?: ({"k": 1}) | ({"k": 2})}) & ({"p"?: {"a": .k}})	{"x": {"p": {"k": 2, "a": 1}}}	{"verdict":"invalid","opts":{"partial":true}}
+ba1095	verdict	"x": ([({"k": 1}) | ({"k": 2})]) & ([{"a": .k}])	{}	{"verdict":"incomplete"}
+ba1096	verdict	"x": ([({"k": 1}) | ({"k": 2})]) & ([{"a": .k}])	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+ba1097	verdict	"x": ([({"k": 1}) | ({"k": 2})]) & ([{"a": .k}])	{}	{"verdict":"valid","opts":{"partial":true}}
+ba1098	verdict	"x": ([({"k": 1}) | ({"k": 2})]) & ([{"a": .k}])	{"x": [{"k": 2, "a": 2}]}	{"verdict":"valid"}
+ba1099	verdict	"x": ([({"k": 1}) | ({"k": 2})]) & ([{"a": .k}])	{"x": [{"k": 2, "a": 2}]}	{"verdict":"valid","opts":{"noFill":true}}
+ba1100	verdict	"x": ([({"k": 1}) | ({"k": 2})]) & ([{"a": .k}])	{"x": [{"k": 2, "a": 2}]}	{"verdict":"valid","opts":{"partial":true}}
+ba1101	verdict	"x": ([({"k": 1}) | ({"k": 2})]) & ([{"a": .k}])	{"x": [{"k": 2, "a": 1}]}	{"verdict":"invalid"}
+ba1102	verdict	"x": ([({"k": 1}) | ({"k": 2})]) & ([{"a": .k}])	{"x": [{"k": 2, "a": 1}]}	{"verdict":"invalid","opts":{"noFill":true}}
+ba1103	verdict	"x": ([({"k": 1}) | ({"k": 2})]) & ([{"a": .k}])	{"x": [{"k": 2, "a": 1}]}	{"verdict":"invalid","opts":{"partial":true}}
+ba1104	verdict	%c = (({"k": 1}) | ({"k": 2})) & ({"a": .k})\n"x": %c	{}	{"verdict":"incomplete"}
+ba1105	verdict	%c = (({"k": 1}) | ({"k": 2})) & ({"a": .k})\n"x": %c	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+ba1106	verdict	%c = (({"k": 1}) | ({"k": 2})) & ({"a": .k})\n"x": %c	{}	{"verdict":"valid","opts":{"partial":true}}
+ba1107	verdict	%c = (({"k": 1}) | ({"k": 2})) & ({"a": .k})\n"x": %c	{"x": {"k": 2, "a": 2}}	{"verdict":"valid"}
+ba1108	verdict	%c = (({"k": 1}) | ({"k": 2})) & ({"a": .k})\n"x": %c	{"x": {"k": 2, "a": 2}}	{"verdict":"valid","opts":{"noFill":true}}
+ba1109	verdict	%c = (({"k": 1}) | ({"k": 2})) & ({"a": .k})\n"x": %c	{"x": {"k": 2, "a": 2}}	{"verdict":"valid","opts":{"partial":true}}
+ba1110	verdict	%c = (({"k": 1}) | ({"k": 2})) & ({"a": .k})\n"x": %c	{"x": {"k": 2, "a": 1}}	{"verdict":"invalid"}
+ba1111	verdict	%c = (({"k": 1}) | ({"k": 2})) & ({"a": .k})\n"x": %c	{"x": {"k": 2, "a": 1}}	{"verdict":"invalid","opts":{"noFill":true}}
+ba1112	verdict	%c = (({"k": 1}) | ({"k": 2})) & ({"a": .k})\n"x": %c	{"x": {"k": 2, "a": 1}}	{"verdict":"invalid","opts":{"partial":true}}
+ba1113	verdict	%c = {"p": ({"k": 1}) | ({"k": 2})}\n"x": (%c) & ({"p": {"a": .k}})	{}	{"verdict":"incomplete"}
+ba1114	verdict	%c = {"p": ({"k": 1}) | ({"k": 2})}\n"x": (%c) & ({"p": {"a": .k}})	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+ba1115	verdict	%c = {"p": ({"k": 1}) | ({"k": 2})}\n"x": (%c) & ({"p": {"a": .k}})	{}	{"verdict":"valid","opts":{"partial":true}}
+ba1116	verdict	%c = {"p": ({"k": 1}) | ({"k": 2})}\n"x": (%c) & ({"p": {"a": .k}})	{"x": {"p": {"k": 2, "a": 2}}}	{"verdict":"valid"}
+ba1117	verdict	%c = {"p": ({"k": 1}) | ({"k": 2})}\n"x": (%c) & ({"p": {"a": .k}})	{"x": {"p": {"k": 2, "a": 2}}}	{"verdict":"valid","opts":{"noFill":true}}
+ba1118	verdict	%c = {"p": ({"k": 1}) | ({"k": 2})}\n"x": (%c) & ({"p": {"a": .k}})	{"x": {"p": {"k": 2, "a": 2}}}	{"verdict":"valid","opts":{"partial":true}}
+ba1119	verdict	%c = {"p": ({"k": 1}) | ({"k": 2})}\n"x": (%c) & ({"p": {"a": .k}})	{"x": {"p": {"k": 2, "a": 1}}}	{"verdict":"invalid"}
+ba1120	verdict	%c = {"p": ({"k": 1}) | ({"k": 2})}\n"x": (%c) & ({"p": {"a": .k}})	{"x": {"p": {"k": 2, "a": 1}}}	{"verdict":"invalid","opts":{"noFill":true}}
+ba1121	verdict	%c = {"p": ({"k": 1}) | ({"k": 2})}\n"x": (%c) & ({"p": {"a": .k}})	{"x": {"p": {"k": 2, "a": 1}}}	{"verdict":"invalid","opts":{"partial":true}}
+ba1122	verdict	"x": (({"p": {"k": 1}}) | ({"p": {"k": 2}})) & ({&: {"a": .k}})	{}	{"verdict":"incomplete"}
+ba1123	verdict	"x": (({"p": {"k": 1}}) | ({"p": {"k": 2}})) & ({&: {"a": .k}})	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+ba1124	verdict	"x": (({"p": {"k": 1}}) | ({"p": {"k": 2}})) & ({&: {"a": .k}})	{}	{"verdict":"valid","opts":{"partial":true}}
+ba1125	verdict	"x": (({"p": {"k": 1}}) | ({"p": {"k": 2}})) & ({&: {"a": .k}})	{"x": {"p": {"k": 2, "a": 2}}}	{"verdict":"valid"}
+ba1126	verdict	"x": (({"p": {"k": 1}}) | ({"p": {"k": 2}})) & ({&: {"a": .k}})	{"x": {"p": {"k": 2, "a": 2}}}	{"verdict":"valid","opts":{"noFill":true}}
+ba1127	verdict	"x": (({"p": {"k": 1}}) | ({"p": {"k": 2}})) & ({&: {"a": .k}})	{"x": {"p": {"k": 2, "a": 2}}}	{"verdict":"valid","opts":{"partial":true}}
+ba1128	verdict	"x": (({"p": {"k": 1}}) | ({"p": {"k": 2}})) & ({&: {"a": .k}})	{"x": {"p": {"k": 2, "a": 1}}}	{"verdict":"invalid"}
+ba1129	verdict	"x": (({"p": {"k": 1}}) | ({"p": {"k": 2}})) & ({&: {"a": .k}})	{"x": {"p": {"k": 2, "a": 1}}}	{"verdict":"invalid","opts":{"noFill":true}}
+ba1130	verdict	"x": (({"p": {"k": 1}}) | ({"p": {"k": 2}})) & ({&: {"a": .k}})	{"x": {"p": {"k": 2, "a": 1}}}	{"verdict":"invalid","opts":{"partial":true}}
+ba1131	verdict	"x": ((({"k": 1}) | ({"k": 2})) & ({"a": .k})) & ({"b": .a})	{}	{"verdict":"incomplete"}
+ba1132	verdict	"x": ((({"k": 1}) | ({"k": 2})) & ({"a": .k})) & ({"b": .a})	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+ba1133	verdict	"x": ((({"k": 1}) | ({"k": 2})) & ({"a": .k})) & ({"b": .a})	{}	{"verdict":"valid","opts":{"partial":true}}
+ba1134	verdict	"x": ((({"k": 1}) | ({"k": 2})) & ({"a": .k})) & ({"b": .a})	{"x": {"k": 2, "a": 2}}	{"verdict":"valid"}
+ba1135	verdict	"x": ((({"k": 1}) | ({"k": 2})) & ({"a": .k})) & ({"b": .a})	{"x": {"k": 2, "a": 2}}	{"verdict":"incomplete","opts":{"noFill":true}}
+ba1136	verdict	"x": ((({"k": 1}) | ({"k": 2})) & ({"a": .k})) & ({"b": .a})	{"x": {"k": 2, "a": 2}}	{"verdict":"valid","opts":{"partial":true}}
+ba1137	verdict	"x": ((({"k": 1}) | ({"k": 2})) & ({"a": .k})) & ({"b": .a})	{"x": {"k": 2, "a": 1}}	{"verdict":"invalid"}
+ba1138	verdict	"x": ((({"k": 1}) | ({"k": 2})) & ({"a": .k})) & ({"b": .a})	{"x": {"k": 2, "a": 1}}	{"verdict":"invalid","opts":{"noFill":true}}
+ba1139	verdict	"x": ((({"k": 1}) | ({"k": 2})) & ({"a": .k})) & ({"b": .a})	{"x": {"k": 2, "a": 1}}	{"verdict":"invalid","opts":{"partial":true}}
+ba1140	verdict	"x": close((({"k": 1}) | ({"k": 2})) & ({"a": .k}))	{}	{"verdict":"incomplete"}
+ba1141	verdict	"x": close((({"k": 1}) | ({"k": 2})) & ({"a": .k}))	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+ba1142	verdict	"x": close((({"k": 1}) | ({"k": 2})) & ({"a": .k}))	{}	{"verdict":"valid","opts":{"partial":true}}
+ba1143	verdict	"x": close((({"k": 1}) | ({"k": 2})) & ({"a": .k}))	{"x": {"k": 2, "a": 2}}	{"verdict":"valid"}
+ba1144	verdict	"x": close((({"k": 1}) | ({"k": 2})) & ({"a": .k}))	{"x": {"k": 2, "a": 2}}	{"verdict":"valid","opts":{"noFill":true}}
+ba1145	verdict	"x": close((({"k": 1}) | ({"k": 2})) & ({"a": .k}))	{"x": {"k": 2, "a": 2}}	{"verdict":"valid","opts":{"partial":true}}
+ba1146	verdict	"x": close((({"k": 1}) | ({"k": 2})) & ({"a": .k}))	{"x": {"k": 2, "a": 1}}	{"verdict":"invalid"}
+ba1147	verdict	"x": close((({"k": 1}) | ({"k": 2})) & ({"a": .k}))	{"x": {"k": 2, "a": 1}}	{"verdict":"invalid","opts":{"noFill":true}}
+ba1148	verdict	"x": close((({"k": 1}) | ({"k": 2})) & ({"a": .k}))	{"x": {"k": 2, "a": 1}}	{"verdict":"invalid","opts":{"partial":true}}
+ba1149	verdict	"x": {"p": {"a": .k}, &: ({"k": 1}) | ({"k": 2})}	{}	{"verdict":"incomplete"}
+ba1150	verdict	"x": {"p": {"a": .k}, &: ({"k": 1}) | ({"k": 2})}	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+ba1151	verdict	"x": {"p": {"a": .k}, &: ({"k": 1}) | ({"k": 2})}	{}	{"verdict":"valid","opts":{"partial":true}}
+ba1152	verdict	"x": {"p": {"a": .k}, &: ({"k": 1}) | ({"k": 2})}	{"x": {"p": {"k": 2, "a": 2}}}	{"verdict":"valid"}
+ba1153	verdict	"x": {"p": {"a": .k}, &: ({"k": 1}) | ({"k": 2})}	{"x": {"p": {"k": 2, "a": 2}}}	{"verdict":"valid","opts":{"noFill":true}}
+ba1154	verdict	"x": {"p": {"a": .k}, &: ({"k": 1}) | ({"k": 2})}	{"x": {"p": {"k": 2, "a": 2}}}	{"verdict":"valid","opts":{"partial":true}}
+ba1155	verdict	"x": {"p": {"a": .k}, &: ({"k": 1}) | ({"k": 2})}	{"x": {"p": {"k": 2, "a": 1}}}	{"verdict":"invalid"}
+ba1156	verdict	"x": {"p": {"a": .k}, &: ({"k": 1}) | ({"k": 2})}	{"x": {"p": {"k": 2, "a": 1}}}	{"verdict":"invalid","opts":{"noFill":true}}
+ba1157	verdict	"x": {"p": {"a": .k}, &: ({"k": 1}) | ({"k": 2})}	{"x": {"p": {"k": 2, "a": 1}}}	{"verdict":"invalid","opts":{"partial":true}}
+ba1158	verdict	"x": ({&: ({"k": 1}) | ({"k": 2})}) & ({"p": {"a": .k}})	{}	{"verdict":"incomplete"}
+ba1159	verdict	"x": ({&: ({"k": 1}) | ({"k": 2})}) & ({"p": {"a": .k}})	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+ba1160	verdict	"x": ({&: ({"k": 1}) | ({"k": 2})}) & ({"p": {"a": .k}})	{}	{"verdict":"valid","opts":{"partial":true}}
+ba1161	verdict	"x": ({&: ({"k": 1}) | ({"k": 2})}) & ({"p": {"a": .k}})	{"x": {"p": {"k": 2, "a": 2}}}	{"verdict":"valid"}
+ba1162	verdict	"x": ({&: ({"k": 1}) | ({"k": 2})}) & ({"p": {"a": .k}})	{"x": {"p": {"k": 2, "a": 2}}}	{"verdict":"valid","opts":{"noFill":true}}
+ba1163	verdict	"x": ({&: ({"k": 1}) | ({"k": 2})}) & ({"p": {"a": .k}})	{"x": {"p": {"k": 2, "a": 2}}}	{"verdict":"valid","opts":{"partial":true}}
+ba1164	verdict	"x": ({&: ({"k": 1}) | ({"k": 2})}) & ({"p": {"a": .k}})	{"x": {"p": {"k": 2, "a": 1}}}	{"verdict":"invalid"}
+ba1165	verdict	"x": ({&: ({"k": 1}) | ({"k": 2})}) & ({"p": {"a": .k}})	{"x": {"p": {"k": 2, "a": 1}}}	{"verdict":"invalid","opts":{"noFill":true}}
+ba1166	verdict	"x": ({&: ({"k": 1}) | ({"k": 2})}) & ({"p": {"a": .k}})	{"x": {"p": {"k": 2, "a": 1}}}	{"verdict":"invalid","opts":{"partial":true}}
+ba1167	verdict	"x": [{"a": .k}, &: ({"k": 1}) | ({"k": 2})]	{}	{"verdict":"incomplete"}
+ba1168	verdict	"x": [{"a": .k}, &: ({"k": 1}) | ({"k": 2})]	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+ba1169	verdict	"x": [{"a": .k}, &: ({"k": 1}) | ({"k": 2})]	{}	{"verdict":"valid","opts":{"partial":true}}
+ba1170	verdict	"x": [{"a": .k}, &: ({"k": 1}) | ({"k": 2})]	{"x": [{"k": 2, "a": 2}]}	{"verdict":"valid"}
+ba1171	verdict	"x": [{"a": .k}, &: ({"k": 1}) | ({"k": 2})]	{"x": [{"k": 2, "a": 2}]}	{"verdict":"valid","opts":{"noFill":true}}
+ba1172	verdict	"x": [{"a": .k}, &: ({"k": 1}) | ({"k": 2})]	{"x": [{"k": 2, "a": 2}]}	{"verdict":"valid","opts":{"partial":true}}
+ba1173	verdict	"x": [{"a": .k}, &: ({"k": 1}) | ({"k": 2})]	{"x": [{"k": 2, "a": 1}]}	{"verdict":"invalid"}
+ba1174	verdict	"x": [{"a": .k}, &: ({"k": 1}) | ({"k": 2})]	{"x": [{"k": 2, "a": 1}]}	{"verdict":"invalid","opts":{"noFill":true}}
+ba1175	verdict	"x": [{"a": .k}, &: ({"k": 1}) | ({"k": 2})]	{"x": [{"k": 2, "a": 1}]}	{"verdict":"invalid","opts":{"partial":true}}
+ba1176	verdict	%c = ({"k": 1}) | ({"k": 2})\n"x": {"p": {"a": .k}, &: %c}	{}	{"verdict":"incomplete"}
+ba1177	verdict	%c = ({"k": 1}) | ({"k": 2})\n"x": {"p": {"a": .k}, &: %c}	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+ba1178	verdict	%c = ({"k": 1}) | ({"k": 2})\n"x": {"p": {"a": .k}, &: %c}	{}	{"verdict":"valid","opts":{"partial":true}}
+ba1179	verdict	%c = ({"k": 1}) | ({"k": 2})\n"x": {"p": {"a": .k}, &: %c}	{"x": {"p": {"k": 2, "a": 2}}}	{"verdict":"valid"}
+ba1180	verdict	%c = ({"k": 1}) | ({"k": 2})\n"x": {"p": {"a": .k}, &: %c}	{"x": {"p": {"k": 2, "a": 2}}}	{"verdict":"valid","opts":{"noFill":true}}
+ba1181	verdict	%c = ({"k": 1}) | ({"k": 2})\n"x": {"p": {"a": .k}, &: %c}	{"x": {"p": {"k": 2, "a": 2}}}	{"verdict":"valid","opts":{"partial":true}}
+ba1182	verdict	%c = ({"k": 1}) | ({"k": 2})\n"x": {"p": {"a": .k}, &: %c}	{"x": {"p": {"k": 2, "a": 1}}}	{"verdict":"invalid"}
+ba1183	verdict	%c = ({"k": 1}) | ({"k": 2})\n"x": {"p": {"a": .k}, &: %c}	{"x": {"p": {"k": 2, "a": 1}}}	{"verdict":"invalid","opts":{"noFill":true}}
+ba1184	verdict	%c = ({"k": 1}) | ({"k": 2})\n"x": {"p": {"a": .k}, &: %c}	{"x": {"p": {"k": 2, "a": 1}}}	{"verdict":"invalid","opts":{"partial":true}}
 # A path that names a place its own stands in is a recursion wherever it stands:
 # in an arm, a default and a choice, in rows rb0 on, and in a default beside a
 # choice, where a `match` reads the way back, in rows rb75 on. One written in the
