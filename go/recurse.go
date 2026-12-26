@@ -28,7 +28,7 @@ type RecurseVal struct {
 	rel *RefVal
 	// Copied by a path to where the relative one, which is `was` in a default, would name another place.
 	away bool
-	was *RefVal
+	was  *RefVal
 	// How many times each level is lifted to its parent type as it unfolds (ruling 169).
 	lifted int
 	// The copy() and the open() around it, which each level is under too.
