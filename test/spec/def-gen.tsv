@@ -520,7 +520,7 @@ dr13	gens	*{"a": 1, "b": maybe(.d)}	{"a":1}
 # write theirs in rows ba38 on, and the arm that is left, where another marks a
 # member the document holds, in rows ba59 on. Row ba79 is a path that waits for
 # the last of three choices, and row ba80 a meet of two paths that print alike but
-# for their quotes.
+# for their quotes. Row ba81 is a default met with a member it holds, narrowed.
 ba0	gens	"x": ((({"k": 1}) | ({"k": 2})) & ({"a": .k})) & ({"k": 2})	{"x":{"a":2,"k":2}}
 ba1	gens	"x": ((({"k": 1}) | ({"k": 2})) & ({"a": $.x.k})) & ({"k": 2})	{"x":{"a":2,"k":2}}
 ba2	gens	"x": ((({"k": 1}) | ({"k": 2})) & ({"a": {"b": ..k}})) & ({"k": 2})	{"x":{"a":{"b":2},"k":2}}
@@ -601,6 +601,7 @@ ba77	gens	"v": ((*(1)) & (gen({"as": "string"}))) & (2)	{"v":"2"}
 ba78	gens	"x": (({"t": "p", "h": (integer) & (gen({"as": "string"}))}) | ({"t": "q", "h": integer})) & ({"t": "q", "h": 1})	{"x":{"h":1,"t":"q"}}
 ba79	gens	"x": match(1, 1, ((({"b": .k, "k": integer}) | ("s")) & (({"c": 1}) | ("t"))) & (({"k": 1}) | ({"k": "a"})))	{"x":{"b":1,"c":1,"k":1}}
 ba80	gens	"z": *(1) | (integer), "q.b": match($.z, 1, {"a": 1}, {"a": 2}), "q": {"b": match($.z, 1, {"c": 3}, {"c": 4})}, "x": ($."q.b") & ($.q.b)	{"q":{"b":{"c":3}},"q.b":{"a":1},"x":{"a":1,"c":3},"z":1}
+ba81	gens	"x": (*{"a": number, "b": .a}) & ({"a": 5, "b": 2.5})	{"x":{"a":5,"b":2.5}}
 # What a document writes whose trial reads a member hide() leaves out, in rows
 # hm0 on.
 hm0	gens	"x": ({"a": 1, "z": hide(2)}) & (nof(1, {"a": 1, "z": 2}))	{"x":{"a":1}}

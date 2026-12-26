@@ -11977,7 +11977,7 @@ string}}` beside it takes the data:
 <!-- test: quote spec/Aontu/Paths.lean -->
 ```lean
 def Decls.armChosen (L1 : Decls) (W : Option Decls) (r : Decls → Val → List Val) (doc : Val → Decls × Val)
-    (pre : String) (pos : List Seg) (root a : Val) (parent : Bool) : Val × Decls :=
+    (pre : String) (pos : List Seg) (root a : Val) (alone : Option (Val → Decls × Val)) : Val × Decls :=
   let a' := L1.membersRead (L1.armsRead W root pos [] (expandF L1 (a.size + L1.bodiesSize + 1) a)) root pos
   let roots := r (doc a').1 (doc a').2
   let ps := (List.range ((doc a').1.docPaths (doc a').2).length).foldl
@@ -11986,10 +11986,12 @@ def Decls.armChosen (L1 : Decls) (W : Option Decls) (r : Decls → Val → List 
     (a'.paths.filter placePath).eraseDups
   if ((a'.forgive.paths.filter placePath).all fun p => ((doc a').1.pathIn roots p).isSome) &&
       !(((doc a').1.ofPaths roots ps [] [a']).any fun d => d.2.dead) then
-    if parent then
-      ((expand ((doc a').1.ofPaths roots ps [] [a']) a'.named).super.armed pre,
-        ((doc a').1.ofPaths roots ps [] [a']).map fun d => ("$" ++ pre ++ d.1, d.2.super.armed pre))
-    else
+    match alone with
+    | some own =>
+      ((expand ((doc a').1.ofPathsHeld (r (own a').1 (own a').2) pos roots ps [a']) a'.named).super.armed pre,
+        ((doc a').1.ofPathsHeld (r (own a').1 (own a').2) pos roots ps [a']).map
+          fun d => ("$" ++ pre ++ d.1, d.2.super.armed pre))
+    | none =>
       (a'.named.armed pre,
         ((doc a').1.ofPaths roots ps [] [a']).map fun d => ("$" ++ pre ++ d.1, d.2.armed pre))
   else (.nil, [])
@@ -12006,20 +12008,27 @@ path's place, and lifts the arm. So a path met with a bound lifts as the
 term it names does: in `*{a: integer, b: .a & min(3)}` the parent of `b`
 is `integer`, since `integer & min(3)` constrains integers. In `x: *{a: 1, b: .a}` the parent arm is `{a: integer,
 b: integer}`, so over `x: {a: 2, b: 3}` the document is `valid`, and
-over `x: {a: 2, b: "s"}` it's `invalid`:
+over `x: {a: 2, b: "s"}` it's `invalid`. A term beside the preference
+narrows what `x` reads, and not what may replace it: in
+`x: *{a: number, b: .a} & {a: 5}` the default's `b` is `5`, but `.a` is
+`number` in the preference alone, so the parent arm takes any `b`
+(ruling 167). The definition reads a path into the preference's own
+place in the document less the terms beside it (`Val.aloneAt`), and in
+the whole document where that names nothing, since a member the value
+lacks is one the other terms supply:
 
 <!-- test: quote spec/Aontu/Paths.lean -->
 ```lean
 def Decls.nodeChosen (L1 : Decls) (W : Option Decls) (r : Decls → Val → List Val)
-    (doc : List ℕ → Val → Decls × Val)
+    (doc alone : List ℕ → Val → Decls × Val)
     (tag : String) (n : List ℕ × List Seg × Val) (root : List ℕ × List Seg × Val → Val → Val) (xS : Val) :
     Val × Decls :=
   match n.2.2 with
   | .pref rk x =>
-    (.or [(rk, (L1.armChosen W r (doc n.1) (armPre tag 0) n.2.1 (root n x) x false).1),
-        (0, (L1.armChosen W Decls.rootsS (doc n.1) (armPre tag 1) n.2.1 (root n xS) xS true).1)],
-      (L1.armChosen W r (doc n.1) (armPre tag 0) n.2.1 (root n x) x false).2 ++
-        (L1.armChosen W Decls.rootsS (doc n.1) (armPre tag 1) n.2.1 (root n xS) xS true).2)
+    (.or [(rk, (L1.armChosen W r (doc n.1) (armPre tag 0) n.2.1 (root n x) x none).1),
+        (0, (L1.armChosen W Decls.rootsS (doc n.1) (armPre tag 1) n.2.1 (root n xS) xS (some (alone n.1))).1)],
+      (L1.armChosen W r (doc n.1) (armPre tag 0) n.2.1 (root n x) x none).2 ++
+        (L1.armChosen W Decls.rootsS (doc n.1) (armPre tag 1) n.2.1 (root n xS) xS (some (alone n.1))).2)
   | v => ((.or (L1.armsAt W r doc tag n root 0 v.nodeArms).1), (L1.armsAt W r doc tag n root 0 v.nodeArms).2)
 ```
 
@@ -12049,17 +12058,17 @@ parent arm lifts its value as `QS` holds it (`prefValue`):
 <!-- test: quote spec/Aontu/Paths.lean -->
 ```lean
 def Decls.armsChosen (L1 : Decls) (W : Option Decls) (r : Decls → Val → List Val)
-    (doc : List ℕ → Val → Decls × Val)
+    (doc alone : List ℕ → Val → Decls × Val)
     (tag : ℕ → String) (root : List ℕ × List Seg × Val → Val → Val) :
     ℕ → List (List ℕ × List Seg × Val) → Val → Val → Val × Decls
   | _, [], Q, _ => (Q, [])
   | k, n :: ns, Q, QS =>
-    let c := L1.nodeChosen W r doc (tag k) (nodeIn Q n) root (prefValue QS n)
-    let s := if underPref ns n then L1.nodeChosen W Decls.rootsS doc (tag k) (nodeIn QS n) root (prefValue QS n)
+    let c := L1.nodeChosen W r doc alone (tag k) (nodeIn Q n) root (prefValue QS n)
+    let s := if underPref ns n then L1.nodeChosen W Decls.rootsS doc alone (tag k) (nodeIn QS n) root (prefValue QS n)
       else c
-    ((L1.armsChosen W r doc tag root (k + 1) ns (Q.replaceAt n.1 (expand c.2 c.1))
+    ((L1.armsChosen W r doc alone tag root (k + 1) ns (Q.replaceAt n.1 (expand c.2 c.1))
         (QS.replaceAt n.1 (expand s.2 s.1))).1,
-      c.2 ++ (L1.armsChosen W r doc tag root (k + 1) ns (Q.replaceAt n.1 (expand c.2 c.1))
+      c.2 ++ (L1.armsChosen W r doc alone tag root (k + 1) ns (Q.replaceAt n.1 (expand c.2 c.1))
         (QS.replaceAt n.1 (expand s.2 s.1))).2)
 ```
 

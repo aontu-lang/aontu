@@ -2540,7 +2540,11 @@ reads the same, where the preference holds its value, and the parent
 arm, which takes what overrides the default, is the parent type of what
 the value reads as on its own: in `x: *{a: 1, b: .a}` the default is
 `{a: 1, b: 1}` and the parent arm is `{a: integer, b: integer}`, so
-`{a: 2, b: 3}` passes and `{a: 2, b: "s"}` doesn't. Both engines read a
+`{a: 2, b: 3}` passes and `{a: 2, b: "s"}` doesn't. A term beside the
+preference narrows what the default reads, and not the parent arm: in
+`x: *{a: number, b: .a} & {a: 5}` the preference alone reads `b` as
+`number`, so `{a: 5, b: "s"}` passes. A member the preference lacks is
+read from the terms beside it, in the parent arm too. Both engines read a
 lone preference so, and a template inside it the same: in
 `x: *{&: {name: "a", url: .name}}` the parent arm holds each member's
 `url` to `string`, the parent type of the `name` it reads. A preference

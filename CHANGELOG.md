@@ -27,6 +27,26 @@ engines answered otherwise:
 as the last two rows show. The rows from `hm0` on of
 `test/spec/def-trial.tsv` hold each form.
 
+### The definition lifts a default's member as the default alone holds it
+
+The definition (#1291, ruling 167 of the language plan); both engines
+stand. A default's parent type takes what overrides the default. Where
+another term of the schema narrows a member the default holds itself, the
+definition lifted the narrowed value, and it lifts the default's own now,
+as both engines do:
+
+| Schema | Data | The definition was | Both engines, and now all three |
+|---|---|---|---|
+| `x: *{a: number, b: .a} & {a: 5}` | `{"x": {"b": 2.5}}` | `invalid` | `valid` |
+| the same | `{"x": {"b": "s"}}` | `invalid` | `valid` |
+| the same | `{"x": {"b": 6}}` | `valid` | `valid` |
+| `x: *{a: number, b: .a}` | `{"x": {"a": 5, "b": 2.5}}` | `valid` | `valid` |
+
+The one document `x: *{a: number, b: .a} & {a: 5, b: 2.5}` evaluates in
+all three. A member the default lacks is still the other terms' to
+supply. The rows from `ba828` on of `test/spec/def-path.tsv` hold each
+form.
+
 ## 0.77.1 — 2026-12-25
 
 The defects found in 0.77.0, fixed in both engines, and the first
