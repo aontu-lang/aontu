@@ -174,12 +174,13 @@ function readFrom(ctx, v, target) {
         check.peg = check.pending.args.map((arg) => arg.clone(ctx, { dup: true }));
         check.pending = { atom: check.pending.atom, args: check.peg };
         check.peg.forEach((arg) => (0, walk_1.walkVals)(arg, (t) => {
-            const to = true === t.isRef && !t.absolute && undefined === t.aliasKey ?
+            const to = true === t.isRef && !t.absolute ?
                 t.plainRefPath([...target, ...t.path.slice(check.path.length)]) : undefined;
             // What the check reads in the value it is asked of, the copy has too.
             if (undefined !== to && target.some((seg, i) => seg !== to[i])) {
                 t.peg = to;
                 t.absolute = true;
+                t.quoted = true;
             }
             return true;
         }, new Set()));

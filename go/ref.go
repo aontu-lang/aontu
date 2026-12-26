@@ -748,16 +748,13 @@ func readFrom(v Val, target []string) {
 				if !ok || ref.absolute {
 					return true
 				}
-				if _, named := ref.aliasKey(); named {
-					return true
-				}
 				at := ref.path
 				ref.path = append(cp(target), at[min(below, len(at)):]...)
 				to := ref.plainRefPath()
 				ref.path = at
 				// What the check reads in the value it is asked of, the copy has too.
 				if nil != to && !(len(target) <= len(to) && slices.Equal(target, to[:len(target)])) {
-					ref.absolute, ref.peg = true, []any{}
+					ref.absolute, ref.quoted, ref.peg = true, true, []any{}
 					for _, seg := range to {
 						ref.peg = append(ref.peg, seg)
 					}
