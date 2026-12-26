@@ -362,6 +362,7 @@ abstract class Val {
 
     if (null != (this as any)._spr) {
       ; (out as any)._spr = (this as any)._spr
+      ; (out as any)._fits = (this as any)._fits
     }
     if (null != (this as any)._sid) {
       ; (out as any)._sid = (this as any)._sid

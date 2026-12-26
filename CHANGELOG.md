@@ -620,6 +620,14 @@ warning.
 
 Row: `default-of-a-sealed-template` of `test/spec/recursion.tsv`.
 
+### A chain of copied closed templates costs the same at each level
+
+In `Tn: close({&: copy($.Tm), b: {}})` over the template before it, each level met every level below it twice, and
+twelve levels took seconds. A member now meets a template again only where that could give it a seal or a refusal it
+does not have. The answers are the same. A template with an `open()` member still costs more at each level.
+
+Rows: `chain-of-copied-closed-*` and `member-*` of `test/spec/seal.tsv`.
+
 ## 0.77.1 — 2026-12-25
 
 The defects found in 0.77.0, fixed in both engines, and the first

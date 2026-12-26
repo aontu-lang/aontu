@@ -185,7 +185,9 @@ type base struct {
 	lk      linkInfo
 	spr     Val
 	// sid: the template this is a copy of, by which its members know they have met it.
-	sid  Val
+	sid Val
+	// fits: the template, unsealed since, that this met sealed.
+	fits Val
 	pdep int8
 	// copied: the target whose expansion (RecurseVal) copied this, until something else meets it.
 	copied string
@@ -216,10 +218,12 @@ func (b *base) setMet(v Val, m *met) { b.metOf, b.met = v, m }
 
 func (b *base) setVpath(p []string) { b.path = p }
 
-func (b *base) getSpr() Val  { return b.spr }
-func (b *base) setSpr(s Val) { b.spr = s }
-func (b *base) getSid() Val  { return b.sid }
-func (b *base) setSid(s Val) { b.sid = s }
+func (b *base) getSpr() Val   { return b.spr }
+func (b *base) setSpr(s Val)  { b.spr = s }
+func (b *base) getFits() Val  { return b.fits }
+func (b *base) setFits(s Val) { b.fits = s }
+func (b *base) getSid() Val   { return b.sid }
+func (b *base) setSid(s Val)  { b.sid = s }
 
 func (b *base) getPdep() int8  { return b.pdep }
 func (b *base) setPdep(p int8) { b.pdep = p }
@@ -234,6 +238,8 @@ type pdepVal interface {
 type sprVal interface {
 	getSpr() Val
 	setSpr(Val)
+	getFits() Val
+	setFits(Val)
 	getSid() Val
 	setSid(Val)
 }

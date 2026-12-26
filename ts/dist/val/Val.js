@@ -169,6 +169,7 @@ class Val {
         if (null != this._spr) {
             ;
             out._spr = this._spr;
+            out._fits = this._fits;
         }
         if (null != this._sid) {
             ;

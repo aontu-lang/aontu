@@ -214,6 +214,15 @@ func sealTree(v Val, closed, dir, tmpl, lent bool) bool {
 			n.relift()
 		}
 	}
+	var met Val
+	sealed := func(k, spread Val) bool {
+		has := nil != met && met == k.(sprVal).getFits() && DONE == k.Dc() && meetsAlike(k)
+		out := sealTree(k, closed, dir, tmpl, lent)
+		if has {
+			setSprOn(k, spreadID(spread))
+		}
+		return out
+	}
 	switch b := v.(type) {
 	case *RecurseVal:
 		if closed {
@@ -222,14 +231,14 @@ func sealTree(v Val, closed, dir, tmpl, lent bool) bool {
 	case *MapVal:
 		b.seal(closed, dir, lent)
 		if tmpl {
-			b.spread, again = sealedTemplate(b.spread)
+			met, b.spread, again = resealed(b.spread, dir)
 		}
 		for _, k := range b.keys {
 			made := tmpl && toCome(b.peg[k])
 			if made {
 				b.peg[k] = laterSeal(b.peg[k], lent)
 			}
-			again = made || sealTree(b.peg[k], closed, dir, tmpl, lent) || again
+			again = made || sealed(b.peg[k], b.spread) || again
 		}
 		if again {
 			b.dc = 0
@@ -237,20 +246,58 @@ func sealTree(v Val, closed, dir, tmpl, lent bool) bool {
 	case *ListVal:
 		b.seal(closed, dir, lent)
 		if tmpl {
-			b.spread, again = sealedTemplate(b.spread)
+			met, b.spread, again = resealed(b.spread, dir)
 		}
 		for i, e := range b.peg {
 			made := tmpl && toCome(e)
 			if made {
 				b.peg[i] = laterSeal(e, lent)
 			}
-			again = made || sealTree(e, closed, dir, tmpl, lent) || again
+			again = made || sealed(e, b.spread) || again
 		}
 		if again {
 			b.dc = 0
 		}
 	}
 	return again
+}
+
+// resealed is a template sealed again, and what a member that met it holds of it where it needn't meet it again.
+func resealed(t Val, dir bool) (met, out Val, again bool) {
+	if out, again = sealedTemplate(t); again && !dir {
+		met = spreadID(t)
+	}
+	return met, out, again
+}
+
+// meetsAlike is what meets a template sealed as it met it unsealed: nothing in it is held open or still to come.
+func meetsAlike(v Val) bool {
+	switch n := v.(type) {
+	case *MapVal:
+		return !n.opened && !n.openUnder && (nil == n.spread || meetsAlike(n.spread)) &&
+			!slices.ContainsFunc(n.keys, func(k string) bool { return !meetsAlike(n.peg[k]) })
+	case *ListVal:
+		return !n.opened && !n.openUnder && (nil == n.spread || meetsAlike(n.spread)) &&
+			!slices.ContainsFunc(n.peg, func(e Val) bool { return !meetsAlike(e) })
+	case *ConjunctVal:
+		return !slices.ContainsFunc(n.peg, func(t Val) bool { return !meetsAlike(t) })
+	case *FuncVal:
+		return "copy" == n.name && !givesSeal(n, false)
+	}
+	return sealless(v)
+}
+
+// sealless is a value with no map or list in it, which takes no seal and meets itself as itself.
+func sealless(v Val) bool {
+	switch n := v.(type) {
+	case *ScalarVal, *ScalarKindVal, *ConstraintVal:
+		return true
+	case *ExpectVal:
+		return sealless(n.peg)
+	case *DisjunctVal, *PrefVal:
+		return !slices.ContainsFunc(arms(v), func(arm Val) bool { return !sealless(arm) })
+	}
+	return false
 }
 
 // toCome: a member still to be made, whose value a seal takes once it is there.
@@ -325,6 +372,14 @@ func noBag(t Val) bool {
 	return !mayBag(t)
 }
 
+func heldBy(v Val) Val {
+	f, ok := v.(*FuncVal)
+	if ok && 1 == len(f.peg) && slices.Contains([]string{"hide", "type", "close", "copy"}, f.name) {
+		return heldBy(f.peg[0])
+	}
+	return v
+}
+
 // What copy() makes of a value: no mark and no seal, each reference in it the copy's, and what each call in
 // it makes a copy too. A bare close() seals its own place, which a path's copy leaves; open() holds a copy.
 func plainCopy(v Val, path bool) Val {
@@ -335,19 +390,24 @@ func plainCopy(v Val, path bool) Val {
 // With whether it lifted a seal, or will on what a path or a call brings, and whether a member has to meet its
 // template again: a seal written in a template stays, so a member that took it from there takes it in the copy too.
 func copied(v Val, path bool) (Val, bool, bool) {
+	v = heldBy(v)
 	f, isFunc := v.(*FuncVal)
-	if isFunc && 1 == len(f.peg) && slices.Contains([]string{"hide", "type", "close", "copy"}, f.name) {
-		return copied(f.peg[0], path)
-	}
 	if path && (closes(v) || (isFunc && "close" == f.name)) {
 		return newTop(), false, false
 	}
-	opened, again := false, false
+	opened, again, gives := false, false, false
+	var was, spread Val
 	member := func(m Val) Val {
 		kid, lifted, within := copied(m, path)
-		meets := lifted && nil != sprOf(kid)
+		meets := lifted && gives && nil != sprOf(kid)
 		if meets {
 			setSprOn(kid, nil)
+		}
+		kid.(sprVal).setFits(nil)
+		// A member that met its template sealed fits it, unsealed here and sealed again by a close() around the copy.
+		if !gives && nil != was && was == sprOf(kid) {
+			setSprOn(kid, spreadID(spread))
+			kid.(sprVal).setFits(sprOf(kid))
 		}
 		opened, again = opened || lifted, again || meets || within
 		return kid
@@ -377,17 +437,25 @@ func copied(v Val, path bool) (Val, bool, bool) {
 		each(n.peg)
 	case *MapVal:
 		opened = n.lift(path)
+		ownArgs(n.spread)
+		if lentTemplate(n.spread) {
+			was = spreadID(n.spread)
+		}
+		n.spread = unlent(liftSpread(n.spread))
+		spread, gives = n.spread, nil != n.spread && (n.closed || givesSeal(n.spread, path))
 		for _, k := range n.keys {
 			n.peg[k] = member(n.peg[k])
 		}
-		ownArgs(n.spread)
-		n.spread = unlent(liftSpread(n.spread))
 	case *ListVal:
 		dropMarked(n)
 		opened = n.lift(path)
-		each(n.peg)
 		ownArgs(n.spread)
+		if lentTemplate(n.spread) {
+			was = spreadID(n.spread)
+		}
 		n.spread = unlent(liftSpread(n.spread))
+		spread, gives = n.spread, nil != n.spread && (n.closed || givesSeal(n.spread, path))
+		each(n.peg)
 	}
 	if again {
 		v.setDc(0)
@@ -395,6 +463,47 @@ func copied(v Val, path bool) (Val, bool, bool) {
 	v.setMarkType(false)
 	v.setMarkHide(false)
 	return v, opened, again
+}
+
+// givesSeal: whether a member that meets a template again could take a seal from it. A copy() of a path has none left,
+// and one of a name none but what a copy by a path lifts: to meet it at each level of a chain of copies doubles the cost.
+// A relative path reads another value where the copy stands.
+func givesSeal(t Val, path bool) bool {
+	some := func(kid Val) bool { return givesSeal(kid, path) }
+	switch n := t.(type) {
+	case *FuncVal:
+		if "copy" == n.name {
+			of := heldBy(n)
+			if ref, ok := of.(*RefVal); ok {
+				if _, named := ref.aliasKey(); named {
+					return path
+				}
+				return ref.isRelative()
+			}
+			return some(of)
+		}
+		return true
+	case *ConjunctVal:
+		return slices.ContainsFunc(n.peg, some)
+	case *MapVal:
+		return n.closed || (nil != n.spread && some(n.spread)) ||
+			slices.ContainsFunc(n.keys, func(k string) bool { return some(n.peg[k]) })
+	case *ListVal:
+		return n.closed || (nil != n.spread && some(n.spread)) || slices.ContainsFunc(n.peg, some)
+	}
+	return !sealless(t)
+}
+
+func lentTemplate(t Val) bool {
+	switch n := t.(type) {
+	case *FuncVal:
+		return n.lent
+	case *MapVal:
+		return n.lent
+	case *ListVal:
+		return n.lent
+	}
+	return false
 }
 
 // unlent is a template as it was before a close() around it reached in (ruling 164); a seal written in it

@@ -21,6 +21,7 @@ const ConjunctVal_1 = require("./ConjunctVal");
 const aliasname_1 = require("../aliasname");
 const FeatureVal_1 = require("./FeatureVal");
 const top_1 = require("./top");
+const Val_1 = require("./Val");
 // `close()` and `open()` with no argument. `close()` folds LAST in a conjunct, so it closes the whole meet rather than
 // the first term it finds; `open()` folds first, so it lifts a seal before anything is added.
 class SealVal extends FeatureVal_1.FeatureVal {
@@ -137,20 +138,41 @@ function sealTree(v, closed, dir = false, ctx, later, lent = false) {
         tmpl = later?.(cj, true);
     }
     let again = undefined !== tmpl;
+    const was = again && !dir ? (0, Val_1.spreadId)(cj) : undefined;
     if (again) {
         v.spread.cj = tmpl;
     }
     for (const key of Object.keys(v.peg)) {
         const child = v.peg[key];
         // What a member still to be made comes to is sealed once it is there.
+        const has = undefined !== was && was === child._fits && true === child.done && meetsAlike(child);
         const made = true === child.isMap || true === child.isList || true === child.done ? undefined : later?.(child, lent);
         v.peg[key] = made ?? child;
         again = undefined !== made || sealTree(child, closed, dir, ctx, later, lent) || again;
+        if (has) {
+            child._spr = (0, Val_1.spreadId)(tmpl);
+        }
     }
     if (again) {
         v.dc = 0;
     }
     return again;
+}
+// A value with no map or list in it, which takes no seal and meets itself as itself.
+function sealless(v) {
+    return true === v.isScalar || true === v.isScalarKind || true === v.isConstraint || (true === v.isExpect && sealless(v.peg)) ||
+        ((true === v.isDisjunct || true === v.isPref) && arms(v).every(sealless));
+}
+// What meets a template sealed as it met it unsealed: nothing in it is held open or still to come.
+function meetsAlike(v) {
+    if (true === v.isMap || true === v.isList) {
+        return true !== v.opened && true !== v.openUnder && (null == v.spread?.cj || meetsAlike(v.spread.cj)) &&
+            Object.values(v.peg).every(meetsAlike);
+    }
+    if (true === v.isConjunct) {
+        return v.peg.every(meetsAlike);
+    }
+    return sealless(v) || (true === v.isCopyFunc && !givesSeal(v, false));
 }
 function markedElement(list, e) {
     if (true === e?.isTypeFunc || true === e?.isHideFunc) {
@@ -160,6 +182,12 @@ function markedElement(list, e) {
         (true === e?.mark?.type && true !== list.mark.type);
 }
 const LIFTED = ['hide', 'type', 'close', 'copy'];
+function heldBy(v) {
+    while (1 === v.peg?.length && true === v.isFunc && LIFTED.includes(v.funcname())) {
+        v = v.peg[0];
+    }
+    return v;
+}
 // What copy() makes of a value: no mark and no seal, each reference in it the copy's, and what each call in
 // it makes a copy too. A bare close() seals its own place, which a path's copy leaves; open() holds a copy.
 function plainCopy(v, path) {
@@ -168,9 +196,7 @@ function plainCopy(v, path) {
 // With whether it lifted a seal, or will on what a path or a call brings, and whether a member has to meet its
 // template again: a seal written in a template stays, so a member that took it from there takes it in the copy too.
 function copied(v, path) {
-    while (1 === v.peg?.length && true === v.isFunc && LIFTED.includes(v.funcname())) {
-        v = v.peg[0];
-    }
+    v = heldBy(v);
     if (path && (true === v.isCloseFunc || (true === v.isSeal && v.closed))) {
         return [(0, top_1.top)(), false, false];
     }
@@ -201,22 +227,42 @@ function copied(v, path) {
         v.dirSealed = v.closed;
         v.opened ||= v.openUnder;
         v.lent = v.dirUnder = v.openUnder = false;
-        opened = sealed && !v.closed;
-        for (const key of Object.keys(v.peg)) {
-            const [kid, lifted, within] = copied(v.peg[key], path);
-            const meets = lifted && undefined !== kid._spr;
-            kid._spr = meets ? undefined : kid._spr;
-            v.peg[key] = kid;
-            opened ||= lifted;
-            again ||= meets || within;
-        }
+        // A member that met its template sealed fits it, unsealed here and sealed again by a close() around the copy.
+        const was = true === v.spread?.cj?.lent ? (0, Val_1.spreadId)(v.spread.cj) : undefined;
         liftSpread(v);
         if (null != v.spread?.cj) {
             v.spread.cj = unlent(v.spread.cj);
         }
+        const gives = null != v.spread?.cj && (v.closed || givesSeal(v.spread.cj, path));
+        opened = sealed && !v.closed;
+        for (const key of Object.keys(v.peg)) {
+            const [kid, lifted, within] = copied(v.peg[key], path);
+            const meets = lifted && gives && undefined !== kid._spr;
+            const fits = !gives && undefined !== was && was === kid._spr;
+            kid._spr = meets ? undefined : fits ? (0, Val_1.spreadId)(v.spread.cj) : kid._spr;
+            kid._fits = fits ? kid._spr : undefined;
+            v.peg[key] = kid;
+            opened ||= lifted;
+            again ||= meets || within;
+        }
     }
     v.dc = again ? 0 : v.dc;
     return [v, opened, again];
+}
+// Whether a member that meets a template again could take a seal from it. A copy() of a path has none left, and one of
+// a name none but what a copy by a path lifts: to meet it at each level of a chain of copies doubles the cost. A
+// relative path reads another value where the copy stands.
+function givesSeal(t, path) {
+    if (true === t.isCopyFunc) {
+        const of = heldBy(t);
+        return true !== of.isRef ? givesSeal(of, path) :
+            undefined !== of.aliasKey ? path : true !== of.absolute;
+    }
+    if (true === t.isConjunct || true === t.isMap || true === t.isList) {
+        return true === t.closed || (null != t.spread?.cj && givesSeal(t.spread.cj, path)) ||
+            Object.values(t.peg).some((kid) => givesSeal(kid, path));
+    }
+    return !sealless(t);
 }
 // A template as it was before a close() around it reached in (ruling 164); a seal written in it stays, with
 // what it closed.
