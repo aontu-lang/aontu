@@ -2540,7 +2540,11 @@ reads the same, where the preference holds its value, and the parent
 arm, which takes what overrides the default, is the parent type of what
 the value reads as on its own: in `x: *{a: 1, b: .a}` the default is
 `{a: 1, b: 1}` and the parent arm is `{a: integer, b: integer}`, so
-`{a: 2, b: 3}` passes and `{a: 2, b: "s"}` doesn't. Both engines read a
+`{a: 2, b: 3}` passes and `{a: 2, b: "s"}` doesn't. A term beside the
+preference narrows what the default reads, and not the parent arm: in
+`x: *{a: number, b: .a} & {a: 5}` the preference alone reads `b` as
+`number`, so `{a: 5, b: "s"}` passes. A member the preference lacks is
+read from the terms beside it, in the parent arm too. Both engines read a
 lone preference so, and a template inside it the same: in
 `x: *{&: {name: "a", url: .name}}` the parent arm holds each member's
 `url` to `string`, the parent type of the `name` it reads. A preference
@@ -6923,7 +6927,11 @@ read it. `Output` in
 term's visible part, `Val.visible`, in which a marked member of a map is
 optional and holds anything: the output leaves the member out, and the
 member still meets the data at its key. Without the fill, `vet` asks
-the data to be an instance of the schema's visible part. A reference
+the data to be an instance of the schema's visible part. A trial beside
+a marked member reads it, as a `match` does: `nof(1, {a: 1, z: 2})`
+admits `{a: 1, z: hide(2)}` in the definition (`Val.told`) and in both
+engines, while `contains`, `rest`, `len` and `unique` try the members the
+output holds. A reference
 reads a body with its marks cleared at every depth, `Val.unmark` in
 [`spec/Aontu/Names.lean`](../spec/Aontu/Names.lean), and a reference to
 a name whose body carries `type()` meets the copy with `Val.restrict`

@@ -5857,33 +5857,51 @@ declare, where its names break the alias-cycle rule, where an
 staged, does not stand, a hole that nothing binds among what doesn't
 (ruling 34); `invalid` where the schema read against the data
 (`Decls.readJ`), staged (`Val.staged`) so that a conflict the meet finds
-is `nil` and an arm holding one drops, fails, dead or holding a call the
+is `nil` and an arm holding one drops, with each trial beside a member
+left out answered (`Decls.formJ`), fails, dead or holding a call the
 data leaves it unable to make (`Val.fails`), or refuses, read whole, the
 value it gives
 with its trials and sizes unread; `valid` where it singles out a
 value, and without the fill where the data as written is an instance of
-the visible part of the schema's normal form, staged, too, or where
+the visible part of the schema's normal form too (`Decls.formS`), or where
 `--partial` lets the unresolved pass; and `incomplete` otherwise. -/
 def Vet (m : Mode) (ds : Decls) (S : Val) (j : Data) : Verdict → Prop
   | .error => ¬ ds.Declares S ∨ ¬ ds.Guarded ∨ ds.illFormedR S = true
   | .invalid =>
     ds.Declares S ∧ ds.Guarded ∧ ds.illFormedR S = false ∧
-      (((normaliseD ds (ds.readJ S j)).staged ds).fails = true ∨
-        RefusedAt ds j ((normaliseD ds (ds.readJ S j)).staged ds))
+      ((ds.formJ S j).fails = true ∨
+        RefusedAt ds j (ds.formJ S j))
   | .valid =>
     ds.Declares S ∧ ds.Guarded ∧ ds.illFormedR S = false ∧
-      ((normaliseD ds (ds.readJ S j)).staged ds).fails = false ∧
-      ¬ RefusedAt ds j ((normaliseD ds (ds.readJ S j)).staged ds) ∧
+      (ds.formJ S j).fails = false ∧
+      ¬ RefusedAt ds j (ds.formJ S j) ∧
       (m.lax = true ∨
-        ∃ j', Gen ds.envE j ((normaliseD ds (ds.readJ S j)).staged ds).visible j' ∧
-          (m.fill = true ∨ Admits ds.envE j ((normaliseD ds (ds.readR S)).staged ds).visible j))
+        ∃ j', Gen ds.envE j (ds.formJ S j).visible j' ∧
+          (m.fill = true ∨ Admits ds.envE j (ds.formS S).visible j))
   | .incomplete =>
     ds.Declares S ∧ ds.Guarded ∧ ds.illFormedR S = false ∧
-      ((normaliseD ds (ds.readJ S j)).staged ds).fails = false ∧
-      ¬ RefusedAt ds j ((normaliseD ds (ds.readJ S j)).staged ds) ∧
+      (ds.formJ S j).fails = false ∧
+      ¬ RefusedAt ds j (ds.formJ S j) ∧
       m.lax = false ∧
-      ¬ ∃ j', Gen ds.envE j ((normaliseD ds (ds.readJ S j)).staged ds).visible j' ∧
-        (m.fill = true ∨ Admits ds.envE j ((normaliseD ds (ds.readR S)).staged ds).visible j)
+      ¬ ∃ j', Gen ds.envE j (ds.formJ S j).visible j' ∧
+        (m.fill = true ∨ Admits ds.envE j (ds.formS S).visible j)
+```
+
+A trial reads the members that `hide()` and `type()` leave out of the
+output, as a `match` does: `nof(1, {a: 1, z: 2})` admits
+`{a: 1, z: hide(2)}`. So the schema read against the data has each
+trial beside such a member answered before its visible part is taken,
+and without the fill the data as written isn't held to those trials,
+since it doesn't show the member:
+
+<!-- test: quote spec/Aontu/Verdict.lean -->
+```lean
+def Decls.formJ (ds : Decls) (S : Val) (j : Data) : Val := ((normaliseD ds (ds.readJ S j)).staged ds).told ds
+```
+
+<!-- test: quote spec/Aontu/Verdict.lean -->
+```lean
+def Decls.formS (ds : Decls) (S : Val) : Val := ((normaliseD ds (ds.readR S)).staged ds).untold
 ```
 
 Read the four in order. `error` is a document that refers to a name it
@@ -6294,7 +6312,7 @@ the meet, and the definition reads that moment as the value the meet
 would single out with each trial and size unread on a map or a list. A
 trial or a size still reads a leaf:
 
-<!-- test: quote spec/Aontu/Verdict.lean -->
+<!-- test: quote spec/Aontu/Alias.lean -->
 ```lean
 /-- What reads a leaf and leaves a map or a list unread: any map, any
 list, or what `v` admits. -/
@@ -6304,7 +6322,7 @@ def Val.onLeaves (v : Val) : Val := .or [(0, .mapKind), (0, .listKind), (0, v)]
 So a path value whose address one refuses singles out nothing, which
 reads `incomplete`, as step 31 comes to:
 
-<!-- test: quote spec/Aontu/Verdict.lean -->
+<!-- test: quote spec/Aontu/Alias.lean -->
 ```lean
 /-- A term with its trials and sizes unread on a map or a list: each
 `contains`, `rest` and `unique`, a selection and a `filter` as `any`,
@@ -6328,9 +6346,10 @@ def Val.untried : Val → Val
 <!-- test: quote spec/Aontu/Verdict.lean -->
 ```lean
 /-- A refusal at generation: with its trials and sizes unread, the term
-singles out a value that it, read whole, refuses. -/
+singles out a value that it, read whole, refuses, a member left out of
+the output that gives no value read as absent (`Val.seen`). -/
 def RefusedAt (ds : Decls) (root : Data) (v : Val) : Prop :=
-  ∃ c, Gen ds.envE root v.untried c ∧ Refuses ds.envE root v c
+  ∃ c, Gen ds.envE root (v.untried.seen ds false) c ∧ Refuses ds.envE root (v.seen ds false) c
 ```
 
 `valid` is a meet alive that singles out a value, step 13's `Output`,
@@ -6346,10 +6365,11 @@ Three theorems say what the words mean:
 <!-- test: quote spec/Aontu/Verdict.lean -->
 ```lean
 /-- Without the fill, `valid` is `Instance`: the data as written is an
-instance of the visible part of the schema as read. -/
+instance of the visible part of the schema as read, less the trials
+beside a member left out (`Decls.formS`), which that data doesn't show. -/
 theorem vet_strict_valid_instance {m : Mode} {ds : Decls} {S : Val} {j : Data} (hf : m.fill = false)
     (hp : m.lax = false) (hj : j.WellFormed) (h : Vet m ds S j .valid) :
-    Instance ds.envE ((normaliseD ds (ds.readR S)).staged ds).visible j := by
+    Instance ds.envE (ds.formS S).visible j := by
   obtain ⟨-, -, -, -, -, hp' | ⟨_, -, hf' | hA⟩⟩ := h
   · rw [hp] at hp'
     exact nomatch hp'
@@ -6364,7 +6384,7 @@ theorem vet_strict_valid_instance {m : Mode} {ds : Decls} {S : Val} {j : Data} (
 is an instance of the visible part of the schema met with the data. -/
 theorem vet_valid_filled {m : Mode} {ds : Decls} {S : Val} {j : Data} (hp : m.lax = false)
     (h : Vet m ds S j .valid) :
-    ∃ j', Gen ds.envE j ((normaliseD ds (ds.readJ S j)).staged ds).visible j' ∧ Admits ds.envE j ((normaliseD ds (ds.readJ S j)).staged ds).visible j' := by
+    ∃ j', Gen ds.envE j (ds.formJ S j).visible j' ∧ Admits ds.envE j (ds.formJ S j).visible j' := by
   obtain ⟨-, -, -, -, -, hp' | ⟨j', hout, -⟩⟩ := h
   · rw [hp] at hp'
     exact nomatch hp'
@@ -6378,9 +6398,9 @@ data, the conflicts the meet finds read (`Val.staged`), refuses the data
 as written, or, its trials and sizes unread, the value it would single
 out, or holds a call the data leaves the reading unable to make. -/
 theorem vet_invalid_refuses {m : Mode} {ds : Decls} {S : Val} {j : Data} (h : Vet m ds S j .invalid) :
-    Refuses ds.envE j ((normaliseD ds (ds.readJ S j)).staged ds) j ∨
-      RefusedAt ds j ((normaliseD ds (ds.readJ S j)).staged ds) ∨
-      ((normaliseD ds (ds.readJ S j)).staged ds).illFormed = true := by
+    Refuses ds.envE j (ds.formJ S j) j ∨
+      RefusedAt ds j (ds.formJ S j) ∨
+      (ds.formJ S j).illFormed = true := by
 ```
 
 So `vet --no-fill` answers `valid` exactly for an instance of the
@@ -6434,10 +6454,10 @@ example : vet {} [] (.map [("x", false, .integer)] none false) (.map []) = .inco
     vet { lax := true } [] (.map [("x", false, .integer)] none false) (.map []) = .valid := by decide
 
 /-- Without the fill, `valid` is `Instance`: `[*1]` against `[2]`, under
-no declaration, where a document reads as itself, its visible part the
-normal form of `[*1]`, staged. -/
+no declaration, where a document reads as itself, and what it's held to
+(`Decls.formS`) is the normal form of `[*1]`, staged. -/
 example : Instance (Decls.envE [])
-    ((normaliseD [] (Decls.readR [] (.list [.pref 1 (.lit (.num (.integer (.of 1))))] none false))).staged []).visible
+    (Decls.formS [] (Decls.readR [] (.list [.pref 1 (.lit (.num (.integer (.of 1))))] none false))).visible
     (.list [.integer 2]) :=
   vet_strict_valid_instance (m := { fill := false }) (ds := []) rfl rfl (by decide)
     ((vet_iff (m := { fill := false }) (ds := []) (by decide) (by decide) .valid).mp (by decide))
@@ -11988,7 +12008,7 @@ string}}` beside it takes the data:
 <!-- test: quote spec/Aontu/Paths.lean -->
 ```lean
 def Decls.armChosen (L1 : Decls) (W : Option Decls) (r : Decls → Val → List Val) (doc : Val → Decls × Val)
-    (pre : String) (pos : List Seg) (root a : Val) (parent : Bool) : Val × Decls :=
+    (pre : String) (pos : List Seg) (root a : Val) (alone : Option (Val → Decls × Val)) : Val × Decls :=
   let a' := L1.membersRead (L1.armsRead W root pos [] (expandF L1 (a.size + L1.bodiesSize + 1) a)) root pos
   let roots := r (doc a').1 (doc a').2
   let ps := (List.range ((doc a').1.docPaths (doc a').2).length).foldl
@@ -11997,10 +12017,12 @@ def Decls.armChosen (L1 : Decls) (W : Option Decls) (r : Decls → Val → List 
     (a'.paths.filter placePath).eraseDups
   if ((a'.forgive.paths.filter placePath).all fun p => ((doc a').1.pathIn roots p).isSome) &&
       !(((doc a').1.ofPaths roots ps [] [a']).any fun d => d.2.dead) then
-    if parent then
-      ((expand ((doc a').1.ofPaths roots ps [] [a']) a'.named).super.armed pre,
-        ((doc a').1.ofPaths roots ps [] [a']).map fun d => ("$" ++ pre ++ d.1, d.2.super.armed pre))
-    else
+    match alone with
+    | some own =>
+      ((expand ((doc a').1.ofPathsHeld (r (own a').1 (own a').2) pos roots ps [a']) a'.named).super.armed pre,
+        ((doc a').1.ofPathsHeld (r (own a').1 (own a').2) pos roots ps [a']).map
+          fun d => ("$" ++ pre ++ d.1, d.2.super.armed pre))
+    | none =>
       (a'.named.armed pre,
         ((doc a').1.ofPaths roots ps [] [a']).map fun d => ("$" ++ pre ++ d.1, d.2.armed pre))
   else (.nil, [])
@@ -12017,20 +12039,27 @@ path's place, and lifts the arm. So a path met with a bound lifts as the
 term it names does: in `*{a: integer, b: .a & min(3)}` the parent of `b`
 is `integer`, since `integer & min(3)` constrains integers. In `x: *{a: 1, b: .a}` the parent arm is `{a: integer,
 b: integer}`, so over `x: {a: 2, b: 3}` the document is `valid`, and
-over `x: {a: 2, b: "s"}` it's `invalid`:
+over `x: {a: 2, b: "s"}` it's `invalid`. A term beside the preference
+narrows what `x` reads, and not what may replace it: in
+`x: *{a: number, b: .a} & {a: 5}` the default's `b` is `5`, but `.a` is
+`number` in the preference alone, so the parent arm takes any `b`
+(ruling 167). The definition reads a path into the preference's own
+place in the document less the terms beside it (`Val.aloneAt`), and in
+the whole document where that names nothing, since a member the value
+lacks is one the other terms supply:
 
 <!-- test: quote spec/Aontu/Paths.lean -->
 ```lean
 def Decls.nodeChosen (L1 : Decls) (W : Option Decls) (r : Decls → Val → List Val)
-    (doc : List ℕ → Val → Decls × Val)
+    (doc alone : List ℕ → Val → Decls × Val)
     (tag : String) (n : List ℕ × List Seg × Val) (root : List ℕ × List Seg × Val → Val → Val) (xS : Val) :
     Val × Decls :=
   match n.2.2 with
   | .pref rk x =>
-    (.or [(rk, (L1.armChosen W r (doc n.1) (armPre tag 0) n.2.1 (root n x) x false).1),
-        (0, (L1.armChosen W Decls.rootsS (doc n.1) (armPre tag 1) n.2.1 (root n xS) xS true).1)],
-      (L1.armChosen W r (doc n.1) (armPre tag 0) n.2.1 (root n x) x false).2 ++
-        (L1.armChosen W Decls.rootsS (doc n.1) (armPre tag 1) n.2.1 (root n xS) xS true).2)
+    (.or [(rk, (L1.armChosen W r (doc n.1) (armPre tag 0) n.2.1 (root n x) x none).1),
+        (0, (L1.armChosen W Decls.rootsS (doc n.1) (armPre tag 1) n.2.1 (root n xS) xS (some (alone n.1))).1)],
+      (L1.armChosen W r (doc n.1) (armPre tag 0) n.2.1 (root n x) x none).2 ++
+        (L1.armChosen W Decls.rootsS (doc n.1) (armPre tag 1) n.2.1 (root n xS) xS (some (alone n.1))).2)
   | v => ((.or (L1.armsAt W r doc tag n root 0 v.nodeArms).1), (L1.armsAt W r doc tag n root 0 v.nodeArms).2)
 ```
 
@@ -12060,17 +12089,17 @@ parent arm lifts its value as `QS` holds it (`prefValue`):
 <!-- test: quote spec/Aontu/Paths.lean -->
 ```lean
 def Decls.armsChosen (L1 : Decls) (W : Option Decls) (r : Decls → Val → List Val)
-    (doc : List ℕ → Val → Decls × Val)
+    (doc alone : List ℕ → Val → Decls × Val)
     (tag : ℕ → String) (root : List ℕ × List Seg × Val → Val → Val) :
     ℕ → List (List ℕ × List Seg × Val) → Val → Val → Val × Decls
   | _, [], Q, _ => (Q, [])
   | k, n :: ns, Q, QS =>
-    let c := L1.nodeChosen W r doc (tag k) (nodeIn Q n) root (prefValue QS n)
-    let s := if underPref ns n then L1.nodeChosen W Decls.rootsS doc (tag k) (nodeIn QS n) root (prefValue QS n)
+    let c := L1.nodeChosen W r doc alone (tag k) (nodeIn Q n) root (prefValue QS n)
+    let s := if underPref ns n then L1.nodeChosen W Decls.rootsS doc alone (tag k) (nodeIn QS n) root (prefValue QS n)
       else c
-    ((L1.armsChosen W r doc tag root (k + 1) ns (Q.replaceAt n.1 (expand c.2 c.1))
+    ((L1.armsChosen W r doc alone tag root (k + 1) ns (Q.replaceAt n.1 (expand c.2 c.1))
         (QS.replaceAt n.1 (expand s.2 s.1))).1,
-      c.2 ++ (L1.armsChosen W r doc tag root (k + 1) ns (Q.replaceAt n.1 (expand c.2 c.1))
+      c.2 ++ (L1.armsChosen W r doc alone tag root (k + 1) ns (Q.replaceAt n.1 (expand c.2 c.1))
         (QS.replaceAt n.1 (expand s.2 s.1))).2)
 ```
 

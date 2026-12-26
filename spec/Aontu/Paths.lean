@@ -4065,6 +4065,113 @@ def armPre (tag : String) (i : ℕ) : String := "|" ++ tag ++ "|" ++ toString i 
 that reads its member's place, or a name, whose body may hold one. -/
 def Val.armReads (a : Val) : Bool := !a.paths.isEmpty || a.perMembers || !a.refs.isEmpty
 
+/-! ### A default alone
+
+The parent arm of a lone preference lifts what the preference holds as
+the preference alone holds it (ruling 167 of the language plan, decision
+160 of the design note's §7): in `x: *{a: number, b: .a} & {a: 5}` the
+`.a` of the default is `number`, not 5. So the arm reads its own paths in
+the document less the terms beside the preference (`Val.aloneAt`), and in
+the whole document only where that names nothing, since a member the
+default lacks is one the schema's other terms supply. -/
+
+/-- What stays of a term met beside a lone preference: each value another
+lone preference there prefers, since preferences met at one place read as
+one default (ruling 53), those the values `kp` name among them, and
+nothing else. -/
+def Val.prefsLeft (kp : List Val) : Val → Val
+  | .pref _ v => v
+  | .meet a b => .meet (a.prefsLeft kp) (b.prefsLeft kp)
+  | v => if kp.any (Val.beq v) then v else .any
+
+/-- The values the lone preferences among a meet's conjuncts prefer. -/
+def Val.preferred : Val → List Val
+  | .pref _ v => [v]
+  | .meet a b => a.preferred ++ b.preferred
+  | _ => []
+
+mutual
+/-- The term `v` with what it holds at the steps `p`, a place beside a
+lone preference, left out but for the values other preferences prefer
+(`Val.prefsLeft`). -/
+def Val.lessAt (kp : List Val) : Val → List Seg → Val
+  | v, [] => v.prefsLeft kp
+  | .map fs s c, .key k :: p => .map (lessFields kp fs k p) s c
+  | .list items s c, .idx i :: p => .list (lessItems kp items i p) s c
+  | .meet a b, p => .meet (a.lessAt kp p) (b.lessAt kp p)
+  | .ride k v r, p => .ride k (v.lessAt kp p) r
+  | .link v t, p => .link (v.lessAt kp p) t
+  | v, _ => v
+
+def lessFields (kp : List Val) : List (String × Bool × Val) → String → List Seg → List (String × Bool × Val)
+  | [], _, _ => []
+  | (k', o, v) :: fs, k, p => (k', o, if k' = k then v.lessAt kp p else v) :: lessFields kp fs k p
+
+def lessItems (kp : List Val) : List Val → ℕ → List Seg → List Val
+  | [], _, _ => []
+  | v :: vs, 0, p => v.lessAt kp p :: vs
+  | v :: vs, i + 1, p => v :: lessItems kp vs i p
+end
+
+/-- The steps from a term to the place the address `a` reaches in it
+(`Val.orNodes`): a map's key and a list's index, and nothing for a side
+of a meet, an arm or a rider, which stand where the term does. -/
+def Val.stepsAt : List ℕ → Val → List Seg
+  | j :: a, .map fs _ _ => ((fs[j]?).map fun f => .key f.1 :: Val.stepsAt a f.2.2).getD []
+  | j :: a, .list items _ _ => ((items[j]?).map fun v => .idx j :: Val.stepsAt a v).getD []
+  | 0 :: a, .meet l _ => Val.stepsAt a l
+  | _ :: a, .meet _ r => Val.stepsAt a r
+  | _ :: a, .ride _ v _ => Val.stepsAt a v
+  | _ :: a, .link v _ => Val.stepsAt a v
+  | j :: a, .or arms => ((arms[j]?).map fun p => Val.stepsAt a p.2).getD []
+  | _ :: a, .pref _ v => Val.stepsAt a v
+  | j :: a, .select _ arms d => (((arms[j]?).map (·.2)).or d).elim [] (Val.stepsAt a)
+  | _, _ => []
+termination_by structural a _ => a
+
+/-- The term with `x` at the address `a`, as `Val.chooseAt` puts it there,
+and nothing met beside it: each meet on the way keeps the side the
+address takes, and leaves out what the other holds at the same place
+(`Val.lessAt`), and each map or list on the way loses its spread. Where
+the way passes an arm of a disjunction, the values its arms' preferences
+prefer stay, since an arm two preferences make holds the value of one
+beside the parent type of the other (`Val.meetOrs`). -/
+def Val.aloneAt : List ℕ → List Val → Val → Val → Val
+  | [], _, _, x => x
+  | j :: a, kp, .map fs s c, x =>
+    match fs[j]? with
+    | some (k, o, v) => .map (fs.set j (k, o, Val.aloneAt a kp v x)) none c
+    | none => .map fs s c
+  | j :: a, kp, .list items s c, x =>
+    match items[j]? with
+    | some v => .list (items.set j (Val.aloneAt a kp v x)) none c
+    | none => .list items s c
+  | 0 :: a, kp, .meet l r, x => .meet (Val.aloneAt a kp l x) (r.lessAt kp (Val.stepsAt a l))
+  | _ :: a, kp, .meet l r, x => .meet (l.lessAt kp (Val.stepsAt a r)) (Val.aloneAt a kp r x)
+  | _ :: a, kp, .ride k v r, x => .ride k (Val.aloneAt a kp v x) r
+  | _ :: a, kp, .link v t, x => .link (Val.aloneAt a kp v x) t
+  | j :: a, kp, .or arms, x =>
+    match arms[j]? with
+    | some (_, b) => Val.aloneAt a (kp ++ arms.flatMap (·.2.preferred)) b x
+    | none => .or arms
+  | _ :: a, kp, .pref _ v, x => Val.aloneAt a kp v x
+  | j :: a, kp, .select s arms d, x =>
+    match arms[j]? with
+    | some (p, b) => .select s (arms.set j (p, Val.aloneAt a kp b x)) d
+    | none => .select s arms (d.map fun e => Val.aloneAt a kp e x)
+  | _ :: _, _, v, _ => v
+termination_by structural a _ _ _ => a
+
+/-- The declarations of the paths `ps` a lone preference at `pos` reads
+(`Decls.ofPaths`), as its parent arm lifts them: a path into the
+preference's own place read in the roots `held`, which hold the
+preference alone, where it names something there, and in `roots`, the
+whole document's, where it doesn't, as every other path is. -/
+def Decls.ofPathsHeld (ds : Decls) (held : List Val) (pos : List Seg) (roots : List Val) (ps : List (List Seg))
+    (us : List Val) : Decls :=
+  let own (p : List Seg) : Bool := pos.isPrefixOf p && (ds.pathIn held p).isSome
+  ds.ofPaths held (ps.filter own) [] us ++ ds.ofPaths roots (ps.filter fun p => !own p) [] us
+
 /-- The arm `a` of a disjunction standing at `pos`, read where it holds,
 `doc` the document with a term in the disjunction's place and `root` the
 tree that document with the arm there holds where the disjunction
@@ -4077,12 +4184,14 @@ from the roots `r` reads the document with the arm read so in the
 disjunction's place, with each path the declared terms read in turn, so
 that a chain of paths reads within the arm; `nil` where a path that must
 name something names nothing there, or where a path names a dead term,
-since the arm is dead there with the data met in. `parent` reads it as
-a lone preference's parent arm (`Decls.nodeChosen`): the parent type of
-the arm with each path read as the term it names (`expand`), so that
-`Val.super` lifts what the arm reads as. -/
+since the arm is dead there with the data met in. `alone`, the document
+less the terms beside the preference with a term in its place, reads it
+as a lone preference's parent arm (`Decls.nodeChosen`): the parent type
+of the arm with each path read as the term it names (`expand`), so that
+`Val.super` lifts what the arm reads as, a path into the preference's own
+place read there first (`Decls.ofPathsHeld`). -/
 def Decls.armChosen (L1 : Decls) (W : Option Decls) (r : Decls → Val → List Val) (doc : Val → Decls × Val)
-    (pre : String) (pos : List Seg) (root a : Val) (parent : Bool) : Val × Decls :=
+    (pre : String) (pos : List Seg) (root a : Val) (alone : Option (Val → Decls × Val)) : Val × Decls :=
   let a' := L1.membersRead (L1.armsRead W root pos [] (expandF L1 (a.size + L1.bodiesSize + 1) a)) root pos
   let roots := r (doc a').1 (doc a').2
   let ps := (List.range ((doc a').1.docPaths (doc a').2).length).foldl
@@ -4091,10 +4200,12 @@ def Decls.armChosen (L1 : Decls) (W : Option Decls) (r : Decls → Val → List 
     (a'.paths.filter placePath).eraseDups
   if ((a'.forgive.paths.filter placePath).all fun p => ((doc a').1.pathIn roots p).isSome) &&
       !(((doc a').1.ofPaths roots ps [] [a']).any fun d => d.2.dead) then
-    if parent then
-      ((expand ((doc a').1.ofPaths roots ps [] [a']) a'.named).super.armed pre,
-        ((doc a').1.ofPaths roots ps [] [a']).map fun d => ("$" ++ pre ++ d.1, d.2.super.armed pre))
-    else
+    match alone with
+    | some own =>
+      ((expand ((doc a').1.ofPathsHeld (r (own a').1 (own a').2) pos roots ps [a']) a'.named).super.armed pre,
+        ((doc a').1.ofPathsHeld (r (own a').1 (own a').2) pos roots ps [a']).map
+          fun d => ("$" ++ pre ++ d.1, d.2.super.armed pre))
+    | none =>
       (a'.named.armed pre,
         ((doc a').1.ofPaths roots ps [] [a']).map fun d => ("$" ++ pre ++ d.1, d.2.armed pre))
   else (.nil, [])
@@ -4111,9 +4222,9 @@ def Decls.armsAt (L1 : Decls) (W : Option Decls) (r : Decls → Val → List Val
     ℕ → List (ℕ × Val) → List (ℕ × Val) × Decls
   | _, [] => ([], [])
   | i, (rk, a) :: as =>
-    ((rk, (L1.armChosen W r (doc n.1) (armPre tag i) n.2.1 (root n a) a false).1) ::
+    ((rk, (L1.armChosen W r (doc n.1) (armPre tag i) n.2.1 (root n a) a none).1) ::
         (L1.armsAt W r doc tag n root (i + 1) as).1,
-      (L1.armChosen W r (doc n.1) (armPre tag i) n.2.1 (root n a) a false).2 ++
+      (L1.armChosen W r (doc n.1) (armPre tag i) n.2.1 (root n a) a none).2 ++
         (L1.armsAt W r doc tag n root (i + 1) as).2)
 
 /-- The term the node `n` reads as with each arm read where it holds
@@ -4123,17 +4234,19 @@ lone preference `*x` as `x | super(x)`, `x` read so and its parent arm
 the parent type of what `x` reads as on its own, `xS`, which is `x` with
 each node inside it read before any data, its paths read where it
 stands in the schema's own tree (`Decls.rootsS`), and the arm lifted
-with each path read as the term it names (decision 40). -/
+with each path read as the term it names (decision 40), a path into the
+preference's own place as the preference alone holds it, in the document
+`alone` (decision 160). -/
 def Decls.nodeChosen (L1 : Decls) (W : Option Decls) (r : Decls → Val → List Val)
-    (doc : List ℕ → Val → Decls × Val)
+    (doc alone : List ℕ → Val → Decls × Val)
     (tag : String) (n : List ℕ × List Seg × Val) (root : List ℕ × List Seg × Val → Val → Val) (xS : Val) :
     Val × Decls :=
   match n.2.2 with
   | .pref rk x =>
-    (.or [(rk, (L1.armChosen W r (doc n.1) (armPre tag 0) n.2.1 (root n x) x false).1),
-        (0, (L1.armChosen W Decls.rootsS (doc n.1) (armPre tag 1) n.2.1 (root n xS) xS true).1)],
-      (L1.armChosen W r (doc n.1) (armPre tag 0) n.2.1 (root n x) x false).2 ++
-        (L1.armChosen W Decls.rootsS (doc n.1) (armPre tag 1) n.2.1 (root n xS) xS true).2)
+    (.or [(rk, (L1.armChosen W r (doc n.1) (armPre tag 0) n.2.1 (root n x) x none).1),
+        (0, (L1.armChosen W Decls.rootsS (doc n.1) (armPre tag 1) n.2.1 (root n xS) xS (some (alone n.1))).1)],
+      (L1.armChosen W r (doc n.1) (armPre tag 0) n.2.1 (root n x) x none).2 ++
+        (L1.armChosen W Decls.rootsS (doc n.1) (armPre tag 1) n.2.1 (root n xS) xS (some (alone n.1))).2)
   | v => ((.or (L1.armsAt W r doc tag n root 0 v.nodeArms).1), (L1.armsAt W r doc tag n root 0 v.nodeArms).2)
 
 /-- The node `n` as the term `Q` holds it now, the nodes inside it read
@@ -4165,17 +4278,17 @@ arms' paths make. `QS` is the term with each node inside a lone
 preference read so before any data (`Decls.rootsS`), which the
 preference's parent arm lifts. -/
 def Decls.armsChosen (L1 : Decls) (W : Option Decls) (r : Decls → Val → List Val)
-    (doc : List ℕ → Val → Decls × Val)
+    (doc alone : List ℕ → Val → Decls × Val)
     (tag : ℕ → String) (root : List ℕ × List Seg × Val → Val → Val) :
     ℕ → List (List ℕ × List Seg × Val) → Val → Val → Val × Decls
   | _, [], Q, _ => (Q, [])
   | k, n :: ns, Q, QS =>
-    let c := L1.nodeChosen W r doc (tag k) (nodeIn Q n) root (prefValue QS n)
-    let s := if underPref ns n then L1.nodeChosen W Decls.rootsS doc (tag k) (nodeIn QS n) root (prefValue QS n)
+    let c := L1.nodeChosen W r doc alone (tag k) (nodeIn Q n) root (prefValue QS n)
+    let s := if underPref ns n then L1.nodeChosen W Decls.rootsS doc alone (tag k) (nodeIn QS n) root (prefValue QS n)
       else c
-    ((L1.armsChosen W r doc tag root (k + 1) ns (Q.replaceAt n.1 (expand c.2 c.1))
+    ((L1.armsChosen W r doc alone tag root (k + 1) ns (Q.replaceAt n.1 (expand c.2 c.1))
         (QS.replaceAt n.1 (expand s.2 s.1))).1,
-      c.2 ++ (L1.armsChosen W r doc tag root (k + 1) ns (Q.replaceAt n.1 (expand c.2 c.1))
+      c.2 ++ (L1.armsChosen W r doc alone tag root (k + 1) ns (Q.replaceAt n.1 (expand c.2 c.1))
         (QS.replaceAt n.1 (expand s.2 s.1))).2)
 
 /-- The disjunctions and lone preferences of a term whose arms read
@@ -4285,9 +4398,11 @@ def Decls.readArms (L1 : Decls) (W : Option Decls) (ds' : Decls) (r : Decls → 
     (ns : List (List ℕ × List Seg × Val)) (root : List ℕ × List Seg × Val → Val → Val)
     (isBody : String → Bool) (drop : List String) : Decls × Val :=
   let own (d : String × Val) : Val × Decls :=
-    L1.armsChosen W r (fun a x => (ds', ownDoc d.1 (d.2.chooseAt a x))) (fun k => d.1 ++ "#" ++ toString k)
+    L1.armsChosen W r (fun a x => (ds', ownDoc d.1 (d.2.chooseAt a x)))
+      (fun a x => (ds', ownDoc d.1 (Val.aloneAt a [] d.2 x))) (fun k => d.1 ++ "#" ++ toString k)
       (fun n a => L1.treeAt r (ownDoc d.1 (d.2.chooseAt n.1 a)) n.2.1) 0 (d.2.armNodes [.own d.1]) d.2 d.2
-  let top := L1.armsChosen W r (fun a x => (ds', P.chooseAt a x)) toString root 0 ns P P
+  let top := L1.armsChosen W r (fun a x => (ds', P.chooseAt a x)) (fun a x => (ds', Val.aloneAt a [] P x)) toString
+    root 0 ns P P
   let owned : Decls := ds'.map fun d => if isBody d.1 then (d.1, (own d).1) else d
   let armDs : Decls := (ds'.filter (isBody ·.1)).flatMap (fun d => (own d).2) ++ top.2
   let used := (List.range ds'.length).foldl
@@ -8736,6 +8851,163 @@ theorem chooseAt_checkableA : ∀ (a : List ℕ) {v x : Val}, v.CheckableA → x
           exact he ▸ chooseAt_checkableA a (hd e rfl) hx
     | _ => cases j <;> (constructor <;> assumption)
 
+theorem prefsLeft_checkableA {kp : List Val} {v : Val} (h : v.CheckableA) : (v.prefsLeft kp).CheckableA := by
+  induction h with
+  | pref hx _ => exact hx
+  | meet _ _ iha ihb => exact .meet iha ihb
+  | _ =>
+    simp only [Val.prefsLeft]
+    split
+    · constructor <;> assumption
+    · exact .any
+
+mutual
+theorem lessAt_checkableA {kp : List Val} : ∀ {v : Val}, v.CheckableA → ∀ p, (v.lessAt kp p).CheckableA := by
+  intro v h
+  induction h with
+  | @map fs spread closed _ hs ihf _ =>
+    intro p
+    match p with
+    | [] => rw [Val.lessAt]; exact prefsLeft_checkableA (.map ‹_› hs)
+    | .key k :: p => rw [Val.lessAt]; exact .map (lessFields_checkableA fs ‹_› ihf k p) hs
+    | .idx _ :: _ | .var _ :: _ | .up _ :: _ | .node :: _ | .own _ :: _ | .global :: _ | .lands _ :: _ =>
+      simp only [Val.lessAt]; exact .map ‹_› hs
+  | @list items spread closed _ hs ihi _ =>
+    intro p
+    match p with
+    | [] => rw [Val.lessAt]; exact prefsLeft_checkableA (.list ‹_› hs)
+    | .idx i :: p => rw [Val.lessAt]; exact .list (lessItems_checkableA items ‹_› ihi i p) hs
+    | .key _ :: _ | .var _ :: _ | .up _ :: _ | .node :: _ | .own _ :: _ | .global :: _ | .lands _ :: _ =>
+      simp only [Val.lessAt]; exact .list ‹_› hs
+  | meet ha hb iha ihb =>
+    intro p
+    cases p with
+    | nil => rw [Val.lessAt]; exact prefsLeft_checkableA (.meet ha hb)
+    | cons s p => simp only [Val.lessAt]; exact .meet (iha _) (ihb _)
+  | ride hv ih =>
+    intro p
+    cases p with
+    | nil => rw [Val.lessAt]; exact prefsLeft_checkableA (.ride hv)
+    | cons s p => simp only [Val.lessAt]; exact .ride (ih _)
+  | link hv ht ih _ =>
+    intro p
+    cases p with
+    | nil => rw [Val.lessAt]; exact prefsLeft_checkableA (.link hv ht)
+    | cons s p => simp only [Val.lessAt]; exact .link (ih _) ht
+  | _ =>
+    intro p
+    cases p with
+    | nil => rw [Val.lessAt]; exact prefsLeft_checkableA (by constructor <;> assumption)
+    | cons s p => simp only [Val.lessAt]; constructor <;> assumption
+
+theorem lessFields_checkableA {kp : List Val} : ∀ (fs : List (String × Bool × Val)),
+    (∀ k o v, (k, o, v) ∈ fs → v.CheckableA) → (∀ k o v, (k, o, v) ∈ fs → ∀ p, (v.lessAt kp p).CheckableA) →
+    ∀ (k : String) (p : List Seg) k' o v, (k', o, v) ∈ lessFields kp fs k p → v.CheckableA
+  | [], _, _, _, _, _, _, _, h => nomatch h
+  | (k₀, o₀, v₀) :: fs, hf, ih, k, p, k', o, v, h => by
+    rw [lessFields, List.mem_cons] at h
+    rcases h with h | h
+    · cases h
+      split
+      · exact ih k₀ o₀ v₀ List.mem_cons_self p
+      · exact hf k₀ o₀ v₀ List.mem_cons_self
+    · exact lessFields_checkableA fs (fun k o v h => hf k o v (List.mem_cons_of_mem _ h))
+        (fun k o v h => ih k o v (List.mem_cons_of_mem _ h)) k p k' o v h
+
+theorem lessItems_checkableA {kp : List Val} : ∀ (vs : List Val),
+    (∀ v, v ∈ vs → v.CheckableA) → (∀ v, v ∈ vs → ∀ p, (v.lessAt kp p).CheckableA) →
+    ∀ (i : ℕ) (p : List Seg) v, v ∈ lessItems kp vs i p → v.CheckableA
+  | [], _, _, _, _, _, h => nomatch h
+  | v₀ :: vs, hf, ih, 0, p, v, h => by
+    rw [lessItems, List.mem_cons] at h
+    rcases h with rfl | h
+    · exact ih v₀ List.mem_cons_self p
+    · exact hf v (List.mem_cons_of_mem _ h)
+  | v₀ :: vs, hf, ih, i + 1, p, v, h => by
+    rw [lessItems, List.mem_cons] at h
+    rcases h with rfl | h
+    · exact hf v List.mem_cons_self
+    · exact lessItems_checkableA vs (fun v h => hf v (List.mem_cons_of_mem _ h))
+        (fun v h => ih v (List.mem_cons_of_mem _ h)) i p v h
+end
+
+/-- A term the checker can read stays one with a term it can read put
+alone at an address. -/
+theorem aloneAt_checkableA : ∀ (a : List ℕ) {kp : List Val} {v x : Val}, v.CheckableA → x.CheckableA →
+    (Val.aloneAt a kp v x).CheckableA
+  | [], _, _, _, _, hx => by simp only [Val.aloneAt]; exact hx
+  | j :: a, kp, v, x, hv, hx => by
+    cases hv with
+    | @map fs s c hf hs =>
+      simp only [Val.aloneAt]
+      split
+      · rename_i k o w hj
+        refine .map (fun k' o' w' hm => ?_) (fun _ h => nomatch h)
+        rcases List.mem_or_eq_of_mem_set hm with hm | hm
+        · exact hf k' o' w' hm
+        · simp only [Prod.mk.injEq] at hm
+          obtain ⟨-, -, rfl⟩ := hm
+          exact aloneAt_checkableA a (hf k o w (List.mem_of_getElem? hj)) hx
+      · exact .map hf hs
+    | @list items s c hi hs =>
+      simp only [Val.aloneAt]
+      split
+      · rename_i w hj
+        refine .list (fun w' hm => ?_) (fun _ h => nomatch h)
+        rcases List.mem_or_eq_of_mem_set hm with hm | rfl
+        · exact hi w' hm
+        · exact aloneAt_checkableA a (hi w (List.mem_of_getElem? hj)) hx
+      · exact .list hi hs
+    | meet hl hr =>
+      cases j with
+      | zero =>
+        simp only [Val.aloneAt]
+        exact .meet (aloneAt_checkableA a hl hx) (lessAt_checkableA hr _)
+      | succ j =>
+        simp only [Val.aloneAt]
+        exact .meet (lessAt_checkableA hl _) (aloneAt_checkableA a hr hx)
+    | ride h => cases j <;> exact .ride (aloneAt_checkableA a h hx)
+    | link h ht => cases j <;> exact .link (aloneAt_checkableA a h hx) ht
+    | len hc => cases j <;> exact .len hc
+    | @or arms ha =>
+      simp only [Val.aloneAt]
+      split
+      · rename_i rk b hj
+        exact aloneAt_checkableA a (ha rk b (List.mem_of_getElem? hj)) hx
+      · exact .or ha
+    | pref hx' => cases j <;> exact aloneAt_checkableA a hx' hx
+    | nof hn hcs => cases j <;> exact .nof hn hcs
+    | call ha => cases j <;> exact .call ha
+    | must hc => cases j <;> exact .must hc
+    | when hc ht he => cases j <;> exact .when hc ht he
+    | contains hc hn => cases j <;> exact .contains hc hn
+    | rest ht h1 h2 h3 => cases j <;> exact .rest ht h1 h2 h3
+    | @selectKey arms d hp hr hd =>
+      simp only [Val.aloneAt]
+      split
+      · rename_i p b hj
+        have h := pairsSet_checkableA hp hr hj (aloneAt_checkableA (kp := kp) a (hr p b (List.mem_of_getElem? hj)) hx)
+        exact .selectKey h.1 h.2 hd
+      · refine .selectKey hp hr fun e' he => ?_
+        cases d with
+        | none => simp at he
+        | some e =>
+          simp only [Option.map_some, Option.some.injEq] at he
+          exact he ▸ aloneAt_checkableA a (hd e rfl) hx
+    | @selectLit s arms d hp hr hd =>
+      simp only [Val.aloneAt]
+      split
+      · rename_i p b hj
+        have h := pairsSet_checkableA hp hr hj (aloneAt_checkableA (kp := kp) a (hr p b (List.mem_of_getElem? hj)) hx)
+        exact .selectLit h.1 h.2 hd
+      · refine .selectLit hp hr fun e' he => ?_
+        cases d with
+        | none => simp at he
+        | some e =>
+          simp only [Option.map_some, Option.some.injEq] at he
+          exact he ▸ aloneAt_checkableA a (hd e rfl) hx
+    | _ => cases j <;> (constructor <;> assumption)
+
 /-- The term a term the checker can read holds at an address is one it
 can read. -/
 theorem termAt_checkableA : ∀ (a : List ℕ) {v w : Val}, v.CheckableA → v.termAt a = some w → w.CheckableA
@@ -8915,13 +9187,23 @@ theorem nodeArms_checkableA {v : Val} (h : v.CheckableA) : ∀ rk a, (rk, a) ∈
     exact hm.2 ▸ hx
   | _ => simp [Val.nodeArms] at hm
 
+theorem Decls.ofPathsHeld_checkableA {ds : Decls} {held roots : List Val} {pos : List Seg} {ps : List (List Seg)}
+    {us : List Val} (hb : ∀ d, d ∈ ds → d.2.CheckableA) (hh : ∀ v, v ∈ held → v.CheckableA)
+    (hr : ∀ v, v ∈ roots → v.CheckableA) : ∀ d, d ∈ ds.ofPathsHeld held pos roots ps us → d.2.CheckableA := by
+  intro d hd
+  rcases List.mem_append.mp hd with hd | hd
+  · exact Decls.ofPaths_checkableA (bs := []) hb hh (fun _ h => nomatch h) _ d hd
+  · exact Decls.ofPaths_checkableA (bs := []) hb hr (fun _ h => nomatch h) _ d hd
+
 /-- An arm read where it holds is a term the checker can read. -/
 theorem Decls.armChosen_checkableA {L1 : Decls} {W : Option Decls} {r : Decls → Val → List Val}
     {doc : Val → Decls × Val}
-    {pre : String} {pos : List Seg} {root a : Val} {parent : Bool} (hr : RootsReadable r)
+    {pre : String} {pos : List Seg} {root a : Val} {alone : Option (Val → Decls × Val)} (hr : RootsReadable r)
     (hL : ∀ d, d ∈ L1 → d.2.CheckableA)
     (hdoc : ∀ x, x.CheckableA → (∀ d, d ∈ (doc x).1 → d.2.CheckableA) ∧ (doc x).2.CheckableA)
-    (ha : a.CheckableA) : (L1.armChosen W r doc pre pos root a parent).1.CheckableA := by
+    (hown : ∀ own, alone = some own → ∀ x, x.CheckableA →
+      (∀ d, d ∈ (own x).1 → d.2.CheckableA) ∧ (own x).2.CheckableA)
+    (ha : a.CheckableA) : (L1.armChosen W r doc pre pos root a alone).1.CheckableA := by
   have ha' := membersRead_checkableA
     (P := L1.armsRead W root pos [] (expandF L1 (a.size + L1.bodiesSize + 1) a)) hL
     (armsRead_checkableA hL (expandF_checkableA hL _ _ ha) _) root pos
@@ -8930,7 +9212,9 @@ theorem Decls.armChosen_checkableA {L1 : Decls} {W : Option Decls} {r : Decls �
   dsimp only
   split
   · split
-    · exact armed_checkableA (expand_checkableA (Decls.ofPaths_checkableA (bs := []) hd.1 (hr hd.1 hd.2) (fun _ h => nomatch h) _)
+    · rename_i own
+      have ho := hown own rfl _ ha'
+      exact armed_checkableA (expand_checkableA (Decls.ofPathsHeld_checkableA hd.1 (hr ho.1 ho.2) (hr hd.1 hd.2))
         (named_checkableA ha')).super
     · exact armed_checkableA (named_checkableA ha')
   · exact .nil
@@ -8939,10 +9223,12 @@ theorem Decls.armChosen_checkableA {L1 : Decls} {W : Option Decls} {r : Decls �
 checker can read. -/
 theorem Decls.armChosen_decls_checkableA {L1 : Decls} {W : Option Decls} {r : Decls → Val → List Val}
     {doc : Val → Decls × Val}
-    {pre : String} {pos : List Seg} {root a : Val} {parent : Bool} (hr : RootsReadable r)
+    {pre : String} {pos : List Seg} {root a : Val} {alone : Option (Val → Decls × Val)} (hr : RootsReadable r)
     (hL : ∀ d, d ∈ L1 → d.2.CheckableA)
     (hdoc : ∀ x, x.CheckableA → (∀ d, d ∈ (doc x).1 → d.2.CheckableA) ∧ (doc x).2.CheckableA)
-    (ha : a.CheckableA) : ∀ d, d ∈ (L1.armChosen W r doc pre pos root a parent).2 → d.2.CheckableA := by
+    (hown : ∀ own, alone = some own → ∀ x, x.CheckableA →
+      (∀ d, d ∈ (own x).1 → d.2.CheckableA) ∧ (own x).2.CheckableA)
+    (ha : a.CheckableA) : ∀ d, d ∈ (L1.armChosen W r doc pre pos root a alone).2 → d.2.CheckableA := by
   have ha' := membersRead_checkableA
     (P := L1.armsRead W root pos [] (expandF L1 (a.size + L1.bodiesSize + 1) a)) hL
     (armsRead_checkableA hL (expandF_checkableA hL _ _ ha) _) root pos
@@ -8951,10 +9237,12 @@ theorem Decls.armChosen_decls_checkableA {L1 : Decls} {W : Option Decls} {r : De
   dsimp only
   split
   · split
-    · intro d h
+    · rename_i own
+      have ho := hown own rfl _ ha'
+      intro d h
       simp only [List.mem_map] at h
       obtain ⟨d', hd', rfl⟩ := h
-      exact armed_checkableA (Decls.ofPaths_checkableA (bs := []) hd.1 (hr hd.1 hd.2) (fun _ h => nomatch h) _ d' hd').super
+      exact armed_checkableA (Decls.ofPathsHeld_checkableA hd.1 (hr ho.1 ho.2) (hr hd.1 hd.2) d' hd').super
     · intro d h
       simp only [List.mem_map] at h
       obtain ⟨d', hd', rfl⟩ := h
@@ -8979,22 +9267,23 @@ theorem Decls.armsAt_checkableA {L1 : Decls} {W : Option Decls} {r : Decls → V
     simp only [Decls.armsAt, List.mem_cons, Prod.mk.injEq, List.mem_append]
     refine ⟨fun r' a' h => ?_, fun d h => ?_⟩
     · rcases h with ⟨-, rfl⟩ | h
-      · exact Decls.armChosen_checkableA hr hL (hdoc n.1) h0
+      · exact Decls.armChosen_checkableA hr hL (hdoc n.1) (by intro _ h; cases h) h0
       · exact rest.1 r' a' h
     · rcases h with h | h
-      · exact Decls.armChosen_decls_checkableA hr hL (hdoc n.1) h0 d h
+      · exact Decls.armChosen_decls_checkableA hr hL (hdoc n.1) (by intro _ h; cases h) h0 d h
       · exact rest.2 d h
 
 /-- A disjunction or a lone preference read with each arm where it holds
 is a term the checker can read, and so is each declaration it makes. -/
 theorem Decls.nodeChosen_checkableA {L1 : Decls} {W : Option Decls} {r : Decls → Val → List Val}
-    {doc : List ℕ → Val → Decls × Val} {tag : String} {n : List ℕ × List Seg × Val}
+    {doc alone : List ℕ → Val → Decls × Val} {tag : String} {n : List ℕ × List Seg × Val}
     {root : List ℕ × List Seg × Val → Val → Val} {xS : Val} (hr : RootsReadable r)
     (hL : ∀ d, d ∈ L1 → d.2.CheckableA)
     (hdoc : ∀ a x, x.CheckableA → (∀ d, d ∈ (doc a x).1 → d.2.CheckableA) ∧ (doc a x).2.CheckableA)
+    (halone : ∀ a x, x.CheckableA → (∀ d, d ∈ (alone a x).1 → d.2.CheckableA) ∧ (alone a x).2.CheckableA)
     (hn : n.2.2.CheckableA) (hxS : xS.CheckableA) :
-    (L1.nodeChosen W r doc tag n root xS).1.CheckableA ∧
-      ∀ d, d ∈ (L1.nodeChosen W r doc tag n root xS).2 → d.2.CheckableA := by
+    (L1.nodeChosen W r doc alone tag n root xS).1.CheckableA ∧
+      ∀ d, d ∈ (L1.nodeChosen W r doc alone tag n root xS).2 → d.2.CheckableA := by
   unfold Decls.nodeChosen
   split
   · rename_i rk x hx
@@ -9004,12 +9293,13 @@ theorem Decls.nodeChosen_checkableA {L1 : Decls} {W : Option Decls} {r : Decls �
       refine ⟨.or fun rk' a' hm => ?_, fun d h => ?_⟩
       · simp only [List.mem_cons, Prod.mk.injEq, List.not_mem_nil, or_false] at hm
         rcases hm with ⟨-, rfl⟩ | ⟨-, rfl⟩
-        · exact Decls.armChosen_checkableA hr hL (hdoc n.1) hx'
-        · exact Decls.armChosen_checkableA rootsS_readable hL (hdoc n.1) hxS
+        · exact Decls.armChosen_checkableA hr hL (hdoc n.1) (by intro _ h; cases h) hx'
+        · exact Decls.armChosen_checkableA rootsS_readable hL (hdoc n.1) (fun _ h => by cases h; exact halone n.1) hxS
       · simp only [List.mem_append] at h
         rcases h with h | h
-        · exact Decls.armChosen_decls_checkableA hr hL (hdoc n.1) hx' d h
-        · exact Decls.armChosen_decls_checkableA rootsS_readable hL (hdoc n.1) hxS d h
+        · exact Decls.armChosen_decls_checkableA hr hL (hdoc n.1) (by intro _ h; cases h) hx' d h
+        · exact Decls.armChosen_decls_checkableA rootsS_readable hL (hdoc n.1)
+            (fun _ h => by cases h; exact halone n.1) hxS d h
   · have ha := Decls.armsAt_checkableA (W := W) (tag := tag) (n := n) (root := root) hr hL hdoc 0 _
       (nodeArms_checkableA hn)
     exact ⟨.or ha.1, ha.2⟩
@@ -9030,39 +9320,40 @@ theorem prefValue_checkableA {QS : Val} {n : List ℕ × List Seg × Val} (hQS :
   cases (nodeIn QS n).2.2 <;> intro h <;> first | exact h | (cases h; assumption)
 
 theorem Decls.armsChosen_checkableA {L1 : Decls} {W : Option Decls} {r : Decls → Val → List Val}
-    {doc : List ℕ → Val → Decls × Val} {tag : ℕ → String}
+    {doc alone : List ℕ → Val → Decls × Val} {tag : ℕ → String}
     {root : List ℕ × List Seg × Val → Val → Val} (hr : RootsReadable r)
     (hL : ∀ d, d ∈ L1 → d.2.CheckableA)
-    (hdoc : ∀ a x, x.CheckableA → (∀ d, d ∈ (doc a x).1 → d.2.CheckableA) ∧ (doc a x).2.CheckableA) :
+    (hdoc : ∀ a x, x.CheckableA → (∀ d, d ∈ (doc a x).1 → d.2.CheckableA) ∧ (doc a x).2.CheckableA)
+    (halone : ∀ a x, x.CheckableA → (∀ d, d ∈ (alone a x).1 → d.2.CheckableA) ∧ (alone a x).2.CheckableA) :
     ∀ (k : ℕ) (ns : List (List ℕ × List Seg × Val)) (Q QS : Val),
     (∀ n, n ∈ ns → n.2.2.CheckableA) → Q.CheckableA → QS.CheckableA →
-    (L1.armsChosen W r doc tag root k ns Q QS).1.CheckableA ∧
-      ∀ d, d ∈ (L1.armsChosen W r doc tag root k ns Q QS).2 → d.2.CheckableA
+    (L1.armsChosen W r doc alone tag root k ns Q QS).1.CheckableA ∧
+      ∀ d, d ∈ (L1.armsChosen W r doc alone tag root k ns Q QS).2 → d.2.CheckableA
   | _, [], _, _, _, hQ, _ => ⟨hQ, fun _ h => (nomatch h)⟩
   | k, n :: ns, Q, QS, hns, hQ, hQS => by
     have hn := hns n List.mem_cons_self
     have hx := prefValue_checkableA hQS hn
-    have ha := Decls.nodeChosen_checkableA (W := W) (tag := tag k) (n := nodeIn Q n) (root := root) hr hL hdoc
+    have ha := Decls.nodeChosen_checkableA (W := W) (tag := tag k) (n := nodeIn Q n) (root := root) hr hL hdoc halone
       (nodeIn_checkableA hQ hn) hx
     have hs : (if underPref ns n then
-          L1.nodeChosen W Decls.rootsS doc (tag k) (nodeIn QS n) root (prefValue QS n)
-        else L1.nodeChosen W r doc (tag k) (nodeIn Q n) root (prefValue QS n)).1.CheckableA ∧
+          L1.nodeChosen W Decls.rootsS doc alone (tag k) (nodeIn QS n) root (prefValue QS n)
+        else L1.nodeChosen W r doc alone (tag k) (nodeIn Q n) root (prefValue QS n)).1.CheckableA ∧
         ∀ d, d ∈ (if underPref ns n then
-          L1.nodeChosen W Decls.rootsS doc (tag k) (nodeIn QS n) root (prefValue QS n)
-        else L1.nodeChosen W r doc (tag k) (nodeIn Q n) root (prefValue QS n)).2 → d.2.CheckableA := by
+          L1.nodeChosen W Decls.rootsS doc alone (tag k) (nodeIn QS n) root (prefValue QS n)
+        else L1.nodeChosen W r doc alone (tag k) (nodeIn Q n) root (prefValue QS n)).2 → d.2.CheckableA := by
       split
       · exact Decls.nodeChosen_checkableA (W := W) (tag := tag k) (n := nodeIn QS n) (root := root)
-          rootsS_readable hL hdoc (nodeIn_checkableA hQS hn) hx
+          rootsS_readable hL hdoc halone (nodeIn_checkableA hQS hn) hx
       · exact ha
-    have rest := Decls.armsChosen_checkableA (W := W) (tag := tag) (root := root) hr hL hdoc (k + 1) ns
-      (Q.replaceAt n.1 (expand (L1.nodeChosen W r doc (tag k) (nodeIn Q n) root (prefValue QS n)).2
-        (L1.nodeChosen W r doc (tag k) (nodeIn Q n) root (prefValue QS n)).1))
+    have rest := Decls.armsChosen_checkableA (W := W) (tag := tag) (root := root) hr hL hdoc halone (k + 1) ns
+      (Q.replaceAt n.1 (expand (L1.nodeChosen W r doc alone (tag k) (nodeIn Q n) root (prefValue QS n)).2
+        (L1.nodeChosen W r doc alone (tag k) (nodeIn Q n) root (prefValue QS n)).1))
       (QS.replaceAt n.1 (expand (if underPref ns n then
-          L1.nodeChosen W Decls.rootsS doc (tag k) (nodeIn QS n) root (prefValue QS n)
-        else L1.nodeChosen W r doc (tag k) (nodeIn Q n) root (prefValue QS n)).2
+          L1.nodeChosen W Decls.rootsS doc alone (tag k) (nodeIn QS n) root (prefValue QS n)
+        else L1.nodeChosen W r doc alone (tag k) (nodeIn Q n) root (prefValue QS n)).2
         (if underPref ns n then
-          L1.nodeChosen W Decls.rootsS doc (tag k) (nodeIn QS n) root (prefValue QS n)
-        else L1.nodeChosen W r doc (tag k) (nodeIn Q n) root (prefValue QS n)).1))
+          L1.nodeChosen W Decls.rootsS doc alone (tag k) (nodeIn QS n) root (prefValue QS n)
+        else L1.nodeChosen W r doc alone (tag k) (nodeIn Q n) root (prefValue QS n)).1))
       (fun n' hn' => hns n' (List.mem_cons_of_mem _ hn'))
       (replaceAt_checkableA _ hQ (expand_checkableA ha.2 ha.1))
       (replaceAt_checkableA _ hQS (expand_checkableA hs.2 hs.1))
@@ -9229,12 +9520,16 @@ theorem Decls.readArms_checkableA {L1 : Decls} {W : Option Decls} {ds' : Decls} 
     (hns : ∀ n, n ∈ ns → n.2.2.CheckableA) :
     (L1.readArms W ds' r P ns root isBody drop).2.CheckableA ∧
       ∀ d, d ∈ (L1.readArms W ds' r P ns root isBody drop).1 → d.2.CheckableA := by
-  have top := Decls.armsChosen_checkableA (W := W) (doc := fun a x => (ds', P.chooseAt a x)) (tag := toString)
-    (root := root) hr hL (fun a x hx => ⟨hds, chooseAt_checkableA a hP hx⟩) 0 ns P P hns hP hP
+  have top := Decls.armsChosen_checkableA (W := W) (doc := fun a x => (ds', P.chooseAt a x))
+    (alone := fun a x => (ds', Val.aloneAt a [] P x)) (tag := toString)
+    (root := root) hr hL (fun a x hx => ⟨hds, chooseAt_checkableA a hP hx⟩)
+    (fun a x hx => ⟨hds, aloneAt_checkableA a hP hx⟩) 0 ns P P hns hP hP
   have own : ∀ d, d ∈ ds' → _ := fun d hd => Decls.armsChosen_checkableA (W := W)
-    (doc := fun a x => (ds', ownDoc d.1 (d.2.chooseAt a x))) (tag := fun k => d.1 ++ "#" ++ toString k)
+    (doc := fun a x => (ds', ownDoc d.1 (d.2.chooseAt a x)))
+    (alone := fun a x => (ds', ownDoc d.1 (Val.aloneAt a [] d.2 x))) (tag := fun k => d.1 ++ "#" ++ toString k)
     (root := fun n a => L1.treeAt r (ownDoc d.1 (d.2.chooseAt n.1 a)) n.2.1) hr hL
-    (fun a x hx => ⟨hds, ownDoc_checkableA (chooseAt_checkableA a (hds d hd) hx)⟩) 0
+    (fun a x hx => ⟨hds, ownDoc_checkableA (chooseAt_checkableA a (hds d hd) hx)⟩)
+    (fun a x hx => ⟨hds, ownDoc_checkableA (aloneAt_checkableA a (hds d hd) hx)⟩) 0
     (d.2.armNodes [.own d.1]) d.2 d.2
     (fun n hn => orNodes_checkableA (hds d hd) _ [] _ n (List.mem_filter.mp hn).1) (hds d hd) (hds d hd)
   unfold Decls.readArms

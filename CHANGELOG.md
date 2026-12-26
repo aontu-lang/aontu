@@ -368,6 +368,45 @@ A finding on a value beside a check that waits names the place where the
 check is written, and so does one on a choice that the check emptied. It
 used to name no file, line or column for either.
 
+### The definition reads a hidden member in a trial
+
+The definition (ruling 162 of the language plan); both engines stand. A
+`nof`, a `must`, a `when` or a spread's template beside a member that
+`hide()` or `type()` marks reads that member, as `match` does. The
+definition read only the output, which leaves the member out, and both
+engines answered otherwise:
+
+| Schema | Data | The definition was | Both engines, and now all three |
+|---|---|---|---|
+| `x: {a: 1, z: hide(2)} & nof(1, {a: 1, z: 2})` | `{}` | `incomplete` | `valid` |
+| the same | `{"x": {"a": 1}}` | `incomplete` | `valid` |
+| `x: {a: 1, z: hide(2)} & len(1)` | `{}` | `invalid` | `valid` |
+| `x: {a: 1, z: hide(2)} & contains(2)` | `{}` | `incomplete` | `invalid` |
+
+`contains`, `rest`, `len` and `unique` try the members the output holds,
+as the last two rows show. The rows from `hm0` on of
+`test/spec/def-trial.tsv` hold each form.
+
+### The definition lifts a default's member as the default alone holds it
+
+The definition (#1291, ruling 167 of the language plan); both engines
+stand. A default's parent type takes what overrides the default. Where
+another term of the schema narrows a member the default holds itself, the
+definition lifted the narrowed value, and it lifts the default's own now,
+as both engines do:
+
+| Schema | Data | The definition was | Both engines, and now all three |
+|---|---|---|---|
+| `x: *{a: number, b: .a} & {a: 5}` | `{"x": {"b": 2.5}}` | `invalid` | `valid` |
+| the same | `{"x": {"b": "s"}}` | `invalid` | `valid` |
+| the same | `{"x": {"b": 6}}` | `valid` | `valid` |
+| `x: *{a: number, b: .a}` | `{"x": {"a": 5, "b": 2.5}}` | `valid` | `valid` |
+
+The one document `x: *{a: number, b: .a} & {a: 5, b: 2.5}` evaluates in
+all three. A member the default lacks is still the other terms' to
+supply. The rows from `ba828` on of `test/spec/def-path.tsv` hold each
+form.
+
 ## 0.77.1 — 2026-12-25
 
 The defects found in 0.77.0, fixed in both engines, and the first
