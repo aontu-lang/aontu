@@ -1630,6 +1630,14 @@ until the phase that encodes it lands.
    form with its marks cleared and every map and list in it unsealed
    (`Val.unseal`). Twenty-seven cases of the path fragment hold it, rows cp0
    on, and both ports answer every one as the definition does.
+
+   **A template in the argument 2026-12-26.** The definition read no
+   template written in the argument of `copy()` at the copy's members,
+   so a `key(n)` or a relative path there named nothing, and
+   `x: copy({r: {c: 2}, &: {b: match(key(1), "q", 5, 1)}})` was
+   `invalid` where the same map without `copy()` is `valid`. It now
+   reads the argument where the call stands (`landStep`, `Val.neutral`),
+   as both ports do. Rows cg0 on of `test/spec/def-path.tsv` hold it.
 28. **An atom over an argument outside its domain.** Raised 2026-10-23
    by P8's bounds over terms (#509). Both ports' `vet` reads an atom
    over a bare path to an argument outside its domain, such as `mulof`
