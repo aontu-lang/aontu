@@ -235,8 +235,8 @@ members read each other or the member's own, where the member is
 optional, where a rider or a mark rides the result, and through another
 path, and so where the reader alone is a `match` and the spread stands
 outside one. The member may stand beside the `match` or in another one's
-result, and so may the spread, a level down or more, but not each in a
-result no data takes together. No member closes none: not where the result has none, though
+result, and so may the spread, a level down or more, but not each in another
+result of one choice. No member closes none: not where the result has none, though
 the data give one, nor where a generator makes it. Nor does a result the
 schema leaves, one the reader's own result leaves, a key between, or a
 key that a `match` in the template tells apart. A `match` over a path is

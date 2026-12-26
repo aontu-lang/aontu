@@ -5727,11 +5727,13 @@ until the phase that encodes it lands.
    supplies, or one a generator makes, closes none.
 
    One reading was a choice of the build, and all three share it: a
-   spread and a member in the results of two `match`es close a cycle
-   where some data takes both, at any depth, as members written there
-   do, so two that
-   choose alike, as decision 158 counts them, close none across their
-   results. A choice that a result holds isn't opened, so a cycle that a
+   spread and a member in the results of two `match`es close a cycle, at
+   any depth, as members written there do, unless the two are different
+   results of one choice, as decision 158 counts choices. Two `match`es
+   over one subject with patterns 2 and 3 are two choices, so theirs
+   close one though no data takes both, as members written there do
+   (rows `wc36` and `ra87`). A choice that a result holds isn't opened,
+   so a cycle that a
    spread in one of its arms closes stays the data's in all three. The
    definition refuses it with the member written out, which the engines
    miss as they miss any cycle in an arm below the top (#1255). The rows
