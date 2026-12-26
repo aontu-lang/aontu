@@ -144,6 +144,14 @@ const settledButChecks = (v) => true === v.done || waitingCheck(v) || true === h
 // A type() or hide() that waits only for checks kept as written, which each copy reads again.
 const keepsChecks = (v) => (true === v.isTypeFunc || true === v.isHideFunc) && holdsKept(v) && settledButChecks(v);
 exports.keepsChecks = keepsChecks;
+// What waits for its checks alone, and holds no map or list: a call whose value is its argument is made at once, and
+// the checks meet what it meets. pref() has a value to prefer, which may yet be met by the check beside it.
+const passesCheck = (call, v) => waitingCheck(v) || (keepsChecks(v) && !wrapsBag(v, true)) ||
+    ((true === v.isConjunct || true === v.isDisjunct) && v.peg.some((t) => passesCheck(call, t)) &&
+        v.peg.every((t) => passesCheck(call, t) || (true === t.done && true !== t.isMap && true !== t.isList &&
+            !(true === call.isPrefFunc && true === v.isConjunct && true === t.isScalar))));
+const passes = (call) => true === call.isPrefFunc ||
+    (WRAPPERS.has(call.funcname()) && true !== call.isTypeFunc && true !== call.isHideFunc);
 // A rider, a mark or a seal around a container holding a hole, or, `waits`, around any: no call.
 // A mark over a call still to be made would leave it unmade.
 function wrapsBag(v, waits) {
@@ -337,7 +345,8 @@ class FuncBaseVal extends FeatureVal_1.FeatureVal {
                             // The argument's riders ride its value, as a meet's do.
                             newarg = newarg.isNil ? newarg : (0, unify_1.rideOn)(argctx, newarg, arg, undefined);
                         }
-                        pegdone &&= this.argReady(newarg);
+                        pegdone &&= this.argReady(newarg) ||
+                            (ctx.awaits && 0 === newpeg.length && passes(this) && passesCheck(this, newarg));
                         newpeg.push(newarg);
                     }
                 }

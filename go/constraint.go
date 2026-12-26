@@ -1258,6 +1258,10 @@ func (c *ConstraintVal) settle(peer Val, ctx *Ctx) Val {
 	built.path = cp(c.path)
 	built.site.spu = c.site.spu
 	built.site.url = c.site.url
+	if c.pending.atom != c.srctext() {
+		// A check a call left in its own place is shown as that call.
+		built.setSrctext(c.srctext())
+	}
 	built.mtype = c.mtype
 	built.mhide = c.mhide
 
@@ -2734,6 +2738,8 @@ func readsOpen(ctx *Ctx, v Val) bool {
 func mayBe(v Val) []string {
 	switch t := v.(type) {
 	case *PrefVal:
+		return mayBe(t.peg)
+	case *ExpectVal:
 		return mayBe(t.peg)
 	case *DisjunctVal:
 		out := []string{}

@@ -413,6 +413,7 @@ help isolate the syntax error.`,
 				parent := r.Parent
 				if parent != nil && parent != jsonic.NoRule {
 					parent.Node = snipExprCycles(parent.Node)
+					ownOperator(parent)
 				}
 			}
 		})
@@ -2142,6 +2143,19 @@ func basedNumeric(s string) bool {
 		}
 	}
 	return true
+}
+
+// The plugin takes expressions that share an operator's record for the same one, and reads an argument as the one before
+// it, so an argument after the first gets a record of its own.
+func ownOperator(arg *jsonic.Rule) {
+	box, isExpr := arg.Node.(*jsonic.ListRef)
+	if !isExpr || nil == arg.Parent || "elem" != arg.Parent.Name || 0 == len(box.Val) {
+		return
+	}
+	if op, isOp := box.Val[0].(*expr.Op); isOp {
+		own := *op
+		box.Val[0] = &own
+	}
 }
 
 func snipExprCycles(node any) any {

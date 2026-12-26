@@ -1388,6 +1388,8 @@ help isolate the syntax error.`,
   jsonic.rule('expr', (rs: RuleSpec) => {
     rs.close([
       { s: [CJ, CL], b: 2, n: { expr: 0 }, g: 'expr,expr-end,spread' },
+      // An argument after the first closes into the list its call holds, which the plugin would make a member of itself.
+      { c: endsArgument, n: { expr: 0 }, g: 'expr,expr-end,aontu-argument' },
     ])
     return rs
   })
@@ -2314,6 +2316,17 @@ function argumentAt(v: any, at: string[]): void {
   if (Array.isArray(v.peg) && true !== v.isList && true !== v.isFunc && true !== v.isConstraint) {
     v.peg.forEach((c: any) => argumentAt(c, at))
   }
+}
+
+
+// What an expression in a call goes on with, or the call.
+const GOES_ON = ['&', '|', '.', '+', '(', ')', ']', '}', '?', ':', '']
+
+// Whether an argument after a call's first ends here, with no map, list or call between.
+function endsArgument(_: Rule, ctx: any): boolean {
+  const over = (i: number): number => ['expr', 'val'].includes(ctx.rs[i]?.name) ? over(i - 1) : i
+  const at = over(ctx.rsI - 1)
+  return !GOES_ON.includes(ctx.t0.src) && 'elem' === ctx.rs[at]?.name && 'paren' === ctx.rs[over(at - 1)]?.name
 }
 
 

@@ -375,3 +375,6 @@ sealed-list-beside-unique-refuses-a-key	errc	d: close({env: [&: {name: string}] 
 sealed-list-beside-unique-takes-its-keys	gens	d: close({env: [&: {name: string, value: string}] & unique()}) & {env: [{name: "a", value: "b"}]}	{"d":{"env":[{"name":"a","value":"b"}]}}
 sealed-list-opened-beside-unique	gens	d: close({env: open([&: {name: string}]) & unique()}) & {env: [{name: "a", value: "b"}]}	{"d":{"env":[{"name":"a","value":"b"}]}}
 sealed-list-beside-unique-wants-its-element	errc	d: close({env: unique() & [&: string]}) & {env: [string]}	listval_required
+# A copy of a closed map whose template waits on a maybe() takes checks of its own.
+seal-copy-of-a-template-over-a-maybe	gen	t: close({&: {c?: neq(maybe(..t.v))}, k: {}})\nx: $.t	{"t":{"k":{}},"x":{"k":{}}}
+seal-copy-of-a-template-over-a-maybe-names-the-copy	err	t: close({&: {c?: neq(maybe(.v))}, k: {}})\nx: $.t & {k: {c: 3}}	at path $.x.k.c

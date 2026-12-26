@@ -1129,6 +1129,7 @@ class ConstraintVal extends FeatureVal {
       built.site.row = this.site.row
       built.site.col = this.site.col
       built.site.url = this.site.url
+      keepCall(pend.atom, this, built)
       propagateMarks(this, built)
       const at = VALUE_ARGS[pend.atom]
       if (null != built.invalid && readsKind(args.filter((_a, i) => undefined === at || at.includes(i)))) {
@@ -1173,6 +1174,7 @@ class ConstraintVal extends FeatureVal {
     again.site.row = this.site.row
     again.site.col = this.site.col
     again.site.url = this.site.url
+    keepCall(pend.atom, this, again)
     propagateMarks(this, again)
 
     if (null == peer || (peer as any).isTop) {
@@ -2170,9 +2172,18 @@ function readsOpen(ctx: AontuContext, v: any): boolean {
 }
 
 
+// A check a call left in its own place is shown as that call.
+function keepCall(atom: string, from: any, to: any): void {
+  if (atom !== from.site.src) {
+    to.site.len = from.site.len
+    to.site.src = from.site.src
+  }
+}
+
+
 // The kinds a value may still turn out to be; undefined where it may be any.
 function mayBe(v: any): string[] | undefined {
-  if (true === v.isPref) {
+  if (true === v.isPref || true === v.isExpect) {
     return mayBe(v.peg)
   }
   if (true === v.isDisjunct) {

@@ -520,6 +520,28 @@ func (f *FuncVal) cjo() int {
 	return 99999
 }
 
+// passesCheck: what waits for its checks alone, and holds no map or list. A call whose value is its argument is made at
+// once, and the checks meet what it meets. pref() has a value to prefer, which may yet be met by the check beside it.
+func passesCheck(name string, v Val) bool {
+	f, isFunc := v.(*FuncVal)
+	if waitingCheck(v) || isFunc && keepsChecks(f) && !wrapsBag(f, true) {
+		return true
+	}
+	kids, joined := heldBy(v), isConjunct(v)
+	if _, choice := v.(*DisjunctVal); !joined && !choice {
+		return false
+	}
+	return slices.ContainsFunc(kids, func(t Val) bool { return passesCheck(name, t) }) &&
+		!slices.ContainsFunc(kids, func(t Val) bool {
+			_, scalar := t.(*ScalarVal)
+			return !passesCheck(name, t) && (DONE != t.Dc() || isBag(t) || joined && scalar && "pref" == name)
+		})
+}
+
+func passes(name string) bool {
+	return "pref" == name || wrapperFuncs[name] && "hide" != name && "type" != name
+}
+
 func (f *FuncVal) Unify(peer Val, ctx *Ctx) Val {
 	if peer == nil {
 		peer = top()
@@ -633,7 +655,8 @@ func (f *FuncVal) Unify(peer Val, ctx *Ctx) Val {
 					na = unite(ctx, arg, top())
 				}
 			}
-			if na.Dc() != DONE && !("relate" == f.name && landsOnly(na)) {
+			if na.Dc() != DONE && !("relate" == f.name && landsOnly(na)) &&
+				!(ctx.awaits && 0 == i && passes(f.name) && passesCheck(f.name, na)) {
 				pegdone = false
 			}
 			newpeg = append(newpeg, na)

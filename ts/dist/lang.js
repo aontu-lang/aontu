@@ -1080,6 +1080,8 @@ help isolate the syntax error.`,
     jsonic.rule('expr', (rs) => {
         rs.close([
             { s: [CJ, CL], b: 2, n: { expr: 0 }, g: 'expr,expr-end,spread' },
+            // An argument after the first closes into the list its call holds, which the plugin would make a member of itself.
+            { c: endsArgument, n: { expr: 0 }, g: 'expr,expr-end,aontu-argument' },
         ]);
         return rs;
     });
@@ -1880,6 +1882,14 @@ function argumentAt(v, at) {
     if (Array.isArray(v.peg) && true !== v.isList && true !== v.isFunc && true !== v.isConstraint) {
         v.peg.forEach((c) => argumentAt(c, at));
     }
+}
+// What an expression in a call goes on with, or the call.
+const GOES_ON = ['&', '|', '.', '+', '(', ')', ']', '}', '?', ':', ''];
+// Whether an argument after a call's first ends here, with no map, list or call between.
+function endsArgument(_, ctx) {
+    const over = (i) => ['expr', 'val'].includes(ctx.rs[i]?.name) ? over(i - 1) : i;
+    const at = over(ctx.rsI - 1);
+    return !GOES_ON.includes(ctx.t0.src) && 'elem' === ctx.rs[at]?.name && 'paren' === ctx.rs[over(at - 1)]?.name;
 }
 // An expression's evaluation copies a list without brackets element by
 // element, so the list carries its spread as an element, headed so.

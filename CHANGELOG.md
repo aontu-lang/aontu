@@ -585,6 +585,84 @@ A finding on a value beside a check that waits names the place where the
 check is written, and so does one on a choice that the check emptied. It
 used to name no file, line or column for either.
 
+### A call reads its arguments as written
+
+Both engines. TypeScript threw `RangeError: Maximum call stack size
+exceeded` on a call whose first argument starts with an operator and
+that has another such argument after it, next to it or not, unless that
+one is the last. A path's `$` or dot is an operator there, and so are
+`*` and `-`. Whatever else the document held, it had no answer. Go
+answered, and misread the first two arguments where a third follows and
+both use one operator over a path, as `$.a` and `$.b` do, `*$.a` and
+`*3`, or `7 & $.a` and `3 & $.b`: it read the first twice and dropped
+the second. With `a: 7` and `b: 3`:
+
+| Written | 0.77.1 in Go | 0.77.1 in TypeScript | Now |
+|---|---|---|---|
+| `neq($.a, $.b, 5)` | `neq(5,7)` | threw | `neq(3,5,7)` |
+| `neq($.a, $.b, 5, 6)` | `neq(5,6,7)` | threw | `neq(3,5,6,7)` |
+| `neq(*$.a, *$.b, 5)`, `neq(*$.a, *3, 5)` | `neq(5,7)` | threw | `neq(3,5,7)` |
+| `neq(7 & $.a, 3 & $.b, 5)` | `neq(5,7)` | `neq(3,5,7)` | `neq(3,5,7)` |
+| `neq(1 + $.a, 1 + $.b, 5)` | `neq(5,8)` | `neq(4,5,8)` | `neq(4,5,8)` |
+| `match($.a, $.b, 5, 6)` | `5` | threw | `6` |
+| `at($.m, $.k, $.j)`, with `m: {p: {q: 4}}`, `k: p`, `j: q` | `func_arg` | threw | `4` |
+| `neq(..a, ..b, 5)`, in a map beside them | `neq(5,7)` | threw | `neq(3,5,7)` |
+| `neq(.a, .b, 5)` | `neq(3,5,7)` | threw | `neq(3,5,7)` |
+| `neq(*3, *4, 5)` | `neq(3,4,5)` | threw | `neq(3,4,5)` |
+| `neq(-1, -2, 5)` | `neq(-2,-1,5)` | threw | `neq(-2,-1,5)` |
+| `neq(.b, 1, .b, 2)` | `neq(1,2,3)` | threw | `neq(1,2,3)` |
+| `match(.b, 1, 2, .b, any)` | `any` | threw | `any` |
+
+So `x: neq($.a, $.b, 5)` takes no 3 now, where Go took it. A schema
+that Go accepted data against has to be checked again if it holds such a
+call. A `match` whose pattern is a path is one, and `r: {b: match(.a,
+.e, 5, any), e: above(.b), a: integer}` is the `error` in TypeScript
+that it was in Go, `path_cycle` at `$.r.b`. Rows: `args-*` in
+`test/spec/func.tsv`, and `vet-check-match-reads-a-cycle*` in
+`test/spec/vet.tsv`.
+
+### A waiting check refuses a kind it can't take in a joined map and in a call
+
+Both engines. A check that waits for the data refuses a value of a kind
+that no value of the field it reads would let it take: with `a:
+integer`, `min(.a)` takes no string. It did so written bare in one map,
+and waited where the map was written as two joined with `&`, in a
+template, or where the check was in a call that gives back its argument.
+Both are answered as the bare check in one map is, with its findings:
+
+| Schema | Data | 0.77.1 | Now |
+|---|---|---|---|
+| `r: {b: max(.a)} & {a: integer}`, `s: {c: $.r.b}` | `{"s": {"c": "x"}}` | `incomplete` | `invalid`, `invalid-arg` at `$.s.c` |
+| `r: {a: integer, b: close(min(.a))}`, `s: {c: $.r.b}` | `{"s": {"c": "x"}}` | `incomplete` | `invalid`, `invalid-arg` at `$.s.c` |
+| `r: {a: integer, b: close(hide(min(.a)))}` | `{"r": {"b": "x"}}` | `incomplete` | `invalid`, `invalid-arg` at `$.r.b` |
+| `r: {a: integer, b: close(integer & min(.a))}` | `{"r": {"b": "x"}}` | `error`, `invalid-arg` at `$.r.b` | `invalid`, `no_scalar_unify` at `$.r.b` |
+| `r: {a: integer, b: close(8 \| min(.a))}`, `s: {c: $.r.b}` | `{"r": {"b": 5}, "s": {"c": 5}}` | `invalid` | `incomplete` |
+
+Under `--partial`, what was `incomplete` there was `valid`. The other
+forms are `invalid` as they were in 0.77.1: `r: {c: min(.a)} & {a:
+integer}` with `{"r": {"c": "x"}}`, the template `r: {&: {a: integer,
+b: min(.a)}}`, and `min(.a)` in `close()`, `open()`, `pref()`, `meta()`
+and `deprecate()`, under `--at` and `--no-fill` too. `ident()` around a
+check anywhere but at a declaration is `ident_place` at once, as it was.
+Rows: `vet-check-joined-map-*`, `vet-check-template-refuses-a-kind` and
+`vet-check-in-*` in `test/spec/vet.tsv`, where
+`vet-check-findings-in-a-closed-default` moves: its finding shows the
+check, `min(.b)`, and no longer the call around it.
+
+### A copy of a closed map has checks of its own
+
+A path's copy of `t: close({&: {c?: neq(maybe(..t.v))}, k: {}})` shared
+the check at `k.c` with the map it copied, in TypeScript. The check was
+judged at both places, and the optional member was refused where nothing
+gives it a value: with `x: $.t` beside it, both evaluation and `vet`
+over `{}` were `invalid-arg` at `$.t.k.c`. 0.77.1 answered so in both
+engines, and in `vet` without `x` too. Now the document evaluates to
+`{"t": {"k": {}}, "x": {"k": {}}}` and `vet` says `valid`, in both, and
+`incomplete` under `--no-fill`. `open($.t)`, `copy($.t)` and a copy of
+the copy do the same. Rows: `seal-copy-of-a-template-over-a-maybe*` in
+`test/spec/seal.tsv` and `vet-check-in-a-closed-template-*` in
+`test/spec/vet.tsv`.
+
 ### `vet --at` reads the data in `contains`, `nof`, `when` and `must`
 
 Both engines. Under `--at`, these four read a field of the data as the

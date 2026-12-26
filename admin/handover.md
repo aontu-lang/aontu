@@ -1464,6 +1464,14 @@ turned up, on the engines it leaves. The two engines answer each alike.
 237. **A sealed template beside an empty member.** `v: close({&: {s:
     integer}, p: {}}) & {p: {s: 1}}` is `{"v":{"p":{"s":1}}}` in every
     version of the engines, and refused in the definition.
+    In `vet`, `t: close({&: {v: integer}, k: {}})` is an `error` in the
+    definition whatever the data, `{"t": {"k": {"v": 1}}}` too, which
+    both engines and 0.77.1 call `valid`; with `{}` they say
+    `incomplete`, `mapval_spread_required` at `$.t.k.v`. A check in the
+    template has no part in it: `t: close({&: {v: integer, c?: any &
+    neq(maybe(..t.v))}, k: {}})` answers the same way. Without the
+    `close()`, or with `open()`, the definition says `incomplete` too,
+    and with `k: {v: integer}` all three take the data.
 238. **Error texts that the two engines still write otherwise.** Of 5,478
     refusals in a family of 10,034 documents, 49 print differently, 16
     of them by the parser's defect of finding 5. The others: a template
@@ -2261,7 +2269,12 @@ turned up, on the engines it leaves. The two engines answer each alike.
      `neq(.a, *3, 5)` throw too, and so does `neq($.a, $.z, 5)`. Go
      answers each. `neq(.a, .z)`, `neq(.a, 5, .z)`, `neq(5, .a, .b)`,
      `neq((.a), .z, 5)`, `neq(*$.a, 3, 5)` and `nof(1, .a, .z, 5)`
-     don't throw. 0.77.1 throws the same, so this is older than ruling
+     don't throw. It is wider than two neighbours: `match(.b, 1, .b, 2,
+     any)`, `neq(.b, 1, .b, 2)` and `match(.b, 1, 2, .b, any)` throw. A
+     call throws where its first argument starts with an operator and so
+     does any later one but the last: that holds of each of 4,608 calls
+     of `neq` over eight kinds of argument, 3,168 of which throw.
+     0.77.1 throws the same, so this is older than ruling
      163, and the fix is TypeScript's alone. It was found in `r: {b:
      match(.a, .e, 5, any), e: above(.b), a: integer}`, a cycle that Go
      calls an `error`, `path_cycle` at `$.r.b`, whatever the data. In a
@@ -2275,6 +2288,12 @@ turned up, on the engines it leaves. The two engines answer each alike.
      0.77.1, so this parting is new with #1328. With `min(.e)` for the
      pattern they parted so in 0.77.1 too. Written without the template,
      all three say `error`. Go is the one to move in the template.
+     Fixed: TypeScript reads each of these calls as Go does. A guard in
+     `ts/src/lang.ts` ends an argument after the first before the
+     plugin makes the list a member of itself. The plain cycle is an
+     `error` in both. The template half is left to #1255 on `main`,
+     whose Go answers `invalid` for each template here, and whose
+     TypeScript does wherever its parser doesn't throw.
 337. **The definition doesn't let a check in an arm of a choice wait.**
      Ruling 163 has a check wait wherever the schema writes it, and the
      definition judges one in an arm, or beside a default, by the
@@ -2319,6 +2338,10 @@ turned up, on the engines it leaves. The two engines answer each alike.
      beside `s: {c: $.r.b}` with `{"s": {"c": "x"}}` waits too, as in
      0.77.1, where the one map is `invalid` now. The engines are to
      move.
+     Fixed: for the waiting check. A field that another operand gives is
+     read as the kind it holds, and a template's member too. Of 5,430
+     spellings of 902 documents, 90 give another verdict than the one
+     map's, where 117 did. 78 hold a default, and 12 are finding 349.
 339. **A check that waits inside `close()`, `open()` or `pref()` doesn't
      refuse a value of a kind it can't take.** `r: {a: integer, b:
      close(min(.a))}` with `{"r": {"b": "x"}}` is `incomplete` in both
@@ -2334,6 +2357,10 @@ turned up, on the engines it leaves. The two engines answer each alike.
      `{"s": {"c": "x"}}`, as in 0.77.1, where the definition says
      `invalid` and the bare check's copy is `invalid` now. The engines
      are to move.
+     Fixed: a call that gives back its argument is made while its check
+     waits, so the check meets the data: `close()`, `open()`, `pref()`,
+     `meta()`, `deprecate()` and `ident()`, one in another too.
+     `pref(5 & min(.a))`, a check beside a value, still waits.
 340. **`neq` over a path to a list that the data give.** `r: {c: list}`
      beside `s: {a: neq($.r.c)}` with `{"r": {"c": [1, 2]}, "s": {"a":
      3}}` is `invalid` in the definition and `valid` in both engines.
@@ -2401,6 +2428,88 @@ turned up, on the engines it leaves. The two engines answer each alike.
      hold either yet. 0.77.1 does the same. Where the cause lies isn't
      settled. A call's arguments are read by `@tabnas/expr`, which both
      engines pin at 0.5.10, and its Go port is the first place to look.
+     Fixed: on aontu's side, in `go/lang.go`. The cause is in the Go
+     port of `@tabnas/expr`: with its own operators and an evaluator,
+     `f(1*-x, 2*3, 5)` hands on `[1*-x, 1*-x, 5]`. It takes two
+     expressions for one where they share an operator's record, so the
+     engine gives each argument a record of its own. The paths need no
+     star: `neq($.a, $.b, 5)` was misread too, and so was `match($.a,
+     $.b, 5, 6)`.
+346. **A mark over a check on a list or a map loses the check.** `r: {b:
+     hide(contains(3))}` with `{"r": {"b": [1]}}` is `valid` in both
+     engines and in 0.77.1, and `invalid` in the definition. Evaluation
+     loses it too: `b: hide(contains(3)) & [1]` is `{}`. The marks are
+     `hide()` and `type()`, one in the other, and either with `close()`
+     inside or around it. The checks are `len`, `contains`, `nof` and
+     `when`, over a list or a map, alone, beside `list` or `map`, or in
+     a choice: `hide(len(2))`, `hide(nof(1, [1], [2]))`,
+     `type(when([1], [2]))` and `hide(contains(3) | 4)` all take a value
+     that the definition refuses. `unique` and `must` under a mark
+     refuse a list as they should, and so does every check over a
+     scalar: `hide(min(3))` refuses 1, and `hide(contains(3))` refuses
+     4. `close()`, `pref()`, `meta()`, `maybe()` and `copy()` keep the
+     check. Such a check stands beside its list until the list is
+     generated, and a marked field is never generated, which is the
+     first place to look. The engines are to move.
+347. **`pref()` over a value joined with a check.** The call isn't made
+     while the check waits, since making it would settle the default and
+     drop the check. In `r: {a: integer, b: pref(5 & min(.a))}`, `{"r":
+     {"b": "x"}}` is `incomplete` in both engines, `valid` under
+     `--partial`, and `invalid` in the definition. `{"r": {"a": 9}}` is
+     `invalid`, `constraint` at `$.r.b`, in both engines, and
+     `incomplete` in the definition, `valid` under `--partial`. 0.77.1
+     called the schema an `error`. The bare `5 & min(.a)` is `invalid`
+     in all three on both. With `a: 3` in the schema and `{"r": {"b":
+     2}}` the engines say `valid`, as 0.77.1 does, and the definition
+     `invalid`; `pref(5 & min(3))` is the same, while `*(5 & min(.a)) |
+     integer` takes the 2 in all three. Of 9,672 wrapped documents asked
+     in three modes, `pref()` gives another verdict than the bare check
+     in 55 answers. 54 are of `5 & min(.a)`, on 18 documents, and the
+     definition agrees with 48 of them: 36 are an `error`, `no_path` at
+     `$.s.c`, for a path to such a field. It parts on 6, each a value of
+     the wrong kind that `pref()` lets through. The last is `r: {a:
+     integer, b: pref(8 | min(.a))}` beside `s: {c: $.r.b}` with `{"r":
+     {"a": 3}, "s": {"c": 8}}`: `valid` in both engines and in 0.77.1,
+     an `error` in the definition, and `incomplete` in all three with
+     the choice bare.
+348. **Data that isn't JSON parts the engines, and so does a site under
+     `--at`.** Four documents part on data that aontu writes, all in
+     0.77.1 too. The first two are finding 294, and the third is finding
+     295. The fourth is schema `a: {&: {d: *[3]}}` with data `a: {k: {d:
+     5|3}}`: `invalid`, `empty`, in both, at `$.a.d` in Go and at
+     `$.a.k.d` in TypeScript, which is the member's own place. The
+     definition reads data as JSON alone, so it answers none of the
+     four. With JSON data, `r: {c: any} & {a: integer}` with `{"c": 5}`
+     under `--at '$.r'` is `incomplete`, `mapval_spread_required` at
+     `$.r.a`, in both, and the finding's second site, the map that lacks
+     the member, is the schema's `{` in TypeScript and has no file, row
+     or column in Go, as in 0.77.1. Go is the one to move on the site and
+     on the fourth.
+349. **A copy of a choice whose check waits answers by the order of the
+     members.** `r: {e: (8 | above(.b)) & neq(.a), b: neq(.a), a:
+     integer}` beside `s: {c: integer & $.r.e}`, with `{"r": {"a": 1,
+     "b": 3, "e": 5}, "s": {"c": 5}}`, is `invalid`, `scalar_value` at
+     `$.s.c`, in both engines and in 0.77.1. With `e` written after `b`
+     it is `valid` in all of them. So a map written as two joined with
+     `&` answers otherwise than the one map: 12 of 5,430 spellings, 6
+     documents with two spellings each. Three are the one above, `b:
+     min(.a)` with `e: (8 | min(.b)) & neq(.a)` read by a template, `s:
+     {&: {c: $.r.e}}`, and the same with `neq(.b)` read by a list's, `s:
+     [&: $.r.e]`. The other three have `b: integer & min(.a)`, which
+     0.77.1 called an `error`. The definition gives one answer whatever
+     the order or the spelling: `error` for four of the documents, and
+     `invalid` for the two with `b: min(.a)`. The copy is taken while
+     the check at `r.e` waits, and the `.b` in it then reads from `s`,
+     as in finding 324. A further 78 spellings part that hold a default,
+     the family of item 20 above.
+350. **A default that a closed template's member lacks is reported at
+     the root in Go.** `t: close({&: {v: integer, c: *.v | integer}, k:
+     {}})` with `{}` is `incomplete` in both engines, with `no_gen` at
+     `$` in Go and at `$.t.k.c` in TypeScript. 0.77.1 says `$` in both,
+     and without the `close()` both say `$.t.k.c`. The definition calls
+     the document an `error`, which is finding 237. Go is the one to
+     move. Of 11,340 answers over copies of maps with a template, 36
+     part between the engines, all so, and none in a verdict.
 
 ## The language server, for what follows
 

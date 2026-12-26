@@ -165,8 +165,8 @@ function rereadAt(ctx: AontuContext, v: any, path: string[], made?: boolean): Va
 }
 
 
-// A staged call's copy shares its arguments with the call it copies, an operation its
-// operands and a preference its value, so each takes its own before the copy changes.
+// A staged call's copy shares its arguments with the call it copies, an operation its operands, and a preference
+// and a member a map expects their value, so each takes its own before the copy changes.
 function ownArgs(ctx: AontuContext, v: Val): Val {
   return walk(v, (_key: string | number | undefined, val: any) => {
     if (null != val.spread?.cj) {
@@ -176,6 +176,9 @@ function ownArgs(ctx: AontuContext, v: Val): Val {
       const pref: any = val.clone(ctx, { path: [...val.path] })
       pref.peg = ownArgs(ctx, val.peg.clone(ctx, { path: [...val.peg.path] }))
       return pref
+    }
+    if (true === val.isExpect) {
+      return val.clone(ctx, { path: [...val.path], peg: ownArgs(ctx, val.peg.clone(ctx, { path: [...val.peg.path] })) })
     }
     const waits = null != val.pending
     if ((true !== val.isFunc && true !== val.isOp && !waits) || !Array.isArray(val.peg)) {
