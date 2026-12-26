@@ -5713,6 +5713,48 @@ until the phase that encodes it lands.
    `wc308` there are now `error`, and the `path-recursion-spread-` rows
    of `test/spec/budget.tsv` hold the engines.
 
+163. **A relative path that leads back to itself.** Raised by #1304. With
+   `t: type({v: integer, k?: ..t})` and `x: $.t`, the definition made a
+   copy at `x` as it does for any path that reads its own place (decision
+   26), read the `..t` in it as `$.x.t`, which names nothing, and
+   answered `error` for all data. **Ruled 2026-12-25 (ruling 168, the
+   project's owner): such a path is a recursion**, which reads where each
+   level stands, and only once something meets the level. **Built
+   2026-12-26** in the definition, after both engines. A path is a
+   recursion where it names a place around itself, or where following the
+   place it names, through names and paths and past a key or an element
+   at least, comes to a path written with the same steps that names the
+   place too (`Decls.recurs`), whether it is relative or from the top.
+   Where neither the data nor another term of the schema meets it
+   (`Decls.meetsAt`), it reads as `any`, but one from the top whose place
+   refers to itself through such paths alone as written. Where one does,
+   it reads as the copy (`Decls.reads`, `Decls.placed`), whose own
+   relative paths are read from there. So a level's missing path is a
+   fault of the data that opens the level, `invalid`, and of the schema,
+   `error`, where the schema opens it, as in `k?: ..t & {w: 1}`.
+   Five readings moved with it, each to what both engines answered
+   already. A template's spread that is a relative path is held to name
+   something in a copy too, wherever the data writes the list or the map
+   (`Decls.copyBares`). A copy of a type that refers to itself takes no
+   seal, as a use of it takes none (`Decls.unsealed`, decision 10). A
+   copy of a place that holds a marked path, `u: hide(.t)`, copies what
+   the path names. A choice that a name's body holds in an arm drops
+   its own arm where that arm's path names nothing, and not the arm
+   around it (`Val.inArms`), so `x: null | %t` with
+   `%t = {k?: null | $.zz}` takes a map. And the template of a list in a
+   default is lifted where it is a copy, as a map's is
+   (`Decls.armChosen`), decision 165's rule.
+   Rows `ry0` on of `test/spec/def-path.tsv` hold the reading, and rows
+   `rw0` on a default over a list whose template names a name or a path.
+   One document parts from both engines, so no row holds it: with
+   `x: *{v: 1, k?: ..x}`, data that write `x.k` meet a level whose own
+   `..x` names a place that isn't there, and the definition says
+   `invalid`, as both engines do for the same body without the `*`,
+   where under it they say `incomplete`. A
+   copy that leads back to itself and that nothing meets waits, however
+   its path is written: `x: $.t` with `t: {v: 5, k?: ..x}` is
+   `incomplete`, as with `k?: $.x`, and `x: $.t & {}` gives the value.
+
 164. **A check over a field with no value yet.** Raised by ruling 163 of
    the language refinement plan, on what `vet` answers where the data is
    still to come. For `r: {lo: integer, hi: integer & min(.lo)}` the

@@ -514,6 +514,11 @@ opened it where a default's template holds the recursion. It printed an
 internal key there, and in the `unused` list of `vet --coverage` it
 printed a declared name as `$.%T@#2`, where TypeScript prints `$.%T`.
 
+The definition read the `..t` of `x: $.t` where its copy stands and
+nowhere else, and answered `error` for the first document of the table
+whatever the data. It reads each level as both engines do now, held by
+the rows from `ry0` on of `test/spec/def-path.tsv`.
+
 Rows: the `relative-recursion` rows in `test/spec/vet.tsv`,
 `test/spec/recursion.tsv`, `test/spec/jsonschema.tsv` and
 `test/spec/pref.tsv`.
