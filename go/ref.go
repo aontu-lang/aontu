@@ -565,9 +565,17 @@ func (rv *RefVal) read(ctx *Ctx, slot []string) Val {
 	if fr, chain := found.(*RefVal); nil == found || chain && !fr.again {
 		return found
 	}
-	// A copy of a check that waits would read its paths from here.
+	// A copy of a check that waits would read its paths from here, so only the value beside it is read.
 	if ctx.awaits && (DONE != found.Dc() || isExpect(found)) && readsWaiting(ctx, rv) {
-		return nil
+		cj, _ := found.(*ConjunctVal)
+		if nil == cj {
+			return nil
+		}
+		at := slices.IndexFunc(cj.peg, func(t Val) bool { _, ok := t.(*ScalarVal); return ok })
+		if 0 > at {
+			return nil
+		}
+		found = cj.peg[at]
 	}
 	if name, ok := rv.aliasName(); ok {
 		found.setVia(rv.site.sp, rv.site.url, name)

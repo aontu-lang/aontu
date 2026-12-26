@@ -2295,6 +2295,31 @@ vet-check-under-a-mark-that-waits-on-one-field	verdict	r: {a: 1|2|3|4, b: hide(m
 vet-at-check-beside-a-list-in-a-choice	verdict	r: type({b: [1,2] | contains(.a), a: integer})	{"a": 1, "b": [1, 2]}	{"verdict":"valid","opts":{"at":"$.r"}}
 vet-at-check-beside-a-list-in-a-choice-broken	verdict	r: type({b: [1,2] | contains(.a), a: integer})	{"a": 3, "b": [1]}	{"verdict":"invalid","opts":{"at":"$.r"}}
 vet-check-over-a-list-whose-check-reads-it-from-the-root	verdict	b: (integer|string) & neq($.d)\nd: list & contains(len(.b))	{}	{"verdict":"error"}
+# A path to a field whose check waits reads the value the data gave it, and the check waits where it is written.
+vet-check-waits-at-a-field-a-path-reads-refused	verdict	r: {b: max(.a), a: integer, c: .b}	{"r": {"b": 2, "c": 3}}	{"verdict":"invalid"}
+vet-check-waits-at-a-field-a-path-reads-refused-no-fill	verdict	r: {b: max(.a), a: integer, c: .b}	{"r": {"b": 2, "c": 3}}	{"verdict":"invalid","opts":{"noFill":true}}
+vet-check-waits-at-a-field-a-path-reads-refused-under-partial	verdict	r: {b: max(.a), a: integer, c: .b}	{"r": {"b": 2, "c": 3}}	{"verdict":"invalid","opts":{"partial":true}}
+vet-check-waits-at-a-field-a-path-reads-of-another-kind	verdict	r: {b: max(.a), a: integer, c: .b}	{"r": {"b": 2, "c": "x"}}	{"verdict":"invalid"}
+vet-check-waits-at-a-field-a-path-reads-of-another-kind-no-fill	verdict	r: {b: max(.a), a: integer, c: .b}	{"r": {"b": 2, "c": "x"}}	{"verdict":"invalid","opts":{"noFill":true}}
+vet-check-waits-at-a-field-a-path-reads-of-another-kind-under-partial	verdict	r: {b: max(.a), a: integer, c: .b}	{"r": {"b": 2, "c": "x"}}	{"verdict":"invalid","opts":{"partial":true}}
+vet-check-waits-at-a-field-a-path-reads	verdict	r: {b: max(.a), a: integer, c: .b}	{"r": {"b": 2, "c": 2}}	{"verdict":"incomplete"}
+vet-check-waits-at-a-field-a-path-reads-no-fill	verdict	r: {b: max(.a), a: integer, c: .b}	{"r": {"b": 2, "c": 2}}	{"verdict":"incomplete","opts":{"noFill":true}}
+vet-check-waits-at-a-field-a-path-reads-under-partial	verdict	r: {b: max(.a), a: integer, c: .b}	{"r": {"b": 2, "c": 2}}	{"verdict":"valid","opts":{"partial":true}}
+vet-check-waits-at-a-field-a-path-reads-with-no-value-yet	verdict	r: {b: max(.a), a: integer, c: .b}	{"r": {"c": 2}}	{"verdict":"valid","opts":{"partial":true}}
+vet-check-waits-at-a-field-a-path-reads-findings	vet	r: {b: max(.a), a: integer, c: .b}	{"r": {"b": 2, "c": 3}}	{"findings":[{"class":"conflict","code":"scalar_value","path":"$.r.c","pointer":"/r/c","severity":"error","sites":[{"col":21,"file":"data","len":1,"role":"data","row":1,"src":"3","value":"3"},{"col":13,"file":"data","len":1,"role":"data","row":1,"src":"2","value":"2"}]},{"class":"incomplete","code":"mapval_no_gen","path":"$.r.a","pointer":"/r/a","severity":"error","sites":[{"col":20,"file":"schema","len":7,"role":"schema","row":1,"src":"integer","value":"integer"}]}],"truncated":false,"verdict":"invalid"}
+vet-check-waits-at-a-field-a-path-reads-from-another-map-refused	verdict	r: {b: max(.a), a: integer}\ns: {c: $.r.b}	{"r": {"b": 2}, "s": {"c": 3}}	{"verdict":"invalid"}
+vet-check-waits-at-a-field-a-path-reads-from-another-map-refused-no-fill	verdict	r: {b: max(.a), a: integer}\ns: {c: $.r.b}	{"r": {"b": 2}, "s": {"c": 3}}	{"verdict":"invalid","opts":{"noFill":true}}
+vet-check-waits-at-a-field-a-path-reads-from-another-map-refused-under-partial	verdict	r: {b: max(.a), a: integer}\ns: {c: $.r.b}	{"r": {"b": 2}, "s": {"c": 3}}	{"verdict":"invalid","opts":{"partial":true}}
+vet-check-waits-at-a-field-a-path-reads-from-another-map	verdict	r: {b: max(.a), a: integer}\ns: {c: $.r.b}	{"r": {"b": 2}, "s": {"c": 2}}	{"verdict":"incomplete"}
+vet-check-waits-at-a-field-a-path-reads-from-another-map-no-fill	verdict	r: {b: max(.a), a: integer}\ns: {c: $.r.b}	{"r": {"b": 2}, "s": {"c": 2}}	{"verdict":"incomplete","opts":{"noFill":true}}
+vet-check-waits-at-a-field-a-path-reads-from-another-map-under-partial	verdict	r: {b: max(.a), a: integer}\ns: {c: $.r.b}	{"r": {"b": 2}, "s": {"c": 2}}	{"verdict":"valid","opts":{"partial":true}}
+vet-check-waits-at-a-field-a-path-reads-from-another-map-settled	verdict	r: {b: max(.a), a: integer}\ns: {c: $.r.b}	{"r": {"a": 5, "b": 2}, "s": {"c": 3}}	{"verdict":"invalid"}
+vet-check-waits-at-a-field-a-path-reads-in-a-maybe	verdict	r: {b: maybe(max(.a)), a: any, c: .b}	{"r": {"b": 2, "c": "x"}}	{"verdict":"invalid"}
+vet-check-waits-at-a-field-a-path-reads-in-a-maybe-no-fill	verdict	r: {b: maybe(max(.a)), a: any, c: .b}	{"r": {"b": 2, "c": "x"}}	{"verdict":"invalid","opts":{"noFill":true}}
+vet-check-waits-at-a-field-a-path-reads-in-a-maybe-under-partial	verdict	r: {b: maybe(max(.a)), a: any, c: .b}	{"r": {"b": 2, "c": "x"}}	{"verdict":"invalid","opts":{"partial":true}}
+vet-check-waits-at-a-field-a-path-reads-in-a-list	verdict	r: [&: {b: maybe(max(.a)), a: any, c: .b}]	[{"b": 2, "c": "x"}]	{"verdict":"invalid","opts":{"at":"$.r"}}
+vet-check-waits-at-a-field-a-path-reads-in-a-list-no-fill	verdict	r: [&: {b: maybe(max(.a)), a: any, c: .b}]	[{"b": 2, "c": "x"}]	{"verdict":"invalid","opts":{"at":"$.r","noFill":true}}
+vet-check-waits-at-a-field-a-path-reads-in-a-list-under-partial	verdict	r: [&: {b: maybe(max(.a)), a: any, c: .b}]	[{"b": 2, "c": "x"}]	{"verdict":"invalid","opts":{"at":"$.r","partial":true}}
 # A path into a mark still closed over a call waits for it, in the tree and in the schema behind the anchor.
 vet-at-match-over-a-field-the-data-leave-out	verdict	r: hide({a: integer, c: match($.r.a, 1, 2, any)})	{"c": "x"}	{"verdict":"incomplete","opts":{"at":"$.r"}}
 vet-at-match-over-a-field-the-data-give	verdict	r: hide({a: integer, c: match($.r.a, 1, 2, any)})	{"a": 1, "c": 2}	{"verdict":"valid","opts":{"at":"$.r"}}

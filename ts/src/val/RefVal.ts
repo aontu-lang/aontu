@@ -722,13 +722,16 @@ class RefVal extends FeatureVal {
     }
 
     const from = ctx._read.length
-    const found: any = this.find(ctx)
+    let found: any = this.find(ctx)
     if (null == found || (found instanceof RefVal && true !== (found as any).again)) {
       return { found }
     }
-    // A copy of a check that waits would read its paths from here.
+    // A copy of a check that waits would read its paths from here, so only the value beside it is read.
     if (ctx.awaits && (!found.done || true === found.isExpect) && readsWaiting(ctx, this)) {
-      return {}
+      found = true === found.isConjunct ? found.peg.find((t: any) => t.isScalar) : undefined
+      if (undefined === found) {
+        return {}
+      }
     }
     // A NAME IS WHERE THE VALUE ENTERED THIS PATH; find() answers a clone, so the use travels with it.
     const aname = this.aliasName

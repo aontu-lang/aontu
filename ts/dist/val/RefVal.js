@@ -565,13 +565,16 @@ class RefVal extends FeatureVal_1.FeatureVal {
             return { found: was.val.isNil ? was.val : placedCopy(was.val, ctx) };
         }
         const from = ctx._read.length;
-        const found = this.find(ctx);
+        let found = this.find(ctx);
         if (null == found || (found instanceof RefVal && true !== found.again)) {
             return { found };
         }
-        // A copy of a check that waits would read its paths from here.
+        // A copy of a check that waits would read its paths from here, so only the value beside it is read.
         if (ctx.awaits && (!found.done || true === found.isExpect) && (0, ConstraintVal_1.readsWaiting)(ctx, this)) {
-            return {};
+            found = true === found.isConjunct ? found.peg.find((t) => t.isScalar) : undefined;
+            if (undefined === found) {
+                return {};
+            }
         }
         // A NAME IS WHERE THE VALUE ENTERED THIS PATH; find() answers a clone, so the use travels with it.
         const aname = this.aliasName;
