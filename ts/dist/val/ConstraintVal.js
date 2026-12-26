@@ -1020,7 +1020,7 @@ class ConstraintVal extends FeatureVal_1.FeatureVal {
     // the settled value is held to the admission trial.
     checkMusts(peer, ctx, final) {
         for (const m of this.musts) {
-            const trial = ctx.clone({ err: [], collect: true });
+            const trial = ctx.clone({ err: [], collect: true, path: m.v.path });
             const got = (0, unify_1.unite)(trial, m.v.clone(trial), peer.clone(trial), 'must');
             if (undefined !== (0, BagVal_1.sizingResidue)(got) && true !== final) {
                 continue;

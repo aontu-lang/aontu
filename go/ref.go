@@ -735,6 +735,47 @@ func asRead(v Val, arm bool) {
 	}
 }
 
+// toReturn: whether a default is still to read a path that names a place around the one that reads it.
+func toReturn(v Val, at, from []string) bool {
+	within := func(t Val) bool { return toReturn(t, at, from) }
+	switch n := v.(type) {
+	case *ConjunctVal:
+		return slices.ContainsFunc(n.peg, within)
+	case *PrefVal:
+		if cj, ok := n.peg.(*ConjunctVal); ok {
+			return slices.ContainsFunc(cj.peg, func(t Val) bool { return isPathAround(t, at, from) })
+		}
+		return isPathAround(n.peg, at, from)
+	}
+	return false
+}
+
+func isPathAround(v Val, at, from []string) bool {
+	n, ok := v.(*RefVal)
+	if !ok {
+		return false
+	}
+	to := n.pathFrom(from)
+	return nil != to && around(to, at)
+}
+
+// returns: a default that leads back to a place around the one that copies it leads there wherever it's copied.
+func returns(v Val, at []string) {
+	switch n := v.(type) {
+	case *ConjunctVal:
+		for _, t := range n.peg {
+			returns(t, at)
+		}
+	case *PrefVal:
+		if r, ok := n.peg.(*RecurseVal); ok && around(r.target, at) {
+			r.setRereads(nil)
+			if nil != r.rel {
+				r.was, r.rel = r.rel, nil
+			}
+		}
+	}
+}
+
 // What a call reads by a path stays as its target reads it in every copy of the call; a member
 // the call answers is a copy itself, and takes its paths `back`.
 func asData(v Val, back bool) Val {
@@ -1348,7 +1389,7 @@ func (rv *RefVal) find(ctx *Ctx, snap bool) Val {
 	if _, named := rv.aliasKey(); named && nil == fixroot {
 		fixroot = ctx.names
 	}
-	if walkFound != outcome && rv.absolute && nil != fixroot &&
+	if walkFound != outcome && (rv.absolute || walkMissed == outcome) && nil != fixroot &&
 		fixroot != ctx.root {
 		refpath, _ = standingPath(fixroot, written, rv.counts(own), false)
 		if fnode, fout := rv.walkFrom(ctx, fixroot, refpath, false); walkFound == fout {
@@ -1421,7 +1462,9 @@ func (rv *RefVal) find(ctx *Ctx, snap bool) Val {
 			back, unsure := leadsBack(ctx, rv, node, target)
 			if _, named := rv.aliasKey(); back || (unsure && (named || !pendingCall(node))) {
 				rec := rv.residual(target, own, unsure)
-				rec.seals = rv.across && !rv.copyFound && isTyped(node)
+				// A type() closes its members at every depth, but no arm of a choice.
+				_, arm := ctx.armAt[strings.Join(rv.path, "\x00")]
+				rec.seals = (rv.across || rv.isRelative() && !arm) && !rv.copyFound && isTyped(node)
 				return rec
 			}
 		}
@@ -1431,7 +1474,7 @@ func (rv *RefVal) find(ctx *Ctx, snap bool) Val {
 		return nil
 	}
 	// A path reads the value a place computes where the place stands (ruling 104), so it waits for it.
-	if _, named := rv.aliasKey(); !snap && !named && (pendingCall(node) || !ctx.still && readsOwnArm(node, refpath)) {
+	if _, named := rv.aliasKey(); !snap && !named && (pendingCall(node) || !ctx.still && (readsOwnArm(node, refpath) || toReturn(node, rv.path, node.vpath()))) {
 		rv.waits = fmt.Sprintf("%q", refpath)
 		return nil
 	}
@@ -1475,6 +1518,7 @@ func (rv *RefVal) find(ctx *Ctx, snap bool) Val {
 	out = undeclared(out)
 	// A path reads through a place that is a relative path; a name's use, and a place that holds `key()` or its kind, read it again (ruling 106).
 	if _, named := rv.aliasKey(); !named {
+		returns(out, rv.path)
 		asRead(out, false)
 	}
 	_, named := rv.aliasKey()
@@ -1588,6 +1632,15 @@ func (rv *RefVal) plainRefPath() []string {
 
 // The path a plain reference names, read that many children below where it's written.
 func (rv *RefVal) pathBelow(below int) []string {
+	place := cp(rv.path)
+	for ; 0 < below; below-- {
+		place = append(place, "&")
+	}
+	return rv.pathFrom(place)
+}
+
+// The path a plain reference names, read at a place.
+func (rv *RefVal) pathFrom(place []string) []string {
 	parts := make([]string, 0, len(rv.peg))
 	for _, p := range rv.peg {
 		s, ok := p.(string)
@@ -1595,10 +1648,6 @@ func (rv *RefVal) pathBelow(below int) []string {
 			return nil
 		}
 		parts = append(parts, s)
-	}
-	place := cp(rv.path)
-	for ; 0 < below; below-- {
-		place = append(place, "&")
 	}
 	scope := rv.scope(place)
 	floor := rv.floor(scope)

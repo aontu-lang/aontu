@@ -12,6 +12,7 @@ declare class RecurseVal extends FeatureVal {
     reask: Val | undefined;
     rel: any;
     away: boolean;
+    was: any;
     lifted: number;
     calls: string[];
     seals: boolean;
@@ -48,6 +49,7 @@ export declare function recursionAt(root: any, ref: any): RecurseVal | undefined
 declare function markCopied(level: Val, target: string): void;
 declare function bumpRecurse(v: any, xc: number): void;
 declare function containsRecurseOf(v: any, target: string[], root?: any, links?: boolean): boolean;
+export declare const around: (place: string[], path: any[]) => boolean;
 declare const isRelative: (ref: any) => boolean;
 declare function leadsAs(ref: any, target: string[]): any;
 declare function leadsBack(ctx: AontuContext, ref: any, v: Val, target: string[]): boolean | undefined;

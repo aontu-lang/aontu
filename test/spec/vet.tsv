@@ -2322,3 +2322,50 @@ vet-bare-close-of-a-kind-below-a-name-by-path	verdict	%Y = {u: close() & map}\nz
 
 # Coverage names a declared name as it's written.
 vet-coverage-unused-name	vet	%T = {v: 1}\nt: 1	x: {m: 1}	{"coverage":{"checked":0,"declared":3,"leaves":1,"unchecked":["$.x"],"unused":["$.%T","$.t"],"vacuous":true},"findings":[],"opts":{"coverage":true},"truncated":false,"verdict":"valid"}
+
+# A level is read at the place the walk has come to, so a second path in the template or an anchor leaves it a level.
+relative-recursion-beside-a-path-to-its-use-at-an-anchor	verdict	t: {v: integer, k?: ..t, u?: $.x}\nx: $.t	{"v": 1}	{"opts":{"at":"$.x"},"verdict":"valid"}
+relative-recursion-beside-a-path-to-its-use-at-an-anchor-no-fill	verdict	t: {v: integer, k?: ..t, u?: $.x}\nx: $.t	{"v": 1}	{"opts":{"at":"$.x","noFill":true},"verdict":"valid"}
+relative-recursion-beside-a-path-to-its-use-at-an-anchor-partial	verdict	t: {v: integer, k?: ..t, u?: $.x}\nx: $.t	{"v": 1}	{"opts":{"at":"$.x","partial":true},"verdict":"valid"}
+relative-recursion-beside-a-path-to-its-use-at-an-anchor-second	verdict	t: {v: integer, k?: ..t, u?: $.x}\nx: $.t	{"v": 1, "k": {"v": 1}}	{"opts":{"at":"$.x"},"verdict":"invalid"}
+relative-recursion-beside-a-relative-path-to-its-use-at-an-anchor	verdict	t: {v: integer, k?: ..t, u?: ..x}\nx: $.t	{"v": 1}	{"opts":{"at":"$.x"},"verdict":"valid"}
+relative-recursion-in-a-type-beside-a-path-to-its-use-at-an-anchor	verdict	t: type({v: integer, k?: ..t, u?: $.x})\nx: $.t	{"v": 1}	{"opts":{"at":"$.x"},"verdict":"valid"}
+relative-recursion-alone-beside-a-path-to-its-use-at-an-anchor	verdict	t: {k?: ..t, u?: ..x}\nx: $.t	{}	{"opts":{"at":"$.x"},"verdict":"valid"}
+relative-recursion-in-a-map-template-at-an-anchor	verdict	x: {&: {v: 1, k?: ...x}}	{"m": {"v": 1}}	{"opts":{"at":"$.x"},"verdict":"valid"}
+relative-recursion-in-a-map-template-at-an-anchor-second	verdict	x: {&: {v: 1, k?: ...x}}	{"m": {"v": 1, "k": {"v": 1}}}	{"opts":{"at":"$.x"},"verdict":"invalid"}
+relative-recursion-in-a-list-template-at-an-anchor	verdict	x: [&: {v: 1, k?: ...x}]	[{"v": 1}]	{"opts":{"at":"$.x"},"verdict":"valid"}
+relative-recursion-beside-a-path-to-its-use	verdict	t: type({v: integer, k?: ..t, u?: $.x})\nx: $.t	{"x": {"v": 1}}	{"verdict":"valid"}
+relative-recursion-beside-a-relative-path-to-its-use	verdict	t: type({v: integer, k?: ..t, u?: ..x})\nx: $.t	{"x": {"v": 1}}	{"verdict":"valid"}
+relative-recursion-beside-a-relative-path-to-its-use-reached	verdict	t: type({v: integer, k?: ..t, u?: ..x})\nx: $.t	{"x": {"v": 1, "u": {"v": 1}}}	{"verdict":"invalid"}
+relative-recursion-beside-a-path-to-its-use-reached	verdict	t: type({v: integer, k?: ..t, u?: $.x})\nx: $.t	{"x": {"v": 1, "u": {"v": 1}}}	{"verdict":"invalid"}
+relative-recursion-in-a-must-first	verdict	t: type({v: integer, j?: must(..t, "m"), t?: integer})\nx: $.t	{"x": {"v": 1, "j": {"v": 1}}}	{"verdict":"valid"}
+
+# A level that nothing opens is not looked up, however its template and its path lead round.
+relative-template-and-path-around-unopened-in-a-choice	verdict	t: {v: null | ..u, &: ..t}\nu: {m?: $.t}	{}	{"verdict":"incomplete"}
+relative-template-and-path-around-unopened-in-a-choice-no-fill	verdict	t: {v: null | ..u, &: ..t}\nu: {m?: $.t}	{}	{"opts":{"noFill":true},"verdict":"incomplete"}
+relative-template-and-path-around-unopened-in-a-choice-partial	verdict	t: {v: null | ..u, &: ..t}\nu: {m?: $.t}	{}	{"opts":{"partial":true},"verdict":"valid"}
+relative-template-and-path-around-unopened-in-a-member	verdict	t: {v?: ..u, &: ..t}\nu: {m?: $.t}	{}	{"verdict":"valid"}
+relative-template-and-path-around-unopened-in-a-member-no-fill	verdict	t: {v?: ..u, &: ..t}\nu: {m?: $.t}	{}	{"opts":{"noFill":true},"verdict":"incomplete"}
+relative-template-and-path-around-unopened-in-a-member-partial	verdict	t: {v?: ..u, &: ..t}\nu: {m?: $.t}	{}	{"opts":{"partial":true},"verdict":"valid"}
+relative-template-and-path-around-unopened-in-a-default	verdict	t: {v?: *null | ..u, &: ..t}\nu: {m?: $.t}	{}	{"verdict":"valid"}
+relative-template-and-path-around-unopened-in-a-default-no-fill	verdict	t: {v?: *null | ..u, &: ..t}\nu: {m?: $.t}	{}	{"opts":{"noFill":true},"verdict":"incomplete"}
+relative-template-and-path-around-unopened-in-a-default-partial	verdict	t: {v?: *null | ..u, &: ..t}\nu: {m?: $.t}	{}	{"opts":{"partial":true},"verdict":"valid"}
+relative-template-and-path-around-unopened-in-a-level-down	verdict	t: {k?: null | ..u, &: ..t}\nu: {k: {m?: $.t}}	{}	{"verdict":"valid"}
+relative-template-and-path-around-unopened-in-a-level-down-no-fill	verdict	t: {k?: null | ..u, &: ..t}\nu: {k: {m?: $.t}}	{}	{"opts":{"noFill":true},"verdict":"incomplete"}
+relative-template-and-path-around-unopened-in-a-level-down-partial	verdict	t: {k?: null | ..u, &: ..t}\nu: {k: {m?: $.t}}	{}	{"opts":{"partial":true},"verdict":"valid"}
+relative-template-and-path-around-opened	verdict	t: {v: null | ..u, &: ..t}\nu: {m?: $.t}	{"u": {"m": {}}}	{"verdict":"invalid"}
+relative-template-and-path-around-beside-null	verdict	t: {v: null | ..u, &: ..t}\nu: {m?: $.t}	{"t": {"v": null}}	{"verdict":"invalid"}
+relative-template-and-path-around-opened-in-a-member	verdict	t: {v?: ..u, &: ..t}\nu: {m?: $.t}	{"u": {"m": {}}}	{"verdict":"invalid"}
+relative-template-and-path-around-generated	gens	t: {v?: ..u, &: ..t}\nu: {m?: $.t}	{"t":{},"u":{}}
+
+# A type() closes the levels its members lead back by, but no arm of a choice.
+relative-recursion-of-a-type-with-a-key-it-lacks-in-a-member	verdict	t: type({v: integer, j?: ..t, t?: integer})\nx: $.t	{"x": {"v": 1, "j": {"v": 1, "n": 1}}}	{"verdict":"invalid"}
+relative-recursion-of-a-type-with-a-key-it-lacks-in-a-element	verdict	t: type({v: integer, j?: [&: ...t], t?: integer})\nx: $.t	{"x": {"v": 1, "j": [{"v": 1, "n": 1}]}}	{"verdict":"invalid"}
+relative-recursion-of-a-type-with-a-key-it-lacks-in-a-choice	verdict	t: type({v: integer, j?: null | ..t, t?: integer})\nx: $.t	{"x": {"v": 1, "j": {"v": 1, "n": 1}}}	{"verdict":"valid"}
+relative-recursion-of-a-type-with-a-key-it-lacks-in-a-default-of-a-choice	verdict	t: type({v: integer, j?: *..t | null, t?: integer})\nx: $.t	{"x": {"v": 1, "j": {"v": 1, "n": 1}}}	{"verdict":"valid"}
+relative-recursion-of-a-type-with-a-key-it-lacks-in-a-meet-of-a-choice	verdict	t: type({v: integer, j?: null | ({m?: 1} & ..t), t?: integer})\nx: $.t	{"x": {"v": 1, "j": {"v": 1, "n": 1}}}	{"verdict":"valid"}
+relative-recursion-of-a-type-with-a-key-it-lacks-in-a-path-from-the-top	verdict	t: type({v: integer, j?: $.t, t?: integer})\nx: $.t	{"x": {"v": 1, "j": {"v": 1, "n": 1}}}	{"verdict":"valid"}
+relative-recursion-of-a-type-with-a-key-it-lacks-in-a-open	verdict	t: type({v: integer, j?: open(..t), t?: integer})\nx: $.t	{"x": {"v": 1, "j": {"v": 1, "n": 1}}}	{"verdict":"valid"}
+relative-recursion-of-a-type-with-its-own-keys	verdict	t: type({v: integer, j?: ..t, t?: integer})\nx: $.t	{"x": {"v": 1, "j": {"v": 1}}}	{"verdict":"valid"}
+relative-recursion-of-a-type-with-a-key-it-lacks-in-a-default-over-it	verdict	t: type({v: integer, j?: ..t, t?: integer})\nx: *$.t	{"x": {"v": 1, "j": {"v": 1, "n": 1}}}	{"verdict":"invalid"}
+relative-recursion-of-a-type-with-a-key-it-lacks-in-a-copy	verdict	t: type({v: integer, j?: ..t, t?: integer})\nx: copy($.t)	{"x": {"v": 1, "j": {"v": 1, "n": 1}}}	{"verdict":"valid"}

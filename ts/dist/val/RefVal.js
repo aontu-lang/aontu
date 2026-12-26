@@ -89,6 +89,25 @@ function asRead(v, arm = false) {
         asRead(v.peg, true);
     }
 }
+// Whether a default is still to read a path that names a place around the one that reads it.
+function toReturn(v, at, from = v.path) {
+    const terms = (t) => true === t.isConjunct ? t.peg : [t];
+    return terms(v).some((t) => true === t.isPref && terms(t.peg).some((p) => {
+        const to = true === p.isRef ? p.plainRefPath(from) : undefined;
+        return undefined !== to && (0, RecurseVal_1.around)(to, at);
+    }));
+}
+// A default that leads back to a place around the one that copies it leads there wherever it's copied.
+function returns(v, at) {
+    for (const t of true === v.isConjunct ? v.peg : [v]) {
+        const r = true === t.isPref ? t.peg : undefined;
+        if (true === r?.isRecurse && (0, RecurseVal_1.around)(r.target, at)) {
+            r.reread = undefined;
+            r.was = r.rel ?? r.was;
+            r.rel = undefined;
+        }
+    }
+}
 // A value that reads its place by a path, which another place may answer otherwise.
 const reads = (v) => holdsReread(v) || (!v.done && (0, ConjunctVal_1.holdsRef)(v, true));
 exports.reads = reads;
@@ -817,8 +836,8 @@ class RefVal extends FeatureVal_1.FeatureVal {
                 }
             }
             const fixroot = ctx._fixroot ?? (undefined === this.aliasKey ? undefined : ctx._names);
-            if (this.absolute && !offtop && null != fixroot
-                && (nopath || pI !== refpath.length)) {
+            if (!offtop && null != fixroot
+                && (nopath || this.absolute && pI !== refpath.length)) {
                 nopath = false;
                 pI = 0;
                 refpath = (0, RecurseVal_1.standsNow)(fixroot, reduced, this.counts(own));
@@ -887,7 +906,9 @@ class RefVal extends FeatureVal_1.FeatureVal {
                         (undefined === back && (undefined !== this.aliasKey || !pendingCall(out))))) {
                     const typed = isTyped(out);
                     out = this.residual([...target], own, ctx, undefined === back);
-                    out.seals = true === this.across && !this.copyFound && typed;
+                    // A type() closes its members at every depth, but no arm of a choice.
+                    const arm = true === ctx._armAt?.has(this.path.join('\u0000'));
+                    out.seals = (true === this.across || (0, RecurseVal_1.isRelative)(this) && !arm) && !this.copyFound && typed;
                 }
                 // A hide() or type() still to settle is waited for, unless it reached back here above, or it never will.
                 else if (null != out && !snap && !this.mark._hide_found && true !== ctx.still &&
@@ -897,7 +918,7 @@ class RefVal extends FeatureVal_1.FeatureVal {
                 }
                 // A path reads the value a place computes where the place stands (ruling 104), so it waits for it.
                 else if (null != out && !snap && undefined === this.aliasKey &&
-                    (pendingCall(out) || true !== ctx.still && (0, PrefVal_1.readsOwnArm)(out))) {
+                    (pendingCall(out) || true !== ctx.still && ((0, PrefVal_1.readsOwnArm)(out) || toReturn(out, this.path)))) {
                     this.waits = JSON.stringify(refpath);
                     out = undefined;
                 }
@@ -931,6 +952,7 @@ class RefVal extends FeatureVal_1.FeatureVal {
                     out = (0, IdentFuncVal_1.undeclared)(out);
                     // A path reads through a place that is a relative path; a name's use, and a place that holds `key()` or its kind, read it again (ruling 106).
                     if (undefined === this.aliasKey) {
+                        returns(out, this.path);
                         asRead(out);
                     }
                     // A staged call's argument is a value read, with no place of its own.

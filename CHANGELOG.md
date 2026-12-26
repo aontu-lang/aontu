@@ -508,6 +508,23 @@ own. Such a template back to its own holder, as in
 `x: *{v: 1, k?: {&: ...x}}`, ran for ten seconds or more, and answers at
 once.
 
+A default over a relative path answers as one over the same path from the
+top, whichever of the two statements stands first. A level that nothing
+opens isn't looked up where a template and a path lead round to it:
+
+| Schema | Data | 0.77.1 | Now |
+|---|---|---|---|
+| `t: {v: 1, k?: $.x}`, then `x: *.t` | `{}` | `error`, `no_path` at `$.t.k` | `incomplete` |
+| `x: *.t`, then `t: {v: 1, k?: $.x}` | `{}` | `valid` | `incomplete` |
+| `t: {v: 1, k?: $.x}`, then `x: *.t` | `{"x": {"v": 1}}` | `error`, `no_path` at `$.t.k` | `valid` |
+| `t: {v: null \| ..u, &: ..t}`, `u: {m?: $.t}` | `{}` | `error`, `no_path` at `$.u.m.v` | `incomplete` |
+| `t: {v?: ..u, &: ..t}`, `u: {m?: $.t}` | `{}` | `error`, `no_path` at `$.u.m.v` | `valid` |
+
+A `type()` closes the levels its members lead back by. With
+`t: type({v: integer, j?: ..t, t?: integer})` and `x: $.t`, the data
+`{v: 1, j: {v: 1, n: 1}}` are `closed` at `$.x.j.n`, where they were
+`incomplete`.
+
 The spelling of the outer path doesn't change the answer. With
 `t: type({v: integer, t: ..x})`, a member `n` of `x` leads back through
 `t` and `x` whether it's written `..t` or `$.t`, so either is read only

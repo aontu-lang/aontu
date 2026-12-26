@@ -26,8 +26,9 @@ type RecurseVal struct {
 	reask *RefVal
 	// The relative path this is, which each level reads again where it stands.
 	rel *RefVal
-	// Copied by a path, to where the relative one would name another place.
+	// Copied by a path to where the relative one, which is `was` in a default, would name another place.
 	away bool
+	was *RefVal
 	// How many times each level is lifted to its parent type as it unfolds (ruling 169).
 	lifted int
 	// The copy() and the open() around it, which each level is under too.
@@ -638,9 +639,9 @@ func waysAcross(v Val, target []string, root Val, links bool, rel *RefVal, acros
 		return nil != rel && nil != at && around(at, v.vpath())
 	}
 	// `way` is how the walk came here, `inside` whether v is written in a call, and `each` whether in a template, whose
-	// calls are read at its members. `past` is whether a key or an element lies between, and `by` whether a relative path.
-	var follow func(v Val, way int, inside, each, past, by bool) bool
-	follow = func(v Val, way int, inside, each, past, by bool) bool {
+	// calls are read at its members. `past` is whether a key or an element lies between, `by` whether a relative path.
+	var follow func(v Val, place []string, way int, inside, each, past, by bool) bool
+	follow = func(v Val, place []string, way int, inside, each, past, by bool) bool {
 		if nil == v {
 			return false
 		}
@@ -653,8 +654,9 @@ func waysAcross(v Val, target []string, root Val, links bool, rel *RefVal, acros
 		if each && written != v {
 			way, inside = max(way, wayHeld), true
 		}
-		within := func(e Val) bool { return follow(e, way, inside, each, past, by) }
-		member := func(e Val) bool { return follow(e, way, inside, each, true, by) }
+		within := func(e Val) bool { return follow(e, place, way, inside, each, past, by) }
+		member := func(e Val, k string) bool { return follow(e, append(cp(place), k), way, inside, each, true, by) }
+		template := func(e Val) bool { return follow(e, append(cp(place), "&"), way, inside, true, true, by) }
 		// What the place it names reaches, as a name does.
 		reaches := func(at []string, by bool) bool {
 			key := fmt.Sprint(past, by, "\x00", strings.Join(at, "\x00"))
@@ -667,7 +669,7 @@ func waysAcross(v Val, target []string, root Val, links bool, rel *RefVal, acros
 				to = termsAt(root, at)
 			}
 			out.called = out.called || 0 == len(to) || nil == to[0]
-			return slices.ContainsFunc(to, func(t Val) bool { return follow(t, way, false, false, past, by) })
+			return slices.ContainsFunc(to, func(t Val) bool { return follow(t, at, way, false, false, past, by) })
 		}
 		found := func(at string) bool {
 			if was, any := out.held[at]; inside && (!any || way < was) {
@@ -683,10 +685,10 @@ func waysAcross(v Val, target []string, root Val, links bool, rel *RefVal, acros
 		back, may := false, nil != rel || !across || by
 		switch n := v.(type) {
 		case *RecurseVal:
-			if nil == n.rel && inItself(n, n.target) {
+			if nil == n.rel && nil == n.was && inItself(n, n.target) {
 				return false
 			}
-			if may && slices.Equal(n.target, target) && (nil != rel || nil == n.rel) && itself(n.rel, past) {
+			if may && slices.Equal(n.target, target) && (nil != rel || nil == n.rel) && (itself(n.rel, past) || itself(n.was, past)) {
 				return found(writtenPlace(n))
 			}
 			return (across || nil == n.rel) && reaches(n.target, by || nil != n.rel)
@@ -697,7 +699,7 @@ func waysAcross(v Val, target []string, root Val, links bool, rel *RefVal, acros
 			}
 			back := n.spells(target)
 			if n.isRelative() && !back {
-				to = n.plainRefPath()
+				to = n.pathFrom(place)
 				back = nil != rel && slices.Equal(to, target)
 			}
 			if may && back && itself(n, past) {
@@ -705,10 +707,12 @@ func waysAcross(v Val, target []string, root Val, links bool, rel *RefVal, acros
 			}
 			return (across || !n.isRelative()) && reaches(to, by || n.isRelative())
 		case *MapVal:
-			back = slices.ContainsFunc(n.keys, func(k string) bool { return member(n.peg[k]) }) ||
-				follow(n.spread, way, inside, true, true, by)
+			back = slices.ContainsFunc(n.keys, func(k string) bool { return member(n.peg[k], k) }) || template(n.spread)
 		case *ListVal:
-			back = slices.ContainsFunc(n.peg, member) || follow(n.spread, way, inside, true, true, by)
+			for i := 0; !back && i < len(n.peg); i++ {
+				back = member(n.peg[i], itoa(i))
+			}
+			back = back || template(n.spread)
 		case *ConjunctVal:
 			back = slices.ContainsFunc(n.peg, within)
 		case *DisjunctVal:
@@ -726,13 +730,13 @@ func waysAcross(v Val, target []string, root Val, links bool, rel *RefVal, acros
 				how = max(how, wayHeld)
 			}
 			back = slices.ContainsFunc(given, func(e Val) bool {
-				return follow(e, max(way, how), inside || wayOpen != how, each, past, by)
+				return follow(e, place, max(way, how), inside || wayOpen != how, each, past, by)
 			})
 		}
 		// A link's template is part of a name's body: the name inside it makes the body recursive.
 		return back || (named && slices.ContainsFunc(linkTemplates(v), within))
 	}
-	out.open = follow(v, wayOpen, false, false, false, false)
+	out.open = follow(v, target, wayOpen, false, false, false, false)
 	return out
 }
 

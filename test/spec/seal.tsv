@@ -534,8 +534,8 @@ copy-of-a-closed-recursive-name-in-a-template-two-levels-down-below	verdict	%T =
 copy-of-a-closed-recursive-name-in-a-template-two-levels-down-above	verdict	x: copy(close(%T))\n%T = {&: {a: 1, k?: %T}}	{"x":{"m":{"a":1,"k":{"n":{"a":1,"c":2}}}}}	{"verdict":"valid"}
 copy-of-a-closed-recursive-path-in-a-template-two-levels-down-below	verdict	T: type({&: {a: 1, k?: $.T}})\nx: copy(close($.T))	{"x":{"m":{"a":1,"k":{"n":{"a":1,"c":2}}}}}	{"verdict":"valid"}
 copy-of-a-closed-recursive-path-in-a-template-two-levels-down-above	verdict	x: copy(close($.T))\nT: type({&: {a: 1, k?: $.T}})	{"x":{"m":{"a":1,"k":{"n":{"a":1,"c":2}}}}}	{"verdict":"valid"}
-copy-of-a-closed-recursive-relative-path-in-a-template-two-levels-down-below	errc	T: type({&: {a: 1, k?: ...T}})\nx: copy(close($.T)) & {"m":{"a":1,"k":{"n":{"a":1,"c":2}}}}	no_path
-copy-of-a-closed-recursive-relative-path-in-a-template-two-levels-down-above	errc	x: copy(close($.T)) & {"m":{"a":1,"k":{"n":{"a":1,"c":2}}}}\nT: type({&: {a: 1, k?: ...T}})	no_path
+copy-of-a-closed-recursive-relative-path-in-a-template-two-levels-down-below	errc	T: type({&: {a: 1, k?: ...T}})\nx: copy(close($.T)) & {"m":{"a":1,"k":{"n":{"a":1,"c":2}}}}	closed
+copy-of-a-closed-recursive-relative-path-in-a-template-two-levels-down-above	errc	x: copy(close($.T)) & {"m":{"a":1,"k":{"n":{"a":1,"c":2}}}}\nT: type({&: {a: 1, k?: ...T}})	closed
 copy-through-a-closed-copy-of-a-recursive-name-in-a-template-below	verdict	%T = {&: {a: 1, k?: %T}}\ny: type(close(%T))\nx: copy($.y)	{"x":{"m":{"a":1,"c":2}}}	{"verdict":"valid"}
 copy-through-a-closed-copy-of-a-recursive-name-in-a-template-above	verdict	x: copy($.y)\ny: type(close(%T))\n%T = {&: {a: 1, k?: %T}}	{"x":{"m":{"a":1,"c":2}}}	{"verdict":"valid"}
 copy-through-a-closed-copy-of-a-recursive-path-in-a-template-below	verdict	T: type({&: {a: 1, k?: $.T}})\ny: type(close($.T))\nx: copy($.y)	{"x":{"m":{"a":1,"c":2}}}	{"verdict":"valid"}

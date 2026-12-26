@@ -1,7 +1,7 @@
 "use strict";
 /* Copyright (c) 2025 Richard Rodger, MIT License */
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.isRelative = exports.RecurseVal = void 0;
+exports.isRelative = exports.RecurseVal = exports.around = void 0;
 exports.underCalls = underCalls;
 exports.standingPath = standingPath;
 exports.standsNow = standsNow;
@@ -39,7 +39,7 @@ class RecurseVal extends FeatureVal_1.FeatureVal {
         this.isGenable = true;
         // LAST in a conjunct fold, after even the graph atoms: it expands against the assembled structure.
         this.cjo = 47000;
-        // Copied by a path, to where the relative one would name another place.
+        // Copied by a path to where the relative one, which is `was` in a default, would name another place.
         this.away = false;
         // The copy() and the open() around it, which each level is under too.
         this.calls = [];
@@ -60,6 +60,7 @@ class RecurseVal extends FeatureVal_1.FeatureVal {
         out.xc = this.xc;
         out.rel = this.rel;
         out.away = this.away;
+        out.was = this.was;
         out.lifted = this.lifted;
         out.calls = this.calls;
         out.seals = this.seals;
@@ -504,8 +505,8 @@ function waysBack(v, target, root, links = false, rel, across = false) {
     const seen = new Map();
     const named = links || (1 === target.length && aliasname_1.ALIAS_NAME_RE.test((0, aliasname_1.aliasBareName)(target[0])));
     // `way` is how the walk came here, `inside` whether v is written in a call, and `each` whether in a template, whose
-    // calls are read at its members. `past` is whether a key or an element lies between, and `by` whether a relative path.
-    const follow = (v, way, inside, each, past, by) => {
+    // calls are read at its members. `past` is whether a key or an element lies between, `by` whether a relative path.
+    const follow = (v, place, way, inside, each, past, by) => {
         // What a seal puts around a template that is a path is no call of the template's.
         const written = true === v?.arrives ? v.peg[0] : v;
         v = unmarked(written);
@@ -516,8 +517,8 @@ function waysBack(v, target, root, links = false, rel, across = false) {
             way = Math.max(way, HELD);
             inside = true;
         }
-        const within = (e) => follow(e, way, inside, each, past, by);
-        const member = (e) => follow(e, way, inside, each, true, by);
+        const within = (e) => follow(e, place, way, inside, each, past, by);
+        const member = (e, k) => follow(e, [...place, String(k)], way, inside, each, true, by);
         // A level the data has reached still leads where the path it read does.
         if (undefined !== rel && true === v.reread?.some(within)) {
             return true;
@@ -526,14 +527,14 @@ function waysBack(v, target, root, links = false, rel, across = false) {
         if (true === v.isRecurse || (true === v.isRef && Array.isArray(peg))) {
             const path = true === v.isRecurse ? v.rel : v;
             const at = true === v.isRecurse ? v.target :
-                isRelative(v) ? v.plainRefPath() : namedPlace(v);
+                isRelative(v) ? v.plainRefPath(place) : namedPlace(v);
             // A path from the top to a place around it is a recursion of its own, which a relative one beside it copies.
-            if (undefined !== rel && undefined === v.rel && !(true === v.isRef && isRelative(v)) &&
-                undefined !== at && around(at, v.path)) {
+            if (undefined !== rel && undefined === (v.rel ?? v.was) && !(true === v.isRef && isRelative(v)) &&
+                undefined !== at && (0, exports.around)(at, v.path)) {
                 return false;
             }
             const spelt = undefined !== rel ? at : undefined === v.rel ? v.target ?? peg : undefined;
-            if ((undefined !== rel || !across || by) && (undefined === rel || (past && path?.samePath(rel))) && spelt?.length === target.length &&
+            if ((undefined !== rel || !across || by) && (undefined === rel || (past && true === (path ?? v.was)?.samePath(rel))) && spelt?.length === target.length &&
                 spelt.every((s, i) => s === target[i])) {
                 const here = writtenAt(v);
                 if (inside) {
@@ -555,25 +556,26 @@ function waysBack(v, target, root, links = false, rel, across = false) {
             const one = walkTarget(root, at);
             const to = undefined === one && across && over ? termsAt(root, at) : [one];
             called ||= undefined === to[0];
-            return to.some((t) => follow(t, way, false, false, past, over));
+            return to.some((t) => follow(t, at, way, false, false, past, over));
         }
         // A relative path leads through a default as through what the default holds.
         const [given, from] = undefined !== rel && true === v.isMaybeFunc ? [[], OPEN] :
             (by || undefined !== rel) && true === v.isPref ? [[v.peg], OPEN] : answers(v);
         const how = each ? Math.max(from, HELD) : from;
-        const back = true === v.isMap && null != peg ? Object.keys(peg).some((k) => member(peg[k])) :
+        const back = true === v.isMap && null != peg ? Object.keys(peg).some((k) => member(peg[k], k)) :
             true === v.isList && Array.isArray(peg) ? peg.some(member) :
                 (true === v.isConjunct || true === v.isDisjunct) && Array.isArray(peg) ? peg.some(within) :
-                    given.some((e) => follow(e, Math.max(way, how), inside || OPEN !== how, each, past, by));
-        return back || (true !== v.isConstraint && null != v.spread?.cj && follow(v.spread.cj, way, inside, true, true, by)) ||
+                    given.some((e) => follow(e, place, Math.max(way, how), inside || OPEN !== how, each, past, by));
+        return back || (true !== v.isConstraint && null != v.spread?.cj && follow(v.spread.cj, [...place, '&'], way, inside, true, true, by)) ||
             (named && (true === v.isRelateFunc ? peg : [v.tval, ...(v.relates ?? [])]).some(within));
     };
-    return { open: follow(v, OPEN, false, false, false, false), called, held };
+    return { open: follow(v, target, OPEN, false, false, false, false), called, held };
 }
 function containsRecurseOf(v, target, root, links = false) {
     return waysBack(v, target, root, links).open;
 }
 const around = (place, path) => place.length < path.length && place.every((s, i) => s === '' + path[i]);
+exports.around = around;
 const isRelative = (ref) => !ref.absolute && undefined === ref.froot;
 exports.isRelative = isRelative;
 function leadsAs(ref, target) {
@@ -596,7 +598,7 @@ function leadsBack(ctx, ref, v, target) {
 function leadsVia(ctx, ref, v, target) {
     const rel = leadsAs(ref, target);
     // A place still to assemble that the path stands in is one it leads back to.
-    if (undefined !== rel && around(target, ref.path) && (0, RefVal_1.pendingCall)(v)) {
+    if (undefined !== rel && (0, exports.around)(target, ref.path) && (0, RefVal_1.pendingCall)(v)) {
         return true;
     }
     const key = [ref.template, ref.across, rel?.canon, ...target].join('\u0000');

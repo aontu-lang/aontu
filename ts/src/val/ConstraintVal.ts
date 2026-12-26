@@ -1303,7 +1303,7 @@ class ConstraintVal extends FeatureVal {
   private checkMusts(
     peer: any, ctx: AontuContext, final?: boolean): Val | undefined {
     for (const m of this.musts) {
-      const trial = ctx.clone({ err: [], collect: true })
+      const trial = ctx.clone({ err: [], collect: true, path: m.v.path })
       const got: any = unite(trial, m.v.clone(trial), peer.clone(trial), 'must')
       if (undefined !== sizingResidue(got) && true !== final) {
         continue
