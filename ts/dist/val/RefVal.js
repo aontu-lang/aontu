@@ -808,6 +808,7 @@ class RefVal extends FeatureVal_1.FeatureVal {
             const fixroot = ctx._fixroot;
             if (this.absolute && !offtop && null != fixroot
                 && (nopath || pI !== refpath.length)) {
+                const stopped = [nopath, pI, refpath];
                 nopath = false;
                 pI = 0;
                 refpath = (0, RecurseVal_1.standsNow)(fixroot, reduced, this.counts(own));
@@ -832,7 +833,7 @@ class RefVal extends FeatureVal_1.FeatureVal {
                     node = fnode;
                 }
                 else {
-                    nopath = true;
+                    [nopath, pI, refpath] = stopped;
                 }
             }
             if (nopath || (pI !== refpath.length && true === node?.asksOnly?.(ctx, this))) {

@@ -444,6 +444,11 @@ two arms of a choice under `hide()` or `type()`:
 `r: type({b: [1,2] | contains(.a), a: integer})` with
 `{"a": 1, "b": [1, 2]}` at `$.r`. It says `valid` now, as Go always did.
 
+TypeScript also reported a path as naming nothing where it waited for a
+call under `hide()`, so `r: hide({a: integer, c: match($.r.a, 1, 2, any)})`
+with `{"c": "x"}` at `$.r` was `invalid`, `no_path` at `$.r.c`. It is
+`incomplete` now, as in Go, since the data leave `a` out.
+
 Rows: `vet-check-*` in `test/spec/vet.tsv`, and rows `ck0` on of
 `test/spec/def-path.tsv`, which the definition generates and which hold
 all three. Rows `bd66` to `bd71`, `bd123` to `bd131`, `bd144` to `bd146`

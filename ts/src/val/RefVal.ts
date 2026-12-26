@@ -984,6 +984,7 @@ class RefVal extends FeatureVal {
       const fixroot: any = (ctx as any)._fixroot
       if (this.absolute && !offtop && null != fixroot
         && (nopath || pI !== refpath.length)) {
+        const stopped: [boolean, number, string[]] = [nopath, pI, refpath]
         nopath = false
         pI = 0
         refpath = standsNow(fixroot, reduced, this.counts(own))
@@ -1008,7 +1009,7 @@ class RefVal extends FeatureVal {
           node = fnode
         }
         else {
-          nopath = true
+          [nopath, pI, refpath] = stopped
         }
       }
 

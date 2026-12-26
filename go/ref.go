@@ -252,7 +252,8 @@ func (rv *RefVal) walkFrom(ctx *Ctx, root Val, refpath []string, arms bool) (Val
 			node, inArm, held, heldAt = arm.arm, true, arm, pI
 		}
 		node = throughWrap(node)
-		if fv, ok := node.(*FuncVal); ok && DONE != fv.dc &&
+		// A mark still closed in the schema behind an anchor waits: what the data gave stands in the tree.
+		if fv, ok := node.(*FuncVal); ok && arms && DONE != fv.dc &&
 			("hide" == fv.name || "type" == fv.name) && 0 < len(fv.peg) {
 			switch inner := fv.peg[0].(type) {
 			case *MapVal:
@@ -271,7 +272,7 @@ func (rv *RefVal) walkFrom(ctx *Ctx, root Val, refpath []string, arms bool) (Val
 			continue
 		}
 
-		if cj, ok := node.(*ConjunctVal); ok && pendingMarkWrapper(cj) {
+		if cj, ok := node.(*ConjunctVal); ok && arms && pendingMarkWrapper(cj) {
 			kids := []Val{}
 			for _, t := range cj.peg {
 				if kid := markedChild(t, part); nil != kid {
