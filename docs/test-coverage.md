@@ -149,21 +149,21 @@ that a fresh count would change.
 
 <!-- coverage-counts:begin shared -->
 
-The suite holds **71,381 cases across 170 files**:
+The suite holds **71,704 cases across 170 files**:
 
 | File | Cases | File | Cases |
 |------|------:|------|------:|
-| `def-path.tsv` | 16,857 | `defaults-order.tsv` | 100 |
+| `def-path.tsv` | 16,959 | `defaults-order.tsv` | 100 |
 | `def-fragment.tsv` | 15,216 | `gen-key.tsv` | 100 |
 | `def-call.tsv` | 5,964 | `why.tsv` | 96 |
 | `def-bounds.tsv` | 4,563 | `rel.tsv` | 92 |
 | `def-subsume.tsv` | 4,440 | `abnf.tsv` | 90 |
-| `vet.tsv` | 1,333 | `constraint-nof.tsv` | 86 |
-| `def-trial.tsv` | 1,302 | `list.tsv` | 85 |
+| `def-trial.tsv` | 1,515 | `constraint-nof.tsv` | 86 |
+| `vet.tsv` | 1,333 | `list.tsv` | 85 |
 | `def-verdict.tsv` | 1,194 | `gen-join.tsv` | 80 |
 | `def-choice.tsv` | 1,144 | `plus.tsv` | 77 |
 | `def-alias.tsv` | 1,089 | `constraint-bound.tsv` | 76 |
-| `def-gen.tsv` | 705 | `num.tsv` | 76 |
+| `def-gen.tsv` | 713 | `num.tsv` | 76 |
 | `def-subsume-docs.tsv` | 656 | `constraint-when.tsv` | 75 |
 | `annotation-gen.tsv` | 644 | `jsonschema-upgrade.tsv` | 75 |
 | `pref.tsv` | 581 | `optional.tsv` | 73 |

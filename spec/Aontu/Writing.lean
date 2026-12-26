@@ -287,11 +287,12 @@ end
 /-- The declarations and the visible part of the staged normal form a
 document writes from with no data: the form `OutputP` generates from,
 staged as `vet` stages it, so that each value carries one record, held
-to its type. -/
+to its type, with each trial beside a member left out answered
+(`Val.told`). -/
 def Decls.writeForm (ds : Decls) (S : Val) : Decls × Val :=
   let P := (ds.loaded S).1.preparedS (ds.loaded S).2
   let F := P.1.withPathsS P.2
-  (F.1, ((normaliseD F.1 (F.1.readR F.2)).staged F.1).visible)
+  (F.1, (((normaliseD F.1 (F.1.readR F.2)).staged F.1).told F.1).visible)
 
 /-- What a document writes, a `custom` expression written by `cw`: its
 staged form written (`writeWith`), `null` where the document itself is
