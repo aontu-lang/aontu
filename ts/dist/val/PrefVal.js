@@ -343,8 +343,10 @@ class PrefVal extends FeatureVal_1.FeatureVal {
         const met = undefined === probe ? undefined : (0, FuncBaseVal_1.trialUnify)(ctx, own.clone(ctx, { dup: true }), probe);
         const read = (undefined === met ? undefined : this.readAlone(ctx, met)) ?? own;
         const stays = (ref) => level && (0, RecurseVal_1.isRelative)(ref) ? ref.clone(ctx, { path: ref.path }) : undefined;
+        // Under vet the root is a meet, which holds the declared names alone; a path is found in the schema's own tree.
+        const root = (ref) => undefined === ref.aliasKey ? ctx._ownroot ?? ctx.root : ctx.root;
         return undefined === read ? placed(this.superpeg, ctx, this.path) :
-            (0, SuperFuncVal_1.unprobe)((0, SuperFuncVal_1.superOf)(ctx, read, (ref) => (0, RecurseVal_1.recursionAt)(ctx.root, ref)?.lift(ctx) ?? stays(ref)));
+            (0, SuperFuncVal_1.unprobe)((0, SuperFuncVal_1.superOf)(ctx, read, (ref) => (0, RecurseVal_1.recursionAt)(root(ref), ref)?.lift(ctx) ?? stays(ref)));
     }
     // Only a path to a place outside the default: one into it, a peer alone can answer.
     waitsForPath(ctx) {

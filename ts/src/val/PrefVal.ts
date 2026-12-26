@@ -340,7 +340,6 @@ class PrefVal extends FeatureVal {
   // The last peer its value met, what the two make, and what refused them.
   tried?: [Val, Val | undefined, any[]]
 
-  // Its value reads as absent.
   absent?: boolean
 
   // Its value as it was before its paths were read, which changes what stands there.
@@ -455,8 +454,10 @@ class PrefVal extends FeatureVal {
     const read = (undefined === met ? undefined : this.readAlone(ctx, met)) ?? own
     const stays = (ref: Val): Val | undefined =>
       level && isRelative(ref) ? ref.clone(ctx, { path: ref.path } as any) : undefined
+    // Under vet the root is a meet, which holds the declared names alone; a path is found in the schema's own tree.
+    const root = (ref: any): any => undefined === ref.aliasKey ? ctx._ownroot ?? ctx.root : ctx.root
     return undefined === read ? placed(this.superpeg, ctx, this.path) :
-      unprobe(superOf(ctx, read, (ref) => recursionAt(ctx.root, ref)?.lift(ctx) ?? stays(ref)))
+      unprobe(superOf(ctx, read, (ref) => recursionAt(root(ref), ref)?.lift(ctx) ?? stays(ref)))
   }
 
 

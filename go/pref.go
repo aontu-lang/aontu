@@ -139,8 +139,15 @@ func (p *PrefVal) typeOver(ctx *Ctx, level bool) Val {
 			}
 		}
 	}
+	// Under vet the root is a meet, which holds the declared names alone; a path is found in the schema's own tree.
+	root := func(ref *RefVal) Val {
+		if _, named := ref.aliasKey(); !named && nil != ctx.ownroot {
+			return ctx.ownroot
+		}
+		return ctx.root
+	}
 	return unprobe(superOf(cp(p.path), own, func(ref *RefVal) Val {
-		if lift := liftedAt(ctx.root, ref); nil != lift || !level || !ref.isRelative() {
+		if lift := liftedAt(root(ref), ref); nil != lift || !level || !ref.isRelative() {
 			return lift
 		}
 		return instanceClone(ref, cp(ref.path))
