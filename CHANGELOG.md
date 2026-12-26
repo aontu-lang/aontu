@@ -390,6 +390,8 @@ the data, through a copy or a template as well as written out:
 | the same | `{"r": {"d": 5}}` | `invalid` | `error` at `$.T.d` |
 | `r: {&: {d: neq($.r.x.d)}, x: {}}` | `{}` | `incomplete` | `error` at `$.r.x.d` |
 | the same | `{"r": {"x": {"d": 5}}}` | `invalid` | `error` at `$.r.x.d` |
+| `T: type({d: when($.r.d, 7)})`, `r: $.T` | `{"r": {"d": 5}}` | `valid` | `error` at `$.T.d` |
+| `T: type({d: 1 \| neq($.r.d)})`, `r: $.T` | `{"r": {"d": 1}}` | `valid` | `error` at `$.T.d` |
 
 A schema that `contains` tries on a member doesn't stand at the place,
 and a path to the map that holds the check doesn't lead to the check.
