@@ -717,7 +717,11 @@ class ConstraintVal extends FeatureVal_1.FeatureVal {
     // A must's condition, as written while a bound in it reads a kind. One that reads the must's own place waits for
     // what the place holds, and a bound in it takes a default there.
     condition(ctx, arg, peer) {
-        const drive = (at) => (0, unify_1.driveArg)(at, arg.clone(ctx, { dup: true }));
+        const drive = (at) => {
+            const mctx = at.clone({});
+            mctx.member = true;
+            return (0, unify_1.driveArg)(mctx, arg.clone(ctx, { dup: true }));
+        };
         const was = this.kept;
         this.kept = undefined;
         if (!readsPlace(arg, this.path)) {
@@ -780,9 +784,9 @@ class ConstraintVal extends FeatureVal_1.FeatureVal {
         let moved = false;
         let args = [];
         this.kept = 'must' === pend.atom ? this.kept : undefined;
-        if (undefined !== ctx._loop && !ctx.member && !this.path.includes('&')) {
-            ctx._loop.ref ??= ownRead(this, this.path);
-            ctx._loop.path ??= undefined === ctx._loop.ref ? undefined : this.path;
+        if (undefined !== ctx._loops && !ctx.member && !this.path.includes('&')) {
+            const ref = ownRead(ctx.clone({ err: [], collect: true }), this, this.path, new Set());
+            ctx._loops.push(...undefined === ref ? [] : [{ ref, path: this.path }]);
         }
         // A check that waits is met again beside each term of its meet, and reads once for them all.
         const drove = ctx.awaits && this.drove?.pass === ctx.taken && this.drove?.root === ctx.root &&
@@ -797,7 +801,7 @@ class ConstraintVal extends FeatureVal_1.FeatureVal {
             }
             else if (('nof' === pend.atom && 0 < i) || 'when' === pend.atom || 'rest' === pend.atom ||
                 ('contains' === pend.atom && 0 === i)) {
-                next = trialArg(ctx, arg, this.path, 'contains' === pend.atom || 'rest' === pend.atom);
+                next = trialArg(ctx, arg, this.path);
             }
             else if (true !== arg?.done) {
                 next = 'must' === pend.atom && 0 === i ? this.condition(ctx, arg, peer) :
@@ -806,7 +810,9 @@ class ConstraintVal extends FeatureVal_1.FeatureVal {
             if (ctx.keeps && TRIAL_ATOMS.includes(pend.atom) && readsOpen(ctx, arg)) {
                 next = arg;
             }
-            settled = settled && true === next?.done && !starWaits(next) && !(0, FuncBaseVal_1.awaitsCall)(ctx, next, this.path);
+            // What a template requires of a member still to come waits for the data, not for a call.
+            settled = settled && true === next?.done && !starWaits(next) &&
+                (true === next.isExpect || !(0, FuncBaseVal_1.awaitsCall)(ctx, next, this.path));
             moved = moved || next?.canon !== arg?.canon;
             args.push(next);
         }
@@ -1639,7 +1645,7 @@ function nofCanon(n) {
 }
 // A trial schema settles apart from the document: one that conflicts
 // admits nothing, while any other failure is the document's own.
-function trialArg(ctx, arg, path, member = false) {
+function trialArg(ctx, arg, path) {
     if (true === arg?.done && !starWaits(arg)) {
         return arg;
     }
@@ -1649,7 +1655,7 @@ function trialArg(ctx, arg, path, member = false) {
     tctx._trialMode = false;
     tctx.aside = ctx.aside;
     tctx.checkArg = true;
-    tctx.member ||= member;
+    tctx.member = true;
     const next = (0, unify_1.driveArg)(tctx, at);
     if (0 === tctx.err.length || !tctx.err.every((e) => 'conflict' === (0, hints_1.codeClass)(e.why))) {
         for (const e of tctx.err) {
@@ -1699,14 +1705,21 @@ function readsField(v) {
     }, new Set());
     return found;
 }
-// The path a waiting check reads a place by itself: a member's schema and a map step into what they hold.
-function ownRead(v, place) {
+// The path a waiting check reads a place by, itself or through the checks it reads: a member's schema and a map step
+// into what they hold.
+function ownRead(ctx, v, place, seen) {
     const { atom, args } = v.pending ?? { args: [] };
     let own;
     const visit = (t) => {
-        const at = true !== t.isRef ? undefined : true === t.absolute ? t.peg : t.plainRefPath();
-        own ??= at?.join('\u0000') === place.join('\u0000') ? t : undefined;
-        own ??= true === t.isConstraint ? ownRead(t, place) : undefined;
+        const at = true !== t.isRef ? undefined :
+            (true === t.absolute ? t.peg : t.plainRefPath())?.join('\u0000');
+        own ??= at === place.join('\u0000') ? t : undefined;
+        own ??= true === t.isConstraint ? ownRead(ctx, t, place, seen) : undefined;
+        if (undefined === own && undefined !== at && !seen.has(at)) {
+            seen.add(at);
+            (0, walk_1.walkVals)(t.find(ctx, true), visit, new Set());
+            own = undefined === own ? undefined : t;
+        }
         return undefined === own && true !== t.isMap && true !== t.isConstraint;
     };
     const from = 'rest' === atom ? args.length : 'contains' === atom ? 1 : 0;

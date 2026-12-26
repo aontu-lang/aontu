@@ -98,10 +98,10 @@ declare class AontuContext {
     _fixroot: any;
     _tableNames?: Set<string>;
     _refused?: [Val, string[]];
-    _loop?: {
-        ref?: any;
-        path?: string[];
-    };
+    _loops?: {
+        ref: any;
+        path: string[];
+    }[];
     _ownroot: any;
     _armAt?: Map<string, [Val, Val | undefined, boolean]>;
     _meetsHeld?: boolean;

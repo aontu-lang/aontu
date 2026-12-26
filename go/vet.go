@@ -242,9 +242,10 @@ func writtenIn(v Val) Val {
 	return out
 }
 
-// checkAt is where the check that holds this path is written, unless a template holds it: its copies stand elsewhere.
-func checkAt(schema Val, ref *RefVal) []string {
-	var at []string
+// firstLoop is the first check, as the schema writes them, that holds one of these paths, and where. A template's stand
+// elsewhere, so a cycle that only those close is the first one met.
+func firstLoop(schema Val, loops []ownLoop) ownLoop {
+	first, found := loops[0], false
 	passed := map[Val]bool{}
 	pass := func(Val) bool { return true }
 	walkVals(schema, func(v Val) bool {
@@ -255,15 +256,18 @@ func checkAt(schema Val, ref *RefVal) []string {
 			walkVals(bag.spread, pass, passed)
 		case *ConstraintVal:
 			walkVals(v, func(t Val) bool {
-				if _, isRef := t.(*RefVal); isRef && nil == at && t.pos() == ref.pos() && t.srcurl() == ref.srcurl() {
-					at = v.vpath()
+				_, isRef := t.(*RefVal)
+				for _, loop := range loops {
+					if isRef && !found && t.pos() == loop.ref.pos() && t.srcurl() == loop.ref.srcurl() {
+						first, found = ownLoop{loop.ref, v.vpath()}, true
+					}
 				}
-				return true
+				return !found
 			}, map[Val]bool{})
 		}
-		return nil == at
+		return !found
 	}, passed)
-	return at
+	return first
 }
 
 // waits: a check over what has no value yet.
@@ -794,18 +798,14 @@ func Vet(schemaSrc, dataSrc string, opts *VetOptions) VetReport {
 	schemaCtx := (&Ctx{root: schemaParsed, judged: true, awaits: true, vars: hostVals(options.HostVars),
 		src: schemaSrc, collect: true}).budgeted(options.Trust)
 	filed := filedPaths(schemaParsed)
-	schemaCtx.loop = &ownLoop{}
+	schemaCtx.loops = &[]ownLoop{}
 	schemaVal := unifyRoot(schemaParsed, schemaCtx)
 	schemaCtx.root = schemaVal
-	if ref := schemaCtx.loop.ref; nil != ref {
+	if loops := *schemaCtx.loops; 0 < len(loops) {
 		schemaCtx.err = nil
-		loop := makeNilErr(schemaCtx, "path_cycle", ref, nil)
-		loop.path = schemaCtx.loop.path
-		if fresh, ferr := schemaA.Parse(schemaSrc); nil == ferr {
-			if at := checkAt(fresh, ref); nil != at {
-				loop.path = at
-			}
-		}
+		fresh, _ := schemaA.Parse(schemaSrc)
+		first := firstLoop(fresh, loops)
+		makeNilErr(schemaCtx, "path_cycle", first.ref, nil).path = first.path
 	}
 	held := nilWithin(schemaVal, "")
 	// As generation does (ruling 146), a name no declaration makes is refused

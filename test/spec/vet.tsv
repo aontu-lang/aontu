@@ -2185,6 +2185,43 @@ vet-check-waits-inside-a-check-of-a-check-left	verdict	r: {a: integer, b: intege
 vet-check-findings-inside-four-checks	vet	r: {a: integer, b: integer & below(min(max(integer & min(.a))))}	{"r": {"a": 1, "b": 4}}	{"findings":[{"class":"conflict","code":"invalid-arg","path":"$.r.b","pointer":"/r/b","severity":"error","sites":[{"col":30,"file":"schema","len":-1,"role":"schema","row":1,"src":"","value":"below(min(max(min(.a)&integer)))"}]}],"truncated":false,"verdict":"invalid"}
 vet-check-findings-inside-a-check-that-its-kind-refuses	vet	r: {a: integer, b: string & below(integer & min(.a))}	{}	{"findings":[{"class":"conflict","code":"invalid-arg","path":"$.r.b","pointer":"/r/b","severity":"error","sites":[{"col":45,"file":"schema","len":-1,"role":"schema","row":1,"src":"","value":"min(.a)"}]}],"truncated":false,"verdict":"error"}
 vet-check-findings-inside-contains-that-the-kind-of-its-field-refuses	vet	r: {a: string, b: list & contains(1, integer & min(.a))}	{}	{"findings":[{"class":"conflict","code":"invalid-arg","path":"$.r.b","pointer":"/r/b","severity":"error","sites":[{"col":48,"file":"schema","len":-1,"role":"schema","row":1,"src":"","value":"min(.a)"}]}],"truncated":false,"verdict":"error"}
+vet-check-tried-over-a-map-reads-its-field	verdict	x: {lo: integer, hi: integer} & must({hi: min(.lo) & neq(.hi + 1)}, "m")	{"x": {"lo": 1, "hi": 2}}	{"verdict":"valid"}
+vet-check-tried-over-a-map-reads-its-field-no-fill	verdict	x: {lo: integer, hi: integer} & must({hi: min(.lo) & neq(.hi + 1)}, "m")	{"x": {"lo": 1, "hi": 2}}	{"verdict":"valid","opts":{"noFill":true}}
+vet-check-tried-over-a-map-reads-its-field-under-partial	verdict	x: {lo: integer, hi: integer} & must({hi: min(.lo) & neq(.hi + 1)}, "m")	{"x": {"lo": 1, "hi": 2}}	{"verdict":"valid","opts":{"partial":true}}
+vet-check-tried-over-a-map-reads-its-choice	verdict	x: {b: 1|2} & must({b: max(.b)}, "m")	{"x": {"b": 2}}	{"verdict":"valid"}
+vet-check-tried-over-a-map-reads-its-choice-no-fill	verdict	x: {b: 1|2} & must({b: max(.b)}, "m")	{"x": {"b": 2}}	{"verdict":"valid","opts":{"noFill":true}}
+vet-check-tried-over-a-map-reads-its-choice-under-partial	verdict	x: {b: 1|2} & must({b: max(.b)}, "m")	{"x": {"b": 2}}	{"verdict":"valid","opts":{"partial":true}}
+vet-check-tried-over-a-map-reads-its-field-from-the-root	verdict	x: {b: integer} & must({b: min($.x.b)}, "m")	{"x": {"b": 2}}	{"verdict":"valid"}
+vet-check-tried-over-a-map-reads-its-field-from-the-root-no-fill	verdict	x: {b: integer} & must({b: min($.x.b)}, "m")	{"x": {"b": 2}}	{"verdict":"valid","opts":{"noFill":true}}
+vet-check-tried-over-a-map-reads-its-field-from-the-root-under-partial	verdict	x: {b: integer} & must({b: min($.x.b)}, "m")	{"x": {"b": 2}}	{"verdict":"valid","opts":{"partial":true}}
+vet-check-tried-over-a-map-reads-its-field-at-the-anchor	verdict	x: {b: integer} & must({b: min($.x.b)}, "m")	{"b": 2}	{"verdict":"valid","opts":{"at":"$.x"}}
+vet-check-tried-over-a-map-reads-its-field-in-a-name	verdict	%R = {start: integer, end: integer} & must({end: min(.start) & neq(.end + 5)}, "m")\nx: %R	{"x": {"start": 1, "end": 2}}	{"verdict":"valid"}
+vet-check-tried-over-a-map-reads-its-field-in-a-name-no-fill	verdict	%R = {start: integer, end: integer} & must({end: min(.start) & neq(.end + 5)}, "m")\nx: %R	{"x": {"start": 1, "end": 2}}	{"verdict":"valid","opts":{"noFill":true}}
+vet-check-tried-over-a-map-reads-its-field-in-a-name-under-partial	verdict	%R = {start: integer, end: integer} & must({end: min(.start) & neq(.end + 5)}, "m")\nx: %R	{"x": {"start": 1, "end": 2}}	{"verdict":"valid","opts":{"partial":true}}
+vet-check-tried-over-a-map-reads-its-field-in-nof	verdict	x: {b: integer} & nof(0, {b: above($.x.b)})	{"x": {"b": 2}}	{"verdict":"valid"}
+vet-check-tried-over-a-map-reads-its-field-in-when	verdict	x: {b: integer, c: integer} & when({b: min($.x.b)}, {c: 3})	{"x": {"b": 2, "c": 3}}	{"verdict":"valid"}
+vet-check-waits-over-a-check-beside-a-maybe	verdict	r: {&: {b: maybe(.c), d: min(.b), a: max(.d)}}	{"r": {"k": {"a": 4, "b": 3}}}	{"verdict":"incomplete"}
+vet-check-waits-over-a-check-beside-a-maybe-no-fill	verdict	r: {&: {b: maybe(.c), d: min(.b), a: max(.d)}}	{"r": {"k": {"a": 4, "b": 3}}}	{"verdict":"incomplete","opts":{"noFill":true}}
+vet-check-waits-over-a-check-beside-a-maybe-under-partial	verdict	r: {&: {b: maybe(.c), d: min(.b), a: max(.d)}}	{"r": {"k": {"a": 4, "b": 3}}}	{"verdict":"valid","opts":{"partial":true}}
+vet-check-waits-over-a-check-beside-a-maybe-in-a-list	verdict	r: [&: {b: maybe(.c), d: re(.b), a: neq(.d)}]	{"r": [{"a": 4, "b": "x"}]}	{"verdict":"incomplete"}
+vet-check-waits-over-a-check-beside-a-maybe-in-a-list-no-fill	verdict	r: [&: {b: maybe(.c), d: re(.b), a: neq(.d)}]	{"r": [{"a": 4, "b": "x"}]}	{"verdict":"incomplete","opts":{"noFill":true}}
+vet-check-waits-over-a-check-beside-a-maybe-in-a-list-under-partial	verdict	r: [&: {b: maybe(.c), d: re(.b), a: neq(.d)}]	{"r": [{"a": 4, "b": "x"}]}	{"verdict":"valid","opts":{"partial":true}}
+vet-check-waits-over-a-check-beside-a-maybe-over-a-string	verdict	r: {&: {b: maybe(.c), d: re(.b), a: neq(.d)}}	{"r": {"k": {"a": 4, "b": "x"}}}	{"verdict":"incomplete"}
+vet-check-waits-over-a-check-beside-a-maybe-over-a-string-no-fill	verdict	r: {&: {b: maybe(.c), d: re(.b), a: neq(.d)}}	{"r": {"k": {"a": 4, "b": "x"}}}	{"verdict":"incomplete","opts":{"noFill":true}}
+vet-check-waits-over-a-check-beside-a-maybe-over-a-string-under-partial	verdict	r: {&: {b: maybe(.c), d: re(.b), a: neq(.d)}}	{"r": {"k": {"a": 4, "b": "x"}}}	{"verdict":"valid","opts":{"partial":true}}
+vet-check-waits-over-a-check-beside-a-maybe-given	verdict	r: {&: {b: maybe(.c), d: min(.b), a: max(.d)}}	{"r": {"k": {"a": 4, "b": 3, "d": 5}}}	{"verdict":"valid"}
+vet-check-findings-of-a-cycle-in-the-arm-of-a-map	vet	r: {a: any & neq(.a)} | {c: string}	{}	{"findings":[{"class":"reference","code":"path_cycle","path":"$.r.a","pointer":"/r/a","severity":"error","sites":[{"col":18,"file":"schema","len":1,"role":"schema","row":1,"src":".","value":".a"}]}],"truncated":false,"verdict":"error"}
+vet-check-cycle-in-a-default-arm-of-a-map	verdict	r: *{a: *3 | len($.r.a)} | {d: len(.a), b: maybe(.b)}	{}	{"verdict":"error"}
+vet-check-cycle-in-a-default-arm-of-a-map-no-fill	verdict	r: *{a: *3 | len($.r.a)} | {d: len(.a), b: maybe(.b)}	{}	{"verdict":"error","opts":{"noFill":true}}
+vet-check-cycle-in-a-default-arm-of-a-map-under-partial	verdict	r: *{a: *3 | len($.r.a)} | {d: len(.a), b: maybe(.b)}	{}	{"verdict":"error","opts":{"partial":true}}
+vet-check-cycle-of-two-that-a-template-closes	verdict	r: {&: {b: len(.a)}} & {k: {a: min(.b)}}	{}	{"verdict":"error"}
+vet-check-cycle-of-two-that-a-template-closes-no-fill	verdict	r: {&: {b: len(.a)}} & {k: {a: min(.b)}}	{}	{"verdict":"error","opts":{"noFill":true}}
+vet-check-cycle-of-two-that-a-template-closes-under-partial	verdict	r: {&: {b: len(.a)}} & {k: {a: min(.b)}}	{}	{"verdict":"error","opts":{"partial":true}}
+vet-check-cycle-of-two-that-a-template-closes-over-a-default	verdict	r: {&: {a: *1 | integer, b: 9 | len(.a)}} & {k: {a: min(.b) | 2}}	{}	{"verdict":"error"}
+vet-check-cycle-of-two-that-a-template-closes-over-a-default-no-fill	verdict	r: {&: {a: *1 | integer, b: 9 | len(.a)}} & {k: {a: min(.b) | 2}}	{}	{"verdict":"error","opts":{"noFill":true}}
+vet-check-cycle-of-two-that-a-template-closes-over-a-default-under-partial	verdict	r: {&: {a: *1 | integer, b: 9 | len(.a)}} & {k: {a: min(.b) | 2}}	{}	{"verdict":"error","opts":{"partial":true}}
+vet-check-findings-of-a-cycle-of-two-through-a-copy	vet	T: {b: min(.c), c: min($.r.b)}\nr: $.T	{}	{"findings":[{"class":"reference","code":"path_cycle","path":"$.T.b","pointer":"/T/b","severity":"error","sites":[{"col":12,"file":"schema","len":1,"role":"schema","row":1,"src":".","value":".c"}]}],"truncated":false,"verdict":"error"}
+vet-check-over-a-path-with-a-host-variable	verdict	r: {a: integer, b: integer & min($.r.$k)}	{"r": {"a": 1, "b": 2}}	{"verdict":"error"}
 vet-check-waits-chain	verdict	r: {a0: integer, a1: min(integer & .a0), a2: min(integer & .a1), a3: min(integer & .a2), a4: min(integer & .a3), a5: min(integer & .a4), a6: min(integer & .a5), a7: min(integer & .a6), a8: min(integer & .a7), a9: min(integer & .a8), a10: min(integer & .a9), a11: min(integer & .a10), a12: min(integer & .a11), a13: min(integer & .a12), a14: min(integer & .a13), a15: min(integer & .a14), a16: min(integer & .a15)}	{}	{"verdict":"incomplete"}
 # Under `at`, what a check tries reads the data, as it does without it.
 vet-at-check-nof-counts	verdict	r: {b: string, d: string & nof(1, .b, min(.b))}	{"b": "x", "d": "y"}	{"verdict":"valid","opts":{"at":"$.r"}}

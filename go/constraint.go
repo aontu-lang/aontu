@@ -1061,6 +1061,8 @@ func (c *ConstraintVal) refuse(ctx *Ctx) Val {
 func (c *ConstraintVal) condition(ctx *Ctx, arg, peer Val) Val {
 	was := c.kept
 	c.kept = ""
+	defer func(member bool) { ctx.member = member }(ctx.member)
+	ctx.member = true
 	if !readsPlace(arg, c.path) {
 		if next := driveArg(ctx, cloneAt(arg, arg.vpath(), true)); !overOpen(next, false) {
 			return next
@@ -1201,8 +1203,10 @@ func (c *ConstraintVal) settle(peer Val, ctx *Ctx) Val {
 	if "must" != c.pending.atom {
 		c.kept = ""
 	}
-	if nil != ctx.loop && nil == ctx.loop.ref && !ctx.member && !slices.Contains(c.path, "&") {
-		ctx.loop.ref, ctx.loop.path = c.ownRead(c.path), c.path
+	if nil != ctx.loops && !ctx.member && !slices.Contains(c.path, "&") {
+		if ref := c.ownRead(trialCtx(ctx), c.path, map[string]bool{}); nil != ref {
+			*ctx.loops = append(*ctx.loops, ownLoop{ref, c.path})
+		}
 	}
 	args := make([]Val, 0, len(c.pending.args))
 	// A check that waits is met again beside each term of its meet, and reads once for them all.
@@ -1218,7 +1222,7 @@ func (c *ConstraintVal) settle(peer Val, ctx *Ctx) Val {
 			next = coverArg(ctx, arg, c.path)
 		} else if ("nof" == c.pending.atom && 0 < i) || "when" == c.pending.atom || "rest" == c.pending.atom ||
 			("contains" == c.pending.atom && 0 == i) {
-			next = trialArg(ctx, arg, "contains" == c.pending.atom || "rest" == c.pending.atom)
+			next = trialArg(ctx, arg)
 		} else if DONE != arg.Dc() {
 			if "must" == c.pending.atom && 0 == i {
 				next = c.condition(ctx, arg, peer)
@@ -1231,7 +1235,9 @@ func (c *ConstraintVal) settle(peer Val, ctx *Ctx) Val {
 		if ctx.keeps && trialAtoms[c.pending.atom] && readsOpen(ctx, arg) {
 			next = arg
 		}
-		settled = settled && DONE == next.Dc() && !starWaits(next) && !awaitsCall(ctx, next, c.path, c.path)
+		// What a template requires of a member still to come waits for the data, not for a call.
+		_, expects := next.(*ExpectVal)
+		settled = settled && DONE == next.Dc() && !starWaits(next) && (expects || !awaitsCall(ctx, next, c.path, c.path))
 		moved = moved || next.Canon() != arg.Canon()
 		args = append(args, next)
 	}
@@ -2486,7 +2492,7 @@ func pendingNof(p *constraintPending) (constraintNof, bool) {
 func coverArg(ctx *Ctx, arg Val, path []string) Val {
 	m, ok := arg.(*MapVal)
 	if !ok {
-		return trialArg(ctx, arg, false)
+		return trialArg(ctx, arg)
 	}
 	if DONE == m.Dc() {
 		return m
@@ -2501,7 +2507,7 @@ func coverArg(ctx *Ctx, arg Val, path []string) Val {
 			at = instanceClone(at, nil)
 			setPaths(at, path)
 		}
-		out.peg[k] = trialArg(ctx, at, false)
+		out.peg[k] = trialArg(ctx, at)
 		done = done && DONE == out.peg[k].Dc()
 	}
 	if done {
@@ -2512,13 +2518,13 @@ func coverArg(ctx *Ctx, arg Val, path []string) Val {
 
 // trialArg settles a trial schema apart from the document: one that
 // conflicts admits nothing, while any other failure is the document's.
-func trialArg(ctx *Ctx, arg Val, member bool) Val {
+func trialArg(ctx *Ctx, arg Val) Val {
 	if DONE == arg.Dc() && !starWaits(arg) {
 		return arg
 	}
 	tctx := trialCtx(ctx)
 	tctx.untaken, tctx.checkArg, tctx.aside = ctx.untaken, true, ctx.aside
-	tctx.member = ctx.member || member
+	tctx.member = true
 	next := driveArg(tctx, arg)
 	conflicts := 0 < len(tctx.err)
 	for _, e := range tctx.err {
@@ -2587,8 +2593,9 @@ func readsField(v Val) bool {
 	return holdsPath(v, func(t *RefVal) bool { _, named := t.aliasKey(); return !named })
 }
 
-// ownRead: the path a waiting check reads its own place by: a member's schema and a map step into what they hold.
-func (c *ConstraintVal) ownRead(place []string) *RefVal {
+// ownRead: the path a waiting check reads a place by, itself or through the checks it reads: a member's schema and a map
+// step into what they hold.
+func (c *ConstraintVal) ownRead(ctx *Ctx, place []string, seen map[string]bool) *RefVal {
 	if nil == c.pending {
 		return nil
 	}
@@ -2600,28 +2607,55 @@ func (c *ConstraintVal) ownRead(place []string) *RefVal {
 		args = args[1:]
 	}
 	var own *RefVal
-	for _, arg := range args {
-		walkVals(arg, func(t Val) bool {
-			if ref, ok := t.(*RefVal); ok && nil == own && ref.readsAt(place) {
+	var visit func(t Val) bool
+	visit = func(t Val) bool {
+		ref, isRef := t.(*RefVal)
+		var at string
+		if isRef {
+			at, isRef = ref.placeRead()
+		}
+		if isRef && nil == own && at == strings.Join(place, "\x00") {
+			own = ref
+		}
+		held, check := t.(*ConstraintVal)
+		if check && nil == own {
+			own = held.ownRead(ctx, place, seen)
+		}
+		if isRef && nil == own && !seen[at] {
+			seen[at] = true
+			found := ref.find(ctx, true)
+			if met, ok := found.(*ExpectVal); ok {
+				found = met.peg
+			}
+			walkVals(found, visit, map[Val]bool{})
+			if nil != own {
 				own = ref
 			}
-			held, check := t.(*ConstraintVal)
-			if check && nil == own {
-				own = held.ownRead(place)
-			}
-			_, bag := t.(*MapVal)
-			return nil == own && !check && !bag
-		}, map[Val]bool{})
+		}
+		_, bag := t.(*MapVal)
+		return nil == own && !check && !bag
+	}
+	for _, arg := range args {
+		walkVals(arg, visit, map[Val]bool{})
 	}
 	return own
 }
 
-// readsAt: whether the path names this very place.
-func (rv *RefVal) readsAt(place []string) bool {
-	if !readsPlace(rv, place) {
-		return false
+// placeRead: the place the path names, where its steps are all written.
+func (rv *RefVal) placeRead() (string, bool) {
+	if !rv.absolute {
+		at := rv.plainRefPath()
+		return strings.Join(at, "\x00"), nil != at
 	}
-	return len(place) == len(rv.peg) && rv.absolute || len(place) == len(rv.plainRefPath())
+	at := make([]string, len(rv.peg))
+	for i, step := range rv.peg {
+		name, ok := step.(string)
+		if !ok {
+			return "", false
+		}
+		at[i] = name
+	}
+	return strings.Join(at, "\x00"), true
 }
 
 // readsOpen: whether a field read outside every check in what is written has no value yet, looked up as driving it

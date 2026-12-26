@@ -237,20 +237,21 @@ function writtenIn(v: any): any {
 }
 
 
-// Where the check that holds this path is written, unless a template holds it: its copies stand elsewhere.
-function checkAt(schema: any, ref: any): string[] | undefined {
-  let at: string[] | undefined
+// The first check, as the schema writes them, that holds one of these paths, and where. A template's stand elsewhere, so
+// a cycle that only those close is the first one met.
+function firstLoop(schema: any, loops: { ref: any, path: string[] }[]): { ref: any, path: string[] } {
+  let first: { ref: any, path: string[] } | undefined
   const passed = new Set<any>()
   const each = (v: any, visit: (t: any) => void, seen: Set<any> = new Set()) =>
-    walkVals(v, (t: any) => (visit(t), undefined === at), seen)
+    walkVals(v, (t: any) => (visit(t), undefined === first), seen)
   each(schema, (v: any) => {
     each(v.spread?.cj, () => undefined, passed)
     each(true === v.isConstraint ? v : undefined, (t: any) => {
-      at ??= true === t.isRef && t.site.row === ref.site.row && t.site.col === ref.site.col &&
-        t.site.url === ref.site.url ? v.path : undefined
+      first ??= loops.filter(({ ref }) => true === t.isRef && t.site.row === ref.site.row &&
+        t.site.col === ref.site.col && t.site.url === ref.site.url).map(({ ref }) => ({ ref, path: v.path }))[0]
     })
   }, passed)
-  return at
+  return first ?? loops[0]
 }
 
 
@@ -804,13 +805,12 @@ export function vet(
   const schemaCtx = aontu.ctx({ collect: true })
   schemaCtx.judged = true
   schemaCtx.awaits = true
-  schemaCtx._loop = {}
+  schemaCtx._loops = []
   const schemaVal: any = aontu.unify(schemaSrc, schemaOpts, schemaCtx)
-  if (undefined !== schemaCtx._loop.ref) {
+  if (0 < schemaCtx._loops.length) {
     schemaCtx.err = []
-    const loop: any = makeNilErr(schemaCtx, 'path_cycle', schemaCtx._loop.ref)
-    loop.path = checkAt(aontu.parse(schemaSrc, schemaOpts, aontu.ctx({ collect: true })), loop.primary) ??
-      schemaCtx._loop.path
+    const { ref, path } = firstLoop(aontu.parse(schemaSrc, schemaOpts, aontu.ctx({ collect: true })), schemaCtx._loops)
+    makeNilErr(schemaCtx, 'path_cycle', ref).path = path
   }
   let held = nilWithin(schemaVal)
   // As generation does (ruling 146), a name no declaration makes is refused

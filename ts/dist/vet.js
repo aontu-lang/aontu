@@ -112,19 +112,20 @@ function writtenIn(v) {
     }
     return out;
 }
-// Where the check that holds this path is written, unless a template holds it: its copies stand elsewhere.
-function checkAt(schema, ref) {
-    let at;
+// The first check, as the schema writes them, that holds one of these paths, and where. A template's stand elsewhere, so
+// a cycle that only those close is the first one met.
+function firstLoop(schema, loops) {
+    let first;
     const passed = new Set();
-    const each = (v, visit, seen = new Set()) => (0, walk_1.walkVals)(v, (t) => (visit(t), undefined === at), seen);
+    const each = (v, visit, seen = new Set()) => (0, walk_1.walkVals)(v, (t) => (visit(t), undefined === first), seen);
     each(schema, (v) => {
         each(v.spread?.cj, () => undefined, passed);
         each(true === v.isConstraint ? v : undefined, (t) => {
-            at ??= true === t.isRef && t.site.row === ref.site.row && t.site.col === ref.site.col &&
-                t.site.url === ref.site.url ? v.path : undefined;
+            first ??= loops.filter(({ ref }) => true === t.isRef && t.site.row === ref.site.row &&
+                t.site.col === ref.site.col && t.site.url === ref.site.url).map(({ ref }) => ({ ref, path: v.path }))[0];
         });
     }, passed);
-    return at;
+    return first ?? loops[0];
 }
 const waits = (v) => null != v.pending;
 // The schema's first written check among the arms of a choice that it was met into and emptied.
@@ -578,13 +579,12 @@ function vet(schemaSrc, dataSrc, opts) {
     const schemaCtx = aontu.ctx({ collect: true });
     schemaCtx.judged = true;
     schemaCtx.awaits = true;
-    schemaCtx._loop = {};
+    schemaCtx._loops = [];
     const schemaVal = aontu.unify(schemaSrc, schemaOpts, schemaCtx);
-    if (undefined !== schemaCtx._loop.ref) {
+    if (0 < schemaCtx._loops.length) {
         schemaCtx.err = [];
-        const loop = (0, err_1.makeNilErr)(schemaCtx, 'path_cycle', schemaCtx._loop.ref);
-        loop.path = checkAt(aontu.parse(schemaSrc, schemaOpts, aontu.ctx({ collect: true })), loop.primary) ??
-            schemaCtx._loop.path;
+        const { ref, path } = firstLoop(aontu.parse(schemaSrc, schemaOpts, aontu.ctx({ collect: true })), schemaCtx._loops);
+        (0, err_1.makeNilErr)(schemaCtx, 'path_cycle', ref).path = path;
     }
     let held = (0, walk_1.nilWithin)(schemaVal);
     // As generation does (ruling 146), a name no declaration makes is refused
