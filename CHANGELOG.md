@@ -518,6 +518,12 @@ most 30 passes:
 | `sum([$.next])`, `at([$.next], 0)` | 4 | 8 |
 | `each($.next, _)` | 2 | 4 |
 
+Two defaults that read each other without end are refused by `vet`. With
+`u: {v: 1, x?: *..y & {w?: 1}, y?: ..x}`, `x: *$.u` and `y: *$.u`, the
+data `{x: {v: 1}, y: {v: 1}}` are `invalid`, `unify_cycle` at `$.u.x`,
+where they were `valid`. Beside `null`, as in `u: {...} | null`, the
+choice stays `incomplete`.
+
 A default over a relative path answers as one over the same path from the
 top, whichever of the two statements stands first. A level that nothing
 opens isn't looked up where a template and a path lead round to it:
