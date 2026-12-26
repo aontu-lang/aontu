@@ -8832,22 +8832,22 @@ def Decls.checksWait (ds : Decls) : ℕ → Val → Val
   | n + 1, v =>
     match v with
     | .call (.bnd b) args =>
-      match ds.boundWaits b args with
-      | some l => .checkWaits args l
+      match ds.boundWaits b (args.map (ds.checksWait n)) with
+      | some l => .checkWaits (args.map (ds.checksWait n)) l
       | none => v
     | .len c =>
       match ds.countWaits (ds.checksWait n c) with
-      | some true => .checkWaits [c] (Val.len .any).doms
+      | some true => .checkWaits [ds.checksWait n c] (Val.len .any).doms
       | some false => .nothing
       | none => v
     | .nof c cs =>
       match ds.countWaits (ds.checksWait n c) with
-      | some true => .checkWaits [c] Val.any.doms
+      | some true => .checkWaits [ds.checksWait n c] Val.any.doms
       | some false => .nil
       | none => .nof c (cs.map (ds.checksWait n))
     | .contains t c =>
       match ds.countWaits (ds.checksWait n c) with
-      | some true => .checkWaits [c] (Val.contains .any .any).doms
+      | some true => .checkWaits [ds.checksWait n c] (Val.contains .any .any).doms
       | some false => .nil
       | none => .contains (ds.checksWait n t) c
     | _ => v.overKids (fun _ => ds.checksWait n) []

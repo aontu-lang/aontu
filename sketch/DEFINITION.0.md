@@ -5702,7 +5702,8 @@ until the phase that encodes it lands.
 
    One reading was a choice of the build, and all three share it: a
    spread and a member in the results of two `match`es close a cycle
-   where some data takes both, as members written there do, so two that
+   where some data takes both, at any depth, as members written there
+   do, so two that
    choose alike, as decision 158 counts them, close none across their
    results. A choice that a result holds isn't opened, so a cycle that a
    spread in one of its arms closes stays the data's in all three. The
@@ -5725,13 +5726,17 @@ until the phase that encodes it lands.
    arm is read on its own (`Decls.armChosen`), `Decls.awaiting` reads each
    check whose argument is, or holds, a path to a field with no value yet
    (`Decls.noValue`) as a term that waits: a bound, a size, and the count
-   of `nof` and `contains`. A trial's condition waits by the check it
+   of `nof` and `contains`. The argument may hold the path inside a check
+   of its own, bare or in a meet or a choice (`Decls.waitsIn`), as in
+   `below(integer & min(.a))`, and the outer check waits with the inner. A trial's condition waits by the check it
    holds. The term is a sum nothing settles, met with the kinds the check
    could still hold (`Val.checkWaits`), and it keeps the arguments, so
    that a cycle through them stays the schema's error. The tree the data
    reads in is read the same way, so data that gives the field a value
    leaves the check to its own rules, and data that doesn't is
-   `incomplete`.
+   `incomplete`. A bound over a check is judged by those rules too: with
+   `a` given, the argument is still a kind or a bound and names no end,
+   so `below(integer & min(.a))` admits nothing and the data is `invalid`.
 
    A kind, a bound, `any`, a choice with no default and another check that
    waits have no value yet. A default is a value, so a check over one is
@@ -5753,7 +5758,8 @@ until the phase that encodes it lands.
    that wait on each other from the arms of choices part the three,
    before the ruling as after it, and stand with #1255.
 
-   Rows from `ck0` on of `test/spec/def-path.tsv` hold all three, and
+   Rows from `ck0` on of `test/spec/def-path.tsv` hold all three, those
+   from `ck732` on a check inside a check's argument, and
    `bd66` to `bd71`, `bd123` to `bd131`, `bd144` to `bd146` and `bd162` to
    `bd164` moved with the ruling. The `vet-check-` rows of
    `test/spec/vet.tsv` hold the engines on the forms the definition

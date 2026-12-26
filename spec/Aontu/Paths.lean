@@ -2046,6 +2046,13 @@ def orderDoms (l : List Dom) : List Dom :=
 normal form. -/
 def Decls.argOf (ds : Decls) (a : Val) : Val := normaliseD ds (ds.readU a)
 
+/-- Whether a term reads, at any depth and inside a check it holds too, a
+path to a field with no value yet. -/
+def Decls.waitsIn (ds : Decls) (a : Val) : Bool :=
+  a.holds fun
+    | .alias n => (Val.alias n).readsPath && ds.noValue (ds.argOf (.alias n))
+    | _ => false
+
 /-- The domains the value of one argument `a` can be in, `w` how it reads:
 any where it's a path to a check that waits, which is no argument yet. -/
 def Val.argDoms (a w : Val) : List Dom :=
@@ -2054,15 +2061,16 @@ def Val.argDoms (a w : Val) : List Dom :=
   | _ => w.mayDoms w.size
 
 /-- The domains the bound `b` over `args` can still order values in: none
-where no argument that reads a path has no value yet, where one is a
-default, or where no value the data gives could make the bound. A `neq`
+where no argument waits (`Decls.waitsIn`), where one is a default, or
+where no value the data gives could make the bound. A `neq`
 over a sole list reads its elements. A path to a bound that waits says
 nothing of its domains, so then every domain is left. -/
 def Decls.boundWaits (ds : Decls) (b : Bnd) (args : List Val) : Option (List Dom) :=
   if !args.any Val.readsPath then none else
-  let ws : List (Bool × Val × Val) := match b, args.map fun a => (ds.argOf a).unride with
-    | .neq, [.list (x :: xs) _ _] => (x :: xs).map fun (v : Val) => (args.any Val.readsPath, v, ds.argOf v)
-    | _, _ => args.map fun (a : Val) => (a.readsPath, a, ds.argOf a)
+  let ws : List (Bool × Val × Val) := match b, args, args.map fun a => (ds.argOf a).unride with
+    | .neq, [.list (x :: xs) _ _], _ => (x :: xs).map fun (v : Val) => (ds.waitsIn v, v, ds.argOf v)
+    | .neq, _, [.list (x :: xs) _ _] => (x :: xs).map fun (v : Val) => (args.any Val.readsPath, v, ds.argOf v)
+    | _, _, _ => args.map fun (a : Val) => (ds.waitsIn a, a, ds.argOf a)
   if !(ws.any fun w => w.1 && ds.noValue w.2.2) then none else
   if ws.any fun w => w.2.2.choiceLeft && ds.hasValue w.2.2 then none else
   if ws.any fun w => w.2.1.isName && w.2.2.stalls then some Val.any.doms else
@@ -2082,7 +2090,8 @@ def Decls.countWaits (ds : Decls) (c : Val) : Option Bool :=
   let w := ds.argOf c
   if w.dead || w.isAbsent then none else
   if !(c.argDoms w).contains .num then some false else
-  if w.stalls || w.unride.unsized || (w.choiceLeft && !ds.hasValue w) then some true else none
+  if ds.waitsIn c && (w.stalls || w.unride.unsized ||
+      (w.choiceLeft && !ds.hasValue w)) then some true else none
 
 /-- The term that waits (`Val.waiting`) for a check over `args` whose
 value is in one of the domains `l`, every domain read as any: it keeps
@@ -2113,22 +2122,22 @@ def Decls.checksWait (ds : Decls) : ℕ → Val → Val
   | n + 1, v =>
     match v with
     | .call (.bnd b) args =>
-      match ds.boundWaits b args with
-      | some l => .checkWaits args l
+      match ds.boundWaits b (args.map (ds.checksWait n)) with
+      | some l => .checkWaits (args.map (ds.checksWait n)) l
       | none => v
     | .len c =>
       match ds.countWaits (ds.checksWait n c) with
-      | some true => .checkWaits [c] (Val.len .any).doms
+      | some true => .checkWaits [ds.checksWait n c] (Val.len .any).doms
       | some false => .nothing
       | none => v
     | .nof c cs =>
       match ds.countWaits (ds.checksWait n c) with
-      | some true => .checkWaits [c] Val.any.doms
+      | some true => .checkWaits [ds.checksWait n c] Val.any.doms
       | some false => .nil
       | none => .nof c (cs.map (ds.checksWait n))
     | .contains t c =>
       match ds.countWaits (ds.checksWait n c) with
-      | some true => .checkWaits [c] (Val.contains .any .any).doms
+      | some true => .checkWaits [ds.checksWait n c] (Val.contains .any .any).doms
       | some false => .nil
       | none => .contains (ds.checksWait n t) c
     | _ => v.overKids (fun _ => ds.checksWait n) []
@@ -8202,16 +8211,20 @@ theorem Decls.checksWait_checkableA (ds : Decls) :
     unfold Decls.checksWait
     split
     · split
-      · cases h with | call ha => exact Val.checkWaits_checkableA ha
+      · cases h with
+        | call ha =>
+          refine Val.checkWaits_checkableA fun a h' => ?_
+          obtain ⟨a', h'', rfl⟩ := List.mem_map.1 h'
+          exact ds.checksWait_checkableA n (ha a' h'')
       · exact h
     · split
-      · cases h with | len hc => exact Val.checkWaits_checkableA (by simpa using hc)
+      · cases h with | len hc => exact Val.checkWaits_checkableA (by simpa using ds.checksWait_checkableA n hc)
       · exact .nothing
       · exact h
     · cases h with
       | nof hn hc =>
         split
-        · exact Val.checkWaits_checkableA (by simpa using hn)
+        · exact Val.checkWaits_checkableA (by simpa using ds.checksWait_checkableA n hn)
         · exact .nil
         · refine .nof hn fun c hc' => ?_
           obtain ⟨c', h', rfl⟩ := List.mem_map.1 hc'
@@ -8219,7 +8232,7 @@ theorem Decls.checksWait_checkableA (ds : Decls) :
     · cases h with
       | contains hc hn =>
         split
-        · exact Val.checkWaits_checkableA (by simpa using hn)
+        · exact Val.checkWaits_checkableA (by simpa using ds.checksWait_checkableA n hn)
         · exact .nil
         · exact .contains (ds.checksWait_checkableA n hc) hn
     · exact overKids_checkableA (f := fun _ => ds.checksWait n) (fun _ {_} h => ds.checksWait_checkableA n h)

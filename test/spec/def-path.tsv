@@ -2879,6 +2879,126 @@ wd215	verdict	[{"k": integer, "x": match($.0.k, 2, {"q": {}, &: {"b": $.0.y}}, {
 wd216	verdict	%t = {"k": integer, "x": match(.k, 2, {"q": {}, &: {"b": ...y}}, {"q": {"b": 1}}), "y": .x.q.b}\n"a": %t	{"a": {"k": 1}}	{"verdict":"error"}
 wd217	verdict	%t = {"k": integer, "x": match(.k, 2, {"q": {}, &: {"b": ...y}}, {"q": {"b": 1}}), "y": .x.q.b}\n"a": %t	{"a": {"k": 1}}	{"verdict":"error","opts":{"noFill":true}}
 wd218	verdict	%t = {"k": integer, "x": match(.k, 2, {"q": {}, &: {"b": ...y}}, {"q": {"b": 1}}), "y": .x.q.b}\n"a": %t	{"a": {"k": 1}}	{"verdict":"error","opts":{"partial":true}}
+wd219	verdict	"k": integer, "j": integer, "x": (match($.k, 2, {"q": {&: {"b": .c, "c": .b}}}, {})) & (match($.j, 2, {"q": {"r": {}}}, {}))	{}	{"verdict":"error"}
+wd220	verdict	"k": integer, "j": integer, "x": (match($.k, 2, {"q": {&: {"b": .c, "c": .b}}}, {})) & (match($.j, 2, {"q": {"r": {}}}, {}))	{}	{"verdict":"error","opts":{"noFill":true}}
+wd221	verdict	"k": integer, "j": integer, "x": (match($.k, 2, {"q": {&: {"b": .c, "c": .b}}}, {})) & (match($.j, 2, {"q": {"r": {}}}, {}))	{}	{"verdict":"error","opts":{"partial":true}}
+wd222	verdict	"k": integer, "j": integer, "x": (match($.k, 2, {"q": {&: {"b": .c, "c": .b}}}, {})) & (match($.j, 2, {"q": {"r": {}}}, {}))	{"k": 2, "j": 2}	{"verdict":"error"}
+wd223	verdict	"k": integer, "j": integer, "x": (match($.k, 2, {"q": {&: {"b": .c, "c": .b}}}, {})) & (match($.j, 2, {"q": {"r": {}}}, {}))	{"k": 2, "j": 2}	{"verdict":"error","opts":{"noFill":true}}
+wd224	verdict	"k": integer, "j": integer, "x": (match($.k, 2, {"q": {&: {"b": .c, "c": .b}}}, {})) & (match($.j, 2, {"q": {"r": {}}}, {}))	{"k": 2, "j": 2}	{"verdict":"error","opts":{"partial":true}}
+wd225	verdict	"k": integer, "j": integer, "x": (match($.k, 2, {"q": {&: {"b": .c, "c": .b}}}, {})) & (match($.j, 2, {"q": {"r": {}}}, {}))	{"k": 1, "j": 1}	{"verdict":"error"}
+wd226	verdict	"k": integer, "j": integer, "x": (match($.k, 2, {"q": {&: {"b": .c, "c": .b}}}, {})) & (match($.j, 2, {"q": {"r": {}}}, {}))	{"k": 1, "j": 1}	{"verdict":"error","opts":{"noFill":true}}
+wd227	verdict	"k": integer, "j": integer, "x": (match($.k, 2, {"q": {&: {"b": .c, "c": .b}}}, {})) & (match($.j, 2, {"q": {"r": {}}}, {}))	{"k": 1, "j": 1}	{"verdict":"error","opts":{"partial":true}}
+wd228	verdict	"k": integer, "j": integer, "x": (match($.k, 2, {"q": {&: {"b": .c, "c": .b}}}, {})) & (match($.j, 2, {"q": {"r": {}}}, {}))	{"k": 2, "j": 1}	{"verdict":"error"}
+wd229	verdict	"k": integer, "j": integer, "x": (match($.k, 2, {"q": {&: {"b": .c, "c": .b}}}, {})) & (match($.j, 2, {"q": {"r": {}}}, {}))	{"k": 2, "j": 1}	{"verdict":"error","opts":{"noFill":true}}
+wd230	verdict	"k": integer, "j": integer, "x": (match($.k, 2, {"q": {&: {"b": .c, "c": .b}}}, {})) & (match($.j, 2, {"q": {"r": {}}}, {}))	{"k": 2, "j": 1}	{"verdict":"error","opts":{"partial":true}}
+wd231	verdict	"k": integer, "j": integer, "x": (match($.k, 2, {"q": {&: {"b": .c, "c": .b}}}, {})) & (match($.j, 2, {"q": {"r": {}}}, {}))	{"k": 1, "j": 2}	{"verdict":"error"}
+wd232	verdict	"k": integer, "j": integer, "x": (match($.k, 2, {"q": {&: {"b": .c, "c": .b}}}, {})) & (match($.j, 2, {"q": {"r": {}}}, {}))	{"k": 1, "j": 2}	{"verdict":"error","opts":{"noFill":true}}
+wd233	verdict	"k": integer, "j": integer, "x": (match($.k, 2, {"q": {&: {"b": .c, "c": .b}}}, {})) & (match($.j, 2, {"q": {"r": {}}}, {}))	{"k": 1, "j": 2}	{"verdict":"error","opts":{"partial":true}}
+wd234	verdict	"k": integer, "j": integer, "x": match($.k, 2, {"q": {"r": {}, &: {"b": .c, "c": .b}}}, {})	{}	{"verdict":"error"}
+wd235	verdict	"k": integer, "j": integer, "x": match($.k, 2, {"q": {"r": {}, &: {"b": .c, "c": .b}}}, {})	{}	{"verdict":"error","opts":{"noFill":true}}
+wd236	verdict	"k": integer, "j": integer, "x": match($.k, 2, {"q": {"r": {}, &: {"b": .c, "c": .b}}}, {})	{}	{"verdict":"error","opts":{"partial":true}}
+wd237	verdict	"k": integer, "j": integer, "x": match($.k, 2, {"q": {"r": {}, &: {"b": .c, "c": .b}}}, {})	{"k": 2, "j": 2}	{"verdict":"error"}
+wd238	verdict	"k": integer, "j": integer, "x": match($.k, 2, {"q": {"r": {}, &: {"b": .c, "c": .b}}}, {})	{"k": 2, "j": 2}	{"verdict":"error","opts":{"noFill":true}}
+wd239	verdict	"k": integer, "j": integer, "x": match($.k, 2, {"q": {"r": {}, &: {"b": .c, "c": .b}}}, {})	{"k": 2, "j": 2}	{"verdict":"error","opts":{"partial":true}}
+wd240	verdict	"k": integer, "j": integer, "x": match($.k, 2, {"q": {"r": {}, &: {"b": .c, "c": .b}}}, {})	{"k": 1, "j": 1}	{"verdict":"error"}
+wd241	verdict	"k": integer, "j": integer, "x": match($.k, 2, {"q": {"r": {}, &: {"b": .c, "c": .b}}}, {})	{"k": 1, "j": 1}	{"verdict":"error","opts":{"noFill":true}}
+wd242	verdict	"k": integer, "j": integer, "x": match($.k, 2, {"q": {"r": {}, &: {"b": .c, "c": .b}}}, {})	{"k": 1, "j": 1}	{"verdict":"error","opts":{"partial":true}}
+wd243	verdict	"k": integer, "j": integer, "x": match($.k, 2, {"q": {"r": {}, &: {"b": .c, "c": .b}}}, {})	{"k": 2, "j": 1}	{"verdict":"error"}
+wd244	verdict	"k": integer, "j": integer, "x": match($.k, 2, {"q": {"r": {}, &: {"b": .c, "c": .b}}}, {})	{"k": 2, "j": 1}	{"verdict":"error","opts":{"noFill":true}}
+wd245	verdict	"k": integer, "j": integer, "x": match($.k, 2, {"q": {"r": {}, &: {"b": .c, "c": .b}}}, {})	{"k": 2, "j": 1}	{"verdict":"error","opts":{"partial":true}}
+wd246	verdict	"k": integer, "j": integer, "x": match($.k, 2, {"q": {"r": {}, &: {"b": .c, "c": .b}}}, {})	{"k": 1, "j": 2}	{"verdict":"error"}
+wd247	verdict	"k": integer, "j": integer, "x": match($.k, 2, {"q": {"r": {}, &: {"b": .c, "c": .b}}}, {})	{"k": 1, "j": 2}	{"verdict":"error","opts":{"noFill":true}}
+wd248	verdict	"k": integer, "j": integer, "x": match($.k, 2, {"q": {"r": {}, &: {"b": .c, "c": .b}}}, {})	{"k": 1, "j": 2}	{"verdict":"error","opts":{"partial":true}}
+wd249	verdict	"k": integer, "j": integer, "x": (match($.k, 2, {"q": {&: {"b": .c, "c": .b}}}, {})) & (match($.j, 2, {"q": {"r": {}}}, {"q": {"s": 1}}))	{}	{"verdict":"error"}
+wd250	verdict	"k": integer, "j": integer, "x": (match($.k, 2, {"q": {&: {"b": .c, "c": .b}}}, {})) & (match($.j, 2, {"q": {"r": {}}}, {"q": {"s": 1}}))	{}	{"verdict":"error","opts":{"noFill":true}}
+wd251	verdict	"k": integer, "j": integer, "x": (match($.k, 2, {"q": {&: {"b": .c, "c": .b}}}, {})) & (match($.j, 2, {"q": {"r": {}}}, {"q": {"s": 1}}))	{}	{"verdict":"error","opts":{"partial":true}}
+wd252	verdict	"k": integer, "j": integer, "x": (match($.k, 2, {"q": {&: {"b": .c, "c": .b}}}, {})) & (match($.j, 2, {"q": {"r": {}}}, {"q": {"s": 1}}))	{"k": 2, "j": 2}	{"verdict":"error"}
+wd253	verdict	"k": integer, "j": integer, "x": (match($.k, 2, {"q": {&: {"b": .c, "c": .b}}}, {})) & (match($.j, 2, {"q": {"r": {}}}, {"q": {"s": 1}}))	{"k": 2, "j": 2}	{"verdict":"error","opts":{"noFill":true}}
+wd254	verdict	"k": integer, "j": integer, "x": (match($.k, 2, {"q": {&: {"b": .c, "c": .b}}}, {})) & (match($.j, 2, {"q": {"r": {}}}, {"q": {"s": 1}}))	{"k": 2, "j": 2}	{"verdict":"error","opts":{"partial":true}}
+wd255	verdict	"k": integer, "j": integer, "x": (match($.k, 2, {"q": {&: {"b": .c, "c": .b}}}, {})) & (match($.j, 2, {"q": {"r": {}}}, {"q": {"s": 1}}))	{"k": 1, "j": 1}	{"verdict":"error"}
+wd256	verdict	"k": integer, "j": integer, "x": (match($.k, 2, {"q": {&: {"b": .c, "c": .b}}}, {})) & (match($.j, 2, {"q": {"r": {}}}, {"q": {"s": 1}}))	{"k": 1, "j": 1}	{"verdict":"error","opts":{"noFill":true}}
+wd257	verdict	"k": integer, "j": integer, "x": (match($.k, 2, {"q": {&: {"b": .c, "c": .b}}}, {})) & (match($.j, 2, {"q": {"r": {}}}, {"q": {"s": 1}}))	{"k": 1, "j": 1}	{"verdict":"error","opts":{"partial":true}}
+wd258	verdict	"k": integer, "j": integer, "x": (match($.k, 2, {"q": {&: {"b": .c, "c": .b}}}, {})) & (match($.j, 2, {"q": {"r": {}}}, {"q": {"s": 1}}))	{"k": 2, "j": 1}	{"verdict":"error"}
+wd259	verdict	"k": integer, "j": integer, "x": (match($.k, 2, {"q": {&: {"b": .c, "c": .b}}}, {})) & (match($.j, 2, {"q": {"r": {}}}, {"q": {"s": 1}}))	{"k": 2, "j": 1}	{"verdict":"error","opts":{"noFill":true}}
+wd260	verdict	"k": integer, "j": integer, "x": (match($.k, 2, {"q": {&: {"b": .c, "c": .b}}}, {})) & (match($.j, 2, {"q": {"r": {}}}, {"q": {"s": 1}}))	{"k": 2, "j": 1}	{"verdict":"error","opts":{"partial":true}}
+wd261	verdict	"k": integer, "j": integer, "x": (match($.k, 2, {"q": {&: {"b": .c, "c": .b}}}, {})) & (match($.j, 2, {"q": {"r": {}}}, {"q": {"s": 1}}))	{"k": 1, "j": 2}	{"verdict":"error"}
+wd262	verdict	"k": integer, "j": integer, "x": (match($.k, 2, {"q": {&: {"b": .c, "c": .b}}}, {})) & (match($.j, 2, {"q": {"r": {}}}, {"q": {"s": 1}}))	{"k": 1, "j": 2}	{"verdict":"error","opts":{"noFill":true}}
+wd263	verdict	"k": integer, "j": integer, "x": (match($.k, 2, {"q": {&: {"b": .c, "c": .b}}}, {})) & (match($.j, 2, {"q": {"r": {}}}, {"q": {"s": 1}}))	{"k": 1, "j": 2}	{"verdict":"error","opts":{"partial":true}}
+wd264	verdict	"k": integer, "j": integer, "x": (match($.k, 2, {"p": {"q": {&: {"b": .c, "c": .b}}}}, {})) & (match($.j, 2, {"p": {"q": {"r": {}}}}, {}))	{}	{"verdict":"error"}
+wd265	verdict	"k": integer, "j": integer, "x": (match($.k, 2, {"p": {"q": {&: {"b": .c, "c": .b}}}}, {})) & (match($.j, 2, {"p": {"q": {"r": {}}}}, {}))	{}	{"verdict":"error","opts":{"noFill":true}}
+wd266	verdict	"k": integer, "j": integer, "x": (match($.k, 2, {"p": {"q": {&: {"b": .c, "c": .b}}}}, {})) & (match($.j, 2, {"p": {"q": {"r": {}}}}, {}))	{}	{"verdict":"error","opts":{"partial":true}}
+wd267	verdict	"k": integer, "j": integer, "x": (match($.k, 2, {"p": {"q": {&: {"b": .c, "c": .b}}}}, {})) & (match($.j, 2, {"p": {"q": {"r": {}}}}, {}))	{"k": 2, "j": 2}	{"verdict":"error"}
+wd268	verdict	"k": integer, "j": integer, "x": (match($.k, 2, {"p": {"q": {&: {"b": .c, "c": .b}}}}, {})) & (match($.j, 2, {"p": {"q": {"r": {}}}}, {}))	{"k": 2, "j": 2}	{"verdict":"error","opts":{"noFill":true}}
+wd269	verdict	"k": integer, "j": integer, "x": (match($.k, 2, {"p": {"q": {&: {"b": .c, "c": .b}}}}, {})) & (match($.j, 2, {"p": {"q": {"r": {}}}}, {}))	{"k": 2, "j": 2}	{"verdict":"error","opts":{"partial":true}}
+wd270	verdict	"k": integer, "j": integer, "x": (match($.k, 2, {"p": {"q": {&: {"b": .c, "c": .b}}}}, {})) & (match($.j, 2, {"p": {"q": {"r": {}}}}, {}))	{"k": 1, "j": 1}	{"verdict":"error"}
+wd271	verdict	"k": integer, "j": integer, "x": (match($.k, 2, {"p": {"q": {&: {"b": .c, "c": .b}}}}, {})) & (match($.j, 2, {"p": {"q": {"r": {}}}}, {}))	{"k": 1, "j": 1}	{"verdict":"error","opts":{"noFill":true}}
+wd272	verdict	"k": integer, "j": integer, "x": (match($.k, 2, {"p": {"q": {&: {"b": .c, "c": .b}}}}, {})) & (match($.j, 2, {"p": {"q": {"r": {}}}}, {}))	{"k": 1, "j": 1}	{"verdict":"error","opts":{"partial":true}}
+wd273	verdict	"k": integer, "j": integer, "x": (match($.k, 2, {"p": {"q": {&: {"b": .c, "c": .b}}}}, {})) & (match($.j, 2, {"p": {"q": {"r": {}}}}, {}))	{"k": 2, "j": 1}	{"verdict":"error"}
+wd274	verdict	"k": integer, "j": integer, "x": (match($.k, 2, {"p": {"q": {&: {"b": .c, "c": .b}}}}, {})) & (match($.j, 2, {"p": {"q": {"r": {}}}}, {}))	{"k": 2, "j": 1}	{"verdict":"error","opts":{"noFill":true}}
+wd275	verdict	"k": integer, "j": integer, "x": (match($.k, 2, {"p": {"q": {&: {"b": .c, "c": .b}}}}, {})) & (match($.j, 2, {"p": {"q": {"r": {}}}}, {}))	{"k": 2, "j": 1}	{"verdict":"error","opts":{"partial":true}}
+wd276	verdict	"k": integer, "j": integer, "x": (match($.k, 2, {"p": {"q": {&: {"b": .c, "c": .b}}}}, {})) & (match($.j, 2, {"p": {"q": {"r": {}}}}, {}))	{"k": 1, "j": 2}	{"verdict":"error"}
+wd277	verdict	"k": integer, "j": integer, "x": (match($.k, 2, {"p": {"q": {&: {"b": .c, "c": .b}}}}, {})) & (match($.j, 2, {"p": {"q": {"r": {}}}}, {}))	{"k": 1, "j": 2}	{"verdict":"error","opts":{"noFill":true}}
+wd278	verdict	"k": integer, "j": integer, "x": (match($.k, 2, {"p": {"q": {&: {"b": .c, "c": .b}}}}, {})) & (match($.j, 2, {"p": {"q": {"r": {}}}}, {}))	{"k": 1, "j": 2}	{"verdict":"error","opts":{"partial":true}}
+wd279	verdict	"k": integer, "j": integer, "x": (match($.k, 2, {"q": {&: {"b": .c, "c": .b}}}, {})) & (match($.j, 2, {"p": {"r": {}}}, {}))	{}	{"verdict":"incomplete"}
+wd280	verdict	"k": integer, "j": integer, "x": (match($.k, 2, {"q": {&: {"b": .c, "c": .b}}}, {})) & (match($.j, 2, {"p": {"r": {}}}, {}))	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+wd281	verdict	"k": integer, "j": integer, "x": (match($.k, 2, {"q": {&: {"b": .c, "c": .b}}}, {})) & (match($.j, 2, {"p": {"r": {}}}, {}))	{}	{"verdict":"valid","opts":{"partial":true}}
+wd282	verdict	"k": integer, "j": integer, "x": (match($.k, 2, {"q": {&: {"b": .c, "c": .b}}}, {})) & (match($.j, 2, {"p": {"r": {}}}, {}))	{"k": 2, "j": 2}	{"verdict":"valid"}
+wd283	verdict	"k": integer, "j": integer, "x": (match($.k, 2, {"q": {&: {"b": .c, "c": .b}}}, {})) & (match($.j, 2, {"p": {"r": {}}}, {}))	{"k": 2, "j": 2}	{"verdict":"incomplete","opts":{"noFill":true}}
+wd284	verdict	"k": integer, "j": integer, "x": (match($.k, 2, {"q": {&: {"b": .c, "c": .b}}}, {})) & (match($.j, 2, {"p": {"r": {}}}, {}))	{"k": 2, "j": 2}	{"verdict":"valid","opts":{"partial":true}}
+wd285	verdict	"k": integer, "j": integer, "x": (match($.k, 2, {"q": {&: {"b": .c, "c": .b}}}, {})) & (match($.j, 2, {"p": {"r": {}}}, {}))	{"k": 1, "j": 1}	{"verdict":"valid"}
+wd286	verdict	"k": integer, "j": integer, "x": (match($.k, 2, {"q": {&: {"b": .c, "c": .b}}}, {})) & (match($.j, 2, {"p": {"r": {}}}, {}))	{"k": 1, "j": 1}	{"verdict":"incomplete","opts":{"noFill":true}}
+wd287	verdict	"k": integer, "j": integer, "x": (match($.k, 2, {"q": {&: {"b": .c, "c": .b}}}, {})) & (match($.j, 2, {"p": {"r": {}}}, {}))	{"k": 1, "j": 1}	{"verdict":"valid","opts":{"partial":true}}
+wd288	verdict	"k": integer, "j": integer, "x": (match($.k, 2, {"q": {&: {"b": .c, "c": .b}}}, {})) & (match($.j, 2, {"p": {"r": {}}}, {}))	{"k": 2, "j": 1}	{"verdict":"valid"}
+wd289	verdict	"k": integer, "j": integer, "x": (match($.k, 2, {"q": {&: {"b": .c, "c": .b}}}, {})) & (match($.j, 2, {"p": {"r": {}}}, {}))	{"k": 2, "j": 1}	{"verdict":"incomplete","opts":{"noFill":true}}
+wd290	verdict	"k": integer, "j": integer, "x": (match($.k, 2, {"q": {&: {"b": .c, "c": .b}}}, {})) & (match($.j, 2, {"p": {"r": {}}}, {}))	{"k": 2, "j": 1}	{"verdict":"valid","opts":{"partial":true}}
+wd291	verdict	"k": integer, "j": integer, "x": (match($.k, 2, {"q": {&: {"b": .c, "c": .b}}}, {})) & (match($.j, 2, {"p": {"r": {}}}, {}))	{"k": 1, "j": 2}	{"verdict":"valid"}
+wd292	verdict	"k": integer, "j": integer, "x": (match($.k, 2, {"q": {&: {"b": .c, "c": .b}}}, {})) & (match($.j, 2, {"p": {"r": {}}}, {}))	{"k": 1, "j": 2}	{"verdict":"incomplete","opts":{"noFill":true}}
+wd293	verdict	"k": integer, "j": integer, "x": (match($.k, 2, {"q": {&: {"b": .c, "c": .b}}}, {})) & (match($.j, 2, {"p": {"r": {}}}, {}))	{"k": 1, "j": 2}	{"verdict":"valid","opts":{"partial":true}}
+wd294	verdict	"k": integer, "j": integer, "x": (match($.k, 2, {"r": {"c": 1}}, {})) & (match($.j, 2, {"r": {&: {"c": .c}}}, {}))	{}	{"verdict":"error"}
+wd295	verdict	"k": integer, "j": integer, "x": (match($.k, 2, {"r": {"c": 1}}, {})) & (match($.j, 2, {"r": {&: {"c": .c}}}, {}))	{}	{"verdict":"error","opts":{"noFill":true}}
+wd296	verdict	"k": integer, "j": integer, "x": (match($.k, 2, {"r": {"c": 1}}, {})) & (match($.j, 2, {"r": {&: {"c": .c}}}, {}))	{}	{"verdict":"error","opts":{"partial":true}}
+wd297	verdict	"k": integer, "j": integer, "x": (match($.k, 2, {"r": {"c": 1}}, {})) & (match($.j, 2, {"r": {&: {"c": .c}}}, {}))	{"k": 2, "j": 2}	{"verdict":"error"}
+wd298	verdict	"k": integer, "j": integer, "x": (match($.k, 2, {"r": {"c": 1}}, {})) & (match($.j, 2, {"r": {&: {"c": .c}}}, {}))	{"k": 2, "j": 2}	{"verdict":"error","opts":{"noFill":true}}
+wd299	verdict	"k": integer, "j": integer, "x": (match($.k, 2, {"r": {"c": 1}}, {})) & (match($.j, 2, {"r": {&: {"c": .c}}}, {}))	{"k": 2, "j": 2}	{"verdict":"error","opts":{"partial":true}}
+wd300	verdict	"k": integer, "j": integer, "x": (match($.k, 2, {"r": {"c": 1}}, {})) & (match($.j, 2, {"r": {&: {"c": .c}}}, {}))	{"k": 1, "j": 1}	{"verdict":"error"}
+wd301	verdict	"k": integer, "j": integer, "x": (match($.k, 2, {"r": {"c": 1}}, {})) & (match($.j, 2, {"r": {&: {"c": .c}}}, {}))	{"k": 1, "j": 1}	{"verdict":"error","opts":{"noFill":true}}
+wd302	verdict	"k": integer, "j": integer, "x": (match($.k, 2, {"r": {"c": 1}}, {})) & (match($.j, 2, {"r": {&: {"c": .c}}}, {}))	{"k": 1, "j": 1}	{"verdict":"error","opts":{"partial":true}}
+wd303	verdict	"k": integer, "j": integer, "x": (match($.k, 2, {"r": {"c": 1}}, {})) & (match($.j, 2, {"r": {&: {"c": .c}}}, {}))	{"k": 2, "j": 1}	{"verdict":"error"}
+wd304	verdict	"k": integer, "j": integer, "x": (match($.k, 2, {"r": {"c": 1}}, {})) & (match($.j, 2, {"r": {&: {"c": .c}}}, {}))	{"k": 2, "j": 1}	{"verdict":"error","opts":{"noFill":true}}
+wd305	verdict	"k": integer, "j": integer, "x": (match($.k, 2, {"r": {"c": 1}}, {})) & (match($.j, 2, {"r": {&: {"c": .c}}}, {}))	{"k": 2, "j": 1}	{"verdict":"error","opts":{"partial":true}}
+wd306	verdict	"k": integer, "j": integer, "x": (match($.k, 2, {"r": {"c": 1}}, {})) & (match($.j, 2, {"r": {&: {"c": .c}}}, {}))	{"k": 1, "j": 2}	{"verdict":"error"}
+wd307	verdict	"k": integer, "j": integer, "x": (match($.k, 2, {"r": {"c": 1}}, {})) & (match($.j, 2, {"r": {&: {"c": .c}}}, {}))	{"k": 1, "j": 2}	{"verdict":"error","opts":{"noFill":true}}
+wd308	verdict	"k": integer, "j": integer, "x": (match($.k, 2, {"r": {"c": 1}}, {})) & (match($.j, 2, {"r": {&: {"c": .c}}}, {}))	{"k": 1, "j": 2}	{"verdict":"error","opts":{"partial":true}}
+wd309	verdict	"k": integer, "j": integer, "x": (match($.k, 2, {"r": {"c": 1}}, {})) & (match($.j, 2, {"r": {&: {"c": 1}}}, {}))	{}	{"verdict":"incomplete"}
+wd310	verdict	"k": integer, "j": integer, "x": (match($.k, 2, {"r": {"c": 1}}, {})) & (match($.j, 2, {"r": {&: {"c": 1}}}, {}))	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+wd311	verdict	"k": integer, "j": integer, "x": (match($.k, 2, {"r": {"c": 1}}, {})) & (match($.j, 2, {"r": {&: {"c": 1}}}, {}))	{}	{"verdict":"valid","opts":{"partial":true}}
+wd312	verdict	"k": integer, "j": integer, "x": (match($.k, 2, {"r": {"c": 1}}, {})) & (match($.j, 2, {"r": {&: {"c": 1}}}, {}))	{"k": 2, "j": 2}	{"verdict":"invalid"}
+wd313	verdict	"k": integer, "j": integer, "x": (match($.k, 2, {"r": {"c": 1}}, {})) & (match($.j, 2, {"r": {&: {"c": 1}}}, {}))	{"k": 2, "j": 2}	{"verdict":"invalid","opts":{"noFill":true}}
+wd314	verdict	"k": integer, "j": integer, "x": (match($.k, 2, {"r": {"c": 1}}, {})) & (match($.j, 2, {"r": {&: {"c": 1}}}, {}))	{"k": 2, "j": 2}	{"verdict":"invalid","opts":{"partial":true}}
+wd315	verdict	"k": integer, "j": integer, "x": (match($.k, 2, {"r": {"c": 1}}, {})) & (match($.j, 2, {"r": {&: {"c": 1}}}, {}))	{"k": 1, "j": 1}	{"verdict":"valid"}
+wd316	verdict	"k": integer, "j": integer, "x": (match($.k, 2, {"r": {"c": 1}}, {})) & (match($.j, 2, {"r": {&: {"c": 1}}}, {}))	{"k": 1, "j": 1}	{"verdict":"incomplete","opts":{"noFill":true}}
+wd317	verdict	"k": integer, "j": integer, "x": (match($.k, 2, {"r": {"c": 1}}, {})) & (match($.j, 2, {"r": {&: {"c": 1}}}, {}))	{"k": 1, "j": 1}	{"verdict":"valid","opts":{"partial":true}}
+wd318	verdict	"k": integer, "j": integer, "x": (match($.k, 2, {"r": {"c": 1}}, {})) & (match($.j, 2, {"r": {&: {"c": 1}}}, {}))	{"k": 2, "j": 1}	{"verdict":"valid"}
+wd319	verdict	"k": integer, "j": integer, "x": (match($.k, 2, {"r": {"c": 1}}, {})) & (match($.j, 2, {"r": {&: {"c": 1}}}, {}))	{"k": 2, "j": 1}	{"verdict":"incomplete","opts":{"noFill":true}}
+wd320	verdict	"k": integer, "j": integer, "x": (match($.k, 2, {"r": {"c": 1}}, {})) & (match($.j, 2, {"r": {&: {"c": 1}}}, {}))	{"k": 2, "j": 1}	{"verdict":"valid","opts":{"partial":true}}
+wd321	verdict	"k": integer, "j": integer, "x": (match($.k, 2, {"r": {"c": 1}}, {})) & (match($.j, 2, {"r": {&: {"c": 1}}}, {}))	{"k": 1, "j": 2}	{"verdict":"valid"}
+wd322	verdict	"k": integer, "j": integer, "x": (match($.k, 2, {"r": {"c": 1}}, {})) & (match($.j, 2, {"r": {&: {"c": 1}}}, {}))	{"k": 1, "j": 2}	{"verdict":"incomplete","opts":{"noFill":true}}
+wd323	verdict	"k": integer, "j": integer, "x": (match($.k, 2, {"r": {"c": 1}}, {})) & (match($.j, 2, {"r": {&: {"c": 1}}}, {}))	{"k": 1, "j": 2}	{"verdict":"valid","opts":{"partial":true}}
+wd324	verdict	"k": integer, "j": integer, "x": match($.k, 2, {"r": {"c": 1, &: {"c": .c}}}, {})	{}	{"verdict":"error"}
+wd325	verdict	"k": integer, "j": integer, "x": match($.k, 2, {"r": {"c": 1, &: {"c": .c}}}, {})	{}	{"verdict":"error","opts":{"noFill":true}}
+wd326	verdict	"k": integer, "j": integer, "x": match($.k, 2, {"r": {"c": 1, &: {"c": .c}}}, {})	{}	{"verdict":"error","opts":{"partial":true}}
+wd327	verdict	"k": integer, "j": integer, "x": match($.k, 2, {"r": {"c": 1, &: {"c": .c}}}, {})	{"k": 2, "j": 2}	{"verdict":"error"}
+wd328	verdict	"k": integer, "j": integer, "x": match($.k, 2, {"r": {"c": 1, &: {"c": .c}}}, {})	{"k": 2, "j": 2}	{"verdict":"error","opts":{"noFill":true}}
+wd329	verdict	"k": integer, "j": integer, "x": match($.k, 2, {"r": {"c": 1, &: {"c": .c}}}, {})	{"k": 2, "j": 2}	{"verdict":"error","opts":{"partial":true}}
+wd330	verdict	"k": integer, "j": integer, "x": match($.k, 2, {"r": {"c": 1, &: {"c": .c}}}, {})	{"k": 1, "j": 1}	{"verdict":"error"}
+wd331	verdict	"k": integer, "j": integer, "x": match($.k, 2, {"r": {"c": 1, &: {"c": .c}}}, {})	{"k": 1, "j": 1}	{"verdict":"error","opts":{"noFill":true}}
+wd332	verdict	"k": integer, "j": integer, "x": match($.k, 2, {"r": {"c": 1, &: {"c": .c}}}, {})	{"k": 1, "j": 1}	{"verdict":"error","opts":{"partial":true}}
+wd333	verdict	"k": integer, "j": integer, "x": match($.k, 2, {"r": {"c": 1, &: {"c": .c}}}, {})	{"k": 2, "j": 1}	{"verdict":"error"}
+wd334	verdict	"k": integer, "j": integer, "x": match($.k, 2, {"r": {"c": 1, &: {"c": .c}}}, {})	{"k": 2, "j": 1}	{"verdict":"error","opts":{"noFill":true}}
+wd335	verdict	"k": integer, "j": integer, "x": match($.k, 2, {"r": {"c": 1, &: {"c": .c}}}, {})	{"k": 2, "j": 1}	{"verdict":"error","opts":{"partial":true}}
+wd336	verdict	"k": integer, "j": integer, "x": match($.k, 2, {"r": {"c": 1, &: {"c": .c}}}, {})	{"k": 1, "j": 2}	{"verdict":"error"}
+wd337	verdict	"k": integer, "j": integer, "x": match($.k, 2, {"r": {"c": 1, &: {"c": .c}}}, {})	{"k": 1, "j": 2}	{"verdict":"error","opts":{"noFill":true}}
+wd338	verdict	"k": integer, "j": integer, "x": match($.k, 2, {"r": {"c": 1, &: {"c": .c}}}, {})	{"k": 1, "j": 2}	{"verdict":"error","opts":{"partial":true}}
 # A check over a path to a field with no value yet waits for the data (ruling
 # 163, decision 164), in rows ck0 on: each bound, a size, a count and a check
 # inside a trial, wherever the schema writes it. What no data can mend stays
@@ -3615,6 +3735,279 @@ ck728	verdict	"r": {"b": integer, "a": (min((.b) + (1))) & ((1) | (2))}	{"r": {"
 ck729	verdict	"n": "a", "v": (list) & (len($.n))	{}	{"verdict":"error"}
 ck730	verdict	"n": "a", "v": (list) & (len($.n))	{}	{"verdict":"error","opts":{"noFill":true}}
 ck731	verdict	"n": "a", "v": (list) & (len($.n))	{}	{"verdict":"error","opts":{"partial":true}}
+ck732	verdict	"r": {"a": integer, "b": (1) | (below((integer) & (min(.a))))}	{"r": {"a": 2, "b": 1}}	{"verdict":"valid"}
+ck733	verdict	"r": {"a": integer, "b": (1) | (below((integer) & (min(.a))))}	{"r": {"a": 2, "b": 1}}	{"verdict":"valid","opts":{"noFill":true}}
+ck734	verdict	"r": {"a": integer, "b": (1) | (below((integer) & (min(.a))))}	{"r": {"a": 2, "b": 1}}	{"verdict":"valid","opts":{"partial":true}}
+ck735	verdict	"r": {"a": integer, "b": (1) | (below((integer) & (min(.a))))}	{"r": {"b": 1}}	{"verdict":"incomplete"}
+ck736	verdict	"r": {"a": integer, "b": (1) | (below((integer) & (min(.a))))}	{"r": {"b": 1}}	{"verdict":"incomplete","opts":{"noFill":true}}
+ck737	verdict	"r": {"a": integer, "b": (1) | (below((integer) & (min(.a))))}	{"r": {"b": 1}}	{"verdict":"valid","opts":{"partial":true}}
+ck738	verdict	"r": {"a": integer, "b": (integer) & (below((integer) & (min(.a))))}	{"r": {"a": 2, "b": 1}}	{"verdict":"invalid"}
+ck739	verdict	"r": {"a": integer, "b": (integer) & (below((integer) & (min(.a))))}	{"r": {"a": 2, "b": 1}}	{"verdict":"invalid","opts":{"noFill":true}}
+ck740	verdict	"r": {"a": integer, "b": (integer) & (below((integer) & (min(.a))))}	{"r": {"a": 2, "b": 1}}	{"verdict":"invalid","opts":{"partial":true}}
+ck741	verdict	"r": {"a": integer, "b": (integer) & (below((integer) & (min(.a))))}	{"r": {"b": 1}}	{"verdict":"incomplete"}
+ck742	verdict	"r": {"a": integer, "b": (integer) & (below((integer) & (min(.a))))}	{"r": {"b": 1}}	{"verdict":"incomplete","opts":{"noFill":true}}
+ck743	verdict	"r": {"a": integer, "b": (integer) & (below((integer) & (min(.a))))}	{"r": {"b": 1}}	{"verdict":"valid","opts":{"partial":true}}
+ck744	verdict	"r": {"a": integer, "b": below((min(.a)) & (max(9)))}	{"r": {"a": 3, "b": 4}}	{"verdict":"invalid"}
+ck745	verdict	"r": {"a": integer, "b": below((min(.a)) & (max(9)))}	{"r": {"a": 3, "b": 4}}	{"verdict":"invalid","opts":{"noFill":true}}
+ck746	verdict	"r": {"a": integer, "b": below((min(.a)) & (max(9)))}	{"r": {"a": 3, "b": 4}}	{"verdict":"invalid","opts":{"partial":true}}
+ck747	verdict	"r": {"a": integer, "b": below((min(.a)) & (max(9)))}	{"r": {"b": 4}}	{"verdict":"incomplete"}
+ck748	verdict	"r": {"a": integer, "b": below((min(.a)) & (max(9)))}	{"r": {"b": 4}}	{"verdict":"incomplete","opts":{"noFill":true}}
+ck749	verdict	"r": {"a": integer, "b": below((min(.a)) & (max(9)))}	{"r": {"b": 4}}	{"verdict":"valid","opts":{"partial":true}}
+ck750	verdict	"r": {"a": integer, "b": (integer) & (below(min(.a)))}	{"r": {"a": 2, "b": 3}}	{"verdict":"invalid"}
+ck751	verdict	"r": {"a": integer, "b": (integer) & (below(min(.a)))}	{"r": {"a": 2, "b": 3}}	{"verdict":"invalid","opts":{"noFill":true}}
+ck752	verdict	"r": {"a": integer, "b": (integer) & (below(min(.a)))}	{"r": {"a": 2, "b": 3}}	{"verdict":"invalid","opts":{"partial":true}}
+ck753	verdict	"r": {"a": integer, "b": (integer) & (below(min(.a)))}	{"r": {"b": 3}}	{"verdict":"incomplete"}
+ck754	verdict	"r": {"a": integer, "b": (integer) & (below(min(.a)))}	{"r": {"b": 3}}	{"verdict":"incomplete","opts":{"noFill":true}}
+ck755	verdict	"r": {"a": integer, "b": (integer) & (below(min(.a)))}	{"r": {"b": 3}}	{"verdict":"valid","opts":{"partial":true}}
+ck756	verdict	"r": {"a": integer, "b": below(((integer) & (min(.a))) | (string))}	{"r": {"a": 2, "b": 1}}	{"verdict":"invalid"}
+ck757	verdict	"r": {"a": integer, "b": below(((integer) & (min(.a))) | (string))}	{"r": {"a": 2, "b": 1}}	{"verdict":"invalid","opts":{"noFill":true}}
+ck758	verdict	"r": {"a": integer, "b": below(((integer) & (min(.a))) | (string))}	{"r": {"a": 2, "b": 1}}	{"verdict":"invalid","opts":{"partial":true}}
+ck759	verdict	"r": {"a": integer, "b": below(((integer) & (min(.a))) | (string))}	{"r": {"b": 1}}	{"verdict":"incomplete"}
+ck760	verdict	"r": {"a": integer, "b": below(((integer) & (min(.a))) | (string))}	{"r": {"b": 1}}	{"verdict":"incomplete","opts":{"noFill":true}}
+ck761	verdict	"r": {"a": integer, "b": below(((integer) & (min(.a))) | (string))}	{"r": {"b": 1}}	{"verdict":"valid","opts":{"partial":true}}
+ck762	verdict	"r": {"a": integer, "b": below((integer) & (min(.a)))}	{"r": {"a": 2, "b": 1}}	{"verdict":"invalid"}
+ck763	verdict	"r": {"a": integer, "b": below((integer) & (min(.a)))}	{"r": {"a": 2, "b": 1}}	{"verdict":"invalid","opts":{"noFill":true}}
+ck764	verdict	"r": {"a": integer, "b": below((integer) & (min(.a)))}	{"r": {"a": 2, "b": 1}}	{"verdict":"invalid","opts":{"partial":true}}
+ck765	verdict	"r": {"a": integer, "b": below((integer) & (min(.a)))}	{"r": {"b": 1}}	{"verdict":"incomplete"}
+ck766	verdict	"r": {"a": integer, "b": below((integer) & (min(.a)))}	{"r": {"b": 1}}	{"verdict":"incomplete","opts":{"noFill":true}}
+ck767	verdict	"r": {"a": integer, "b": below((integer) & (min(.a)))}	{"r": {"b": 1}}	{"verdict":"valid","opts":{"partial":true}}
+ck768	verdict	"r": {"a": integer, "b": ("x") & (when(5, min((integer) & (min(.a)))))}	{"r": {"a": 2, "b": "x"}}	{"verdict":"valid"}
+ck769	verdict	"r": {"a": integer, "b": ("x") & (when(5, min((integer) & (min(.a)))))}	{"r": {"a": 2, "b": "x"}}	{"verdict":"valid","opts":{"noFill":true}}
+ck770	verdict	"r": {"a": integer, "b": ("x") & (when(5, min((integer) & (min(.a)))))}	{"r": {"a": 2, "b": "x"}}	{"verdict":"valid","opts":{"partial":true}}
+ck771	verdict	"r": {"a": integer, "b": ("x") & (when(5, min((integer) & (min(.a)))))}	{"r": {"b": "x"}}	{"verdict":"incomplete"}
+ck772	verdict	"r": {"a": integer, "b": ("x") & (when(5, min((integer) & (min(.a)))))}	{"r": {"b": "x"}}	{"verdict":"incomplete","opts":{"noFill":true}}
+ck773	verdict	"r": {"a": integer, "b": ("x") & (when(5, min((integer) & (min(.a)))))}	{"r": {"b": "x"}}	{"verdict":"valid","opts":{"partial":true}}
+ck774	verdict	"r": {"a": integer, "b": (integer) & (when(below((integer) & (min(.a))), 5))}	{"r": {"a": 2, "b": 1}}	{"verdict":"valid"}
+ck775	verdict	"r": {"a": integer, "b": (integer) & (when(below((integer) & (min(.a))), 5))}	{"r": {"a": 2, "b": 1}}	{"verdict":"valid","opts":{"noFill":true}}
+ck776	verdict	"r": {"a": integer, "b": (integer) & (when(below((integer) & (min(.a))), 5))}	{"r": {"a": 2, "b": 1}}	{"verdict":"valid","opts":{"partial":true}}
+ck777	verdict	"r": {"a": integer, "b": (integer) & (when(below((integer) & (min(.a))), 5))}	{"r": {"b": 1}}	{"verdict":"incomplete"}
+ck778	verdict	"r": {"a": integer, "b": (integer) & (when(below((integer) & (min(.a))), 5))}	{"r": {"b": 1}}	{"verdict":"incomplete","opts":{"noFill":true}}
+ck779	verdict	"r": {"a": integer, "b": (integer) & (when(below((integer) & (min(.a))), 5))}	{"r": {"b": 1}}	{"verdict":"valid","opts":{"partial":true}}
+ck780	verdict	"r": {"a": integer, "c": ("x") & (when(5, min(min(.b)))), "b": contains(.a)}	{"r": {"a": 2, "b": [1, 2], "c": "x"}}	{"verdict":"valid"}
+ck781	verdict	"r": {"a": integer, "c": ("x") & (when(5, min(min(.b)))), "b": contains(.a)}	{"r": {"a": 2, "b": [1, 2], "c": "x"}}	{"verdict":"valid","opts":{"noFill":true}}
+ck782	verdict	"r": {"a": integer, "c": ("x") & (when(5, min(min(.b)))), "b": contains(.a)}	{"r": {"a": 2, "b": [1, 2], "c": "x"}}	{"verdict":"valid","opts":{"partial":true}}
+ck783	verdict	"r": {"a": integer, "c": ("x") & (when(5, min(min(.b)))), "b": contains(.a)}	{"r": {"a": 2, "c": "x"}}	{"verdict":"incomplete"}
+ck784	verdict	"r": {"a": integer, "c": ("x") & (when(5, min(min(.b)))), "b": contains(.a)}	{"r": {"a": 2, "c": "x"}}	{"verdict":"incomplete","opts":{"noFill":true}}
+ck785	verdict	"r": {"a": integer, "c": ("x") & (when(5, min(min(.b)))), "b": contains(.a)}	{"r": {"a": 2, "c": "x"}}	{"verdict":"valid","opts":{"partial":true}}
+ck786	verdict	"r": {"a": integer, "b": (integer) & (min((integer) & (min(.a))))}	{"r": {"a": 2, "b": 3}}	{"verdict":"invalid"}
+ck787	verdict	"r": {"a": integer, "b": (integer) & (min((integer) & (min(.a))))}	{"r": {"a": 2, "b": 3}}	{"verdict":"invalid","opts":{"noFill":true}}
+ck788	verdict	"r": {"a": integer, "b": (integer) & (min((integer) & (min(.a))))}	{"r": {"a": 2, "b": 3}}	{"verdict":"invalid","opts":{"partial":true}}
+ck789	verdict	"r": {"a": integer, "b": (integer) & (min((integer) & (min(.a))))}	{"r": {"b": 3}}	{"verdict":"incomplete"}
+ck790	verdict	"r": {"a": integer, "b": (integer) & (min((integer) & (min(.a))))}	{"r": {"b": 3}}	{"verdict":"incomplete","opts":{"noFill":true}}
+ck791	verdict	"r": {"a": integer, "b": (integer) & (min((integer) & (min(.a))))}	{"r": {"b": 3}}	{"verdict":"valid","opts":{"partial":true}}
+ck792	verdict	"r": {"a": integer, "b": (integer) & (max((integer) & (min(.a))))}	{"r": {"a": 2, "b": 1}}	{"verdict":"invalid"}
+ck793	verdict	"r": {"a": integer, "b": (integer) & (max((integer) & (min(.a))))}	{"r": {"a": 2, "b": 1}}	{"verdict":"invalid","opts":{"noFill":true}}
+ck794	verdict	"r": {"a": integer, "b": (integer) & (max((integer) & (min(.a))))}	{"r": {"a": 2, "b": 1}}	{"verdict":"invalid","opts":{"partial":true}}
+ck795	verdict	"r": {"a": integer, "b": (integer) & (max((integer) & (min(.a))))}	{"r": {"b": 1}}	{"verdict":"incomplete"}
+ck796	verdict	"r": {"a": integer, "b": (integer) & (max((integer) & (min(.a))))}	{"r": {"b": 1}}	{"verdict":"incomplete","opts":{"noFill":true}}
+ck797	verdict	"r": {"a": integer, "b": (integer) & (max((integer) & (min(.a))))}	{"r": {"b": 1}}	{"verdict":"valid","opts":{"partial":true}}
+ck798	verdict	"r": {"a": integer, "b": (integer) & (above((min(.a)) & (max(9))))}	{"r": {"a": 2, "b": 3}}	{"verdict":"invalid"}
+ck799	verdict	"r": {"a": integer, "b": (integer) & (above((min(.a)) & (max(9))))}	{"r": {"a": 2, "b": 3}}	{"verdict":"invalid","opts":{"noFill":true}}
+ck800	verdict	"r": {"a": integer, "b": (integer) & (above((min(.a)) & (max(9))))}	{"r": {"a": 2, "b": 3}}	{"verdict":"invalid","opts":{"partial":true}}
+ck801	verdict	"r": {"a": integer, "b": (integer) & (above((min(.a)) & (max(9))))}	{"r": {"b": 3}}	{"verdict":"incomplete"}
+ck802	verdict	"r": {"a": integer, "b": (integer) & (above((min(.a)) & (max(9))))}	{"r": {"b": 3}}	{"verdict":"incomplete","opts":{"noFill":true}}
+ck803	verdict	"r": {"a": integer, "b": (integer) & (above((min(.a)) & (max(9))))}	{"r": {"b": 3}}	{"verdict":"valid","opts":{"partial":true}}
+ck804	verdict	"r": {"a": integer, "b": (integer) & (mulof((integer) & (min(.a))))}	{"r": {"a": 2, "b": 4}}	{"verdict":"invalid"}
+ck805	verdict	"r": {"a": integer, "b": (integer) & (mulof((integer) & (min(.a))))}	{"r": {"a": 2, "b": 4}}	{"verdict":"invalid","opts":{"noFill":true}}
+ck806	verdict	"r": {"a": integer, "b": (integer) & (mulof((integer) & (min(.a))))}	{"r": {"a": 2, "b": 4}}	{"verdict":"invalid","opts":{"partial":true}}
+ck807	verdict	"r": {"a": integer, "b": (integer) & (mulof((integer) & (min(.a))))}	{"r": {"b": 4}}	{"verdict":"incomplete"}
+ck808	verdict	"r": {"a": integer, "b": (integer) & (mulof((integer) & (min(.a))))}	{"r": {"b": 4}}	{"verdict":"incomplete","opts":{"noFill":true}}
+ck809	verdict	"r": {"a": integer, "b": (integer) & (mulof((integer) & (min(.a))))}	{"r": {"b": 4}}	{"verdict":"valid","opts":{"partial":true}}
+ck810	verdict	"r": {"a": integer, "b": (integer) & (neq((integer) & (min(.a)), 2))}	{"r": {"a": 2, "b": 3}}	{"verdict":"invalid"}
+ck811	verdict	"r": {"a": integer, "b": (integer) & (neq((integer) & (min(.a)), 2))}	{"r": {"a": 2, "b": 3}}	{"verdict":"invalid","opts":{"noFill":true}}
+ck812	verdict	"r": {"a": integer, "b": (integer) & (neq((integer) & (min(.a)), 2))}	{"r": {"a": 2, "b": 3}}	{"verdict":"invalid","opts":{"partial":true}}
+ck813	verdict	"r": {"a": integer, "b": (integer) & (neq((integer) & (min(.a)), 2))}	{"r": {"b": 3}}	{"verdict":"incomplete"}
+ck814	verdict	"r": {"a": integer, "b": (integer) & (neq((integer) & (min(.a)), 2))}	{"r": {"b": 3}}	{"verdict":"incomplete","opts":{"noFill":true}}
+ck815	verdict	"r": {"a": integer, "b": (integer) & (neq((integer) & (min(.a)), 2))}	{"r": {"b": 3}}	{"verdict":"valid","opts":{"partial":true}}
+ck816	verdict	"r": {"a": integer, "b": (integer) & (neq([(integer) & (min($.r.a)), 2]))}	{"r": {"a": 2, "b": 3}}	{"verdict":"invalid"}
+ck817	verdict	"r": {"a": integer, "b": (integer) & (neq([(integer) & (min($.r.a)), 2]))}	{"r": {"a": 2, "b": 3}}	{"verdict":"invalid","opts":{"noFill":true}}
+ck818	verdict	"r": {"a": integer, "b": (integer) & (neq([(integer) & (min($.r.a)), 2]))}	{"r": {"a": 2, "b": 3}}	{"verdict":"invalid","opts":{"partial":true}}
+ck819	verdict	"r": {"a": integer, "b": (integer) & (neq([(integer) & (min($.r.a)), 2]))}	{"r": {"b": 3}}	{"verdict":"incomplete"}
+ck820	verdict	"r": {"a": integer, "b": (integer) & (neq([(integer) & (min($.r.a)), 2]))}	{"r": {"b": 3}}	{"verdict":"incomplete","opts":{"noFill":true}}
+ck821	verdict	"r": {"a": integer, "b": (integer) & (neq([(integer) & (min($.r.a)), 2]))}	{"r": {"b": 3}}	{"verdict":"valid","opts":{"partial":true}}
+ck822	verdict	"r": {"a": integer, "b": (string) & (len((integer) & (min(.a))))}	{"r": {"a": 1, "b": "ab"}}	{"verdict":"valid"}
+ck823	verdict	"r": {"a": integer, "b": (string) & (len((integer) & (min(.a))))}	{"r": {"a": 1, "b": "ab"}}	{"verdict":"valid","opts":{"noFill":true}}
+ck824	verdict	"r": {"a": integer, "b": (string) & (len((integer) & (min(.a))))}	{"r": {"a": 1, "b": "ab"}}	{"verdict":"valid","opts":{"partial":true}}
+ck825	verdict	"r": {"a": integer, "b": (string) & (len((integer) & (min(.a))))}	{"r": {"b": "ab"}}	{"verdict":"incomplete"}
+ck826	verdict	"r": {"a": integer, "b": (string) & (len((integer) & (min(.a))))}	{"r": {"b": "ab"}}	{"verdict":"incomplete","opts":{"noFill":true}}
+ck827	verdict	"r": {"a": integer, "b": (string) & (len((integer) & (min(.a))))}	{"r": {"b": "ab"}}	{"verdict":"valid","opts":{"partial":true}}
+ck828	verdict	"r": {"a": integer, "b": (string) & (len((integer) & (min(.a))))}	{"r": {"a": 3, "b": "ab"}}	{"verdict":"invalid"}
+ck829	verdict	"r": {"a": integer, "b": (string) & (len((integer) & (min(.a))))}	{"r": {"a": 3, "b": "ab"}}	{"verdict":"invalid","opts":{"noFill":true}}
+ck830	verdict	"r": {"a": integer, "b": (string) & (len((integer) & (min(.a))))}	{"r": {"a": 3, "b": "ab"}}	{"verdict":"invalid","opts":{"partial":true}}
+ck831	verdict	"r": {"a": integer, "b": (string) & (len((integer) & (min(.a))))}	{"r": {"b": "ab"}}	{"verdict":"incomplete"}
+ck832	verdict	"r": {"a": integer, "b": (string) & (len((integer) & (min(.a))))}	{"r": {"b": "ab"}}	{"verdict":"incomplete","opts":{"noFill":true}}
+ck833	verdict	"r": {"a": integer, "b": (string) & (len((integer) & (min(.a))))}	{"r": {"b": "ab"}}	{"verdict":"valid","opts":{"partial":true}}
+ck834	verdict	"r": {"a": integer, "b": (string) & (len((min(.a)) & (max(9))))}	{"r": {"a": 1, "b": "ab"}}	{"verdict":"valid"}
+ck835	verdict	"r": {"a": integer, "b": (string) & (len((min(.a)) & (max(9))))}	{"r": {"a": 1, "b": "ab"}}	{"verdict":"valid","opts":{"noFill":true}}
+ck836	verdict	"r": {"a": integer, "b": (string) & (len((min(.a)) & (max(9))))}	{"r": {"a": 1, "b": "ab"}}	{"verdict":"valid","opts":{"partial":true}}
+ck837	verdict	"r": {"a": integer, "b": (string) & (len((min(.a)) & (max(9))))}	{"r": {"b": "ab"}}	{"verdict":"incomplete"}
+ck838	verdict	"r": {"a": integer, "b": (string) & (len((min(.a)) & (max(9))))}	{"r": {"b": "ab"}}	{"verdict":"incomplete","opts":{"noFill":true}}
+ck839	verdict	"r": {"a": integer, "b": (string) & (len((min(.a)) & (max(9))))}	{"r": {"b": "ab"}}	{"verdict":"valid","opts":{"partial":true}}
+ck840	verdict	"r": {"a": integer, "b": (string) & (len(((integer) & (min(.a))) | (string)))}	{"r": {"a": 1, "b": "ab"}}	{"verdict":"invalid"}
+ck841	verdict	"r": {"a": integer, "b": (string) & (len(((integer) & (min(.a))) | (string)))}	{"r": {"a": 1, "b": "ab"}}	{"verdict":"invalid","opts":{"noFill":true}}
+ck842	verdict	"r": {"a": integer, "b": (string) & (len(((integer) & (min(.a))) | (string)))}	{"r": {"a": 1, "b": "ab"}}	{"verdict":"invalid","opts":{"partial":true}}
+ck843	verdict	"r": {"a": integer, "b": (string) & (len(((integer) & (min(.a))) | (string)))}	{"r": {"b": "ab"}}	{"verdict":"incomplete"}
+ck844	verdict	"r": {"a": integer, "b": (string) & (len(((integer) & (min(.a))) | (string)))}	{"r": {"b": "ab"}}	{"verdict":"incomplete","opts":{"noFill":true}}
+ck845	verdict	"r": {"a": integer, "b": (string) & (len(((integer) & (min(.a))) | (string)))}	{"r": {"b": "ab"}}	{"verdict":"valid","opts":{"partial":true}}
+ck846	verdict	"r": {"a": integer, "b": (list) & (contains(1, (integer) & (min(.a))))}	{"r": {"a": 1, "b": [1, 2]}}	{"verdict":"valid"}
+ck847	verdict	"r": {"a": integer, "b": (list) & (contains(1, (integer) & (min(.a))))}	{"r": {"a": 1, "b": [1, 2]}}	{"verdict":"valid","opts":{"noFill":true}}
+ck848	verdict	"r": {"a": integer, "b": (list) & (contains(1, (integer) & (min(.a))))}	{"r": {"a": 1, "b": [1, 2]}}	{"verdict":"valid","opts":{"partial":true}}
+ck849	verdict	"r": {"a": integer, "b": (list) & (contains(1, (integer) & (min(.a))))}	{"r": {"b": [1, 2]}}	{"verdict":"incomplete"}
+ck850	verdict	"r": {"a": integer, "b": (list) & (contains(1, (integer) & (min(.a))))}	{"r": {"b": [1, 2]}}	{"verdict":"incomplete","opts":{"noFill":true}}
+ck851	verdict	"r": {"a": integer, "b": (list) & (contains(1, (integer) & (min(.a))))}	{"r": {"b": [1, 2]}}	{"verdict":"valid","opts":{"partial":true}}
+ck852	verdict	"r": {"a": integer, "b": (list) & (contains(1, (integer) & (min(.a))))}	{"r": {"a": 3, "b": [1, 2]}}	{"verdict":"invalid"}
+ck853	verdict	"r": {"a": integer, "b": (list) & (contains(1, (integer) & (min(.a))))}	{"r": {"a": 3, "b": [1, 2]}}	{"verdict":"invalid","opts":{"noFill":true}}
+ck854	verdict	"r": {"a": integer, "b": (list) & (contains(1, (integer) & (min(.a))))}	{"r": {"a": 3, "b": [1, 2]}}	{"verdict":"invalid","opts":{"partial":true}}
+ck855	verdict	"r": {"a": integer, "b": (list) & (contains(1, (integer) & (min(.a))))}	{"r": {"b": [1, 2]}}	{"verdict":"incomplete"}
+ck856	verdict	"r": {"a": integer, "b": (list) & (contains(1, (integer) & (min(.a))))}	{"r": {"b": [1, 2]}}	{"verdict":"incomplete","opts":{"noFill":true}}
+ck857	verdict	"r": {"a": integer, "b": (list) & (contains(1, (integer) & (min(.a))))}	{"r": {"b": [1, 2]}}	{"verdict":"valid","opts":{"partial":true}}
+ck858	verdict	"r": {"a": integer, "b": contains(1, (min(.a)) & (max(9)))}	{"r": {"a": 1, "b": [1, 2]}}	{"verdict":"valid"}
+ck859	verdict	"r": {"a": integer, "b": contains(1, (min(.a)) & (max(9)))}	{"r": {"a": 1, "b": [1, 2]}}	{"verdict":"valid","opts":{"noFill":true}}
+ck860	verdict	"r": {"a": integer, "b": contains(1, (min(.a)) & (max(9)))}	{"r": {"a": 1, "b": [1, 2]}}	{"verdict":"valid","opts":{"partial":true}}
+ck861	verdict	"r": {"a": integer, "b": contains(1, (min(.a)) & (max(9)))}	{"r": {"b": [1, 2]}}	{"verdict":"incomplete"}
+ck862	verdict	"r": {"a": integer, "b": contains(1, (min(.a)) & (max(9)))}	{"r": {"b": [1, 2]}}	{"verdict":"incomplete","opts":{"noFill":true}}
+ck863	verdict	"r": {"a": integer, "b": contains(1, (min(.a)) & (max(9)))}	{"r": {"b": [1, 2]}}	{"verdict":"valid","opts":{"partial":true}}
+ck864	verdict	"r": {"a": integer, "b": contains(1, min(.a))}	{"r": {"a": 3, "b": [1, 2]}}	{"verdict":"invalid"}
+ck865	verdict	"r": {"a": integer, "b": contains(1, min(.a))}	{"r": {"a": 3, "b": [1, 2]}}	{"verdict":"invalid","opts":{"noFill":true}}
+ck866	verdict	"r": {"a": integer, "b": contains(1, min(.a))}	{"r": {"a": 3, "b": [1, 2]}}	{"verdict":"invalid","opts":{"partial":true}}
+ck867	verdict	"r": {"a": integer, "b": contains(1, min(.a))}	{"r": {"b": [1, 2]}}	{"verdict":"incomplete"}
+ck868	verdict	"r": {"a": integer, "b": contains(1, min(.a))}	{"r": {"b": [1, 2]}}	{"verdict":"incomplete","opts":{"noFill":true}}
+ck869	verdict	"r": {"a": integer, "b": contains(1, min(.a))}	{"r": {"b": [1, 2]}}	{"verdict":"valid","opts":{"partial":true}}
+ck870	verdict	"r": {"a": integer, "b": (list) & (contains(below((integer) & (min(.a)))))}	{"r": {"a": 1, "b": [1, 2]}}	{"verdict":"invalid"}
+ck871	verdict	"r": {"a": integer, "b": (list) & (contains(below((integer) & (min(.a)))))}	{"r": {"a": 1, "b": [1, 2]}}	{"verdict":"invalid","opts":{"noFill":true}}
+ck872	verdict	"r": {"a": integer, "b": (list) & (contains(below((integer) & (min(.a)))))}	{"r": {"a": 1, "b": [1, 2]}}	{"verdict":"invalid","opts":{"partial":true}}
+ck873	verdict	"r": {"a": integer, "b": (list) & (contains(below((integer) & (min(.a)))))}	{"r": {"b": [1, 2]}}	{"verdict":"incomplete"}
+ck874	verdict	"r": {"a": integer, "b": (list) & (contains(below((integer) & (min(.a)))))}	{"r": {"b": [1, 2]}}	{"verdict":"incomplete","opts":{"noFill":true}}
+ck875	verdict	"r": {"a": integer, "b": (list) & (contains(below((integer) & (min(.a)))))}	{"r": {"b": [1, 2]}}	{"verdict":"valid","opts":{"partial":true}}
+ck876	verdict	"r": {"a": integer, "b": (integer) & (nof((integer) & (min(.a)), min(3)))}	{"r": {"a": 1, "b": 4}}	{"verdict":"valid"}
+ck877	verdict	"r": {"a": integer, "b": (integer) & (nof((integer) & (min(.a)), min(3)))}	{"r": {"a": 1, "b": 4}}	{"verdict":"valid","opts":{"noFill":true}}
+ck878	verdict	"r": {"a": integer, "b": (integer) & (nof((integer) & (min(.a)), min(3)))}	{"r": {"a": 1, "b": 4}}	{"verdict":"valid","opts":{"partial":true}}
+ck879	verdict	"r": {"a": integer, "b": (integer) & (nof((integer) & (min(.a)), min(3)))}	{"r": {"b": 4}}	{"verdict":"incomplete"}
+ck880	verdict	"r": {"a": integer, "b": (integer) & (nof((integer) & (min(.a)), min(3)))}	{"r": {"b": 4}}	{"verdict":"incomplete","opts":{"noFill":true}}
+ck881	verdict	"r": {"a": integer, "b": (integer) & (nof((integer) & (min(.a)), min(3)))}	{"r": {"b": 4}}	{"verdict":"valid","opts":{"partial":true}}
+ck882	verdict	"r": {"a": integer, "b": (integer) & (nof((min(.a)) & (max(9)), min(3)))}	{"r": {"a": 2, "b": 4}}	{"verdict":"invalid"}
+ck883	verdict	"r": {"a": integer, "b": (integer) & (nof((min(.a)) & (max(9)), min(3)))}	{"r": {"a": 2, "b": 4}}	{"verdict":"invalid","opts":{"noFill":true}}
+ck884	verdict	"r": {"a": integer, "b": (integer) & (nof((min(.a)) & (max(9)), min(3)))}	{"r": {"a": 2, "b": 4}}	{"verdict":"invalid","opts":{"partial":true}}
+ck885	verdict	"r": {"a": integer, "b": (integer) & (nof((min(.a)) & (max(9)), min(3)))}	{"r": {"b": 4}}	{"verdict":"incomplete"}
+ck886	verdict	"r": {"a": integer, "b": (integer) & (nof((min(.a)) & (max(9)), min(3)))}	{"r": {"b": 4}}	{"verdict":"incomplete","opts":{"noFill":true}}
+ck887	verdict	"r": {"a": integer, "b": (integer) & (nof((min(.a)) & (max(9)), min(3)))}	{"r": {"b": 4}}	{"verdict":"valid","opts":{"partial":true}}
+ck888	verdict	"r": {"a": integer, "b": (integer) & (nof(0, below((integer) & (min(.a)))))}	{"r": {"a": 1, "b": 4}}	{"verdict":"valid"}
+ck889	verdict	"r": {"a": integer, "b": (integer) & (nof(0, below((integer) & (min(.a)))))}	{"r": {"a": 1, "b": 4}}	{"verdict":"valid","opts":{"noFill":true}}
+ck890	verdict	"r": {"a": integer, "b": (integer) & (nof(0, below((integer) & (min(.a)))))}	{"r": {"a": 1, "b": 4}}	{"verdict":"valid","opts":{"partial":true}}
+ck891	verdict	"r": {"a": integer, "b": (integer) & (nof(0, below((integer) & (min(.a)))))}	{"r": {"b": 4}}	{"verdict":"incomplete"}
+ck892	verdict	"r": {"a": integer, "b": (integer) & (nof(0, below((integer) & (min(.a)))))}	{"r": {"b": 4}}	{"verdict":"incomplete","opts":{"noFill":true}}
+ck893	verdict	"r": {"a": integer, "b": (integer) & (nof(0, below((integer) & (min(.a)))))}	{"r": {"b": 4}}	{"verdict":"valid","opts":{"partial":true}}
+ck894	verdict	"r": {"a": integer, "b": (integer) & (must(below((integer) & (min(.a))), "m"))}	{"r": {"a": 1, "b": 4}}	{"verdict":"invalid"}
+ck895	verdict	"r": {"a": integer, "b": (integer) & (must(below((integer) & (min(.a))), "m"))}	{"r": {"a": 1, "b": 4}}	{"verdict":"invalid","opts":{"noFill":true}}
+ck896	verdict	"r": {"a": integer, "b": (integer) & (must(below((integer) & (min(.a))), "m"))}	{"r": {"a": 1, "b": 4}}	{"verdict":"invalid","opts":{"partial":true}}
+ck897	verdict	"r": {"a": integer, "b": (integer) & (must(below((integer) & (min(.a))), "m"))}	{"r": {"b": 4}}	{"verdict":"incomplete"}
+ck898	verdict	"r": {"a": integer, "b": (integer) & (must(below((integer) & (min(.a))), "m"))}	{"r": {"b": 4}}	{"verdict":"incomplete","opts":{"noFill":true}}
+ck899	verdict	"r": {"a": integer, "b": (integer) & (must(below((integer) & (min(.a))), "m"))}	{"r": {"b": 4}}	{"verdict":"valid","opts":{"partial":true}}
+ck900	verdict	"r": {"a": integer, "b": (integer) & (below((integer) & (min((integer) & (min(.a))))))}	{"r": {"a": 1, "b": 4}}	{"verdict":"invalid"}
+ck901	verdict	"r": {"a": integer, "b": (integer) & (below((integer) & (min((integer) & (min(.a))))))}	{"r": {"a": 1, "b": 4}}	{"verdict":"invalid","opts":{"noFill":true}}
+ck902	verdict	"r": {"a": integer, "b": (integer) & (below((integer) & (min((integer) & (min(.a))))))}	{"r": {"a": 1, "b": 4}}	{"verdict":"invalid","opts":{"partial":true}}
+ck903	verdict	"r": {"a": integer, "b": (integer) & (below((integer) & (min((integer) & (min(.a))))))}	{"r": {"b": 4}}	{"verdict":"incomplete"}
+ck904	verdict	"r": {"a": integer, "b": (integer) & (below((integer) & (min((integer) & (min(.a))))))}	{"r": {"b": 4}}	{"verdict":"incomplete","opts":{"noFill":true}}
+ck905	verdict	"r": {"a": integer, "b": (integer) & (below((integer) & (min((integer) & (min(.a))))))}	{"r": {"b": 4}}	{"verdict":"valid","opts":{"partial":true}}
+ck906	verdict	"r": {"a": integer, "b": (integer) & (below(min(min(.a))))}	{"r": {"a": 1, "b": 4}}	{"verdict":"invalid"}
+ck907	verdict	"r": {"a": integer, "b": (integer) & (below(min(min(.a))))}	{"r": {"a": 1, "b": 4}}	{"verdict":"invalid","opts":{"noFill":true}}
+ck908	verdict	"r": {"a": integer, "b": (integer) & (below(min(min(.a))))}	{"r": {"a": 1, "b": 4}}	{"verdict":"invalid","opts":{"partial":true}}
+ck909	verdict	"r": {"a": integer, "b": (integer) & (below(min(min(.a))))}	{"r": {"b": 4}}	{"verdict":"incomplete"}
+ck910	verdict	"r": {"a": integer, "b": (integer) & (below(min(min(.a))))}	{"r": {"b": 4}}	{"verdict":"incomplete","opts":{"noFill":true}}
+ck911	verdict	"r": {"a": integer, "b": (integer) & (below(min(min(.a))))}	{"r": {"b": 4}}	{"verdict":"valid","opts":{"partial":true}}
+ck912	verdict	"r": {"a": integer, "b": (integer) & (below((integer) & (min((.a) + (0)))))}	{"r": {"a": 1, "b": 4}}	{"verdict":"invalid"}
+ck913	verdict	"r": {"a": integer, "b": (integer) & (below((integer) & (min((.a) + (0)))))}	{"r": {"a": 1, "b": 4}}	{"verdict":"invalid","opts":{"noFill":true}}
+ck914	verdict	"r": {"a": integer, "b": (integer) & (below((integer) & (min((.a) + (0)))))}	{"r": {"a": 1, "b": 4}}	{"verdict":"invalid","opts":{"partial":true}}
+ck915	verdict	"r": {"a": integer, "b": (integer) & (below((integer) & (min((.a) + (0)))))}	{"r": {"b": 4}}	{"verdict":"incomplete"}
+ck916	verdict	"r": {"a": integer, "b": (integer) & (below((integer) & (min((.a) + (0)))))}	{"r": {"b": 4}}	{"verdict":"incomplete","opts":{"noFill":true}}
+ck917	verdict	"r": {"a": integer, "b": (integer) & (below((integer) & (min((.a) + (0)))))}	{"r": {"b": 4}}	{"verdict":"valid","opts":{"partial":true}}
+ck918	verdict	"r": {"a": integer, "b": ((integer) & (below((integer) & (min(.a))))) | (string)}	{"r": {"a": 2, "b": "s"}}	{"verdict":"valid"}
+ck919	verdict	"r": {"a": integer, "b": ((integer) & (below((integer) & (min(.a))))) | (string)}	{"r": {"a": 2, "b": "s"}}	{"verdict":"valid","opts":{"noFill":true}}
+ck920	verdict	"r": {"a": integer, "b": ((integer) & (below((integer) & (min(.a))))) | (string)}	{"r": {"a": 2, "b": "s"}}	{"verdict":"valid","opts":{"partial":true}}
+ck921	verdict	"r": {"a": integer, "b": ((integer) & (below((integer) & (min(.a))))) | (string)}	{"r": {"b": "s"}}	{"verdict":"incomplete"}
+ck922	verdict	"r": {"a": integer, "b": ((integer) & (below((integer) & (min(.a))))) | (string)}	{"r": {"b": "s"}}	{"verdict":"incomplete","opts":{"noFill":true}}
+ck923	verdict	"r": {"a": integer, "b": ((integer) & (below((integer) & (min(.a))))) | (string)}	{"r": {"b": "s"}}	{"verdict":"valid","opts":{"partial":true}}
+ck924	verdict	"r": {"a": integer, "b": ((integer) & (below((integer) & (min(.a))))) | (string)}	{"r": {"a": 2, "b": 1}}	{"verdict":"invalid"}
+ck925	verdict	"r": {"a": integer, "b": ((integer) & (below((integer) & (min(.a))))) | (string)}	{"r": {"a": 2, "b": 1}}	{"verdict":"invalid","opts":{"noFill":true}}
+ck926	verdict	"r": {"a": integer, "b": ((integer) & (below((integer) & (min(.a))))) | (string)}	{"r": {"a": 2, "b": 1}}	{"verdict":"invalid","opts":{"partial":true}}
+ck927	verdict	"r": {"a": integer, "b": ((integer) & (below((integer) & (min(.a))))) | (string)}	{"r": {"b": 1}}	{"verdict":"incomplete"}
+ck928	verdict	"r": {"a": integer, "b": ((integer) & (below((integer) & (min(.a))))) | (string)}	{"r": {"b": 1}}	{"verdict":"incomplete","opts":{"noFill":true}}
+ck929	verdict	"r": {"a": integer, "b": ((integer) & (below((integer) & (min(.a))))) | (string)}	{"r": {"b": 1}}	{"verdict":"valid","opts":{"partial":true}}
+ck930	verdict	"r": {"a": (1) | (2), "b": (integer) & (below((integer) & (min(.a))))}	{"r": {"a": 2, "b": 1}}	{"verdict":"invalid"}
+ck931	verdict	"r": {"a": (1) | (2), "b": (integer) & (below((integer) & (min(.a))))}	{"r": {"a": 2, "b": 1}}	{"verdict":"invalid","opts":{"noFill":true}}
+ck932	verdict	"r": {"a": (1) | (2), "b": (integer) & (below((integer) & (min(.a))))}	{"r": {"a": 2, "b": 1}}	{"verdict":"invalid","opts":{"partial":true}}
+ck933	verdict	"r": {"a": (1) | (2), "b": (integer) & (below((integer) & (min(.a))))}	{"r": {"b": 1}}	{"verdict":"incomplete"}
+ck934	verdict	"r": {"a": (1) | (2), "b": (integer) & (below((integer) & (min(.a))))}	{"r": {"b": 1}}	{"verdict":"incomplete","opts":{"noFill":true}}
+ck935	verdict	"r": {"a": (1) | (2), "b": (integer) & (below((integer) & (min(.a))))}	{"r": {"b": 1}}	{"verdict":"valid","opts":{"partial":true}}
+ck936	verdict	"r": {"a": any, "b": (integer) & (below((integer) & (min(.a))))}	{"r": {"a": 2, "b": 1}}	{"verdict":"invalid"}
+ck937	verdict	"r": {"a": any, "b": (integer) & (below((integer) & (min(.a))))}	{"r": {"a": 2, "b": 1}}	{"verdict":"invalid","opts":{"noFill":true}}
+ck938	verdict	"r": {"a": any, "b": (integer) & (below((integer) & (min(.a))))}	{"r": {"a": 2, "b": 1}}	{"verdict":"invalid","opts":{"partial":true}}
+ck939	verdict	"r": {"a": any, "b": (integer) & (below((integer) & (min(.a))))}	{"r": {"b": 1}}	{"verdict":"incomplete"}
+ck940	verdict	"r": {"a": any, "b": (integer) & (below((integer) & (min(.a))))}	{"r": {"b": 1}}	{"verdict":"incomplete","opts":{"noFill":true}}
+ck941	verdict	"r": {"a": any, "b": (integer) & (below((integer) & (min(.a))))}	{"r": {"b": 1}}	{"verdict":"valid","opts":{"partial":true}}
+ck942	verdict	"r": {"a": *(1) | (integer), "b": (integer) & (below((integer) & (min(.a))))}	{"r": {"a": 2, "b": 1}}	{"verdict":"error"}
+ck943	verdict	"r": {"a": *(1) | (integer), "b": (integer) & (below((integer) & (min(.a))))}	{"r": {"a": 2, "b": 1}}	{"verdict":"error","opts":{"noFill":true}}
+ck944	verdict	"r": {"a": *(1) | (integer), "b": (integer) & (below((integer) & (min(.a))))}	{"r": {"a": 2, "b": 1}}	{"verdict":"error","opts":{"partial":true}}
+ck945	verdict	"r": {"a": *(1) | (integer), "b": (integer) & (below((integer) & (min(.a))))}	{"r": {"b": 1}}	{"verdict":"error"}
+ck946	verdict	"r": {"a": *(1) | (integer), "b": (integer) & (below((integer) & (min(.a))))}	{"r": {"b": 1}}	{"verdict":"error","opts":{"noFill":true}}
+ck947	verdict	"r": {"a": *(1) | (integer), "b": (integer) & (below((integer) & (min(.a))))}	{"r": {"b": 1}}	{"verdict":"error","opts":{"partial":true}}
+ck948	verdict	"r": {"a": 2, "b": (integer) & (below((integer) & (min(.a))))}	{"r": {"a": 2, "b": 1}}	{"verdict":"error"}
+ck949	verdict	"r": {"a": 2, "b": (integer) & (below((integer) & (min(.a))))}	{"r": {"a": 2, "b": 1}}	{"verdict":"error","opts":{"noFill":true}}
+ck950	verdict	"r": {"a": 2, "b": (integer) & (below((integer) & (min(.a))))}	{"r": {"a": 2, "b": 1}}	{"verdict":"error","opts":{"partial":true}}
+ck951	verdict	"r": {"a": 2, "b": (integer) & (below((integer) & (min(.a))))}	{"r": {"b": 1}}	{"verdict":"error"}
+ck952	verdict	"r": {"a": 2, "b": (integer) & (below((integer) & (min(.a))))}	{"r": {"b": 1}}	{"verdict":"error","opts":{"noFill":true}}
+ck953	verdict	"r": {"a": 2, "b": (integer) & (below((integer) & (min(.a))))}	{"r": {"b": 1}}	{"verdict":"error","opts":{"partial":true}}
+ck954	verdict	"T": type({"a": integer, "b": (integer) & (below((integer) & (min(.a))))}), "r": $.T	{"r": {"a": 2, "b": 1}}	{"verdict":"invalid"}
+ck955	verdict	"T": type({"a": integer, "b": (integer) & (below((integer) & (min(.a))))}), "r": $.T	{"r": {"a": 2, "b": 1}}	{"verdict":"invalid","opts":{"noFill":true}}
+ck956	verdict	"T": type({"a": integer, "b": (integer) & (below((integer) & (min(.a))))}), "r": $.T	{"r": {"a": 2, "b": 1}}	{"verdict":"invalid","opts":{"partial":true}}
+ck957	verdict	"T": type({"a": integer, "b": (integer) & (below((integer) & (min(.a))))}), "r": $.T	{"r": {"b": 1}}	{"verdict":"incomplete"}
+ck958	verdict	"T": type({"a": integer, "b": (integer) & (below((integer) & (min(.a))))}), "r": $.T	{"r": {"b": 1}}	{"verdict":"incomplete","opts":{"noFill":true}}
+ck959	verdict	"T": type({"a": integer, "b": (integer) & (below((integer) & (min(.a))))}), "r": $.T	{"r": {"b": 1}}	{"verdict":"valid","opts":{"partial":true}}
+ck960	verdict	"T": type({"a": integer, "b": (integer) & (below((integer) & (min(.a))))}), "r": $.T	{}	{"verdict":"incomplete"}
+ck961	verdict	"T": type({"a": integer, "b": (integer) & (below((integer) & (min(.a))))}), "r": $.T	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+ck962	verdict	"T": type({"a": integer, "b": (integer) & (below((integer) & (min(.a))))}), "r": $.T	{}	{"verdict":"valid","opts":{"partial":true}}
+ck963	verdict	"r": {"a": string, "b": (integer) & (below((integer) & (min(.a))))}	{}	{"verdict":"error"}
+ck964	verdict	"r": {"a": string, "b": (integer) & (below((integer) & (min(.a))))}	{}	{"verdict":"error","opts":{"noFill":true}}
+ck965	verdict	"r": {"a": string, "b": (integer) & (below((integer) & (min(.a))))}	{}	{"verdict":"error","opts":{"partial":true}}
+ck966	verdict	"r": {"a": string, "b": below((min(.a)) & (max(9)))}	{}	{"verdict":"error"}
+ck967	verdict	"r": {"a": string, "b": below((min(.a)) & (max(9)))}	{}	{"verdict":"error","opts":{"noFill":true}}
+ck968	verdict	"r": {"a": string, "b": below((min(.a)) & (max(9)))}	{}	{"verdict":"error","opts":{"partial":true}}
+ck969	verdict	"r": {"a": string, "b": (integer) & (below(min(.a)))}	{}	{"verdict":"error"}
+ck970	verdict	"r": {"a": string, "b": (integer) & (below(min(.a)))}	{}	{"verdict":"error","opts":{"noFill":true}}
+ck971	verdict	"r": {"a": string, "b": (integer) & (below(min(.a)))}	{}	{"verdict":"error","opts":{"partial":true}}
+ck972	verdict	"r": {"a": integer, "b": (string) & (below((integer) & (min(.a))))}	{}	{"verdict":"error"}
+ck973	verdict	"r": {"a": integer, "b": (string) & (below((integer) & (min(.a))))}	{}	{"verdict":"error","opts":{"noFill":true}}
+ck974	verdict	"r": {"a": integer, "b": (string) & (below((integer) & (min(.a))))}	{}	{"verdict":"error","opts":{"partial":true}}
+ck975	verdict	"r": {"a": string, "b": (string) & (len((integer) & (min(.a))))}	{}	{"verdict":"error"}
+ck976	verdict	"r": {"a": string, "b": (string) & (len((integer) & (min(.a))))}	{}	{"verdict":"error","opts":{"noFill":true}}
+ck977	verdict	"r": {"a": string, "b": (string) & (len((integer) & (min(.a))))}	{}	{"verdict":"error","opts":{"partial":true}}
+ck978	verdict	"r": {"a": string, "b": (list) & (contains(1, (integer) & (min(.a))))}	{}	{"verdict":"error"}
+ck979	verdict	"r": {"a": string, "b": (list) & (contains(1, (integer) & (min(.a))))}	{}	{"verdict":"error","opts":{"noFill":true}}
+ck980	verdict	"r": {"a": string, "b": (list) & (contains(1, (integer) & (min(.a))))}	{}	{"verdict":"error","opts":{"partial":true}}
+ck981	verdict	"r": {"a": string, "b": (1) | (below((integer) & (min(.a))))}	{}	{"verdict":"incomplete"}
+ck982	verdict	"r": {"a": string, "b": (1) | (below((integer) & (min(.a))))}	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+ck983	verdict	"r": {"a": string, "b": (1) | (below((integer) & (min(.a))))}	{}	{"verdict":"valid","opts":{"partial":true}}
+ck984	verdict	"r": {"a": (list) & (contains(min($.r.a)))}	{"r": {"a": [1]}}	{"verdict":"invalid"}
+ck985	verdict	"r": {"a": (list) & (contains(min($.r.a)))}	{"r": {"a": [1]}}	{"verdict":"invalid","opts":{"noFill":true}}
+ck986	verdict	"r": {"a": (list) & (contains(min($.r.a)))}	{"r": {"a": [1]}}	{"verdict":"invalid","opts":{"partial":true}}
+ck987	verdict	"r": {"x": {}, &: {"d": neq($.r.x.d)}}	{"r": {"x": {"d": 5}}}	{"verdict":"error"}
+ck988	verdict	"r": {"x": {}, &: {"d": neq($.r.x.d)}}	{"r": {"x": {"d": 5}}}	{"verdict":"error","opts":{"noFill":true}}
+ck989	verdict	"r": {"x": {}, &: {"d": neq($.r.x.d)}}	{"r": {"x": {"d": 5}}}	{"verdict":"error","opts":{"partial":true}}
+ck990	verdict	"r": {"x": {}, &: {"d": neq($.r.x.d)}}	{}	{"verdict":"error"}
+ck991	verdict	"r": {"x": {}, &: {"d": neq($.r.x.d)}}	{}	{"verdict":"error","opts":{"noFill":true}}
+ck992	verdict	"r": {"x": {}, &: {"d": neq($.r.x.d)}}	{}	{"verdict":"error","opts":{"partial":true}}
+ck993	verdict	"r": {"x": {"d": neq($.r.x.d)}}	{"r": {"x": {"d": 5}}}	{"verdict":"error"}
+ck994	verdict	"r": {"x": {"d": neq($.r.x.d)}}	{"r": {"x": {"d": 5}}}	{"verdict":"error","opts":{"noFill":true}}
+ck995	verdict	"r": {"x": {"d": neq($.r.x.d)}}	{"r": {"x": {"d": 5}}}	{"verdict":"error","opts":{"partial":true}}
+ck996	verdict	"r": {"x": {"d": neq($.r.x.d)}}	{}	{"verdict":"error"}
+ck997	verdict	"r": {"x": {"d": neq($.r.x.d)}}	{}	{"verdict":"error","opts":{"noFill":true}}
+ck998	verdict	"r": {"x": {"d": neq($.r.x.d)}}	{}	{"verdict":"error","opts":{"partial":true}}
+ck999	verdict	"T": type({"d": neq($.r.d)}), "r": $.T	{"r": {"d": 5}}	{"verdict":"error"}
+ck1000	verdict	"T": type({"d": neq($.r.d)}), "r": $.T	{"r": {"d": 5}}	{"verdict":"error","opts":{"noFill":true}}
+ck1001	verdict	"T": type({"d": neq($.r.d)}), "r": $.T	{"r": {"d": 5}}	{"verdict":"error","opts":{"partial":true}}
+ck1002	verdict	"T": type({"d": neq($.r.d)}), "r": $.T	{}	{"verdict":"error"}
+ck1003	verdict	"T": type({"d": neq($.r.d)}), "r": $.T	{}	{"verdict":"error","opts":{"noFill":true}}
+ck1004	verdict	"T": type({"d": neq($.r.d)}), "r": $.T	{}	{"verdict":"error","opts":{"partial":true}}
 # No data takes two results of a `match`, so a cycle has to close within one
 # (decision 158), in rows ra0 on; `match`es that choose by the same subject
 # and patterns take the same result, so they are read as one.
