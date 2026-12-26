@@ -604,3 +604,172 @@ copy-of-a-closed-recursive-name-keeps-the-seal-of-a-member-at-each-level-below	e
 copy-of-a-closed-recursive-name-keeps-the-seal-of-a-member-at-each-level-above	err	x: copy(close(%T)) & {"a":1,"k":{"m":{"u":{"v":1},"j":{"a":1,"c":1,"k":{"n":{"u":{"v":1,"w":1}}}}}}}\n%T = {a: 1, k?: {&: {u: close({v: 1}), j?: %T}}}	at path $.x.k.m.j.k.n.u.w
 copy-of-a-closed-recursive-path-keeps-the-seal-of-a-member-at-each-level-below	err	T: type({a: 1, k?: {&: {u: close({v: 1}), j?: $.T}}})\nx: copy(close($.T)) & {"a":1,"k":{"m":{"u":{"v":1},"j":{"a":1,"c":1,"k":{"n":{"u":{"v":1,"w":1}}}}}}}	at path $.x.k.m.j.k.n.u.w
 copy-of-a-closed-recursive-path-keeps-the-seal-of-a-member-at-each-level-above	err	x: copy(close($.T)) & {"a":1,"k":{"m":{"u":{"v":1},"j":{"a":1,"c":1,"k":{"n":{"u":{"v":1,"w":1}}}}}}}\nT: type({a: 1, k?: {&: {u: close({v: 1}), j?: $.T}}})	at path $.x.k.m.j.k.n.u.w
+
+# A copy() or an open() of a recursion lifts the seal its definition writes at each level it unfolds, and holds no
+# more than its definition beside it.
+copy-of-a-closed-optional-of-a-name-below	verdict	%T = close({a: 1, k?: {b: 1}})\nx: copy(%T)	{"x":{"a":1,"z":2}}	{"verdict":"valid"}
+copy-of-a-closed-optional-of-a-name-above	verdict	x: copy(%T)\n%T = close({a: 1, k?: {b: 1}})	{"x":{"a":1,"z":2}}	{"verdict":"valid"}
+copy-of-a-closed-optional-of-a-name-in-the-document-below	gens	%T = close({a: 1, k?: {b: 1}})\nx: copy(%T) & {a: 1, z: 2}	{"x":{"a":1,"k":{"b":1},"z":2}}
+copy-of-a-closed-optional-of-a-name-in-the-document-above	gens	x: copy(%T) & {a: 1, z: 2}\n%T = close({a: 1, k?: {b: 1}})	{"x":{"a":1,"k":{"b":1},"z":2}}
+copy-of-a-close-around-a-recursive-name-below	verdict	%T = {a: 1, k?: %T}\nx: copy(close(%T))	{"x":{"a":1,"z":2,"k":{"a":1,"y":3}}}	{"verdict":"valid"}
+copy-of-a-close-around-a-recursive-name-above	verdict	x: copy(close(%T))\n%T = {a: 1, k?: %T}	{"x":{"a":1,"z":2,"k":{"a":1,"y":3}}}	{"verdict":"valid"}
+copy-of-a-close-around-a-recursive-name-in-the-document-below	gens	%T = {a: 1, k?: %T}\nx: copy(close(%T)) & {a: 1, z: 2, k: {a: 1, y: 3}}	{"x":{"a":1,"k":{"a":1,"y":3},"z":2}}
+copy-of-a-close-around-a-recursive-name-in-the-document-above	gens	x: copy(close(%T)) & {a: 1, z: 2, k: {a: 1, y: 3}}\n%T = {a: 1, k?: %T}	{"x":{"a":1,"k":{"a":1,"y":3},"z":2}}
+copy-opens-a-closed-recursive-name-below	verdict	%T = close({a: 1, k?: %T})\nx: copy(%T)	{"x":{"a":1,"z":2}}	{"verdict":"valid"}
+copy-opens-a-closed-recursive-name-above	verdict	x: copy(%T)\n%T = close({a: 1, k?: %T})	{"x":{"a":1,"z":2}}	{"verdict":"valid"}
+copy-opens-a-closed-recursive-name-in-the-document-below	gens	%T = close({a: 1, k?: %T})\nx: copy(%T) & {a: 1, z: 2}	{"x":{"a":1,"z":2}}
+copy-opens-a-closed-recursive-name-in-the-document-above	gens	x: copy(%T) & {a: 1, z: 2}\n%T = close({a: 1, k?: %T})	{"x":{"a":1,"z":2}}
+copy-opens-each-level-of-a-closed-recursive-name-below	verdict	%T = close({a: 1, k?: %T})\nx: copy(%T)	{"x":{"a":1,"z":2,"k":{"a":1,"y":3}}}	{"verdict":"valid"}
+copy-opens-each-level-of-a-closed-recursive-name-above	verdict	x: copy(%T)\n%T = close({a: 1, k?: %T})	{"x":{"a":1,"z":2,"k":{"a":1,"y":3}}}	{"verdict":"valid"}
+copy-opens-each-level-of-a-closed-recursive-name-in-the-document-below	gens	%T = close({a: 1, k?: %T})\nx: copy(%T) & {a: 1, z: 2, k: {a: 1, y: 3}}	{"x":{"a":1,"k":{"a":1,"y":3},"z":2}}
+copy-opens-each-level-of-a-closed-recursive-name-in-the-document-above	gens	x: copy(%T) & {a: 1, z: 2, k: {a: 1, y: 3}}\n%T = close({a: 1, k?: %T})	{"x":{"a":1,"k":{"a":1,"y":3},"z":2}}
+copy-opens-two-levels-down-a-closed-recursive-name-below	verdict	%T = close({a: 1, k?: %T})\nx: copy(%T)	{"x":{"a":1,"k":{"a":1,"k":{"a":1,"y":3}}}}	{"verdict":"valid"}
+copy-opens-two-levels-down-a-closed-recursive-name-above	verdict	x: copy(%T)\n%T = close({a: 1, k?: %T})	{"x":{"a":1,"k":{"a":1,"k":{"a":1,"y":3}}}}	{"verdict":"valid"}
+copy-opens-two-levels-down-a-closed-recursive-name-in-the-document-below	gens	%T = close({a: 1, k?: %T})\nx: copy(%T) & {a: 1, k: {a: 1, k: {a: 1, y: 3}}}	{"x":{"a":1,"k":{"a":1,"k":{"a":1,"y":3}}}}
+copy-opens-two-levels-down-a-closed-recursive-name-in-the-document-above	gens	x: copy(%T) & {a: 1, k: {a: 1, k: {a: 1, y: 3}}}\n%T = close({a: 1, k?: %T})	{"x":{"a":1,"k":{"a":1,"k":{"a":1,"y":3}}}}
+copy-keeps-the-value-of-a-closed-recursive-name-below	verdict	%T = close({a: 1, k?: %T})\nx: copy(%T)	{"x":{"a":1,"k":{"a":2}}}	{"verdict":"invalid"}
+copy-keeps-the-value-of-a-closed-recursive-name-above	verdict	x: copy(%T)\n%T = close({a: 1, k?: %T})	{"x":{"a":1,"k":{"a":2}}}	{"verdict":"invalid"}
+copy-keeps-the-value-of-a-closed-recursive-name-in-the-document-below	errc	%T = close({a: 1, k?: %T})\nx: copy(%T) & {a: 1, k: {a: 2}}	scalar_value
+copy-keeps-the-value-of-a-closed-recursive-name-in-the-document-above	errc	x: copy(%T) & {a: 1, k: {a: 2}}\n%T = close({a: 1, k?: %T})	scalar_value
+open-of-a-closed-recursive-name-below	verdict	%T = close({a: 1, k?: %T})\nx: open(%T)	{"x":{"a":1,"z":2}}	{"verdict":"valid"}
+open-of-a-closed-recursive-name-above	verdict	x: open(%T)\n%T = close({a: 1, k?: %T})	{"x":{"a":1,"z":2}}	{"verdict":"valid"}
+open-of-a-closed-recursive-name-in-the-document-below	gens	%T = close({a: 1, k?: %T})\nx: open(%T) & {a: 1, z: 2}	{"x":{"a":1,"z":2}}
+open-of-a-closed-recursive-name-in-the-document-above	gens	x: open(%T) & {a: 1, z: 2}\n%T = close({a: 1, k?: %T})	{"x":{"a":1,"z":2}}
+open-of-each-level-of-a-closed-recursive-name-below	verdict	%T = close({a: 1, k?: %T})\nx: open(%T)	{"x":{"a":1,"z":2,"k":{"a":1,"y":3}}}	{"verdict":"valid"}
+open-of-each-level-of-a-closed-recursive-name-above	verdict	x: open(%T)\n%T = close({a: 1, k?: %T})	{"x":{"a":1,"z":2,"k":{"a":1,"y":3}}}	{"verdict":"valid"}
+open-of-each-level-of-a-closed-recursive-name-in-the-document-below	gens	%T = close({a: 1, k?: %T})\nx: open(%T) & {a: 1, z: 2, k: {a: 1, y: 3}}	{"x":{"a":1,"k":{"a":1,"y":3},"z":2}}
+open-of-each-level-of-a-closed-recursive-name-in-the-document-above	gens	x: open(%T) & {a: 1, z: 2, k: {a: 1, y: 3}}\n%T = close({a: 1, k?: %T})	{"x":{"a":1,"k":{"a":1,"y":3},"z":2}}
+open-of-two-levels-down-a-closed-recursive-name-below	verdict	%T = close({a: 1, k?: %T})\nx: open(%T)	{"x":{"a":1,"k":{"a":1,"k":{"a":1,"y":3}}}}	{"verdict":"valid"}
+open-of-two-levels-down-a-closed-recursive-name-above	verdict	x: open(%T)\n%T = close({a: 1, k?: %T})	{"x":{"a":1,"k":{"a":1,"k":{"a":1,"y":3}}}}	{"verdict":"valid"}
+open-of-two-levels-down-a-closed-recursive-name-in-the-document-below	gens	%T = close({a: 1, k?: %T})\nx: open(%T) & {a: 1, k: {a: 1, k: {a: 1, y: 3}}}	{"x":{"a":1,"k":{"a":1,"k":{"a":1,"y":3}}}}
+open-of-two-levels-down-a-closed-recursive-name-in-the-document-above	gens	x: open(%T) & {a: 1, k: {a: 1, k: {a: 1, y: 3}}}\n%T = close({a: 1, k?: %T})	{"x":{"a":1,"k":{"a":1,"k":{"a":1,"y":3}}}}
+copy-opens-a-sealed-member-of-a-recursive-name-below	verdict	%T = {a: 1, u: close({v: 1}), k?: %T}\nx: copy(%T)	{"x":{"a":1,"u":{"v":1,"z":1}}}	{"verdict":"valid"}
+copy-opens-a-sealed-member-of-a-recursive-name-above	verdict	x: copy(%T)\n%T = {a: 1, u: close({v: 1}), k?: %T}	{"x":{"a":1,"u":{"v":1,"z":1}}}	{"verdict":"valid"}
+copy-opens-a-sealed-member-of-a-recursive-name-in-the-document-below	gens	%T = {a: 1, u: close({v: 1}), k?: %T}\nx: copy(%T) & {a: 1, u: {v: 1, z: 1}}	{"x":{"a":1,"u":{"v":1,"z":1}}}
+copy-opens-a-sealed-member-of-a-recursive-name-in-the-document-above	gens	x: copy(%T) & {a: 1, u: {v: 1, z: 1}}\n%T = {a: 1, u: close({v: 1}), k?: %T}	{"x":{"a":1,"u":{"v":1,"z":1}}}
+copy-opens-a-sealed-member-a-level-down-a-recursive-name-below	verdict	%T = {a: 1, u: close({v: 1}), k?: %T}\nx: copy(%T)	{"x":{"a":1,"u":{"v":1},"k":{"a":1,"u":{"v":1,"z":1}}}}	{"verdict":"valid"}
+copy-opens-a-sealed-member-a-level-down-a-recursive-name-above	verdict	x: copy(%T)\n%T = {a: 1, u: close({v: 1}), k?: %T}	{"x":{"a":1,"u":{"v":1},"k":{"a":1,"u":{"v":1,"z":1}}}}	{"verdict":"valid"}
+copy-opens-a-sealed-member-a-level-down-a-recursive-name-in-the-document-below	gens	%T = {a: 1, u: close({v: 1}), k?: %T}\nx: copy(%T) & {a: 1, u: {v: 1}, k: {a: 1, u: {v: 1, z: 1}}}	{"x":{"a":1,"k":{"a":1,"u":{"v":1,"z":1}},"u":{"v":1}}}
+copy-opens-a-sealed-member-a-level-down-a-recursive-name-in-the-document-above	gens	x: copy(%T) & {a: 1, u: {v: 1}, k: {a: 1, u: {v: 1, z: 1}}}\n%T = {a: 1, u: close({v: 1}), k?: %T}	{"x":{"a":1,"k":{"a":1,"u":{"v":1,"z":1}},"u":{"v":1}}}
+open-of-a-sealed-member-a-level-down-a-recursive-name-below	verdict	%T = {a: 1, u: close({v: 1}), k?: %T}\nx: open(%T)	{"x":{"a":1,"u":{"v":1},"k":{"a":1,"u":{"v":1,"z":1}}}}	{"verdict":"valid"}
+open-of-a-sealed-member-a-level-down-a-recursive-name-above	verdict	x: open(%T)\n%T = {a: 1, u: close({v: 1}), k?: %T}	{"x":{"a":1,"u":{"v":1},"k":{"a":1,"u":{"v":1,"z":1}}}}	{"verdict":"valid"}
+open-of-a-sealed-member-a-level-down-a-recursive-name-in-the-document-below	gens	%T = {a: 1, u: close({v: 1}), k?: %T}\nx: open(%T) & {a: 1, u: {v: 1}, k: {a: 1, u: {v: 1, z: 1}}}	{"x":{"a":1,"k":{"a":1,"u":{"v":1,"z":1}},"u":{"v":1}}}
+open-of-a-sealed-member-a-level-down-a-recursive-name-in-the-document-above	gens	x: open(%T) & {a: 1, u: {v: 1}, k: {a: 1, u: {v: 1, z: 1}}}\n%T = {a: 1, u: close({v: 1}), k?: %T}	{"x":{"a":1,"k":{"a":1,"u":{"v":1,"z":1}},"u":{"v":1}}}
+copy-keeps-the-seal-in-a-template-of-a-closed-recursive-name-below	verdict	%T = close({a: 1, k?: [&: %T]})\nx: copy(%T)	{"x":{"a":1,"k":[{"a":1,"z":1}]}}	{"verdict":"invalid"}
+copy-keeps-the-seal-in-a-template-of-a-closed-recursive-name-above	verdict	x: copy(%T)\n%T = close({a: 1, k?: [&: %T]})	{"x":{"a":1,"k":[{"a":1,"z":1}]}}	{"verdict":"invalid"}
+copy-keeps-the-seal-in-a-template-of-a-closed-recursive-name-in-the-document-below	err	%T = close({a: 1, k?: [&: %T]})\nx: copy(%T) & {a: 1, k: [{a: 1, z: 1}]}	at path $.x.k.0.z
+copy-keeps-the-seal-in-a-template-of-a-closed-recursive-name-in-the-document-above	err	x: copy(%T) & {a: 1, k: [{a: 1, z: 1}]}\n%T = close({a: 1, k?: [&: %T]})	at path $.x.k.0
+copy-beside-its-closed-recursive-name-below	verdict	%T = close({a: 1, k?: %T})\nx: copy(%T) & %T	{"x":{"a":1,"z":2,"k":{"a":1,"y":3}}}	{"verdict":"invalid"}
+copy-beside-its-closed-recursive-name-above	verdict	x: copy(%T) & %T\n%T = close({a: 1, k?: %T})	{"x":{"a":1,"z":2,"k":{"a":1,"y":3}}}	{"verdict":"invalid"}
+copy-beside-its-closed-recursive-name-in-the-document-below	err	%T = close({a: 1, k?: %T})\nx: copy(%T) & %T & {a: 1, z: 2, k: {a: 1, y: 3}}	at path $.x.z
+copy-beside-its-closed-recursive-name-in-the-document-above	err	x: copy(%T) & %T & {a: 1, z: 2, k: {a: 1, y: 3}}\n%T = close({a: 1, k?: %T})	at path $.x
+lone-default-of-a-copy-of-a-sealed-recursive-name-below	verdict	%T = close({a: 1, k?: %T})\nx: *copy(%T)	{"x":{"a":2,"z":1,"k":{"a":3,"z":1}}}	{"verdict":"valid"}
+lone-default-of-a-copy-of-a-sealed-recursive-name-above	verdict	x: *copy(%T)\n%T = close({a: 1, k?: %T})	{"x":{"a":2,"z":1,"k":{"a":3,"z":1}}}	{"verdict":"valid"}
+lone-default-of-a-copy-of-a-sealed-recursive-name-in-the-document-below	gens	%T = close({a: 1, k?: %T})\nx: *copy(%T) & {a: 2, z: 1, k: {a: 3, z: 1}}	{"x":{"a":2,"k":{"a":3,"z":1},"z":1}}
+lone-default-of-a-copy-of-a-sealed-recursive-name-in-the-document-above	gens	x: *copy(%T) & {a: 2, z: 1, k: {a: 3, z: 1}}\n%T = close({a: 1, k?: %T})	{"x":{"a":2,"k":{"a":3,"z":1},"z":1}}
+open-under-a-close-of-a-closed-recursive-name-below	verdict	%T = close({a: 1, k?: %T})\nx: close({n: open(%T)})	{"x":{"n":{"a":1,"z":2,"k":{"a":1,"y":3}}}}	{"verdict":"valid"}
+open-under-a-close-of-a-closed-recursive-name-above	verdict	x: close({n: open(%T)})\n%T = close({a: 1, k?: %T})	{"x":{"n":{"a":1,"z":2,"k":{"a":1,"y":3}}}}	{"verdict":"valid"}
+open-under-a-close-of-a-closed-recursive-name-in-the-document-below	gens	%T = close({a: 1, k?: %T})\nx: close({n: open(%T)}) & {n: {a: 1, z: 2, k: {a: 1, y: 3}}}	{"x":{"n":{"a":1,"k":{"a":1,"y":3},"z":2}}}
+open-under-a-close-of-a-closed-recursive-name-in-the-document-above	gens	x: close({n: open(%T)}) & {n: {a: 1, z: 2, k: {a: 1, y: 3}}}\n%T = close({a: 1, k?: %T})	{"x":{"n":{"a":1,"k":{"a":1,"y":3},"z":2}}}
+closed-recursive-name-refuses	verdict	%T = close({a: 1, k?: %T})\nx: %T	{"x":{"a":1,"z":2}}	{"verdict":"invalid"}
+closed-recursive-name-refuses-a-level-down	verdict	%T = close({a: 1, k?: %T})\nx: %T	{"x":{"a":1,"k":{"a":1,"y":3}}}	{"verdict":"invalid"}
+copy-of-a-closed-optional-of-a-path-below	verdict	T: close({a: 1, k?: {b: 1}})\nx: copy($.T)	{"x":{"a":1,"z":2}}	{"verdict":"valid"}
+copy-of-a-closed-optional-of-a-path-above	verdict	x: copy($.T)\nT: close({a: 1, k?: {b: 1}})	{"x":{"a":1,"z":2}}	{"verdict":"valid"}
+copy-of-a-closed-optional-of-a-path-in-the-document-below	gens	T: close({a: 1, k?: {b: 1}})\nx: copy($.T) & {a: 1, z: 2}	{"T":{"a":1,"k":{"b":1}},"x":{"a":1,"k":{"b":1},"z":2}}
+copy-of-a-closed-optional-of-a-path-in-the-document-above	gens	x: copy($.T) & {a: 1, z: 2}\nT: close({a: 1, k?: {b: 1}})	{"T":{"a":1,"k":{"b":1}},"x":{"a":1,"k":{"b":1},"z":2}}
+copy-of-a-close-around-a-recursive-path-below	verdict	T: {a: 1, k?: $.T}\nx: copy(close($.T))	{"x":{"a":1,"z":2,"k":{"a":1,"y":3}}}	{"verdict":"valid"}
+copy-of-a-close-around-a-recursive-path-above	verdict	x: copy(close($.T))\nT: {a: 1, k?: $.T}	{"x":{"a":1,"z":2,"k":{"a":1,"y":3}}}	{"verdict":"valid"}
+copy-of-a-close-around-a-recursive-path-in-the-document-below	gens	T: {a: 1, k?: $.T}\nx: copy(close($.T)) & {a: 1, z: 2, k: {a: 1, y: 3}}	{"T":{"a":1},"x":{"a":1,"k":{"a":1,"y":3},"z":2}}
+copy-of-a-close-around-a-recursive-path-in-the-document-above	gens	x: copy(close($.T)) & {a: 1, z: 2, k: {a: 1, y: 3}}\nT: {a: 1, k?: $.T}	{"T":{"a":1},"x":{"a":1,"k":{"a":1,"y":3},"z":2}}
+copy-opens-a-closed-recursive-path-below	verdict	T: close({a: 1, k?: $.T})\nx: copy($.T)	{"x":{"a":1,"z":2}}	{"verdict":"valid"}
+copy-opens-a-closed-recursive-path-above	verdict	x: copy($.T)\nT: close({a: 1, k?: $.T})	{"x":{"a":1,"z":2}}	{"verdict":"valid"}
+copy-opens-a-closed-recursive-path-in-the-document-below	gens	T: close({a: 1, k?: $.T})\nx: copy($.T) & {a: 1, z: 2}	{"T":{"a":1},"x":{"a":1,"z":2}}
+copy-opens-a-closed-recursive-path-in-the-document-above	gens	x: copy($.T) & {a: 1, z: 2}\nT: close({a: 1, k?: $.T})	{"T":{"a":1},"x":{"a":1,"z":2}}
+copy-opens-each-level-of-a-closed-recursive-path-below	verdict	T: close({a: 1, k?: $.T})\nx: copy($.T)	{"x":{"a":1,"z":2,"k":{"a":1,"y":3}}}	{"verdict":"valid"}
+copy-opens-each-level-of-a-closed-recursive-path-above	verdict	x: copy($.T)\nT: close({a: 1, k?: $.T})	{"x":{"a":1,"z":2,"k":{"a":1,"y":3}}}	{"verdict":"valid"}
+copy-opens-each-level-of-a-closed-recursive-path-in-the-document-below	gens	T: close({a: 1, k?: $.T})\nx: copy($.T) & {a: 1, z: 2, k: {a: 1, y: 3}}	{"T":{"a":1},"x":{"a":1,"k":{"a":1,"y":3},"z":2}}
+copy-opens-each-level-of-a-closed-recursive-path-in-the-document-above	gens	x: copy($.T) & {a: 1, z: 2, k: {a: 1, y: 3}}\nT: close({a: 1, k?: $.T})	{"T":{"a":1},"x":{"a":1,"k":{"a":1,"y":3},"z":2}}
+copy-opens-two-levels-down-a-closed-recursive-path-below	verdict	T: close({a: 1, k?: $.T})\nx: copy($.T)	{"x":{"a":1,"k":{"a":1,"k":{"a":1,"y":3}}}}	{"verdict":"valid"}
+copy-opens-two-levels-down-a-closed-recursive-path-above	verdict	x: copy($.T)\nT: close({a: 1, k?: $.T})	{"x":{"a":1,"k":{"a":1,"k":{"a":1,"y":3}}}}	{"verdict":"valid"}
+copy-opens-two-levels-down-a-closed-recursive-path-in-the-document-below	gens	T: close({a: 1, k?: $.T})\nx: copy($.T) & {a: 1, k: {a: 1, k: {a: 1, y: 3}}}	{"T":{"a":1},"x":{"a":1,"k":{"a":1,"k":{"a":1,"y":3}}}}
+copy-opens-two-levels-down-a-closed-recursive-path-in-the-document-above	gens	x: copy($.T) & {a: 1, k: {a: 1, k: {a: 1, y: 3}}}\nT: close({a: 1, k?: $.T})	{"T":{"a":1},"x":{"a":1,"k":{"a":1,"k":{"a":1,"y":3}}}}
+copy-keeps-the-value-of-a-closed-recursive-path-below	verdict	T: close({a: 1, k?: $.T})\nx: copy($.T)	{"x":{"a":1,"k":{"a":2}}}	{"verdict":"invalid"}
+copy-keeps-the-value-of-a-closed-recursive-path-above	verdict	x: copy($.T)\nT: close({a: 1, k?: $.T})	{"x":{"a":1,"k":{"a":2}}}	{"verdict":"invalid"}
+copy-keeps-the-value-of-a-closed-recursive-path-in-the-document-below	errc	T: close({a: 1, k?: $.T})\nx: copy($.T) & {a: 1, k: {a: 2}}	scalar_value
+copy-keeps-the-value-of-a-closed-recursive-path-in-the-document-above	errc	x: copy($.T) & {a: 1, k: {a: 2}}\nT: close({a: 1, k?: $.T})	scalar_value
+open-of-a-closed-recursive-path-below	verdict	T: close({a: 1, k?: $.T})\nx: open($.T)	{"x":{"a":1,"z":2}}	{"verdict":"valid"}
+open-of-a-closed-recursive-path-above	verdict	x: open($.T)\nT: close({a: 1, k?: $.T})	{"x":{"a":1,"z":2}}	{"verdict":"valid"}
+open-of-a-closed-recursive-path-in-the-document-below	gens	T: close({a: 1, k?: $.T})\nx: open($.T) & {a: 1, z: 2}	{"T":{"a":1},"x":{"a":1,"z":2}}
+open-of-a-closed-recursive-path-in-the-document-above	gens	x: open($.T) & {a: 1, z: 2}\nT: close({a: 1, k?: $.T})	{"T":{"a":1},"x":{"a":1,"z":2}}
+open-of-each-level-of-a-closed-recursive-path-below	verdict	T: close({a: 1, k?: $.T})\nx: open($.T)	{"x":{"a":1,"z":2,"k":{"a":1,"y":3}}}	{"verdict":"valid"}
+open-of-each-level-of-a-closed-recursive-path-above	verdict	x: open($.T)\nT: close({a: 1, k?: $.T})	{"x":{"a":1,"z":2,"k":{"a":1,"y":3}}}	{"verdict":"valid"}
+open-of-each-level-of-a-closed-recursive-path-in-the-document-below	gens	T: close({a: 1, k?: $.T})\nx: open($.T) & {a: 1, z: 2, k: {a: 1, y: 3}}	{"T":{"a":1},"x":{"a":1,"k":{"a":1,"y":3},"z":2}}
+open-of-each-level-of-a-closed-recursive-path-in-the-document-above	gens	x: open($.T) & {a: 1, z: 2, k: {a: 1, y: 3}}\nT: close({a: 1, k?: $.T})	{"T":{"a":1},"x":{"a":1,"k":{"a":1,"y":3},"z":2}}
+open-of-two-levels-down-a-closed-recursive-path-below	verdict	T: close({a: 1, k?: $.T})\nx: open($.T)	{"x":{"a":1,"k":{"a":1,"k":{"a":1,"y":3}}}}	{"verdict":"valid"}
+open-of-two-levels-down-a-closed-recursive-path-above	verdict	x: open($.T)\nT: close({a: 1, k?: $.T})	{"x":{"a":1,"k":{"a":1,"k":{"a":1,"y":3}}}}	{"verdict":"valid"}
+open-of-two-levels-down-a-closed-recursive-path-in-the-document-below	gens	T: close({a: 1, k?: $.T})\nx: open($.T) & {a: 1, k: {a: 1, k: {a: 1, y: 3}}}	{"T":{"a":1},"x":{"a":1,"k":{"a":1,"k":{"a":1,"y":3}}}}
+open-of-two-levels-down-a-closed-recursive-path-in-the-document-above	gens	x: open($.T) & {a: 1, k: {a: 1, k: {a: 1, y: 3}}}\nT: close({a: 1, k?: $.T})	{"T":{"a":1},"x":{"a":1,"k":{"a":1,"k":{"a":1,"y":3}}}}
+copy-opens-a-sealed-member-of-a-recursive-path-below	verdict	T: {a: 1, u: close({v: 1}), k?: $.T}\nx: copy($.T)	{"x":{"a":1,"u":{"v":1,"z":1}}}	{"verdict":"valid"}
+copy-opens-a-sealed-member-of-a-recursive-path-above	verdict	x: copy($.T)\nT: {a: 1, u: close({v: 1}), k?: $.T}	{"x":{"a":1,"u":{"v":1,"z":1}}}	{"verdict":"valid"}
+copy-opens-a-sealed-member-of-a-recursive-path-in-the-document-below	gens	T: {a: 1, u: close({v: 1}), k?: $.T}\nx: copy($.T) & {a: 1, u: {v: 1, z: 1}}	{"T":{"a":1,"u":{"v":1}},"x":{"a":1,"u":{"v":1,"z":1}}}
+copy-opens-a-sealed-member-of-a-recursive-path-in-the-document-above	gens	x: copy($.T) & {a: 1, u: {v: 1, z: 1}}\nT: {a: 1, u: close({v: 1}), k?: $.T}	{"T":{"a":1,"u":{"v":1}},"x":{"a":1,"u":{"v":1,"z":1}}}
+copy-opens-a-sealed-member-a-level-down-a-recursive-path-below	verdict	T: {a: 1, u: close({v: 1}), k?: $.T}\nx: copy($.T)	{"x":{"a":1,"u":{"v":1},"k":{"a":1,"u":{"v":1,"z":1}}}}	{"verdict":"valid"}
+copy-opens-a-sealed-member-a-level-down-a-recursive-path-above	verdict	x: copy($.T)\nT: {a: 1, u: close({v: 1}), k?: $.T}	{"x":{"a":1,"u":{"v":1},"k":{"a":1,"u":{"v":1,"z":1}}}}	{"verdict":"valid"}
+copy-opens-a-sealed-member-a-level-down-a-recursive-path-in-the-document-below	gens	T: {a: 1, u: close({v: 1}), k?: $.T}\nx: copy($.T) & {a: 1, u: {v: 1}, k: {a: 1, u: {v: 1, z: 1}}}	{"T":{"a":1,"u":{"v":1}},"x":{"a":1,"k":{"a":1,"u":{"v":1,"z":1}},"u":{"v":1}}}
+copy-opens-a-sealed-member-a-level-down-a-recursive-path-in-the-document-above	gens	x: copy($.T) & {a: 1, u: {v: 1}, k: {a: 1, u: {v: 1, z: 1}}}\nT: {a: 1, u: close({v: 1}), k?: $.T}	{"T":{"a":1,"u":{"v":1}},"x":{"a":1,"k":{"a":1,"u":{"v":1,"z":1}},"u":{"v":1}}}
+open-of-a-sealed-member-a-level-down-a-recursive-path-below	verdict	T: {a: 1, u: close({v: 1}), k?: $.T}\nx: open($.T)	{"x":{"a":1,"u":{"v":1},"k":{"a":1,"u":{"v":1,"z":1}}}}	{"verdict":"valid"}
+open-of-a-sealed-member-a-level-down-a-recursive-path-above	verdict	x: open($.T)\nT: {a: 1, u: close({v: 1}), k?: $.T}	{"x":{"a":1,"u":{"v":1},"k":{"a":1,"u":{"v":1,"z":1}}}}	{"verdict":"valid"}
+open-of-a-sealed-member-a-level-down-a-recursive-path-in-the-document-below	gens	T: {a: 1, u: close({v: 1}), k?: $.T}\nx: open($.T) & {a: 1, u: {v: 1}, k: {a: 1, u: {v: 1, z: 1}}}	{"T":{"a":1,"u":{"v":1}},"x":{"a":1,"k":{"a":1,"u":{"v":1,"z":1}},"u":{"v":1}}}
+open-of-a-sealed-member-a-level-down-a-recursive-path-in-the-document-above	gens	x: open($.T) & {a: 1, u: {v: 1}, k: {a: 1, u: {v: 1, z: 1}}}\nT: {a: 1, u: close({v: 1}), k?: $.T}	{"T":{"a":1,"u":{"v":1}},"x":{"a":1,"k":{"a":1,"u":{"v":1,"z":1}},"u":{"v":1}}}
+copy-keeps-the-seal-in-a-template-of-a-closed-recursive-path-below	verdict	T: close({a: 1, k?: [&: $.T]})\nx: copy($.T)	{"x":{"a":1,"k":[{"a":1,"z":1}]}}	{"verdict":"invalid"}
+copy-keeps-the-seal-in-a-template-of-a-closed-recursive-path-above	verdict	x: copy($.T)\nT: close({a: 1, k?: [&: $.T]})	{"x":{"a":1,"k":[{"a":1,"z":1}]}}	{"verdict":"invalid"}
+copy-keeps-the-seal-in-a-template-of-a-closed-recursive-path-in-the-document-below	err	T: close({a: 1, k?: [&: $.T]})\nx: copy($.T) & {a: 1, k: [{a: 1, z: 1}]}	at path $.x.k.0.z
+copy-keeps-the-seal-in-a-template-of-a-closed-recursive-path-in-the-document-above	err	x: copy($.T) & {a: 1, k: [{a: 1, z: 1}]}\nT: close({a: 1, k?: [&: $.T]})	at path $.x.k.0
+copy-beside-its-closed-recursive-path-below	verdict	T: close({a: 1, k?: $.T})\nx: copy($.T) & $.T	{"x":{"a":1,"z":2,"k":{"a":1,"y":3}}}	{"verdict":"invalid"}
+copy-beside-its-closed-recursive-path-above	verdict	x: copy($.T) & $.T\nT: close({a: 1, k?: $.T})	{"x":{"a":1,"z":2,"k":{"a":1,"y":3}}}	{"verdict":"invalid"}
+copy-beside-its-closed-recursive-path-in-the-document-below	err	T: close({a: 1, k?: $.T})\nx: copy($.T) & $.T & {a: 1, z: 2, k: {a: 1, y: 3}}	at path $.x.z
+copy-beside-its-closed-recursive-path-in-the-document-above	err	x: copy($.T) & $.T & {a: 1, z: 2, k: {a: 1, y: 3}}\nT: close({a: 1, k?: $.T})	at path $.x
+lone-default-of-a-copy-of-a-sealed-recursive-path-below	verdict	T: close({a: 1, k?: $.T})\nx: *copy($.T)	{"x":{"a":2,"z":1,"k":{"a":3,"z":1}}}	{"verdict":"valid"}
+lone-default-of-a-copy-of-a-sealed-recursive-path-above	verdict	x: *copy($.T)\nT: close({a: 1, k?: $.T})	{"x":{"a":2,"z":1,"k":{"a":3,"z":1}}}	{"verdict":"valid"}
+lone-default-of-a-copy-of-a-sealed-recursive-path-in-the-document-below	gens	T: close({a: 1, k?: $.T})\nx: *copy($.T) & {a: 2, z: 1, k: {a: 3, z: 1}}	{"T":{"a":1},"x":{"a":2,"k":{"a":3,"z":1},"z":1}}
+lone-default-of-a-copy-of-a-sealed-recursive-path-in-the-document-above	gens	x: *copy($.T) & {a: 2, z: 1, k: {a: 3, z: 1}}\nT: close({a: 1, k?: $.T})	{"T":{"a":1},"x":{"a":2,"k":{"a":3,"z":1},"z":1}}
+open-under-a-close-of-a-closed-recursive-path-below	verdict	T: close({a: 1, k?: $.T})\nx: close({n: open($.T)})	{"x":{"n":{"a":1,"z":2,"k":{"a":1,"y":3}}}}	{"verdict":"valid"}
+open-under-a-close-of-a-closed-recursive-path-above	verdict	x: close({n: open($.T)})\nT: close({a: 1, k?: $.T})	{"x":{"n":{"a":1,"z":2,"k":{"a":1,"y":3}}}}	{"verdict":"valid"}
+open-under-a-close-of-a-closed-recursive-path-in-the-document-below	gens	T: close({a: 1, k?: $.T})\nx: close({n: open($.T)}) & {n: {a: 1, z: 2, k: {a: 1, y: 3}}}	{"T":{"a":1},"x":{"n":{"a":1,"k":{"a":1,"y":3},"z":2}}}
+open-under-a-close-of-a-closed-recursive-path-in-the-document-above	gens	x: close({n: open($.T)}) & {n: {a: 1, z: 2, k: {a: 1, y: 3}}}\nT: close({a: 1, k?: $.T})	{"T":{"a":1},"x":{"n":{"a":1,"k":{"a":1,"y":3},"z":2}}}
+closed-recursive-path-refuses	verdict	T: close({a: 1, k?: $.T})\nx: $.T	{"x":{"a":1,"z":2}}	{"verdict":"invalid"}
+closed-recursive-path-refuses-a-level-down	verdict	T: close({a: 1, k?: $.T})\nx: $.T	{"x":{"a":1,"k":{"a":1,"y":3}}}	{"verdict":"invalid"}
+copy-beside-its-closed-path-before	verdict	T: close({a: 1})\nx: copy($.T) & $.T	{"x":{"a":1,"z":2}}	{"verdict":"invalid"}
+copy-beside-its-closed-path-after	verdict	T: close({a: 1})\nx: $.T & copy($.T)	{"x":{"a":1,"z":2}}	{"verdict":"invalid"}
+close-over-a-copy-of-a-closed-recursive-name-below	verdict	%T = close({a: 1, k?: %T})\nx: close(copy(%T))	{"x":{"a":1,"z":2}}	{"verdict":"invalid"}
+close-over-a-copy-of-a-closed-recursive-name-a-level-down-below	verdict	%T = close({a: 1, k?: %T})\nx: close(copy(%T))	{"x":{"a":1,"k":{"a":1,"z":2}}}	{"verdict":"invalid"}
+close-beside-a-copy-of-a-closed-recursive-name-below	verdict	%T = close({a: 1, k?: %T})\nx: copy(%T) & close()	{"x":{"a":1,"z":2}}	{"verdict":"invalid"}
+close-over-a-member-that-copies-a-closed-recursive-name-below	verdict	%T = close({a: 1, k?: %T})\nx: close({n: copy(%T)})	{"x":{"n":{"a":1,"z":2}}}	{"verdict":"invalid"}
+copy-of-a-close-over-a-copy-of-a-closed-recursive-name-below	verdict	%T = close({a: 1, k?: %T})\nx: copy(close(copy(%T)))	{"x":{"a":1,"k":{"a":1,"z":2}}}	{"verdict":"valid"}
+close-over-a-copy-of-a-closed-recursive-name-above	verdict	x: close(copy(%T))\n%T = close({a: 1, k?: %T})	{"x":{"a":1,"z":2}}	{"verdict":"invalid"}
+close-over-a-copy-of-a-closed-recursive-name-a-level-down-above	verdict	x: close(copy(%T))\n%T = close({a: 1, k?: %T})	{"x":{"a":1,"k":{"a":1,"z":2}}}	{"verdict":"invalid"}
+close-beside-a-copy-of-a-closed-recursive-name-above	verdict	x: copy(%T) & close()\n%T = close({a: 1, k?: %T})	{"x":{"a":1,"z":2}}	{"verdict":"invalid"}
+close-over-a-member-that-copies-a-closed-recursive-name-above	verdict	x: close({n: copy(%T)})\n%T = close({a: 1, k?: %T})	{"x":{"n":{"a":1,"z":2}}}	{"verdict":"invalid"}
+copy-of-a-close-over-a-copy-of-a-closed-recursive-name-above	verdict	x: copy(close(copy(%T)))\n%T = close({a: 1, k?: %T})	{"x":{"a":1,"k":{"a":1,"z":2}}}	{"verdict":"valid"}
+close-over-a-copy-of-a-closed-recursive-path-below	verdict	T: close({a: 1, k?: $.T})\nx: close(copy($.T))	{"x":{"a":1,"z":2}}	{"verdict":"invalid"}
+close-over-a-copy-of-a-closed-recursive-path-a-level-down-below	verdict	T: close({a: 1, k?: $.T})\nx: close(copy($.T))	{"x":{"a":1,"k":{"a":1,"z":2}}}	{"verdict":"invalid"}
+close-beside-a-copy-of-a-closed-recursive-path-below	verdict	T: close({a: 1, k?: $.T})\nx: copy($.T) & close()	{"x":{"a":1,"z":2}}	{"verdict":"invalid"}
+close-over-a-member-that-copies-a-closed-recursive-path-below	verdict	T: close({a: 1, k?: $.T})\nx: close({n: copy($.T)})	{"x":{"n":{"a":1,"z":2}}}	{"verdict":"invalid"}
+copy-of-a-close-over-a-copy-of-a-closed-recursive-path-below	verdict	T: close({a: 1, k?: $.T})\nx: copy(close(copy($.T)))	{"x":{"a":1,"k":{"a":1,"z":2}}}	{"verdict":"valid"}
+close-over-a-copy-of-a-closed-recursive-path-above	verdict	x: close(copy($.T))\nT: close({a: 1, k?: $.T})	{"x":{"a":1,"z":2}}	{"verdict":"invalid"}
+close-over-a-copy-of-a-closed-recursive-path-a-level-down-above	verdict	x: close(copy($.T))\nT: close({a: 1, k?: $.T})	{"x":{"a":1,"k":{"a":1,"z":2}}}	{"verdict":"invalid"}
+close-beside-a-copy-of-a-closed-recursive-path-above	verdict	x: copy($.T) & close()\nT: close({a: 1, k?: $.T})	{"x":{"a":1,"z":2}}	{"verdict":"invalid"}
+close-over-a-member-that-copies-a-closed-recursive-path-above	verdict	x: close({n: copy($.T)})\nT: close({a: 1, k?: $.T})	{"x":{"n":{"a":1,"z":2}}}	{"verdict":"invalid"}
+copy-of-a-close-over-a-copy-of-a-closed-recursive-path-above	verdict	x: copy(close(copy($.T)))\nT: close({a: 1, k?: $.T})	{"x":{"a":1,"k":{"a":1,"z":2}}}	{"verdict":"valid"}
+closed-recursive-name-beside-its-copy	verdict	%T = close({a: 1, k?: %T})\nx: %T & copy(%T)	{"x":{"a":1,"z":2}}	{"verdict":"invalid"}
+closed-recursive-path-beside-its-copy	verdict	T: close({a: 1, k?: $.T})\nx: $.T & copy($.T)	{"x":{"a":1,"z":2}}	{"verdict":"invalid"}
+closed-recursive-path-beside-its-copy-above	verdict	x: $.T & copy($.T)\nT: close({a: 1, k?: $.T})	{"x":{"a":1,"z":2}}	{"verdict":"invalid"}
+closed-recursive-name-beside-its-open	verdict	x: %T & open(%T)\n%T = close({a: 1, k?: %T})	{"x":{"a":1,"z":2}}	{"verdict":"invalid"}
+open-of-a-closed-recursive-name-beside-its-copy	verdict	%T = close({a: 1, k?: %T})\nx: copy(open(%T)) & open(%T)	{"x":{"a":1,"z":2}}	{"verdict":"valid"}
+open-of-a-closed-recursive-name-beside-its-copy-after	verdict	%T = close({a: 1, k?: %T})\nx: open(%T) & copy(open(%T))	{"x":{"a":1,"z":2}}	{"verdict":"valid"}
+copy-beside-its-path-to-a-path-before	verdict	x: $.y & copy($.y)\ny: $.w\nw: close({a: 1})	{"x":{"a":1,"z":2}}	{"verdict":"invalid"}
+copy-beside-its-path-to-a-path-after	verdict	x: copy($.y) & $.y\ny: $.w\nw: close({a: 1})	{"x":{"a":1,"z":2}}	{"verdict":"invalid"}
+copy-beside-its-path-to-a-chain	verdict	x: $.y & copy($.y)\ny: $.v\nv: $.w\nw: close({a: 1})	{"x":{"a":1,"z":2}}	{"verdict":"invalid"}
+copy-beside-its-relative-recursion	verdict	T: close({a: 1, k?: ..T})\nx: copy(.T) & .T	{"x":{"a":1,"z":2}}	{"verdict":"invalid"}
+relative-recursion-beside-its-copy	verdict	x: .T & copy(.T)\nT: close({a: 1, k?: ..T})	{"x":{"a":1,"z":2}}	{"verdict":"invalid"}
+choice-of-a-closed-path-and-its-copy	verdict	x: $.T | copy($.T)\nT: close({a: 1})	{"x":{"a":1,"z":2}}	{"verdict":"valid"}

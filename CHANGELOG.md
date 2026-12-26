@@ -393,6 +393,41 @@ lockfile that pins a package with such a copy needs `aontu sync` again.
 Rows: `copy-opens-*`, `copy-keeps-*` and `copy-of-a-closed-*` of
 `test/spec/seal.tsv`.
 
+### A `copy()` and an `open()` of a recursive name reach each level
+
+Both engines (ruling 164). A name or a path that leads back to itself
+closed each level again as it unfolded, whatever stood around it, so
+`copy()` and `open()` of a closed one left it closed. Now they reach each
+level, as they reach any other value, and what a member writes too. A
+seal in a spread's template stays.
+
+With `%T = close({a: 1, k?: %T})`, and the data under `x`:
+
+| Document and data | 0.77.1 | Now |
+|---|---|---|
+| `x: copy(%T)` with `{a: 1, z: 2}` | `closed` at `$.x.z` | valid |
+| the same with `{a: 1, k: {a: 1, y: 3}}` | `closed` at `$.x.k.y` | valid |
+| `x: open(%T)` with `{a: 1, z: 2}` | `closed` at `$.x.z` | valid |
+| `x: %T` with `{a: 1, z: 2}` | `closed` at `$.x.z` | the same |
+| `x: close(copy(%T))` with `{a: 1, z: 2}` | `closed` at `$.x.z` | the same |
+
+- **Subsumption sees the open levels.** `x: %T` subsumed `x: copy(%T)`,
+  and does not now. `x: copy(%T)` covers the same name without its
+  `close()`, which was a `does_not_subsume`.
+- **The JSON Schema export writes the open one apart.** `x: copy(%T)` was
+  a `$ref` to the closed definition. It is a `$ref` to `T_copy`, and
+  `open(%T)` to `T_open`, where the definition holds a seal.
+- **Such a document has a new hash.** The canonical form of a recursion
+  names the call around it, as in `copy(%T)`. A lockfile that pins a
+  package with one needs `aontu sync` again.
+- **A copy beside its own path opens nothing.** With `T: close({a: 1})`,
+  `x: copy($.T) & $.T` took any key of the data in `vet`. It refuses
+  them, as `x: $.T` does.
+
+Rows: `copy-*-recursive-*`, `open-*-recursive-*`,
+`close-*-recursive-*` and `copy-beside-its-closed-path-*` of `test/spec/seal.tsv`, and the last
+rows of `test/spec/recursion.tsv` and `test/spec/jsonschema.tsv`.
+
 ## 0.77.1 — 2026-12-25
 
 The defects found in 0.77.0, fixed in both engines, and the first
