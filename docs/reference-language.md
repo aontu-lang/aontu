@@ -850,6 +850,34 @@ The type is `super(x)`, so the rule reaches every kind of
 default: `super(integer)` is `number`, so `a:*integer & 7` narrows and
 `a:*integer & "s"` refuses.
 
+**A default that holds a recursive name takes each level's own parent
+type.** The name unfolds one level where it meets a value, and that level
+is lifted, its paths read on their own as the default's are. The recursion
+inside it is lifted in turn where the data reach it, so data of the parent
+type are taken to any depth:
+
+```aontu
+%t = {k: 1, b?: %t}
+x: *{a: %t}
+x: {a: {k: 2, b: {k: 3}}}
+```
+
+```json
+{"x":{"a":{"b":{"k":3},"k":2}}}
+```
+
+The parent type of `%t` here is what `%s = {k: integer, b?: %s}` names. So
+`{a: {b: {k: 2}}}` is `incomplete` under `aontu vet`, since no level gives
+its own `k`, and `{a: {b: 1}}` is `invalid`. This holds wherever a default
+holds the recursion: as its whole value, in a list or a template, in an arm
+of a choice, through a second name, and through a path to a recursive
+`type()`. The one exception is a path into the place it stands in, as in
+`x: *{k: 1, b?: $.x}` or `x: *{k: 1, b?: ..x}`. That place holds the data
+as well as the default, so its lift stays unmade and data at `x.b` are
+`incomplete`. Ruling 169 set
+this, and the `pref-lone-recursive-*` rows in
+[`test/spec/pref.tsv`](../test/spec/pref.tsv) hold both engines to it.
+
 **Two defaults of the same rank must agree.** `a:*1` beside `a:*7` is
 `pref_rank_clash`, in that spelling and in `a:*1|*7`: the disagreement
 is between the DEFAULTS, and the fix is to rank one of them (`**`).
@@ -2703,6 +2731,12 @@ document passes and the second doesn't. For a template that repeats at
 any depth, name it from the top, `k?: $.t`, or declare it,
 `%T = {v: integer, k?: %T}`.
 
+A default changes none of this. With `t: type({v: 1, k?: ..t})` and
+`x: *$.t`, the data `{v: 2}` are of the parent type and `valid`. The data
+`{v: 2, k: {v: 3}}` reach a level whose `..t` names nothing, so they are
+`no_path` at `$.x.k.k`. The rows `pref-lone-relative-recursion-*` in
+[`test/spec/pref.tsv`](../test/spec/pref.tsv) hold both engines to it.
+
 [Subsumption](#recursive-positions) and the JSON Schema export find no
 one definition in the relative form, since its levels differ, and answer
 `undecided` and `lossy` there.
@@ -3645,6 +3679,12 @@ c: ["x"] + each(["y"], _)
 A list with a scalar is not a sum: in either order it stays an
 unresolved `+` and does not generate (`mapval_no_gen` at the field).
 
+**A `+` over a refused operand is that refusal.** The document reports
+it once, with the code and the place of the operand, so
+`x: 1 + $nosuch` answers `unknown_var` and `x: 1 + 50%` answers
+`bare_punct`. A written `nil` is no refusal, and `1 + nil` does not
+generate (`mapval_no_gen`).
+
 **A path into a `+` that waits names nothing.** A `+` that waits
 supplies no member and no element, whatever its operands are, so a path
 that reads a step into one is the schema's error (`no_path`), even where
@@ -3771,7 +3811,9 @@ Example: `v: bytes("68656c6c6f", "hex")` generates `"aGVsbG8="`, and `v: bytes` 
 
 Seal a map/list against extra keys, at every depth beneath it. With
 no argument, seal whatever map or list it meets: `close() & {}` is a
-closed empty map.
+closed empty map. In a name's body it seals what the name meets where
+it's used: with `%Y = close() & {b:1}`, `%Y & {c:1}` is `{b:1,c:1}`,
+closed to a third key.
 
 Example: see [closed values](#closed-values-close--open)
 
@@ -4374,7 +4416,8 @@ admits several container kinds (`len(n)` constrains strings, lists
 and maps alike). Two edges are pinned in `test/spec/super.tsv`: a
 recursion residual met by `super` stays a symbolic call (the finite
 spelling of a lift that is itself recursive) which generation
-refuses like any unresolved call, and `super(null)` answers the null
+refuses like any unresolved call, where a default's own parent type
+[unfolds with the data](#preference--default-), and `super(null)` answers the null
 kind, which canon prints as `null`, the same spelling as the value.
 
 The definition answers `super` with `Val.super` in [`spec/Aontu/Syntax.lean`](../spec/Aontu/Syntax.lean), which `callTerm` in [`spec/Aontu/Verdict.lean`](../spec/Aontu/Verdict.lean) applies to the argument before its normal form. A preference therefore lifts to its value's parent at any depth, so `super({a: *1})` is `{a: integer}`.
@@ -5935,7 +5978,7 @@ The three profile models are described [after the system vocabulary](#the-aontu-
 
 A name that begins `aontu:` is a **language-supplied model**, and it
 resolves from the engine's own table and nowhere else: the memory,
-module, file and package legs are never asked, so no file can shadow
+module and file legs are never asked, so no file can shadow
 one, and a name the engine does not serve is refused naming the set
 rather than looked for on disk.
 
@@ -6166,7 +6209,7 @@ leading zeroes" is impossible to write there rather than merely
 forbidden.
 
 `@"aontu:system"` is **bundled with the engine** (no filesystem, no
-package resolution) so it resolves under every include capability
+package store) so it resolves under every include capability
 except `'none'`, which denies every include by definition. It is
 **experimental** until the vocabulary can be versioned by canon-hash.
 
@@ -7653,6 +7696,12 @@ it does not, a bigdecimal stays exact, and any other number is a
 float. A float that writes no fraction, such as `2.0`, is the integer
 `2` to the expression.
 
+A value in the expression that the engine refuses where it is written,
+such as an elided value or the bare `50%`, is refused with its own code
+and framed there. Its path is the field's, then `custom`, then its
+place in the expression, so `v: 1 & gen({custom: {b: 50%}})` fails at
+`$.v.custom.b`, wherever the call stands.
+
 The expression stands alone. It reads the hole and nothing else of the
 document, so a reference in it names nothing, and `key()` is not the
 member's key. It is written in the `gen` call's own map: a hole in a
@@ -7808,6 +7857,38 @@ close([1,2]) & [1,2,3]          → error: closed
 close({x:{y:1}}) & {x:{z:2}}    → error: closed
 close({x:1}) & close({y?:2})    → error: closed
 ```
+
+**A bare `close()` seals the place it stands at.** With no argument, the
+call seals what every term at its place makes together, so `close() &
+{b:1} & {c:1}` holds `b` and `c` and refuses a third key. A
+[name](#aliases-) stands for what it's written as, so a bare `close()`
+in its body is read where the name is used, and each use seals its own
+value:
+
+```aontu
+%Y = close() & { b:1 }
+x: %Y & { c:1 }
+y: %Y
+```
+
+```json
+{"x":{"b":1,"c":1},"y":{"b":1}}
+```
+
+`close(v)` seals `v` before the name meets anything, and a path copies a
+value its place has sealed already. With `%C = close({b:1})` and
+`z: close() & {b:1}` declared, and the `%Y` above:
+
+```
+%Y & {c:1} & close({b:1})       → error: closed
+%C & {c:1}                      → error: closed
+$.z & {c:1}                     → error: closed
+```
+
+Rows `bare-close-in-a-name` on of
+[`test/spec/alias.tsv`](../test/spec/alias.tsv) and
+`vet-bare-close-in-a-name-seals-the-meet` on of
+[`test/spec/vet.tsv`](../test/spec/vet.tsv) hold both engines to it.
 
 **A member of a closed map may read a member beside it.** A seal
 changes which keys a map takes and nothing about the values it holds,
@@ -8141,8 +8222,20 @@ $ aontu main.aontu
 }
 ```
 
-Source files use the `.aontu` extension. When the path has no
-extension, that one is supplied, so `@"foo"` resolves `foo.aontu`.
+Source files use the `.aontu` extension. A path whose last segment has
+an extension names that one file. A path without one, `@"foo"`, names
+three, and the first that is there is read:
+
+1. `foo`, which is then refused, since a file with no extension has no
+   reader;
+2. `foo.aontu`;
+3. `foo/index.aontu`.
+
+No other file is looked for: not in a `node_modules` folder, nor in the
+folders above, nor under another name. Where none of them is there, the
+include is refused as `multisource_not_found`. A file an npm package
+ships is included by its path, `@"./node_modules/dep/d.aontu"`, or
+imported as [a package](#modules).
 
 **The extension decides what the file is**, and it says which of four
 things:
@@ -8351,10 +8444,9 @@ A **relative** path resolves against a configurable base directory: the
 it via `NewWithBase` (the TypeScript API via the `path` option). A
 relative load *inside* a loaded file resolves against **that file's own
 directory**, so a chain of files (a → b → c) each resolves relative to
-itself. Absolute paths ignore the base. Resolution tries, in order, an
-in-memory resolver,
-the filesystem, then package resolution (see
-[API reference](reference-api.md#aontuoptions)). A conflict between a loaded
+itself. Absolute paths ignore the base. A path is read from the
+filesystem, or under a `{mem}` [trust profile](trust.md) from the
+virtual files it holds, by the same three names. A conflict between a loaded
 value and a local one is a normal unification
 error.
 
@@ -8524,6 +8616,10 @@ dep: "corp.example/schemas/common": v: "1.0.0"
 publish: public
 ```
 
+A `pkg.aontu` that does not evaluate refuses the import that reads it,
+as [`package_invalid`](reference-packages.md#what-pkgaontu-declares),
+and is never read as declaring nothing.
+
 `aontu_meta/pkg-lock.aontu` is machine-written in **canonical form**: a
 line for each entry, sorted by key, so a diff names the packages that
 moved, and (its leaves being scalars) the whole is valid JSON.
@@ -8568,11 +8664,12 @@ not consulted at all: a confined evaluation sees the
 `aontu_meta/vendor/` of the projects inside the root and nothing else,
 which is what confinement means.
 
-**A vendored package is a project inside a project.** It carries its
-own `pkg.aontu`, and its imports resolve from its own directory and then
-from every project enclosing it, which is where `sync` put its
-dependencies. The vendor tree is flat: a dependency of a dependency sits
-beside its dependant, never inside it.
+**The importing project answers for the whole closure.** A package's
+imports resolve by the lockfile and the vendor tree of the project that
+imported it, never by a lockfile of the package's own. The vendor tree
+is flat: a dependency of a dependency sits beside its dependant, never
+inside it, and each package is there once. A package's own `pkg.aontu`
+still says what its aliases name and what its includes read.
 
 **The lockfile is maintained by tooling, not by hand.** `aontu sync`
 walks the closure and resolves it by **minimum version selection**:
@@ -8850,7 +8947,9 @@ stays. A comment that ends a line of code stays on that line, **two
 spaces after the last token**, whatever the author left there, because
 a single space reads as part of the value. Trailing comments are not
 aligned into a column beyond that: the gap is measured from the token
-and never from the widest line. A comment
+and never from the widest line. Where a map loses its braces, the
+comment behind its closer joins the one on its last entry, two spaces
+between them: `b: 1  # inner  # outer`. A comment
 inside a container puts the container on several lines, which is the
 only way the comment keeps its place; a comment on the line that opens
 a block stays there under the same rule, `server: {  # what the edge
@@ -9238,18 +9337,30 @@ document leaves the value out. An elided value in an alias
 declaration is refused too, even where nothing uses the name, as
 [Aliases](#aliases-) describes.
 
-The engine refuses an elided value wherever the document writes it,
-even in a value nothing generates. That includes a value `type()` or
-`hide()` marks, a template no member takes, a branch a disjunction
-does not take, a result a `match` does not take, the schema of a trial,
-and the template of a generator. Generation refuses an elided value it
-reaches. The engine refuses one it does not reach once the rest of the
-document generates, at the elided value's own path, framed where its
-value was due. A template's members stand under `&` in that path, and
-a call's arguments stand where the call does. Of several, the engine
-reports the least by path. So `t: {&: {x:}}` fails at `$.t.&.x`, and
-`a: *1 | {x:}` at `$.a.x`. `aontu vet` refuses them the same way in the
-schema and in the data.
+**A value the parse refuses is refused wherever it is written.** The
+engine refuses it even in a value nothing generates. The rule covers an
+elided value and every other value the parse gives an error code, such
+as `50%` (`bare_punct`) or `1e999` (`not_number`). It holds in a value
+`type()` or `hide()` marks, a template no member takes, a branch a
+disjunction does not take, a result a `match` does not take, and the
+template of a generator. Generation refuses such a value where it
+reaches one. The engine refuses one it does not reach once the rest of
+the document generates, with its own code at its own path, framed where
+it stands, or where its value was due when it is elided. A template's
+members stand under `&` in that path, and a call's arguments stand
+where the call does. Of several, the engine reports the least by path.
+So `t: {&: {x:}}` fails at `$.t.&.x`, and `a: *1 | {x: 50%}` at
+`$.a.x`. `aontu vet` refuses them the same way in the schema and in the
+data. A written `nil` is a value and not a refusal of the parse, so
+`a: *1 | nil` gives `1`. The canonical form, `aontu hash` and
+`aontu fmt` generate nothing, and refuse none of these.
+
+**A refused value in a check's argument refuses the check.** A
+constraint call such as `nof`, `when`, `rest`, `contains`, `must` or
+`neq` answers `invalid-arg` where the call stands when an argument holds
+a value the parse refuses, at any depth. The document reports that once,
+and not the value's own code. So `a: 1 & nof(0, {x: 50%})` fails at
+`$.a`, as it does in a template no member takes.
 
 Three things that look similar are not elisions and keep working: an
 explicit `a:null`, a colon chain (`a: b:1`, whose value is the nested

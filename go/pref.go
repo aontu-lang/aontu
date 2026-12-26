@@ -42,7 +42,7 @@ func newPref(v Val) *PrefVal {
 }
 
 func (p *PrefVal) resuper() {
-	p.superpeg = superOf(cp(p.path), p.lone())
+	p.superpeg = superOf(cp(p.path), p.lone(), func(*RefVal) Val { return nil })
 }
 
 func (p *PrefVal) regate(ctx *Ctx) {
@@ -119,8 +119,13 @@ func (p *PrefVal) ownOf(ctx *Ctx, alone Val) Val {
 // Ruling 40: the parent arm lifts the default as read on its own. A template reads its paths
 // at a member, so each meets one first, and the value that holds it is read again.
 func (p *PrefVal) parentArm(ctx *Ctx) Val {
+	return unite(ctx, p.typeOver(ctx, false), clonePath(p.superpeg, cp(p.path)))
+}
+
+// typeOver: in a recursion's level, a relative path the level doesn't read stays, and reads where it stands.
+func (p *PrefVal) typeOver(ctx *Ctx, level bool) Val {
 	own := p.own(ctx)
-	if nil == ctx.ownroot && (nil == own || unread(own)) {
+	if (level || nil == ctx.ownroot) && (nil == own || unread(own)) {
 		// In one document its peers are the schema's too, so what it can't read alone lifts as they let it read.
 		own = prefInnerPeg(p)
 	}
@@ -134,7 +139,12 @@ func (p *PrefVal) parentArm(ctx *Ctx) Val {
 			}
 		}
 	}
-	return unite(ctx, unprobe(superOf(cp(p.path), own)), clonePath(p.superpeg, cp(p.path)))
+	return unprobe(superOf(cp(p.path), own, func(ref *RefVal) Val {
+		if lift := liftedAt(ctx.root, ref); nil != lift || !level || !ref.isRelative() {
+			return lift
+		}
+		return instanceClone(ref, cp(ref.path))
+	}))
 }
 
 // A trial leaves on its peer what a path there reads and the marks the arm carries, so each meets a copy.

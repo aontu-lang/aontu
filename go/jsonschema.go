@@ -986,10 +986,109 @@ func schemaFromValRef(sc *schemaCtx, path []string, v Val) any {
 			return schemaRefTo(sc, def.target)
 		}
 	}
-	if sc.scratch {
-		return schemaBeside(sc, defs, own.schema)
+	out := own.schema
+	if !sc.scratch {
+		out = schemaWithRiders(schemaFromValInner(sc, path, v), v)
 	}
-	return schemaBeside(sc, defs, schemaWithRiders(schemaFromValInner(sc, path, v), v))
+	defs = slices.DeleteFunc(defs, func(def *schemaDef) bool { return outgrown(def.value, v) })
+	if 0 == len(defs) {
+		return out
+	}
+	return schemaBeside(sc, defs, out)
+}
+
+// outgrown reports whether a use adds a key to what a bare close() in its name's body seals, which the
+// definition then refuses.
+func outgrown(def, use Val) bool {
+	switch d := def.(type) {
+	case *MapVal:
+		if u, ok := use.(*MapVal); ok {
+			return slices.ContainsFunc(u.keys, func(k string) bool {
+				held := d.peg[k]
+				if nil == held {
+					held = d.spread
+				}
+				return outgrownAt(held, u.peg[k], d.dirSealed)
+			})
+		}
+	case *ListVal:
+		if u, ok := use.(*ListVal); ok {
+			for i, e := range u.peg {
+				held := d.spread
+				if i < len(d.peg) {
+					held = d.peg[i]
+				}
+				if outgrownAt(held, e, d.dirSealed) {
+					return true
+				}
+			}
+			return false
+		}
+	case *SealVal:
+		return false
+	}
+	return sealsBare(def)
+}
+
+func outgrownAt(held, use Val, sealed bool) bool {
+	if nil == held {
+		return sealed
+	}
+	return outgrown(held, use)
+}
+
+// unsealed is a name in a waiting meet without its bare close(), which seals the meet and no term of it.
+func unsealed(v Val) Val {
+	held := v
+	switch r := v.(type) {
+	case *RefVal:
+		held = r.expansion
+	case *MapVal, *ListVal, *DisjunctVal, *PrefVal:
+	default:
+		return v
+	}
+	if !sealsBare(held) {
+		return v
+	}
+	out := clonePath(held, cp(held.vpath()))
+	switch b := out.(type) {
+	case *MapVal:
+		b.closed, b.dirSealed = b.closed && !b.dirSealed, false
+		for _, k := range b.keys {
+			b.peg[k] = unsealed(b.peg[k])
+		}
+	case *ListVal:
+		b.closed, b.dirSealed = b.closed && !b.dirSealed, false
+		unsealAll(b.peg)
+	case *ConjunctVal:
+		unsealAll(b.peg)
+	case *DisjunctVal:
+		unsealAll(b.peg)
+	case *PrefVal:
+		b.peg = unsealed(b.peg)
+	}
+	return out
+}
+
+func unsealAll(vs []Val) {
+	for i, v := range vs {
+		vs[i] = unsealed(v)
+	}
+}
+
+func sealsBare(v Val) bool {
+	found := false
+	seen := map[Val]bool{}
+	var visit func(Val) bool
+	visit = func(t Val) bool {
+		found = found || sealish(t)
+		if rv, ok := t.(*RefVal); ok {
+			walkVals(rv.expansion, visit, seen)
+		}
+		return !found
+	}
+	walkVals(v, visit, seen)
+	return found
 }
 
 // schemaPlainOf is a value's schema as a scratch walk writes it, short of
@@ -1802,7 +1901,14 @@ func schemaFromValInner(sc *schemaCtx, path []string, v Val) any {
 	// A meet still waiting is each of its terms at once, as allOf is.
 	if cj, ok := v.(*ConjunctVal); ok {
 		all := make([]any, 0, len(cj.peg))
-		for _, t := range cj.peg {
+		terms := make([]Val, len(cj.peg))
+		for i, t := range cj.peg {
+			terms[i] = unsealed(t)
+		}
+		if !slices.Equal(terms, cj.peg) {
+			sc.lose(path, "close", schemaSealLost)
+		}
+		for _, t := range terms {
 			all = append(all, schemaFromVal(sc, path, t))
 		}
 		return map[string]any{"allOf": all}

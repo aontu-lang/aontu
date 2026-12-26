@@ -130,10 +130,9 @@ finding names the admissible alternatives in its schema site
 (`"name"|"-name"|"created_at"|"-created_at"`), and the script
 nearest-matches among them. A `closed` finding names the refused key,
 and the script nearest-matches it against the declared keys from
-`aontu model get --keys`. A `closed` finding's path is relative to the
-candidate document (`$.emial`) where a constraint finding's carries
-the anchor (`$.msg.CreateUserRequest.email`); the script accepts
-both spellings.
+`aontu model get --keys`. Every finding's path carries the anchor
+(`$.msg.CreateUserRequest.emial`), which the script takes off to find
+the key in the candidate document.
 
 ## What check.sh proves
 
@@ -189,12 +188,12 @@ both spellings.
     loop's "add what is missing" branch covers both.
 12. A misspelled key (`emial`) and a surplus key (`favourite_colour`)
     are refused with `[aontu/closed]`; each `closed` finding names the
-    key with its data position, relative to the document, and carries
-    no suggestion:
+    key, under the anchor, with its data position, and carries no
+    suggestion:
 
     ```
-    $.emial: closed [conflict]
-      [aontu/closed]: Cannot resolve value at path $.emial
+    $.msg.CreateUserRequest.emial: closed [conflict]
+      [aontu/closed]: Cannot resolve value at path $.msg.CreateUserRequest.emial
       data: data/create-user-surplus.json:2:12 ("alan.turing@example.com")
     ```
 

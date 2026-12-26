@@ -308,17 +308,22 @@ function callHolds(ctx, refpath) {
     return ctx._callAt === refpath.slice(0, at).join('\u0000') && undefined !== heldAt(ctx, refpath, at);
 }
 // Met with what they have; one a later meet could still narrow waits (null). A path read while they meet
-// takes only what is done there, as it can lead back here.
+// takes only what is done there, as it can lead back here, and one that does waits.
 function heldMet(ctx, mine, held, refpath, at) {
     let met = mine;
     let waits = true !== ctx.settle;
+    const around = ctx._meetsHeld ?? [];
+    const here = refpath.join('\u0000');
+    if (around.includes(here)) {
+        return null;
+    }
     const mctx = Object.create(ctx);
-    mctx._meetsHeld = true;
+    mctx._meetsHeld = [...around, here];
     for (const beside of besideArm(ctx, held, refpath, at)) {
         const theirs = below(beside);
         waits ||= undefined === theirs ? (0, PrefVal_1.lends)(...beside) : !theirs.done;
         if (undefined !== theirs && true !== met.isScalar && met.done &&
-            (theirs.done || true !== ctx._meetsHeld)) {
+            (theirs.done || 0 === around.length)) {
             met = (0, FuncBaseVal_1.trialUnify)(mctx, met.clone(ctx, { path: met.path }), (0, PrefVal_1.freshPeer)(ctx, theirs)) ?? met;
         }
     }
@@ -805,7 +810,7 @@ class RefVal extends FeatureVal_1.FeatureVal {
                     node = heldMet(ctx, node, held[0], refpath, held[1]);
                 }
             }
-            const fixroot = ctx._fixroot;
+            const fixroot = ctx._fixroot ?? (undefined === this.aliasKey ? undefined : ctx._names);
             if (this.absolute && !offtop && null != fixroot
                 && (nopath || pI !== refpath.length)) {
                 nopath = false;
@@ -928,7 +933,10 @@ class RefVal extends FeatureVal_1.FeatureVal {
                     else if (undefined === this.aliasKey) {
                         asData(out);
                     }
-                    (0, SealVal_1.fixSeals)(out, undefined === this.aliasKey);
+                    // A name stands for what it is written as, so a bare close() in its body is the place's (ruling 161).
+                    if (undefined === this.aliasKey) {
+                        (0, SealVal_1.fixSeals)(out);
+                    }
                     if (lifted) {
                         out = (0, SealVal_1.liftCopy)(out, typed && !this.copyFound);
                     }
@@ -1088,6 +1096,12 @@ class RefVal extends FeatureVal_1.FeatureVal {
             aliasname_2.ALIAS_NAME_RE.test((0, aliasname_2.aliasBareName)(this.peg[0])) ?
             this.peg[0] : undefined;
     }
+    // The value of the name it is, as it stands.
+    declared(ctx) {
+        const key = this.aliasKey;
+        return undefined === key ? undefined :
+            (0, RecurseVal_1.declaration)({ peg: [ctx.root, ctx._fixroot].filter((r) => null != r) }, key);
+    }
     // What the source spells: the key without its scope.
     get aliasName() {
         const key = this.aliasKey;
@@ -1133,6 +1147,6 @@ class RefVal extends FeatureVal_1.FeatureVal {
             this.prefix ? 'prefix' : '',
         ].filter(p => '' != p).join(',');
     }
-} /* node:coverage ignore next 14 */
+} /* node:coverage ignore next 17 */
 exports.RefVal = RefVal;
 //# sourceMappingURL=RefVal.js.map

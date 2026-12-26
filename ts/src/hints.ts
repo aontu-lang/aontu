@@ -408,6 +408,7 @@ const hints: Record<string, string> = {
   module_unpinned: 'An imported package that neither the lockfile nor a #hash pins is\nrefused: with no pin there is nothing to check its meaning against, so\nan edited or hand-copied vendor tree would be evaluated as the package.\nRun aontu sync to pin it; while developing it, --unpinned (local mode)\nloads it unchecked.\n \nExamples:\n  @"corp.example/s"        -> nil  # Not pinned: run aontu sync;\n  @"corp.example/s#aon1-…" -> {..} # ... a hash pins it inline;\n  aontu --unpinned main.aontu      # ... and local mode loads it unchecked.',
   module_depth: 'Module verification nested too deep. A pinned module is checked by\nEVALUATING it, and that evaluation resolves the module\'s own imports\n-- so a vendor tree that leads back to itself would recurse until the\nhost ran out of stack. The bound makes that a stated refusal rather\nthan a crash whose verdict depends on the machine.\n \nExamples:\n  @"corp.example/s"     -> {..}  # Ordinary nesting is far below it;\n  aontu pkg vendor              # ... rebuild a vendor tree that loops;\n  aontu hash <file>             # ... and check what it hashes to.',
   package_ext: 'A package file names the extensions its own includes read as text,\n`pkg.text_ext`, and as bytes, `pkg.bytes_ext`, and one of them cannot\nbe read: a list holds something that is no extension, or an extension\nis in both, and an include reads a file one way. An include that\nneeds the lists is refused until the package file is fixed.\n \nExamples:\n  pkg: { bytes_ext: ["png"] }                  # logo.png reads as bytes;\n  pkg: { text_ext: ["md"], bytes_ext: ["md"] } # ... md cannot be both;\n  pkg: { bytes_ext: "png" }                    # ... and a list is a list.',
+  package_invalid: 'A package\'s `pkg.aontu` was read to find its entry, the package an\nalias names or the extensions its includes read, and it does not\nevaluate, so what it declares is not known. The message names the\nfile, and the failure `aontu pkg.aontu` reports there. An import that\nneeds the file is refused until it evaluates.\n \nExamples:\n  pkg: { path: "corp.example/x", main: "x.aontu" } # Evaluates;\n  pkg: { path: "corp.example/x", main: 1 & 2 }     # ... a conflict;\n  pkg: { path: string }                            # ... no value.',
 
   // Unification errors
   'unify_no_src': 'No source provided for unification. Cannot unify without source values.',
@@ -1192,6 +1193,7 @@ const codeClasses: Record<string, string> = {
   module_local: 'parse',
   module_moved: 'parse',
   package_ext: 'parse',
+  package_invalid: 'parse',
   module_unpinned: 'parse',
 
   // G4 phase 5 -- the relation graph checks. Class `conflict`: the

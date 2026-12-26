@@ -34,6 +34,7 @@ class NilVal extends Val_1.Val {
         out.secondary = this.secondary;
         out.attempt = this.attempt;
         out.msg = this.msg;
+        out.attempt = this.attempt;
         // The hint reads the details, so a clone that dropped them left
         // `{name}` in the message. A struct copy carries them in Go.
         out.details = this.details;

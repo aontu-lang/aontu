@@ -26,7 +26,7 @@ export { BagVal, };
 export declare function templateKey(cj: any): string;
 export declare function keyTable<T = any>(): Record<string, T>;
 export declare function putKey(out: any, key: string, val: any): void;
-export declare function templateDeclares(bag: any): Val | undefined;
+export declare function templateDeclares(bag: any, ctx: AontuContext): Val | undefined;
 export declare function sizingResidue(v: any): {
     con: any;
     bag: any;

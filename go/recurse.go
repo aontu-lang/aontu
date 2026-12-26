@@ -28,6 +28,8 @@ type RecurseVal struct {
 	rel *RefVal
 	// Copied by a path, to where the relative one would name another place.
 	away bool
+	// How many times each level is lifted to its parent type as it unfolds (ruling 169).
+	lifted int
 }
 
 func newRecurse(target []string, xc int) *RecurseVal {
@@ -106,7 +108,33 @@ func (r *RecurseVal) level(ctx *Ctx) Val {
 		asRead(level, false)
 		mode = rereadWaits
 	}
-	return liftCopy(rereadAt(level, cp(r.path), mode), false)
+	level = liftCopy(rereadAt(level, cp(r.path), mode), false)
+	// Each level lifts as a default holding it does: read on its own first, before any data. The schema's own tree has
+	// the level's names under others, so they're read in this one.
+	names, lifting := ctx.names, ctx.lifting
+	defer func() { ctx.names, ctx.lifting = names, lifting }()
+	for range r.lifted {
+		ctx.names, ctx.lifting = ctx.root, append(slices.Clip(lifting), r.key())
+		markCopied(level, r.key())
+		held := &PrefVal{peg: level}
+		held.path = cp(r.path)
+		held.resuper()
+		level = held.typeOver(ctx, true)
+	}
+	return level
+}
+
+// lift is the parent type of the recursion, which no path asks again: a level reads whatever its target comes to.
+func (r *RecurseVal) lift(path []string) Val {
+	out := *r
+	out.path, out.reask, out.dc = cp(path), nil, DONE
+	out.lifted++
+	return &out
+}
+
+// key tells one recursion from another: its target, and how often it's lifted.
+func (r *RecurseVal) key() string {
+	return itoa(r.lifted) + "\x00" + strings.Join(r.target, "\x00")
 }
 
 // asked is what the path comes to now: this recursion again, or a value that doesn't lead back.
@@ -316,7 +344,7 @@ func unmarked(v Val) Val {
 }
 
 func (r *RecurseVal) sameTarget(p *RecurseVal) bool {
-	if len(r.target) != len(p.target) {
+	if r.lifted != p.lifted || len(r.target) != len(p.target) {
 		return false
 	}
 	for i, s := range r.target {
@@ -360,8 +388,11 @@ func (r *RecurseVal) Unify(peer Val, ctx *Ctx) Val {
 	// CONCRETE STRUCTURE, or a kind or a scalar's bound, which pick the
 	// body's branch as structure does: expand one level against it. An expansion's own copy
 	// is not data, and waits for some: decision 7 of sketch/DEFINITION.0.md section 7.
-	key := strings.Join(r.target, "\x00")
-	if concrete && "" == peer.copiedBy() {
+	key := r.key()
+	// A lift waits in the place that holds it, which holds the data too, and in a lift of its own level, read before any.
+	within := 0 < r.lifted && (slices.Contains(ctx.lifting, key) ||
+		len(r.target) <= len(r.path) && slices.Equal(r.target, r.path[:len(r.target)]))
+	if concrete && "" == peer.copiedBy() && !within {
 		maxDepth := ctx.budgetDepth
 		if 0 == maxDepth {
 			maxDepth = maxUniteDepth
@@ -420,7 +451,7 @@ func (r *RecurseVal) targetSpelling() string {
 }
 
 func (r *RecurseVal) Canon() string {
-	return r.targetSpelling()
+	return strings.Repeat("super(", r.lifted) + r.targetSpelling() + strings.Repeat(")", r.lifted)
 }
 
 func (r *RecurseVal) Gen(ctx *Ctx) (any, error) {
@@ -661,6 +692,37 @@ func (rv *RefVal) spells(target []string) bool {
 		same = same && ok && seg == target[i]
 	}
 	return same
+}
+
+// Whether what a value names comes back to a name on the way there; each name is followed once.
+func recurs(root, v Val, trail []string, done map[string]bool) bool {
+	found := false
+	walkVals(v, func(e Val) bool {
+		ref, ok := e.(*RefVal)
+		found = found || isRecurse(e)
+		if !ok || found {
+			return !found
+		}
+		if to := ref.namedPlace(); nil != to {
+			key := strings.Join(to, "\x00")
+			found = slices.Contains(trail, key)
+			if !found && !done[key] {
+				done[key] = true
+				found = recurs(root, walkTarget(root, to), append(cp(trail), key), done)
+			}
+		}
+		return !found
+	}, map[Val]bool{})
+	return found
+}
+
+// liftedAt is the lift of the recursion a template's name leads to, as the value it stands for is read at no member yet.
+func liftedAt(root Val, ref *RefVal) Val {
+	target := ref.namedPlace()
+	if nil == target || !recurs(root, ref, nil, map[string]bool{}) {
+		return nil
+	}
+	return ref.residual(target, 0, false).lift(ref.path)
 }
 
 // The place a name or an absolute path of plain steps names.

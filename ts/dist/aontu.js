@@ -79,34 +79,34 @@ const upgrade_1 = require("./upgrade");
 Object.defineProperty(exports, "upgrade", { enumerable: true, get: function () { return upgrade_1.upgrade; } });
 const VERSION = '0.77.1';
 exports.VERSION = VERSION;
-function genQuiet(val, aontu) {
-    return val.gen(aontu.ctx({ collect: true }));
-}
 class Aontu {
     constructor(popts) {
         this.opts = popts ?? {};
         this.opts.mod = {
             ...(this.opts.mod ?? {}),
-            eval: this.opts.mod?.eval ?? ((src, path, packageFile, verified) => {
+            eval: this.opts.mod?.eval ?? ((src, path, packageFile, loaded) => {
                 const inner = new Aontu({
                     ...this.opts,
                     exactNumbers: undefined,
                     textExt: undefined,
                     bytesExt: undefined,
-                    packageFile,
+                    packageFile: 'lists' === packageFile,
                     mod: {
                         // Never absent: the assignment this closure is part of has
                         // already run by the time it is called.
                         ...this.opts.mod,
                         eval: undefined,
-                        verified,
+                        loaded,
                         depth: (this.opts.mod?.depth ?? 0) + 1,
                     },
                     hostVars: undefined,
                 });
                 const ctx = inner.ctx({ collect: true });
-                const val = inner.unify(src, { path }, ctx);
-                return { gen: genQuiet(val, inner), hash: (0, hcanon_1.canonHash)(val) };
+                if (undefined !== packageFile) {
+                    const gen = inner.generate(src, { path }, ctx);
+                    return { gen, failed: (0, err_1.failureText)(ctx, path) };
+                }
+                return { hash: (0, hcanon_1.canonHash)(inner.unify(src, { path }, ctx)) };
             }),
         };
         this.lang = new lang_1.Lang(this.opts);
@@ -206,7 +206,7 @@ class Aontu {
             }
             else {
                 ac._tableNames = (0, PlaceVal_1.tableNames)(pval);
-                ac._elided = (0, walk_1.elidedIn)(pval);
+                ac._refused = (0, walk_1.refusedIn)(pval);
                 let uni = new unify_1.Unify(pval, this.lang, ac, src);
                 errs = uni.err;
                 // Never nullish: Unify.res starts as the root Val, unite() returns a
@@ -243,7 +243,7 @@ class Aontu {
                     if (!uval.isNil && 0 === ac.err.length) {
                         (0, alias_1.aliasErrors)(ac, uval);
                         (0, relation_1.relationErrors)(ac, uval);
-                        const held = 0 < ac.err.length ? undefined : (0, walk_1.unreached)(uval, ac._elided);
+                        const held = 0 < ac.err.length ? undefined : (0, walk_1.unreached)(uval, ac._refused);
                         if (undefined !== held) {
                             ac.adderr(held);
                         }

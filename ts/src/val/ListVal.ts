@@ -200,7 +200,7 @@ class ListVal extends BagVal {
 
   private met(peer: Val, ctx: AontuContext): Val {
     ctx.holds(false)
-    const declared = templateDeclares(this)
+    const declared = templateDeclares(this, ctx)
     if (undefined !== declared) {
       return declared
     }

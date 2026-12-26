@@ -11,5 +11,6 @@ declare class SuperFuncVal extends FuncBaseVal {
 }
 declare function probeOf(ctx: AontuContext, v: any): Val | undefined;
 declare function unprobe(v: any): Val;
-declare function superOf(ctx: AontuContext, v: any): Val;
+type Arm = (ref: Val) => Val | undefined;
+declare function superOf(ctx: AontuContext, v: any, arm?: Arm): Val;
 export { SuperFuncVal, superOf, probeOf, unprobe, };

@@ -8,6 +8,313 @@ each change affects.
 
 ## Unreleased
 
+### The formatter puts two spaces between joined trailing comments
+
+Both engines (ruling 156). Where a map loses its braces, the comment
+behind its closer joins the one on the entry inside. The formatter wrote
+two spaces between them where a statement repeats its key, and one where
+a map became a chain or two statements merged. It writes two on every
+path now, at each joint where three or more comments meet. The text of
+each comment is untouched, and the document means what it did.
+
+| Document | 0.77.1 | Now |
+|---|---|---|
+| `a: [`, `{ b: 1 # inner`, `} # outer`, `]` | `b: 1  # inner # outer` | `b: 1  # inner  # outer` |
+| `s: { a: 1 # y`, `} # x`, `s: b: 2` | `s: a: 1  # y # x` | `s: a: 1  # y  # x` |
+
+`fmt --check` reports a file that holds such a map, as it did, and
+passes a file that 0.77.1 formatted: comments already joined are one
+comment, whose text stays. Rows: `fmt-trails-join-*` in
+`test/spec/fmt.tsv`, where `fmt-comment-chain-merge` and
+`fmt-merge-trails-join` move.
+
+### `vet --at` reports a refusal at the place the anchor gives the data
+
+Both engines (ruling 155). Under `--at '$.a'` the data stands at `$.a`,
+and an error in it is reported there. A value the parser refuses
+(`elided_value`, `bare_punct`, `literal_nil`, `lossy_integer_literal`),
+a declaration below the top and a path that names nothing kept the place
+that the data's own document gives them: in Go at every depth, and in
+TypeScript in the data's top level, in an arm of a choice and in a
+declaration. A key that a closed map does not take did so in both. Each
+is under the anchor now, in the text, JSON and SARIF reports, in the MCP
+tool and in the library. With the schema `a: {b: number}` and
+`--at '$.a'`:
+
+| Data | 0.77.1 | Now |
+|---|---|---|
+| `b: 1`, `t: {x:}` | `$.a.t.x` in TypeScript, `$.t.x` in Go | `$.a.t.x` |
+| `b: 1`, `t: {x: 50%}` | `$.a.t.x` in TypeScript, `$.t.x` in Go | `$.a.t.x` |
+| `b: 1`, `x: 50%` | `$.x` | `$.a.x` |
+| `nil` | `$` | `$.a` |
+| `b: 1`, `x: $.zz` | `$.x` | `$.a.x` |
+| `b: 1`, `x: {&: {z: 50%}, w: {}}` | `$.a.x.w.z` in TypeScript, `$.x.z` in Go | `$.a.x.z` |
+| `b: 1`, `t: 2`, with `--closed` | `$.t` | `$.a.t` |
+
+A tool that added the anchor to a path itself reads the path as it is
+now. The verdict, the code and the site stand, and so does the path of a
+document that does not parse, `$`. Rows: `vet-at-data-refusal-*` in
+`test/spec/vet.tsv`, where six rows of a closed key under an anchor
+move.
+
+### An operation prints a refusal once
+
+Both engines (ruling 158 of the language refinement plan). An operation
+whose operand is refused kept its operands as written and drove them
+again on every pass, so each pass printed the refusal again. It is that
+refusal now, and it is printed once. An operand that the parser refuses
+gives its own code too, where the operation answered `mapval_no_gen`,
+and `vet` no longer adds a `mapval_no_gen` for the operation beside the
+refusal in the data. A written `nil` is no refusal, so `1 + nil` stays
+`mapval_no_gen`.
+
+| Document | 0.77.1 | Now |
+|---|---|---|
+| `x: $foo + 1` | `unknown_var`, nine times | `unknown_var` |
+| `a:(1+$.zz)&2` | `no_path`, eighteen times | `no_path` |
+| `x: $foo + $bar` | `unknown_var` for each, nine times | `unknown_var` for each |
+| `x: 1 + 50%` | `mapval_no_gen` | `bare_punct` |
+
+A call over such an operation refuses its argument as it refuses any
+other refused one: `x: upper("a" + $foo)` prints `unknown_var` and then
+`invalid-arg`, as `x: upper($foo)` does.
+
+Rows: `plus-refused-operand*` in `test/spec/plus.tsv` and
+`vet-operator-refusal-*` in `test/spec/vet.tsv`. The row
+`edge-decimal-budget-sum` of `test/spec/edge.tsv` moves from
+`mapval_no_gen` to `decimal_budget`.
+
+### A value the parse refuses is refused where nothing generates it
+
+Both engines (ruling 152 of the language refinement plan). Ruling 147
+refused an elided value in a value nothing generates and let every other
+refusal of the parse pass there. Each one is refused now, with its own
+code at its own place: in a template no member takes, a branch not
+taken, a generator's template, a value `type()` or `hide()` marks, and
+the body of an unused name. A refusal reached by generation comes first,
+then the least by path. Evaluation and `vet` refuse, `vet` in the schema
+and in the data. The canonical form, `hash` and `fmt` generate nothing
+and answer as they did, and so do the language servers. A written `nil`
+stays a value.
+
+| Document | 0.77.1 | Now |
+|---|---|---|
+| `t: {&: {a: 50%}}` | `{"t":{}}` | `bare_punct` at `$.t.&.a` |
+| <code>a: *1 &#124; 1e999</code> | `{"a":1}` | `not_number` at `$.a` |
+| `a: each([], $1)` | `{"a":[]}` | `var_name` at `$.a` |
+
+A key in the engine's own namespace is refused at that key wherever it
+stands in both engines, where TypeScript named the map that holds it, and
+an alias declared in a template that `type()` or `hide()` marks is
+refused in both, where TypeScript let it pass.
+
+Rows: `refused-unreached-*` of `test/spec/elision.tsv` and
+`vet-refused-*` of `test/spec/vet.tsv`.
+
+### A check whose argument is refused answers `invalid-arg`
+
+Both engines (ruling 153 of the language refinement plan). A constraint
+call with a value the parse refuses in an argument, at any depth, is
+refused where the call stands, once, whether the check is built as it is
+read or waits for a reference. `nof`, `when`, `rest` and `contains` read
+the refused value as one that admits nothing, and an elided one answered
+`elided_value` after the document generated. The canonical form and
+`hash` refuse such a document as they refuse a conflict, and write the
+check as it stands where nothing evaluates it.
+
+| Document | 0.77.1 | Now |
+|---|---|---|
+| `a: 1 & nof(0, 50%)` | `{"a":1}` | `invalid-arg` at `$.a` |
+| `a: 1 & nof(0, {x:})` | `elided_value` at `$.a.x` | `invalid-arg` at `$.a` |
+| `a: neq(50%)` | `mapval_no_gen` | `invalid-arg` at `$.a` |
+
+Rows: `refused-argument-*` of `test/spec/elision.tsv`. The rows
+`elided-unreached-trial`, `elided-unreached-trial-path` and
+`elided-unreached-when-path` move to the check's answer.
+
+### A refused value in a custom expression is reported as itself
+
+Both engines (ruling 154 of the language refinement plan). A value the
+engine refuses where it is written, inside the `custom` of a `gen()`
+record, answered `gen_custom` at the field. It answers its own code now,
+framed at its own place, at the field's path, then `custom`, then its
+place in the expression, also where nothing generates the field.
+
+| Document | 0.77.1 | Now |
+|---|---|---|
+| `v: 1 & gen({custom: {b: 50%}})` | `gen_custom` at `$.v` | `bare_punct` at `$.v.custom.b` |
+| `v: 1 & gen({custom: })` | `gen_custom` at `$.v` | `elided_value` at `$.v.custom` |
+
+Rows: `gen-custom-refused-*` of `test/spec/annotation-gen.tsv`. The rows
+`gen-custom-elided`, `gen-custom-elided-member`,
+`gen-custom-elided-element`, `gen-custom-bare-punct`,
+`gen-custom-unknown-function` and `gen-custom-spread-among-arguments`
+move from `gen_custom` to the value's own code.
+
+### An include reads only the file its path names
+
+TypeScript (ruling 151). A path with an extension names one file, and a
+path without one, `@"./lib"`, names `lib`, `lib.aontu` and
+`lib/index.aontu`, read in that order. Go read those and no other.
+TypeScript went on where none of them was there: into the
+`node_modules` folder beside the document and in up to seven folders
+above it, through Node's own package search, and to
+`lib/index.lib.aontu`. It answers `multisource_not_found` there now, as
+Go does:
+
+| Include, with only the file named there | 0.77.1 | Now |
+|---|---|---|
+| `@"./foo.aontu"`, `node_modules/foo.aontu` | read | `multisource_not_found` |
+| `@"dep/d.aontu"`, `node_modules/dep/d.aontu` | read | `multisource_not_found` |
+| `@"../up.aontu"` in `sub/main.aontu`, `sub/up.aontu` | read | `multisource_not_found` |
+| `@"./lib"`, `lib/index.lib.aontu` | read | `multisource_not_found` |
+
+**A TypeScript project that included a file out of `node_modules` is
+refused now.** Write the path to the file,
+`@"./node_modules/dep/d.aontu"`, or make it
+[a package](docs/reference-packages.md) and import it. Imports of
+packages do not move: they read the vendor tree and the user cache, and
+never read `node_modules`.
+
+Under a `{mem}` trust profile the two engines differed too. TypeScript
+supplied the extension there and Go did not, so `@"/v/w"` read
+`/v/w.aontu` in TypeScript alone. Both read the same three names now.
+The warning for an include "through package resolution" is gone with the
+search, and `trustWarn` is called for an escape alone.
+
+Rows: `load-name-*` in `test/spec/file.tsv`. The searches of
+`node_modules` are in the twin tests of `ts/test/trust.test.ts` and
+`go/trust_test.go`, since a shared fixture can't hold that folder.
+
+### A package file that does not evaluate refuses the import
+
+Both engines (ruling 157). A `pkg.aontu` with an error in it was read as
+declaring what could be read of it, or nothing: an import of the package
+fell back to `main.aontu` where the file had named another entry, an
+alias was reported as not declared, and `aontu sync` could resolve a
+project with no dependencies. The import is refused now, under a new
+code, `package_invalid`, whose message names the file and what is wrong
+in it:
+
+```text
+package file does not evaluate: /app/aontu_meta/vendor/corp.example/x/pkg.aontu (scalar_value: Cannot unify values at path $.pkg.main)
+```
+
+| A `pkg.aontu` that does not evaluate | 0.77.1 | Now |
+|---|---|---|
+| a package's, naming its entry | the entry where it could be read, else `main.aontu` | `package_invalid` |
+| the project's, for an alias | `module_missing` | `package_invalid` |
+| the project's, for its `text_ext` and `bytes_ext` | the lists where they could be read, else `include_extension` | `package_invalid` |
+| either, read by a package verb | whatever could be read of it | `verdict: refused`, exit 1 |
+
+**A file with a kind left in it, `version: string`, does not evaluate**,
+and neither does one with an include the trust profile denies. Run
+`aontu pkg.aontu` to see what a package file answers. An include that
+needs nothing from the file reads as before.
+
+The two engines read a package file the same way now, by what it
+generates: a default, `main: *"o.aontu" | string`, names its value in
+Go too, and a hidden `pkg` is not a declaration there.
+
+`pkg tidy`, `verify`, `refreeze`, `tree`, `manifest` and `why` gained
+the `refusal` field that `sync` and `publish` reported.
+
+Rows: `load-pkg-invalid-*` in `test/spec/file.tsv`, and
+`mod-file-does-not-evaluate` in `test/spec/mod.tsv`, whose fixture
+answered from the default entry before.
+
+### The importing project's lockfile answers for the whole closure
+
+Both engines (ruling 160). A package read from the user cache was
+evaluated by the lockfile kept beside it there, not by the importing
+project's. Where `p` depends on `common` 1.1.0 and on `d1`, and `d1` on
+`common` 1.0.0, `p` was published over a flat vendor tree that holds
+`common` once, at 1.1.0, and every consumer read `d1` with `common`
+1.0.0. No consumer could sync `p`:
+
+| `aontu sync` in a consumer of `p` | 0.77.1 | Now |
+|---|---|---|
+| `p`'s meaning | not the one its manifest pins | the one its manifest pins |
+| verdict | `refused: module_integrity` | `ok` |
+
+Every import in the closure is pinned by the lockfile of the project
+whose document is evaluated, and read from its vendor tree. `sync`
+checks a package it acquires over the same flat tree the publisher had.
+A lockfile left inside a vendored package answers for nothing.
+
+**A dependency the project's lockfile has no entry for is refused**,
+where the cached package's own lockfile pinned it before: an import of
+the package that needs it is `module_integrity`. `aontu sync` writes the
+entry.
+
+### A bare `close()` in a name's body is read where the name is used
+
+Both engines (ruling 161). A name stands for what it is written as, so
+with `%Y = close() & {b: 1}`, `x: %Y & {c: 1}` is
+`close() & {b: 1} & {c: 1}`: `x` holds both keys and is closed to a
+third. The engines sealed the name's own value, and refused the key `c`
+as `closed`. The definition read it so already and stands.
+
+With `%Y = close() & {b: 1}` declared:
+
+| Document | Data | 0.77.1 | Now |
+|---|---|---|---|
+| `x: %Y & {c: 1}` | | `closed` | `{"x": {"b": 1, "c": 1}}` |
+| the same | `{"x": {"d": 1}}` | `error` | `invalid` |
+| `%Z = %Y & {d: 1}`, `x: %Z & {c: 1}` | | `closed` | `{"x": {"b": 1, "c": 1, "d": 1}}` |
+| `x: {&: %Y & {c: 1}}` | `{"x": {"m": {"c": 1}}}` | `invalid` | `valid` |
+| `x: *(%Y & {c: 1}) \| 2` | | `{"x": 2}` | `{"x": {"b": 1, "c": 1}}` |
+| `x: copy(%Y)` | `{"x": {"c": 1}}` | `valid` | `invalid` |
+| `%K = close() & map`, `x: %K & {c: 1}` | `{"x": {"d": 1}}` | `valid` | `invalid` |
+
+The last two are documents that the seal missed: `copy()` lost it, and a
+name whose body holds no map or list to seal, only a kind or a check,
+dropped the call. A bare `close()` in a template beneath another,
+`x: {&: {u: close() & {b: 1}} & {u: {c: 1}}}`, takes the data's `c` now
+with no name either, as the definition does. The hash of a `copy()` of
+such a name moves with its seal.
+
+`aontu jsonschema` writes a use that adds a key in place, where the
+name's definition would refuse it. A template that meets such a name
+with another term crosses open, and the export reports the seal.
+
+`close(v)` with an argument, a seal written in a map and a path to a
+sealed value answer as before.
+
+Rows: `bare-close-in-a-name` on in `test/spec/alias.tsv`,
+`vet-bare-close-in-a-name-seals-the-meet` on in `test/spec/vet.tsv`, and
+`export-name-with-a-bare-close` on in `test/spec/jsonschema.tsv`.
+
+### A default over a recursive name takes data of its parent type at any depth
+
+Both engines (ruling 169, #1315). A lone default takes the data its value
+takes, or those its parent type takes. Where the default holds a recursive
+name, the engines left the parent type an unmade `super()` call, so data
+that override the default stayed `incomplete` with `mapval_no_gen`,
+whatever they held. The parent type of a recursive name is each level's own
+parent type now: the name unfolds one level where the data reach it, and
+that level is lifted. With `%t = {k: 1, b?: %t}` and `x: *{a: %t}`,
+`aontu vet` in its default mode answers:
+
+| Data | 0.77.1 | Now |
+|---|---|---|
+| `{"x": {"a": {"k": 2}}}` | `incomplete` | `valid` |
+| `{"x": {"a": {"k": 2, "b": {"k": 3}}}}` | `incomplete` | `valid` |
+| `{"x": {"a": {"b": {"k": 2}}}}` | `incomplete` | `incomplete`, for the `k` that `a` lacks |
+| `{"x": {"a": {"b": 1}}}` | `incomplete` | `invalid` |
+
+The same holds for a recursion in a list or a template, in an arm of a
+choice, through a second name, and through a path to a recursive `type()`.
+A recursive name as the template of a list the default holds, as in
+`x: *{a: [&: %t]}`, took any element, and refuses one outside its parent
+type. `aontu subsume` compares two such defaults by what the names lift to,
+where it called any two with names spelled alike equal. What `super($.N)`
+prints, and what it takes where a document writes it, stay as they were.
+
+Rows: `pref-lone-recursive-*` in `test/spec/pref.tsv`. Two rows of
+`test/spec/recursion.tsv` report the refusal as `empty`, at the default,
+where they reported `mapval_no_gen`.
+
 ### A relative path back to its own template reads where each level stands
 
 Both engines (ruling 168, #1304). A template whose member names the
@@ -34,8 +341,13 @@ from the top, `k?: $.t`, or by its name, `%T`, recurses as before, and is
 the way to write one that repeats. A path is printed as it was written,
 `..t`, where the canonical form showed `$...t`.
 
+It holds in a default too, whose parent type lifts each level: with
+`t: type({v: 1, k?: ..t})` and `x: *$.t`, the data `{v: 2}` are `valid`,
+and `{v: 2, k: {v: 3}}` are `no_path` at `$.x.k.k`.
+
 Rows: the `relative-recursion` rows in `test/spec/vet.tsv`,
-`test/spec/recursion.tsv` and `test/spec/jsonschema.tsv`.
+`test/spec/recursion.tsv`, `test/spec/jsonschema.tsv` and
+`test/spec/pref.tsv`.
 
 ## 0.77.1 — 2026-12-25
 

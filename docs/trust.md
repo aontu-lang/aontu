@@ -39,8 +39,7 @@ Under `none`, `{mem}` or `{root}` the closure is explicit and
 hermeticity is TOTAL: `none` denies every `@"…"`, `{mem}` resolves
 only the declared virtual file set, and `{root}` reads real files
 realpath-confined below the root (a symlink inside the root pointing
-outside it is an escape and is denied). Under `{root}` the package leg
-never runs. A module resolves from inside the root alone, never from
+outside it is an escape and is denied). A module resolves from inside the root alone, never from
 the user cache.
 The package file whose lists decide what an include reads is confined
 the same way: the walk for one looks no further than the root, so a
@@ -52,7 +51,9 @@ the root is as if absent. A document with no package file between it
 and the root is a project of its own, and its imports resolve from the
 `aontu_meta/vendor/` beside it. A lockfile, a package file, or a
 module's entry inside the root whose real path is outside the root is
-denied before anything reads it.
+denied before anything reads it. A package file is evaluated under the
+same profile, so one that includes a file outside the root does not
+evaluate, and an import that reads it is refused as `package_invalid`.
 A few names are served under every capability but `none`, because they
 are BUNDLED with the engine: `@"aontu:system"` and `@"aontu:view"`, the
 [system and view vocabularies](reference-language.md#the-bundled-vocabularies),
@@ -61,13 +62,13 @@ and every `@"aontu:…"` name: the
 `aontu:profile`, `aontu:lang/text`, `aontu:lang/markdown`,
 `aontu:gen` and `aontu:num`. An
 `aontu:` name resolves from the
-engine's own table and nowhere else: the memory, module, file and
-package legs are never asked, so nothing on disk can shadow one, and a
+engine's own table and nowhere else: the memory, module and
+file legs are never asked, so nothing on disk can shadow one, and a
 name the engine does not serve is refused naming the set rather than
-searched for. None of them touches the filesystem or package
-resolution, so they widen nothing a hermetic evaluation cares about (a
+searched for. None of them touches the filesystem or a package
+store, so they widen nothing a hermetic evaluation cares about (a
 source that never leaves the process is as reproducible as a builtin
-function) and each appears in the manifest under capability `std`, so
+function) and each appears in the manifest under capability `aontu`, so
 the closure still says it was read. Under `none` they are denied with
 everything else: `none` means no includes at all.
 
@@ -89,8 +90,7 @@ the located parse-stage `version_newer` error, rather than reading it
 as a file of its own version, pinned by `test/spec/version.tsv` in both
 runners.
 
-Under the DEFAULT `'system'` capability the chain (memory →
-filesystem → package in TypeScript; filesystem in Go) reads anything
+Under the DEFAULT `'system'` capability an include reads anything
 the process can, the closure is machine-dependent, and the code's
 posture is the operative warning:
 
@@ -110,11 +110,15 @@ none of them can reach `.js`. Neither a text include nor a bytes
 include is bounded in size: each reads the whole file. A `bytes()` call
 is not bounded either: it decodes its text directly, in time linear in
 the text's length, so the canonical text of a bytes include reads back.
-The TypeScript package leg follows the same rule: a package whose entry
-point is JavaScript does not resolve.
+
+An include reads only the files its path names, `foo`, `foo.aontu` and
+`foo/index.aontu` for `@"foo"`, and the one file named where the path
+has an extension
+([Source loading](reference-language.md#source-loading-)). No
+`node_modules` folder is searched, in either implementation.
 
 `options.fs` still does not confine: it feeds source text for parsing
-and error context, while the file and package legs read through their
+and error context, while the file and module legs read through their
 own channels.
 
 **The JSON-superset guarantee, stated precisely.** Every JSON document
@@ -324,8 +328,8 @@ implementations, at every surface:
   which puts the package cache they write out of reach. A verb takes the flags anywhere in its argument tail; a
   bare `root` means the primary document's own directory, matching the
   bare command's entry root. The default is `'system'` **with a warning**:
-  every resolution that escapes the entry file's directory, or goes
-  through package resolution, prints a one-line stderr warning naming
+  every resolution that escapes the entry file's directory prints a
+  one-line stderr warning naming
   the flags. The warning is a deprecation notice: a later major
   version denies those resolutions by default, and `--trust system`
   keeps the unconfined chain.

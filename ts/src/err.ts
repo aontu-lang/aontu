@@ -280,6 +280,21 @@ function resolveSrc(v: Val, errctx: ErrContext | undefined) {
 }
 
 
+// Why a document was refused, in one line: the first error's code and
+// message, with the place of one that stopped the parse, or '' for none.
+// Go's failureText.
+function failureText(ctx: AontuContext, path: string): string {
+  if (0 === ctx.err.length) {
+    return ''
+  }
+  const at = (ctx.err[0] as any).parse
+  const place = null == at || 0 >= at.row ? '' :
+    ' at ' + (null == at.url || path === at.url ? '' : at.url + ':') + at.row + ':' + at.col
+  return ctx.errmsg().split('\n')[0].replace(/\x1b\[[0-9;]*m/g, '')
+    .replace(/^\[aontu\/([^\]]*)\]/, '$1') + place
+}
+
+
 class AontuError extends Error {
   aontu = true
 
@@ -294,7 +309,7 @@ class AontuError extends Error {
   }
 
   errs: () => NilVal[]
-} /* node:coverage ignore next 13 */
+} /* node:coverage ignore next 14 */
 
 
 export {
@@ -303,6 +318,7 @@ export {
   makeNilErr,
   overKind,
   descErr,
+  failureText,
   framed,
   AontuError,
   setColor,

@@ -53,6 +53,7 @@ declare class RefVal extends FeatureVal {
     same(peer: any): boolean;
     clone(ctx: AontuContext, spec?: ValSpec): Val;
     get aliasKey(): string | undefined;
+    declared(ctx: AontuContext): Val | undefined;
     get aliasName(): string | undefined;
     get spelling(): string;
     private spelt;

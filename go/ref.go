@@ -169,11 +169,15 @@ func heldFrom(ctx *Ctx, refpath []string) int {
 }
 
 // Met with what they have; one a later meet could still narrow waits (nil). A path read while they meet
-// takes only what is done there, as it can lead back here.
+// takes only what is done there, as it can lead back here, and one that does waits.
 func heldMet(ctx *Ctx, mine Val, held heldArm, refpath []string, at int) Val {
-	met, waits, within := mine, !ctx.settle, ctx.meetsHeld
-	ctx.meetsHeld = true
-	defer func() { ctx.meetsHeld = within }()
+	met, waits, around := mine, !ctx.settle, ctx.meetsHeld
+	here, within := strings.Join(refpath, "\x00"), 0 < len(around)
+	if slices.Contains(around, here) {
+		return nil
+	}
+	ctx.meetsHeld = append(slices.Clip(around), here)
+	defer func() { ctx.meetsHeld = around }()
 	for _, r := range besideArm(ctx, held, refpath, at) {
 		theirs := r.below()
 		waits = waits || nil == theirs && r.lends() || nil != theirs && DONE != theirs.Dc()
@@ -1322,10 +1326,14 @@ func (rv *RefVal) find(ctx *Ctx, snap bool) Val {
 	ctx.readsAt(strings.Join(refpath, "\x00"))
 	node, outcome := rv.walkFrom(ctx, ctx.root, refpath, true)
 
-	if walkFound != outcome && rv.absolute && nil != ctx.fixroot &&
-		ctx.fixroot != ctx.root {
-		refpath, _ = standingPath(ctx.fixroot, written, rv.counts(own), false)
-		if fnode, fout := rv.walkFrom(ctx, ctx.fixroot, refpath, false); walkFound == fout {
+	fixroot := ctx.fixroot
+	if _, named := rv.aliasKey(); named && nil == fixroot {
+		fixroot = ctx.names
+	}
+	if walkFound != outcome && rv.absolute && nil != fixroot &&
+		fixroot != ctx.root {
+		refpath, _ = standingPath(fixroot, written, rv.counts(own), false)
+		if fnode, fout := rv.walkFrom(ctx, fixroot, refpath, false); walkFound == fout {
 			node, outcome = fnode, fout
 		}
 	}
@@ -1462,7 +1470,10 @@ func (rv *RefVal) find(ctx *Ctx, snap bool) Val {
 	} else if !named {
 		asData(out, false)
 	}
-	fixSeals(out, !named)
+	// A name stands for what it is written as, so a bare close() in its body is the place's (ruling 161).
+	if !named {
+		fixSeals(out)
+	}
 	if lifted {
 		out = liftCopy(out, typed && !rv.copyFound)
 	}
@@ -1789,6 +1800,15 @@ func (rv *RefVal) aliasKey() (string, bool) {
 		}
 	}
 	return "", false
+}
+
+// declared is the value of the name it is, as it stands.
+func (rv *RefVal) declared(ctx *Ctx) Val {
+	key, named := rv.aliasKey()
+	if !named {
+		return nil
+	}
+	return declaration(&ConjunctVal{peg: []Val{ctx.root, ctx.fixroot}}, key)
 }
 
 func (rv *RefVal) aliasName() (string, bool) {

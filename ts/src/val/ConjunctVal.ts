@@ -23,7 +23,7 @@ import {
 
 import { WRAPPERS } from './FuncBaseVal'
 import { JunctionVal } from './JunctionVal'
-import { SealVal } from './SealVal'
+import { SealVal, shutLater, shutTerms } from './SealVal'
 import { sizingResidue, unexpanded } from './BagVal'
 import { spreadId } from './Val'
 import { walkVals } from '../walk'
@@ -84,7 +84,7 @@ class ConjunctVal extends JunctionVal {
     const carried: Val[] = []
     this.peg = norm(this.peg, carried, true === peer.isTop)
 
-    if (true === (peer as any).isData && this.peg.some(sealish)) {
+    if (true === (peer as any).isData && this.sealsOwn(ctx)) {
       const alone = this.apart(peer, ctx)
       if (undefined !== alone) {
         return alone
@@ -136,6 +136,7 @@ class ConjunctVal extends JunctionVal {
     let outvals: Val[] = []
     let val: Val
     let open = false
+    let unmet = false
 
 
     let t0 = upeer[0]
@@ -171,6 +172,9 @@ class ConjunctVal extends JunctionVal {
           outvals.push(t0)
           t0 = t1
         }
+        else {
+          unmet = true
+        }
       }
 
       else if (closes(t0) && !bagOrDrives(t1) && outvals.some(pending)) {
@@ -204,6 +208,10 @@ class ConjunctVal extends JunctionVal {
           t0 = val
         }
       }
+    }
+
+    if (unmet) {
+      outvals = outvals.map((v) => shutLater(ctx, v))
     }
 
     let out: Val
@@ -248,6 +256,24 @@ class ConjunctVal extends JunctionVal {
   private unheld(t: Val, other: any, ctx: AontuContext): Val {
     return (rides(other) || null != other.reldecl) && this.peg.includes(t) ?
       t.clone(ctx, { path: t.path }) : t
+  }
+
+
+  // Whether a directive seals its terms, or a member they share, in a name's body too (ruling 161).
+  private sealsOwn(ctx: AontuContext): boolean {
+    let found = this.peg.some(sealish)
+    const seen = new Set()
+    const visit = (t: any): boolean => {
+      found = found || sealish(t)
+      if (!found && true === t.isRef) {
+        walkVals(t.declared(ctx), visit, seen)
+      }
+      return !found
+    }
+    if (!found && 1 < this.peg.length) {
+      this.peg.forEach((t: Val) => walkVals(t, visit, seen))
+    }
+    return found
   }
 
 
@@ -350,7 +376,7 @@ function sealsMade(ctx: AontuContext, child: Val): Val {
 
 // A bare directive still to fold, or a bag one sealed.
 const sealish = (t: any): boolean =>
-  true === t.isSeal || bareDirective(t) || true === t.dirSealed
+  true === t.isSeal || bareDirective(t) || true === t.dirSealed || true === t.shuts
 
 // Where `driven`, a staged call is read as it came to stand: a fold that waits shows its arguments as written.
 function holdsRef(v: any, relative = false, driven = false): boolean {
@@ -421,11 +447,11 @@ function norm(terms: Val[], carried: Val[], lift: boolean): Val[] {
         carried.push(t)
       }
       for (const u of t.peg) {
-        expand.push(...landed(u, lift))
+        expand.push(...landed(u, lift).flatMap(shutTerms))
       }
     }
     else {
-      expand.push(...landed(t, lift))
+      expand.push(...landed(t, lift).flatMap(shutTerms))
     }
   }
 
@@ -449,7 +475,7 @@ function norm(terms: Val[], carried: Val[], lift: boolean): Val[] {
   const seen = new Set<string>()
   return expand.filter((t: any) => {
     const key: string | undefined = true === t.isRecurse ?
-      '\u0000' + t.target.join('\u0000') :
+      '\u0000' + t.key :
       (true === t.isMatchFunc && true !== t.done) || (waitsDefault(t) && !rides(t)) ? t.canon : undefined
     return undefined === key || seen.size !== seen.add(key).size
   })
@@ -488,6 +514,7 @@ export {
   pends,
   waitsDefault,
   bareDirective,
+  sealish,
   sealsMade,
   holdsRef,
   placeTerms,

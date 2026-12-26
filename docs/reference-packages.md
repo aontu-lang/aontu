@@ -157,6 +157,26 @@ extensions, or an extension in both lists, refuses as
 extensions ([What an archive may hold](#what-an-archive-may-hold)),
 and the manifest restates both lists.
 
+**A package file that does not evaluate** declares nothing to rely on.
+An import that reads one to find the package's entry, or the package an
+alias names, is refused as `package_invalid`, and so is an include that
+needs the lists of the package it is written in. A file does not
+evaluate when `aontu pkg.aontu` refuses it: a conflict, a syntax error,
+a kind no value has replaced, or an include that isn't there or that
+the trust profile denies. The message names the file, then the code and
+the message of what is wrong in it:
+
+<!-- test: skip the message alone, of a file at a path a reader does not have -->
+```text
+package file does not evaluate: /app/aontu_meta/vendor/corp.example/x/pkg.aontu (scalar_value: Cannot unify values at path $.pkg.main)
+```
+
+A package verb refuses with the same code and message at the first such
+file it reads, the project's own or a dependency's, and writes neither
+the lockfile nor the vendor tree. That includes `sync`: a `pkg.aontu`
+that includes a package is refused until that package is in the vendor
+tree, since the file is read to find what to fetch.
+
 ## Names and versions
 
 A **package path** is a domain-shaped path: the first element contains a
@@ -226,6 +246,26 @@ global flag `--unpinned`, loads such a module unchecked while you
 develop its package. The package verbs always read unpinned trees, since
 they're what writes the pins.
 
+**The importing project's lockfile answers for the whole closure.** An
+import written in a package's file, however deep in the closure, is
+pinned by the lockfile of the project whose document is evaluated, and
+read from that project's vendor tree. It is never pinned by a lockfile
+of the package's own, so each package is read at one version wherever
+it's imported, the version `sync` selected. Where that lockfile has no
+entry, the import is refused as any unlocked import is, which makes the
+importing package `module_integrity` where the package itself is
+pinned. A file that belongs to no project may include files of several,
+and each answers for the imports its own files reach. A store keeps a
+lockfile beside a package it acquired. It answers only for a document
+that is itself in that store.
+
+A package reads its dependency at the version this project selected,
+which can be higher than the one it was published against. Its meaning,
+and so its `canon` pin, may then differ from the one in its manifest.
+The user cache finds a package by its manifest's, so such a project
+needs its vendor tree, and `aontu pkg vendor` makes it again from the
+cache.
+
 ## What a lock pins
 
 An entry in `aontu_meta/pkg-lock.aontu` pins one package three ways,
@@ -233,7 +273,7 @@ and each pin catches what the other two miss:
 
 | pin | what it holds | what it catches |
 |---|---|---|
-| `canon` | the canon-hash of the module, evaluated standalone | a change of meaning, whatever the bytes |
+| `canon` | the canon-hash of the module, evaluated standalone, its dependencies at the versions this lockfile pins | a change of meaning, whatever the bytes |
 | `archive` | the digest of the canonical archive of the package's tree | a changed, added or removed file, whatever it means |
 | `manifest` | the digest of the signed manifest, for a package acquired from a repository | a manifest other than the one first accepted |
 
@@ -329,14 +369,15 @@ holds lists that `pkg manifest` refuses.
 ## Refusals
 
 A package operation refuses with a **code**, a message, and the package
-it was about. There are thirty-three codes.
+it was about. There are thirty-four codes.
 
-Eight of them are also engine codes, raised while a document is
-evaluated, and those eight are in the registry with a class and a
+Nine of them are also engine codes, raised while a document is
+evaluated, and those nine are in the registry with a class and a
 registered-at version: see [the
 codes](reference-errors.md#the-codes) for `module_path`,
 `module_local`, `module_missing`, `module_moved`, `module_integrity`,
-`module_unpinned`, `module_depth` and `package_ext`. The other
+`module_unpinned`, `module_depth`, `package_ext` and
+`package_invalid`. The other
 twenty-five name a refusal by a verb.
 They are not findings, carry no class, and arrive under `refusal` in a
 verb's `--format json` report.
@@ -374,6 +415,7 @@ list, manifest, proof, archive; **publication** mints and sends.
 | `module_unpinned` | resolution | neither the lockfile nor a `#hash` pins the module, and local mode, `--unpinned`, is off |
 | `not_public` | publication | the package does not declare `publish: public` |
 | `package_ext` | resolution | the package file's `text_ext` or `bytes_ext` is no list of extensions, or names one extension in both |
+| `package_invalid` | resolution, configuration, acquisition, publication | a package file that was read does not evaluate |
 | `path_moved` | publication | the path is frozen by a `moved` declaration |
 | `private_name_public_path` | configuration | the name is on the private list and `repo.private_base` names no repository |
 | `proof_missing` | acquisition | no proof is served for the version |
@@ -393,7 +435,7 @@ list, manifest, proof, archive; **publication** mints and sends.
 - [Modules](reference-language.md#modules) in the language reference for
   how a reference routes to a package, a file or an alias.
 - [The codes](reference-errors.md#the-codes) in the errors reference for
-  the eight codes that are also engine codes, with their classes.
+  the nine codes that are also engine codes, with their classes.
 - [Vendor a dependency
   closure](how-to/vendor-a-dependency-closure.md) and [publish a
   package](how-to/publish-a-package.md) for the two jobs in recipe form.

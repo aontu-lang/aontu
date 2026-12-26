@@ -16,6 +16,7 @@ const keyorder_1 = require("./keyorder");
 const exactjson_1 = require("./exactjson");
 const aliasname_1 = require("./aliasname");
 const walk_1 = require("./walk");
+const ConjunctVal_1 = require("./val/ConjunctVal");
 const top_1 = require("./val/top");
 const RecurseVal_1 = require("./val/RecurseVal");
 const vet_1 = require("./vet");
@@ -614,7 +615,53 @@ function fromValRef(ctx, path, v) {
     const defs = v.via.map((key) => defOf(ctx, [key]));
     const own = plainOf(ctx, path, v);
     const same = defs.find((def) => own.text === plainOf(ctx, def.path, def.value).text);
-    return undefined !== same ? refTo(ctx, same.target) : beside(ctx, defs, true === ctx.scratch ? own.schema : withRiders(fromValInner(ctx, path, v), v));
+    if (undefined !== same) {
+        return refTo(ctx, same.target);
+    }
+    const out = true === ctx.scratch ? own.schema : withRiders(fromValInner(ctx, path, v), v);
+    const held = defs.filter((def) => !outgrown(def.value, v));
+    return 0 === held.length ? out : beside(ctx, held, out);
+}
+// Whether a use adds a key to what a bare close() in its name's body seals, which the definition then refuses.
+function outgrown(def, use) {
+    if ((true === def.isMap && true === use.isMap) || (true === def.isList && true === use.isList)) {
+        return Object.keys(use.peg).some((k) => {
+            const held = def.peg[k] ?? def.spread.cj;
+            return undefined === held ? true === def.dirSealed : outgrown(held, use.peg[k]);
+        });
+    }
+    return true !== def.isSeal && sealsBare(def);
+}
+// A name in a waiting meet without its bare close(), which seals the meet and no term of it.
+function unsealed(ctx, v) {
+    const held = true === v.isRef ? v.expansion :
+        true === v.isMap || true === v.isList || true === v.isDisjunct || true === v.isPref ? v : undefined;
+    if (!sealsBare(held)) {
+        return v;
+    }
+    const out = held.clone(ctx.refs.actx, { path: held.path });
+    if (true === out.isPref) {
+        out.peg = unsealed(ctx, out.peg);
+    }
+    else if (true === out.isMap || true === out.isList || true === out.isJunction) {
+        out.closed = true === out.closed && true !== out.dirSealed;
+        out.dirSealed = false;
+        for (const k of Object.keys(out.peg)) {
+            out.peg[k] = unsealed(ctx, out.peg[k]);
+        }
+    }
+    return out;
+}
+function sealsBare(v) {
+    let found = false;
+    const seen = new Set();
+    const visit = (t) => {
+        found = found || (0, ConjunctVal_1.sealish)(t);
+        (0, walk_1.walkVals)(t.expansion, visit, seen);
+        return !found;
+    };
+    (0, walk_1.walkVals)(v, visit, seen);
+    return found;
 }
 // A value's schema as a scratch walk writes it, short of its own $ref: the
 // same wherever it sits, so written once, or nested copies cost exponential time.
@@ -939,7 +986,11 @@ function fromValInner(ctx, path, v) {
     }
     // A meet still waiting is each of its terms at once, as allOf is.
     if (true === v.isConjunct && Array.isArray(v.peg)) {
-        return { allOf: v.peg.map((t) => fromVal(ctx, path, t)) };
+        const terms = v.peg.map((t) => unsealed(ctx, t));
+        if (terms.some((t, i) => t !== v.peg[i])) {
+            lose(ctx, path, 'close', SEAL_LOST);
+        }
+        return { allOf: terms.map((t) => fromVal(ctx, path, t)) };
     }
     lose(ctx, path, residueName(v), NOT_YET);
     return {};

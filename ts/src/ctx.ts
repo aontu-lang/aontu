@@ -127,15 +127,19 @@ class AontuContext {
 
   _fixroot: any
 
+  _names?: Val
+  // The recursions a level of which is being lifted, before any data.
+  _lifting?: string[]
+
   _tableNames?: Set<string>
 
-  _elided?: [Val, string[]]
+  _refused?: [Val, string[]]
 
   _ownroot: any
 
   _armAt?: Map<string, [Val, Val | undefined, boolean]>
 
-  _meetsHeld?: boolean
+  _meetsHeld?: string[]
 
   // A default read as it stands alone.
   _apart?: boolean
@@ -333,8 +337,8 @@ class AontuContext {
   // What reading these places depends on beside the tree: how the context reads, and what is held above them, or at all.
   private view(places: string[]): any[] {
     const it: any = this
-    const reads = [it.settle, it.still, it.aside, it.tmpl, it.judged, it._starred, it._apart, it.argsnap, it.argseen,
-      it.checkArg, it._callAt, it._meetsHeld, it._matchRead, it.feeds?.join('\u0000')]
+    const reads = [it.settle, it.still, it.aside, it.tmpl, it.judged, it._starred, it._apart, it._lifting?.join('\u0001'), it.argsnap, it.argseen,
+      it.checkArg, it._callAt, it._meetsHeld?.join('\u0001'), it._matchRead, it.feeds?.join('\u0000')]
     return REFUSED === places[0] ? [...reads, this._armAt, this._restAt, this._besideAt] : [...reads,
       ...places.filter((to) => to.startsWith('\u0002')).map((to) => this._asking.has(to.slice(1))),
       ...heldAbove(this._armAt, places), ...heldAbove(this._restAt, places),

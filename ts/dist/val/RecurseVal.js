@@ -7,6 +7,7 @@ exports.standsNow = standsNow;
 exports.throughWrap = throughWrap;
 exports.throughRider = throughRider;
 exports.declaration = declaration;
+exports.recursionAt = recursionAt;
 exports.bumpRecurse = bumpRecurse;
 exports.containsRecurseOf = containsRecurseOf;
 exports.leadsAs = leadsAs;
@@ -18,6 +19,7 @@ const type_1 = require("../type");
 const err_1 = require("../err");
 const aliasname_1 = require("../aliasname");
 const FeatureVal_1 = require("./FeatureVal");
+const PrefVal_1 = require("./PrefVal");
 const IdentFuncVal_1 = require("./IdentFuncVal");
 const ConjunctVal_1 = require("./ConjunctVal");
 const BagVal_1 = require("./BagVal");
@@ -42,6 +44,7 @@ class RecurseVal extends FeatureVal_1.FeatureVal {
         this.xc = spec.xc ?? 0;
         this.reask = spec.reask;
         this.rel = spec.rel;
+        this.lifted = 0;
         // A settled residual: a type() body carrying one must settle, and it's its own value until data arrives.
         this.dc = undefined === this.reask ? type_1.DONE : 0;
     }
@@ -52,6 +55,7 @@ class RecurseVal extends FeatureVal_1.FeatureVal {
         out.xc = this.xc;
         out.rel = this.rel;
         out.away = this.away;
+        out.lifted = this.lifted;
         out.reask = this.reask?.clone(ctx, { path: out.path });
         if (undefined !== out.reask) {
             out.reask.template = this.reask.template;
@@ -59,8 +63,16 @@ class RecurseVal extends FeatureVal_1.FeatureVal {
         out.dc = this.dc;
         return out;
     }
+    // The parent type of the recursion, which no path asks again: a level reads whatever its target comes to.
+    lift(ctx) {
+        const out = this.clone(ctx, { path: this.path });
+        out.lifted++;
+        out.reask = undefined;
+        out.dc = type_1.DONE;
+        return this.place(out);
+    }
     sameTarget(peer) {
-        return true === peer?.isRecurse && this.target.length === peer.target.length &&
+        return true === peer?.isRecurse && this.lifted === peer.lifted && this.target.length === peer.target.length &&
             this.target.every((s, i) => s === peer.target[i]) &&
             (this.rel === peer.rel || true === this.rel?.samePath(peer.rel));
     }
@@ -121,6 +133,25 @@ class RecurseVal extends FeatureVal_1.FeatureVal {
     definition(root) {
         return undefined === this.rel ? walkTarget(root, this.target) : undefined;
     }
+    // Each level lifts as a default holding it does: read on its own first, before any data. The schema's own tree has
+    // the level's names under others, so they're read in this one.
+    lifts(ctx, level) {
+        if (0 === this.lifted) {
+            return level;
+        }
+        let out = level;
+        const lctx = ctx.clone({});
+        lctx._names = ctx.root;
+        lctx._lifting = [...ctx._lifting ?? [], this.key];
+        for (let n = 0; n < this.lifted; n++) {
+            const path = out.path;
+            markCopied(out, this.key);
+            const held = new PrefVal_1.PrefVal({ peg: out }, ctx);
+            held.path = path;
+            out = held.typeOver(lctx, true);
+        }
+        return out;
+    }
     // One level of the definition, once it has assembled, as its own path copies it here.
     level(ctx) {
         const body = this.body(ctx);
@@ -132,7 +163,7 @@ class RecurseVal extends FeatureVal_1.FeatureVal {
         if (undefined !== this.rel) {
             (0, RefVal_1.asRead)(level);
         }
-        return (0, SealVal_1.liftCopy)((0, RefVal_1.rereadAt)(ctx, level, ctx.path, undefined, undefined === this.rel), false);
+        return this.lifts(ctx, (0, SealVal_1.liftCopy)((0, RefVal_1.rereadAt)(ctx, level, ctx.path, undefined, undefined === this.rel), false));
     }
     unify(peer, ctx) {
         const p = peer;
@@ -153,8 +184,10 @@ class RecurseVal extends FeatureVal_1.FeatureVal {
         // CONCRETE STRUCTURE, or a kind or a scalar's bound, which pick the
         // body's branch as structure does: expand one level against it. An expansion's own copy
         // is not data, and waits for some: decision 7 of sketch/DEFINITION.0.md section 7.
-        const key = this.target.join('\u0000');
-        if (concrete && undefined === p.copied) {
+        const key = this.key;
+        // A lift waits in the place that holds it, which holds the data too, and in a lift of its own level, read before any.
+        const within = 0 < this.lifted && (true === ctx._lifting?.includes(key) || (0, utility_1.under)(this.target, this.path));
+        if (concrete && undefined === p.copied && !within) {
             if (ctx.budget.depth <= this.xc) {
                 return (0, err_1.makeNilErr)(ctx, 'recursion_budget', this, peer, 'recurse', { target: this.targetSpelling });
             }
@@ -197,8 +230,11 @@ class RecurseVal extends FeatureVal_1.FeatureVal {
         return 1 === path.length && aliasname_1.ALIAS_NAME_RE.test(path[0]) ? path[0] :
             '$.' + path.join('.');
     }
+    get key() {
+        return [this.lifted, ...this.target].join('\u0000');
+    }
     get canon() {
-        return this.targetSpelling;
+        return 'super('.repeat(this.lifted) + this.targetSpelling + ')'.repeat(this.lifted);
     }
     gen(ctx) {
         (0, err_1.makeNilErr)(ctx, 'recursion_unexpanded', this, undefined, 'recurse', { target: this.targetSpelling });
@@ -319,6 +355,29 @@ function declaration(cj, key) {
         }
     }
     return undefined;
+}
+// Whether what a value names comes back to a name on the way there; each name is followed once.
+function recurs(root, v, trail, done) {
+    let found = false;
+    (0, walk_1.walkVals)(v, (e) => {
+        const to = true === e.isRef && !found ? namedPlace(e) : undefined;
+        const key = to?.join('\u0000');
+        found ||= true === e.isRecurse || (undefined !== key && trail.includes(key));
+        if (undefined !== key && !found && !done.has(key)) {
+            done.add(key);
+            found = recurs(root, walkTarget(root, to), [...trail, key], done);
+        }
+        return !found;
+    }, new Set());
+    return found;
+}
+// The recursion a template's name leads to, as the value it stands for is read at no member yet.
+function recursionAt(root, ref) {
+    const target = namedPlace(ref);
+    if (undefined === target || !recurs(root, ref, [], new Set())) {
+        return undefined;
+    }
+    return ref.place(new RecurseVal({ target, xc: ref.rxc, counts: ref.counts(0) }));
 }
 function namedPlace(ref) {
     return undefined !== ref.aliasKey ? [ref.aliasKey] :
@@ -492,5 +551,5 @@ function leadsBack(ctx, ref, v, target) {
     }
     const held = ways.held.get(writtenAt(ref));
     return ways.open || (PICKED === held ? true === ctx.still || undefined : HELD === held);
-} /* node:coverage ignore next 12 */
+} /* node:coverage ignore next 13 */
 //# sourceMappingURL=RecurseVal.js.map

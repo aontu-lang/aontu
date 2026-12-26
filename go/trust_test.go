@@ -424,8 +424,12 @@ func TestTrustRootReadsAModuleFileConfined(t *testing.T) {
 		"pkg: { path: \"corp.example/x\", main: @\""+srcPath(dir)+"/entry.txt\" }\n")
 	trustPut(t, root, "aontu_meta/vendor/corp.example/x/main.aontu", "w: \"main\"\n")
 	trustPut(t, root, "aontu_meta/vendor/corp.example/x/alt.aontu", "w: \"alt\"\n")
+	want := "[aontu/package_invalid]: package file does not evaluate: " +
+		filepath.Join(root, "aontu_meta/vendor/corp.example/x/pkg.aontu") +
+		" (include_denied: include denied: " + srcPath(dir) + "/entry.txt" +
+		" (capability: root:" + root + "))"
 	if got := trustAnswer(t, root, &TrustOptions{IncludeRoot: root},
-		trustPinned("corp.example/x", `w: "main"`)); `{"x":{"w":"main"}}` != got {
+		trustPinned("corp.example/x", `w: "main"`)); want != got {
 		t.Fatalf("confined: %s", got)
 	}
 	if got := trustAnswer(t, root, nil, trustPinned("corp.example/x", `w: "alt"`)); `{"x":{"w":"alt"}}` != got {
@@ -445,15 +449,20 @@ func TestTrustModuleFilesReadUnderTheWholeProfile(t *testing.T) {
 		"pkg: { path: \"corp.example/a\", main: @\""+srcPath(dir)+"/entry.txt\" }\n")
 	trustPut(t, root, vendored+"a/main.aontu", "b: @\"corp.example/b\"\n")
 	trustPut(t, root, vendored+"a/alt.aontu", "w: \"alt\"\n")
+	trustPut(t, root, vendored+"d/pkg.aontu", "pkg: { path: \"corp.example/d\" }\n")
+	trustPut(t, root, vendored+"d/main.aontu", "b: @\"corp.example/b\"\n")
 	trustPut(t, root, vendored+"b/pkg.aontu", "pkg: { path: \"corp.example/b\" }\n")
 	trustPut(t, root, vendored+"b/main.aontu", "c: upper(\"b\")\n")
 	trustPut(t, root, vendored+"exts/pkg.aontu", "pkg: { path: \"corp.example/exts\" }\n")
 	trustPut(t, root, vendored+"exts/main.aontu", "[\"png\"]\n")
 	trustPut(t, root, "logo.png", "x")
 
-	a, b := trustPinned("corp.example/a", `b: c: "B"`), trustPinned("corp.example/b", `c: "B"`)
+	d, b := trustPinned("corp.example/d", `b: c: "B"`), trustPinned("corp.example/b", `c: "B"`)
 	logo := `x: @"./logo.png"`
-	const integrity = "[aontu/module_integrity]: module integrity: corp.example/"
+	refused := func(file, cause string) string {
+		return "[aontu/package_invalid]: package file does not evaluate: " +
+			filepath.Join(root, file) + " (" + cause + ")"
+	}
 	for _, c := range []struct {
 		src   string
 		trust TrustOptions
@@ -461,16 +470,20 @@ func TestTrustModuleFilesReadUnderTheWholeProfile(t *testing.T) {
 	}{
 		// A module's own import needs its pin, or local mode, and its package
 		// file reads nothing outside the root in local mode either.
-		{a, TrustOptions{IncludeRoot: root}, integrity + "a expected "},
-		{a, TrustOptions{IncludeRoot: root, Unpinned: true}, `{"x":{"b":{"c":"B"}}}`},
-		{a, TrustOptions{Unpinned: true}, integrity + "a expected "},
+		{d, TrustOptions{IncludeRoot: root}, "[aontu/module_integrity]: module integrity: corp.example/d expected "},
+		{d, TrustOptions{IncludeRoot: root, Unpinned: true}, `{"x":{"b":{"c":"B"}}}`},
+		{`x: @"corp.example/a"`, TrustOptions{IncludeRoot: root, Unpinned: true},
+			refused(vendored+"a/pkg.aontu", "include_denied: include denied: "+
+				srcPath(dir)+"/entry.txt (capability: root:"+root+")")},
 		{`x: @"corp.example/a"`, TrustOptions{Unpinned: true}, `{"x":{"w":"alt"}}`},
 		// So does a package file read for its lists.
-		{logo, TrustOptions{IncludeRoot: root}, "[aontu/include_extension]"},
+		{logo, TrustOptions{IncludeRoot: root}, refused("pkg.aontu",
+			"module_unpinned: module not pinned: corp.example/exts (run: aontu sync)")},
 		{logo, TrustOptions{IncludeRoot: root, Unpinned: true}, `{"x":"eA=="}`},
-		// A module that spends a budget means something else than its pin.
+		// And so does the budget.
 		{b, TrustOptions{IncludeRoot: root}, `{"x":{"c":"B"}}`},
-		{b, TrustOptions{IncludeRoot: root, Budget: TrustBudget{Depth: 1}}, integrity + "b expected "},
+		{b, TrustOptions{IncludeRoot: root, Budget: TrustBudget{Depth: 1}},
+			refused(vendored+"b/pkg.aontu", "max_depth: Cannot resolve value at path $")},
 	} {
 		if got := trustAnswer(t, root, &c.trust, c.src); !strings.HasPrefix(got, c.want) {
 			t.Errorf("%s under %+v: %s", c.src, c.trust, got)
@@ -733,6 +746,83 @@ func TestTrustAMemKeyIsReadAsTheIncludeWritesIt(t *testing.T) {
 			if text := fmt.Sprint(got, err); !strings.Contains(text, want) {
 				t.Fatalf("%q from %q: %s", spec, file, text)
 			}
+		}
+	}
+}
+
+// Twin: ts/test/trust.test.ts an-include-reads-only-the-file-its-path-names.
+func TestTrustAnIncludeReadsOnlyTheFileItsPathNames(t *testing.T) {
+	dir := t.TempDir()
+	for name, src := range map[string]string{
+		"node_modules/foo.aontu": "n: 1", "node_modules/dep/d.aontu": "n: 2",
+		"node_modules/dep/index.aontu": "n: 3", "lib/index.lib.aontu": "n: 4",
+		"sub/up.aontu": "n: 5", "all": "n: 6", "all.aontu": "n: 7", "dir.aontu": "n: 8",
+		"dir/index.aontu": "n: 9", "idx/index.aontu": "n: 10", "own/in/main.aontu": "n: 11",
+	} {
+		file := filepath.Join(dir, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(file, []byte(src), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	missed := "[aontu/multisource_not_found]: source not found: "
+	for _, trust := range []*TrustOptions{nil, {IncludeRoot: dir}} {
+		for _, c := range [][3]string{
+			// None of these is a file the path names.
+			{"main.aontu", "./foo.aontu", missed + "./foo.aontu"},
+			{"main.aontu", "dep/d.aontu", missed + "dep/d.aontu"},
+			{"main.aontu", "dep/d", missed + "dep/d"},
+			{"main.aontu", "./dep", missed + "./dep"},
+			{"sub/main.aontu", "./foo.aontu", missed + "./foo.aontu"},
+			{"sub/main.aontu", "../up.aontu", missed + "../up.aontu"},
+			{"main.aontu", "./lib", missed + "./lib"},
+			// Each of these is, and the first there wins.
+			{"main.aontu", "./all", "[aontu/include_extension]: include not readable: ./all (no extension)"},
+			{"main.aontu", "./dir", "map[x:map[n:8]]"},
+			{"main.aontu", "./idx", "map[x:map[n:10]]"},
+			{"main.aontu", "./own/in/main", "map[x:map[n:11]]"},
+		} {
+			file := filepath.Join(dir, filepath.FromSlash(c[0]))
+			a := NewWithBase(filepath.Dir(file))
+			a.File = file
+			a.Trust = trust
+			out, err := a.Generate(`x: @"` + c[1] + `"`)
+			got := fmt.Sprint(out)
+			if err != nil {
+				got = strings.Split(err.Error(), "\n")[0]
+			}
+			if c[2] != got {
+				t.Errorf("%s from %s: %s, not %s", c[1], c[0], got, c[2])
+			}
+		}
+	}
+}
+
+// Twin: ts/test/trust.test.ts a-mem-path-names-the-same-three-files.
+func TestTrustAMemPathNamesTheSameThreeFiles(t *testing.T) {
+	mem := map[string]string{
+		"/v/w.aontu": "n: 1", "/v/w/index.aontu": "n: 2", "/v/i/index.aontu": "n: 3",
+		"/v/lib/index.lib.aontu": "n: 4", "bare.aontu": "n: 5", "./rel.aontu": "n: 6",
+		"/v/m.aontu": `@"w"`, "k.aontu": `@"bare"`, "./j.aontu": `@"rel"`,
+		".aontu": "n: 7", "/index.aontu": "n: 8",
+	}
+	missed := "[aontu/multisource_not_found]: source not found: "
+	for _, c := range [][2]string{
+		{"/v/w", "map[x:map[n:1]]"}, {"/v/i", "map[x:map[n:3]]"}, {"/v/lib", missed + "/v/lib"},
+		{"bare", "map[x:map[n:5]]"}, {"./rel", "map[x:map[n:6]]"}, {"/v/m", "map[x:map[n:1]]"},
+		{"k", "map[x:map[n:5]]"}, {"./j", "map[x:map[n:6]]"}, {"", missed},
+	} {
+		a := New()
+		a.Trust = &TrustOptions{IncludeMem: mem}
+		out, err := a.Generate(`x: @"` + c[0] + `"`)
+		got := fmt.Sprint(out)
+		if err != nil {
+			got = strings.Split(err.Error(), "\n")[0]
+		}
+		if c[1] != got {
+			t.Errorf("%s: %s, not %s", c[0], got, c[1])
 		}
 	}
 }

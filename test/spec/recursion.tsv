@@ -462,8 +462,8 @@ recursion-that-is-the-template-unmet	errc	T: type({v?: integer, n?: [&: $.T]})\n
 # A default of a mark, a mark of a mark, and a sealed template, each in either order.
 recursion-behind-a-default-of-a-type	gens	%T = {v?: integer, n?: *type(%T)}\nt: %T & {n: {v: 1, n: {v: 2}}}	{"t":{"n":{"n":{"v":2},"v":1}}}
 recursion-behind-a-default-of-a-type-use-first	gens	t: %T & {n: {v: 1, n: {v: 2}}}\n%T = {v?: integer, n?: *type(%T)}	{"t":{"n":{"n":{"v":2},"v":1}}}
-recursion-behind-a-default-of-a-type-refuses	errc	%T = {v?: integer, n?: *type(%T)}\nt: %T & {n: {v: 1, n: {v: x}}}	mapval_no_gen
-recursion-behind-a-default-of-a-type-refuses-use-first	errc	t: %T & {n: {v: 1, n: {v: x}}}\n%T = {v?: integer, n?: *type(%T)}	mapval_no_gen
+recursion-behind-a-default-of-a-type-refuses	errc	%T = {v?: integer, n?: *type(%T)}\nt: %T & {n: {v: 1, n: {v: x}}}	empty
+recursion-behind-a-default-of-a-type-refuses-use-first	errc	t: %T & {n: {v: 1, n: {v: x}}}\n%T = {v?: integer, n?: *type(%T)}	empty
 recursion-behind-a-type-of-a-hide	gens	%T = {v?: integer, n?: type(hide(%T))}\nt: %T & {n: {v: 1, n: {v: 2}}}	{"t":{"n":{"n":{"v":2},"v":1}}}
 recursion-behind-a-type-of-a-hide-use-first	gens	t: %T & {n: {v: 1, n: {v: 2}}}\n%T = {v?: integer, n?: type(hide(%T))}	{"t":{"n":{"n":{"v":2},"v":1}}}
 recursion-behind-a-type-of-a-hide-refuses	errc	%T = {v?: integer, n?: type(hide(%T))}\nt: %T & {n: {v: 1, n: {v: x}}}	no_scalar_unify

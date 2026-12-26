@@ -94,7 +94,8 @@ func stampURL(v Val, url string) map[string]bool {
 }
 
 // unwalked is what a value holds as written that walkVals passes by:
-// a variable in a path, and a call's arguments before a refusal.
+// a variable in a path, a call's arguments before a refusal, and a
+// custom expression's refused value.
 func unwalked(v Val) []Val {
 	switch n := v.(type) {
 	case *RefVal:
@@ -107,6 +108,10 @@ func unwalked(v Val) []Val {
 		return vars
 	case *ConstraintVal:
 		return n.asWritten
+	case *ScalarVal:
+		if nil != n.refusedIn {
+			return []Val{n.refusedIn.nil}
+		}
 	case *NilVal:
 		if nil != n.refusedCall {
 			return []Val{n.refusedCall}
@@ -212,11 +217,11 @@ func collectNils(v Val, out *[]*NilVal, seen map[Val]bool) {
 	}, walked)
 }
 
-// Every value written elided, at the path it is written at, and of several
+// Every value the parser refused, at the path it is written at, and of several
 // the least: a template's members stand under `&`, a call's arguments where
 // the call does. The walk keeps its own stack, as a document may nest deeper
 // than the host's.
-func elidedIn(root Val) *refusedAt {
+func refusedIn(root Val) *refusedAt {
 	var least *refusedAt
 	seen := map[Val]bool{}
 	stack := []callStep{{root, nil, false}}
@@ -231,11 +236,18 @@ func elidedIn(root Val) *refusedAt {
 		step := func(k string) []string {
 			return append(path[:len(path):len(path)], k)
 		}
+		take := func(n *NilVal, at []string) {
+			if "literal_nil" != n.why && (nil == least ||
+				strings.Join(at, "\x00") < strings.Join(least.path, "\x00")) {
+				least = &refusedAt{n, at}
+			}
+		}
 		switch n := v.(type) {
 		case *NilVal:
-			if "elided_value" == n.why && (nil == least ||
-				strings.Join(path, "\x00") < strings.Join(least.path, "\x00")) {
-				least = &refusedAt{n, path}
+			take(n, path)
+		case *ScalarVal:
+			if nil != n.refusedIn {
+				take(n.refusedIn.nil, append(path[:len(path):len(path)], n.refusedIn.path...))
 			}
 		case *MapVal:
 			for _, k := range n.keys {
@@ -248,13 +260,8 @@ func elidedIn(root Val) *refusedAt {
 			}
 			stack = append(stack, callStep{n.spread, step("&"), false})
 		case *ConstraintVal:
-			// A trial's schemas wait as written until it is built.
-			args := n.asWritten
-			if nil != n.pending {
-				args = n.pending.args
-			}
-			for _, c := range args {
-				stack = append(stack, callStep{c, path, false})
+			if n.refusedArg {
+				take(n.refuse(nil).(*NilVal), path)
 			}
 		default:
 			for _, c := range partsOf(v) {
@@ -266,12 +273,12 @@ func elidedIn(root Val) *refusedAt {
 }
 
 // What generation never reaches is refused all the same: first what vet
-// refuses a schema for, then any value written elided.
-func unreached(v Val, elided *refusedAt) *NilVal {
+// refuses a schema for, then any value the parser refused.
+func unreached(v Val, refused *refusedAt) *NilVal {
 	held := nilWithin(v, "")
-	if nil == held && nil != elided {
-		elided.nil.path = elided.path
-		return elided.nil
+	if nil == held && nil != refused {
+		refused.nil.path = refused.path
+		return refused.nil
 	}
 	return held
 }

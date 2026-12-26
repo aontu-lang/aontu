@@ -101,6 +101,12 @@ func (o *PlusOpVal) Unify(peer Val, ctx *Ctx) Val {
 			pegdone = false
 		}
 	}
+	// An operation is over once an operand is refused: driven again, it would raise the refusal again.
+	for _, arg := range newpeg {
+		if n, ok := arg.(*NilVal); ok && "literal_nil" != n.why {
+			return n
+		}
+	}
 
 	if pegdone {
 		result := o.operate(ctx, newpeg)

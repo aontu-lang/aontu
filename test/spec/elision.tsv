@@ -116,8 +116,9 @@ spread-value-kept	gens	x:{q:1}&:{r:2}	{"x":{"q":1,"r":2}}
 spread-root-kept	gens	x:{a:{}} &:{k:1}	{"x":{"a":{},"k":1}}
 # AN ELIDED VALUE IS REFUSED WHEREVER IT IS WRITTEN, in a value nothing
 # generates as well (ruling 147): a typed or hidden value, a template no
-# member takes, a disjunction's branch or a match's result not taken, a
-# trial's schema or a generator's template. It stands at its own path, a
+# member takes, a disjunction's branch or a match's result not taken, or
+# a generator's template; a check's argument answers for the check (ruling
+# 153). It stands at its own path, a
 # template's members under `&` and a call's arguments where the call
 # does, framed where its value was due; of several, the least by path.
 elided-unreached-type	errc	t: type({x:})	elided_value
@@ -145,13 +146,168 @@ elided-unreached-branch-top-frame	err	[1, &:] | [1]	--> <no-file>:1:7
 elided-unreached-generator	errc	a: each([], {x:})	elided_value
 elided-unreached-generator-path	err	a: each([], {x:})	at path $.a.x\n
 elided-unreached-filter-path	err	a: filter([], {x:})	at path $.a.x\n
-elided-unreached-trial	errc	a: 1 & nof(0, {x:})	elided_value
-elided-unreached-trial-path	err	a: 1 & nof(0, {x:})	at path $.a.x\n
+elided-unreached-trial	errc	a: 1 & nof(0, {x:})	invalid-arg
+elided-unreached-trial-path	err	a: 1 & nof(0, {x:})	at path $.a\n
 elided-unreached-trial-argument-path	err	a: 1 & nof(0, [1, &:])	at path $.a\n
 elided-unreached-when-argument-path	err	a: 1 & when([1, &:], 2)	at path $.a\n
-elided-unreached-when-path	err	a: 1 & when(true, {x:}, 1)	at path $.a.x\n
+elided-unreached-when-path	err	a: 1 & when(true, {x:}, 1)	at path $.a\n
 elided-unreached-match	errc	a: match(1, 2, {x:}, 3)	elided_value
 elided-unreached-match-path	err	a: match(1, 2, {x:}, 3)	at path $.a.x\n
 elided-unreached-match-frame	err	a: match(1, 2, {x:}, 3)	--> <no-file>:1:19
 elided-unreached-least-path	err	b: {&: {y:}}, a: *1 | {x:}	at path $.a.x\n
 elided-unreached-generated-first	err	t: {&: {x:}}, a: {b:}	at path $.a.b\n
+# Ruling 152: every value the parser refuses is refused where nothing
+# generates it, with its own code, as an elided value is.
+refused-unreached-bare-punct-template	errc	t: {&: {a: 50%}}	bare_punct
+refused-unreached-bare-punct-rival	errc	a: *1 | 50%	bare_punct
+refused-unreached-bare-punct-unused-name	errc	%t = {a: 50%}\nk: 1	bare_punct
+refused-unreached-bare-punct-argument	errc	a: each([], 50%)	bare_punct
+refused-unreached-bare-punct-spread-list	errc	t: {&: [50%]}	bare_punct
+refused-unreached-reserved-key-template	errc	t: {&: {a: {"\\u0000aontu_x": 1}}}	reserved_key
+refused-unreached-reserved-key-rival	errc	a: *1 | {"\\u0000aontu_x": 1}	reserved_key
+refused-unreached-reserved-key-unused-name	errc	%t = {a: {"\\u0000aontu_x": 1}}\nk: 1	reserved_key
+refused-unreached-reserved-key-argument	errc	a: each([], {"\\u0000aontu_x": 1})	reserved_key
+refused-unreached-reserved-key-spread-list	errc	t: {&: [{"\\u0000aontu_x": 1}]}	reserved_key
+refused-unreached-alias-in-path-template	errc	t: {&: {a: %x.y}}	alias_in_path
+refused-unreached-alias-in-path-rival	errc	a: *1 | %x.y	alias_in_path
+refused-unreached-alias-in-path-unused-name	errc	%t = {a: %x.y}\nk: 1	alias_in_path
+refused-unreached-alias-in-path-argument	errc	a: each([], %x.y)	alias_in_path
+refused-unreached-alias-in-path-spread-list	errc	t: {&: [%x.y]}	alias_in_path
+refused-unreached-var-name-template	errc	t: {&: {a: $1}}	var_name
+refused-unreached-var-name-rival	errc	a: *1 | $1	var_name
+refused-unreached-var-name-unused-name	errc	%t = {a: $1}\nk: 1	var_name
+refused-unreached-var-name-argument	errc	a: each([], $1)	var_name
+refused-unreached-var-name-spread-list	errc	t: {&: [$1]}	var_name
+refused-unreached-implicit-pref-template	errc	t: {&: {a: (*b:1)}}	pref_implicit_bag
+refused-unreached-implicit-pref-rival	errc	a: *1 | (*b:1)	pref_implicit_bag
+refused-unreached-implicit-pref-unused-name	errc	%t = {a: (*b:1)}\nk: 1	pref_implicit_bag
+refused-unreached-implicit-pref-argument	errc	a: each([], (*b:1))	pref_implicit_bag
+refused-unreached-implicit-pref-spread-list	errc	t: {&: [(*b:1)]}	pref_implicit_bag
+refused-unreached-negative-template	errc	t: {&: {a: -"x"}}	negative
+refused-unreached-negative-rival	errc	a: *1 | -"x"	negative
+refused-unreached-negative-unused-name	errc	%t = {a: -"x"}\nk: 1	negative
+refused-unreached-negative-argument	errc	a: each([], -"x")	negative
+refused-unreached-negative-spread-list	errc	t: {&: [-"x"]}	negative
+refused-unreached-not-number-template	errc	t: {&: {a: 1e999}}	not_number
+refused-unreached-not-number-rival	errc	a: *1 | 1e999	not_number
+refused-unreached-not-number-unused-name	errc	%t = {a: 1e999}\nk: 1	not_number
+refused-unreached-not-number-argument	errc	a: each([], 1e999)	not_number
+refused-unreached-not-number-spread-list	errc	t: {&: [1e999]}	not_number
+refused-unreached-lossy-integer-template	errc	t: {&: {a: 9007199254740993}}	lossy_integer_literal
+refused-unreached-lossy-integer-rival	errc	a: *1 | 9007199254740993	lossy_integer_literal
+refused-unreached-lossy-integer-unused-name	errc	%t = {a: 9007199254740993}\nk: 1	lossy_integer_literal
+refused-unreached-lossy-integer-argument	errc	a: each([], 9007199254740993)	lossy_integer_literal
+refused-unreached-lossy-integer-spread-list	errc	t: {&: [9007199254740993]}	lossy_integer_literal
+refused-unreached-decimal-budget-template	errc	t: {&: {a: 0d1e99999999}}	decimal_budget
+refused-unreached-decimal-budget-rival	errc	a: *1 | 0d1e99999999	decimal_budget
+refused-unreached-decimal-budget-unused-name	errc	%t = {a: 0d1e99999999}\nk: 1	decimal_budget
+refused-unreached-decimal-budget-argument	errc	a: each([], 0d1e99999999)	decimal_budget
+refused-unreached-decimal-budget-spread-list	errc	t: {&: [0d1e99999999]}	decimal_budget
+refused-unreached-export-arg-template	errc	t: {&: {a: {export(1)}}}	export_arg
+refused-unreached-export-arg-rival	errc	a: *1 | {export(1)}	export_arg
+refused-unreached-export-arg-unused-name	errc	%t = {a: {export(1)}}\nk: 1	export_arg
+refused-unreached-export-arg-argument	errc	a: each([], {export(1)})	export_arg
+refused-unreached-export-arg-spread-list	errc	t: {&: [{export(1)}]}	export_arg
+refused-unreached-not-exported-template	errc	t: {&: {a: ({ %nope } = @"__FIXTURES__/alias_exports.aontu")}}	import_not_exported
+refused-unreached-not-exported-rival	errc	a: *1 | ({ %nope } = @"__FIXTURES__/alias_exports.aontu")	import_not_exported
+refused-unreached-not-exported-unused-name	errc	%t = {a: ({ %nope } = @"__FIXTURES__/alias_exports.aontu")}\nk: 1	import_not_exported
+refused-unreached-not-exported-argument	errc	a: each([], ({ %nope } = @"__FIXTURES__/alias_exports.aontu"))	import_not_exported
+refused-unreached-not-exported-spread-list	errc	t: {&: [({ %nope } = @"__FIXTURES__/alias_exports.aontu")]}	import_not_exported
+refused-unreached-incomplete-template	errc	t: {&: {a: *}}	incomplete_expression
+refused-unreached-incomplete-rival	errc	a: *1 | *	incomplete_expression
+refused-unreached-incomplete-unused-name	errc	%t = {a: *}\nk: 1	incomplete_expression
+refused-unreached-incomplete-argument	errc	a: match(1, 2, [*], 3)	incomplete_expression
+refused-unreached-incomplete-spread-list	errc	t: {&: [*]}	incomplete_expression
+# At its own place, spelled as an elided value is there.
+refused-unreached-template-path	err	t: {&: {a: 50%}}	at path $.t.&.a\n
+refused-unreached-rival-path	err	a: *1 | 50%	at path $.a\n
+refused-unreached-unused-name-path	err	%t = {a: 50%}\nk: 1	at path $.%t.a\n
+refused-unreached-argument-path	err	a: each([], 50%)	at path $.a\n
+refused-unreached-spread-list-path	err	t: {&: [50%]}	at path $.t.&.0\n
+refused-unreached-reserved-key-path	err	t: {&: {a: {"\\u0000aontu_x": 1}}}	at path $.t.&.a.
+refused-unreached-export-arg-path	err	a: *1 | {export(1)}	at path $.a.export\n
+refused-unreached-bare-key-path	err	t: {&: {x=y: 1}}	at path $.t.&.x=y\n
+refused-unreached-template-frame	err	t: {&: {a: 50%}}	--> <no-file>:1:14
+refused-unreached-rival-frame	err	a: *1 | 50%	--> <no-file>:1:11
+refused-unreached-optional	errc	a?: 50%\nk: 1	bare_punct
+refused-unreached-hide-path	err	t: hide({a: 50%})	at path $.t.a\n
+refused-unreached-marked-template	errc	t: {&: hide(50%)}	bare_punct
+refused-unreached-marked-rival	errc	a: *1 | type(50%)	bare_punct
+# One refusal: what vet refuses a schema for, then the least path, elided or not.
+refused-unreached-least-path	err	b: {&: {y:}}, a: *1 | 50%	at path $.a\n
+refused-unreached-least-elided-path	err	b: {&: {y: 50%}}, a: *1 | {x:}	at path $.a.x\n
+refused-unreached-generated-first	err	t: {&: {x: 50%}}, z: {b:}	at path $.z.b\n
+# A written nil is a value, not a refusal.
+refused-unreached-nil-template	gens	t: {&: {a: nil}}	{"t":{}}
+refused-unreached-nil-rival	gens	a: *1 | nil	{"a":1}
+refused-unreached-nil-name	gens	%t = {a: nil}\nk: 1	{"k":1}
+refused-unreached-nil-argument	gens	a: each([], nil)	{"a":[]}
+# Ruling 153: a check whose argument is a refused value answers
+# invalid-arg where the check stands, built as it is read or waiting.
+refused-argument-nof-elided	errc	a: 1 & nof(0, {x:})	invalid-arg
+refused-argument-nof-punct	errc	a: 1 & nof(0, 50%)	invalid-arg
+refused-argument-nof-nested	errc	a: 1 & nof(0, {a: [50%]})	invalid-arg
+refused-argument-must-elided	errc	a: 1 & must({x:}, "m")	invalid-arg
+refused-argument-must-punct	errc	a: 1 & must(50%, "m")	invalid-arg
+refused-argument-must-nested	errc	a: 1 & must({a: [50%]}, "m")	invalid-arg
+refused-argument-neq-elided	errc	a: 1 & neq({x:})	invalid-arg
+refused-argument-neq-punct	errc	a: 1 & neq(50%)	invalid-arg
+refused-argument-neq-nested	errc	a: 1 & neq({a: [50%]})	invalid-arg
+refused-argument-when-elided	errc	a: 1 & when({x:}, 2)	invalid-arg
+refused-argument-when-punct	errc	a: 1 & when(50%, 2)	invalid-arg
+refused-argument-when-nested	errc	a: 1 & when({a: [50%]}, 2)	invalid-arg
+refused-argument-when-other-elided	errc	a: 1 & when(1, 1, {x:})	invalid-arg
+refused-argument-when-other-punct	errc	a: 1 & when(1, 1, 50%)	invalid-arg
+refused-argument-when-other-nested	errc	a: 1 & when(1, 1, {a: [50%]})	invalid-arg
+refused-argument-rest-elided	errc	a: [1] & rest({x:})	invalid-arg
+refused-argument-rest-punct	errc	a: [1] & rest(50%)	invalid-arg
+refused-argument-rest-nested	errc	a: [1] & rest({a: [50%]})	invalid-arg
+refused-argument-contains-elided	errc	a: [1] & contains(1, {x:})	invalid-arg
+refused-argument-contains-punct	errc	a: [1] & contains(1, 50%)	invalid-arg
+refused-argument-contains-nested	errc	a: [1] & contains(1, {a: [50%]})	invalid-arg
+refused-argument-unique-elided	errc	a: [1] & unique({x:})	invalid-arg
+refused-argument-unique-punct	errc	a: [1] & unique(50%)	invalid-arg
+refused-argument-unique-nested	errc	a: [1] & unique({a: [50%]})	invalid-arg
+refused-argument-min-elided	errc	a: 1 & min({x:})	invalid-arg
+refused-argument-min-punct	errc	a: 1 & min(50%)	invalid-arg
+refused-argument-min-nested	errc	a: 1 & min({a: [50%]})	invalid-arg
+refused-argument-nof-waiting	errc	a: 1 & nof(0, [$.b, 50%]), b: 1	invalid-arg
+refused-argument-when-waiting	errc	a: 1 & when([$.b, 50%], 2), b: 1	invalid-arg
+refused-argument-rest-waiting	errc	a: [1] & rest([$.b, 50%]), b: 1	invalid-arg
+refused-argument-contains-waiting	errc	a: [1] & contains(1, [$.b, 50%]), b: 1	invalid-arg
+refused-argument-nof-path	err	a: 1 & nof(0, {x: 50%})	at path $.a\n
+refused-argument-must-path	err	a: 1 & must({x: 50%}, "m")	at path $.a\n
+refused-argument-neq-path	err	a: 1 & neq({x: 50%})	at path $.a\n
+refused-argument-when-path	err	a: 1 & when({x: 50%}, 2)	at path $.a\n
+refused-argument-rest-path	err	a: [1] & rest({x: 50%})	at path $.a\n
+refused-argument-contains-path	err	a: [1] & contains(1, {x: 50%})	at path $.a\n
+refused-argument-code-bare-punct	errc	a: 1 & nof(0, 50%)	invalid-arg
+refused-argument-code-reserved-key	errc	a: 1 & nof(0, {"\\u0000aontu_x": 1})	invalid-arg
+refused-argument-code-alias-in-path	errc	a: 1 & nof(0, %x.y)	invalid-arg
+refused-argument-code-var-name	errc	a: 1 & nof(0, $1)	invalid-arg
+refused-argument-code-implicit-pref	errc	a: 1 & nof(0, (*b:1))	invalid-arg
+refused-argument-code-negative	errc	a: 1 & nof(0, -"x")	invalid-arg
+refused-argument-code-not-number	errc	a: 1 & nof(0, 1e999)	invalid-arg
+refused-argument-code-lossy-integer	errc	a: 1 & nof(0, 9007199254740993)	invalid-arg
+refused-argument-code-decimal-budget	errc	a: 1 & nof(0, 0d1e99999999)	invalid-arg
+refused-argument-code-export-arg	errc	a: 1 & nof(0, {export(1)})	invalid-arg
+refused-argument-code-not-exported	errc	a: 1 & nof(0, ({ %nope } = @"__FIXTURES__/alias_exports.aontu"))	invalid-arg
+refused-argument-code-incomplete	errc	a: 1 & nof(0, [*])	invalid-arg
+refused-argument-alone	errc	a: nof(0, 50%)	invalid-arg
+refused-argument-frame	err	a: 1 & nof(0, 50%)	--> <no-file>:1:8
+refused-argument-inside-another	err	a: 1 & nof(0, nof(0, 50%))	at path $.a\n
+refused-argument-nil	gens	a: 1 & nof(0, nil)	{"a":1}
+refused-argument-unknown-call	errc	a: 1 & nof(0, nosuch(1))	unknown_function
+refused-argument-in-a-template	err	t: {&: nof(0, 50%)}	at path $.t.&\n
+refused-argument-in-a-rival	err	a: *1 | nof(0, 50%)	at path $.a\n
+refused-argument-in-an-unused-name	err	%t = nof(0, {x:})\nk: 1	at path $.%t\n
+refused-argument-in-a-call	err	a: each([], nof(0, 50%))	at path $.a\n
+# Of several refused checks the first in the order of the meet is the one, and each copy of one refuses.
+refused-argument-first-of-two	err	a: 1 & nof(0, 50%) & rest({x:})	--> <no-file>:1:8
+refused-argument-first-after-a-built-one	err	a: 1 & nof(0, 50%) & neq({x:})	--> <no-file>:1:22
+refused-argument-by-reference	err	b: $.a, a: nof(0, 50%) & rest({x:})	at path $.b\n
+refused-argument-by-reference-frame	err	b: $.a, a: rest(50%) & rest({x:})	--> <no-file>:1:12
+refused-argument-each-member	err	t: {&: nof(0, {x:}), a: 1}	at path $.t.a\n
+# The canonical form writes what stands beside it as it did.
+refused-argument-canon	canon	t: {&: integer & nof(0, 50%) & must({x:}, "m")}	{"t":{&:(integer&nof(0,nil))&must({"x":nil},"m")}}
+

@@ -383,17 +383,22 @@ function callHolds(ctx: AontuContext, refpath: string[]): boolean {
 
 
 // Met with what they have; one a later meet could still narrow waits (null). A path read while they meet
-// takes only what is done there, as it can lead back here.
+// takes only what is done there, as it can lead back here, and one that does waits.
 function heldMet(ctx: AontuContext, mine: Val, held: HeldArm, refpath: string[], at: number): Val | null {
   let met = mine
   let waits = true !== ctx.settle
+  const around = ctx._meetsHeld ?? []
+  const here = refpath.join('\u0000')
+  if (around.includes(here)) {
+    return null
+  }
   const mctx = Object.create(ctx)
-  mctx._meetsHeld = true
+  mctx._meetsHeld = [...around, here]
   for (const beside of besideArm(ctx, held, refpath, at)) {
     const theirs = below(beside)
     waits ||= undefined === theirs ? lends(...beside) : !theirs.done
     if (undefined !== theirs && true !== (met as any).isScalar && met.done &&
-      (theirs.done || true !== ctx._meetsHeld)) {
+      (theirs.done || 0 === around.length)) {
       met = trialUnify(mctx, met.clone(ctx, { path: met.path }), freshPeer(ctx, theirs)) ?? met
     }
   }
@@ -978,7 +983,7 @@ class RefVal extends FeatureVal {
         }
       }
 
-      const fixroot: any = (ctx as any)._fixroot
+      const fixroot: any = ctx._fixroot ?? (undefined === this.aliasKey ? undefined : ctx._names)
       if (this.absolute && !offtop && null != fixroot
         && (nopath || pI !== refpath.length)) {
         nopath = false
@@ -1109,7 +1114,10 @@ class RefVal extends FeatureVal {
           else if (undefined === this.aliasKey) {
             asData(out)
           }
-          fixSeals(out, undefined === this.aliasKey)
+          // A name stands for what it is written as, so a bare close() in its body is the place's (ruling 161).
+          if (undefined === this.aliasKey) {
+            fixSeals(out)
+          }
 
           if (lifted) {
             out = liftCopy(out, typed && !this.copyFound)
@@ -1296,6 +1304,14 @@ class RefVal extends FeatureVal {
   }
 
 
+  // The value of the name it is, as it stands.
+  declared(ctx: AontuContext): Val | undefined {
+    const key = this.aliasKey
+    return undefined === key ? undefined :
+      declaration({ peg: [ctx.root, (ctx as any)._fixroot].filter((r) => null != r) }, key)
+  }
+
+
   // What the source spells: the key without its scope.
   get aliasName(): string | undefined {
     const key = this.aliasKey
@@ -1358,7 +1374,7 @@ class RefVal extends FeatureVal {
     ].filter(p => '' != p).join(',')
   }
 
-} /* node:coverage ignore next 14 */
+} /* node:coverage ignore next 17 */
 
 
 export {
