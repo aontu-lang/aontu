@@ -4037,9 +4037,9 @@ where the place refers to itself through such paths alone, which reads as
 written. -/
 def Decls.reads (ds : Decls) (S : Val) (oj : Option Data) (rs : List String) : Reads := fun pos q =>
   if absPath pos q != pos && (ds.copyTargets S rs (absPath pos q) ||
-      relPath q && (absPath pos q).isPrefixOf pos && !(ds.written S (absPath pos q)).isEmpty) then
+      relPath q && (absPath pos q).isPrefixOf pos && !(ds.written S (absPath pos q)).isEmpty && !ds.triesOwn S pos q) then
     if ds.unfolds S pos q then
-      if ds.meetsAt S oj pos || ds.triesOwn S pos q then some true else if relPath q || !ds.loops S (absPath pos q) then some false else none
+      if ds.meetsAt S oj pos then some true else if relPath q || !ds.loops S (absPath pos q) then some false else none
     else some true
   else none
 
