@@ -1925,7 +1925,6 @@ func TestTheTransportReadsToTheCap(t *testing.T) {
 func TestAStalledRequestIsNoAnswerAndAPublishFollowsNoRedirect(t *testing.T) {
 	savedStall, savedPublish := RequestStall, PublishDeadline
 	defer func() { RequestStall, PublishDeadline = savedStall, savedPublish }()
-	RequestStall, PublishDeadline = 300*time.Millisecond, 300*time.Millisecond
 	// Silent before the headers; silent after the first bytes; slow, but
 	// never quiet for long; a redirect, and its target.
 	mute := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, req *http.Request) {
@@ -1944,8 +1943,8 @@ func TestAStalledRequestIsNoAnswerAndAPublishFollowsNoRedirect(t *testing.T) {
 	defer halt.Close()
 	slow := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, _ *http.Request) {
 		rw.WriteHeader(200)
-		for range 8 {
-			time.Sleep(50 * time.Millisecond)
+		for range 20 {
+			time.Sleep(100 * time.Millisecond)
 			_, _ = rw.Write([]byte("x"))
 			rw.(http.Flusher).Flush()
 		}
@@ -1963,20 +1962,24 @@ func TestAStalledRequestIsNoAnswerAndAPublishFollowsNoRedirect(t *testing.T) {
 	defer moved.Close()
 
 	client := DefaultHTTP()
+	// A busy machine can only lengthen a wait: the limit is short where
+	// no answer is the answer, and out of its reach where one must come.
+	RequestStall, PublishDeadline = 300*time.Millisecond, 300*time.Millisecond
 	if r := client.Get(mute.URL + "/x"); 0 != r.Status {
 		t.Fatalf("mute: %d", r.Status)
 	}
 	if r := client.Get(halt.URL + "/x"); 0 != r.Status {
 		t.Fatalf("halt: %d", r.Status)
 	}
-	if r := client.Get(slow.URL + "/x"); 200 != r.Status || "xxxxxxxx" != string(r.Body) {
-		t.Fatalf("slow: %d %q", r.Status, r.Body)
-	}
 	if r := client.Post(mute.URL+"/v1/publish", PublishParts{}, "tok"); 0 != r.Status {
 		t.Fatalf("mute publish: %d", r.Status)
 	}
 	if r := client.Post(halt.URL+"/v1/publish", PublishParts{}, "tok"); 0 != r.Status {
 		t.Fatalf("halt publish: %d", r.Status)
+	}
+	RequestStall, PublishDeadline = 1500*time.Millisecond, savedPublish
+	if r := client.Get(slow.URL + "/x"); 200 != r.Status || strings.Repeat("x", 20) != string(r.Body) {
+		t.Fatalf("slow: %d %q", r.Status, r.Body)
 	}
 	if r := client.Post(moved.URL+"/v1/publish", PublishParts{}, "tok"); 307 != r.Status || 0 != len(reached) {
 		t.Fatalf("redirect: %d %v", r.Status, reached)

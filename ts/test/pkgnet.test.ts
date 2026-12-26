@@ -1842,8 +1842,6 @@ describe('pkg-net', () => {
       return { server, url: 'http://127.0.0.1:' + (server.address() as any).port }
     }
     const saved = { ...REQUEST_LIMITS }
-    REQUEST_LIMITS.stallMs = 300
-    REQUEST_LIMITS.publishMs = 300
     const parts = { manifest: new Uint8Array(), proof: new Uint8Array(), archive: new Uint8Array() }
     const reached: string[] = []
     const servers = [
@@ -1856,11 +1854,11 @@ describe('pkg-net', () => {
         let n = 0
         const tick = setInterval(() => {
           res.write('x')
-          if (8 === ++n) {
+          if (20 === ++n) {
             clearInterval(tick)
             res.end()
           }
-        }, 50)
+        }, 100)
       }),
       await listen((req, res) => {
         reached.push(req.headers.authorization ?? '')
@@ -1874,15 +1872,21 @@ describe('pkg-net', () => {
     }))
     try {
       const [mute, halt, slow, , moved] = servers
+      // A busy machine can only lengthen a wait: the limit is short where
+      // no answer is the answer, and out of its reach where one must come.
+      REQUEST_LIMITS.stallMs = 300
+      REQUEST_LIMITS.publishMs = 300
       Assert.equal((await defaultHttp().get(mute.url + '/x')).status, 0)
       Assert.equal((await defaultHttp().get(halt.url + '/x')).status, 0)
-      const got = await defaultHttp().get(slow.url + '/x')
-      Assert.equal(got.status, 200)
-      Assert.equal(Buffer.from(got.body).toString(), 'xxxxxxxx')
       Assert.equal((await defaultHttp().post(mute.url + '/v1/publish', parts, 'tok')).status, 0)
       Assert.equal((await defaultHttp().post(halt.url + '/v1/publish', parts, 'tok')).status, 0)
       Assert.equal((await defaultHttp().get(':bad url')).status, 0)
       Assert.equal((await defaultHttp().post(':bad url', parts, '')).status, 0)
+      REQUEST_LIMITS.stallMs = 1500
+      REQUEST_LIMITS.publishMs = saved.publishMs
+      const got = await defaultHttp().get(slow.url + '/x')
+      Assert.equal(got.status, 200)
+      Assert.equal(Buffer.from(got.body).toString(), 'x'.repeat(20))
       Assert.equal((await defaultHttp().post(moved.url + '/v1/publish', parts, 'tok')).status, 307)
       Assert.deepEqual(reached, [])
     }

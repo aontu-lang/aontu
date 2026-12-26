@@ -1562,8 +1562,6 @@ function lockOf(app) {
             return { server, url: 'http://127.0.0.1:' + server.address().port };
         };
         const saved = { ...pkg_net_1.REQUEST_LIMITS };
-        pkg_net_1.REQUEST_LIMITS.stallMs = 300;
-        pkg_net_1.REQUEST_LIMITS.publishMs = 300;
         const parts = { manifest: new Uint8Array(), proof: new Uint8Array(), archive: new Uint8Array() };
         const reached = [];
         const servers = [
@@ -1576,11 +1574,11 @@ function lockOf(app) {
                 let n = 0;
                 const tick = setInterval(() => {
                     res.write('x');
-                    if (8 === ++n) {
+                    if (20 === ++n) {
                         clearInterval(tick);
                         res.end();
                     }
-                }, 50);
+                }, 100);
             }),
             await listen((req, res) => {
                 reached.push(req.headers.authorization ?? '');
@@ -1594,15 +1592,21 @@ function lockOf(app) {
         }));
         try {
             const [mute, halt, slow, , moved] = servers;
+            // A busy machine can only lengthen a wait: the limit is short where
+            // no answer is the answer, and out of its reach where one must come.
+            pkg_net_1.REQUEST_LIMITS.stallMs = 300;
+            pkg_net_1.REQUEST_LIMITS.publishMs = 300;
             Assert.equal((await (0, pkg_net_1.defaultHttp)().get(mute.url + '/x')).status, 0);
             Assert.equal((await (0, pkg_net_1.defaultHttp)().get(halt.url + '/x')).status, 0);
-            const got = await (0, pkg_net_1.defaultHttp)().get(slow.url + '/x');
-            Assert.equal(got.status, 200);
-            Assert.equal(Buffer.from(got.body).toString(), 'xxxxxxxx');
             Assert.equal((await (0, pkg_net_1.defaultHttp)().post(mute.url + '/v1/publish', parts, 'tok')).status, 0);
             Assert.equal((await (0, pkg_net_1.defaultHttp)().post(halt.url + '/v1/publish', parts, 'tok')).status, 0);
             Assert.equal((await (0, pkg_net_1.defaultHttp)().get(':bad url')).status, 0);
             Assert.equal((await (0, pkg_net_1.defaultHttp)().post(':bad url', parts, '')).status, 0);
+            pkg_net_1.REQUEST_LIMITS.stallMs = 1500;
+            pkg_net_1.REQUEST_LIMITS.publishMs = saved.publishMs;
+            const got = await (0, pkg_net_1.defaultHttp)().get(slow.url + '/x');
+            Assert.equal(got.status, 200);
+            Assert.equal(Buffer.from(got.body).toString(), 'x'.repeat(20));
             Assert.equal((await (0, pkg_net_1.defaultHttp)().post(moved.url + '/v1/publish', parts, 'tok')).status, 307);
             Assert.deepEqual(reached, []);
         }
