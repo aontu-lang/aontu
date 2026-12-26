@@ -789,8 +789,11 @@ class ConstraintVal extends FeatureVal_1.FeatureVal {
             ctx._loops.push(...undefined === ownRead(this, this.path) ? [] : [this]);
         }
         // A check that waits is met again beside each term of its meet, and reads once for them all.
+        const at = this.path.join('\u0000');
         const drove = ctx.awaits && this.drove?.pass === ctx.taken && this.drove?.root === ctx.root &&
-            this.drove?.at === this.path.join('\u0000') ? this.drove?.args : undefined;
+            this.drove?.at === at ? this.drove?.args : undefined;
+        const ahead = ctx.awaits && this.ahead?.at === at ? this.ahead.args : [];
+        const copied = [];
         // A check that waits is read where it's written, so a path to one is left as it stands.
         const behind = pend.args.map((arg) => ctx.awaits && readsWaiting(ctx, arg));
         const member = ctx.member;
@@ -809,8 +812,10 @@ class ConstraintVal extends FeatureVal_1.FeatureVal {
                 next = trialArg(ctx, arg, this.path);
             }
             else if (true !== arg?.done) {
-                next = 'must' === pend.atom && 0 === i ? this.condition(ctx, arg, peer) :
-                    (0, unify_1.driveArg)(ctx, ctx.awaits && arg.path.length >= ctx.path.length ? arg.clone(ctx, { dup: true }) : arg);
+                const cond = 'must' === pend.atom && 0 === i;
+                copied[i] = !cond && true === arg.isRef;
+                next = cond ? this.condition(ctx, arg, peer) : (0, unify_1.driveArg)(ctx, ahead[i] ??
+                    (ctx.awaits && arg.path.length >= ctx.path.length ? arg.clone(ctx, { dup: true }) : arg));
             }
             if (ctx.keeps && TRIAL_ATOMS.includes(pend.atom) && readsOpen(ctx, arg)) {
                 next = arg;
@@ -851,7 +856,13 @@ class ConstraintVal extends FeatureVal_1.FeatureVal {
         }
         this.kept = ctx.awaits && args.some((a) => (0, unify_1.overOpen)(a)) ? 'data' : this.kept;
         // Kept as read, checks that read each other would double at every pass.
-        if (ctx.awaits && (!settled || args.some((a, i) => a.isDisjunct && pend.args[i].isRef && (0, DisjunctVal_1.unsettled)(a)))) {
+        const reread = ctx.awaits && (!settled || args.some((a, i) => a.isDisjunct && pend.args[i].isRef && (0, DisjunctVal_1.unsettled)(a)));
+        if (ctx.awaits && undefined === drove) {
+            // But for a path's copy with a call only settling makes: read again, it'd be the field's own value.
+            const keep = args.map((a, i) => !settled && true === copied[i] && true !== a.done && a.holdsStaged);
+            this.ahead = keep.includes(true) ? { at, args: args.map((a, i) => keep[i] ? a : undefined) } : undefined;
+        }
+        if (reread) {
             args = pend.args;
             settled = moved = false;
         }
@@ -1486,6 +1497,7 @@ class ConstraintVal extends FeatureVal_1.FeatureVal {
         // A copy of a waiting atom waits too; the constructor called it done.
         out.pending = this.pending;
         out.drove = this.drove;
+        out.ahead = this.ahead;
         if (null != this.pending) {
             out.dc = this.dc;
             // An instance (`dup`) holds its own arguments: re-pathing one

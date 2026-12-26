@@ -520,6 +520,7 @@ type ConstraintVal struct {
 	// never: over a kind it takes no value of, so it waits for none.
 	never bool
 	drove *drovenArgs
+	ahead *aheadArgs
 	// kept: why a check stays as written, for a copy of its place to read again: it reads the "place", or a kind the
 	// "data" replaces.
 	kept string
@@ -1161,6 +1162,12 @@ type drovenArgs struct {
 	args []Val
 }
 
+// aheadArgs: what a path copied to a check's place, kept while a call in it waits for all to settle.
+type aheadArgs struct {
+	at   []string
+	args []Val
+}
+
 // awaitsData: whether the data may still give the values a check was refused for want of, and one the peer takes.
 func (c *ConstraintVal) awaitsData(written, read []Val, peer Val) bool {
 	c.admits = nil
@@ -1214,6 +1221,11 @@ func (c *ConstraintVal) settle(peer Val, ctx *Ctx) Val {
 	if !ctx.awaits || nil == ctx.pass || nil != drove && (drove.pass != ctx.pass || drove.root != ctx.root || !slices.Equal(drove.at, c.path)) {
 		drove = nil
 	}
+	var ahead []Val
+	if ctx.awaits && nil != c.ahead && slices.Equal(c.ahead.at, c.path) {
+		ahead = c.ahead.args
+	}
+	copied := make([]bool, len(c.pending.args))
 	// A check that waits is read where it's written, so a path to one is left as it stands.
 	behind := false
 	slot, member := ctx.slot, ctx.member
@@ -1238,7 +1250,12 @@ func (c *ConstraintVal) settle(peer Val, ctx *Ctx) Val {
 			if "must" == c.pending.atom && 0 == i {
 				next = c.condition(ctx, arg, peer)
 			} else if ctx.awaits {
-				next = driveArg(ctx, cloneAt(arg, arg.vpath(), true))
+				copied[i] = isRef(arg)
+				if nil != ahead && nil != ahead[i] {
+					next = driveArg(ctx, ahead[i])
+				} else {
+					next = driveArg(ctx, cloneAt(arg, arg.vpath(), true))
+				}
 			} else {
 				next = driveArg(ctx, arg)
 			}
@@ -1304,6 +1321,23 @@ func (c *ConstraintVal) settle(peer Val, ctx *Ctx) Val {
 		for i, a := range args {
 			_, choice := a.(*DisjunctVal)
 			doubles = doubles || choice && isRef(c.pending.args[i]) && unsettled(a)
+		}
+		if nil == drove {
+			// But for a copy with a call that settling makes: read again, it is the field's own value where the
+			// field is written first.
+			var keep []Val
+			for i, a := range args {
+				if !settled && copied[i] && DONE != a.Dc() && holdsStaged(a) {
+					if nil == keep {
+						keep = make([]Val, len(args))
+					}
+					keep[i] = a
+				}
+			}
+			c.ahead = nil
+			if nil != keep {
+				c.ahead = &aheadArgs{c.path, keep}
+			}
 		}
 		if !settled || doubles {
 			args, settled, moved = c.pending.args, false, false

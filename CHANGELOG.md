@@ -571,6 +571,12 @@ the data, and they read where that field stands. With
 `{"s": {"c": "x"}}` is `invalid`, `invalid-arg` at `$.s.c`, where 0.77.1
 said `incomplete`, since no integer bounds a string.
 
+A call or a `match` that a check reads through a path is read at the
+check's place, whichever of the two fields is written first. With
+`x: {m: {v: upper(key(1))}}` and `y: {b: {w: neq($.x.m.v)}}`, the data
+`{"y": {"b": {"w": "B"}}}` is `invalid` in either order, as in 0.77.1,
+since the key at the check's place is `b`.
+
 TypeScript named a choice by its map's code, `mapval_no_gen`, where an arm
 read a refused field through `maybe()`. It says `disjunct_no_gen` now, as
 Go always did, for `r: {b: max(.a), a: string, c: integer | neq(maybe(.b))}`

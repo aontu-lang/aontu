@@ -112,6 +112,10 @@ declare class ConstraintVal extends FeatureVal {
         at: string;
         args: any[];
     };
+    ahead?: {
+        at: string;
+        args: any[];
+    };
     kept?: 'place' | 'data';
     admits?: string[];
     asked?: string;
