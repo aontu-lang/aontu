@@ -4,7 +4,7 @@
 import type { HostVars, TrustOptions, Val } from './type'
 
 import { sharedEngine } from './engine'
-import { overOpen } from './unify'
+import { holds, overOpen } from './unify'
 import {
   dirname, isAbsolute, join as pathJoin, relative as pathRelative,
   resolve as pathResolve,
@@ -226,6 +226,9 @@ function writtenIn(v: any): any {
   const terms = v.peg.map(writtenIn).filter((t: any) => 0 <= t.site.row)
   return terms.find((t: any) => true === t.isConstraint) ?? terms[0] ?? v
 }
+
+
+const waits = (v: any): boolean => null != v.pending
 
 
 // The schema's first written check among the arms of a choice that it was met into and emptied.
@@ -886,7 +889,7 @@ export function vet(
         }
         // An alternative that waits for the data may yet admit the default.
         const admitted = rest.some(
-          (m: any) => overOpen(m) || 'yes' === subsumeNode(state, path, m, d))
+          (m: any) => overOpen(m) || holds(m, waits) || 'yes' === subsumeNode(state, path, m, d))
         if (!admitted && 0 < rest.length) {
           const { site } = writtenIn(d)
           lintFindings.push(pointed({

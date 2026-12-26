@@ -242,6 +242,12 @@ func writtenIn(v Val) Val {
 	return out
 }
 
+// waits: a check over what has no value yet.
+func waits(v Val) bool {
+	c, ok := v.(*ConstraintVal)
+	return ok && nil != c.pending
+}
+
 // checkIn is the schema's first written check among the arms of a choice that it was met into and emptied.
 func checkIn(v Val, prov vetProv) Val {
 	var arms []Val
@@ -833,7 +839,7 @@ func Vet(schemaSrc, dataSrc string, opts *VetOptions) VetReport {
 				admitted := false
 				for _, m := range rest {
 					// An alternative that waits for the data may yet admit the default.
-					if overOpen(m, false) || subYes == subsumeNode(st, path, m, def) {
+					if overOpen(m, false) || holds(m, waits) || subYes == subsumeNode(st, path, m, def) {
 						admitted = true
 						break
 					}

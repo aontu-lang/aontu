@@ -103,6 +103,7 @@ function writtenIn(v) {
     const terms = v.peg.map(writtenIn).filter((t) => 0 <= t.site.row);
     return terms.find((t) => true === t.isConstraint) ?? terms[0] ?? v;
 }
+const waits = (v) => null != v.pending;
 // The schema's first written check among the arms of a choice that it was met into and emptied.
 function checkIn(v, prov) {
     if (true === v?.isConstraint) {
@@ -658,7 +659,7 @@ function vet(schemaSrc, dataSrc, opts) {
                     groot: schemaVal, sroot: schemaVal, pairs: (0, subsume_1.newPairs)(),
                 };
                 // An alternative that waits for the data may yet admit the default.
-                const admitted = rest.some((m) => (0, unify_1.overOpen)(m) || 'yes' === (0, subsume_1.subsumeNode)(state, path, m, d));
+                const admitted = rest.some((m) => (0, unify_1.overOpen)(m) || (0, unify_1.holds)(m, waits) || 'yes' === (0, subsume_1.subsumeNode)(state, path, m, d));
                 if (!admitted && 0 < rest.length) {
                     const { site } = writtenIn(d);
                     lintFindings.push(pointed({

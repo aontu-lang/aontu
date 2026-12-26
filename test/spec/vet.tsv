@@ -2125,6 +2125,7 @@ vet-check-waits-argument-settled	verdict	r: {a: 2, b: len(must(min(.a), "m"))}	r
 vet-check-waits-argument-settled-by-the-data	verdict	r: {a: integer, b: len(must(min(.a), "m"))}	r: {a: 2, b: "z"}	{"verdict":"invalid"}
 vet-check-waits-argument-settled-in-a-list	verdict	r: {b: "b", a: len(neq([.b, 2]))}	r: {a: [3, 4]}	{"verdict":"invalid"}
 vet-check-waits-argument-open	verdict	r: {a: integer, b: len(must(min(.a), "m"))}	r: {b: "z"}	{"verdict":"incomplete"}
+vet-check-findings-of-a-default-over-a-choice-that-waits-warns-of-nothing	vet	r: {b: integer, d: below(.b) | "z", a: (integer | *5) & neq($.r.d, 2)}	r: {b: 3, d: 1}	{"findings":[],"truncated":false,"verdict":"valid"}
 
 # A finding stands at the member a template meets, and names what refuses as its message does.
 vet-template-default-clash-at-the-member	vet	x: {&: {p: *"b" | *"a"}, b: {p: 3 | 4}}	{}	{"findings":[{"class":"conflict","code":"pref_rank_clash","path":"$.x.b.p","pointer":"/x/b/p","severity":"error","sites":[{"col":19,"file":"schema","len":1,"role":"schema","row":1,"src":"*","value":"*\\"a\\""},{"col":12,"file":"schema","len":1,"role":"schema","row":1,"src":"*","value":"*\\"b\\""}]}],"truncated":false,"verdict":"error"}
