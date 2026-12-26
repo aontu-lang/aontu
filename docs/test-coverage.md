@@ -149,7 +149,7 @@ that a fresh count would change.
 
 <!-- coverage-counts:begin shared -->
 
-The suite holds **76,723 cases across 170 files**:
+The suite holds **76,732 cases across 170 files**:
 
 | File | Cases | File | Cases |
 |------|------:|------|------:|
@@ -158,7 +158,7 @@ The suite holds **76,723 cases across 170 files**:
 | `def-call.tsv` | 5,964 | `why.tsv` | 96 |
 | `def-bounds.tsv` | 4,563 | `rel.tsv` | 92 |
 | `def-subsume.tsv` | 4,440 | `abnf.tsv` | 90 |
-| `vet.tsv` | 2,065 | `constraint-nof.tsv` | 86 |
+| `vet.tsv` | 2,068 | `constraint-nof.tsv` | 86 |
 | `def-trial.tsv` | 1,515 | `list.tsv` | 85 |
 | `def-verdict.tsv` | 1,194 | `gen-join.tsv` | 80 |
 | `def-choice.tsv` | 1,144 | `plus.tsv` | 77 |
@@ -179,8 +179,8 @@ The suite holds **76,723 cases across 170 files**:
 | `seal.tsv` | 307 | `mod.tsv` | 58 |
 | `func.tsv` | 288 | `upgrade.tsv` | 58 |
 | `fmt.tsv` | 280 | `arith.tsv` | 57 |
-| `format.tsv` | 267 | `defaults.tsv` | 55 |
-| `budget.tsv` | 266 | `keyed.tsv` | 55 |
+| `budget.tsv` | 272 | `defaults.tsv` | 55 |
+| `format.tsv` | 267 | `keyed.tsv` | 55 |
 | `constraint-product.tsv` | 256 | `constraint-mulof.tsv` | 54 |
 | `elision.tsv` | 250 | `range.tsv` | 52 |
 | `bytes.tsv` | 228 | `gen-pack-key.tsv` | 51 |

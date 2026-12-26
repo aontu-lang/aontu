@@ -217,6 +217,12 @@ path-cycle-spread-a-path-leads-to-k-2	verdict	k: integer\nx: $.w & {q: {}}\nw: m
 path-cycle-spread-a-path-leads-to-placed-there	err	k: integer\nx: $.w & {q: {}}\nw: match($.k, 2, {&: {b: $.y}}, {})\ny: $.x.q.b	at path $.x.q.b
 path-cycle-spread-over-a-member-a-path-leads-to-no-data	verdict	k: integer\nx: match($.k, 2, {&: {b: $.y}}, {}) & $.z\nz: match($.k, 3, {q: {}}, {})\ny: $.x.q.b	{}	{"verdict":"error"}
 path-cycle-spread-over-a-member-a-path-leads-to-k-1	verdict	k: integer\nx: match($.k, 2, {&: {b: $.y}}, {}) & $.z\nz: match($.k, 3, {q: {}}, {})\ny: $.x.q.b	{"k": 1}	{"verdict":"error"}
+path-cycle-spread-beside-a-member-a-path-leads-to-no-data	verdict	k: integer\nw: match($.k, 2, {q: {}}, {})\nx: {&: {b: $.y}} & $.w\ny: $.x.q.b	{}	{"verdict":"error"}
+path-cycle-spread-beside-a-member-a-path-leads-to-no-data-no-fill	verdict	k: integer\nw: match($.k, 2, {q: {}}, {})\nx: {&: {b: $.y}} & $.w\ny: $.x.q.b	{}	{"verdict":"error","opts":{"noFill":true}}
+path-cycle-spread-beside-a-member-a-path-leads-to-no-data-partial	verdict	k: integer\nw: match($.k, 2, {q: {}}, {})\nx: {&: {b: $.y}} & $.w\ny: $.x.q.b	{}	{"verdict":"error","opts":{"partial":true}}
+path-cycle-spread-beside-a-member-a-path-leads-to-k-1	verdict	k: integer\nw: match($.k, 2, {q: {}}, {})\nx: {&: {b: $.y}} & $.w\ny: $.x.q.b	{"k": 1}	{"verdict":"error"}
+path-cycle-spread-beside-a-member-a-path-leads-to-k-2	verdict	k: integer\nw: match($.k, 2, {q: {}}, {})\nx: {&: {b: $.y}} & $.w\ny: $.x.q.b	{"k": 2}	{"verdict":"error"}
+path-cycle-spread-beside-a-member-a-path-leads-to-placed-there	err	k: integer\nw: match($.k, 2, {q: {}}, {})\nx: {&: {b: $.y}} & $.w\ny: $.x.q.b	at path $.x.q.b
 path-recursion-spread-over-a-member-a-path-leads-to-in-the-other-result-no-data	verdict	k: integer\nx: match($.k, 2, {&: {b: $.y}}, {}) & $.z\nz: match($.k, 2, {}, {q: {}})\ny?: $.x.q.b	{}	{"verdict":"incomplete"}
 path-recursion-spread-over-a-member-a-path-leads-to-in-the-other-result-k-2	verdict	k: integer\nx: match($.k, 2, {&: {b: $.y}}, {}) & $.z\nz: match($.k, 2, {}, {q: {}})\ny?: $.x.q.b	{"k": 2}	{"verdict":"invalid"}
 # Answered at once, though each path leads further down its own place.
