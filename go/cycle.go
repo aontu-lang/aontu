@@ -94,8 +94,8 @@ type cycleGraph struct {
 // itself with no key and no element between has no finite derivation, so it is refused before evaluation instead of by
 // a budget. A name is a path from the root, so one graph holds both, and a step into a member is the guard.
 func aliasCycle(ctx *Ctx, root Val) *NilVal {
-	places := &cyclePlaces{spread: map[string]bool{}}
-	places.write([]cycleTerm{{v: root}}, nil, nil)
+	places := &cyclePlaces{spread: map[string]bool{}, stands: map[string][]cycleTerm{}}
+	places.write(cycleBags([]cycleTerm{{v: root}}, nil), nil, nil, nil)
 	starts := [][]string{}
 	for i, path := range places.all {
 		if !places.idle[i] || places.spread[strings.Join(path[:len(path)-1], "\x00")] {
@@ -157,8 +157,9 @@ func resultCycle(ctx *Ctx, res Val) {
 	if nil != ctx.ownroot {
 		open.spread = nil
 	}
-	places := &cyclePlaces{spread: map[string]bool{}}
-	places.write([]cycleTerm{{v: res}}, nil, open)
+	places := &cyclePlaces{spread: map[string]bool{}, stands: map[string][]cycleTerm{}}
+	bags := cycleBags([]cycleTerm{{v: res}}, open)
+	places.write(bags, bags, nil, open)
 	g := cycleGraphOf(res, places.all, open, nil)
 	if waits {
 		if ref, path := cycleClosed(g, places.all, places.all); nil != ref {
@@ -601,28 +602,62 @@ func (o *cycleOpen) landed(bags, holders []cycleTerm, step string) []cycleTerm {
 	if nil == o.spread || cycleDeclares(bags, step) {
 		return out
 	}
+	ways := func(own Val) []cycleTerm {
+		out := []cycleTerm{}
+		for _, h := range holders {
+			if nil == own || own != h.v {
+				out = append(out, cycleTerm{took: h.took})
+			}
+		}
+		return cycleApart(out)
+	}
+	all := ways(nil)
 	for _, bag := range bags {
 		if nil == cycleTemplate(bag.v) {
 			continue
 		}
-		known := map[string]bool{}
-		for _, h := range holders {
-			if !bag.raw && bag.v == h.v {
-				continue
-			}
+		from := all
+		if !bag.raw {
+			from = ways(bag.v)
+		}
+		for _, h := range from {
 			met := []cycleTerm{{o.spread(bag.v, step), bag.took, true}}
 			for _, t := range h.took {
 				if 0 < len(met) {
 					met = cycleTake(met[0], t.by, t.at)
 				}
 			}
-			for _, t := range met {
-				if id := fmt.Sprint(t.took); !known[id] {
-					known[id] = true
-					out = append(out, t)
-				}
-			}
+			out = append(out, met...)
 		}
+	}
+	return cycleApart(out)
+}
+
+// Each term by the fewest results it takes, which answer for more; past the limit, by those all its ways take.
+func cycleApart(terms []cycleTerm) []cycleTerm {
+	within := func(a, b cycleTerm) bool {
+		return !slices.ContainsFunc(a.took, func(t cycleTook) bool { return !slices.Contains(b.took, t) })
+	}
+	order, kept := []Val{}, map[Val][]cycleTerm{}
+	for _, term := range terms {
+		had, seen := kept[term.v]
+		if !seen {
+			order = append(order, term.v)
+		}
+		if !slices.ContainsFunc(had, func(h cycleTerm) bool { return within(h, term) }) {
+			ways := append(slices.DeleteFunc(had, func(h cycleTerm) bool { return within(term, h) }), term)
+			if cycleLimit < len(ways) {
+				term.took = slices.DeleteFunc(slices.Clone(term.took), func(t cycleTook) bool {
+					return slices.ContainsFunc(ways, func(w cycleTerm) bool { return !slices.Contains(w.took, t) })
+				})
+				ways = []cycleTerm{term}
+			}
+			kept[term.v] = ways
+		}
+	}
+	out := []cycleTerm{}
+	for _, v := range order {
+		out = append(out, kept[v]...)
 	}
 	return out
 }
@@ -836,14 +871,20 @@ type cyclePlaces struct {
 	all    [][]string
 	idle   []bool
 	spread map[string]bool
+	stands map[string][]cycleTerm
 }
 
-func (p *cyclePlaces) write(terms []cycleTerm, path []string, open *cycleOpen) {
-	w, bags := &cycleWalk{g: &cycleGraph{}, open: open}, []cycleTerm{}
+func cycleBags(terms []cycleTerm, open *cycleOpen) []cycleTerm {
+	w, out := &cycleWalk{g: &cycleGraph{}, open: open}, []cycleTerm{}
 	for _, t := range terms {
-		bags = append(bags, w.unwrap(t)...)
+		out = append(out, w.unwrap(t)...)
 	}
-	for _, bag := range bags {
+	return out
+}
+
+// Once the tree settles, `bags` is all that stands at the place, and `walked` what is still to be walked, once each.
+func (p *cyclePlaces) write(walked, bags []cycleTerm, path []string, open *cycleOpen) {
+	for _, bag := range walked {
 		switch n := bag.v.(type) {
 		case *MapVal:
 			for _, k := range n.keys {
@@ -867,9 +908,17 @@ func (p *cyclePlaces) member(bags []cycleTerm, bag cycleTerm, step string, path 
 		idle = true
 	}
 	p.all, p.idle = append(p.all, at), append(p.idle, idle)
-	terms := []cycleTerm{{v, bag.took, bag.raw}}
-	if nil != open {
-		terms = append(terms, open.landed(bags, []cycleTerm{bag}, step)...)
+	terms, id := []cycleTerm{{v, bag.took, bag.raw}}, strings.Join(at, "\x00")
+	if _, seen := p.stands[id]; nil != open && !seen {
+		stand, holders := []cycleTerm{}, []cycleTerm{}
+		for _, b := range bags {
+			if m := cycleMember(b.v, step); nil != m {
+				stand, holders = append(stand, cycleTerm{m, b.took, b.raw}), append(holders, b)
+			}
+		}
+		lands := open.landed(bags, holders, step)
+		p.stands[id] = cycleBags(append(stand, lands...), open)
+		terms = append(terms, lands...)
 	}
-	p.write(terms, at, open)
+	p.write(cycleBags(terms, open), p.stands[id], at, open)
 }

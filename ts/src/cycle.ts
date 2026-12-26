@@ -427,13 +427,10 @@ function termsAt(g: Graph, path: string[], walk?: Walk, took: Took[] = []): Term
   })
   let at: Term[] = [{ v: g.root, took }]
   for (const step of path) {
-    const next: Term[] = []
     const terms = at.flatMap(bags)
     const holders = terms.filter(({ v }) => holds(v, step))
-    next.push(...holders.map((h) => ({ ...h, v: h.v.peg[step] })))
-    if (undefined !== walk && undefined !== g.open) {
-      next.push(...landed(g.open, terms, holders, step))
-    }
+    const lands = undefined === walk || undefined === g.open ? [] : landed(g.open, terms, holders, step)
+    const next = holders.map((h) => ({ ...h, v: h.v.peg[step] })).concat(lands)
     // A spread that is a path or a name meets each member (ruling 146), not a declared name. A settled tree holds it.
     if (undefined === walk && 0 < next.length && !terms.some(({ v }) => true === v.aliasKeys?.includes(step))) {
       next.push(...terms.filter(({ v }) => true === v.spread?.cj?.isRef).map(({ v, took }) => ({ v: v.spread.cj, took })))
@@ -457,13 +454,28 @@ function landed(open: Open, bags: Term[], holders: Term[], step: string): Term[]
   if (undefined === spread || bags.some(({ v }) => true === v.aliasKeys?.includes(step))) {
     return []
   }
-  return bags.filter(({ v }) => undefined !== v.spread?.cj).flatMap((bag) => {
-    const known = new Set<string>()
-    return holders.filter((h) => true === bag.raw || bag.v !== h.v)
+  const ways = (hs: Term[]): Term[] => apart(hs.map(({ took }) => ({ v: undefined, took })))
+  const all = ways(holders)
+  return apart(bags.filter(({ v }) => undefined !== v.spread?.cj).flatMap((bag) =>
+    (true === bag.raw ? all : ways(holders.filter((h) => bag.v !== h.v)))
       .flatMap((h) => h.took.reduce((terms: Term[], { by, at }) => terms.flatMap((t) => take(t, by, at)), [bag]))
-      .filter(({ took }) => known.size < known.add(JSON.stringify(took)).size)
-      .map(({ took }) => ({ v: spread(bag.v, step), took, raw: true }))
-  })
+      .map(({ took }) => ({ v: spread(bag.v, step), took, raw: true }))))
+}
+
+
+// Each term by the fewest results it takes, which answer for more; past the limit, by those all its ways take.
+function apart(terms: Term[]): Term[] {
+  const within = (a: Term, b: Term): boolean => a.took.every((t) => b.took.some((u) => t.by === u.by && t.at === u.at))
+  const kept = new Map<any, Term[]>()
+  for (const term of terms) {
+    const had = kept.get(term.v) ?? []
+    if (!had.some((h) => within(h, term))) {
+      const ways = had.filter((h) => !within(term, h)).concat(term)
+      const took = LIMIT < ways.length ? term.took.filter((t) => ways.every((w) => within({ v: w.v, took: [t] }, w))) : []
+      kept.set(term.v, LIMIT < ways.length ? [{ ...term, took }] : ways)
+    }
+  }
+  return [...kept.values()].flat()
 }
 
 
@@ -569,12 +581,14 @@ function trialArgs(v: any): any[] {
 
 // Every place the document writes, in the order it writes them. An `idle` one holds a literal, a map or a list, so it
 // reads nothing, unless it's a member of a place in `spread`, where a path spread over the members meets it.
-type Places = { all: string[][], idle: boolean[], spread: Set<string> }
+type Places = { all: string[][], idle: boolean[], spread: Set<string>, stands: Map<string, Term[]> }
 
+// Once the tree settles, `bags` is all that stands at the place, and `terms` what is still to be walked, once each.
 function positions(terms: Term[], open?: Open, path: string[] = [],
-  out: Places = { all: [], idle: [], spread: new Set() }): Places {
-  const bags = terms.flatMap((t) => unwrap(t, open))
-  for (const bag of bags) {
+  out: Places = { all: [], idle: [], spread: new Set(), stands: new Map() }, bags?: Term[]): Places {
+  const walked = terms.flatMap((t) => unwrap(t, open))
+  const beside = bags ?? walked
+  for (const bag of walked) {
     const { v } = bag
     if (true === v.isMap || true === v.isList) {
       if (true === v.spread?.cj?.isRef) {
@@ -584,8 +598,18 @@ function positions(terms: Term[], open?: Open, path: string[] = [],
         const { isMap, isList, isScalar } = v.peg[k]
         out.all.push([...path, k])
         out.idle.push(true === isMap || true === isList || true === isScalar)
-        const over = undefined === open ? [] : landed(open, bags, [bag], k)
-        positions([{ ...bag, v: v.peg[k] }, ...over], open, [...path, k], out)
+        const own = { ...bag, v: v.peg[k] }
+        const at = [...path, k]
+        const id = at.join('\u0000')
+        let stand = out.stands.get(id)
+        const over: Term[] = []
+        if (undefined !== open && undefined === stand) {
+          const holders = beside.filter((b) => holds(b.v, k))
+          over.push(...landed(open, beside, holders, k))
+          stand = holders.map((h) => ({ ...h, v: h.v.peg[k] })).concat(over).flatMap((t) => unwrap(t, open))
+          out.stands.set(id, stand)
+        }
+        positions([own, ...over], open, at, out, stand)
       }
     }
   }
