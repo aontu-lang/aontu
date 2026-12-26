@@ -449,6 +449,11 @@ call under `hide()`, so `r: hide({a: integer, c: match($.r.a, 1, 2, any)})`
 with `{"c": "x"}` at `$.r` was `invalid`, `no_path` at `$.r.c`. It is
 `incomplete` now, as in Go, since the data leave `a` out.
 
+A bound that no value meets is refused where its field and a list read
+each other from the root. `b: (integer|string) & neq($.d)` beside
+`d: list & contains(len(.b))` is `error`, `empty` at `$.b`, in both
+engines, since a list is no end of a bound. 0.77.1 said `incomplete`.
+
 Rows: `vet-check-*` in `test/spec/vet.tsv`, and rows `ck0` on of
 `test/spec/def-path.tsv`, which the definition generates and which hold
 all three. Rows `bd66` to `bd71`, `bd123` to `bd131`, `bd144` to `bd146`
