@@ -219,6 +219,7 @@ path-cycle-spread-over-a-member-a-path-leads-to-no-data	verdict	k: integer\nx: m
 path-cycle-spread-over-a-member-a-path-leads-to-k-1	verdict	k: integer\nx: match($.k, 2, {&: {b: $.y}}, {}) & $.z\nz: match($.k, 3, {q: {}}, {})\ny: $.x.q.b	{"k": 1}	{"verdict":"error"}
 path-recursion-spread-over-a-member-a-path-leads-to-in-the-other-result-no-data	verdict	k: integer\nx: match($.k, 2, {&: {b: $.y}}, {}) & $.z\nz: match($.k, 2, {}, {q: {}})\ny?: $.x.q.b	{}	{"verdict":"incomplete"}
 path-recursion-spread-over-a-member-a-path-leads-to-in-the-other-result-k-2	verdict	k: integer\nx: match($.k, 2, {&: {b: $.y}}, {}) & $.z\nz: match($.k, 2, {}, {q: {}})\ny?: $.x.q.b	{"k": 2}	{"verdict":"invalid"}
+path-cycle-spread-beside-a-path-to-its-member	verdict	k: integer\nx: {&: {b: $.y}} & $.z\nz: match($.k, 3, {q: {}}, {})\ny: $.x.q.b	{}	{"verdict":"error"}
 # Answered at once, though each path leads further down its own place.
 path-cycle-in-paths-that-lead-into-their-own-place	verdict	k: integer\nx: match($.k, 2, *$.x.a.b | {b: 1, a: integer, &: "s"}, {a: $.x.a.b | ...y, b: {a: ...y, b: 1}, &: ...y})\ny: match($.k, 2, $.x.a.b, $.x.b.a & integer)	{}	{"verdict":"error"}
 # No cycle, and answered at once: nested spreads that many results share, then results taken more than 1000 ways.
