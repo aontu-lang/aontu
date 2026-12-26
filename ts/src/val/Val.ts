@@ -173,6 +173,8 @@ abstract class Val {
   relates?: Val[]
   relroot?: boolean
 
+  // The choice as written that this is the last arm of, where one it lost held a relative path.
+  arms?: Val
   // The target whose expansion (RecurseVal) copied this, until something else meets it.
   copied?: string
   // What a path or a key read here, as written, for a copy to read again (ruling 26); unplaced waits for its use.
@@ -426,6 +428,9 @@ abstract class Val {
       return true
     }
     const peg: any = this.peg
+    if (true === peg?.isVal) {
+      return peg.holdsStaged
+    }
     if (Array.isArray(peg)) {
       for (let i = 0; i < peg.length; i++) {
         if (true === peg[i]?.isVal && peg[i].holdsStaged) return true

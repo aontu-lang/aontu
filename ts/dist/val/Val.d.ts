@@ -91,6 +91,7 @@ declare abstract class Val {
     flows?: [string, Val][];
     relates?: Val[];
     relroot?: boolean;
+    arms?: Val;
     copied?: string;
     reread?: Val[];
     dataRead?: Val[];

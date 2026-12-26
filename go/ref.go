@@ -650,7 +650,6 @@ const (
 	rereadWaits rereadMode = iota
 	rereadTop
 	rereadMade
-	rereadBack
 )
 
 func (m rereadMode) beneath() rereadMode {
@@ -807,18 +806,19 @@ func asData(v Val, back bool) Val {
 	return v
 }
 
-// holdsBack is whether a value is a relative path that leads back, or what one reads in a meet.
-func holdsBack(v Val) bool {
+// readsOut is whether a value read at a path leads back, or out of the level at a root.
+func readsOut(v Val, path, root []string) bool {
 	r, ok := v.(*RecurseVal)
 	return ok && nil != r.rel || slices.ContainsFunc(v.rereads(), func(t Val) bool {
 		p, ok := t.(*RefVal)
-		return ok && p.back
+		return ok && (p.back || !around(root, p.pathFrom(path)))
 	})
 }
 
-// A copy reads each relative path again where it stands (ruling 26); what holds one isn't settled.
-func rereadAt(v Val, path []string, mode rereadMode) Val {
-	if terms := v.rereads(); nil != terms && (rereadBack != mode || holdsBack(v)) {
+// A copy reads each relative path again where it stands (ruling 26); what holds one isn't settled. A level of a recursion
+// keeps what a path within it, from `root`, read.
+func rereadAt(v Val, path []string, mode rereadMode, root []string) Val {
+	if terms := v.rereads(); nil != terms && (nil == root || readsOut(v, path, root)) {
 		again := make([]Val, len(terms))
 		for i, t := range terms {
 			c := instanceClone(t, cp(path))
@@ -827,7 +827,7 @@ func rereadAt(v Val, path []string, mode rereadMode) Val {
 			if r, ok := c.(*RefVal); ok {
 				r.again, r.back = true, false
 			}
-			again[i] = rereadAt(c, path, rereadMade)
+			again[i] = rereadAt(c, path, rereadMade, nil)
 		}
 		out := again[0]
 		if 1 < len(again) {
@@ -841,7 +841,7 @@ func rereadAt(v Val, path []string, mode rereadMode) Val {
 	}
 	stale := false
 	kid := func(k Val, at []string, mode rereadMode) Val {
-		n := rereadAt(k, at, mode)
+		n := rereadAt(k, at, mode, root)
 		stale = stale || n != k || (DONE != n.Dc() && DONE == v.Dc())
 		return n
 	}
@@ -1529,7 +1529,7 @@ func (rv *RefVal) find(ctx *Ctx, snap bool) Val {
 			mode = rereadTop
 		}
 		if holdsReread(out, mode) {
-			out = rereadAt(out, rv.path, mode)
+			out = rereadAt(out, rv.path, mode, nil)
 		}
 	} else if !named {
 		asData(out, false)

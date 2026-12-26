@@ -259,6 +259,7 @@ class DisjunctVal extends JunctionVal {
 
     if (1 == oval.length) {
       out = oval[0] instanceof PrefVal ? oval[0].armAlone(ctx) : parentMarked(ctx, oval[0], false)
+      out.arms = peer.isTop ? written ?? out.arms : out.arms
     }
     else if (0 == oval.length) {
       const nil = makeNilErr(ctx, 'empty', this, peer)

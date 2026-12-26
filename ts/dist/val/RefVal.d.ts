@@ -5,7 +5,7 @@ declare function holdsReread(v: any, made?: boolean): boolean;
 declare function asRead(v: any, arm?: boolean): void;
 declare const reads: (v: any) => boolean;
 declare function asData(v: any, back?: boolean): Val;
-declare function rereadAt(ctx: AontuContext, v: any, path: string[], made?: boolean, back?: boolean): Val;
+declare function rereadAt(ctx: AontuContext, v: any, path: string[], made?: boolean, root?: string[]): Val;
 declare function pendingCall(v: any): boolean;
 declare function byPlace(v: Val): boolean;
 declare function meetTemplates(a: Val, b: Val, ctx: AontuContext, why: string): Val;

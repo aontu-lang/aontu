@@ -212,6 +212,7 @@ class RecurseVal extends FeatureVal {
   level(ctx: AontuContext): Val | undefined {
     const body: any = this.body(ctx)
     if (undefined === body || (undefined !== this.rel && pendingCall(body)) ||
+      (0 < this.lifted && true !== ctx.still && body.holdsStaged) ||
       // The parent type of a meet is that of what it makes.
       (true === body.isConjunct && !body.done &&
         (0 < this.lifted || undefined !== this.rel && body.peg.some((t: any) => t.isDisjunct)))) {
@@ -223,7 +224,19 @@ class RecurseVal extends FeatureVal {
       asRead(level)
     }
     return this.lifts(ctx, underCalls(this,
-      liftCopy(rereadAt(ctx, level, ctx.path, undefined, undefined === this.rel), this.seals && !this.calls.includes('copy'))))
+      liftCopy(rereadAt(ctx, level, ctx.path, undefined, undefined === this.rel ? ctx.path : undefined), this.seals && !this.calls.includes('copy'))))
+  }
+
+
+  // A term that a path from the top brings opens a level, but not one of a relative path: two could open without end.
+  private get copier(): string {
+    return (undefined === this.rel ? '' : '.') + this.key
+  }
+
+
+  private fromTop(term: any): boolean {
+    const by: string[] = term.copied.split('\u0000')
+    return undefined !== this.rel && !by[0].startsWith('.') && by.slice(1).join('\u0000') !== this.target.join('\u0000')
   }
 
 
@@ -254,7 +267,8 @@ class RecurseVal extends FeatureVal {
     // expansion's own copy is not data, and waits for some: decision 7 of sketch/DEFINITION.0.md section 7.
     const key = this.key
     // A lift waits in a lift of its own level, read before any data.
-    if (concrete && undefined === p.copied && true !== ctx._lifting?.includes(key)) {
+    if (concrete && (undefined === p.copied || this.fromTop(p)) &&
+      true !== ctx._lifting?.includes(key)) {
       if (ctx.budget.depth <= this.xc) {
         return makeNilErr(ctx, 'recursion_budget', this, peer, 'recurse',
           { target: this.targetSpelling })
@@ -277,7 +291,7 @@ class RecurseVal extends FeatureVal {
         // The definition has not assembled yet (an early pass).
         return this.beside(peer, ctx, true)
       }
-      markCopied(level, key)
+      markCopied(level, this.copier)
       bumpRecurse(level, this.xc + 1)
       const cycles = ctx._depth.cycles
       const out: any = metData(unite(ctx, level, peer, 'recurse-expand'))
@@ -622,7 +636,7 @@ function waysBack(v: Val, target: string[], root?: any, links = false, rel?: any
     const within = (e: any): boolean => follow(e, place, way, inside, each, past, by)
     const member = (e: any, k: any): boolean => follow(e, [...place, String(k)], way, inside, each, true, by)
     // A level the data has reached still leads where the path it read does.
-    if (undefined !== rel && true === v.reread?.some(within)) {
+    if ((undefined !== rel || across) && true === v.reread?.some(within) || across && undefined !== v.arms && within(v.arms)) {
       return true
     }
     const peg: any = v.peg

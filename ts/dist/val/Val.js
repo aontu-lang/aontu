@@ -232,6 +232,9 @@ class Val {
             return true;
         }
         const peg = this.peg;
+        if (true === peg?.isVal) {
+            return peg.holdsStaged;
+        }
         if (Array.isArray(peg)) {
             for (let i = 0; i < peg.length; i++) {
                 if (true === peg[i]?.isVal && peg[i].holdsStaged)

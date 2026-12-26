@@ -2369,3 +2369,97 @@ relative-recursion-of-a-type-with-a-key-it-lacks-in-a-open	verdict	t: type({v: i
 relative-recursion-of-a-type-with-its-own-keys	verdict	t: type({v: integer, j?: ..t, t?: integer})\nx: $.t	{"x": {"v": 1, "j": {"v": 1}}}	{"verdict":"valid"}
 relative-recursion-of-a-type-with-a-key-it-lacks-in-a-default-over-it	verdict	t: type({v: integer, j?: ..t, t?: integer})\nx: *$.t	{"x": {"v": 1, "j": {"v": 1, "n": 1}}}	{"verdict":"invalid"}
 relative-recursion-of-a-type-with-a-key-it-lacks-in-a-copy	verdict	t: type({v: integer, j?: ..t, t?: integer})\nx: copy($.t)	{"x": {"v": 1, "j": {"v": 1, "n": 1}}}	{"verdict":"valid"}
+
+# A second term that the schema writes beside a relative path opens its level, so an arm that holds the two is dead.
+relative-recursion-met-by-a-second-term-in-a-choice-unfilled	verdict	u: {v: 1, k?: ..x & {w?: 1}} | null\nx: $.u	{}	{"verdict":"incomplete"}
+relative-recursion-met-by-a-second-term-in-a-choice-unfilled-no-fill	verdict	u: {v: 1, k?: ..x & {w?: 1}} | null\nx: $.u	{}	{"opts":{"noFill":true},"verdict":"incomplete"}
+relative-recursion-met-by-a-second-term-in-a-choice-unfilled-partial	verdict	u: {v: 1, k?: ..x & {w?: 1}} | null\nx: $.u	{}	{"opts":{"partial":true},"verdict":"valid"}
+relative-recursion-met-by-a-second-term-in-a-choice-unfilled-below	verdict	x: $.u\nu: {v: 1, k?: ..x & {w?: 1}} | null	{}	{"verdict":"incomplete"}
+relative-recursion-met-by-a-second-term-in-a-choice-unfilled-below-no-fill	verdict	x: $.u\nu: {v: 1, k?: ..x & {w?: 1}} | null	{}	{"opts":{"noFill":true},"verdict":"incomplete"}
+relative-recursion-met-by-a-second-term-in-a-choice-unfilled-below-partial	verdict	x: $.u\nu: {v: 1, k?: ..x & {w?: 1}} | null	{}	{"opts":{"partial":true},"verdict":"valid"}
+relative-recursion-met-by-a-second-term-in-a-choice-filled	verdict	u: {v: 1, k?: ..x & {w?: 1}} | null\nx: $.u	{"x": {"v": 1}}	{"verdict":"invalid"}
+relative-recursion-met-by-a-second-term-in-a-choice-filled-no-fill	verdict	u: {v: 1, k?: ..x & {w?: 1}} | null\nx: $.u	{"x": {"v": 1}}	{"opts":{"noFill":true},"verdict":"invalid"}
+relative-recursion-met-by-a-second-term-in-a-choice-filled-partial	verdict	u: {v: 1, k?: ..x & {w?: 1}} | null\nx: $.u	{"x": {"v": 1}}	{"opts":{"partial":true},"verdict":"invalid"}
+relative-recursion-met-by-a-second-term-in-a-choice-filled-below	verdict	x: $.u\nu: {v: 1, k?: ..x & {w?: 1}} | null	{"x": {"v": 1}}	{"verdict":"invalid"}
+relative-recursion-met-by-a-second-term-in-a-choice-filled-below-no-fill	verdict	x: $.u\nu: {v: 1, k?: ..x & {w?: 1}} | null	{"x": {"v": 1}}	{"opts":{"noFill":true},"verdict":"invalid"}
+relative-recursion-met-by-a-second-term-in-a-choice-filled-below-partial	verdict	x: $.u\nu: {v: 1, k?: ..x & {w?: 1}} | null	{"x": {"v": 1}}	{"opts":{"partial":true},"verdict":"invalid"}
+relative-recursion-met-by-a-second-term-in-a-choice-other-arm	verdict	u: {v: 1, k?: ..x & {w?: 1}} | null\nx: $.u	{"x": null}	{"verdict":"valid"}
+relative-recursion-met-by-a-second-term-in-a-choice-other-arm-no-fill	verdict	u: {v: 1, k?: ..x & {w?: 1}} | null\nx: $.u	{"x": null}	{"opts":{"noFill":true},"verdict":"incomplete"}
+relative-recursion-met-by-a-second-term-in-a-choice-other-arm-partial	verdict	u: {v: 1, k?: ..x & {w?: 1}} | null\nx: $.u	{"x": null}	{"opts":{"partial":true},"verdict":"valid"}
+relative-recursion-met-by-a-second-term-in-a-choice-other-arm-below	verdict	x: $.u\nu: {v: 1, k?: ..x & {w?: 1}} | null	{"x": null}	{"verdict":"valid"}
+relative-recursion-met-by-a-second-term-in-a-choice-other-arm-below-no-fill	verdict	x: $.u\nu: {v: 1, k?: ..x & {w?: 1}} | null	{"x": null}	{"opts":{"noFill":true},"verdict":"incomplete"}
+relative-recursion-met-by-a-second-term-in-a-choice-other-arm-below-partial	verdict	x: $.u\nu: {v: 1, k?: ..x & {w?: 1}} | null	{"x": null}	{"opts":{"partial":true},"verdict":"valid"}
+relative-recursion-met-by-a-second-term-in-a-choice-required-key	verdict	u: {v: 1, k?: ..x & {w: 1}} | null\nx: $.u	{"x": {"v": 1}}	{"verdict":"invalid"}
+relative-recursion-met-by-a-second-term-in-a-choice-required-key-no-fill	verdict	u: {v: 1, k?: ..x & {w: 1}} | null\nx: $.u	{"x": {"v": 1}}	{"opts":{"noFill":true},"verdict":"invalid"}
+relative-recursion-met-by-a-second-term-in-a-choice-required-key-partial	verdict	u: {v: 1, k?: ..x & {w: 1}} | null\nx: $.u	{"x": {"v": 1}}	{"opts":{"partial":true},"verdict":"invalid"}
+relative-recursion-met-by-a-second-term-in-a-choice-required-key-below	verdict	x: $.u\nu: {v: 1, k?: ..x & {w: 1}} | null	{"x": {"v": 1}}	{"verdict":"invalid"}
+relative-recursion-met-by-a-second-term-in-a-choice-required-key-below-no-fill	verdict	x: $.u\nu: {v: 1, k?: ..x & {w: 1}} | null	{"x": {"v": 1}}	{"opts":{"noFill":true},"verdict":"invalid"}
+relative-recursion-met-by-a-second-term-in-a-choice-required-key-below-partial	verdict	x: $.u\nu: {v: 1, k?: ..x & {w: 1}} | null	{"x": {"v": 1}}	{"opts":{"partial":true},"verdict":"invalid"}
+relative-recursion-met-by-a-second-term-in-a-choice-typed	verdict	u: {v: 1, k?: ..x & type({w?: 1})} | null\nx: $.u	{"x": {"v": 1}}	{"verdict":"invalid"}
+relative-recursion-met-by-a-second-term-in-a-choice-typed-no-fill	verdict	u: {v: 1, k?: ..x & type({w?: 1})} | null\nx: $.u	{"x": {"v": 1}}	{"opts":{"noFill":true},"verdict":"invalid"}
+relative-recursion-met-by-a-second-term-in-a-choice-typed-partial	verdict	u: {v: 1, k?: ..x & type({w?: 1})} | null\nx: $.u	{"x": {"v": 1}}	{"opts":{"partial":true},"verdict":"invalid"}
+relative-recursion-met-by-a-second-term-in-a-choice-typed-below	verdict	x: $.u\nu: {v: 1, k?: ..x & type({w?: 1})} | null	{"x": {"v": 1}}	{"verdict":"invalid"}
+relative-recursion-met-by-a-second-term-in-a-choice-typed-below-no-fill	verdict	x: $.u\nu: {v: 1, k?: ..x & type({w?: 1})} | null	{"x": {"v": 1}}	{"opts":{"noFill":true},"verdict":"invalid"}
+relative-recursion-met-by-a-second-term-in-a-choice-typed-below-partial	verdict	x: $.u\nu: {v: 1, k?: ..x & type({w?: 1})} | null	{"x": {"v": 1}}	{"opts":{"partial":true},"verdict":"invalid"}
+relative-recursion-met-by-a-second-term-in-a-choice-spread	verdict	u: {v: 1, k?: ..x & {&: {}}} | null\nx: $.u	{}	{"verdict":"incomplete"}
+relative-recursion-met-by-a-second-term-in-a-choice-spread-no-fill	verdict	u: {v: 1, k?: ..x & {&: {}}} | null\nx: $.u	{}	{"opts":{"noFill":true},"verdict":"incomplete"}
+relative-recursion-met-by-a-second-term-in-a-choice-spread-partial	verdict	u: {v: 1, k?: ..x & {&: {}}} | null\nx: $.u	{}	{"opts":{"partial":true},"verdict":"valid"}
+relative-recursion-met-by-a-second-term-in-a-choice-spread-below	verdict	x: $.u\nu: {v: 1, k?: ..x & {&: {}}} | null	{}	{"verdict":"incomplete"}
+relative-recursion-met-by-a-second-term-in-a-choice-spread-below-no-fill	verdict	x: $.u\nu: {v: 1, k?: ..x & {&: {}}} | null	{}	{"opts":{"noFill":true},"verdict":"incomplete"}
+relative-recursion-met-by-a-second-term-in-a-choice-spread-below-partial	verdict	x: $.u\nu: {v: 1, k?: ..x & {&: {}}} | null	{}	{"opts":{"partial":true},"verdict":"valid"}
+relative-recursion-met-by-a-second-term-in-a-choice-spread-other-arm	verdict	u: {v: 1, k?: ..x & {&: {}}} | {z: 1}\nx: $.u	{"x": {"v": 1}}	{"verdict":"valid"}
+relative-recursion-met-by-a-second-term-in-a-choice-spread-other-arm-no-fill	verdict	u: {v: 1, k?: ..x & {&: {}}} | {z: 1}\nx: $.u	{"x": {"v": 1}}	{"opts":{"noFill":true},"verdict":"incomplete"}
+relative-recursion-met-by-a-second-term-in-a-choice-spread-other-arm-partial	verdict	u: {v: 1, k?: ..x & {&: {}}} | {z: 1}\nx: $.u	{"x": {"v": 1}}	{"opts":{"partial":true},"verdict":"valid"}
+relative-recursion-met-by-a-second-term-in-a-choice-spread-other-arm-below	verdict	x: $.u\nu: {v: 1, k?: ..x & {&: {}}} | {z: 1}	{"x": {"v": 1}}	{"verdict":"valid"}
+relative-recursion-met-by-a-second-term-in-a-choice-spread-other-arm-below-no-fill	verdict	x: $.u\nu: {v: 1, k?: ..x & {&: {}}} | {z: 1}	{"x": {"v": 1}}	{"opts":{"noFill":true},"verdict":"incomplete"}
+relative-recursion-met-by-a-second-term-in-a-choice-spread-other-arm-below-partial	verdict	x: $.u\nu: {v: 1, k?: ..x & {&: {}}} | {z: 1}	{"x": {"v": 1}}	{"opts":{"partial":true},"verdict":"valid"}
+relative-recursion-met-by-a-second-term-in-a-choice-default-arm	verdict	u: {v: 1, k?: ..x & {w?: 1}} | *null\nx: $.u	{"x": {"v": 1}}	{"verdict":"invalid"}
+relative-recursion-met-by-a-second-term-in-a-choice-default-arm-no-fill	verdict	u: {v: 1, k?: ..x & {w?: 1}} | *null\nx: $.u	{"x": {"v": 1}}	{"opts":{"noFill":true},"verdict":"invalid"}
+relative-recursion-met-by-a-second-term-in-a-choice-default-arm-partial	verdict	u: {v: 1, k?: ..x & {w?: 1}} | *null\nx: $.u	{"x": {"v": 1}}	{"opts":{"partial":true},"verdict":"invalid"}
+relative-recursion-met-by-a-second-term-in-a-choice-default-arm-below	verdict	x: $.u\nu: {v: 1, k?: ..x & {w?: 1}} | *null	{"x": {"v": 1}}	{"verdict":"invalid"}
+relative-recursion-met-by-a-second-term-in-a-choice-default-arm-below-no-fill	verdict	x: $.u\nu: {v: 1, k?: ..x & {w?: 1}} | *null	{"x": {"v": 1}}	{"opts":{"noFill":true},"verdict":"invalid"}
+relative-recursion-met-by-a-second-term-in-a-choice-default-arm-below-partial	verdict	x: $.u\nu: {v: 1, k?: ..x & {w?: 1}} | *null	{"x": {"v": 1}}	{"opts":{"partial":true},"verdict":"invalid"}
+relative-recursion-met-by-a-second-term-in-a-choice-three-levels	verdict	u: {v: 1, m?: {q?: ...x & {w?: 1}}} | null\nx: $.u	{"x": {"v": 1}}	{"verdict":"invalid"}
+relative-recursion-met-by-a-second-term-in-a-choice-three-levels-no-fill	verdict	u: {v: 1, m?: {q?: ...x & {w?: 1}}} | null\nx: $.u	{"x": {"v": 1}}	{"opts":{"noFill":true},"verdict":"invalid"}
+relative-recursion-met-by-a-second-term-in-a-choice-three-levels-partial	verdict	u: {v: 1, m?: {q?: ...x & {w?: 1}}} | null\nx: $.u	{"x": {"v": 1}}	{"opts":{"partial":true},"verdict":"invalid"}
+relative-recursion-met-by-a-second-term-in-a-choice-three-levels-below	verdict	x: $.u\nu: {v: 1, m?: {q?: ...x & {w?: 1}}} | null	{"x": {"v": 1}}	{"verdict":"invalid"}
+relative-recursion-met-by-a-second-term-in-a-choice-three-levels-below-no-fill	verdict	x: $.u\nu: {v: 1, m?: {q?: ...x & {w?: 1}}} | null	{"x": {"v": 1}}	{"opts":{"noFill":true},"verdict":"invalid"}
+relative-recursion-met-by-a-second-term-in-a-choice-three-levels-below-partial	verdict	x: $.u\nu: {v: 1, m?: {q?: ...x & {w?: 1}}} | null	{"x": {"v": 1}}	{"opts":{"partial":true},"verdict":"invalid"}
+relative-recursion-met-by-a-second-term-in-a-choice-three-levels-unfilled	verdict	u: {v: 1, m?: {q?: ...x & {w?: 1}}} | null\nx: $.u	{}	{"verdict":"incomplete"}
+relative-recursion-met-by-a-second-term-in-a-choice-three-levels-unfilled-no-fill	verdict	u: {v: 1, m?: {q?: ...x & {w?: 1}}} | null\nx: $.u	{}	{"opts":{"noFill":true},"verdict":"incomplete"}
+relative-recursion-met-by-a-second-term-in-a-choice-three-levels-unfilled-partial	verdict	u: {v: 1, m?: {q?: ...x & {w?: 1}}} | null\nx: $.u	{}	{"opts":{"partial":true},"verdict":"valid"}
+relative-recursion-met-by-a-second-term-in-a-choice-three-levels-unfilled-below	verdict	x: $.u\nu: {v: 1, m?: {q?: ...x & {w?: 1}}} | null	{}	{"verdict":"incomplete"}
+relative-recursion-met-by-a-second-term-in-a-choice-three-levels-unfilled-below-no-fill	verdict	x: $.u\nu: {v: 1, m?: {q?: ...x & {w?: 1}}} | null	{}	{"opts":{"noFill":true},"verdict":"incomplete"}
+relative-recursion-met-by-a-second-term-in-a-choice-three-levels-unfilled-below-partial	verdict	x: $.u\nu: {v: 1, m?: {q?: ...x & {w?: 1}}} | null	{}	{"opts":{"partial":true},"verdict":"valid"}
+relative-recursion-met-by-a-second-term-in-a-choice-use-met	verdict	u: {v: 1, k?: ..x & {w?: 1}} | null\nx: $.u & {}	{}	{"verdict":"error"}
+relative-recursion-met-by-a-second-term-in-a-choice-use-met-no-fill	verdict	u: {v: 1, k?: ..x & {w?: 1}} | null\nx: $.u & {}	{}	{"opts":{"noFill":true},"verdict":"error"}
+relative-recursion-met-by-a-second-term-in-a-choice-use-met-partial	verdict	u: {v: 1, k?: ..x & {w?: 1}} | null\nx: $.u & {}	{}	{"opts":{"partial":true},"verdict":"error"}
+relative-recursion-met-by-a-second-term-in-a-choice-use-met-below	verdict	x: $.u & {}\nu: {v: 1, k?: ..x & {w?: 1}} | null	{}	{"verdict":"error"}
+relative-recursion-met-by-a-second-term-in-a-choice-use-met-below-no-fill	verdict	x: $.u & {}\nu: {v: 1, k?: ..x & {w?: 1}} | null	{}	{"opts":{"noFill":true},"verdict":"error"}
+relative-recursion-met-by-a-second-term-in-a-choice-use-met-below-partial	verdict	x: $.u & {}\nu: {v: 1, k?: ..x & {w?: 1}} | null	{}	{"opts":{"partial":true},"verdict":"error"}
+
+# A level of a recursion from the top reads a relative path out of it where the level stands.
+recursion-from-the-top-with-a-relative-path-out-of-its-level	verdict	t: type({v: integer, k?: $.t, n?: ..u})\nu: 1\nx: $.t	{"x": {"v": 1}}	{"verdict":"valid"}
+recursion-from-the-top-with-a-relative-path-out-of-its-level-no-fill	verdict	t: type({v: integer, k?: $.t, n?: ..u})\nu: 1\nx: $.t	{"x": {"v": 1}}	{"opts":{"noFill":true},"verdict":"incomplete"}
+recursion-from-the-top-with-a-relative-path-out-of-its-level-partial	verdict	t: type({v: integer, k?: $.t, n?: ..u})\nu: 1\nx: $.t	{"x": {"v": 1}}	{"opts":{"partial":true},"verdict":"valid"}
+recursion-from-the-top-with-a-relative-path-out-of-its-level-below	verdict	x: $.t\nt: type({v: integer, k?: $.t, n?: ..u})\nu: 1	{"x": {"v": 1}}	{"verdict":"valid"}
+recursion-from-the-top-with-a-relative-path-out-of-its-level-below-no-fill	verdict	x: $.t\nt: type({v: integer, k?: $.t, n?: ..u})\nu: 1	{"x": {"v": 1}}	{"opts":{"noFill":true},"verdict":"incomplete"}
+recursion-from-the-top-with-a-relative-path-out-of-its-level-below-partial	verdict	x: $.t\nt: type({v: integer, k?: $.t, n?: ..u})\nu: 1	{"x": {"v": 1}}	{"opts":{"partial":true},"verdict":"valid"}
+recursion-from-the-top-with-a-relative-path-out-of-its-level-member	verdict	t: type({v: integer, k?: $.t, n?: ..u})\nu: 1\nx: $.t	{"x": {"v": 1, "n": 1}}	{"verdict":"valid"}
+recursion-from-the-top-with-a-relative-path-out-of-its-level-member-no-fill	verdict	t: type({v: integer, k?: $.t, n?: ..u})\nu: 1\nx: $.t	{"x": {"v": 1, "n": 1}}	{"opts":{"noFill":true},"verdict":"incomplete"}
+recursion-from-the-top-with-a-relative-path-out-of-its-level-member-partial	verdict	t: type({v: integer, k?: $.t, n?: ..u})\nu: 1\nx: $.t	{"x": {"v": 1, "n": 1}}	{"opts":{"partial":true},"verdict":"valid"}
+recursion-from-the-top-with-a-relative-path-out-of-its-level-member-below	verdict	x: $.t\nt: type({v: integer, k?: $.t, n?: ..u})\nu: 1	{"x": {"v": 1, "n": 1}}	{"verdict":"valid"}
+recursion-from-the-top-with-a-relative-path-out-of-its-level-member-below-no-fill	verdict	x: $.t\nt: type({v: integer, k?: $.t, n?: ..u})\nu: 1	{"x": {"v": 1, "n": 1}}	{"opts":{"noFill":true},"verdict":"incomplete"}
+recursion-from-the-top-with-a-relative-path-out-of-its-level-member-below-partial	verdict	x: $.t\nt: type({v: integer, k?: $.t, n?: ..u})\nu: 1	{"x": {"v": 1, "n": 1}}	{"opts":{"partial":true},"verdict":"valid"}
+recursion-from-the-top-with-a-relative-path-out-of-its-level-second	verdict	t: type({v: integer, k?: $.t, n?: ..u})\nu: 1\nx: $.t	{"x": {"v": 1, "k": {"v": 2}}}	{"verdict":"invalid"}
+recursion-from-the-top-with-a-relative-path-out-of-its-level-second-no-fill	verdict	t: type({v: integer, k?: $.t, n?: ..u})\nu: 1\nx: $.t	{"x": {"v": 1, "k": {"v": 2}}}	{"opts":{"noFill":true},"verdict":"invalid"}
+recursion-from-the-top-with-a-relative-path-out-of-its-level-second-partial	verdict	t: type({v: integer, k?: $.t, n?: ..u})\nu: 1\nx: $.t	{"x": {"v": 1, "k": {"v": 2}}}	{"opts":{"partial":true},"verdict":"invalid"}
+recursion-from-the-top-with-a-relative-path-out-of-its-level-second-below	verdict	x: $.t\nt: type({v: integer, k?: $.t, n?: ..u})\nu: 1	{"x": {"v": 1, "k": {"v": 2}}}	{"verdict":"invalid"}
+recursion-from-the-top-with-a-relative-path-out-of-its-level-second-below-no-fill	verdict	x: $.t\nt: type({v: integer, k?: $.t, n?: ..u})\nu: 1	{"x": {"v": 1, "k": {"v": 2}}}	{"opts":{"noFill":true},"verdict":"invalid"}
+recursion-from-the-top-with-a-relative-path-out-of-its-level-second-below-partial	verdict	x: $.t\nt: type({v: integer, k?: $.t, n?: ..u})\nu: 1	{"x": {"v": 1, "k": {"v": 2}}}	{"opts":{"partial":true},"verdict":"invalid"}
+recursion-from-the-top-with-a-relative-path-out-of-its-level-second-member	verdict	t: type({v: integer, k?: $.t, n?: ..u})\nu: 1\nx: $.t	{"x": {"v": 1, "k": {"v": 2, "n": 1}}}	{"verdict":"invalid"}
+recursion-from-the-top-with-a-relative-path-out-of-its-level-second-member-no-fill	verdict	t: type({v: integer, k?: $.t, n?: ..u})\nu: 1\nx: $.t	{"x": {"v": 1, "k": {"v": 2, "n": 1}}}	{"opts":{"noFill":true},"verdict":"invalid"}
+recursion-from-the-top-with-a-relative-path-out-of-its-level-second-member-partial	verdict	t: type({v: integer, k?: $.t, n?: ..u})\nu: 1\nx: $.t	{"x": {"v": 1, "k": {"v": 2, "n": 1}}}	{"opts":{"partial":true},"verdict":"invalid"}
+recursion-from-the-top-with-a-relative-path-out-of-its-level-second-member-below	verdict	x: $.t\nt: type({v: integer, k?: $.t, n?: ..u})\nu: 1	{"x": {"v": 1, "k": {"v": 2, "n": 1}}}	{"verdict":"invalid"}
+recursion-from-the-top-with-a-relative-path-out-of-its-level-second-member-below-no-fill	verdict	x: $.t\nt: type({v: integer, k?: $.t, n?: ..u})\nu: 1	{"x": {"v": 1, "k": {"v": 2, "n": 1}}}	{"opts":{"noFill":true},"verdict":"invalid"}
+recursion-from-the-top-with-a-relative-path-out-of-its-level-second-member-below-partial	verdict	x: $.t\nt: type({v: integer, k?: $.t, n?: ..u})\nu: 1	{"x": {"v": 1, "k": {"v": 2, "n": 1}}}	{"opts":{"partial":true},"verdict":"invalid"}

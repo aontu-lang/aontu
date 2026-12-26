@@ -1097,3 +1097,35 @@ pref-relative-path-to-a-recursion-deeper-below	verdict	a: {t: {v: 1, k?: $.a.x},
 pref-relative-path-to-a-recursion-deeper-below-first	verdict	a: {t: {v: 1, k?: $.a.x}, x: *.t}	{"a": {"x": {"v": 1}}}	{"verdict":"valid"}
 pref-relative-path-copied-elsewhere-above-generated	gens	x: *.t\nt: {a: 1}\ny: {k: $.x, t: {b: 2}}	{"t":{"a":1},"x":{"a":1},"y":{"k":{"b":2},"t":{"b":2}}}
 pref-relative-path-copied-elsewhere-below-generated	gens	t: {a: 1}\ny: {k: $.x, t: {b: 2}}\nx: *.t	{"t":{"a":1},"x":{"a":1},"y":{"k":{"b":2},"t":{"b":2}}}
+
+# A default is lifted once the call in it is made.
+relative-recursion-in-a-match-under-a-default-unfilled	verdict	t: *{v: 1, k: match(1, 1, ..t)}\nx: *$.t	{}	{"verdict":"incomplete"}
+relative-recursion-in-a-match-under-a-default-unfilled-no-fill	verdict	t: *{v: 1, k: match(1, 1, ..t)}\nx: *$.t	{}	{"opts":{"noFill":true},"verdict":"incomplete"}
+relative-recursion-in-a-match-under-a-default-unfilled-partial	verdict	t: *{v: 1, k: match(1, 1, ..t)}\nx: *$.t	{}	{"opts":{"partial":true},"verdict":"valid"}
+relative-recursion-in-a-match-under-a-default-unfilled-below	verdict	x: *$.t\nt: *{v: 1, k: match(1, 1, ..t)}	{}	{"verdict":"incomplete"}
+relative-recursion-in-a-match-under-a-default-unfilled-below-no-fill	verdict	x: *$.t\nt: *{v: 1, k: match(1, 1, ..t)}	{}	{"opts":{"noFill":true},"verdict":"incomplete"}
+relative-recursion-in-a-match-under-a-default-unfilled-below-partial	verdict	x: *$.t\nt: *{v: 1, k: match(1, 1, ..t)}	{}	{"opts":{"partial":true},"verdict":"valid"}
+relative-recursion-in-a-match-under-a-default	verdict	t: *{v: 1, k: match(1, 1, ..t)}\nx: *$.t	{"x": {"v": 1}}	{"verdict":"incomplete"}
+relative-recursion-in-a-match-under-a-default-no-fill	verdict	t: *{v: 1, k: match(1, 1, ..t)}\nx: *$.t	{"x": {"v": 1}}	{"opts":{"noFill":true},"verdict":"incomplete"}
+relative-recursion-in-a-match-under-a-default-partial	verdict	t: *{v: 1, k: match(1, 1, ..t)}\nx: *$.t	{"x": {"v": 1}}	{"opts":{"partial":true},"verdict":"valid"}
+relative-recursion-in-a-match-under-a-default-below	verdict	x: *$.t\nt: *{v: 1, k: match(1, 1, ..t)}	{"x": {"v": 1}}	{"verdict":"incomplete"}
+relative-recursion-in-a-match-under-a-default-below-no-fill	verdict	x: *$.t\nt: *{v: 1, k: match(1, 1, ..t)}	{"x": {"v": 1}}	{"opts":{"noFill":true},"verdict":"incomplete"}
+relative-recursion-in-a-match-under-a-default-below-partial	verdict	x: *$.t\nt: *{v: 1, k: match(1, 1, ..t)}	{"x": {"v": 1}}	{"opts":{"partial":true},"verdict":"valid"}
+relative-recursion-in-a-match-under-a-default-second	verdict	t: *{v: 1, k: match(1, 1, ..t)}\nx: *$.t	{"x": {"v": 2, "k": {"v": 3}}}	{"verdict":"invalid"}
+relative-recursion-in-a-match-under-a-default-second-no-fill	verdict	t: *{v: 1, k: match(1, 1, ..t)}\nx: *$.t	{"x": {"v": 2, "k": {"v": 3}}}	{"opts":{"noFill":true},"verdict":"invalid"}
+relative-recursion-in-a-match-under-a-default-second-partial	verdict	t: *{v: 1, k: match(1, 1, ..t)}\nx: *$.t	{"x": {"v": 2, "k": {"v": 3}}}	{"opts":{"partial":true},"verdict":"invalid"}
+relative-recursion-in-a-match-under-a-default-second-below	verdict	x: *$.t\nt: *{v: 1, k: match(1, 1, ..t)}	{"x": {"v": 2, "k": {"v": 3}}}	{"verdict":"invalid"}
+relative-recursion-in-a-match-under-a-default-second-below-no-fill	verdict	x: *$.t\nt: *{v: 1, k: match(1, 1, ..t)}	{"x": {"v": 2, "k": {"v": 3}}}	{"opts":{"noFill":true},"verdict":"invalid"}
+relative-recursion-in-a-match-under-a-default-second-below-partial	verdict	x: *$.t\nt: *{v: 1, k: match(1, 1, ..t)}	{"x": {"v": 2, "k": {"v": 3}}}	{"opts":{"partial":true},"verdict":"invalid"}
+relative-recursion-in-a-match-under-a-default-third	verdict	t: *{v: 1, k: match(1, 1, ..t)}\nx: *$.t	{"x": {"v": 2, "k": {"v": 3, "k": {"v": 4}}}}	{"verdict":"invalid"}
+relative-recursion-in-a-match-under-a-default-third-no-fill	verdict	t: *{v: 1, k: match(1, 1, ..t)}\nx: *$.t	{"x": {"v": 2, "k": {"v": 3, "k": {"v": 4}}}}	{"opts":{"noFill":true},"verdict":"invalid"}
+relative-recursion-in-a-match-under-a-default-third-partial	verdict	t: *{v: 1, k: match(1, 1, ..t)}\nx: *$.t	{"x": {"v": 2, "k": {"v": 3, "k": {"v": 4}}}}	{"opts":{"partial":true},"verdict":"invalid"}
+relative-recursion-in-a-match-under-a-default-third-below	verdict	x: *$.t\nt: *{v: 1, k: match(1, 1, ..t)}	{"x": {"v": 2, "k": {"v": 3, "k": {"v": 4}}}}	{"verdict":"invalid"}
+relative-recursion-in-a-match-under-a-default-third-below-no-fill	verdict	x: *$.t\nt: *{v: 1, k: match(1, 1, ..t)}	{"x": {"v": 2, "k": {"v": 3, "k": {"v": 4}}}}	{"opts":{"noFill":true},"verdict":"invalid"}
+relative-recursion-in-a-match-under-a-default-third-below-partial	verdict	x: *$.t\nt: *{v: 1, k: match(1, 1, ..t)}	{"x": {"v": 2, "k": {"v": 3, "k": {"v": 4}}}}	{"opts":{"partial":true},"verdict":"invalid"}
+relative-recursion-in-a-match-under-a-default-optional	verdict	t: *{v: 1, k?: match(1, 1, ..t)}\nx: *$.t	{}	{"verdict":"valid"}
+relative-recursion-in-a-match-under-a-default-optional-no-fill	verdict	t: *{v: 1, k?: match(1, 1, ..t)}\nx: *$.t	{}	{"opts":{"noFill":true},"verdict":"incomplete"}
+relative-recursion-in-a-match-under-a-default-optional-partial	verdict	t: *{v: 1, k?: match(1, 1, ..t)}\nx: *$.t	{}	{"opts":{"partial":true},"verdict":"valid"}
+relative-recursion-in-a-match-under-a-default-optional-below	verdict	x: *$.t\nt: *{v: 1, k?: match(1, 1, ..t)}	{}	{"verdict":"valid"}
+relative-recursion-in-a-match-under-a-default-optional-below-no-fill	verdict	x: *$.t\nt: *{v: 1, k?: match(1, 1, ..t)}	{}	{"opts":{"noFill":true},"verdict":"incomplete"}
+relative-recursion-in-a-match-under-a-default-optional-below-partial	verdict	x: *$.t\nt: *{v: 1, k?: match(1, 1, ..t)}	{}	{"opts":{"partial":true},"verdict":"valid"}

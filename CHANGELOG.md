@@ -519,6 +519,19 @@ opens isn't looked up where a template and a path lead round to it:
 | `t: {v: 1, k?: $.x}`, then `x: *.t` | `{"x": {"v": 1}}` | `error`, `no_path` at `$.t.k` | `valid` |
 | `t: {v: null \| ..u, &: ..t}`, `u: {m?: $.t}` | `{}` | `error`, `no_path` at `$.u.m.v` | `incomplete` |
 | `t: {v?: ..u, &: ..t}`, `u: {m?: $.t}` | `{}` | `error`, `no_path` at `$.u.m.v` | `valid` |
+| `t: *{v: 1, k: match(1, 1, ..t)}`, `x: *$.t` | `{}` | `error`, `no_path` at `$.t.k.k` | `incomplete` |
+| `t: {v: integer, k?: ..t, u?: ..x}`, `x: $.t` | `{"x": {"v": 1, "u": {"v": 1}}}` | `incomplete` | `invalid`, `no_path` at `$.x.u.k` |
+
+A level that the data open reads each relative path in it where the level
+stands, under a path from the top too. A second term that the schema
+writes beside a relative path opens the level without data, so an arm of
+a choice that holds the two is dead when nothing answers the path:
+
+| Schema | Data for `x` | 0.77.1 | Now |
+|---|---|---|---|
+| `t: type({v: integer, k?: $.t, n?: ..u})`, `u: 1`, `x: $.t` | `{v: 1, k: {v: 2}}` | `valid` | `invalid`, `no_path` at `$.x.k.n` |
+| `u: {v: 1, k?: ..x & {w?: 1}} \| null`, `x: $.u` | `{v: 1}` | `incomplete` | `invalid`, `no_path` at `$.x.k.k` |
+| `u: {v: 1, k?: ..x & {w?: 1}} \| null`, `x: $.u & {}` | none | `incomplete` | `error`, `no_path` at `$.x.k.k` |
 
 A `type()` closes the levels its members lead back by. With
 `t: type({v: integer, j?: ..t, t?: integer})` and `x: $.t`, the data

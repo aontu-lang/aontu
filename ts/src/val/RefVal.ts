@@ -157,15 +157,15 @@ function asData(v: any, back = false): Val {
 }
 
 
-// A copy reads each relative path again where it stands (ruling 26), and a call made again (`made`) its arguments.
-// `back` reads only what leads back so.
 const isTyped = (v: any): boolean => true === v?.mark?.type || true === v?.isTypeFunc ||
   (true === v?.isHideFunc && isTyped(v.peg[0]))
 
 
-function rereadAt(ctx: AontuContext, v: any, path: string[], made?: boolean, back = false): Val {
-  // A level reads again a relative path that leads back, and what one reads in a meet.
-  const terms: any[] | undefined = !back || undefined !== v.rel || v.reread?.some((t: any) => t.back) ?
+// A copy reads each relative path again where it stands (ruling 26), and a call made again (`made`) its arguments.
+// A level of a recursion keeps what a path within it, from `root`, read.
+function rereadAt(ctx: AontuContext, v: any, path: string[], made?: boolean, root?: string[]): Val {
+  const out = (t: any): boolean => t.back || true === t.isRef && !around(root as string[], ([] as any[]).concat(t.plainRefPath(path)))
+  const terms: any[] | undefined = undefined === root || undefined !== v.rel || v.reread?.some(out) ?
     v.reread : undefined
   if (undefined !== terms) {
     const again = terms.map((t: Val) => {
@@ -186,7 +186,7 @@ function rereadAt(ctx: AontuContext, v: any, path: string[], made?: boolean, bac
   for (const k of true === v.isPref ? ['peg'] : Object.keys(kids ?? {})) {
     // A list's position is a number in a path, as the parser records it.
     const at = true === v.isMap ? [...path, k] : true === v.isList ? [...path, +k as any] : path
-    const kid = rereadAt(ctx, kids[k], at, beneath(v, made), back)
+    const kid = rereadAt(ctx, kids[k], at, beneath(v, made), root)
     if (kid !== kids[k]) {
       kids[k] = kid
       v.dc = 0

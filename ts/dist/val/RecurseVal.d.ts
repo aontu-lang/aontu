@@ -31,6 +31,8 @@ declare class RecurseVal extends FeatureVal {
     definition(root: any): Val | undefined;
     private lifts;
     level(ctx: AontuContext): Val | undefined;
+    private get copier();
+    private fromTop;
     unify(peer: Val, ctx: AontuContext): Val;
     get targetSpelling(): string;
     get key(): string;

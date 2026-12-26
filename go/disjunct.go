@@ -206,6 +206,9 @@ func (d *DisjunctVal) Unify(peer Val, ctx *Ctx) Val {
 			res[0] = p.armAlone()
 		}
 		res[0] = parentMarked(res[0], false)
+		if nil != written && isTop(peer) {
+			res[0].setChoice(written)
+		}
 		if annotated {
 			ride(res[0], nil, peer)
 		}

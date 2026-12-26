@@ -180,6 +180,7 @@ class RecurseVal extends FeatureVal_1.FeatureVal {
     level(ctx) {
         const body = this.body(ctx);
         if (undefined === body || (undefined !== this.rel && (0, RefVal_1.pendingCall)(body)) ||
+            (0 < this.lifted && true !== ctx.still && body.holdsStaged) ||
             // The parent type of a meet is that of what it makes.
             (true === body.isConjunct && !body.done &&
                 (0 < this.lifted || undefined !== this.rel && body.peg.some((t) => t.isDisjunct)))) {
@@ -190,7 +191,15 @@ class RecurseVal extends FeatureVal_1.FeatureVal {
         if (undefined !== this.rel) {
             (0, RefVal_1.asRead)(level);
         }
-        return this.lifts(ctx, underCalls(this, (0, SealVal_1.liftCopy)((0, RefVal_1.rereadAt)(ctx, level, ctx.path, undefined, undefined === this.rel), this.seals && !this.calls.includes('copy'))));
+        return this.lifts(ctx, underCalls(this, (0, SealVal_1.liftCopy)((0, RefVal_1.rereadAt)(ctx, level, ctx.path, undefined, undefined === this.rel ? ctx.path : undefined), this.seals && !this.calls.includes('copy'))));
+    }
+    // A term that a path from the top brings opens a level, but not one of a relative path: two could open without end.
+    get copier() {
+        return (undefined === this.rel ? '' : '.') + this.key;
+    }
+    fromTop(term) {
+        const by = term.copied.split('\u0000');
+        return undefined !== this.rel && !by[0].startsWith('.') && by.slice(1).join('\u0000') !== this.target.join('\u0000');
     }
     unify(peer, ctx) {
         const p = peer;
@@ -214,7 +223,8 @@ class RecurseVal extends FeatureVal_1.FeatureVal {
         // expansion's own copy is not data, and waits for some: decision 7 of sketch/DEFINITION.0.md section 7.
         const key = this.key;
         // A lift waits in a lift of its own level, read before any data.
-        if (concrete && undefined === p.copied && true !== ctx._lifting?.includes(key)) {
+        if (concrete && (undefined === p.copied || this.fromTop(p)) &&
+            true !== ctx._lifting?.includes(key)) {
             if (ctx.budget.depth <= this.xc) {
                 return (0, err_1.makeNilErr)(ctx, 'recursion_budget', this, peer, 'recurse', { target: this.targetSpelling });
             }
@@ -236,7 +246,7 @@ class RecurseVal extends FeatureVal_1.FeatureVal {
                 // The definition has not assembled yet (an early pass).
                 return this.beside(peer, ctx, true);
             }
-            markCopied(level, key);
+            markCopied(level, this.copier);
             bumpRecurse(level, this.xc + 1);
             const cycles = ctx._depth.cycles;
             const out = metData((0, unify_1.unite)(ctx, level, peer, 'recurse-expand'));
@@ -520,7 +530,7 @@ function waysBack(v, target, root, links = false, rel, across = false) {
         const within = (e) => follow(e, place, way, inside, each, past, by);
         const member = (e, k) => follow(e, [...place, String(k)], way, inside, each, true, by);
         // A level the data has reached still leads where the path it read does.
-        if (undefined !== rel && true === v.reread?.some(within)) {
+        if ((undefined !== rel || across) && true === v.reread?.some(within) || across && undefined !== v.arms && within(v.arms)) {
             return true;
         }
         const peg = v.peg;

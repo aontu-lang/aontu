@@ -85,6 +85,8 @@ type Val interface {
 	setWritten()
 	innerOf() Val
 	setInnerOf(v Val)
+	choice() *DisjunctVal
+	setChoice(*DisjunctVal)
 	copiedBy() string
 	setCopiedBy(target string)
 	rereads() []Val
@@ -187,6 +189,8 @@ type base struct {
 	// sid: the template this is a copy of, by which its members know they have met it.
 	sid  Val
 	pdep int8
+	// arms: the choice as written that this is the last arm of, where one it lost held a relative path.
+	arms *DisjunctVal
 	// copied: the target whose expansion (RecurseVal) copied this, until something else meets it.
 	copied string
 	// reread: what a relative path read here, as written with each term met, which a copy reads again (ruling 26).
@@ -360,6 +364,9 @@ func (b *base) shut() bool              { return b.shuts }
 func (b *base) setShuts(w bool)         { b.shuts = w }
 func (b *base) setMarkType(v bool)      { b.mtype = v }
 func (b *base) setMarkHide(v bool)      { b.mhide = v }
+
+func (b *base) choice() *DisjunctVal     { return b.arms }
+func (b *base) setChoice(d *DisjunctVal) { b.arms = d }
 
 // notdone advances the done-counter without marking DONE.
 func (b *base) notdone() {

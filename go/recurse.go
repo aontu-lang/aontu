@@ -104,7 +104,7 @@ func (r *RecurseVal) body(ctx *Ctx) Val {
 // level is one level of the definition, once it has assembled, as its own path copies it here.
 func (r *RecurseVal) level(ctx *Ctx) Val {
 	bodyv := r.body(ctx)
-	if nil == bodyv || (nil != r.rel && pendingCall(bodyv)) {
+	if nil == bodyv || (nil != r.rel && pendingCall(bodyv)) || 0 < r.lifted && !ctx.still && holdsStaged(bodyv) {
 		return nil
 	}
 	// The parent type of a meet is that of what it makes.
@@ -117,12 +117,12 @@ func (r *RecurseVal) level(ctx *Ctx) Val {
 	if at := bodyv.vpath(); len(r.path) < len(at) && !slices.Contains(at, "&") {
 		setPaths(level, cp(r.path))
 	}
-	mode := rereadBack
+	root := r.path
 	if nil != r.rel {
 		asRead(level, false)
-		mode = rereadWaits
+		root = nil
 	}
-	level = r.underCalls(liftCopy(rereadAt(level, cp(r.path), mode), r.seals && !slices.Contains(r.calls, "copy")))
+	level = r.underCalls(liftCopy(rereadAt(level, cp(r.path), rereadWaits, root), r.seals && !slices.Contains(r.calls, "copy")))
 	// Each level lifts as a default holding it does: read on its own first, before any data. The schema's own tree has
 	// the level's names under others, so they're read in this one.
 	names, lifting := ctx.names, ctx.lifting
@@ -416,6 +416,23 @@ func (r *RecurseVal) overCalled(p *RecurseVal) bool {
 		!slices.ContainsFunc(p.calls, func(call string) bool { return !slices.Contains(r.calls, call) })
 }
 
+// copier marks a level's terms. One that a path from the top brings opens a level, but not one of a relative path: two
+// could open without end.
+func (r *RecurseVal) copier() string {
+	if nil != r.rel {
+		return relCopier + r.key()
+	}
+	return r.key()
+}
+
+const relCopier = "."
+
+func (r *RecurseVal) fromTop(term Val) bool {
+	by := term.copiedBy()
+	_, target, _ := strings.Cut(by, "\x00")
+	return nil != r.rel && !strings.HasPrefix(by, relCopier) && target != strings.Join(r.target, "\x00")
+}
+
 func (r *RecurseVal) Unify(peer Val, ctx *Ctx) Val {
 	// The self-drive: the residual waits for structure. A nil-valued
 	// peer never arrives; unite's ladder absorbs it.
@@ -457,7 +474,7 @@ func (r *RecurseVal) Unify(peer Val, ctx *Ctx) Val {
 	// is not data, and waits for some: decision 7 of sketch/DEFINITION.0.md section 7.
 	key := r.key()
 	// A lift waits in a lift of its own level, read before any data.
-	if concrete && "" == peer.copiedBy() && !slices.Contains(ctx.lifting, key) {
+	if concrete && ("" == peer.copiedBy() || r.fromTop(peer)) && !slices.Contains(ctx.lifting, key) {
 		maxDepth := ctx.budgetDepth
 		if 0 == maxDepth {
 			maxDepth = maxUniteDepth
@@ -484,7 +501,7 @@ func (r *RecurseVal) Unify(peer Val, ctx *Ctx) Val {
 			// The definition has not assembled yet (an early pass).
 			return r.beside(peer, true)
 		}
-		markCopied(level, key)
+		markCopied(level, r.copier())
 		bumpRecurse(level, r.xc+1)
 		cycles := trials.cycles
 		out := metData(unite(ctx, level, peer))
@@ -679,7 +696,10 @@ func waysAcross(v Val, target []string, root Val, links bool, rel *RefVal, acros
 			return wayOpen == way
 		}
 		// A level the data has reached still leads where the path it read does.
-		if nil != rel && slices.ContainsFunc(v.rereads(), within) {
+		if (nil != rel || across) && slices.ContainsFunc(v.rereads(), within) {
+			return true
+		}
+		if arms := v.choice(); across && nil != arms && within(arms) {
 			return true
 		}
 		back, may := false, nil != rel || !across || by
