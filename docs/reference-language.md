@@ -850,6 +850,37 @@ The type is `super(x)`, so the rule reaches every kind of
 default: `super(integer)` is `number`, so `a:*integer & 7` narrows and
 `a:*integer & "s"` refuses.
 
+**A default that holds a recursive name takes each level's own parent
+type.** The name unfolds one level where it meets a value, and that level
+is lifted, its paths read on their own as the default's are. The recursion
+inside it is lifted in turn where the data reach it, so data of the parent
+type are taken to any depth:
+
+```aontu
+%t = {k: 1, b?: %t}
+x: *{a: %t}
+x: {a: {k: 2, b: {k: 3}}}
+```
+
+```json
+{"x":{"a":{"b":{"k":3},"k":2}}}
+```
+
+The parent type of `%t` here is what `%s = {k: integer, b?: %s}` names. So
+`{a: {b: {k: 2}}}` is `incomplete` under `aontu vet`, since no level gives
+its own `k`, and `{a: {b: 1}}` is `invalid`. This holds wherever a default
+holds the recursion: as its whole value, in a list or a template, in an arm
+of a choice, through a second name, and through a path to a recursive
+`type()`. A list's template is read at an element and lifted, as a map's is
+at a member, whether it names a recursion or not: with `%u = {k: 1}` and
+`x: *{a: [&: %u]}`, an element `{k: 3}` is `valid` and `{k: "s"}` is
+`invalid`. The one exception is a path into the place it stands in, as in
+`x: *{k: 1, b?: $.x}` or `x: *{k: 1, b?: ..x}`. That place holds the data
+as well as the default, so its lift stays unmade and data at `x.b` are
+`incomplete`. Ruling 169 set
+this, and the `pref-lone-recursive-*` rows in
+[`test/spec/pref.tsv`](../test/spec/pref.tsv) hold both engines to it.
+
 **Two defaults of the same rank must agree.** `a:*1` beside `a:*7` is
 `pref_rank_clash`, in that spelling and in `a:*1|*7`: the disagreement
 is between the DEFAULTS, and the fix is to rank one of them (`**`).
@@ -2675,6 +2706,57 @@ doesn't. Below the last level the data or the schema writes, the body
 reads at its own place. Both engines' evaluation still reads every
 level below the first at the body's own place, which #765 tracks.
 
+**A relative path back to its own template reads where each level
+stands too.** The same holds in a `type()`, a `hide()`, a plain member
+used through a path, and a spread's template. Take this template, whose
+optional `k` names the template one map up:
+
+```aontu
+t: type({ v:integer k?:..t })
+x: $.t
+```
+
+At `x.k` the path `..t` names `$.t`. At `x.k.k` it names `$.x.t`, and
+`x` holds no `t`, so the second level is `no_path`:
+
+| Data | `vet` |
+|---|---|
+| `{"x": {"v": 1}}` | `valid` |
+| `{"x": {"v": 1, "k": {"v": 2}}}` | `invalid`, `no_path` at `$.x.k.k` |
+| `{"x": {"v": 1, "k": {"v": 2, "k": {"v": 3}}}}` | `invalid`, `no_path` at `$.x.k.k` |
+| `{}` | `incomplete`, since `x` needs its `v` |
+
+The answers are the same under `--no-fill`, and under `--partial`
+except for the last, which is `valid`. Evaluation refuses the second
+and the third documents with the same code. A level opens only where the
+data writes it, and its paths are read as it opens, so the first
+document passes and the second doesn't. For a template that repeats at
+any depth, name it from the top, `k?: $.t`, or declare it,
+`%T = {v: integer, k?: %T}`.
+
+A default changes none of this. With `t: type({v: 1, k?: ..t})` and
+`x: *$.t`, the data `{v: 2}` are of the parent type and `valid`. The data
+`{v: 2, k: {v: 3}}` reach a level whose `..t` names nothing, so they are
+`no_path` at `$.x.k.k`. A path may lead back through a default too, as
+through the name or the path the default holds. With
+`t: type({v: integer, t: ..x})`, `%T = {v: integer, n?: ..t}` and
+`x: *%T`, the `..t` in `%T` leads through `t` and `x` to itself, so it's
+read only where the data write `n`. The rows
+`pref-lone-relative-recursion-*` in
+[`test/spec/pref.tsv`](../test/spec/pref.tsv) hold both engines to it.
+
+A path from the top may lead back through a relative one, and it's then
+the same recursion. With `t: type({v: integer, t: ..x})`, the member
+`n?` of `x: {v: integer, n?: $.t}` answers as `n?: ..t` does. The data
+`{v: 1}` for `x` are `valid`. The data `{v: 1, n: {v: 2}}` open the
+level, whose `..x` names nothing, so they are `no_path` at `$.x.n.t`. A
+member written `n: $.t`, without the `?`, needs the data to write it,
+and is `incomplete` until they do.
+
+[Subsumption](#recursive-positions) and the JSON Schema export find no
+one definition in the relative form, since its levels differ, and answer
+`undecided` and `lossy` there.
+
 **A recursive position read in its own place copies the data there.**
 In `a: {b: {c?: $.a.b}}`, the data at `a.b` is part of what `$.a.b`
 names, so every level of `c` holds a copy of it. The recursion unfolds
@@ -3780,12 +3862,17 @@ Example: `content("export const N = 1\n")`
 Deep copy of a value or referenced node. It clears the `type` and
 `hide` marks and any seal, at every depth, in a choice and a default
 too, of any argument, a literal's as a reference's, so the copy is
-visible and open. What `open()` holds stays held in the copy, and a seal
-written in a spread's template still closes each member that the
-template reaches. A call in
+visible and open. So `copy(close(v))` is `copy(v)` for any `v`, a map or
+a list with a template too, wherever the copy is written: the seal that
+[`close()`](#closed-values-close--open) puts on a template is lifted with
+the rest. What `open()` holds stays held in the copy, and a seal written
+in a spread's template still closes each member that the template
+reaches. A call in
 the argument reads its own arguments as it does outside a copy, and what
 it makes is copied. The definition holds it (`callTerm` in
-`spec/Aontu/Verdict.lean`), rows cp0 on of `test/spec/def-path.tsv`.
+`spec/Aontu/Verdict.lean`), rows cp0 on of `test/spec/def-path.tsv`, and
+rows `copy-opens-*` and `copy-keeps-*` of `test/spec/seal.tsv` hold both
+engines to what a copy does with a template.
 
 Example: `copy({a:1,b:2})`→`{a:1,b:2}`; `copy($.x)`
 
@@ -4357,7 +4444,8 @@ admits several container kinds (`len(n)` constrains strings, lists
 and maps alike). Two edges are pinned in `test/spec/super.tsv`: a
 recursion residual met by `super` stays a symbolic call (the finite
 spelling of a lift that is itself recursive) which generation
-refuses like any unresolved call, and `super(null)` answers the null
+refuses like any unresolved call, where a default's own parent type
+[unfolds with the data](#preference--default-), and `super(null)` answers the null
 kind, which canon prints as `null`, the same spelling as the value.
 
 The definition answers `super` with `Val.super` in [`spec/Aontu/Syntax.lean`](../spec/Aontu/Syntax.lean), which `callTerm` in [`spec/Aontu/Verdict.lean`](../spec/Aontu/Verdict.lean) applies to the argument before its normal form. A preference therefore lifts to its value's parent at any depth, so `super({a: *1})` is `{a: integer}`.
@@ -7956,6 +8044,24 @@ it open, and stops beneath where `open()` holds: with
 `%Deep = {x: {y:number}}`, `close(open(%Deep))` refuses a key beside `x`
 and admits one beside `y`. A path's copy of a sealed value takes the
 seal where the copy stands, its templates with it.
+
+`copy()` lifts the seal from the templates too, and the copy takes a new
+member and a new key in any member. The template still gives each member
+its keys, and a seal written in the template stays:
+
+```aontu
+y: close({ &: { a:1 }, b:a:1 })
+x: copy($.y) & { b:c:2 m:d:3 }
+```
+
+```json
+{"x":{"b":{"a":1,"c":2},"m":{"a":1,"d":3}},"y":{"b":{"a":1}}}
+```
+
+```
+copy(close({&: {a:1}})) & {m: {a:2}}          → error
+copy(close({&: close({a:1})})) & {m: {c:2}}   → error: closed
+```
 
 The definition's reader seals every literal map and list `close()`
 holds, a template among them, and marks the seal on a term that arrives

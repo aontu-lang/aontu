@@ -284,7 +284,7 @@ class PrefVal extends FeatureVal_1.FeatureVal {
         const peg = this.alone ?? own;
         // A copy shares both with the default it is of, whose paths and checks read where that stands.
         const here = (v) => undefined !== ctx && ((0, DisjunctVal_1.unread)(v) || (0, DisjunctVal_1.unsettled)(v)) ? placed(v, ctx, this.path) : v;
-        this.gate = () => (0, SuperFuncVal_1.superOf)(ctx, here(peg));
+        this.gate = () => (0, SuperFuncVal_1.superOf)(ctx, here(peg), () => undefined);
         // A gate that a meet has already narrowed stays narrowed: the override space only ever shrinks.
         if (null != this.narrowed) {
             this.superpeg = (0, unify_1.unite)(ctx, this.superpeg, here(this.narrowed), 'pref-narrow/' + this.id);
@@ -331,14 +331,22 @@ class PrefVal extends FeatureVal_1.FeatureVal {
     }
     // Ruling 40: the parent arm lifts the default as read on its own, each template read at a member it meets first.
     parentArm(ctx) {
+        return (0, unify_1.unite)(ctx, this.typeOver(ctx), placed(this.superpeg, ctx, this.path), 'pref/lift');
+    }
+    typeOver(ctx, level = false) {
         const alone = this.readAlone(ctx);
-        // In one document its peers are the schema's too, so what it can't read alone lifts as they let it read.
-        const own = null == ctx._ownroot && (undefined === alone || (0, DisjunctVal_1.unread)(alone)) ? prefInnerPeg(this) : alone;
+        // In one document its peers are the schema's too, so what it can't read alone lifts as they let it read. In a
+        // recursion's level, a relative path stays, to read where it stands.
+        const aside = level || null == ctx._ownroot;
+        const own = aside && (undefined === alone || (0, DisjunctVal_1.unread)(alone)) ? prefInnerPeg(this) : alone;
         const probe = undefined === own ? undefined : (0, SuperFuncVal_1.probeOf)(ctx, own);
         const met = undefined === probe ? undefined : (0, FuncBaseVal_1.trialUnify)(ctx, own.clone(ctx, { dup: true }), probe);
         const read = (undefined === met ? undefined : this.readAlone(ctx, met)) ?? own;
-        const space = placed(this.superpeg, ctx, this.path);
-        return undefined === read ? space : (0, unify_1.unite)(ctx, (0, SuperFuncVal_1.unprobe)((0, SuperFuncVal_1.superOf)(ctx, read)), space, 'pref/lift');
+        const stays = (ref) => level && (0, RecurseVal_1.isRelative)(ref) ? ref.clone(ctx, { path: ref.path }) : undefined;
+        // Under vet the root is a meet, which holds the declared names alone; a path is found in the schema's own tree.
+        const root = (ref) => undefined === ref.aliasKey ? ctx._ownroot ?? ctx.root : ctx.root;
+        return undefined === read ? placed(this.superpeg, ctx, this.path) :
+            (0, SuperFuncVal_1.unprobe)((0, SuperFuncVal_1.superOf)(ctx, read, (ref) => (0, RecurseVal_1.recursionAt)(root(ref), ref)?.lift(ctx) ?? stays(ref)), own);
     }
     // Only a path to a place outside the default: one into it, a peer alone can answer.
     waitsForPath(ctx) {

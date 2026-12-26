@@ -94,6 +94,12 @@ canon / refuse at gen) if schema-from-example over recursive types
 is wanted. Refusing today is sound; silently answering shallowly
 would not be.
 
+Ruling 169 takes that phase for a default alone. The parent arm of a
+lone `*x` lifts a recursion as `RecurseVal.lifted`, which expands one
+level per meet and lifts it, prints as the call does, and refuses at gen
+as a recursion does. A `super()` the document writes keeps the symbolic
+call above.
+
 ## The null print ambiguity (recorded, not fixed)
 
 `super(null)` answers the null KIND, whose canon is `null` — the same

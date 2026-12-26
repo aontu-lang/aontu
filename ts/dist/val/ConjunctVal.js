@@ -99,6 +99,10 @@ class ConjunctVal extends JunctionVal_1.JunctionVal {
         // next_term:
         for (let pI = 0; pI < upeer.length; pI++) {
             let t1 = upeer[pI + 1];
+            if (true === t0.isRecurse && null != t1 && closes(t1)) {
+                t0 = t0.clone(ctx, { path: t0.path });
+                t0.uncopied();
+            }
             if (null == t1) {
                 outvals.push(t0);
             }
@@ -266,12 +270,12 @@ const pending = (t) => true === t.isRef || (true === t.isFunc && !bareDirective(
 // A seal, or a call that says itself whether its value is sealed.
 const sealsItself = (t) => true === t.isSeal || true === t.isCloseFunc || true === t.isOpenFunc;
 // A member a sealed bag finds still to be made takes a seal of its own, which waits for its value (ruling 128).
-function sealsMade(ctx, child) {
+function sealsMade(ctx, child, lent) {
     const terms = true === child.isConjunct ? child.peg : [child];
     if (!terms.some(pending) || terms.some(sealsItself)) {
         return child;
     }
-    const seal = new SealVal_1.SealVal({ closed: true, beneath: true }, ctx);
+    const seal = new SealVal_1.SealVal({ closed: true, beneath: true, lent }, ctx);
     const out = child.place(new ConjunctVal({ peg: [...terms, seal] }, ctx));
     out.path = child.path;
     return out;
@@ -360,7 +364,7 @@ function norm(terms, carried, lift) {
     const seen = new Set();
     return expand.filter((t) => {
         const key = true === t.isRecurse ?
-            '\u0000' + t.target.join('\u0000') :
+            '\u0000' + t.key :
             null != t.pending ? t.canon + '\u0000' + t.path.join('\u0000') :
                 (true === t.isMatchFunc && true !== t.done) || (waitsDefault(t) && !(0, rider_1.rides)(t)) ? t.canon : undefined;
         return undefined === key || seen.size !== seen.add(key).size;

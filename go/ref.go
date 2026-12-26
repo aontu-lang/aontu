@@ -27,6 +27,12 @@ type RefVal struct {
 	rxc       int
 	// again: a relative path a copy reads again, which resolves where the copy stands.
 	again bool
+
+	// back: a relative path that led back to where it's written when last read.
+	back bool
+
+	// across: the way back leads through another relative path.
+	across bool
 	// template: a link's whole template, which reaches itself through other links' templates too.
 	template bool
 	// lands: a relative path in a link's template, which reads where the template lands (ruling 50).
@@ -169,11 +175,15 @@ func heldFrom(ctx *Ctx, refpath []string) int {
 }
 
 // Met with what they have; one a later meet could still narrow waits (nil). A path read while they meet
-// takes only what is done there, as it can lead back here.
+// takes only what is done there, as it can lead back here, and one that does waits.
 func heldMet(ctx *Ctx, mine Val, held heldArm, refpath []string, at int) Val {
-	met, waits, within := mine, !ctx.settle, ctx.meetsHeld
-	ctx.meetsHeld = true
-	defer func() { ctx.meetsHeld = within }()
+	met, waits, around := mine, !ctx.settle, ctx.meetsHeld
+	here, within := strings.Join(refpath, "\x00"), 0 < len(around)
+	if slices.Contains(around, here) {
+		return nil
+	}
+	ctx.meetsHeld = append(slices.Clip(around), here)
+	defer func() { ctx.meetsHeld = around }()
 	for _, r := range besideArm(ctx, held, refpath, at) {
 		theirs := r.below()
 		waits = waits || nil == theirs && r.lends() || nil != theirs && DONE != theirs.Dc()
@@ -475,7 +485,7 @@ func (rv *RefVal) Unify(peer Val, ctx *Ctx) Val {
 		case peer.Nil():
 			out = makeNilErr(ctx, "ref", rv, peer)
 		case rv.sameAs(peer):
-			out = rv
+			out = rv.uncopied(peer)
 		default:
 			out = newConjunct([]Val{rv, peer})
 		}
@@ -487,7 +497,7 @@ func (rv *RefVal) Unify(peer Val, ctx *Ctx) Val {
 		case peer.Nil():
 			out = makeNilErr(ctx, "ref", rv, peer)
 		case rv.sameAs(peer):
-			out = rv
+			out = rv.uncopied(peer)
 		default:
 			out = newConjunct([]Val{rv, peer})
 		}
@@ -598,9 +608,13 @@ func (rv *RefVal) read(ctx *Ctx, slot []string) Val {
 }
 
 // residual is the recursion this path is, written where the path is.
-func (rv *RefVal) residual(target []string, unsure bool) *RecurseVal {
+func (rv *RefVal) residual(target []string, own int, unsure bool) *RecurseVal {
 	rec := newRecurse(target, rv.rxc)
-	rec.counts = rv.counts(0)
+	rec.counts = rv.counts(own)
+	if rv.isRelative() && !rv.spells(target) {
+		rec.rel = rv
+		rv.back = true
+	}
 	rec.site.sp, rec.site.spu, rec.site.url = rv.site.sp, rv.site.spu, rv.site.url
 	// The source excerpt travels too, so a report frames the `$`.
 	rec.site.src = rv.site.src
@@ -609,6 +623,9 @@ func (rv *RefVal) residual(target []string, unsure bool) *RecurseVal {
 		rec.reask = clonePath(rv, cp(rv.path)).(*RefVal)
 		rec.reask.site, rec.reask.template = rv.site, rv.template
 		rec.dc = 0
+	}
+	if rv.copyFound {
+		rec.within("copy")
 	}
 	return rec
 }
@@ -633,6 +650,7 @@ const (
 	rereadWaits rereadMode = iota
 	rereadTop
 	rereadMade
+	rereadBack
 )
 
 func (m rereadMode) beneath() rereadMode {
@@ -698,6 +716,8 @@ func asRead(v Val, arm bool) {
 		v.setRereads(nil)
 	}
 	switch n := v.(type) {
+	case *RecurseVal:
+		n.away = nil == n.rereads()
 	case *ConjunctVal:
 		for _, t := range n.peg {
 			asRead(t, arm)
@@ -746,16 +766,25 @@ func asData(v Val, back bool) Val {
 	return v
 }
 
+// holdsBack is whether a value is a relative path that leads back, or what one reads in a meet.
+func holdsBack(v Val) bool {
+	r, ok := v.(*RecurseVal)
+	return ok && nil != r.rel || slices.ContainsFunc(v.rereads(), func(t Val) bool {
+		p, ok := t.(*RefVal)
+		return ok && p.back
+	})
+}
+
 // A copy reads each relative path again where it stands (ruling 26); what holds one isn't settled.
 func rereadAt(v Val, path []string, mode rereadMode) Val {
-	if terms := v.rereads(); nil != terms {
+	if terms := v.rereads(); nil != terms && (rereadBack != mode || holdsBack(v)) {
 		again := make([]Val, len(terms))
 		for i, t := range terms {
 			c := instanceClone(t, cp(path))
 			setPaths(c, cp(path))
 			c.setRereads(nil)
 			if r, ok := c.(*RefVal); ok {
-				r.again = true
+				r.again, r.back = true, false
 			}
 			again[i] = rereadAt(c, path, rereadMade)
 		}
@@ -814,9 +843,14 @@ func liftCopy(out Val, typed bool) Val {
 	}
 	out = liftMarks(out)
 	if typed {
-		sealTree(out, true, false, false)
+		sealTree(out, true, false, false, false)
 	}
 	return out
+}
+
+func isTyped(v Val) bool {
+	f, ok := v.(*FuncVal)
+	return v.markedType() || ok && ("type" == f.name || "hide" == f.name && 0 < len(f.peg) && isTyped(f.peg[0]))
 }
 
 func liftMarks(v Val) Val {
@@ -1247,7 +1281,7 @@ func (rv *RefVal) find(ctx *Ctx, snap bool) Val {
 		if degenerate {
 			return makeNilErr(ctx, "path_cycle", rv, nil)
 		}
-		return rv.residual(target, false)
+		return rv.residual(target, 0, false)
 	}
 
 	parts := make([]string, 0, len(rv.peg))
@@ -1310,10 +1344,14 @@ func (rv *RefVal) find(ctx *Ctx, snap bool) Val {
 	ctx.readsAt(strings.Join(refpath, "\x00"))
 	node, outcome := rv.walkFrom(ctx, ctx.root, refpath, true)
 
-	if walkFound != outcome && rv.absolute && nil != ctx.fixroot &&
-		ctx.fixroot != ctx.root {
-		refpath, _ = standingPath(ctx.fixroot, written, rv.counts(own), false)
-		if fnode, fout := rv.walkFrom(ctx, ctx.fixroot, refpath, false); walkFound == fout {
+	fixroot := ctx.fixroot
+	if _, named := rv.aliasKey(); named && nil == fixroot {
+		fixroot = ctx.names
+	}
+	if walkFound != outcome && rv.absolute && nil != fixroot &&
+		fixroot != ctx.root {
+		refpath, _ = standingPath(fixroot, written, rv.counts(own), false)
+		if fnode, fout := rv.walkFrom(ctx, fixroot, refpath, false); walkFound == fout {
 			node, outcome = fnode, fout
 		}
 	}
@@ -1375,11 +1413,16 @@ func (rv *RefVal) find(ctx *Ctx, snap bool) Val {
 			}
 			target = append(target, seg)
 		}
+		if rv.isRelative() {
+			target = written
+		}
 		// A check's own member that names the one it is met with copies it, and a path back in the copy is the recursion.
 		if alls && !slices.Equal(refpath, rv.path) {
 			back, unsure := leadsBack(ctx, rv, node, target)
 			if _, named := rv.aliasKey(); back || (unsure && (named || !pendingCall(node))) {
-				return rv.residual(target, unsure)
+				rec := rv.residual(target, own, unsure)
+				rec.seals = rv.across && !rv.copyFound && isTyped(node)
+				return rec
 			}
 		}
 	}
@@ -1760,6 +1803,14 @@ func (rv *RefVal) sameAs(peer Val) bool {
 		slices.Equal(rv.froot, pr.froot) && slices.EqualFunc(rv.peg, pr.peg, sameStep)
 }
 
+// uncopied is a path or the same path beside it: a copy() of it there opens nothing.
+func (rv *RefVal) uncopied(peer Val) Val {
+	if rv.copyFound {
+		return peer
+	}
+	return rv
+}
+
 func sameStep(a, b any) bool {
 	av, aok := a.(*VarVal)
 	bv, bok := b.(*VarVal)
@@ -1771,7 +1822,7 @@ func sameStep(a, b any) bool {
 func (rv *RefVal) aliasKey() (string, bool) {
 	if rv.absolute && !rv.quoted && 1 == len(rv.peg) {
 		if s, ok := rv.peg[0].(string); ok {
-			if n := aliasBareName(s); aliasRe.FindString(n) == n {
+			if n := aliasBareName(s); isAliasName(n) {
 				return s, true
 			}
 		}

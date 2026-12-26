@@ -26,7 +26,8 @@ import { BigDecimalVal } from './val/BigDecimalVal'
 import { BooleanVal } from './val/BooleanVal'
 import { NullVal } from './val/NullVal'
 import { prefInnerPeg } from './val/PrefVal'
-import { containsRecurseOf, walkTarget } from './val/RecurseVal'
+import { containsRecurseOf, recursionAt, underCalls, walkTarget } from './val/RecurseVal'
+import { superOf } from './val/SuperFuncVal'
 import { arrived, mayBag } from './val/CloseFuncVal'
 
 
@@ -105,12 +106,14 @@ export type Pairs = {
   settled: Map<string, Tri>
   pending: Map<string, number>
   unfolding: Set<string>
+  // Each definition a lifted recursion names, lifted once so a recursion meets it again.
+  lifts: Map<any, any>
 }
 
 export function newPairs(): Pairs {
   return {
     frames: [], running: new Map(), settled: new Map(), pending: new Map(),
-    unfolding: new Set(),
+    unfolding: new Set(), lifts: new Map(),
   }
 }
 
@@ -696,8 +699,8 @@ function subsumeRecursion(
   }
   const gr = true === g?.isRecurse ? g : undefined
   const sr = true === s?.isRecurse ? s : undefined
-  const gb = undefined === gr ? g0 : walkTarget(state.groot, gr.target)
-  const sb = undefined === sr ? s0 : walkTarget(state.sroot, sr.target)
+  const gb = undefined === gr ? g0 : unfold(state, true, gr)
+  const sb = undefined === sr ? s0 : unfold(state, false, sr)
   if (undefined === gb || undefined === sb) {
     record(state, 'sub_unresolved', path, g, s,
       'a recursion whose definition its document does not hold')
@@ -715,7 +718,7 @@ function subsumeRecursion(
 // recursion inside names a definition its own document holds.
 function identical(g: any, s: any): boolean {
   const h = hcanon(g, true)
-  return h === hcanon(s, true) && !/\$\.|%/.test(h)
+  return h === hcanon(s, true) && !/\$\.|%|[:*|&(,[]\./.test(h)
 }
 
 
@@ -775,8 +778,25 @@ function placeBound(root: any, v: any, seen: Set<string> = new Set()): boolean {
 
 
 // A recursion's definition in its own document, or the value itself.
-function unfold(root: any, v: any): any {
-  return true === v?.isRecurse ? walkTarget(root, v.target) : v
+function unfold(state: SubState, general: boolean, v: any): any {
+  if (true !== v?.isRecurse) {
+    return v
+  }
+  const { root, ctx } = sideOf(state, general)
+  const lifts = state.pairs.lifts
+  let body: any = v.definition(root)
+  if (undefined !== body && 0 < v.calls.length) {
+    const key = general + v.key
+    lifts.has(key) || lifts.set(key, underCalls(v, body.clone(ctx, { dup: true, path: body.path })))
+    body = lifts.get(key)
+  }
+  for (let n = 0; undefined !== body && n < v.lifted; n++) {
+    if (!lifts.has(body)) {
+      lifts.set(body, superOf(ctx, body, (ref) => recursionAt(root, ref)?.lift(ctx)))
+    }
+    body = lifts.get(body)
+  }
+  return body
 }
 
 
@@ -1009,8 +1029,8 @@ function subsumeDefaults(
 // itself and inside every corresponding bag child, each pair of bags walked once.
 function subsumeDefaultsWalk(
   state: SubState, path: string[], g0: any, s0: any, seen: Set<string>): Tri {
-  const g = unfold(state.groot, g0)
-  const s = unfold(state.sroot, s0)
+  const g = unfold(state, true, g0)
+  const s = unfold(state, false, s0)
   let out: Tri = subsumeDefaults(state, path, g, s)
 
   const bags = (true === g?.isMap && true === s?.isMap) || (true === g?.isList && true === s?.isList)

@@ -135,8 +135,8 @@ class AontuContext {
     // What reading these places depends on beside the tree: how the context reads, and what is held above them, or at all.
     view(places) {
         const it = this;
-        const reads = [it.settle, it.still, it.aside, it.tmpl, it.judged, it._starred, it._apart, it.argsnap, it.argseen,
-            it.checkArg, it._callAt, it._meetsHeld, it._matchRead, it.feeds?.join('\u0000')];
+        const reads = [it.settle, it.still, it.aside, it.tmpl, it.judged, it._starred, it._apart, it._lifting?.join('\u0001'), it.argsnap, it.argseen,
+            it.checkArg, it._callAt, it._meetsHeld?.join('\u0001'), it._matchRead, it.feeds?.join('\u0000')];
         return REFUSED === places[0] ? [...reads, this._armAt, this._restAt, this._besideAt] : [...reads,
             ...places.filter((to) => to.startsWith('\u0002')).map((to) => this._asking.has(to.slice(1))),
             ...heldAbove(this._armAt, places), ...heldAbove(this._restAt, places),

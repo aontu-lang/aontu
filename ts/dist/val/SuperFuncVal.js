@@ -9,9 +9,12 @@ const FuncBaseVal_1 = require("./FuncBaseVal");
 const MapVal_1 = require("./MapVal");
 const BagVal_1 = require("./BagVal");
 const ListVal_1 = require("./ListVal");
+const ConjunctVal_1 = require("./ConjunctVal");
 const DisjunctVal_1 = require("./DisjunctVal");
 const ScalarKindVal_1 = require("./ScalarKindVal");
+const RecurseVal_1 = require("./RecurseVal");
 const top_1 = require("./top");
+const walk_1 = require("../walk");
 const aliasname_1 = require("../aliasname");
 class SuperFuncVal extends FuncBaseVal_1.FuncBaseVal {
     constructor(spec, ctx) {
@@ -36,75 +39,126 @@ class SuperFuncVal extends FuncBaseVal_1.FuncBaseVal {
 }
 exports.SuperFuncVal = SuperFuncVal;
 const PROBE = aliasname_1.RESERVED_KEY_PREFIX + 'probe';
-// Ruling 40: a template reads its paths at a member, so the lift gives each one a member to read at.
+// Ruling 40: a template reads its paths at a member or an element, so the lift gives each one some to read at.
 function probeOf(ctx, v) {
-    if (true !== v.isMap) {
-        return undefined;
-    }
-    const peg = (0, BagVal_1.keyTable)();
-    for (const k of Object.keys(v.peg)) {
-        const kid = probeOf(ctx, v.peg[k]);
-        if (undefined !== kid) {
-            peg[k] = kid;
+    if (true === v.isMap) {
+        const peg = (0, BagVal_1.keyTable)();
+        for (const k of Object.keys(v.peg)) {
+            const kid = probeOf(ctx, v.peg[k]);
+            if (undefined !== kid) {
+                peg[k] = kid;
+            }
+        }
+        const inner = probeAt(ctx, v.spread?.cj);
+        if (undefined !== inner) {
+            peg[PROBE] = inner;
+        }
+        if (0 < Object.keys(peg).length) {
+            const out = new MapVal_1.MapVal({ peg }, ctx);
+            out.optionalKeys = [...v.optionalKeys];
+            return out;
         }
     }
-    const tmpl = v.spread?.cj;
-    const inner = null == tmpl ? undefined : probeOf(ctx, tmpl);
-    if (undefined !== inner || (null != tmpl && (0, DisjunctVal_1.unread)(tmpl))) {
-        peg[PROBE] = inner ?? (true === tmpl.isMap ? new MapVal_1.MapVal({ peg: (0, BagVal_1.keyTable)() }, ctx) : (0, top_1.top)());
+    else if (true === v.isList) {
+        const kids = v.peg.map((e) => probeOf(ctx, e));
+        const inner = probeAt(ctx, v.spread?.cj);
+        if (undefined !== inner || kids.some((kid) => undefined !== kid)) {
+            return new ListVal_1.ListVal({ peg: [...kids.map((kid) => kid ?? (0, top_1.top)()), ...undefined === inner ? [] : [inner]] }, ctx);
+        }
     }
-    return 0 < Object.keys(peg).length ? new MapVal_1.MapVal({ peg }, ctx) : undefined;
+    return undefined;
 }
-// The member a template was read at is the template's lift.
-function unprobe(v) {
-    if (true === v.isMap) {
-        Object.keys(v.peg).forEach((k) => unprobe(v.peg[k]));
+function probeAt(ctx, tmpl) {
+    return null == tmpl ? undefined : probeOf(ctx, tmpl) ?? (!(0, DisjunctVal_1.unread)(tmpl) ? undefined :
+        true === tmpl.isMap ? new MapVal_1.MapVal({ peg: (0, BagVal_1.keyTable)() }, ctx) :
+            true === tmpl.isList ? new ListVal_1.ListVal({ peg: [] }, ctx) : (0, top_1.top)());
+}
+// The member or the element a template was read at is the template's lift, and `was` is what was probed.
+function unprobe(v, was) {
+    if (true === v.isMap && true === was?.isMap) {
         if (undefined !== v.peg[PROBE]) {
-            v.spread.cj = v.peg[PROBE];
+            v.spread.cj = unprobe(v.peg[PROBE], was.spread.cj);
             delete v.peg[PROBE];
         }
+        Object.keys(v.peg).forEach((k) => unprobe(v.peg[k], was.peg[k]));
+    }
+    else if (true === v.isList && true === was?.isList) {
+        const at = was.peg.length;
+        if (at < v.peg.length) {
+            v.spread.cj = unprobe(v.peg[at], was.spread.cj);
+            v.peg.length = at;
+        }
+        v.peg.forEach((e, i) => unprobe(e, was.peg[i]));
     }
     return v;
 }
-// A template written as `close(t)` lifts as `t` does, sealed still (ruling 105).
-function superTemplate(ctx, cj) {
-    return true === cj.isCloseFunc && 1 === cj.peg.length ?
-        cj.place(cj.make(ctx, { peg: [superOf(ctx, cj.peg[0])] })) : superOf(ctx, cj);
+// What stands beside a recursion in a lift, as a term or an arm, is no data for it to unfold against: such lifts,
+// met, would unfold against each other for ever.
+function besideRecursion(lift) {
+    let rec = undefined;
+    (0, walk_1.walkVals)(lift, (v) => {
+        rec = rec ?? (true === v.isRecurse ? v : undefined);
+        return undefined === rec;
+    }, new Set());
+    undefined !== rec && (0, RecurseVal_1.markCopied)(lift, rec.key);
+    return undefined !== rec;
 }
-// superOf answers the immediate parent type of a RESOLVED value (the
-// caller drives arguments before resolve fires, so pending forms --
-// held conjuncts, unresolved references, holes -- never arrive).
-function superOf(ctx, v) {
-    if (true === v.isRecurse) {
+// A template written as `close(t)` lifts as `t` does, sealed still (ruling 105).
+function superTemplate(ctx, cj, arm) {
+    return true === cj.isCloseFunc && 1 === cj.peg.length ?
+        cj.place(cj.make(ctx, { peg: [superOf(ctx, cj.peg[0], arm)] })) : superOf(ctx, cj, arm);
+}
+// The immediate parent type of a RESOLVED value. `arm` is the lift a default
+// takes data by, whose recursion unfolds where they reach it, and answers what
+// a path left in it lifts to; a call the document wrote has none, and
+// keeps a recursion symbolic.
+function superOf(ctx, v, arm) {
+    if (undefined !== arm) {
+        const lift = true === v.isRecurse ? v.lift(ctx) : true === v.isRef ? arm(v) : undefined;
+        if (undefined !== lift) {
+            return lift;
+        }
+        if (true === v.isConjunct) {
+            const out = new ConjunctVal_1.ConjunctVal({ peg: v.peg.map((t) => superOf(ctx, t, arm)) }, ctx);
+            return v.place(besideRecursion(out) || out.peg.some((t) => t.isRef) ? out : (0, top_1.top)());
+        }
+    }
+    else if (true === v.isRecurse && 0 === v.lifted) {
         const call = new SuperFuncVal({ peg: [v.clone(ctx)] }, ctx);
         return v.place(call);
     }
     if (true === v.isMap) {
         const peg = (0, BagVal_1.keyTable)();
         for (const k of Object.keys(v.peg)) {
-            peg[k] = superOf(ctx, v.peg[k]);
+            peg[k] = superOf(ctx, v.peg[k], arm);
         }
         const out = new MapVal_1.MapVal({ peg }, ctx);
         out.optionalKeys = [...v.optionalKeys];
         out.closed = v.closed;
         out.dirSealed = v.dirSealed;
+        out.lent = v.lent;
         if (null != v.spread?.cj) {
-            out.spread.cj = superTemplate(ctx, v.spread.cj);
+            out.spread.cj = superTemplate(ctx, v.spread.cj, arm);
         }
         return v.place(out);
     }
     if (true === v.isList) {
-        const peg = v.peg.map((e) => superOf(ctx, e));
+        const peg = v.peg.map((e) => superOf(ctx, e, arm));
         const out = new ListVal_1.ListVal({ peg }, ctx);
         out.closed = v.closed;
         out.dirSealed = v.dirSealed;
+        out.lent = v.lent;
         if (null != v.spread?.cj) {
-            out.spread.cj = superTemplate(ctx, v.spread.cj);
+            out.spread.cj = superTemplate(ctx, v.spread.cj, arm);
+            // A template that stays a path is read at an element alone, so the list waits for one as it did.
+            if (true === out.spread.cj.isRef && 0 === peg.length) {
+                out.dc = v.dc;
+            }
         }
         return v.place(out);
     }
     if (true === v.isPref) {
-        return superOf(ctx, v.peg);
+        return superOf(ctx, v.peg, arm);
     }
     // A choice lifts arm by arm: super(1|2) is integer, super(1|"a") is
     // integer|string. An arm whose lift is top absorbs the whole answer
@@ -114,7 +168,7 @@ function superOf(ctx, v) {
         const arms = [];
         const seen = {};
         for (const a of v.peg) {
-            const lift = superOf(ctx, a);
+            const lift = superOf(ctx, a, arm);
             if (true === lift.isTop) {
                 return v.place((0, top_1.top)());
             }
@@ -126,7 +180,9 @@ function superOf(ctx, v) {
         if (1 === arms.length) {
             return v.place(arms[0]);
         }
-        return v.place(new DisjunctVal_1.DisjunctVal({ peg: arms }, ctx));
+        const out = new DisjunctVal_1.DisjunctVal({ peg: arms }, ctx);
+        undefined !== arm && besideRecursion(out);
+        return v.place(out);
     }
     if (true === v.isConstraint) {
         if (null != v.kind) {

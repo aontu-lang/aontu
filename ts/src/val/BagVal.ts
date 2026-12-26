@@ -38,6 +38,10 @@ abstract class BagVal extends FeatureVal {
   // Sealed by a bare close(), taking every term at its place (decision 44); the data, which it refuses.
   dirSealed: boolean = false
   isData: boolean = false
+  // Closed by a close() around its template, or over a bare close() or an open(): a copy undoes each (ruling 164).
+  lent: boolean = false
+  dirUnder: boolean = false
+  openUnder: boolean = false
   optionalKeys: string[] = []
 
   aliasKeys: string[] = []
@@ -98,7 +102,7 @@ abstract class BagVal extends FeatureVal {
     const scj: any = (this as any).spread?.cj
     const pcj: any = peer.spread?.cj
     if ((null == scj) !== (null == pcj) ||
-      (null != scj && null != pcj && templateKey(scj) !== templateKey(pcj))) {
+      (null != scj && null != pcj && templateKey(scj, false) !== templateKey(pcj, false))) {
       return false
     }
 
@@ -287,23 +291,23 @@ function raiseParse(gctx: AontuContext, child: Val, ctx: AontuContext): boolean 
 
 // A key is data, never a property lookup: a key table has no prototype.
 // A template's identity: its canon, and the pending links and the seals that canon leaves out.
-export function templateKey(cj: any): string {
+export function templateKey(cj: any, lent = true): string {
   const links: any[] = true === cj.isPendingLink ? [cj]
     : true === cj.isConjunct ? cj.peg.filter((t: any) => true === t.isPendingLink) : []
-  return cj.canon + links.map((l) => '\x00' + l.tval.canon).join('') + seals(cj, '')
+  return cj.canon + links.map((l) => '\x00' + l.tval.canon).join('') + seals(cj, '', lent)
 }
 
 
-// Each seal a value holds, by its place: a sealed bag, and a seal that arrives.
-function seals(v: any, at: string): string {
+// Each seal a value holds, by its place: a sealed bag, and a seal that arrives. `lent` tells one a copy lifts.
+function seals(v: any, at: string, lent: boolean): string {
   const peg: any = v.peg
   const kids: any[][] = true === v.isMap ? Object.keys(peg).sort().map((k) => [k, peg[k]]) :
     true === v.isPref ? [['', peg]] :
       true === v.isList || true === v.isConjunct || true === v.isDisjunct || true === v.isFunc ?
         peg.map((t: any, i: number) => [i, t]) : []
-  return (true === v.closed || true === v.arrives ? '\x01' + at : '') +
-    kids.map(([k, t]) => seals(t, at + '\x02' + k)).join('') +
-    (null == v.spread?.cj ? '' : seals(v.spread.cj, at + '\x02&'))
+  return (true === v.closed || true === v.arrives ? (lent && v.lent && !v.dirUnder ? '\x03' : '\x01') + at : '') +
+    kids.map(([k, t]) => seals(t, at + '\x02' + k, lent)).join('') +
+    (null == v.spread?.cj ? '' : seals(v.spread.cj, at + '\x02&', lent))
 }
 
 
