@@ -5776,7 +5776,10 @@ until the phase that encodes it lands.
    that a cycle through them stays the schema's error. The tree the data
    reads in is read the same way, so data that gives the field a value
    leaves the check to its own rules, and data that doesn't is
-   `incomplete`. A bound over a check is judged by those rules too: with
+   `incomplete`. A check over a check that waits waits with it: the bodies
+   are read again until a round changes none, at most one round more than
+   there are names (`Decls.awaitRounds`), so a chain of checks waits
+   however long it is. A bound over a check is judged by those rules too: with
    `a` given, the argument is still a kind or a bound and names no end,
    so `below(integer & min(.a))` admits nothing and the data is `invalid`.
 
@@ -5801,7 +5804,8 @@ until the phase that encodes it lands.
    before the ruling as after it, and stand with #1255.
 
    Rows from `ck0` on of `test/spec/def-path.tsv` hold all three, those
-   from `ck732` on a check inside a check's argument, and
+   from `ck732` on a check inside a check's argument, rows from `cx0` on
+   a chain of checks, and
    `bd66` to `bd71`, `bd123` to `bd131`, `bd144` to `bd146` and `bd162` to
    `bd164` moved with the ruling. The `vet-check-` rows of
    `test/spec/vet.tsv` hold the engines on the forms the definition

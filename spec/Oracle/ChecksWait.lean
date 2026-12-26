@@ -236,9 +236,50 @@ def nestedWaitCases : List (Decls × Val × Data) :=
    [([], spread, x5), ([], spread, dm []), ([], written, x5), ([], written, dm []),
     ([], copy, d [("d", j 5)]), ([], copy, dm [])])
 
+/-- A check over a check that waits, over another, and so on: each waits,
+and the data judges each by the one before it. A chain of four and one of
+five, in a map and in a template, and one through a path to elsewhere;
+two maps whose checks read each other's ends, and two whose fields share
+a name. Then a chain that closes on itself, a cycle still. -/
+def waitChainCases : List (Decls × Val × Data) :=
+  let i : Val := .integer
+  let mn (v : Val) : Val := bnd .min [v]
+  let imn (v : Val) : Val := .meet i (mn v)
+  let r (fs : List (String × Val)) : Val := m [("r", m fs)]
+  let e : Data := dm []
+  let d (l : List (String × Data)) : Data := dm [("r", dm l)]
+  let ch (n : ℕ) : List (String × Val) :=
+    ("a0", i) :: (List.range n).map fun k => (s!"a{k + 1}", imn (rel 1 [s!"a{k}"]))
+  let up (n : ℕ) : List (String × Data) := ([j 1, j 2, j 3, j 4, j 5].take (n + 1)).zipIdx.map fun x => (s!"a{x.2}", x.1)
+  let day : Val := m [("day", m [("start", i), ("end", imn (rel 1 ["start"]))]),
+    ("night", m [("end", imn (p ["day", "end"])), ("start", .meet i (bnd .max [rel 1 ["end"]]))])]
+  let dd (a b c e : Data) : Data := dm [("day", dm [("start", a), ("end", b)]), ("night", dm [("start", c), ("end", e)])]
+  let far : Val := m [("a", i), ("b", mn (rel 1 ["a"])), ("k", m [("c", mn (p ["b"])), ("q", m [("e", mn (p ["k", "c"]))])])]
+  let two : Val := m [("T", m [("a", i), ("b", mn (rel 1 ["a"]))]), ("r", m [("b", mn (p ["T", "b"])), ("a", bnd .max [rel 1 ["b"]])])]
+  let same : Val := r [("k", m [("a", i), ("b", mn (rel 1 ["a"]))]), ("a", .meet i (bnd .max [rel 1 ["b"]])),
+    ("b", imn (rel 1 ["k", "b"]))]
+  let ring : Val := r [("a", imn (rel 1 ["d"])), ("b", imn (rel 1 ["a"])), ("c", imn (rel 1 ["b"])), ("d", imn (rel 1 ["c"]))]
+  [([], r (ch 3), d (up 3)), ([], r (ch 3), d [("a0", j 1), ("a1", j 2), ("a2", j 3), ("a3", j 2)]),
+   ([], r (ch 3), d [("a0", j 1), ("a1", j 0), ("a2", j 3), ("a3", j 3)]), ([], r (ch 3), e),
+   ([], r (ch 3), d [("a0", j 1), ("a1", j 2), ("a3", j 4)]),
+   ([], r (ch 4), d (up 4)), ([], r (ch 4), e),
+   ([], m [("r", tmpl (m (ch 3)))], d [("k", dm (up 3))]),
+   ([], m [("r", tmpl (m (ch 3)))], d [("k", dm [("a0", j 1), ("a1", j 2), ("a2", j 3), ("a3", j 2)])]),
+   ([], day, dd (j 1) (j 2) (j 2) (j 4)), ([], day, dd (j 1) (j 2) (j 5) (j 4)), ([], day, dd (j 1) (j 5) (j 2) (j 4)), ([], day, e),
+   ([], far, dm [("a", j 1), ("b", j 2), ("k", dm [("c", j 3), ("q", dm [("e", j 4)])])]),
+   ([], far, dm [("a", j 1), ("b", j 2), ("k", dm [("c", j 3), ("q", dm [("e", j 2)])])]), ([], far, e),
+   ([], two, dm [("T", dm [("a", j 1), ("b", j 2)]), ("r", dm [("a", j 3), ("b", j 3)])]),
+   ([], two, dm [("T", dm [("a", j 1), ("b", j 4)]), ("r", dm [("a", j 3), ("b", j 3)])]),
+   ([], same, d [("k", dm [("a", j 1), ("b", j 2)]), ("a", j 3), ("b", j 3)]),
+   ([], same, d [("k", dm [("a", j 1), ("b", j 2)]), ("a", j 4), ("b", j 3)]), ([], ring, e),
+   ([], ring, d [("a", j 1), ("b", j 1), ("c", j 1), ("d", j 1)])]
+
 def checksWaitRows : IO Unit := do
   IO.println "# A check over a path to a field with no value yet waits for the data (ruling"
   IO.println "# 163, decision 164), in rows ck0 on: each bound, a size, a count and a check"
   IO.println "# inside a trial, wherever the schema writes it. What no data can mend stays"
   IO.println "# the schema's error."
   pathRows "ck" (checkWaitCases ++ waitChoiceCases ++ nestedWaitCases)
+  IO.println "# A check over a check that waits waits with it, however long the chain, in rows"
+  IO.println "# cx0 on, and a chain that closes on itself is a cycle still."
+  pathRows "cx" waitChainCases

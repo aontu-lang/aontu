@@ -4008,6 +4008,74 @@ ck1001	verdict	"T": type({"d": neq($.r.d)}), "r": $.T	{"r": {"d": 5}}	{"verdict"
 ck1002	verdict	"T": type({"d": neq($.r.d)}), "r": $.T	{}	{"verdict":"error"}
 ck1003	verdict	"T": type({"d": neq($.r.d)}), "r": $.T	{}	{"verdict":"error","opts":{"noFill":true}}
 ck1004	verdict	"T": type({"d": neq($.r.d)}), "r": $.T	{}	{"verdict":"error","opts":{"partial":true}}
+# A check over a check that waits waits with it, however long the chain, in rows
+# cx0 on, and a chain that closes on itself is a cycle still.
+cx0	verdict	"r": {"a0": integer, "a1": (integer) & (min(.a0)), "a2": (integer) & (min(.a1)), "a3": (integer) & (min(.a2))}	{"r": {"a0": 1, "a1": 2, "a2": 3, "a3": 4}}	{"verdict":"valid"}
+cx1	verdict	"r": {"a0": integer, "a1": (integer) & (min(.a0)), "a2": (integer) & (min(.a1)), "a3": (integer) & (min(.a2))}	{"r": {"a0": 1, "a1": 2, "a2": 3, "a3": 4}}	{"verdict":"valid","opts":{"noFill":true}}
+cx2	verdict	"r": {"a0": integer, "a1": (integer) & (min(.a0)), "a2": (integer) & (min(.a1)), "a3": (integer) & (min(.a2))}	{"r": {"a0": 1, "a1": 2, "a2": 3, "a3": 4}}	{"verdict":"valid","opts":{"partial":true}}
+cx3	verdict	"r": {"a0": integer, "a1": (integer) & (min(.a0)), "a2": (integer) & (min(.a1)), "a3": (integer) & (min(.a2))}	{"r": {"a0": 1, "a1": 2, "a2": 3, "a3": 2}}	{"verdict":"invalid"}
+cx4	verdict	"r": {"a0": integer, "a1": (integer) & (min(.a0)), "a2": (integer) & (min(.a1)), "a3": (integer) & (min(.a2))}	{"r": {"a0": 1, "a1": 2, "a2": 3, "a3": 2}}	{"verdict":"invalid","opts":{"noFill":true}}
+cx5	verdict	"r": {"a0": integer, "a1": (integer) & (min(.a0)), "a2": (integer) & (min(.a1)), "a3": (integer) & (min(.a2))}	{"r": {"a0": 1, "a1": 2, "a2": 3, "a3": 2}}	{"verdict":"invalid","opts":{"partial":true}}
+cx6	verdict	"r": {"a0": integer, "a1": (integer) & (min(.a0)), "a2": (integer) & (min(.a1)), "a3": (integer) & (min(.a2))}	{"r": {"a0": 1, "a1": 0, "a2": 3, "a3": 3}}	{"verdict":"invalid"}
+cx7	verdict	"r": {"a0": integer, "a1": (integer) & (min(.a0)), "a2": (integer) & (min(.a1)), "a3": (integer) & (min(.a2))}	{"r": {"a0": 1, "a1": 0, "a2": 3, "a3": 3}}	{"verdict":"invalid","opts":{"noFill":true}}
+cx8	verdict	"r": {"a0": integer, "a1": (integer) & (min(.a0)), "a2": (integer) & (min(.a1)), "a3": (integer) & (min(.a2))}	{"r": {"a0": 1, "a1": 0, "a2": 3, "a3": 3}}	{"verdict":"invalid","opts":{"partial":true}}
+cx9	verdict	"r": {"a0": integer, "a1": (integer) & (min(.a0)), "a2": (integer) & (min(.a1)), "a3": (integer) & (min(.a2))}	{}	{"verdict":"incomplete"}
+cx10	verdict	"r": {"a0": integer, "a1": (integer) & (min(.a0)), "a2": (integer) & (min(.a1)), "a3": (integer) & (min(.a2))}	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+cx11	verdict	"r": {"a0": integer, "a1": (integer) & (min(.a0)), "a2": (integer) & (min(.a1)), "a3": (integer) & (min(.a2))}	{}	{"verdict":"valid","opts":{"partial":true}}
+cx12	verdict	"r": {"a0": integer, "a1": (integer) & (min(.a0)), "a2": (integer) & (min(.a1)), "a3": (integer) & (min(.a2))}	{"r": {"a0": 1, "a1": 2, "a3": 4}}	{"verdict":"incomplete"}
+cx13	verdict	"r": {"a0": integer, "a1": (integer) & (min(.a0)), "a2": (integer) & (min(.a1)), "a3": (integer) & (min(.a2))}	{"r": {"a0": 1, "a1": 2, "a3": 4}}	{"verdict":"incomplete","opts":{"noFill":true}}
+cx14	verdict	"r": {"a0": integer, "a1": (integer) & (min(.a0)), "a2": (integer) & (min(.a1)), "a3": (integer) & (min(.a2))}	{"r": {"a0": 1, "a1": 2, "a3": 4}}	{"verdict":"valid","opts":{"partial":true}}
+cx15	verdict	"r": {"a0": integer, "a1": (integer) & (min(.a0)), "a2": (integer) & (min(.a1)), "a3": (integer) & (min(.a2)), "a4": (integer) & (min(.a3))}	{"r": {"a0": 1, "a1": 2, "a2": 3, "a3": 4, "a4": 5}}	{"verdict":"valid"}
+cx16	verdict	"r": {"a0": integer, "a1": (integer) & (min(.a0)), "a2": (integer) & (min(.a1)), "a3": (integer) & (min(.a2)), "a4": (integer) & (min(.a3))}	{"r": {"a0": 1, "a1": 2, "a2": 3, "a3": 4, "a4": 5}}	{"verdict":"valid","opts":{"noFill":true}}
+cx17	verdict	"r": {"a0": integer, "a1": (integer) & (min(.a0)), "a2": (integer) & (min(.a1)), "a3": (integer) & (min(.a2)), "a4": (integer) & (min(.a3))}	{"r": {"a0": 1, "a1": 2, "a2": 3, "a3": 4, "a4": 5}}	{"verdict":"valid","opts":{"partial":true}}
+cx18	verdict	"r": {"a0": integer, "a1": (integer) & (min(.a0)), "a2": (integer) & (min(.a1)), "a3": (integer) & (min(.a2)), "a4": (integer) & (min(.a3))}	{}	{"verdict":"incomplete"}
+cx19	verdict	"r": {"a0": integer, "a1": (integer) & (min(.a0)), "a2": (integer) & (min(.a1)), "a3": (integer) & (min(.a2)), "a4": (integer) & (min(.a3))}	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+cx20	verdict	"r": {"a0": integer, "a1": (integer) & (min(.a0)), "a2": (integer) & (min(.a1)), "a3": (integer) & (min(.a2)), "a4": (integer) & (min(.a3))}	{}	{"verdict":"valid","opts":{"partial":true}}
+cx21	verdict	"r": {&: {"a0": integer, "a1": (integer) & (min(.a0)), "a2": (integer) & (min(.a1)), "a3": (integer) & (min(.a2))}}	{"r": {"k": {"a0": 1, "a1": 2, "a2": 3, "a3": 4}}}	{"verdict":"valid"}
+cx22	verdict	"r": {&: {"a0": integer, "a1": (integer) & (min(.a0)), "a2": (integer) & (min(.a1)), "a3": (integer) & (min(.a2))}}	{"r": {"k": {"a0": 1, "a1": 2, "a2": 3, "a3": 4}}}	{"verdict":"valid","opts":{"noFill":true}}
+cx23	verdict	"r": {&: {"a0": integer, "a1": (integer) & (min(.a0)), "a2": (integer) & (min(.a1)), "a3": (integer) & (min(.a2))}}	{"r": {"k": {"a0": 1, "a1": 2, "a2": 3, "a3": 4}}}	{"verdict":"valid","opts":{"partial":true}}
+cx24	verdict	"r": {&: {"a0": integer, "a1": (integer) & (min(.a0)), "a2": (integer) & (min(.a1)), "a3": (integer) & (min(.a2))}}	{"r": {"k": {"a0": 1, "a1": 2, "a2": 3, "a3": 2}}}	{"verdict":"invalid"}
+cx25	verdict	"r": {&: {"a0": integer, "a1": (integer) & (min(.a0)), "a2": (integer) & (min(.a1)), "a3": (integer) & (min(.a2))}}	{"r": {"k": {"a0": 1, "a1": 2, "a2": 3, "a3": 2}}}	{"verdict":"invalid","opts":{"noFill":true}}
+cx26	verdict	"r": {&: {"a0": integer, "a1": (integer) & (min(.a0)), "a2": (integer) & (min(.a1)), "a3": (integer) & (min(.a2))}}	{"r": {"k": {"a0": 1, "a1": 2, "a2": 3, "a3": 2}}}	{"verdict":"invalid","opts":{"partial":true}}
+cx27	verdict	"day": {"start": integer, "end": (integer) & (min(.start))}, "night": {"end": (integer) & (min($.day.end)), "start": (integer) & (max(.end))}	{"day": {"start": 1, "end": 2}, "night": {"start": 2, "end": 4}}	{"verdict":"valid"}
+cx28	verdict	"day": {"start": integer, "end": (integer) & (min(.start))}, "night": {"end": (integer) & (min($.day.end)), "start": (integer) & (max(.end))}	{"day": {"start": 1, "end": 2}, "night": {"start": 2, "end": 4}}	{"verdict":"valid","opts":{"noFill":true}}
+cx29	verdict	"day": {"start": integer, "end": (integer) & (min(.start))}, "night": {"end": (integer) & (min($.day.end)), "start": (integer) & (max(.end))}	{"day": {"start": 1, "end": 2}, "night": {"start": 2, "end": 4}}	{"verdict":"valid","opts":{"partial":true}}
+cx30	verdict	"day": {"start": integer, "end": (integer) & (min(.start))}, "night": {"end": (integer) & (min($.day.end)), "start": (integer) & (max(.end))}	{"day": {"start": 1, "end": 2}, "night": {"start": 5, "end": 4}}	{"verdict":"invalid"}
+cx31	verdict	"day": {"start": integer, "end": (integer) & (min(.start))}, "night": {"end": (integer) & (min($.day.end)), "start": (integer) & (max(.end))}	{"day": {"start": 1, "end": 2}, "night": {"start": 5, "end": 4}}	{"verdict":"invalid","opts":{"noFill":true}}
+cx32	verdict	"day": {"start": integer, "end": (integer) & (min(.start))}, "night": {"end": (integer) & (min($.day.end)), "start": (integer) & (max(.end))}	{"day": {"start": 1, "end": 2}, "night": {"start": 5, "end": 4}}	{"verdict":"invalid","opts":{"partial":true}}
+cx33	verdict	"day": {"start": integer, "end": (integer) & (min(.start))}, "night": {"end": (integer) & (min($.day.end)), "start": (integer) & (max(.end))}	{"day": {"start": 1, "end": 5}, "night": {"start": 2, "end": 4}}	{"verdict":"invalid"}
+cx34	verdict	"day": {"start": integer, "end": (integer) & (min(.start))}, "night": {"end": (integer) & (min($.day.end)), "start": (integer) & (max(.end))}	{"day": {"start": 1, "end": 5}, "night": {"start": 2, "end": 4}}	{"verdict":"invalid","opts":{"noFill":true}}
+cx35	verdict	"day": {"start": integer, "end": (integer) & (min(.start))}, "night": {"end": (integer) & (min($.day.end)), "start": (integer) & (max(.end))}	{"day": {"start": 1, "end": 5}, "night": {"start": 2, "end": 4}}	{"verdict":"invalid","opts":{"partial":true}}
+cx36	verdict	"day": {"start": integer, "end": (integer) & (min(.start))}, "night": {"end": (integer) & (min($.day.end)), "start": (integer) & (max(.end))}	{}	{"verdict":"incomplete"}
+cx37	verdict	"day": {"start": integer, "end": (integer) & (min(.start))}, "night": {"end": (integer) & (min($.day.end)), "start": (integer) & (max(.end))}	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+cx38	verdict	"day": {"start": integer, "end": (integer) & (min(.start))}, "night": {"end": (integer) & (min($.day.end)), "start": (integer) & (max(.end))}	{}	{"verdict":"valid","opts":{"partial":true}}
+cx39	verdict	"a": integer, "b": min(.a), "k": {"c": min($.b), "q": {"e": min($.k.c)}}	{"a": 1, "b": 2, "k": {"c": 3, "q": {"e": 4}}}	{"verdict":"valid"}
+cx40	verdict	"a": integer, "b": min(.a), "k": {"c": min($.b), "q": {"e": min($.k.c)}}	{"a": 1, "b": 2, "k": {"c": 3, "q": {"e": 4}}}	{"verdict":"valid","opts":{"noFill":true}}
+cx41	verdict	"a": integer, "b": min(.a), "k": {"c": min($.b), "q": {"e": min($.k.c)}}	{"a": 1, "b": 2, "k": {"c": 3, "q": {"e": 4}}}	{"verdict":"valid","opts":{"partial":true}}
+cx42	verdict	"a": integer, "b": min(.a), "k": {"c": min($.b), "q": {"e": min($.k.c)}}	{"a": 1, "b": 2, "k": {"c": 3, "q": {"e": 2}}}	{"verdict":"invalid"}
+cx43	verdict	"a": integer, "b": min(.a), "k": {"c": min($.b), "q": {"e": min($.k.c)}}	{"a": 1, "b": 2, "k": {"c": 3, "q": {"e": 2}}}	{"verdict":"invalid","opts":{"noFill":true}}
+cx44	verdict	"a": integer, "b": min(.a), "k": {"c": min($.b), "q": {"e": min($.k.c)}}	{"a": 1, "b": 2, "k": {"c": 3, "q": {"e": 2}}}	{"verdict":"invalid","opts":{"partial":true}}
+cx45	verdict	"a": integer, "b": min(.a), "k": {"c": min($.b), "q": {"e": min($.k.c)}}	{}	{"verdict":"incomplete"}
+cx46	verdict	"a": integer, "b": min(.a), "k": {"c": min($.b), "q": {"e": min($.k.c)}}	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+cx47	verdict	"a": integer, "b": min(.a), "k": {"c": min($.b), "q": {"e": min($.k.c)}}	{}	{"verdict":"valid","opts":{"partial":true}}
+cx48	verdict	"T": {"a": integer, "b": min(.a)}, "r": {"b": min($.T.b), "a": max(.b)}	{"T": {"a": 1, "b": 2}, "r": {"a": 3, "b": 3}}	{"verdict":"valid"}
+cx49	verdict	"T": {"a": integer, "b": min(.a)}, "r": {"b": min($.T.b), "a": max(.b)}	{"T": {"a": 1, "b": 2}, "r": {"a": 3, "b": 3}}	{"verdict":"valid","opts":{"noFill":true}}
+cx50	verdict	"T": {"a": integer, "b": min(.a)}, "r": {"b": min($.T.b), "a": max(.b)}	{"T": {"a": 1, "b": 2}, "r": {"a": 3, "b": 3}}	{"verdict":"valid","opts":{"partial":true}}
+cx51	verdict	"T": {"a": integer, "b": min(.a)}, "r": {"b": min($.T.b), "a": max(.b)}	{"T": {"a": 1, "b": 4}, "r": {"a": 3, "b": 3}}	{"verdict":"invalid"}
+cx52	verdict	"T": {"a": integer, "b": min(.a)}, "r": {"b": min($.T.b), "a": max(.b)}	{"T": {"a": 1, "b": 4}, "r": {"a": 3, "b": 3}}	{"verdict":"invalid","opts":{"noFill":true}}
+cx53	verdict	"T": {"a": integer, "b": min(.a)}, "r": {"b": min($.T.b), "a": max(.b)}	{"T": {"a": 1, "b": 4}, "r": {"a": 3, "b": 3}}	{"verdict":"invalid","opts":{"partial":true}}
+cx54	verdict	"r": {"k": {"a": integer, "b": min(.a)}, "a": (integer) & (max(.b)), "b": (integer) & (min(.k.b))}	{"r": {"k": {"a": 1, "b": 2}, "a": 3, "b": 3}}	{"verdict":"valid"}
+cx55	verdict	"r": {"k": {"a": integer, "b": min(.a)}, "a": (integer) & (max(.b)), "b": (integer) & (min(.k.b))}	{"r": {"k": {"a": 1, "b": 2}, "a": 3, "b": 3}}	{"verdict":"valid","opts":{"noFill":true}}
+cx56	verdict	"r": {"k": {"a": integer, "b": min(.a)}, "a": (integer) & (max(.b)), "b": (integer) & (min(.k.b))}	{"r": {"k": {"a": 1, "b": 2}, "a": 3, "b": 3}}	{"verdict":"valid","opts":{"partial":true}}
+cx57	verdict	"r": {"k": {"a": integer, "b": min(.a)}, "a": (integer) & (max(.b)), "b": (integer) & (min(.k.b))}	{"r": {"k": {"a": 1, "b": 2}, "a": 4, "b": 3}}	{"verdict":"invalid"}
+cx58	verdict	"r": {"k": {"a": integer, "b": min(.a)}, "a": (integer) & (max(.b)), "b": (integer) & (min(.k.b))}	{"r": {"k": {"a": 1, "b": 2}, "a": 4, "b": 3}}	{"verdict":"invalid","opts":{"noFill":true}}
+cx59	verdict	"r": {"k": {"a": integer, "b": min(.a)}, "a": (integer) & (max(.b)), "b": (integer) & (min(.k.b))}	{"r": {"k": {"a": 1, "b": 2}, "a": 4, "b": 3}}	{"verdict":"invalid","opts":{"partial":true}}
+cx60	verdict	"r": {"a": (integer) & (min(.d)), "b": (integer) & (min(.a)), "c": (integer) & (min(.b)), "d": (integer) & (min(.c))}	{}	{"verdict":"error"}
+cx61	verdict	"r": {"a": (integer) & (min(.d)), "b": (integer) & (min(.a)), "c": (integer) & (min(.b)), "d": (integer) & (min(.c))}	{}	{"verdict":"error","opts":{"noFill":true}}
+cx62	verdict	"r": {"a": (integer) & (min(.d)), "b": (integer) & (min(.a)), "c": (integer) & (min(.b)), "d": (integer) & (min(.c))}	{}	{"verdict":"error","opts":{"partial":true}}
+cx63	verdict	"r": {"a": (integer) & (min(.d)), "b": (integer) & (min(.a)), "c": (integer) & (min(.b)), "d": (integer) & (min(.c))}	{"r": {"a": 1, "b": 1, "c": 1, "d": 1}}	{"verdict":"error"}
+cx64	verdict	"r": {"a": (integer) & (min(.d)), "b": (integer) & (min(.a)), "c": (integer) & (min(.b)), "d": (integer) & (min(.c))}	{"r": {"a": 1, "b": 1, "c": 1, "d": 1}}	{"verdict":"error","opts":{"noFill":true}}
+cx65	verdict	"r": {"a": (integer) & (min(.d)), "b": (integer) & (min(.a)), "c": (integer) & (min(.b)), "d": (integer) & (min(.c))}	{"r": {"a": 1, "b": 1, "c": 1, "d": 1}}	{"verdict":"error","opts":{"partial":true}}
 # No data takes two results of a `match`, so a cycle has to close within one
 # (decision 158), in rows ra0 on; `match`es that choose by the same subject
 # and patterns take the same result, so they are read as one.

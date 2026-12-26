@@ -2149,13 +2149,25 @@ def Val.checksPath (v : Val) : Bool :=
     | .len c | .nof c _ | .contains _ c => c.readsPath
     | _ => false
 
+/-- The bodies `ds` with their checks waiting by how a body reads in
+`rs`, and then by how it reads in what that gave, until a round changes
+no body's size or `n` rounds are done. A check that turns into the term
+that waits grows its body, so a round that changes none is the last. -/
+def Decls.awaitRounds (ds : Decls) : ℕ → Decls → Decls
+  | 0, rs => rs
+  | n + 1, rs =>
+    let next : Decls := ds.map fun b => (b.1, rs.checksWait b.2.size b.2)
+    if next.map (·.2.size) = rs.map (·.2.size) then rs else ds.awaitRounds n next
+
 /-- A document with each check that reads a path to a field with no value
 yet waiting for the data (`Decls.checksWait`), where its names keep the
-alias-cycle rule. -/
+alias-cycle rule. A check over a check that waits waits in the round
+after it, so a chain of any length waits in as many rounds as there are
+names. -/
 def Decls.awaiting (d : Decls × Val) : Decls × Val :=
   if (d.2.checksPath || d.1.any (·.2.checksPath)) && d.1.guardedB then
-    let ds : Decls := d.1.map fun b => (b.1, d.1.checksWait b.2.size b.2)
-    (d.1.map fun b => (b.1, ds.checksWait b.2.size b.2), ds.checksWait d.2.size d.2)
+    let ds := d.1.awaitRounds (d.1.length + 1) d.1
+    (ds, ds.checksWait d.2.size d.2)
   else d
 
 /-- The document with its paths read as names from roots: each path is
@@ -8499,13 +8511,23 @@ theorem Decls.checksWait_checkableA (ds : Decls) :
     · exact overKids_checkableA (f := fun _ => ds.checksWait n) (fun _ {_} h => ds.checksWait_checkableA n h)
         (fun _ => by cases n <;> rfl) (fun _ s => by cases n <;> rfl) [] h
 
+theorem Decls.awaitRounds_checkableA {ds : Decls} (h : ∀ b, b ∈ ds → b.2.CheckableA) :
+    ∀ (n : ℕ) {rs : Decls}, (∀ b, b ∈ rs → b.2.CheckableA) → ∀ b, b ∈ ds.awaitRounds n rs → b.2.CheckableA
+  | 0, _, hr => hr
+  | n + 1, rs, hr => by
+    unfold Decls.awaitRounds
+    extract_lets next
+    split
+    · exact hr
+    · refine Decls.awaitRounds_checkableA h n fun b hb => ?_
+      obtain ⟨b', hb', rfl⟩ := List.mem_map.1 hb
+      exact Decls.checksWait_checkableA _ _ (h b' hb')
+
 theorem Decls.awaiting_checkableA {d : Decls × Val} (h : Decls.ReadableDoc d) :
     Decls.ReadableDoc (Decls.awaiting d) := by
   unfold Decls.awaiting
   split
-  · refine ⟨fun b hb => ?_, Decls.checksWait_checkableA _ _ h.2⟩
-    obtain ⟨b', hb', rfl⟩ := List.mem_map.1 hb
-    exact Decls.checksWait_checkableA _ _ (h.1 b' hb')
+  · exact ⟨Decls.awaitRounds_checkableA h.1 _ h.1, Decls.checksWait_checkableA _ _ h.2⟩
   · exact h
 
 theorem Decls.withPathsFrom_checkableA {ds : Decls} {S : Val} {roots bs : List Val}
