@@ -2802,15 +2802,16 @@ def landLeaf (t : Val) : List Seg → List Val × List (Val × List Seg)
   | s :: p => ([], t.stepItems s p)
 
 /-- One step of reading what the schema `S` writes at a path, on an
-item, a term and the path left below it: a meet's two sides and a
-rider's term on the same path, a path reference's target read from the
-top of `S` with the rest of the path after it, and any other term as
-`landLeaf` reads it. -/
+item, a term and the path left below it: a meet's two sides, a
+rider's term and a `copy`'s argument on the same path, a path
+reference's target read from the top of `S` with the rest of the path
+after it, and any other term as `landLeaf` reads it. -/
 def landStep (S : Val) (i : Val × List Seg) : List Val × List (Val × List Seg) :=
   match i.1 with
   | .meet a b => ([], [(a, i.2), (b, i.2)])
   | .ride _ v _ => ([], [(v, i.2)])
   | .link v _ => ([], [(v, i.2)])
+  | .call .copy [v] => ([], [(v, i.2)])
   | .path q => ([], [(S, q ++ i.2)])
   | _ => landLeaf i.1 i.2
 
@@ -2992,15 +2993,17 @@ def opSpread : Option Val → Option Val
 
 mutual
 /-- The term with each spread whose template reads its member's place
-blanked (`Val.blank`), where `Val.neutral` reads one, and in each result
-a selection can take, since the result it takes stands where the
-selection does: the schema the tree a spread is read at comes from. -/
+blanked (`Val.blank`), where `Val.neutral` reads one, a `copy`'s
+argument among them, and in each result a selection can take, since the
+result it takes stands where the selection does: the schema the tree a
+spread is read at comes from. -/
 def Val.opened : Val → Val
   | .map fs spread closed => .map (opFields fs) (opSpread spread) closed
   | .list items spread closed => .list (opItems items) (opSpread spread) closed
   | .meet a b => .meet a.opened b.opened
   | .ride k v r => .ride k v.opened r
   | .link v lt => .link v.opened lt
+  | .call .copy [v] => .call .copy [v.opened]
   | .select s arms d => .select s (opPairs arms) (opResult d)
   | v => v
 
@@ -3104,8 +3107,9 @@ def ntItems : List Val → List Val
   | [] => []
   | v :: vs => v.neutral :: ntItems vs
 
-/-- A call's arguments, a generator's template neutral and with its
-relative paths read as `any` (`Val.relBlank`), and an `emit`'s table
+/-- A call's arguments, a `copy`'s neutral, since its value is the
+argument where the call stands, a generator's template neutral and with
+its relative paths read as `any` (`Val.relBlank`), and an `emit`'s table
 neutral, so that each generator its bodies hold reads its template so
 too, the relative paths read where each instance lands in the output
 instead (`Val.landedRels`). -/
@@ -3114,6 +3118,7 @@ def ntArgs (f : Fn) : List Val → List Val
     if f == .each || f == .pack then [d, t.neutral.relBlank]
     else if f == .emit then [d, t.neutral] else [d, t]
   | [d, t, k] => if f == .pack then [d, t.neutral.relBlank, k] else [d, t, k]
+  | [v] => if f == .copy then [v.neutral] else [v]
   | args => args
 end
 
@@ -3325,6 +3330,7 @@ generator its bodies hold keeps as written (`plArgs`). -/
 def pmArgs (f : Fn) : List Val → Bool
   | [_, t] => (f == .each || f == .pack) && (t.holdsRel || t.perMembers) || f == .emit && t.holdsRel
   | [_, t, _] => f == .pack && (t.holdsRel || t.perMembers)
+  | [v] => f == .copy && v.perMembers
   | _ => false
 end
 
@@ -5050,6 +5056,13 @@ theorem landStep_checkableA {S : Val} (hS : S.CheckableA) {i : Val × List Seg}
       refine ⟨fun _ h => (nomatch h), fun j hj => ?_⟩
       simp only [List.mem_singleton] at hj
       rw [hj]; exact hv
+  next v heq =>
+    rw [heq] at hi
+    cases hi with
+    | call ha =>
+      refine ⟨fun _ h => (nomatch h), fun j hj => ?_⟩
+      simp only [List.mem_singleton] at hj
+      rw [hj]; exact ha v (by simp)
   next =>
     refine ⟨fun _ h => (nomatch h), fun j hj => ?_⟩
     simp only [List.mem_singleton] at hj
@@ -7408,6 +7421,11 @@ theorem ntArgs_checkableA {f : Fn} {args : List Val} (ha : ∀ a, a ∈ args →
       · exact ha _ (by simp)
       · exact relBlank_checkableA (iha t (by simp))
       · exact ha _ (by simp)
+    · exact ha a hm
+  · rename_i v
+    split at hm
+    · simp only [List.mem_singleton] at hm
+      rw [hm]; exact iha v (by simp)
     · exact ha a hm
   · exact ha a hm
 
