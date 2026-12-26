@@ -346,6 +346,14 @@ func uniteRaw(ctx *Ctx, a, b Val) Val {
 		ctx.slot = slot
 		out := v.Unify(peer, ctx)
 		ctx.slot = nil
+		// Under an anchor, the data's choice or default stands where it lands, not where the data wrote it:
+		// a check that waits in it reads from there.
+		if nil != ctx.fixroot && nil != slot {
+			switch out.(type) {
+			case *DisjunctVal, *PrefVal:
+				out.setvpath(cp(slot))
+			}
+		}
 		return out
 	}
 

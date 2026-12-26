@@ -120,6 +120,7 @@ func (o *PlusOpVal) Unify(peer Val, ctx *Ctx) Val {
 				out = o
 			default:
 				out = newConjunct([]Val{o, peer})
+				out.setvpath(cp(o.path))
 			}
 		} else {
 			// One driven before has no span, and keeps its document: what it makes stands in its place.
@@ -150,6 +151,7 @@ func (o *PlusOpVal) Unify(peer Val, ctx *Ctx) Val {
 		out = peer
 	} else {
 		out = newConjunct([]Val{o, peer})
+		out.setvpath(cp(o.path))
 	}
 
 	if out.Dc() != DONE {

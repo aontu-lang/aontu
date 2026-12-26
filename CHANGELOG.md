@@ -318,6 +318,13 @@ conflict, a check over a field that can only hold the wrong kind, such as
 over a field with a default, such as `lo: *1 | integer`. Evaluation, the JSON Schema
 export, `subsume` and `breaking` answer as before.
 
+A check that waits keeps every arm of a choice it meets. The Go engine
+refused them under `--at` where the field has the anchor's name: with
+`a: {b: integer, a: min(.b + 1)}` and the data `a: 1|2`,
+`vet --at '$.a'` answered `invalid`, and answers `incomplete` now, as
+TypeScript did. It also refused the arms beside a sum that waits, such
+as `.d + 1 | "z"`, and reads them now.
+
 Rows: `vet-check-waits-*`, `vet-check-refused-*` and
 `vet-check-findings-*` in `test/spec/vet.tsv`.
 

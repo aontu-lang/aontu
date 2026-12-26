@@ -28,6 +28,7 @@ import { empty, repathInstance } from './Val'
 import { cmpCodePoint } from '../keyorder'
 
 import { ConjunctVal } from './ConjunctVal'
+import { unsettled } from './DisjunctVal'
 import { strictStray } from './PrefVal'
 import { sizingResidue } from './BagVal'
 import { NilVal } from './NilVal'
@@ -1082,6 +1083,11 @@ class ConstraintVal extends FeatureVal {
       }
     }
     this.kept = ctx.awaits && args.some((a) => overOpen(a)) ? 'data' : this.kept
+    // Kept as read, checks that read each other would double at every pass.
+    if (ctx.awaits && args.some((a, i) => a.isDisjunct && pend.args[i].isRef && unsettled(a))) {
+      args = pend.args
+      settled = moved = false
+    }
 
     if (settled) {
       // The residual the atom always meant, at this atom's site: a bound's

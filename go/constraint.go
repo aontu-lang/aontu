@@ -1228,6 +1228,13 @@ func (c *ConstraintVal) settle(peer Val, ctx *Ctx) Val {
 		if slices.ContainsFunc(args, func(a Val) bool { return overOpen(a, false) }) {
 			c.kept = "data"
 		}
+		// Kept as read, checks that read each other would double at every pass.
+		for i, a := range args {
+			if _, choice := a.(*DisjunctVal); choice && isRef(c.pending.args[i]) && unsettled(a) {
+				args, settled, moved = c.pending.args, false, false
+				break
+			}
+		}
 	}
 
 	waiting := func() *ConstraintVal {

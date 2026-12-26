@@ -17,6 +17,7 @@ const utility_1 = require("../utility");
 const Val_1 = require("./Val");
 const keyorder_1 = require("../keyorder");
 const ConjunctVal_1 = require("./ConjunctVal");
+const DisjunctVal_1 = require("./DisjunctVal");
 const PrefVal_1 = require("./PrefVal");
 const BagVal_1 = require("./BagVal");
 const NilVal_1 = require("./NilVal");
@@ -821,6 +822,11 @@ class ConstraintVal extends FeatureVal_1.FeatureVal {
             }
         }
         this.kept = ctx.awaits && args.some((a) => (0, unify_1.overOpen)(a)) ? 'data' : this.kept;
+        // Kept as read, checks that read each other would double at every pass.
+        if (ctx.awaits && args.some((a, i) => a.isDisjunct && pend.args[i].isRef && (0, DisjunctVal_1.unsettled)(a))) {
+            args = pend.args;
+            settled = moved = false;
+        }
         if (settled) {
             // The residual the atom always meant, at this atom's site: a bound's
             // stands against the top unless it reads a choice, and another atom's
