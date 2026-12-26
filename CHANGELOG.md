@@ -285,9 +285,45 @@ Rows: `bare-close-in-a-name` on in `test/spec/alias.tsv`,
 `vet-bare-close-in-a-name-seals-the-meet` on in `test/spec/vet.tsv`, and
 `export-name-with-a-bare-close` on in `test/spec/jsonschema.tsv`.
 
+### A cycle a spread closes in one result of a waiting `match` is the schema's error
+
+Both engines and the definition (ruling 165, #1275). A path cycle that
+one result of a `match` the data decides closes is the schema's error,
+whatever the data takes. Where the result closed it through a spread, both engines met the
+spread with the result's members only once the data took the result, so
+the verdict turned on the data. The check for such cycles now reads a
+result's spread over the members beside it, as it reads a member written
+out, and both refuse the schema as `path_cycle`, in every mode of `vet`:
+
+| Schema, beside `k: integer` and `y: $.x.q.b` | Data | 0.77.1 | Now |
+|---|---|---|---|
+| `x: match($.k, 2, {q: {}, &: {b: $.y}}, {q: {b: 1}})` | none | `incomplete` | error |
+| the same | `{"k": 1}` | `valid` | error |
+| the same | `{"k": 2}` | `invalid` | error |
+| `x: {q: {}} & match($.k, 2, {&: {b: $.y}}, {})` | `{"k": 2}` | `invalid` | error |
+| `x: match($.k, 2, {q: {b: $.y}}, {q: {b: 1}})` | `{"k": 1}` | error | the same |
+
+A spread that names a path or an alias, one in a list, and one inside
+another spread count too, and so does a spread that stands beside the
+`match` and meets a member its result holds. A cycle still has to close
+within one result, so a spread in one result and a member in the other
+close none, and nor does a spread in a result that the schema leaves. A
+member that the data alone supplies closes no cycle of the schema's: for
+`x: match($.k, 2, {&: {b: $.y}}, {q: {b: 1}})` beside `y?: $.x.q.b`,
+data that gives `x.q` and takes the first result is `invalid`, as
+before.
+
+The definition refuses these schemas too (decision 162). It reads each
+result's spread over the members the schema puts at its place, and holds
+the result to the rule for path cycles, before any data.
+
+Rows: the `path-cycle-spread-` and `path-recursion-spread-` rows of
+`test/spec/budget.tsv`, and the rows from `wd0` on of
+`test/spec/def-path.tsv`.
+
 ### `vet` lets a check wait for the data
 
-Both engines (ruling 163). `aontu vet` refused a schema for a check that
+Both engines and the definition (ruling 163). `aontu vet` refused a schema for a check that
 reads a field with no value yet, such as `hi: integer & min(.lo)` beside
 `lo: integer`, before it read any data. Whether it did depended on where
 the check stood: beside a kind it was an `error`, in a template or in an
@@ -326,7 +362,10 @@ TypeScript did. It also refused the arms beside a sum that waits, such
 as `.d + 1 | "z"`, and reads them now.
 
 Rows: `vet-check-waits-*`, `vet-check-refused-*` and
-`vet-check-findings-*` in `test/spec/vet.tsv`.
+`vet-check-findings-*` in `test/spec/vet.tsv`, and rows `ck0` on of
+`test/spec/def-path.tsv`, which the definition generates and which hold
+all three. Rows `bd66` to `bd71`, `bd123` to `bd131`, `bd144` to `bd146`
+and `bd162` to `bd164` there held the old answers.
 
 A finding on a value beside a check that waits names the place where the
 check is written, and so does one on a choice that the check emptied. It
@@ -414,42 +453,6 @@ The one document `x: *{a: number, b: .a} & {a: 5, b: 2.5}` evaluates in
 all three. A member the default lacks is still the other terms' to
 supply. The rows from `ba828` on of `test/spec/def-path.tsv` hold each
 form.
-
-### A cycle a spread closes in one result of a waiting `match` is the schema's error
-
-Both engines and the definition (ruling 165, #1275). A path cycle that one result of a
-`match` the data decides closes is the schema's error, whatever the data
-takes. Where the result closed it through a spread, both engines met the
-spread with the result's members only once the data took the result, so
-the verdict turned on the data. The check for such cycles now reads a
-result's spread over the members beside it, as it reads a member written
-out, and both refuse the schema as `path_cycle`, in every mode of `vet`:
-
-| Schema, beside `k: integer` and `y: $.x.q.b` | Data | 0.77.1 | Now |
-|---|---|---|---|
-| `x: match($.k, 2, {q: {}, &: {b: $.y}}, {q: {b: 1}})` | none | `incomplete` | error |
-| the same | `{"k": 1}` | `valid` | error |
-| the same | `{"k": 2}` | `invalid` | error |
-| `x: {q: {}} & match($.k, 2, {&: {b: $.y}}, {})` | `{"k": 2}` | `invalid` | error |
-| `x: match($.k, 2, {q: {b: $.y}}, {q: {b: 1}})` | `{"k": 1}` | error | the same |
-
-A spread that names a path or an alias, one in a list, and one inside
-another spread count too, and so does a spread that stands beside the
-`match` and meets a member its result holds. A cycle still has to close
-within one result, so a spread in one result and a member in the other
-close none, and nor does a spread in a result that the schema leaves. A
-member that the data alone supplies closes no cycle of the schema's: for
-`x: match($.k, 2, {&: {b: $.y}}, {q: {b: 1}})` beside `y?: $.x.q.b`,
-data that gives `x.q` and takes the first result is `invalid`, as
-before.
-
-The definition refuses these schemas too (decision 162). It reads each
-result's spread over the members the schema puts at its place, and holds
-the result to the rule for path cycles, before any data.
-
-Rows: the `path-cycle-spread-` and `path-recursion-spread-` rows of
-`test/spec/budget.tsv`, and the rows from `wd0` on of
-`test/spec/def-path.tsv`.
 
 ### A relative path back to its own template reads where each level stands
 
