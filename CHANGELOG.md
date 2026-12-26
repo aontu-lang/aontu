@@ -289,11 +289,12 @@ Rows: `bare-close-in-a-name` on in `test/spec/alias.tsv`,
 
 Both engines and the definition (ruling 165, #1275). A path cycle that
 one result of a `match` the data decides closes is the schema's error,
-whatever the data takes. Where the result closed it through a spread, both engines met the
-spread with the result's members only once the data took the result, so
-the verdict turned on the data. The check for such cycles now reads a
-result's spread over the members beside it, as it reads a member written
-out, and both refuse the schema as `path_cycle`, in every mode of `vet`:
+whatever the data takes. Where the result closed it through a spread,
+both engines met the spread with the result's members only once the data
+took the result, so the verdict turned on the data. The check for such
+cycles now reads a result's spread over the members beside it, as it
+reads a member written out, and both refuse the schema as `path_cycle`,
+in every mode of `vet`:
 
 | Schema, beside `k: integer` and `y: $.x.q.b` | Data | 0.77.1 | Now |
 |---|---|---|---|
@@ -305,13 +306,16 @@ out, and both refuse the schema as `path_cycle`, in every mode of `vet`:
 
 A spread that names a path or an alias, one in a list, and one inside
 another spread count too, and so does a spread that stands beside the
-`match` and meets a member its result holds. A cycle still has to close
-within one result, so a spread in one result and a member in the other
-close none, and nor does a spread in a result that the schema leaves. A
-member that the data alone supplies closes no cycle of the schema's: for
-`x: match($.k, 2, {&: {b: $.y}}, {q: {b: 1}})` beside `y?: $.x.q.b`,
-data that gives `x.q` and takes the first result is `invalid`, as
-before.
+`match` and meets a member its result holds. A spread in a result of one
+`match` meets a member in a result of another too, where some data takes
+both: `x: match($.k, 2, {&: {b: $.y}}, {}) & match($.j, 2, {q: {}}, {q:
+{b: 1}})` beside `j: integer` was `valid` for `{"k": 1, "j": 1}` and is
+an error now. Within one `match` a cycle still has to close in one
+result, so a spread in one result and a member in the other close none,
+and nor does a spread in a result that the schema leaves. A member that
+the data alone supplies closes no cycle of the schema's: for `x:
+match($.k, 2, {&: {b: $.y}}, {q: {b: 1}})` beside `y?: $.x.q.b`, data
+that gives `x.q` and takes the first result is `invalid`, as before.
 
 The definition refuses these schemas too (decision 162). It reads each
 result's spread over the members the schema puts at its place, and holds
@@ -323,13 +327,14 @@ Rows: the `path-cycle-spread-` and `path-recursion-spread-` rows of
 
 ### `vet` lets a check wait for the data
 
-Both engines and the definition (ruling 163). `aontu vet` refused a schema for a check that
-reads a field with no value yet, such as `hi: integer & min(.lo)` beside
-`lo: integer`, before it read any data. Whether it did depended on where
-the check stood: beside a kind it was an `error`, in a template or in an
-arm it was judged with the data. Every check waits now, wherever the
-schema writes it: `min`, `max`, `above`, `below`, `neq`, `mulof`, `len`,
-`re`, `format`, `unique`, `contains`, `nof`, `when` and `must`.
+Both engines and the definition (ruling 163). `aontu vet` refused a
+schema for a check that reads a field with no value yet, such as `hi:
+integer & min(.lo)` beside `lo: integer`, before it read any data.
+Whether it did depended on where the check stood: beside a kind it was
+an `error`, in a template or in an arm it was judged with the data.
+Every check waits now, wherever the schema writes it: `min`, `max`,
+`above`, `below`, `neq`, `mulof`, `len`, `re`, `format`, `unique`,
+`contains`, `nof`, `when` and `must`.
 
 For `r: {lo: integer, hi: integer & min(.lo)}`:
 
@@ -349,10 +354,11 @@ same, used or not, and so do these:
 | `r: {p: string, s: string & re(.p)}` | `{"r": {"p": "a", "s": "a"}}` | `error` | `valid` |
 
 What no data can mend is an `error` still: two values or two kinds that
-conflict, a check over a field that can only hold the wrong kind, such as
-`integer & min(.name)` beside `name: string`, and a cycle. So is a check
-over a field with a default, such as `lo: *1 | integer`. Evaluation, the JSON Schema
-export, `subsume` and `breaking` answer as before.
+conflict, a check over a field that can only hold the wrong kind, such
+as `integer & min(.name)` beside `name: string`, and a cycle. So is a
+check over a field with a default, such as `lo: *1 | integer`.
+Evaluation, the JSON Schema export, `subsume` and `breaking` answer as
+before.
 
 A check that waits keeps every arm of a choice it meets. The Go engine
 refused them under `--at` where the field has the anchor's name: with

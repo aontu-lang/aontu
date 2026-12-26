@@ -4177,7 +4177,9 @@ generated rows are checked against both engines, and its ledger of
 rows they answer otherwise is bounded at none.
 
 Rulings 151 to 158, 160 and 161 are built in both engines, by the pull
-request that carries this section, and ruling 170 is carried out.
+request that carried this section, and ruling 170 is carried out.
+Rulings 163 and 165 are built in both engines and the definition, and
+rulings 162 and 167 in the definition, where both engines stood.
 [The handover](../admin/handover.md#start-here-what-is-left) holds the
 state of the rest, the choices each building settled where its ruling
 was silent, and what it found and left.

@@ -35,9 +35,10 @@ are in flight, and each pull request that lands one moves its row here:
 | 152 to 154, 158 | the refusals still lost or repeated | built in both engines |
 | 155, 156 | the anchored path of `vet`, joined trailing comments | built in both engines |
 | 161 | a bare `close()` in a name's body | built in both engines, which now part from the definition where a name is an arm of a choice or its default: [the first question below](#settled-building-rulings-151-to-169) |
-| 162, 166, 167 | a hidden member in a check, a member beside a disjunction, a default's parent type | the definition, being built |
-| 163, 165, 168, 169 | a check that waits in `vet`, #1275, #1304, #1315 | built in both engines on the branches `claude/happy-sagan-unfzdd-r163`, `-r165`, `-r168` and `-r169`; each waits for the definition's half, since one change carries the two |
-| 164 | a copied template's seal | both engines, being built |
+| 162, 167 | a hidden member in a check, a default's parent type | built in the definition, where both engines stood |
+| 163, 165 | a check that waits in `vet`, #1275 | built in both engines and the definition |
+| 166 | a member beside a disjunction | the definition, being built |
+| 164, 168, 169 | a copied template's seal, #1304, #1315 | built in both engines on the branches `claude/happy-sagan-unfzdd-r169`, `-r168` and `-r164`, each of which holds the one before it; each waits for the definition's half, since one change carries the two |
 
 Ruling 159 keeps what was built, and ruling 170 is the release.
 
@@ -53,11 +54,11 @@ Ruling 159 keeps what was built, and ruling 170 is the release.
 
 What is left, in the order to take it:
 
-1. **Build rulings 162 to 169**, as the table above lists them. Where a
-   ruling moves the engines and the definition both, one change carries
-   the two, since the definition's generated rows are checked against
-   both engines. The five issues close with their rulings: #1275,
-   #1289, #1291, #1304 and #1315.
+1. **Build rulings 164, 166, 168 and 169**, as the table above lists
+   them. Where a ruling moves the engines and the definition both, one
+   change carries the two, since the definition's generated rows are
+   checked against both engines. Three issues close with their rulings:
+   #1289, #1304 and #1315.
 2. **Release 0.77.2**, once the maintainer says so, with what is under
    Unreleased in the changelog. `package_invalid`, the one code these
    rulings add, says 0.77.2 in `test/spec/errcodes.tsv` and in the
@@ -1715,28 +1716,27 @@ turned up, on the engines it leaves. The two engines answer each alike.
 278. **A bound over a field, exported to JSON Schema.** `{lo: integer,
      hi: min(.lo)}` exports `"hi": false`, a schema that refuses every
      value of a required member, and the loss report names `lo` alone.
-     This shows on the branch of ruling 163,
-     `claude/happy-sagan-unfzdd-r163`, which is not merged yet, and in
-     0.77.1. Both engines agree.
+     This shows since ruling 163 was built, and in 0.77.1. Both engines
+     agree. Since that ruling `vet` judges such a check with the data,
+     so the exported schema refuses `{"lo": 3, "hi": 4}`, which `vet`
+     accepts.
 279. **A length over a field, exported to JSON Schema.** `{n: integer,
      s: string & len(.n)}` exports `"minLength": 1` for `s`, and the
-     loss report names `n` alone. This shows on the same branch and in
-     0.77.1, and both engines agree.
+     loss report names `n` alone. This shows since ruling 163 was built,
+     and in 0.77.1, and both engines agree.
 280. **The value that a finding shows for a call in a sealed map.** With
      the schema `r: close({a: "a"|"b", b: pref(above($.r.a))})` and the
      data `{"r":{}}`, both engines say `incomplete`. The site of
      `mapval_required` at `$.r.b` shows `close(pref(above($.r.a)))` in
-     TypeScript and `pref(above($.r.a))` in Go. This shows on the branch
-     of ruling 163, `claude/happy-sagan-unfzdd-r163`, which is not
-     merged yet. 0.77.1 called the schema itself an `error`, in both
+     TypeScript and `pref(above($.r.a))` in Go. This shows since ruling
+     163 was built. 0.77.1 called the schema itself an `error`, in both
      engines.
 281. **The place of a finding in a hidden template that a path copies.**
      With the schema `T: hide({c: boolean, b: pref(below(.c)), a: string
      & min($.r.b)})` and `r: $.T`, and the data `{"r":{"b":1}}`, one of
      the three findings is at `$.T.a` in TypeScript and at `$.r.a` in
-     Go. The verdict is `invalid` in both. This shows on the branch of
-     ruling 163, `claude/happy-sagan-unfzdd-r163`, which is not merged
-     yet. 0.77.1 called the schema an `error` at `$.T.a`, in both
+     Go. The verdict is `invalid` in both. This shows since ruling 163
+     was built. 0.77.1 called the schema an `error` at `$.T.a`, in both
      engines.
 282. **A default's list template that names a name with no recursion.**
      With `%u = {k: 1}` and `x: *{a: [&: %u]}`, the data
@@ -1802,6 +1802,151 @@ turned up, on the engines it leaves. The two engines answer each alike.
      s, the importer's forms 434 s against 157 s, and the JSON Schema
      round trip 548 s against 194 s. The run after it passed. The stall
      watchdog prints nothing in such a run, since no row stalls.
+290. **A recursive type behind `maybe()` answers by the order it is
+     written in.** With `T: type({v?: integer, n?: maybe($.T & {w:
+     1})})` and `t: $.T & {v: 1}`, `t` is `{"v": 1}` when `T` is written
+     first and `{"n": {"w": 1}, "v": 1}` when `t` is. The first is right
+     by the reference: an optional member that names a definition stays
+     out where the data give none. With `t: $.T & {n: {n: {v: 1}}}` the
+     second order adds a level, `n.n.n: {w: 1}`. Without `maybe()`,
+     without `type()`, or with a name `%T`, both orders answer alike.
+     This shows in both engines and in 0.77.1.
+291. **A `maybe()` of its own place in a template, given a value.** `x:
+     {&: {n: maybe(.n)}, p: {n: 1}}` is `mapval_no_gen` at `$.x.p.n` in
+     both engines, and so is `p: {n: integer}`. `p: {}` is `path_cycle`,
+     and so is the same pair written without a template, `x: {n: 1} &
+     {n: maybe(.n)}`. The reference states no exception for a template.
+     This shows in both engines and in 0.77.1.
+292. **A case of `unsure` that no document moves.** The conjunct case of
+     `unsure`, in `go/maybe.go` and
+     `ts/src/val/MaybeFuncVal.ts`, is reached by rows of
+     `recursion.tsv`. With the case taken out of both engines, none of
+     56 probe documents answers otherwise. Whether it can go is open:
+     the check is both whole suites without it.
+293. **A `close()` over a template of templates refuses its own
+     member.** `y: close({&: {&: {a: 1}}, b: {d: {}}})` is `closed` at
+     `$.y.b.d` in both engines: the seal reaches `d` before the inner
+     template gives it `a`. Without the `close()` the member is `{a:
+     1}`. A copy of the closed value under a name, `%y = close(...)`
+     with `x: copy(%y)`, is refused the same way at `$.%y.b.d`, though
+     ruling 164 makes that copy the copy of the unclosed value: the
+     refusal is the value's own. This shows in both engines and in
+     0.77.1.
+294. **Data that writes a check under an anchor parts the engines.**
+     Schema `a: {c: integer}`, data `c: min(.a)`, `vet --at '$.a'`:
+     TypeScript says `incomplete`, `mapval_no_gen` at `$.a.c`; Go says
+     `invalid`, `invalid-arg` and `no_path` at `$.a.c.c`. Schema `a: {c:
+     1|2}` with data `c: .a + 1 | "bb"` parts the same way,
+     `disjunct_no_gen` against `empty`. The data read `.a`, a key with
+     the anchor's name. Go answers so in 0.77.1 too; ruling 163 does
+     not bring it. A verdict parts, so this is a parity defect.
+295. **`vet --no-fill` counts a member of the data's own choice as
+     filled, in Go.** Schema `r: {a: [&: integer]}`, data `a: *"z" |
+     [4]`, `vet --no-fill --at '$.r'`: TypeScript says `valid`; Go says
+     `incomplete`, `vet_filled` at `$.r.a.0`, though the data carry the
+     `4` in the arm the schema keeps. Go answers so in 0.77.1.
+296. **A relative path the data write is lost under an anchor.** Schema
+     `a: {lo: integer, hi: integer}`, data `lo: 3` and `hi: 5 &
+     min(.lo)`, `vet --at '$.a'`: both engines say `invalid`, `no_path`
+     at `$.a.hi` for `.lo`. The same data without the anchor, or
+     written under `a:`, are `valid` in both. Go answers so in 0.77.1.
+297. **The text and sites of a refused template member part.** `r: {&:
+     {a: boolean}}`, data `{"a": {}}`, `vet --at '$.r'`: both say
+     `incomplete`, `mapval_spread_required` at `$.r.a.a`. TypeScript
+     prints "Cannot unify values" with the data's site and the
+     schema's; Go prints "Cannot resolve value" with the schema's
+     alone. 76 of 6,522 generated documents part this way.
+298. **The place of an emptied choice under a template parts.** `a: {&:
+     {d: *[3]}}`, data `a: {k: {d: 5|3}}`: both say `invalid`, `empty`.
+     TypeScript stands at `$.a.k.d`, Go at `$.a.d`, the template's
+     place and not the member's. 13 of the generated documents.
+299. **The printed text of a value that still waits under `close()`
+     parts in depth.** Schema `r: close({b: integer|string, c: ("bb" |
+     5) & nof(.b, 7), d: nof(1, len(min(.c))) & (3 | true), a: mulof(.d
+     + 1)})`, data `r: {c: "bb" | [4], a: 5}`: both engines say
+     `incomplete` with the same three findings and codes. In the third,
+     TypeScript prints `len(min(.c))` in the first arm and Go prints
+     `len(min("bb"&nof(.b,7)))`: Go's `FuncVal.Unify` for `close()`
+     drives its map once more before the data join. New with ruling
+     163, where 0.77.1 said `error`; aligning the passes moves the
+     order for every `close()`.
+300. **Data that reads `.a` under `--at '$.a'`: the place of a refusal
+     parts.** Schema `a: {c: path, a: pref(neq(.c))}`, data `{c:
+     integer & min(.a) | 3, a: *5 | 6}`: both say `invalid`. The
+     refusal of `3` against `path` stands at `$.a.a` in TypeScript and
+     at `$.a.c` in Go, where 0.77.1 and the first wave have it. The
+     data's `.a` copies the anchor's map: TypeScript stands the copy at
+     `a.c` (`RefVal.find`), Go at `c` (`rv.path` in `go/ref.go`), with
+     no landing place in `driveArg`. Same cause as finding 294; a fix
+     moves every `--at` answer whose data read such a path.
+301. **A cycle through two checks that a template closes.** `r: {&: {b:
+     len(.a)}} & {k: {a: min(.b)}}` is `incomplete` in both engines,
+     `valid` under `--partial`, and `error` in the definition. With the
+     members side by side, `r: {a: min(.b), b: min(.a)}`, all three say
+     `error`. The loop document of item 37 above, written wholly in the
+     schema as `r: {&: {a: *1 | integer, b: 9 | len(.a)}} & {k: {a:
+     min(.b) | 2}}`, parts the same way. The definition's answer is the
+     one to keep, as ruling 165 reasons for a spread in a result. 0.77.1
+     answers as the engines do.
+302. **A cycle whose two halves stand in arms of choices, which the
+     definition misses.** `r: {a: min(.b) | 2, b: 9 | len(.a)}` is
+     `error`, `path_cycle` at `$.r.a`, in both engines, whatever the
+     data. The definition says `valid`, and `incomplete` under
+     `--no-fill`. Ruling 139 makes a cycle in any arm the schema's
+     error, so the engines are right here, and the definition is not
+     free of the defect that #1255 holds against them. Three generated
+     rows held this form, and the case was taken out of the generator
+     and left to #1255. 0.77.1 answers as the engines do.
+303. **A cycle in an arm of a choice inside a result of `match`
+     (#1255).** With `k: integer` and `y: $.x.q.b`, `x: match($.k, 2,
+     {q: {b: $.y}} | {q: {b: 1}}, {q: {b: 1}})` and the data `{"k":1}`
+     is `valid` in both engines, and `error` in the definition. With a
+     spread that puts the member there, `{q: {}} & ({&: {b: $.y}} | {&:
+     {b: 1}})` as the first result, all three say `valid`. Both are the
+     schema's error by ruling 139, so all three move on the second
+     form, and they stand with #1255. 0.77.1 answers as the engines do.
+304. **A count over a value that holds none.** `v: integer &
+     contains(1, 1)` is `incomplete` in both engines, `mapval_no_gen`
+     at `$.v`, and `valid` under `--partial`. The definition says
+     `error`, since a count is of a list or a map, and an integer has
+     no members. The definition's answer is the better one, and the
+     engines' is a gap. 0.77.1 answers as the engines do.
+305. **A path inside the list that `neq` takes.** With `n: 1` and `v:
+     neq([.n, 2])`, both engines read `.n` beside `v`: they refuse 1
+     and 2 and admit 3, as `neq(.n, 2)` does. The definition reads the
+     path from inside the list, where it names nothing, and calls the
+     schema an `error`. The list holds the check's arguments, so the
+     engines' reading is the one to keep. 0.77.1 answers as the engines
+     do.
+306. **A size that is a string, over a list.** `v: list & len("a")` is
+     `error`, `invalid-arg` at `$.v`, in both engines. The definition
+     says `invalid` for `{"v": [1]}` and `incomplete` with no data.
+     With the string behind a path, `s: "a"` and `v: list & len(.s)`,
+     all three say `error`. The definition is the one to move. 0.77.1
+     answers as the engines do.
+307. **The definition's checker is slow on some documents.** Its `vetP`
+     takes long, or recurses deeply, on some documents with nested
+     `match`es or several of them. It did so before rulings 163 and
+     165, and the building kept no small document for it.
+308. **A `must` that fails beside a plain map.** `x: {a: 1, z: 2} &
+     must({z: 3}, "m")` is `error` in both engines, whatever the data,
+     as in 0.77.1. A trial run of the definition called it `invalid`.
+     That answer is from a prototype of ruling 162's build and wasn't
+     measured on the committed definition.
+309. **A sum over a member of a default, in its parent type.** `x: *{a:
+     number, b: .a + 1} & {a: 5}` with the data `{"x": {"b": 2.5}}` is
+     `invalid` in both engines, and `valid` in the definition, before
+     ruling 167 as after it. 0.77.1 answers as the engines do.
+310. **Two defaults that meet, overridden.** `x: *{a: number, b: .a} &
+     *{a: 5}` with the data `{"x": {"b": 6}}` is `incomplete` in both
+     engines, `valid` under `--partial`, and `valid` in the definition,
+     before ruling 167 as after it. 0.77.1 answers as the engines do.
+311. **A copy of a choice by a path, beside a member that reads its
+     key.** `t: {k: 1} | {k: 2}` with `x: $.t & {k: 2, a: .k}` and the
+     data `{"t": {"k": 2}, "x": {"k": 2, "a": 2}}` is `valid` in both
+     engines and `invalid` in the definition. It is the document of
+     ruling 166 with the choice behind a path, and that ruling's build
+     is the place to settle it. 0.77.1 answers as the engines do.
 
 ## The language server, for what follows
 
@@ -1971,8 +2116,9 @@ Where one of these rulings was silent, the building chose,
 conservatively, and the maintainer can change any of the choices. Each
 item says what was built and, where the building has one, its
 recommendation. Item 1 comes first because the engines and the
-definition no longer agree there. The rest follow the order of the
-rulings.
+definition no longer agree there, and item 44 is the second such
+place. Items 2 to 35 follow the order of the rulings, and items 36 on
+came with the definition's half of rulings 162, 163, 165 and 167.
 
 1. **Does a name written as an arm or a default take the keys of its use
    (ruling 161)?** Here the engines part from the definition, where they
@@ -2105,19 +2251,20 @@ rulings.
     `aontu subsume` change. `copy(close() & {b: 1})`, with no name,
     answered so already. Recommended: keep it.
 20. **Does a check wait for a field that has a default (ruling 163)?**
-    This and the next four show on the branch
-    `claude/happy-sagan-unfzdd-r163`. `lo: *1 | integer` with `hi:
-    min(.lo)` is `error` in both engines, even for the data
+    This and the next four came with the building of ruling 163, and
+    the definition answers each as both engines do. `lo: *1 | integer`
+    with `hi: min(.lo)` is `error` in all three, even for the data
     `{"lo":3,"hi":4}`, as in 0.77.1, since a default is a value.
     `min(.lo + 0)` over the same field is judged with the data: `valid`
     for that data, `invalid` for `"hi":2`. Built: unchanged.
-    Recommended: a ruling that lets the default wait too.
+    Recommended: a ruling that lets the default wait too, which moves
+    the definition with the engines.
 21. **Is a field left out under a lone check `incomplete` (ruling
     163)?** `lo: integer` with `t: min($.lo)` and the data `{"t":1}` was
-    `invalid` in 0.77.1 and is `incomplete` in both engines, `valid`
-    under `--partial`. The definition's generated rows bd66 to bd71 hold
-    the old answer. Recommended: keep it, since the ruling says so and
-    the place of the check no longer matters.
+    `invalid` in 0.77.1 and is `incomplete` in all three, `valid` under
+    `--partial`. The definition's generated rows bd66 to bd71 moved with
+    it. Recommended: keep it, since the ruling says so and the place of
+    the check no longer matters.
 22. **Do calls wait as checks do (ruling 163)?** `c: string` with `u:
     upper(.c)` is `error`, `func_arg` at `$.u`, in both engines, even
     for the data `{"c":"a","u":"A"}`. Built: the ruling is read as one
@@ -2134,12 +2281,12 @@ rulings.
     Built: unchanged, since a name is no field that the data can fill.
     The building gives no other recommendation.
 25. **Does a spread meet a member in another term of the meet (ruling
-    165)?** This and the next show on the branch
-    `claude/happy-sagan-unfzdd-r165`. With `k: integer` and `y:
-    $.x.q.b`, both `x: {q: {}} & match($.k, 2, {&: {b: $.y}}, {})` and
-    `x: {&: {b: $.y}} & match($.k, 2, {q: {}}, {})` are `path_cycle`,
-    the schema's error. In 0.77.1 they were `incomplete` with no data
-    and `invalid` with `{"k":1}`. The ruling speaks of a cycle in one
+    165)?** This and the next came with the building of ruling 165.
+    With `k: integer` and `y: $.x.q.b`, both `x: {q: {}} & match($.k, 2,
+    {&: {b: $.y}}, {})` and `x: {&: {b: $.y}} & match($.k, 2, {q: {}},
+    {})` are `path_cycle`, the schema's error, in both engines and the
+    definition. In 0.77.1 they were `incomplete` with no data and
+    `invalid` with `{"k":1}`. The ruling speaks of a cycle in one
     result, so this goes a step past its words. Recommended: keep it,
     since the cycle is an error already with the member written out, `x:
     {q: {b: $.y}} & match($.k, 2, {}, {})`.
@@ -2151,7 +2298,8 @@ rulings.
     built: the search for cycles never steps into an arm. It is no
     question, though: ruling 139 makes a cycle in any arm of a choice
     the schema's error, #1255 holds these documents as a defect of both
-    engines, and the build of ruling 139, #1228, carries the fix.
+    engines, and the build of ruling 139, #1228, carries the fix. The
+    definition misses one such cycle itself, which is finding 302.
 27. **Is a level that the schema itself writes refused for all data
     (ruling 168)?** This and the next four show on the branch
     `claude/happy-sagan-unfzdd-r168`. `t: type({v: integer, k?: ..t &
@@ -2208,6 +2356,93 @@ rulings.
     one, `x: super($.y)` has the canon `{"a":{"b"?:any,"k":integer}}` in
     both engines, so the recursion is `any` there. 0.77.1 left the call
     as written. Recommended: leave it to later work on `super()`.
+36. **Does a check wait when no value the field could still take would
+    pass it (ruling 163)?** `r: {a: min(9), b: 9 | (1 & min(.a))}` with
+    no data: every `a` from 9 up refuses the second arm of `b`. Both
+    engines, the definition and 0.77.1 say `incomplete`, and `valid`
+    under `--partial`. Built: the check waits, since only the kinds are
+    compared before the field has a value. Recommended: keep it.
+37. **What does each field hold where two checks wait on each other
+    (ruling 163)?** The schema `r: {&: {a: *1 | integer, b: 9 |
+    len(.a)}}` with the data `r: {k: {a: min(.b) | 2}}` is `incomplete`
+    in both engines, `valid` under `--partial`, with `a` and `b` both
+    waiting. 0.77.1 gave the same verdicts and settled `b` to 9. The
+    definition's data holds plain values, so it reads no such document,
+    and no generated row holds it. Built: a check waits until its field
+    has a value, so neither field has one. Recommended: keep it. The
+    same document written wholly in the schema is finding 301.
+38. **Does a size or a count wait over a number's kind (ruling 163)?**
+    `n?: integer` with `t: len($.n)` and the data `{"t":[1]}` is `valid`
+    in both engines, the definition and 0.77.1, as `len(integer)` is.
+    Over `n?: any` all three say `incomplete`, where 0.77.1 said
+    `invalid`, and over `n?: 1 | 2` the same, where 0.77.1 said `error`.
+    `contains` and `nof` count alike. Built: a kind or a bound over
+    numbers is a size already, and `any`, a trial and a choice with no
+    default wait. Recommended: keep it.
+39. **Is a count that no number can fill an error (ruling 163)?** `n?:
+    string` with `t: contains(1, $.n)` and `{"t":[1]}` is `error` in
+    all three and in 0.77.1, while `t: len($.n)` over the same field is
+    `invalid`. Built: both as the engines had them. The building gives
+    no other recommendation.
+40. **Does a path to a check that waits say what kind it holds (ruling
+    163)?** `lo: integer`, `p: string`, `a: min(.lo)` and `hi: integer &
+    neq(.a, .p)` with no data is `incomplete` in all three and in
+    0.77.1, `valid` under `--partial`, though `a` can only be a number
+    and `p` a string. Built: the check waits. The building gives no
+    other recommendation.
+41. **Do a spread in one `match` and a member in another close a cycle
+    (ruling 165)?** With `k: integer`, `j: integer` and `y: $.x.q.b`,
+    `x: match($.k, 2, {&: {b: $.y}}, {}) & match($.j, 2, {q: {}}, {q:
+    {b: 1}})` is `error` in all three, whatever the data. 0.77.1 said
+    `valid` for `{"k":1,"j":1}`. Built: they do where some data takes
+    both results, and two `match`es over one subject close none across
+    results that no data takes together. Recommended: keep it, since
+    members written out there do the same.
+42. **Which trials read a hidden member (ruling 162)?** The ruling is
+    the engines' answer, and its example is `nof`. Built, in the
+    definition alone: `nof`, `must`, `when` and a spread's template read
+    a member that `hide()` or `type()` marks, while `contains`, `rest`,
+    `len` and `unique` try the members the output holds. So `{a: 1, z:
+    hide(2)} & len(1)` is `valid` and the same map with `contains(2)` is
+    `invalid`. A hidden member with no value meets the trial too, so
+    `nof(1, {a: 1, z: 2})` admits `{a: 1, z: hide(integer)}`. Data
+    checked as written, under `--no-fill`, isn't held to such a trial,
+    since it shows no hidden member. Both engines answered each so
+    already, as 0.77.1 does. Recommended: keep it.
+43. **What does a default's parent type lift for a member the default
+    lacks (ruling 167)?** The ruling speaks of a member the default
+    holds. Built, in the definition alone: a member the default lacks is
+    read from the terms beside it, judged by the whole path, so `x: *{a:
+    {m: number}, b: .a.n} & {a: {m: 5, n: 5}}` refuses `{"x": {"b":
+    2.5}}` though `a` is the default's. Two lone defaults that meet read
+    as one, so `x: *{a: number, b: .a} & *{a: 5}` refuses `{"x": {"a":
+    6, "b": 2.5}}`. Both engines answered so already, as 0.77.1 does.
+    Recommended: keep it.
+44. **Does a default that is narrowed inside an arm, or beside a second
+    default, keep its parent type (ruling 167)?** Here the definition
+    parts from the engines on two documents where the two agreed
+    before. Each row has `x` as written and the verdict of plain `vet`.
+
+    | `x` | Data | The definition was | It is now | Both engines |
+    |---|---|---|---|---|
+    | `(*{a: number, b: .a} & {a: 5}) \| string` | `{"x": {"b": 2.5}}` | `invalid` | `valid` | `invalid` |
+    | the same | `{"x": {"b": 6}}` | `valid` | `valid` | `invalid` |
+    | `((*{a: number, b: .a}) & {a: 5}) \| {c: 1}` | `{"x": {"b": 2.5}}` | `valid` | `incomplete` | `valid` |
+    | the same | `{"x": {"b": 6}}` | `incomplete` | `incomplete` | `valid` |
+    | `*{a: number, b: .a} & *{c: 5} & {a: 5}` | `{"x": {"b": 2.5}}` | `invalid` | `valid` | `incomplete` |
+    | the same | `{"x": {"b": 6}}` | `valid` | `valid` | `incomplete` |
+
+    The parting is older than the ruling, as the rows with `"b": 6`
+    show. The engines seem to give a default no parent type where a
+    term meets it inside an arm, and the definition lifts it there as
+    anywhere; the building didn't trace this in the engines' source.
+    Where the definition agreed with the engines before, it did so by
+    lifting the narrowed value, which the ruling ends. Built: ruling 167
+    holds wherever a lone default stands, in an arm too. No stored row
+    holds these documents, and none was added. Recommended: keep what
+    is built, and a ruling on whether a default inside an arm keeps its
+    parent type. If the engines' reading is the right one, the
+    definition moves for `"b": 6` too.
 
 ### Put on 2026-12-23, ruled on 2026-12-25
 

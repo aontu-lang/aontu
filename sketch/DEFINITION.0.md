@@ -5678,6 +5678,12 @@ until the phase that encodes it lands.
    `spec/Oracle/ArmsBeside.lean`, which both engines answer as the
    definition does.
 
+161. **A member beside a disjunction that reads a key of its arms.**
+   Raised by #1289. **Ruled 2026-12-25 (the project's owner, ruling 166
+   of the language refinement plan): it reads its paths in each arm**,
+   as both engines do. The definition moves, and that move is still
+   being built: this entry takes its text when it lands.
+
 162. **A cycle a spread closes in one result of a waiting `match`.**
    Raised by #1275 in the review of ruling 142, which left it to the
    data. With `k: integer` and `y: $.x.q.b`, the schema `x: match($.k,
@@ -5712,6 +5718,12 @@ until the phase that encodes it lands.
    hold all three, those from `wc282` to `wc296` and from `wc306` to
    `wc308` there are now `error`, and the `path-recursion-spread-` rows
    of `test/spec/budget.tsv` hold the engines.
+
+163. **A relative path in a template that leads back to it.** Raised by
+   #1304. **Ruled 2026-12-25 (the project's owner, ruling 168 of the
+   language refinement plan): each level reads the path where it
+   stands.** Both engines and the definition move in one change, which
+   is still being built: this entry takes its text when it lands.
 
 164. **A check over a field with no value yet.** Raised by ruling 163 of
    the language refinement plan, on what `vet` answers where the data is
