@@ -44,8 +44,6 @@ type RefVal struct {
 	waits   string
 	reached []string
 	leads   *RefVal
-	// The field it names holds a check that waits, and no value.
-	atCheck bool
 	// unbound: a relative path an emit's body writes as a spread, which the binding leaves to the node (ruling 146).
 	unbound bool
 	// source: the path as written that this is a copy of.
@@ -567,19 +565,6 @@ func (rv *RefVal) read(ctx *Ctx, slot []string) Val {
 	if fr, chain := found.(*RefVal); nil == found || chain && !fr.again {
 		return found
 	}
-	// A copy of a check that waits would read its paths from here, so only the value beside it is read.
-	if ctx.awaits && (DONE != found.Dc() || isExpect(found)) && readsWaiting(ctx, rv) {
-		cj, ok := found.(*ConjunctVal)
-		at := -1
-		if ok {
-			at = slices.IndexFunc(cj.peg, func(t Val) bool { _, ok := t.(*ScalarVal); return ok })
-		}
-		if 0 > at {
-			rv.atCheck = true
-			return nil
-		}
-		found = cj.peg[at]
-	}
 	if name, ok := rv.aliasName(); ok {
 		found.setVia(rv.site.sp, rv.site.url, name)
 	}
@@ -631,26 +616,14 @@ func (rv *RefVal) residual(target []string, unsure bool) *RecurseVal {
 
 // A path waits for a call, but one of those being made, with the paths it leads through.
 func (rv *RefVal) stalled(made ...string) bool {
-	at := rv.led(func(ref *RefVal) bool { return "" != ref.waits })
-	return nil != at && !slices.Contains(made, at.waits)
-}
-
-// Nothing is wrong yet with a path left at a call or a check that waits.
-func (rv *RefVal) unread() bool {
-	return nil != rv.led(func(ref *RefVal) bool { return ref.atCheck || "" != ref.waits })
-}
-
-func (rv *RefVal) led(stops func(*RefVal) bool) *RefVal {
 	seen := map[*RefVal]bool{}
-	at := rv
-	for nil != at && !seen[at] && !stops(at) {
+	for at := rv; nil != at && !seen[at]; at = at.leads {
+		if "" != at.waits {
+			return !slices.Contains(made, at.waits)
+		}
 		seen[at] = true
-		at = at.leads
 	}
-	if seen[at] {
-		return nil
-	}
-	return at
+	return false
 }
 
 // Which arguments a copy reads again: those of what waits in it, but at the top of a path's copy, where a call
@@ -718,6 +691,82 @@ func rereadArgs(v Val, mode rereadMode) []Val {
 func holder(v Val) bool {
 	f, ok := v.(*FuncVal)
 	return ok && (wrapperFuncs[f.name] || "copy" == f.name)
+}
+
+// ownChecks: a value's own checks: its terms', and those a choice met, which stand in each arm where an arm's stand in
+// one alone.
+func ownChecks(v Val) []*ConstraintVal {
+	held := []Val{}
+	switch n := v.(type) {
+	case *DisjunctVal:
+		arms, met := [][]*ConstraintVal{}, []*ConstraintVal{}
+		for _, arm := range n.peg {
+			arms = append(arms, ownChecks(arm))
+		}
+		for _, check := range slices.Concat(arms...) {
+			if !slices.ContainsFunc(arms, func(arm []*ConstraintVal) bool {
+				return !slices.ContainsFunc(arm, func(o *ConstraintVal) bool {
+					return check.site.sp == o.site.sp && check.site.url == o.site.url
+				})
+			}) {
+				met = append(met, check)
+			}
+		}
+		return met
+	case *ConstraintVal:
+		if nil != n.pending {
+			return []*ConstraintVal{n}
+		}
+	case *ConjunctVal:
+		held = n.peg
+	case *ExpectVal:
+		held = []Val{n.peg}
+	case *PrefVal:
+		n.superpeg = clonePath(n.superpeg, cp(n.superpeg.vpath()))
+		held = []Val{n.peg, n.superpeg}
+	case *FuncVal:
+		if holder(n) {
+			held = n.peg
+		}
+	}
+	out := []*ConstraintVal{}
+	for _, t := range held {
+		out = append(out, ownChecks(t)...)
+	}
+	return out
+}
+
+// readFrom: a path's copy holds the checks of its target, which read where the target stands (ruling 104).
+func readFrom(v Val, target []string) {
+	for _, check := range ownChecks(v) {
+		below := len(check.path)
+		args := make([]Val, len(check.pending.args))
+		for i, arg := range check.pending.args {
+			args[i] = clonePath(arg, cp(arg.vpath()))
+			walkVals(args[i], func(t Val) bool {
+				ref, ok := t.(*RefVal)
+				if !ok || ref.absolute {
+					return true
+				}
+				if _, named := ref.aliasKey(); named {
+					return true
+				}
+				at := ref.path
+				ref.path = append(cp(target), at[min(below, len(at)):]...)
+				to := ref.plainRefPath()
+				ref.path = at
+				// What the check reads in the value it is asked of, the copy has too.
+				if nil != to && !(len(target) <= len(to) && slices.Equal(target, to[:len(target)])) {
+					ref.absolute, ref.peg = true, []any{}
+					for _, seg := range to {
+						ref.peg = append(ref.peg, seg)
+					}
+				}
+				return true
+			}, map[Val]bool{})
+		}
+		check.pending = &constraintPending{atom: check.pending.atom, args: args}
+	}
 }
 
 // asRead: a path's copy keeps what its target read, but `key()` and its kind, and what a choice's own arm reads.
@@ -952,7 +1001,9 @@ func termsHold(ctx *Ctx, terms, kids []Val, part string) Val {
 	if nil != met {
 		return met
 	}
-	return newConjunct(kids)
+	out := newConjunct(kids)
+	out.path = cp(kids[0].vpath())
+	return out
 }
 
 // pendingCall: a call, an operation or a check still to be made, or a path
@@ -1271,7 +1322,7 @@ func memberShort(v Val) bool {
 }
 
 func (rv *RefVal) find(ctx *Ctx, snap bool) Val {
-	rv.waits, rv.leads, rv.atCheck = "", nil, false
+	rv.waits, rv.leads = "", nil
 	if memberShort(rv) || (ctx.tmpl && !rv.absolute) {
 		return nil
 	}
@@ -1492,6 +1543,9 @@ func (rv *RefVal) find(ctx *Ctx, snap bool) Val {
 		}
 	} else if !named {
 		asData(out, false)
+	}
+	if !named && ctx.awaits {
+		readFrom(out, refpath)
 	}
 	// A name stands for what it is written as, so a bare close() in its body is the place's (ruling 161).
 	if !named {
@@ -1895,7 +1949,7 @@ func (rv *RefVal) spelt(printed bool) string {
 
 func (rv *RefVal) Gen(ctx *Ctx) (any, error) {
 	// The call's own error, where it waits for one.
-	if rv.unread() {
+	if rv.stalled() {
 		return nil, residueWalkOn(ctx, rv, "no_gen")
 	}
 	return nil, residueWalkOn(ctx, rv, "ref")

@@ -3,7 +3,6 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.RestConstraintVal = exports.ContainsConstraintVal = exports.WhenConstraintVal = exports.NofConstraintVal = exports.MustConstraintVal = exports.UniqueConstraintVal = exports.LenConstraintVal = exports.FormatConstraintVal = exports.ReConstraintVal = exports.MulofConstraintVal = exports.NeqConstraintVal = exports.BelowConstraintVal = exports.AboveConstraintVal = exports.MaxConstraintVal = exports.MinConstraintVal = exports.ConstraintVal = void 0;
 exports.ownRead = ownRead;
-exports.readsWaiting = readsWaiting;
 exports.normaliseRe = normaliseRe;
 exports.nofCounts = nofCounts;
 exports.pendingNof = pendingNof;
@@ -1732,14 +1731,6 @@ function ownRead(v, place, ctx) {
     args.slice(from).forEach((arg) => (0, walk_1.walkVals)(arg, visit, new Set()));
     return own;
 }
-// The checks a choice met, which its meet put in each arm: they are the place's own, where an arm's stand in one alone.
-function metInEachArm(v) {
-    const [first, ...rest] = true === v.isDisjunct ?
-        v.peg.map((arm) => termsWithin(true === arm.isPref ? arm.peg : arm).filter((t) => true === t.isConstraint)) : [];
-    return (first ?? []).filter((check) => rest.every((arm) => arm.some((other) => sameSite(check.site, other.site))));
-}
-const termsWithin = (v) => true === v.isConjunct ? v.peg : [v];
-const sameSite = (a, b) => a.row === b.row && a.col === b.col && a.url === b.url;
 // Whether a path in what is written, but for a name's, leads to a check that waits and stands beside no map.
 function readsWaiting(ctx, v) {
     let waits = false;
@@ -1750,7 +1741,6 @@ function readsWaiting(ctx, v) {
         expects ||= true === t.isExpect;
         waits ||= true === t.isConstraint && null != t.pending &&
             (!expects || t.pending.args.some((arg) => readsOpen(ctx, arg)));
-        metInEachArm(t).forEach(lead);
         const bag = true === t.isConjunct && t.peg.some((term) => true === term.isMap || true === term.isList);
         return !waits && !bag && true !== t.isDisjunct && true !== t.isMap && true !== t.isList && true !== t.isConstraint;
     };

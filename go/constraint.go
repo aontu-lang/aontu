@@ -2662,35 +2662,6 @@ func (rv *RefVal) readsAt(place []string) bool {
 	return len(place) == len(rv.peg) && rv.absolute || len(place) == len(rv.plainRefPath())
 }
 
-// metInEachArm: the checks a choice met, which its meet put in each arm: they are the place's own, where an arm's stand
-// in one alone.
-func metInEachArm(d *DisjunctVal) []*ConstraintVal {
-	arms := [][]*ConstraintVal{}
-	for _, arm := range d.peg {
-		if pf, ok := arm.(*PrefVal); ok {
-			arm = pf.peg
-		}
-		terms := []Val{arm}
-		if cj, ok := arm.(*ConjunctVal); ok {
-			terms = cj.peg
-		}
-		checks := []*ConstraintVal{}
-		for _, t := range terms {
-			if c, ok := t.(*ConstraintVal); ok {
-				checks = append(checks, c)
-			}
-		}
-		arms = append(arms, checks)
-	}
-	return slices.DeleteFunc(slices.Clone(arms[0]), func(check *ConstraintVal) bool {
-		return slices.ContainsFunc(arms[1:], func(arm []*ConstraintVal) bool {
-			return !slices.ContainsFunc(arm, func(o *ConstraintVal) bool {
-				return check.site.sp == o.site.sp && check.site.url == o.site.url
-			})
-		})
-	})
-}
-
 // readsWaiting: whether a path in what is written, but for a name's, leads to a check that waits and stands beside no map.
 func readsWaiting(ctx *Ctx, v Val) bool {
 	waits, tctx := false, trialCtx(ctx)
@@ -2704,12 +2675,7 @@ func readsWaiting(ctx *Ctx, v Val) bool {
 			stands = true
 			waits = waits || nil != n.pending &&
 				(!expects || slices.ContainsFunc(n.pending.args, func(arg Val) bool { return readsOpen(ctx, arg) }))
-		case *DisjunctVal:
-			stands = true
-			for _, check := range metInEachArm(n) {
-				lead(check)
-			}
-		case *MapVal, *ListVal:
+		case *MapVal, *ListVal, *DisjunctVal:
 			stands = true
 		case *ConjunctVal:
 			stands = slices.ContainsFunc(n.peg, isBag)

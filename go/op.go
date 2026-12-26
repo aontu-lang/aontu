@@ -6,6 +6,7 @@ import (
 	"math"
 	"math/big"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -95,6 +96,12 @@ func (o *PlusOpVal) Unify(peer Val, ctx *Ctx) Val {
 		if arg.Dc() != DONE {
 			ctx.slot = slot
 			arg = unite(ctx, arg, top())
+			// It reads the value beside a check that waits.
+			if cj, ok := arg.(*ConjunctVal); ok && ctx.awaits {
+				if at := slices.IndexFunc(cj.peg, isScalarVal); 0 <= at {
+					arg = cj.peg[at]
+				}
+			}
 		}
 		newpeg[i] = arg
 		if arg.Dc() != DONE {

@@ -450,9 +450,20 @@ with `{"c": "x"}` at `$.r` was `invalid`, `no_path` at `$.r.c`. It is
 `incomplete` now, as in Go, since the data leave `a` out.
 
 A bound that no value meets is refused where its field and a list read
-each other from the root. `b: (integer|string) & neq($.d)` beside
+each other. `b: (integer|string) & neq(.d)` beside
 `d: list & contains(len(.b))` is `error`, `empty` at `$.b`, in both
 engines, since a list is no end of a bound. 0.77.1 said `incomplete`.
+
+A path's copy holds the checks of the field it names while they wait for
+the data, and they read where that field stands. With
+`r: {b: max(.a), a: integer}` and `s: {c: $.r.b}`, the data
+`{"s": {"c": "x"}}` is `invalid`, `invalid-arg` at `$.s.c`, where 0.77.1
+said `incomplete`, since no integer bounds a string.
+
+TypeScript named a choice by its map's code, `mapval_no_gen`, where an arm
+read a refused field through `maybe()`. It says `disjunct_no_gen` now, as
+Go always did, for `r: {b: max(.a), a: string, c: integer | neq(maybe(.b))}`
+with `{"r": {"b": 3, "a": "x"}}`.
 
 Rows: `vet-check-*` in `test/spec/vet.tsv`, and rows `ck0` on of
 `test/spec/def-path.tsv`, which the definition generates and which hold

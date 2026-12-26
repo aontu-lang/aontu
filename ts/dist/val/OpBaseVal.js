@@ -40,6 +40,8 @@ class OpBaseVal extends FeatureVal_1.FeatureVal {
         for (let arg of this.peg) {
             if (!arg.done) {
                 arg = (0, unify_1.driveArg)(ctx, arg);
+                // It reads the value beside a check that waits.
+                arg = (ctx.awaits && arg.isConjunct && arg.peg.find((t) => t.isScalar)) || arg;
             }
             pegdone &&= arg.done;
             newpeg.push(arg);

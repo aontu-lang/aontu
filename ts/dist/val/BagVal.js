@@ -299,7 +299,7 @@ function bagGenable(child) {
         || true === child.isMap
         || true === child.isList
         || true === child.isPref
-        || (true === child.isRef && !child.unread())
+        || (true === child.isRef && !child.stalled())
         || true === child.isDisjunct
         || true === child.isNil
         || true === child.isGraphAtom

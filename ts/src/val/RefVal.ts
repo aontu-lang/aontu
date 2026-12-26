@@ -18,7 +18,6 @@ import {
   DONE,
 } from '../type'
 
-import { readsWaiting } from './ConstraintVal'
 import { AontuContext, type Reading } from '../ctx'
 import { landedName } from '../aliasname'
 
@@ -195,6 +194,42 @@ function ownArgs(ctx: AontuContext, v: Val): Val {
 }
 
 
+// A value's own checks: its terms', and those a choice met, which stand in each arm where an arm's stand in one alone.
+function ownChecks(v: any): any[] {
+  if (true === v.isPref) {
+    v.superpeg = v.superpeg.clone(undefined, { path: v.superpeg.path })
+    return [...ownChecks(v.peg), ...ownChecks(v.superpeg)]
+  }
+  if (true === v.isDisjunct) {
+    const arms: any[][] = v.peg.map(ownChecks)
+    return arms.flat().filter((check) => arms.every((arm) => arm.some((other) => sameSite(check.site, other.site))))
+  }
+  const held = true === v.isConjunct || holder(v) ? v.peg : true === v.isExpect ? [v.peg] : undefined
+  return undefined !== held ? held.flatMap(ownChecks) : true === v.isConstraint && null != v.pending ? [v] : []
+}
+
+const sameSite = (a: any, b: any): boolean => a.row === b.row && a.col === b.col && a.url === b.url
+
+
+// A path's copy holds the checks of its target, which read where the target stands (ruling 104).
+function readFrom(ctx: AontuContext, v: any, target: string[]): void {
+  for (const check of ownChecks(v)) {
+    check.peg = check.pending.args.map((arg: Val) => arg.clone(ctx, { dup: true }))
+    check.pending = { atom: check.pending.atom, args: check.peg }
+    check.peg.forEach((arg: Val) => walkVals(arg, (t: any) => {
+      const to = true === t.isRef && !t.absolute && undefined === t.aliasKey ?
+        t.plainRefPath([...target, ...t.path.slice(check.path.length)]) : undefined
+      // What the check reads in the value it is asked of, the copy has too.
+      if (undefined !== to && target.some((seg, i) => seg !== to[i])) {
+        t.peg = to
+        t.absolute = true
+      }
+      return true
+    }, new Set()))
+  }
+}
+
+
 const waitingWrap = (t: any): boolean => t !== throughWrap(t)
 const readsAsBag = (t: any): boolean => true === throughWrap(t)?.isMap || true === throughWrap(t)?.isList
 
@@ -281,7 +316,7 @@ function termsHold(ctx: AontuContext, terms: Val[], kids: Val[], part: any): Val
   for (const kid of kids.slice(1)) {
     met = undefined === met ? met : trialUnify(tctx as AontuContext, met.clone(ctx), kid.clone(ctx))
   }
-  return met ?? new ConjunctVal({ peg: kids }, ctx)
+  return met ?? new ConjunctVal({ peg: kids, path: kids[0].path } as any, ctx)
 }
 
 
@@ -527,8 +562,6 @@ class RefVal extends FeatureVal {
   // The place of the call a path waits for.
   waits: string | undefined = undefined
   leads: RefVal | undefined = undefined
-  // The field it names holds a check that waits, and no value.
-  atCheck: boolean = false
   template: boolean = false
   prefix: boolean = false
   copyFound: boolean = false
@@ -724,17 +757,9 @@ class RefVal extends FeatureVal {
     }
 
     const from = ctx._read.length
-    let found: any = this.find(ctx)
+    const found: any = this.find(ctx)
     if (null == found || (found instanceof RefVal && true !== (found as any).again)) {
       return { found }
-    }
-    // A copy of a check that waits would read its paths from here, so only the value beside it is read.
-    if (ctx.awaits && (!found.done || true === found.isExpect) && readsWaiting(ctx, this)) {
-      found = true === found.isConjunct ? found.peg.find((t: any) => t.isScalar) : undefined
-      if (undefined === found) {
-        this.atCheck = true
-        return {}
-      }
     }
     // A NAME IS WHERE THE VALUE ENTERED THIS PATH; find() answers a clone, so the use travels with it.
     const aname = this.aliasName
@@ -773,25 +798,14 @@ class RefVal extends FeatureVal {
 
   // A path waits for a call, but one of those being `made`, with the paths it leads through.
   stalled(made: string[] = []): boolean {
-    const at = this.led((ref) => undefined !== ref.waits)
-    return undefined !== at && !made.includes(at.waits as string)
-  }
-
-
-  // Nothing is wrong yet with a path left at a call or a check that waits.
-  unread(): boolean {
-    return undefined !== this.led((ref) => ref.atCheck || undefined !== ref.waits)
-  }
-
-
-  private led(stops: (ref: RefVal) => boolean): RefVal | undefined {
     const seen = new Set<RefVal>()
-    let at: RefVal | undefined = this
-    while (undefined !== at && !seen.has(at) && !stops(at)) {
+    for (let at: RefVal | undefined = this; undefined !== at && !seen.has(at); at = at.leads) {
+      if (undefined !== at.waits) {
+        return !made.includes(at.waits)
+      }
       seen.add(at)
-      at = at.leads
     }
-    return undefined !== at && !seen.has(at) ? at : undefined
+    return false
   }
 
 
@@ -799,7 +813,6 @@ class RefVal extends FeatureVal {
     let out: Val | undefined = undefined
     this.waits = undefined
     this.leads = undefined
-    this.atCheck = false
     if (memberShort(this) || (ctx.tmpl && !this.absolute)) {
       return undefined
     }
@@ -1130,6 +1143,9 @@ class RefVal extends FeatureVal {
           else if (undefined === this.aliasKey) {
             asData(out)
           }
+          if (ctx.awaits && undefined === this.aliasKey) {
+            readFrom(ctx, out, refpath)
+          }
           // A name stands for what it is written as, so a bare close() in its body is the place's (ruling 161).
           if (undefined === this.aliasKey) {
             fixSeals(out)
@@ -1369,7 +1385,7 @@ class RefVal extends FeatureVal {
     // Unresolved ref cannot be generated, so always an error: the call's, where it waits for one.
     let nil = makeNilErr(
       ctx,
-      this.unread() ? 'no_gen' : 'ref',
+      this.stalled() ? 'no_gen' : 'ref',
       this, // (formatPath(this.peg, this.absolute) as any),
       undefined,
     )
