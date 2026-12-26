@@ -192,6 +192,18 @@ path-cycle-spread-beside-over-a-match-one-down	verdict	k: integer\nl: integer\nx
 path-recursion-spread-over-results-apart-one-down-no-data	verdict	k: integer\nl: integer\nx: match($.k, 2, {q: {&: {b: .c, c: .b}}}, {}) & match($.k, 2, {}, {q: {r: {}}})	{}	{"verdict":"incomplete"}
 path-recursion-spread-over-results-apart-one-down-k-2-l-1	verdict	k: integer\nl: integer\nx: match($.k, 2, {q: {&: {b: .c, c: .b}}}, {}) & match($.k, 2, {}, {q: {r: {}}})	{"k": 2, "l": 1}	{"verdict":"valid"}
 path-recursion-spread-over-a-data-member-one-down	verdict	k: integer\nl: integer\nx: match($.k, 2, {q: {&: {b: .c, c: .b}}}, {})	{"k": 2, "l": 1, "x": {"q": {"r": {}}}}	{"verdict":"invalid"}
+path-cycle-spread-over-a-scalar-in-another-match-no-data	verdict	k: integer\nl: integer\nx: match($.k, 2, {r: {c: 1}}, {}) & match($.l, 2, {r: {&: {c: .c}}}, {})	{}	{"verdict":"error"}
+path-cycle-spread-over-a-scalar-in-another-match-k-2-l-2	verdict	k: integer\nl: integer\nx: match($.k, 2, {r: {c: 1}}, {}) & match($.l, 2, {r: {&: {c: .c}}}, {})	{"k": 2, "l": 2}	{"verdict":"error"}
+path-cycle-spread-over-a-scalar-in-another-match-k-2-l-1	verdict	k: integer\nl: integer\nx: match($.k, 2, {r: {c: 1}}, {}) & match($.l, 2, {r: {&: {c: .c}}}, {})	{"k": 2, "l": 1}	{"verdict":"error"}
+path-cycle-spread-over-a-scalar-in-another-match-k-1-l-1	verdict	k: integer\nl: integer\nx: match($.k, 2, {r: {c: 1}}, {}) & match($.l, 2, {r: {&: {c: .c}}}, {})	{"k": 1, "l": 1}	{"verdict":"error"}
+path-cycle-spread-over-a-scalar-in-one-result-no-data	verdict	k: integer\nl: integer\nx: match($.k, 2, {r: {c: 1, &: {c: .c}}}, {})	{}	{"verdict":"error"}
+path-cycle-spread-over-a-scalar-in-one-result-k-2-l-2	verdict	k: integer\nl: integer\nx: match($.k, 2, {r: {c: 1, &: {c: .c}}}, {})	{"k": 2, "l": 2}	{"verdict":"error"}
+path-cycle-spread-over-a-scalar-in-one-result-k-2-l-1	verdict	k: integer\nl: integer\nx: match($.k, 2, {r: {c: 1, &: {c: .c}}}, {})	{"k": 2, "l": 1}	{"verdict":"error"}
+path-cycle-spread-over-a-scalar-in-one-result-k-1-l-1	verdict	k: integer\nl: integer\nx: match($.k, 2, {r: {c: 1, &: {c: .c}}}, {})	{"k": 1, "l": 1}	{"verdict":"error"}
+path-recursion-spread-over-a-scalar-in-another-match-no-data	verdict	k: integer\nl: integer\nx: match($.k, 2, {r: {c: 1}}, {}) & match($.l, 2, {r: {&: {c: 1}}}, {})	{}	{"verdict":"incomplete"}
+path-recursion-spread-over-a-scalar-in-another-match-k-2-l-2	verdict	k: integer\nl: integer\nx: match($.k, 2, {r: {c: 1}}, {}) & match($.l, 2, {r: {&: {c: 1}}}, {})	{"k": 2, "l": 2}	{"verdict":"invalid"}
+path-recursion-spread-over-a-scalar-in-another-match-k-2-l-1	verdict	k: integer\nl: integer\nx: match($.k, 2, {r: {c: 1}}, {}) & match($.l, 2, {r: {&: {c: 1}}}, {})	{"k": 2, "l": 1}	{"verdict":"valid"}
+path-recursion-spread-over-a-scalar-in-another-match-k-1-l-1	verdict	k: integer\nl: integer\nx: match($.k, 2, {r: {c: 1}}, {}) & match($.l, 2, {r: {&: {c: 1}}}, {})	{"k": 1, "l": 1}	{"verdict":"valid"}
 path-cycle-spread-over-another-match-one-down-placed-there	err	k: integer\nl: integer\nx: match($.k, 2, {q: {&: {b: $.y}}}, {}) & match($.l, 2, {q: {r: {}}}, {})\ny: $.x.q.r.b	at path $.x.q.r.b
 path-cycle-spread-over-another-match-one-down-read-first	err	k: integer\nl: integer\ny: $.x.q.r.b\nx: match($.k, 2, {q: {&: {b: $.y}}}, {}) & match($.l, 2, {q: {r: {}}}, {})	at path $.y
 # No cycle, and answered at once: nested spreads that many results share, then results taken more than 1000 ways.
