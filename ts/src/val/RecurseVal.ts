@@ -18,14 +18,14 @@ import { makeNilErr } from '../err'
 import { ALIAS_NAME_RE, aliasBareName, aliasPathSegment } from '../aliasname'
 
 import { FeatureVal } from './FeatureVal'
-import { PrefVal } from './PrefVal'
+import { PrefVal, prefInnerPeg } from './PrefVal'
 import { undeclared } from './IdentFuncVal'
 import { ConjunctVal } from './ConjunctVal'
 import { undecided } from './BagVal'
 import { top } from './top'
 import { unite } from '../unify'
 import { propagateMarks, walkPrefs } from '../utility'
-import { trialSchemas, walkVals } from '../walk'
+import { holdsRecurse, trialSchemas, walkVals } from '../walk'
 import { liftCopy, plainCopy, sealBag } from './SealVal'
 import { OpenFuncVal } from './OpenFuncVal'
 import { rereadAt, asRead, pendingCall } from './RefVal'
@@ -294,7 +294,13 @@ class RecurseVal extends FeatureVal {
       markCopied(level, this.copier)
       bumpRecurse(level, this.xc + 1)
       const cycles = ctx._depth.cycles
-      const out: any = metData(unite(ctx, level, peer, 'recurse-expand'))
+      let term: any = peer
+      // A default over another recursion opens against the term that opened this level.
+      if (undefined !== peer.copied && true === level.isPref && true === (prefInnerPeg(level) as any).isRecurse) {
+        term = peer.clone(ctx, { dup: true })
+        term.copied = undefined
+      }
+      const out: any = metData(unite(ctx, level, term, 'recurse-expand'))
       // A level still to be read keeps the meet that holds it open.
       if (true === out.isConjunct && !out.done) {
         out.waits = true
@@ -725,8 +731,8 @@ function leadsBack(ctx: AontuContext, ref: any, v: Val, target: string[]): boole
 
 function leadsVia(ctx: AontuContext, ref: any, v: Val, target: string[]): boolean | undefined {
   const rel = leadsAs(ref, target)
-  // A place still to assemble that the path stands in is one it leads back to.
-  if (undefined !== rel && around(target, ref.path) && pendingCall(v)) {
+  // A place that the path stands in is one it leads back to, though it's still to assemble or to open.
+  if (undefined !== rel && around(target, ref.path) && (pendingCall(v) || holdsRecurse(v))) {
     return true
   }
   const key = [ref.template, ref.across, rel?.canon, ...target].join('\u0000')

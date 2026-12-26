@@ -537,6 +537,7 @@ a choice that holds the two is dead when nothing answers the path:
 |---|---|---|---|
 | `t: type({v: integer, k?: $.t, n?: ..u})`, `u: 1`, `x: $.t` | `{v: 1, k: {v: 2}}` | `valid` | `invalid`, `no_path` at `$.x.k.n` |
 | `u: {v: 1, k?: ..x & {w?: 1}} \| null`, `x: $.u` | `{v: 1}` | `incomplete` | `invalid`, `no_path` at `$.x.k.k` |
+| `u: {v: 1, k?: ..x & {w?: 1}} \| null`, `x: *$.u` | `{v: 1}` | `valid` | `invalid`, `no_path` at `$.x.k.k` |
 | `u: {v: 1, k?: ..x & {w?: 1}} \| null`, `x: $.u & {}` | none | `incomplete` | `error`, `no_path` at `$.x.k.k` |
 
 A `type()` closes the levels its members lead back by. With

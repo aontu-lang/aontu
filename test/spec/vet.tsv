@@ -2463,3 +2463,49 @@ recursion-from-the-top-with-a-relative-path-out-of-its-level-second-member-parti
 recursion-from-the-top-with-a-relative-path-out-of-its-level-second-member-below	verdict	x: $.t\nt: type({v: integer, k?: $.t, n?: ..u})\nu: 1	{"x": {"v": 1, "k": {"v": 2, "n": 1}}}	{"verdict":"invalid"}
 recursion-from-the-top-with-a-relative-path-out-of-its-level-second-member-below-no-fill	verdict	x: $.t\nt: type({v: integer, k?: $.t, n?: ..u})\nu: 1	{"x": {"v": 1, "k": {"v": 2, "n": 1}}}	{"opts":{"noFill":true},"verdict":"invalid"}
 recursion-from-the-top-with-a-relative-path-out-of-its-level-second-member-below-partial	verdict	x: $.t\nt: type({v: integer, k?: $.t, n?: ..u})\nu: 1	{"x": {"v": 1, "k": {"v": 2, "n": 1}}}	{"opts":{"partial":true},"verdict":"invalid"}
+
+# Two relative defaults that lead back to each other through a choice name levels that exist, so the choice stays undecided.
+defaults-around-each-other-in-a-choice-without-data	verdict	u: {v: 1, x?: *..y & {w?: 1}, y?: *..x & {z?: 1}} | null\nx: *$.u\ny: *$.u	{}	{"verdict":"incomplete"}
+defaults-around-each-other-in-a-choice-without-data-no-fill	verdict	u: {v: 1, x?: *..y & {w?: 1}, y?: *..x & {z?: 1}} | null\nx: *$.u\ny: *$.u	{}	{"opts":{"noFill":true},"verdict":"incomplete"}
+defaults-around-each-other-in-a-choice-without-data-partial	verdict	u: {v: 1, x?: *..y & {w?: 1}, y?: *..x & {z?: 1}} | null\nx: *$.u\ny: *$.u	{}	{"opts":{"partial":true},"verdict":"valid"}
+defaults-around-each-other-in-a-choice-with-data-in-one	verdict	u: {v: 1, x?: *..y & {w?: 1}, y?: *..x & {z?: 1}} | null\nx: *$.u\ny: *$.u	{"x": {"v": 1}}	{"verdict":"incomplete"}
+defaults-around-each-other-in-a-choice-with-data-in-one-no-fill	verdict	u: {v: 1, x?: *..y & {w?: 1}, y?: *..x & {z?: 1}} | null\nx: *$.u\ny: *$.u	{"x": {"v": 1}}	{"opts":{"noFill":true},"verdict":"incomplete"}
+defaults-around-each-other-in-a-choice-with-data-in-one-partial	verdict	u: {v: 1, x?: *..y & {w?: 1}, y?: *..x & {z?: 1}} | null\nx: *$.u\ny: *$.u	{"x": {"v": 1}}	{"opts":{"partial":true},"verdict":"valid"}
+defaults-around-each-other-in-a-choice-with-data-in-both	verdict	u: {v: 1, x?: *..y & {w?: 1}, y?: *..x & {z?: 1}} | null\nx: *$.u\ny: *$.u	{"x": {"v": 1}, "y": {"v": 2}}	{"verdict":"incomplete"}
+defaults-around-each-other-in-a-choice-with-data-in-both-no-fill	verdict	u: {v: 1, x?: *..y & {w?: 1}, y?: *..x & {z?: 1}} | null\nx: *$.u\ny: *$.u	{"x": {"v": 1}, "y": {"v": 2}}	{"opts":{"noFill":true},"verdict":"incomplete"}
+defaults-around-each-other-in-a-choice-with-data-in-both-partial	verdict	u: {v: 1, x?: *..y & {w?: 1}, y?: *..x & {z?: 1}} | null\nx: *$.u\ny: *$.u	{"x": {"v": 1}, "y": {"v": 2}}	{"opts":{"partial":true},"verdict":"valid"}
+defaults-around-each-other-in-a-choice-without-data-in-the-other-order	verdict	x: *$.u\ny: *$.u\nu: {v: 1, x?: *..y & {w?: 1}, y?: *..x & {z?: 1}} | null	{}	{"verdict":"incomplete"}
+defaults-around-each-other-in-a-choice-without-data-in-the-other-order-no-fill	verdict	x: *$.u\ny: *$.u\nu: {v: 1, x?: *..y & {w?: 1}, y?: *..x & {z?: 1}} | null	{}	{"opts":{"noFill":true},"verdict":"incomplete"}
+defaults-around-each-other-in-a-choice-without-data-in-the-other-order-partial	verdict	x: *$.u\ny: *$.u\nu: {v: 1, x?: *..y & {w?: 1}, y?: *..x & {z?: 1}} | null	{}	{"opts":{"partial":true},"verdict":"valid"}
+defaults-around-each-other-in-a-choice-with-data-in-one-in-the-other-order	verdict	x: *$.u\ny: *$.u\nu: {v: 1, x?: *..y & {w?: 1}, y?: *..x & {z?: 1}} | null	{"x": {"v": 1}}	{"verdict":"incomplete"}
+defaults-around-each-other-in-a-choice-with-data-in-one-in-the-other-order-no-fill	verdict	x: *$.u\ny: *$.u\nu: {v: 1, x?: *..y & {w?: 1}, y?: *..x & {z?: 1}} | null	{"x": {"v": 1}}	{"opts":{"noFill":true},"verdict":"incomplete"}
+defaults-around-each-other-in-a-choice-with-data-in-one-in-the-other-order-partial	verdict	x: *$.u\ny: *$.u\nu: {v: 1, x?: *..y & {w?: 1}, y?: *..x & {z?: 1}} | null	{"x": {"v": 1}}	{"opts":{"partial":true},"verdict":"valid"}
+defaults-around-each-other-in-a-choice-with-data-in-both-in-the-other-order	verdict	x: *$.u\ny: *$.u\nu: {v: 1, x?: *..y & {w?: 1}, y?: *..x & {z?: 1}} | null	{"x": {"v": 1}, "y": {"v": 2}}	{"verdict":"incomplete"}
+defaults-around-each-other-in-a-choice-with-data-in-both-in-the-other-order-no-fill	verdict	x: *$.u\ny: *$.u\nu: {v: 1, x?: *..y & {w?: 1}, y?: *..x & {z?: 1}} | null	{"x": {"v": 1}, "y": {"v": 2}}	{"opts":{"noFill":true},"verdict":"incomplete"}
+defaults-around-each-other-in-a-choice-with-data-in-both-in-the-other-order-partial	verdict	x: *$.u\ny: *$.u\nu: {v: 1, x?: *..y & {w?: 1}, y?: *..x & {z?: 1}} | null	{"x": {"v": 1}, "y": {"v": 2}}	{"opts":{"partial":true},"verdict":"valid"}
+
+# A default whose level a second term opens refuses the data of an arm whose path then names nothing.
+default-over-a-choice-whose-level-a-term-opens	verdict	u: {v: 1, k?: ..x & {w?: 1}} | null\nx: *$.u	{"x": {"v": 1}}	{"verdict":"invalid"}
+default-over-a-choice-whose-level-a-term-opens-no-fill	verdict	u: {v: 1, k?: ..x & {w?: 1}} | null\nx: *$.u	{"x": {"v": 1}}	{"opts":{"noFill":true},"verdict":"invalid"}
+default-over-a-choice-whose-level-a-term-opens-partial	verdict	u: {v: 1, k?: ..x & {w?: 1}} | null\nx: *$.u	{"x": {"v": 1}}	{"opts":{"partial":true},"verdict":"invalid"}
+default-over-a-choice-whose-level-a-term-opens-with-data-at-the-level	verdict	u: {v: 1, k?: ..x & {w?: 1}} | null\nx: *$.u	{"x": {"v": 1, "k": {"v": 1}}}	{"verdict":"invalid"}
+default-over-a-choice-whose-level-a-term-opens-with-data-at-the-level-no-fill	verdict	u: {v: 1, k?: ..x & {w?: 1}} | null\nx: *$.u	{"x": {"v": 1, "k": {"v": 1}}}	{"opts":{"noFill":true},"verdict":"invalid"}
+default-over-a-choice-whose-level-a-term-opens-with-data-at-the-level-partial	verdict	u: {v: 1, k?: ..x & {w?: 1}} | null\nx: *$.u	{"x": {"v": 1, "k": {"v": 1}}}	{"opts":{"partial":true},"verdict":"invalid"}
+default-over-a-choice-whose-level-a-term-opens-with-null	verdict	u: {v: 1, k?: ..x & {w?: 1}} | null\nx: *$.u	{"x": null}	{"verdict":"valid"}
+default-over-a-choice-whose-level-a-term-opens-with-null-no-fill	verdict	u: {v: 1, k?: ..x & {w?: 1}} | null\nx: *$.u	{"x": null}	{"opts":{"noFill":true},"verdict":"incomplete"}
+default-over-a-choice-whose-level-a-term-opens-with-null-partial	verdict	u: {v: 1, k?: ..x & {w?: 1}} | null\nx: *$.u	{"x": null}	{"opts":{"partial":true},"verdict":"valid"}
+default-over-a-choice-whose-level-a-term-opens-without-data	verdict	u: {v: 1, k?: ..x & {w?: 1}} | null\nx: *$.u	{}	{"verdict":"incomplete"}
+default-over-a-choice-whose-level-a-term-opens-without-data-no-fill	verdict	u: {v: 1, k?: ..x & {w?: 1}} | null\nx: *$.u	{}	{"opts":{"noFill":true},"verdict":"incomplete"}
+default-over-a-choice-whose-level-a-term-opens-without-data-partial	verdict	u: {v: 1, k?: ..x & {w?: 1}} | null\nx: *$.u	{}	{"opts":{"partial":true},"verdict":"valid"}
+default-over-a-choice-whose-level-a-term-opens-in-the-other-order	verdict	x: *$.u\nu: {v: 1, k?: ..x & {w?: 1}} | null	{"x": {"v": 1}}	{"verdict":"invalid"}
+default-over-a-choice-whose-level-a-term-opens-in-the-other-order-no-fill	verdict	x: *$.u\nu: {v: 1, k?: ..x & {w?: 1}} | null	{"x": {"v": 1}}	{"opts":{"noFill":true},"verdict":"invalid"}
+default-over-a-choice-whose-level-a-term-opens-in-the-other-order-partial	verdict	x: *$.u\nu: {v: 1, k?: ..x & {w?: 1}} | null	{"x": {"v": 1}}	{"opts":{"partial":true},"verdict":"invalid"}
+default-over-a-choice-whose-level-a-term-opens-with-data-at-the-level-in-the-other-order	verdict	x: *$.u\nu: {v: 1, k?: ..x & {w?: 1}} | null	{"x": {"v": 1, "k": {"v": 1}}}	{"verdict":"invalid"}
+default-over-a-choice-whose-level-a-term-opens-with-data-at-the-level-in-the-other-order-no-fill	verdict	x: *$.u\nu: {v: 1, k?: ..x & {w?: 1}} | null	{"x": {"v": 1, "k": {"v": 1}}}	{"opts":{"noFill":true},"verdict":"invalid"}
+default-over-a-choice-whose-level-a-term-opens-with-data-at-the-level-in-the-other-order-partial	verdict	x: *$.u\nu: {v: 1, k?: ..x & {w?: 1}} | null	{"x": {"v": 1, "k": {"v": 1}}}	{"opts":{"partial":true},"verdict":"invalid"}
+default-over-a-choice-whose-level-a-term-opens-with-null-in-the-other-order	verdict	x: *$.u\nu: {v: 1, k?: ..x & {w?: 1}} | null	{"x": null}	{"verdict":"valid"}
+default-over-a-choice-whose-level-a-term-opens-with-null-in-the-other-order-no-fill	verdict	x: *$.u\nu: {v: 1, k?: ..x & {w?: 1}} | null	{"x": null}	{"opts":{"noFill":true},"verdict":"incomplete"}
+default-over-a-choice-whose-level-a-term-opens-with-null-in-the-other-order-partial	verdict	x: *$.u\nu: {v: 1, k?: ..x & {w?: 1}} | null	{"x": null}	{"opts":{"partial":true},"verdict":"valid"}
+default-over-a-choice-whose-level-a-term-opens-without-data-in-the-other-order	verdict	x: *$.u\nu: {v: 1, k?: ..x & {w?: 1}} | null	{}	{"verdict":"incomplete"}
+default-over-a-choice-whose-level-a-term-opens-without-data-in-the-other-order-no-fill	verdict	x: *$.u\nu: {v: 1, k?: ..x & {w?: 1}} | null	{}	{"opts":{"noFill":true},"verdict":"incomplete"}
+default-over-a-choice-whose-level-a-term-opens-without-data-in-the-other-order-partial	verdict	x: *$.u\nu: {v: 1, k?: ..x & {w?: 1}} | null	{}	{"opts":{"partial":true},"verdict":"valid"}

@@ -100,9 +100,10 @@ func (p *PrefVal) readIn(ctx *Ctx, v, beside Val, own bool) Val {
 func (p *PrefVal) own(ctx *Ctx) Val { return p.ownOf(ctx, p.lone()) }
 
 func (p *PrefVal) ownOf(ctx *Ctx, alone Val) Val {
-	apart := ctx.apart
-	ctx.apart = true
-	defer func() { ctx.apart = apart }()
+	// A definition the pass has unfolded may hold data, so none is read here.
+	apart, bodies := ctx.apart, ctx.bodies
+	ctx.apart, ctx.bodies = true, map[string]Val{}
+	defer func() { ctx.apart, ctx.bodies = apart, bodies }()
 	if nil == ctx.ownroot {
 		return p.readIn(ctx, alone, nil, true)
 	}

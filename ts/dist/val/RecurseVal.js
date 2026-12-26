@@ -249,7 +249,13 @@ class RecurseVal extends FeatureVal_1.FeatureVal {
             markCopied(level, this.copier);
             bumpRecurse(level, this.xc + 1);
             const cycles = ctx._depth.cycles;
-            const out = metData((0, unify_1.unite)(ctx, level, peer, 'recurse-expand'));
+            let term = peer;
+            // A default over another recursion opens against the term that opened this level.
+            if (undefined !== peer.copied && true === level.isPref && true === (0, PrefVal_1.prefInnerPeg)(level).isRecurse) {
+                term = peer.clone(ctx, { dup: true });
+                term.copied = undefined;
+            }
+            const out = metData((0, unify_1.unite)(ctx, level, term, 'recurse-expand'));
             // A level still to be read keeps the meet that holds it open.
             if (true === out.isConjunct && !out.done) {
                 out.waits = true;
@@ -607,8 +613,8 @@ function leadsBack(ctx, ref, v, target) {
 }
 function leadsVia(ctx, ref, v, target) {
     const rel = leadsAs(ref, target);
-    // A place still to assemble that the path stands in is one it leads back to.
-    if (undefined !== rel && (0, exports.around)(target, ref.path) && (0, RefVal_1.pendingCall)(v)) {
+    // A place that the path stands in is one it leads back to, though it's still to assemble or to open.
+    if (undefined !== rel && (0, exports.around)(target, ref.path) && ((0, RefVal_1.pendingCall)(v) || (0, walk_1.holdsRecurse)(v))) {
         return true;
     }
     const key = [ref.template, ref.across, rel?.canon, ...target].join('\u0000');

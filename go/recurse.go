@@ -504,6 +504,11 @@ func (r *RecurseVal) Unify(peer Val, ctx *Ctx) Val {
 		markCopied(level, r.copier())
 		bumpRecurse(level, r.xc+1)
 		cycles := trials.cycles
+		// A default over another recursion opens against the term that opened this level.
+		if "" != peer.copiedBy() && isPref(level) && isRecurse(prefInnerPeg(level)) {
+			peer = instanceClone(peer, cp(peer.vpath()))
+			peer.setCopiedBy("")
+		}
 		out := metData(unite(ctx, level, peer))
 		// A level still to be read keeps the meet that holds it open.
 		if c, ok := out.(*ConjunctVal); ok && DONE != c.dc {
@@ -782,8 +787,8 @@ func leadsVia(ctx *Ctx, rv *RefVal, v Val, target []string) (back, unsure bool) 
 	from := ""
 	if rv.isRelative() && !rv.spells(target) {
 		rel, from = rv, rv.Canon()
-		// A place still to assemble that the path stands in is one it leads back to.
-		if around(target, rv.path) && pendingCall(v) {
+		// A place that the path stands in is one it leads back to, though it's still to assemble or to open.
+		if around(target, rv.path) && (pendingCall(v) || holdsRecurse(v)) {
 			return true, false
 		}
 	}
