@@ -287,7 +287,7 @@ class PrefVal extends FeatureVal_1.FeatureVal {
         this.gate = () => (0, SuperFuncVal_1.superOf)(ctx, here(peg), () => undefined);
         // A gate that a meet has already narrowed stays narrowed: the override space only ever shrinks.
         if (null != this.narrowed) {
-            this.superpeg = (0, unify_1.unite)(ctx, this.superpeg, here(this.narrowed), 'pref-narrow/' + this.id);
+            this.superpeg = (0, unify_1.unite)(ctx, this.superpeg, placed(this.narrowed, ctx, this.path), 'pref-narrow/' + this.id);
         }
     }
     restand(met, ctx, alone) {

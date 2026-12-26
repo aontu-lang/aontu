@@ -384,7 +384,7 @@ class PrefVal extends FeatureVal {
 
     // A gate that a meet has already narrowed stays narrowed: the override space only ever shrinks.
     if (null != this.narrowed) {
-      this.superpeg = unite(ctx as AontuContext, this.superpeg, here(this.narrowed),
+      this.superpeg = unite(ctx as AontuContext, this.superpeg, placed(this.narrowed, ctx as AontuContext, this.path),
         'pref-narrow/' + this.id)
     }
   }
