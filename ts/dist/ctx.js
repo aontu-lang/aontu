@@ -19,6 +19,8 @@ class AontuContext {
         this.tmpl = false;
         // A verdict is on the schema as written, so what only a copy reads counts in it too.
         this.judged = false;
+        // The data are still to come, or meet the schema here: a check over a field with no value waits for one.
+        this.awaits = false;
         this.vars = {};
         this.probe = false;
         this.root = cfg.root;
@@ -197,6 +199,11 @@ class AontuContext {
         const ctx = Object.create(this);
         ctx.aside = true;
         ctx.tmpl = tmpl;
+        return ctx;
+    }
+    asWritten() {
+        const ctx = Object.create(this);
+        ctx.awaits = false;
         return ctx;
     }
     starred() {

@@ -327,6 +327,14 @@ graph of a document that waits or already refuses, so `--partial`
 passes an unfinished document whatever its edges, and none under
 `--at`, since the graph belongs to the whole document.
 
+**A check that reads a field with no value yet waits for the data.**
+`r: {lo: integer, hi: integer & min(.lo)}` is no error of the schema's.
+Data that satisfies the check is `valid` and data that breaks it is
+`invalid`. Data that leaves `lo` out is `incomplete`, and `valid` under
+`--partial`. [Cross-field
+bounds](reference-language.md#cross-field-bounds-and-residuation) lists
+what stays an `error`.
+
 **A data file that will not parse is the data's fault**, and is
 reported as one `parse`-class finding with a site in that file: not as
 a broken schema. The distinction matters to the loop the verb exists
