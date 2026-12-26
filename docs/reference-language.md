@@ -8080,7 +8080,10 @@ holds, a template among them, and marks the seal on a term that arrives
 (`sealed`, a rider of
 [`spec/Aontu/Syntax.lean`](../spec/Aontu/Syntax.lean)), which
 `Val.arrived` in [`spec/Aontu/Alias.lean`](../spec/Aontu/Alias.lean)
-applies once the expansion reads the term. Rows ct0 on and sw0 on of
+applies once the expansion reads the term. A sealed literal that holds a
+spread carries the seal the same way, which leaves the seals its
+templates write apart from the one a copy lifts. Rows ct0 on, sw0 on and
+co0 on of
 [`test/spec/def-path.tsv`](../test/spec/def-path.tsv), and
 `close-seals-a-list-template` on of
 [`test/spec/seal.tsv`](../test/spec/seal.tsv), hold both engines to it.

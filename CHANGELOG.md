@@ -525,8 +525,8 @@ Rows: the `relative-recursion` rows in `test/spec/vet.tsv`,
 
 ### A copy opens a template that a `close()` around it closed
 
-Both engines (ruling 164 of the language refinement plan).
-`copy(close(v))` is `copy(v)` for any `v`, wherever the copy is written.
+Both engines and the definition (ruling 164 of the language refinement
+plan). `copy(close(v))` is `copy(v)` for any `v`, wherever the copy is written.
 `close()` closes the template under a map's or a list's `&:` with the
 rest, and `copy()` left that seal on: a new member took no key more,
 except in a copy written above a closed value that it could already
@@ -564,12 +564,18 @@ A copy written below the closed value has the hash and the JSON Schema
 export of one written above it now: they followed the order too. A
 lockfile that pins a package with such a copy needs `aontu sync` again.
 
+The definition closed the template in every copy, and lifted a seal the
+template writes from the members the closed value held. It also takes
+`close({&: {a: 1}, b: {}})` now, as both engines do: it had called the
+document an `error`, since `b` lacks the `a` its template gives it.
+
 Rows: `copy-opens-*`, `copy-keeps-*` and `copy-of-a-closed-*` of
-`test/spec/seal.tsv`.
+`test/spec/seal.tsv`, and `co0` on of `test/spec/def-path.tsv`.
 
 ### A `copy()` and an `open()` of a recursive name reach each level
 
-Both engines (ruling 164). A name or a path that leads back to itself
+Both engines and the definition (ruling 164). A name or a path that leads
+back to itself
 closed each level again as it unfolded, whatever stood around it, so
 `copy()` and `open()` of a closed one left it closed. Now they reach each
 level, as they reach any other value, and what a member writes too. A
@@ -599,8 +605,9 @@ With `%T = close({a: 1, k?: %T})`, and the data under `x`:
   them, as `x: $.T` does.
 
 Rows: `copy-*-recursive-*`, `open-*-recursive-*`,
-`close-*-recursive-*` and `copy-beside-its-closed-path-*` of `test/spec/seal.tsv`, and the last
-rows of `test/spec/recursion.tsv` and `test/spec/jsonschema.tsv`.
+`close-*-recursive-*` and `copy-beside-its-closed-path-*` of
+`test/spec/seal.tsv`, the last rows of `test/spec/recursion.tsv` and
+`test/spec/jsonschema.tsv`, and `cu0` on of `test/spec/def-path.tsv`.
 
 ## 0.77.1 — 2026-12-25
 

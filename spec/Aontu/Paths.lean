@@ -2030,10 +2030,14 @@ def liftName (n : String) (k : ℕ := 1) : String :=
 
 /-- The parent type of a term as the declarations `ds` read it: each
 name `Val.super` leaves that refers to itself read as the name of its
-parent type. -/
+parent type. The parent type of a copy still to be made is the copy of
+its value's. -/
 def Decls.lift (ds : Decls) (v : Val) : Val :=
-  v.super.mapNames fun n =>
+  let up (x : Val) : Val := x.super.mapNames fun n =>
     if 0 < liftDepth n || ds.recursiveB n then some (.alias (liftName n)) else none
+  match v with
+  | .call .copy [x] => .call .copy [up x]
+  | v => up v
 
 /-- Whether a term reads the parent type of a name (`liftName`). -/
 def Val.lifts (v : Val) : Bool := v.refs.any (0 < liftDepth ·)
@@ -2053,7 +2057,7 @@ def Val.parented (f : Val → Val) : Val → Val
   | .ride k v r => .ride k (v.parented f) r
   | .link v t => .link (v.parented f) t
   | .select s arms d => .select s (paPairs f arms) (paSpread f d)
-  | .call g args => if g == .each || g == .pack || g == .emit then .call g (paItems f args) else .call g args
+  | .call g args => if g == .each || g == .pack || g == .emit || g == .copy then .call g (paItems f args) else .call g args
   | v => v
 
 def paFields (f : Val → Val) : List (String × Bool × Val) → List (String × Bool × Val)
@@ -2096,7 +2100,7 @@ def Val.unparented : Val → Val
   | .ride k v r => .ride k v.unparented r
   | .link v t => .link v.unparented t
   | .select s arms d => .select s (upPairs arms) (upSpread d)
-  | .call g args => if g == .each || g == .pack || g == .emit then .call g (upItems args) else .call g args
+  | .call g args => if g == .each || g == .pack || g == .emit || g == .copy then .call g (upItems args) else .call g args
   | v => v
 
 def upFields : List (String × Bool × Val) → List (String × Bool × Val)
@@ -2131,6 +2135,135 @@ def Decls.liftsFrom (ds : Decls) : ℕ → List String → List String
           some (liftName m (liftDepth n)) else none).eraseDups
     if more.isEmpty then ns else ds.liftsFrom k (ns ++ more)
 
+/-- The body `Decls.withLifts` holds for a parent type, and
+`Decls.withOpens` for an opened name, none where
+`Decls.callsMade` has made it. -/
+def liftHeld : Val → Option Val
+  | .map (("", true, .alias _) :: ("=", true, b) :: _) _ _ => some b
+  | _ => none
+
+/-! ## A recursive name under a copy
+
+A `copy(v)` and an `open(v)` lift the seals of `v` at every level, a
+level a recursion unfolds later among them (ruling 164): with
+`%T = close({a: 1, k?: %T})`, `x: copy(%T)` takes a key more in `x` and
+in `x.k`. A recursive name stays a residual until something meets it, so
+what the calls read refers to a name of its own, `openName`, whose body
+is the name's own with its seals lifted (`Val.lifted`) and each
+recursive name outside its templates read so in turn. Under a `close()`
+the name keeps its definition's seals, as both ports have it. -/
+
+/-- What the name of an opened body ends with, before the marks of a
+parent type (`liftMark`), which no name a document writes holds. -/
+def openMark : Char := '\u0001'
+
+def isOpenName (n : String) : Bool := (liftBase n).toList.getLast? == some openMark
+
+def openName (n : String) : String :=
+  if isOpenName n then n else (liftBase n).push openMark ++ String.mk (List.replicate (liftDepth n) liftMark)
+
+/-- The name a document declares, of which `n` is the opened one, a
+parent type, or both. -/
+def openBase (n : String) : String := if isOpenName n then (liftBase n).dropRight 1 else liftBase n
+
+/-- The term with each declared name it reads outside its templates read
+opened, but a name that refers to itself with no key between, which
+stays, so that the alias-cycle rule finds it. -/
+def Decls.openedIn (ds : Decls) : Val → Val :=
+  Val.walk Fn.landsArg (fun v => match v with
+    | .alias n =>
+      if ds.unguardedB (openBase n) || (ds.bodies (openBase n)).isEmpty then none else some (.alias (openName n))
+    | _ => none) (some id) id
+
+/-- Whether a term reads a recursive name, at any number of names. -/
+def Decls.reachesRec (ds : Decls) (v : Val) : Bool :=
+  v.refs.any fun m => ds.recursiveB (openBase m) || (ds.reach ds.succ (openBase m)).any ds.recursiveB
+
+/-- Whether a meet holds a bare `close()`. -/
+def Val.shutsHere : Val → Bool
+  | .meet a b => a.shutsHere || b.shutsHere
+  | .ride .seals .any _ => true
+  | _ => false
+
+def Val.openedName : Val → Option Val
+  | .alias n => if isOpenName n then some (.alias n) else none
+  | .ride (.sealed _) v _ => v.openedName
+  | _ => none
+
+/-- A copy of its arguments, and an opened name for a copy of one, which
+is open already and stays a residual. -/
+def openedCopy : List Val → Val
+  | [v] => v.openedName.getD (.call .copy [v])
+  | vs => .call .copy vs
+
+mutual
+/-- The term with what each `copy` and each `open` in it takes read by
+`g`, innermost first, but a copy a `close()` stands over (`shut`). -/
+def Val.copiesBy (g : Val → Val) (shut : Bool) : Val → Val
+  | .call .copy args => openedCopy (if shut then cbItems g false args else (cbItems g false args).map g)
+  | .ride .opened v r => .ride .opened (g (v.copiesBy g false)) r
+  | .ride (.sealed own) v r => .ride (.sealed own) (v.copiesBy g true) r
+  | .len c => .len (c.copiesBy g false)
+  | .map fs s c => .map (cbFields g (shut || c) fs) (cbSpread g (shut || c) s) c
+  | .list items s c => .list (cbItems g (shut || c) items) (cbSpread g (shut || c) s) c
+  | .or arms => .or (cbArms g shut arms)
+  | .pref r x => .pref r (x.copiesBy g shut)
+  | .meet a b =>
+    .meet (a.copiesBy g (shut || a.shutsHere || b.shutsHere)) (b.copiesBy g (shut || a.shutsHere || b.shutsHere))
+  | .ride k v r => .ride k (v.copiesBy g shut) r
+  | .link v t => .link (v.copiesBy g shut) (t.copiesBy g false)
+  | .select s arms d => .select s (cbPairs g shut arms) (cbSpread g shut d)
+  | .call f args => .call f (cbItems g false args)
+  | v => v
+termination_by structural v => v
+
+def cbFields (g : Val → Val) (shut : Bool) : List (String × Bool × Val) → List (String × Bool × Val)
+  | [] => []
+  | (k, o, v) :: fs => (k, o, v.copiesBy g shut) :: cbFields g shut fs
+termination_by structural fs => fs
+
+def cbItems (g : Val → Val) (shut : Bool) : List Val → List Val
+  | [] => []
+  | v :: vs => v.copiesBy g shut :: cbItems g shut vs
+termination_by structural vs => vs
+
+def cbSpread (g : Val → Val) (shut : Bool) : Option Val → Option Val
+  | none => none
+  | some s => some (s.copiesBy g shut)
+termination_by structural s => s
+
+def cbArms (g : Val → Val) (shut : Bool) : List (ℕ × Val) → List (ℕ × Val)
+  | [] => []
+  | (r, a) :: arms => (r, a.copiesBy g shut) :: cbArms g shut arms
+termination_by structural arms => arms
+
+def cbPairs (g : Val → Val) (shut : Bool) : List (Val × Val) → List (Val × Val)
+  | [] => []
+  | (p, r) :: ps => (p, r.copiesBy g shut) :: cbPairs g shut ps
+termination_by structural ps => ps
+end
+
+/-- The opened names among `ns`, and those their bodies read, within `k`
+rounds. -/
+def Decls.opensFrom (ds : Decls) : ℕ → List String → List String
+  | 0, ns => ns
+  | k + 1, ns =>
+    let more := ((ns.flatMap fun n => (ds.openedIn ((ds.env (openBase n)).getD .any).lifted).refs.map liftBase).filter
+      fun m => isOpenName m && !ns.contains m).eraseDups
+    if more.isEmpty then ns else ds.opensFrom k (ns ++ more)
+
+/-- A document with each recursion a `copy` or an `open` in it takes read
+as an opened name, and each such name declared, its body held as
+`Decls.withLifts` holds a parent type's until `Decls.callsMade` makes
+it. -/
+def Decls.withOpens (ds : Decls) (S : Val) : Decls × Val :=
+  let g v := if ds.reachesRec v then ds.openedIn v else v
+  let d : Decls := ds.map fun d => (d.1, d.2.copiesBy g false)
+  let S' := S.copiesBy g false
+  (d ++ (d.opensFrom ds.length (((S'.refs ++ d.flatMap (·.2.refs)).map liftBase).filter isOpenName).eraseDups).map
+      fun n => (n, .map [("", true, .alias n), ("=", true, d.openedIn ((d.env (openBase n)).getD .any).lifted)] none false),
+    S')
+
 /-- A document's declarations with each parent type of a recursive name
 that they or the schema `S` read declared. `Decls.callsMade` makes its
 body from the name's own, which its second member holds here; the first
@@ -2138,20 +2271,17 @@ refers to the name itself, so that it stays a name until then. -/
 def Decls.withLifts (ds : Decls) (S : Val) : Decls :=
   ds ++ (ds.liftsFrom (4 * ds.length)
     ((S.refs ++ ds.flatMap (·.2.refs)).filter fun n => 0 < liftDepth n).eraseDups).map
-      fun n => (n, .map [("", true, .alias n), ("=", true, ((ds.env (liftBase n)).getD .any).unparented)] none false)
+      fun n => (n, .map [("", true, .alias n), ("=", true,
+        (((ds.env (liftBase n)).map fun b => (liftHeld b).getD b).getD .any).unparented)] none false)
 
-/-- A document with each preference over a recursive name written as its
-two arms (`Val.parented`), and the parent types they read declared
+/-- A document with each recursion under a copy opened
+(`Decls.withOpens`), each preference over a recursive name written as
+its two arms (`Val.parented`), and the parent types they read declared
 (`Decls.withLifts`). -/
 def Decls.lifted (ds : Decls) (S : Val) : Decls × Val :=
-  let d : Decls := ds.map fun d => (d.1, d.2.parented ds.lift)
-  (d.withLifts (S.parented ds.lift), S.parented ds.lift)
-
-/-- The body `Decls.withLifts` holds for a parent type, none where
-`Decls.callsMade` has made it. -/
-def liftHeld : Val → Option Val
-  | .map (("", true, .alias _) :: ("=", true, b) :: _) _ _ => some b
-  | _ => none
+  let o := ds.withOpens S
+  let d : Decls := o.1.map fun d => (d.1, d.2.parented o.1.lift)
+  (d.withLifts (o.2.parented o.1.lift), o.2.parented o.1.lift)
 
 /-! ## A check that waits for the data -/
 
@@ -2704,12 +2834,14 @@ reference, a hole or what the data writes stays as written, and so does
 the whole body of a name that refers to itself with no key and no element
 between, so that the alias-cycle rule finds it there (decision 140). The
 name of a parent type gets its body here, from the one `Decls.withLifts`
-holds. -/
+holds, and an opened name from the one `Decls.withOpens` holds. -/
 def Decls.callsMade (ds : Decls) : Decls :=
   ds.map fun d =>
     if 0 < liftDepth d.1 then
       (d.1, ((liftHeld d.2).map fun b =>
-        (List.range (liftDepth d.1)).foldl (fun acc _ => ds.lift acc) (ds.readU b)).getD d.2)
+        (List.range (liftDepth d.1)).foldl (fun acc _ => ds.lift acc)
+          (if isOpenName d.1 then ds.openedIn (ds.readU b).lifted else ds.readU b)).getD d.2)
+    else if isOpenName d.1 then (d.1, ((liftHeld d.2).map fun b => ds.openedIn (ds.readU b).lifted).getD d.2)
     else if !ds.unguardedB d.1 &&
         (ds.recursiveB d.1 || ds.any (fun e => isCopyOf e.1 d.1 && ds.recursiveB e.1)) then (d.1, ds.readU d.2)
     else d
@@ -8787,12 +8919,165 @@ theorem unparented_checkableA {v : Val} (h : v.CheckableA) : v.unparented.Checka
       exact ihd e₀ he₀
   | _ => simp only [Val.unparented]; (constructor <;> assumption)
 
-theorem Decls.lift_checkableA {ds : Decls} {v : Val} (h : v.CheckableA) : (ds.lift v).CheckableA := by
-  refine mapNames_checkableA (fun n w hw => ?_) h.super
-  split at hw
-  · cases hw
+/-! ## An opened name keeps a term checkable -/
+
+theorem mem_cbFields {g : Val → Val} {shut : Bool} {fs : List (String × Bool × Val)} {k : String} {o : Bool} {w : Val} :
+    (k, o, w) ∈ cbFields g shut fs ↔ ∃ v, (k, o, v) ∈ fs ∧ w = v.copiesBy g shut :=
+  mem_mapFields rfl fun _ _ _ _ => rfl
+
+theorem mem_cbItems {g : Val → Val} {shut : Bool} {items : List Val} {w : Val} :
+    w ∈ cbItems g shut items ↔ ∃ v, v ∈ items ∧ w = v.copiesBy g shut :=
+  mem_mapItems rfl fun _ _ => rfl
+
+theorem cbSpread_eq {g : Val → Val} {shut : Bool} {spread : Option Val} {t : Val} :
+    cbSpread g shut spread = some t ↔ ∃ s, spread = some s ∧ t = s.copiesBy g shut :=
+  mapSpread_eq rfl fun _ => rfl
+
+theorem mem_cbArms {g : Val → Val} {shut : Bool} {arms : List (ℕ × Val)} {r : ℕ} {w : Val} :
+    (r, w) ∈ cbArms g shut arms ↔ ∃ a, (r, a) ∈ arms ∧ w = a.copiesBy g shut :=
+  mem_mapArms rfl fun _ _ _ => rfl
+
+theorem mem_cbPairs {g : Val → Val} {shut : Bool} : ∀ {ps : List (Val × Val)} {p r : Val},
+    (p, r) ∈ cbPairs g shut ps → ∃ r₀, (p, r₀) ∈ ps ∧ r = r₀.copiesBy g shut
+  | (p', r') :: ps, p, r, h => by
+    simp only [cbPairs, List.mem_cons, Prod.mk.injEq] at h
+    rcases h with ⟨rfl, rfl⟩ | h
+    · exact ⟨r', List.mem_cons_self .., rfl⟩
+    · obtain ⟨r₁, h₁, h₂⟩ := mem_cbPairs h
+      exact ⟨r₁, List.mem_cons_of_mem _ h₁, h₂⟩
+
+theorem openedName_checkableA : ∀ {v w : Val}, v.openedName = some w → w.CheckableA
+  | .alias n, w, h => by
+    simp only [Val.openedName] at h
+    split at h <;> cases h
     exact .alias
-  · exact nomatch hw
+  | .ride (.sealed _) v _, w, h => openedName_checkableA (v := v) h
+
+theorem openedCopy_checkableA {vs : List Val} (h : ∀ v, v ∈ vs → v.CheckableA) : (openedCopy vs).CheckableA := by
+  unfold openedCopy
+  split
+  · next v =>
+    cases he : v.openedName with
+    | none => exact .call h
+    | some w => exact openedName_checkableA he
+  · exact .call h
+
+theorem copiesBy_checkableA {g : Val → Val} (hg : ∀ v, v.CheckableA → (g v).CheckableA) {v : Val}
+    (h : v.CheckableA) : ∀ shut, (v.copiesBy g shut).CheckableA := by
+  have pairs : ∀ {shut : Bool} {arms : List (Val × Val)} {p r : Val}, (p, r) ∈ cbPairs g shut arms →
+      (∀ p r, (p, r) ∈ arms → ∀ shut, (r.copiesBy g shut).CheckableA) → r.CheckableA := by
+    intro shut arms p r hm ih
+    obtain ⟨r₀, hm₀, rfl⟩ := mem_cbPairs hm
+    exact ih p r₀ hm₀ shut
+  induction h with
+  | @map fs spread closed _ _ ihf ihs =>
+    intro shut
+    refine .map (fun k o w hm => ?_) (fun t ht => ?_)
+    · obtain ⟨v, hv, rfl⟩ := mem_cbFields.mp hm
+      exact ihf k o v hv _
+    · obtain ⟨s, hs, rfl⟩ := cbSpread_eq.mp ht
+      exact ihs s hs _
+  | @list items spread closed _ _ ihi ihs =>
+    intro shut
+    refine .list (fun w hm => ?_) (fun t ht => ?_)
+    · obtain ⟨v, hv, rfl⟩ := mem_cbItems.mp hm
+      exact ihi v hv _
+    · obtain ⟨s, hs, rfl⟩ := cbSpread_eq.mp ht
+      exact ihs s hs _
+  | @or arms _ ih =>
+    intro shut
+    refine .or fun r b hm => ?_
+    obtain ⟨a, ha, rfl⟩ := mem_cbArms.mp hm
+    exact ih r a ha _
+  | pref _ ih => exact fun shut => .pref (ih shut)
+  | meet _ _ iha ihb => exact fun shut => .meet (iha _) (ihb _)
+  | @ride k v r _ ih =>
+    intro shut
+    cases k with
+    | opened => exact .ride (hg _ (ih false))
+    | _ => exact .ride (ih _)
+  | link _ _ ih iht => exact fun shut => .link (ih shut) (iht false)
+  | len _ ih => exact fun _ => .len (ih false)
+  | @call f args ha ih =>
+    intro shut
+    have hi : ∀ w, w ∈ cbItems g false args → w.CheckableA := fun w hm => by
+      obtain ⟨v, hv, rfl⟩ := mem_cbItems.mp hm
+      exact ih v hv false
+    cases f with
+    | copy =>
+      simp only [Val.copiesBy]
+      split
+      · exact openedCopy_checkableA hi
+      · refine openedCopy_checkableA fun w hm => ?_
+        obtain ⟨v, hv, rfl⟩ := List.mem_map.mp hm
+        exact hg v (hi v hv)
+    | _ => exact .call hi
+  | @selectKey arms d hp _ _ _ ihr ihd =>
+    intro shut
+    refine .selectKey (fun p r hm => ?_) (fun p r hm => pairs hm ihr) (fun e he => ?_)
+    · obtain ⟨r₀, hm₀, -⟩ := mem_cbPairs hm
+      exact hp p r₀ hm₀
+    · obtain ⟨e₀, he₀, rfl⟩ := cbSpread_eq.mp he
+      exact ihd e₀ he₀ shut
+  | @selectLit sc arms d hp _ _ _ ihr ihd =>
+    intro shut
+    refine .selectLit (fun p r hm => ?_) (fun p r hm => pairs hm ihr) (fun e he => ?_)
+    · obtain ⟨r₀, hm₀, -⟩ := mem_cbPairs hm
+      exact hp p r₀ hm₀
+    · obtain ⟨e₀, he₀, rfl⟩ := cbSpread_eq.mp he
+      exact ihd e₀ he₀ shut
+  | _ => intro shut; simp only [Val.copiesBy]; (constructor <;> assumption)
+
+theorem Decls.openedIn_checkableA {ds : Decls} {v : Val} (h : v.CheckableA) : (ds.openedIn v).CheckableA :=
+  Val.walk_checkableA (fun v w he hv => by
+    split at he
+    · split at he <;> cases he
+      exact .alias
+    · exact nomatch he) (fun _ he _ hv => by cases he; exact hv) (fun _ h => h) h
+
+theorem Decls.withOpens_checkableA {d : Decls × Val} (h : Decls.ReadableDoc d) :
+    Decls.ReadableDoc (d.1.withOpens d.2) := by
+  have hg : ∀ v : Val, v.CheckableA → (if d.1.reachesRec v then d.1.openedIn v else v).CheckableA := fun v hv => by
+    split
+    · exact Decls.openedIn_checkableA hv
+    · exact hv
+  have hd : ∀ e, e ∈ (d.1.map fun e => (e.1, e.2.copiesBy
+      (fun v => if d.1.reachesRec v then d.1.openedIn v else v) false)) → e.2.CheckableA := fun e he => by
+    obtain ⟨e', he', rfl⟩ := List.mem_map.mp he
+    exact copiesBy_checkableA hg (h.1 e' he') false
+  refine ⟨fun e he => ?_, copiesBy_checkableA hg h.2 false⟩
+  rcases List.mem_append.mp he with he | he
+  · exact hd e he
+  · obtain ⟨n, -, rfl⟩ := List.mem_map.mp he
+    refine .map (fun k o v hv => ?_) (fun _ h => nomatch h)
+    simp only [List.mem_cons, Prod.mk.injEq, List.mem_nil_iff, or_false] at hv
+    rcases hv with ⟨-, -, rfl⟩ | ⟨-, -, rfl⟩
+    · exact .alias
+    · exact Decls.openedIn_checkableA (Val.CheckableA.lifted
+        (getD_checkableA (fun _ hx => Decls.env_checkableA hd hx) .any))
+
+theorem Decls.lift_checkableA {ds : Decls} {v : Val} (h : v.CheckableA) : (ds.lift v).CheckableA := by
+  have up : ∀ x : Val, x.CheckableA → (x.super.mapNames fun n =>
+      if 0 < liftDepth n || ds.recursiveB n then some (.alias (liftName n)) else none).CheckableA := fun x hx => by
+    refine mapNames_checkableA (fun n w hw => ?_) hx.super
+    split at hw
+    · cases hw
+      exact .alias
+    · exact nomatch hw
+  unfold Decls.lift
+  split
+  · next x =>
+    cases h with
+    | call h => exact .call fun w hw => List.mem_singleton.mp hw ▸ up x (h x List.mem_cons_self)
+  · exact up _ h
+
+theorem liftHeld_checkableA {v b : Val} (h : v.CheckableA) (hb : liftHeld v = some b) : b.CheckableA := by
+  unfold liftHeld at hb
+  split at hb
+  · cases hb
+    cases h with
+    | map hf _ => exact hf _ _ _ (List.mem_cons_of_mem _ List.mem_cons_self)
+  · exact nomatch hb
 
 theorem Decls.withLifts_checkableA {ds : Decls} {S : Val} (hb : ∀ d, d ∈ ds → d.2.CheckableA) :
     ∀ d, d ∈ ds.withLifts S → d.2.CheckableA := by
@@ -8807,21 +9092,19 @@ theorem Decls.withLifts_checkableA {ds : Decls} {S : Val} (hb : ∀ d, d ∈ ds 
     · refine unparented_checkableA ?_
       cases he : ds.env (liftBase n) with
       | none => exact .any
-      | some b => exact Decls.env_checkableA hb he
+      | some b =>
+        have h := Decls.env_checkableA hb he
+        simp only [Option.map_some, Option.getD_some]
+        cases hl : liftHeld b with
+        | none => exact h
+        | some b' => exact liftHeld_checkableA h hl
 
 theorem Decls.lifted_checkableA {d : Decls × Val} (h : Decls.ReadableDoc d) :
     Decls.ReadableDoc (d.1.lifted d.2) := by
+  have h := Decls.withOpens_checkableA h
   refine ⟨Decls.withLifts_checkableA fun e he => ?_, parented_checkableA (fun _ => Decls.lift_checkableA) h.2⟩
   obtain ⟨e', he', rfl⟩ := List.mem_map.mp he
   exact parented_checkableA (fun _ => Decls.lift_checkableA) (h.1 e' he')
-
-theorem liftHeld_checkableA {v b : Val} (h : v.CheckableA) (hb : liftHeld v = some b) : b.CheckableA := by
-  unfold liftHeld at hb
-  split at hb
-  · cases hb
-    cases h with
-    | map hf _ => exact hf _ _ _ (List.mem_cons_of_mem _ List.mem_cons_self)
-  · exact nomatch hb
 
 theorem Val.checkWaits_checkableA {args : List Val} {l : List Dom}
     (h : ∀ a, a ∈ args → a.CheckableA) : (Val.checkWaits args l).CheckableA := by
@@ -9196,10 +9479,19 @@ theorem Decls.callsMade_checkableA {ds : Decls} (hb : ∀ d, d ∈ ds → d.2.Ch
         induction l with
         | nil => exact fun h => h
         | cons _ l ih => exact fun h => ih (Decls.lift_checkableA h)
-      exact hf _ (readU_checkableA hb (liftHeld_checkableA (hb d' hd') h))
+      have hr := readU_checkableA hb (liftHeld_checkableA (hb d' hd') h)
+      refine hf _ ?_
+      split
+      · exact Decls.openedIn_checkableA hr.lifted
+      · exact hr
   · split
-    · exact readU_checkableA hb (hb d' hd')
-    · exact hb d' hd'
+    · cases h : liftHeld d'.2 with
+      | none => exact hb d' hd'
+      | some b =>
+        exact Decls.openedIn_checkableA (readU_checkableA hb (liftHeld_checkableA (hb d' hd') h)).lifted
+    · split
+      · exact readU_checkableA hb (hb d' hd')
+      · exact hb d' hd'
 
 theorem mem_selfDropFields {here : List Seg} :
     ∀ {fs : List (String × Bool × Val)} {k : String} {o : Bool} {w : Val},

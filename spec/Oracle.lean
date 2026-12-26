@@ -51,6 +51,7 @@ import Oracle.Records
 import Oracle.PlaceTop
 import Oracle.TemplateCopy
 import Oracle.RelativeRecursion
+import Oracle.CopyOpens
 import Oracle.UntakenPaths
 import Oracle.EmitBodyFilter
 import Oracle.MaybeEmpty
@@ -814,6 +815,7 @@ def main (args : List String) : IO UInt32 := do
     pathRows "tq" placeTopCallCases
     pathRowsTemplateCopy
     pathRowsRelativeRecursion
+    pathRowsCopyOpens
     pathRowsUntaken
     pathRowsLast
     return 0

@@ -1637,7 +1637,8 @@ a `pref` what `Val.prefer` makes of its argument read before the normal
 form, as `super` reads it, so that a preference stays one, and a `move`
 the same, its source hidden where the document is read (`Decls.withMoves`);
 a `copy` its argument's normal form with its marks cleared and every
-map and list in it unsealed (`Val.unmark`, `Val.unseal`);
+map and list in it unsealed, and each template less the seals a
+`close()` around it added (`Val.unmark`, `Val.lifted`);
 a `relate` the relation kind, `relName`,
 carrying its template (`Val.link`), so that the template rides the
 value the link meets, in every arm and copy the value is in, and is
@@ -1722,7 +1723,7 @@ def callTerm (ds : Decls) (f : Fn) (args : List Val) : Val :=
     | _ => restTerm ds f args
   | .copy =>
     match args with
-    | [x] => (normaliseD ds x).unmark.unseal
+    | [x] => (normaliseD ds x.lifted).unmark.lifted
     | _ => restTerm ds f args
   | .relate =>
     match args with
@@ -5334,7 +5335,7 @@ theorem callTerm_checkableA {ds : Decls} (hd : ∀ d, d ∈ ds → d.2.Checkable
     | exact Made.term_checkableA hd h fun v hv => encodeOf_checkableA hv
     | exact (h _ (by simp)).super
     | exact prefer_checkableA (h _ (by simp))
-    | exact (normaliseD_checkableA (ds := ds) hd (h _ (by simp))).unmark.unseal
+    | exact (normaliseD_checkableA (ds := ds) hd (h _ (by simp)).lifted).unmark.lifted
     | exact .link .alias .any
     | exact .link .alias (h _ (by simp))
     | exact .ride .absent

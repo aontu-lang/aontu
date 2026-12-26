@@ -5829,6 +5829,38 @@ until the phase that encodes it lands.
    map, as in `%t = {k: 1, b?: %t & {z: 1}}`, and a default that reads
    its own place, `x: *{k: 1, b?: $.x}`, which both engines leave
    `incomplete`.
+166. **A copy of a template that a `close()` around it closed.** Raised by
+   finding 254. With `y: close({&: {a: 1}, b: {a: 1}})`, `x: copy($.y)`
+   took a key more at `x.b` and none at a new `x.m`, whose template kept
+   the seal, and with the seal written in the template,
+   `y: close({&: close({a: 1}), b: {a: 1}})`, it took one at `x.b`, which
+   the template closes. Both engines answered by the order of the two
+   statements. **Ruled 2026-12-25 (ruling 164, the project's owner): the
+   copy opens what the `close()` closed**, so `copy(close(v))` is
+   `copy(v)` for any `v`, wherever the copy is written, and only a seal
+   the template writes is the template's own. **Built 2026-12-26** in the
+   definition, after both engines. A seal tells whose it is by a mark no
+   document writes. What a `close()` around a container adds to a template,
+   or to a member the template reaches, is lent (`lentMark`,
+   `closeSeal`), and a seal such a template holds already is its own
+   (`ownMark`, `Val.ownTemplates`). A copy takes off what was lent and
+   every seal outside a template, and keeps a template's own
+   (`Val.lifted`); `open()` leaves every template's seal, as before
+   (decision 44). A member a sealed container
+   declares meets the container's template with the keys of both, so that
+   `close({&: {a: 1}, b: {}})` gives `b` its `a`, as `close($.T)` of the
+   same value does and both engines do, where the definition had called
+   the literal an `error`. The reader writes a sealed literal
+   that holds a spread as the `close()` over the literal, where it had
+   sealed each literal in it. `Val.super` keeps the two marks, so that a
+   copy of a parent type opens as well.
+   A copy or an `open()` of a recursion reaches each level the recursion
+   unfolds. The name it reads is a name of its own (`openName`), whose
+   body is the name's with its seals lifted, each recursive name in it
+   read so in turn (`Decls.withOpens`, `Decls.openedIn`), as decision 165
+   declares a parent type. A `close()` around such a copy keeps the
+   definition's seals. Rows `co0` and `cu0` on of
+   `test/spec/def-path.tsv` hold the two.
 
 ## 8. Risks
 

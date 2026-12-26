@@ -50,7 +50,11 @@ applies it. A seal on a term that is no literal map or list is a rider
 as well, since what it seals is known only once the term is read
 (`Val.arrived`, ruling 119): the reader writes `sealed true` for the
 `close(v)` a document spells, and `sealed false` around each member,
-element and template of a sealed map or list that is such a term. -/
+element and template of a sealed map or list that is such a term.
+A sealed literal that holds a spread, or holds a literal that does, is
+written `sealed true` around the literal too, since a copy lifts what
+the `close()` puts on the members the template reaches and leaves the
+seals the template holds (ruling 164). -/
 inductive Rider where
   | metadata                                -- `meta(v, r)`, an annotation; Lean keeps `meta`
   | deprecate                               -- `deprecate(v, r)`, the record `{}` where none is written
@@ -295,6 +299,18 @@ def Val.isLeaf : Val → Bool
   | .link v _ => v.isLeaf
   | _ => false
 
+/-- The mark on what a `close()` around a container adds to a template or
+to a member the template reaches. -/
+def lentMark : Record := [("\u0000lent", .bool true)]
+
+/-- The mark on a seal a template under a `close()` holds. -/
+def ownMark : Record := [("\u0000own", .bool true)]
+
+/-- Whether a rider is a mark of `lentMark`'s kind or `ownMark`'s. -/
+def sealMark : Record → Bool
+  | [(k, _)] => k == "\u0000lent" || k == "\u0000own"
+  | _ => false
+
 mutual
 /-- The immediate parent type. A meet that holds a kind has that kind
 for its parent, as `integer & min(3)` is a constraint on integers; a
@@ -335,6 +351,7 @@ def Val.super : Val → Val
   | .ride (.move n) v r => .ride (.move n) v.super r
   | .ride .opened v r => .ride .opened v.super r
   | .ride .void v r => .ride .void v.super r
+  | .ride .metadata v r => if sealMark r then .ride .metadata v.super r else v.super
   | .ride _ v _ => v.super
   | .link v _ => v.super
   | .key | .keyUp _ => .anyString
@@ -461,7 +478,8 @@ theorem Val.keyed_super : ∀ v : Val, v.super.keyed = false
   | .ride (.move _) v _ => by simp only [Val.super, Val.keyed]; exact Val.keyed_super v
   | .ride .opened v _ => by simp only [Val.super, Val.keyed]; exact Val.keyed_super v
   | .ride .void v _ => by simp only [Val.super, Val.keyed]; exact Val.keyed_super v
-  | .ride .metadata v _ | .ride .deprecate v _ | .ride .ident v _ | .ride .type v _ | .ride .hide v _
+  | .ride .metadata v _ => by simp only [Val.super]; split <;> exact Val.keyed_super v
+  | .ride .deprecate v _ | .ride .ident v _ | .ride .type v _ | .ride .hide v _
   | .ride .lifts v _ | .ride .seals v _ | .ride (.sealed _) v _ | .ride .parent v _ | .ride .failed v _
   | .ride .acyclic v _ | .ride (.inverse _) v _ | .ride .gen v _ => by
     simp only [Val.super]; exact Val.keyed_super v
