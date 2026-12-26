@@ -485,7 +485,7 @@ class FuncBaseVal extends FeatureVal {
           // The TOP peer is DROPPED as the unit it is, and what a waiting maybe() read isn't driven twice.
           out = peer.isTop && (resolved.done || true === (this as any).waits) ? resolved :
             unite(te ? ctx.clone({ explain: ec(te, 'PEG') }) : ctx,
-              ...((this as any).joined ? [peer, resolved] : [resolved, peer]) as [Val, Val], 'func-' + this.funcname() + '/' + this.id)
+              resolved, peer, 'func-' + this.funcname() + '/' + this.id)
           propagateMarks(this, out)
 
           // A conflict with a template that arrives keeps its own place (ruling 119).

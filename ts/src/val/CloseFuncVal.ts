@@ -59,8 +59,6 @@ class CloseFuncVal extends FuncBaseVal {
   arrives: boolean
   // The seal is one a copy lifts from the template (ruling 164).
   lent: boolean
-  // That call met its template unsealed too, and a member meets the two's value from its own side.
-  joined = false
 
   constructor(
     spec: ValSpec,
@@ -81,9 +79,7 @@ class CloseFuncVal extends FuncBaseVal {
   }
 
   clone(ctx: AontuContext, spec?: ValSpec): Val {
-    const out = super.clone(ctx, { arrives: this.arrives, lent: this.lent, ...(spec ?? {}) } as any) as CloseFuncVal
-    out.joined = this.joined
-    return out
+    return super.clone(ctx, { arrives: this.arrives, lent: this.lent, ...(spec ?? {}) } as any)
   }
 
   funcname() {

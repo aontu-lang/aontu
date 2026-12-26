@@ -175,6 +175,9 @@ class Val {
         if (null != this._sid) {
             ;
             out._sid = this._sid;
+        }
+        if (null != this._org) {
+            ;
             out._org = this._org;
         }
         if (true === this[provenance_1.WRITTEN]) {

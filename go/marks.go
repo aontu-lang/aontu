@@ -120,9 +120,7 @@ func oneTemplate(a, b Val) Val {
 		return nil
 	}
 	spreadID(f)
-	out := clonePath(f, f.path).(*FuncVal)
-	out.joined = true
-	return out
+	return clonePath(f, f.path)
 }
 
 func meetTemplates(ctx *Ctx, a, b Val) Val {

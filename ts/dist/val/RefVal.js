@@ -284,9 +284,7 @@ function oneTemplate(a, b, ctx) {
         return undefined;
     }
     (0, Val_1.spreadId)(lent);
-    const out = lent.clone(ctx, { path: lent.path });
-    out.joined = true;
-    return out;
+    return lent.clone(ctx, { path: lent.path });
 }
 // Templates meet as one, but where a path leads out of either: there both stand, and each member reads them.
 function meetTemplates(a, b, ctx, why) {

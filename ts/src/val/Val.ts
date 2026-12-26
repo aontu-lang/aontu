@@ -366,6 +366,8 @@ abstract class Val {
     }
     if (null != (this as any)._sid) {
       ; (out as any)._sid = (this as any)._sid
+    }
+    if (null != (this as any)._org) {
       ; (out as any)._org = (this as any)._org
     }
 

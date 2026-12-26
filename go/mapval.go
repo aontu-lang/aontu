@@ -676,7 +676,11 @@ func (m *MapVal) Unify(peer Val, ctx *Ctx) Val {
 		}
 	}
 
-	sid := spreadID(spreadCj)
+	// A template is numbered once a member meets it, and copies made before that number their own.
+	var sid Val
+	if pm, ok := peer.(*MapVal); 0 < len(m.keys) || ok && 0 < len(pm.keys) {
+		sid = spreadID(spreadCj)
+	}
 	for _, k := range m.keys {
 		child := m.peg[k]
 		// Map marks ratchet onto children each pass (the

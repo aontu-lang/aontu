@@ -7,7 +7,6 @@ declare class CloseFuncVal extends FuncBaseVal {
     isCloseFunc: boolean;
     arrives: boolean;
     lent: boolean;
-    joined: boolean;
     constructor(spec: ValSpec, ctx?: AontuContext);
     make(_ctx: AontuContext, spec: ValSpec): Val;
     clone(ctx: AontuContext, spec?: ValSpec): Val;

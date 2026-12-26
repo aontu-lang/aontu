@@ -348,9 +348,7 @@ function oneTemplate(a: any, b: any, ctx: AontuContext): Val | undefined {
     return undefined
   }
   spreadId(lent)
-  const out = lent.clone(ctx, { path: lent.path })
-  out.joined = true
-  return out
+  return lent.clone(ctx, { path: lent.path })
 }
 
 

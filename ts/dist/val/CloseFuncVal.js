@@ -41,8 +41,6 @@ class CloseFuncVal extends FuncBaseVal_1.FuncBaseVal {
     constructor(spec, ctx) {
         super(spec, ctx);
         this.isCloseFunc = true;
-        // That call met its template unsealed too, and a member meets the two's value from its own side.
-        this.joined = false;
         this.arrives = true === spec.arrives;
         this.lent = true === spec.lent;
         this.validateArgs(spec.peg, 1);
@@ -54,9 +52,7 @@ class CloseFuncVal extends FuncBaseVal_1.FuncBaseVal {
         return new CloseFuncVal({ ...spec, arrives: this.arrives, lent: this.lent });
     }
     clone(ctx, spec) {
-        const out = super.clone(ctx, { arrives: this.arrives, lent: this.lent, ...(spec ?? {}) });
-        out.joined = this.joined;
-        return out;
+        return super.clone(ctx, { arrives: this.arrives, lent: this.lent, ...(spec ?? {}) });
     }
     funcname() {
         return 'close';

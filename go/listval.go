@@ -229,7 +229,10 @@ func (l *ListVal) met(peer Val, ctx *Ctx) Val {
 	}
 
 	inplace := out == l
-	sid := spreadID(spreadCj)
+	var sid Val
+	if pl, ok := peer.(*ListVal); 0 < len(l.peg) || ok && 0 < len(pl.peg) {
+		sid = spreadID(spreadCj)
+	}
 	own, asked, was := askedFirst(ctx, l, dbase, spreadCj)
 	if len(own) != len(l.peg) {
 		out.counted = nil
