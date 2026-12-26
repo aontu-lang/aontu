@@ -3969,13 +3969,13 @@ abbrev refDoc (y : Val) : Val := .map [("x", false, .path [.key "y"]), ("y", fal
 ```lean
 /-- `$.y` is declared as what the document holds at `y`: under
 `{"x": 1, "y": 1}` that is `integer & 1`, and the document is valid. -/
-example : vetP {} [] (refDoc .integer) (.map [("x", .integer 1), ("y", .integer 1)]) = .valid := by decide
+example : vetP {} [] (refDoc .integer) (.map [("x", .integer 1), ("y", .integer 1)]) = .valid := by decide +kernel
 ```
 
 <!-- test: quote spec/Aontu/Tour.lean -->
 ```lean
 /-- Under `{"x": 1, "y": 2}` it is `2`, which `x: 1` refuses. -/
-example : vetP {} [] (refDoc .integer) (.map [("x", .integer 1), ("y", .integer 2)]) = .invalid := by decide
+example : vetP {} [] (refDoc .integer) (.map [("x", .integer 1), ("y", .integer 2)]) = .invalid := by decide +kernel
 ```
 
 <!-- test: quote spec/Aontu/Tour.lean -->
@@ -3984,7 +3984,7 @@ example : vetP {} [] (refDoc .integer) (.map [("x", .integer 1), ("y", .integer 
 the two maps have the same members. -/
 example : vetP {} [] (refDoc .any)
     (.map [("x", .map [("a", .integer 1), ("b", .integer 2)]), ("y", .map [("b", .integer 2), ("a", .integer 1)])]) =
-      .valid := by decide
+      .valid := by decide +kernel
 ```
 
 <!-- test: quote spec/Aontu/Tour.lean -->
