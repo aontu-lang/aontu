@@ -871,7 +871,10 @@ The parent type of `%t` here is what `%s = {k: integer, b?: %s}` names. So
 its own `k`, and `{a: {b: 1}}` is `invalid`. This holds wherever a default
 holds the recursion: as its whole value, in a list or a template, in an arm
 of a choice, through a second name, and through a path to a recursive
-`type()`. The one exception is a path into the place it stands in, as in
+`type()`. A list's template is read at an element and lifted, as a map's is
+at a member, whether it names a recursion or not: with `%u = {k: 1}` and
+`x: *{a: [&: %u]}`, an element `{k: 3}` is `valid` and `{k: "s"}` is
+`invalid`. The one exception is a path into the place it stands in, as in
 `x: *{k: 1, b?: $.x}` or `x: *{k: 1, b?: ..x}`. That place holds the data
 as well as the default, so its lift stays unmade and data at `x.b` are
 `incomplete`. Ruling 169 set

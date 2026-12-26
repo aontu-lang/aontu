@@ -62,35 +62,60 @@ class SuperFuncVal extends FuncBaseVal {
 const PROBE = RESERVED_KEY_PREFIX + 'probe'
 
 
-// Ruling 40: a template reads its paths at a member, so the lift gives each one a member to read at.
+// Ruling 40: a template reads its paths at a member or an element, so the lift gives each one some to read at.
 function probeOf(ctx: AontuContext, v: any): Val | undefined {
-  if (true !== v.isMap) {
-    return undefined
-  }
-  const peg: Record<string, Val> = keyTable()
-  for (const k of Object.keys(v.peg)) {
-    const kid = probeOf(ctx, v.peg[k])
-    if (undefined !== kid) {
-      peg[k] = kid
+  if (true === v.isMap) {
+    const peg: Record<string, Val> = keyTable()
+    for (const k of Object.keys(v.peg)) {
+      const kid = probeOf(ctx, v.peg[k])
+      if (undefined !== kid) {
+        peg[k] = kid
+      }
+    }
+    const inner = probeAt(ctx, v.spread?.cj)
+    if (undefined !== inner) {
+      peg[PROBE] = inner
+    }
+    if (0 < Object.keys(peg).length) {
+      const out = new MapVal({ peg }, ctx)
+      out.optionalKeys = [...v.optionalKeys]
+      return out
     }
   }
-  const tmpl = v.spread?.cj
-  const inner = null == tmpl ? undefined : probeOf(ctx, tmpl)
-  if (undefined !== inner || (null != tmpl && unread(tmpl))) {
-    peg[PROBE] = inner ?? (true === tmpl.isMap ? new MapVal({ peg: keyTable() }, ctx) : top())
+  else if (true === v.isList) {
+    const kids: (Val | undefined)[] = v.peg.map((e: Val) => probeOf(ctx, e))
+    const inner = probeAt(ctx, v.spread?.cj)
+    if (undefined !== inner || kids.some((kid) => undefined !== kid)) {
+      return new ListVal({ peg: [...kids.map((kid) => kid ?? top()), ...undefined === inner ? [] : [inner]] }, ctx)
+    }
   }
-  return 0 < Object.keys(peg).length ? new MapVal({ peg }, ctx) : undefined
+  return undefined
 }
 
 
-// The member a template was read at is the template's lift.
-function unprobe(v: any): Val {
-  if (true === v.isMap) {
-    Object.keys(v.peg).forEach((k) => unprobe(v.peg[k]))
+function probeAt(ctx: AontuContext, tmpl: any): Val | undefined {
+  return null == tmpl ? undefined : probeOf(ctx, tmpl) ?? (!unread(tmpl) ? undefined :
+    true === tmpl.isMap ? new MapVal({ peg: keyTable() }, ctx) :
+      true === tmpl.isList ? new ListVal({ peg: [] }, ctx) : top())
+}
+
+
+// The member or the element a template was read at is the template's lift, and `was` is what was probed.
+function unprobe(v: any, was: any): Val {
+  if (true === v.isMap && true === was?.isMap) {
     if (undefined !== v.peg[PROBE]) {
-      v.spread.cj = v.peg[PROBE]
+      v.spread.cj = unprobe(v.peg[PROBE], was.spread.cj)
       delete v.peg[PROBE]
     }
+    Object.keys(v.peg).forEach((k) => unprobe(v.peg[k], was.peg[k]))
+  }
+  else if (true === v.isList && true === was?.isList) {
+    const at = was.peg.length
+    if (at < v.peg.length) {
+      v.spread.cj = unprobe(v.peg[at], was.spread.cj)
+      v.peg.length = at
+    }
+    v.peg.forEach((e: Val, i: number) => unprobe(e, was.peg[i]))
   }
   return v
 }
@@ -161,6 +186,10 @@ function superOf(ctx: AontuContext, v: any, arm?: Arm): Val {
     out.dirSealed = v.dirSealed
     if (null != v.spread?.cj) {
       out.spread.cj = superTemplate(ctx, v.spread.cj, arm)
+      // A template that stays a path is read at an element alone, so the list waits for one as it did.
+      if (true === out.spread.cj.isRef && 0 === peg.length) {
+        out.dc = v.dc
+      }
     }
     return v.place(out)
   }

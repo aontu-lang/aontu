@@ -307,7 +307,14 @@ The same holds for a recursion in a list or a template, in an arm of a
 choice, through a second name, and through a path to a recursive `type()`.
 A recursive name as the template of a list the default holds, as in
 `x: *{a: [&: %t]}`, took any element, and refuses one outside its parent
-type. `aontu subsume` compares two such defaults by what the names lift to,
+type. So does a list's template that names no recursion, by a name or by a
+path. With `%u = {k: 1}` and `x: *{a: [&: %u]}`, the data
+`{"x": {"a": [{"k": "s"}]}}` were `valid`, and are `invalid` now, as they
+were where the document writes `[&: {k: 1}]`. In `x: *{v: 1, k?: [&: $.x]}`,
+whose template names the place it stands in, elements under `x.k` were
+`valid` and are `incomplete`, as members are for `k?: $.x`. An optional
+member of a default that holds a map with such a template may be left out of
+the data, where the engines made it required. `aontu subsume` compares two such defaults by what the names lift to,
 where it called any two with names spelled alike equal. What `super($.N)`
 prints, and what it takes where a document writes it, stay as they were.
 

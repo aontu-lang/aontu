@@ -1208,6 +1208,10 @@ func superOf(path []string, v Val, arm liftArm) Val {
 		out.closed, out.dirSealed = tv.closed, tv.dirSealed
 		if tv.spread != nil {
 			out.spread = superTemplate(append(cp(path), "&"), tv.spread, arm)
+			// A template that stays a path is read at an element alone, so the list waits for one as it did.
+			if isRef(out.spread) && 0 == len(elems) {
+				out.dc = tv.dc
+			}
 		}
 		return out
 

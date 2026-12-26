@@ -346,7 +346,7 @@ class PrefVal extends FeatureVal_1.FeatureVal {
         // Under vet the root is a meet, which holds the declared names alone; a path is found in the schema's own tree.
         const root = (ref) => undefined === ref.aliasKey ? ctx._ownroot ?? ctx.root : ctx.root;
         return undefined === read ? placed(this.superpeg, ctx, this.path) :
-            (0, SuperFuncVal_1.unprobe)((0, SuperFuncVal_1.superOf)(ctx, read, (ref) => (0, RecurseVal_1.recursionAt)(root(ref), ref)?.lift(ctx) ?? stays(ref)));
+            (0, SuperFuncVal_1.unprobe)((0, SuperFuncVal_1.superOf)(ctx, read, (ref) => (0, RecurseVal_1.recursionAt)(root(ref), ref)?.lift(ctx) ?? stays(ref)), own);
     }
     // Only a path to a place outside the default: one into it, a peer alone can answer.
     waitsForPath(ctx) {
