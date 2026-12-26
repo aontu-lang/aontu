@@ -486,6 +486,193 @@ def templateChoiceCases : List (Decls × Val × Data) :=
     [doc (orZ (pack h (of (qr two two) (qr (int 3) two)))) "q" j', doc (orZ (c .copy [pack h (of (qr one two) (qr one two))])) "r" j',
       doc (waits (pack h (or2 (qr one two) (qr one (int 3))))) "r" [], doc (orZ (pack h (or2 (qr one two) (qr one (int 3))))) "r" []]
 
+/-- What a generator's template or a spread lands on. A generator makes a
+member for each its source gives: none for one that is marked, that is
+optional and gives nothing, that a `filter` drops or that names nothing. A
+spread meets each that stands at its place, a hidden one too, but none that
+names nothing. `t` is a template that reads itself, and with `u` the cycle
+passes `y`, which reads the member the template would make. A list closes up
+over a hidden element, so what stands after one is read at the place before
+it, and no path leads to the hidden one. -/
+def landedCases : List (Decls × Val × Data) :=
+  let one : Val := int 1
+  let two : Val := int 2
+  let e : Val := m []
+  let hid : Val := hide one
+  let gone : Val := c .maybe [p ["q"]]
+  let k (v : Val) : Val := m [("k", v)]
+  let kl (v w : Val) : Val := m [("k", v), ("l", w)]
+  let opt (v : Val) : Val := key "k" true v
+  let t : Val := m [("a", rel 1 ["a"])]
+  let u : Val := m [("a", p ["y"])]
+  let pack (s : Val) (t : Val := t) : Val := c .pack [s, t]
+  let each (s : Val) (t : Val := t) : Val := c .each [s, t]
+  let sp (fs : List (String × Bool × Val)) (t : Val := t) : Val := .map fs (some t) false
+  let ls (vs : List Val) (t : Val := u) : Val := .list vs (some t) false
+  let waits (v : Val) : Val := .select (p ["i"]) [(two, v)] (some (m [("z", one)]))
+  let doc (v : Val) (rest : List (String × Val) := []) : Decls × Val × Data := ([], atX v rest, dm [])
+  let back (v : Val) (at' : List Seg) (rest : List (String × Val) := []) : Decls × Val × Data :=
+    ([], atX v (("y", c .maybe [.path (.key "x" :: at' ++ [.key "a"])]) :: rest), dm [])
+  let three (f : Val → Decls × Val × Data) (v : Val) : List (Decls × Val × Data) :=
+    [f v, f (orZ v), (let (ds, s, _) := f (waits v); (ds, .meet s (m [("i", .integer)]), dm [("i", j 2)]))]
+  let two' (f : Val → Decls × Val × Data) (v : Val) : List (Decls × Val × Data) := [f v, f (orZ v)]
+  let none : List Val := [k hid, k (type one), k (.meet one (hide .any)), k (.select one [(one, hid)] (some two)), opt .integer, opt e,
+    opt hid, .filter (k one) two, .meet (k one) (k (hide .integer)), gone]
+  let some' : List Val := [opt one, opt (k one), kl hid one, .meet (opt .integer) (opt one), hide (k hid), c .copy [k hid],
+    .filter (kl one two) two, .or [(0, k hid), (0, k one)]]
+  none.flatMap (three fun v => doc (pack v)) ++ some'.flatMap (three fun v => doc (pack v)) ++
+    [k hid, opt .integer, kl hid one].flatMap (three fun v => doc (each v)) ++
+    [([("c", k hid)], atX (pack (.alias "c")), dm []), doc (pack (p ["s"])) [("s", k hid)], doc (pack (p ["s"])) [("s", kl hid one)],
+      doc (pack (k (p ["s"]))) [("s", hid)], doc (pack (opt (p ["s"]))) [("s", one)], doc (pack (lst [str "k", hide (str "l")])),
+      ([], atX (pack (p ["s"])) [("s", opt .integer)], dm [("s", dm [("k", j 1)])]),
+      ([], atX (pack (.filter (k (p ["j"])) one)) [("j", .integer)], dm [("j", j 1)]),
+      ([], atX (pack (.filter (k (p ["j"])) one)) [("j", .integer)], dm [("j", j 2)])] ++
+    (three (fun v => back v [.key "k"]) (pack (k hid) u)) ++ (three (fun v => back v [.key "l"]) (pack (kl hid one) u)) ++
+    (three (fun v => back v [.idx 0]) (each (lst [hid, one]) u)) ++ (three (fun v => back v [.idx 1]) (each (lst [hid, one]) u)) ++
+    (three (fun v => back v [.idx 0]) (each (lst [gone, one]) u)) ++ (three (fun v => back v [.idx 0]) (each (lst [one]) (hide u))) ++
+    (three (fun v => back v [.key "k"]) (pack (k one) (hide u))) ++
+    [sp [("k", false, hide e)], sp [("k", true, e)]].flatMap (three doc) ++
+    (two' (fun v => back v [.key "k"]) (sp [("k", false, gone)] u)) ++
+    (three (fun v => back v [.key "k"]) (.meet (.filter (k one) two) (sp [] u))) ++
+    [ls [hide e, e], lst [hid, u], lst [hide u, one]].flatMap
+      (fun v => [0, 1].flatMap fun i => three (fun v => back v [.idx i]) v) ++
+    ([0, 1].flatMap fun i => two' (fun v => back v [.idx i]) (ls [gone, e])) ++ three doc (lst [hide t, one]) ++ (three (fun v => back v []) (c .apply [gone, u])) ++ (three (fun v => back v []) (c .apply [one, u])) ++
+    (two' (fun v => back v []) (.select gone [(one, u)] (some two))) ++
+    [back (c .apply [p ["g"], u]) [] [("g", gone)], back (orZ (c .apply [p ["g"], u])) [] [("g", gone)]]
+
+/-- What a choice, a call or a term beside a member leaves out of a
+generator's source or a spread's reach, read as `landedCases` reads it: a
+choice that collapses into a marked arm, a mark a call hands on, a spread
+whose every arm is marked, a `nil`, and a `filter` over what a path leads to.
+A check leaves out nothing, so a template lands on an optional one. What
+follows an element that only could leave its list stands where evaluation
+puts it. What follows one that does closes up in a result of a waiting
+`match` too. -/
+def leftOutCases : List (Decls × Val × Data) :=
+  let one : Val := int 1
+  let two : Val := int 2
+  let e : Val := m []
+  let hid : Val := hide one
+  let nl : Val := .void
+  let gone : Val := c .maybe [p ["q"]]
+  let k (v : Val) : Val := m [("k", v)]
+  let u : Val := m [("a", p ["y"])]
+  let or2 (a b : Val) : Val := .or [(0, a), (0, b)]
+  let pack (s : Val) : Val := c .pack [s, u]
+  let sp (fs : List (String × Bool × Val)) (t : Val := u) : Val := .map fs (some t) false
+  let ls (vs : List Val) : Val := .list vs (some u) false
+  let waits (v : Val) : Val := .select (p ["i"]) [(two, v)] (some (m [("z", one)]))
+  let back (at' : List Seg) (v : Val) (rest : List (String × Val) := []) : Decls × Val × Data :=
+    ([], atX v (("y", c .maybe [.path (.key "x" :: at' ++ [.key "a"])]) :: rest), dm [])
+  let three (f : Val → Decls × Val × Data) (v : Val) : List (Decls × Val × Data) :=
+    [f v, f (orZ v), (let (ds, s, _) := f (waits v); (ds, .meet s (m [("i", .integer)]), dm [("i", j 2)]))]
+  let two' (f : Val → Decls × Val × Data) (v : Val) : List (Decls × Val × Data) := [f v, f (orZ v)]
+  let atK := back [.key "k"]
+  let atI (i : ℕ) := back [.idx i]
+  let result (i : ℕ) (n : Data) : Decls × Val × Data :=
+    let (ds, s, _) := atI i (orZ (c .each [.select (p ["i"]) [(two, lst [hid, two])] (some (lst [])), u]))
+    (ds, .meet s (m [("i", .integer)]), dm [("i", n)])
+  [k (or2 hid nl), k (or2 (type one) nl), k (c .move [hide .integer]), k (c .pref [hide .integer]), k (c .maybe [hid]),
+      sp [("k", false, e)] (or2 (hide .any) (hide .integer))].flatMap (fun s => three atK (pack s)) ++
+    ["k", "l"].flatMap (fun s => two' (fun v => back [.key s] v [("s", m [("k", one), ("l", two)])]) (pack (.filter (p ["s"]) two))) ++
+    ["k", "l"].flatMap (fun s => two' (back [.key s]) (sp [("k", false, nl), ("l", false, e)])) ++
+    [sp [("k", false, .meet gone .any), ("l", false, e)], sp [("k", true, .len two), ("l", false, e)],
+      sp [("k", true, .must (k one) "m"), ("l", false, e)], .meet (k (hide (.when .any (k one) none))) (sp [])].flatMap (two' atK) ++
+    ([ls [nl, e], ls [gone, e], lst [c .maybe [hid], u], lst [.select one [(one, hid)] (some two), u],
+      lst [.select one [(one, two)] (some hid), u]].flatMap fun v => [0, 1].flatMap fun i => two' (atI i) v) ++
+    [result 0 (j 2), result 0 (j 1), result 1 (j 2)]
+
+/-- A generator's source that a `filter` gives, whose condition reads beneath
+the generator's place, by a path from the top or from the member it tries,
+through a neighbour, and behind a path or a name; in an arm, a default and a
+result of a waiting `match`; and the subject of a `match` there that a
+`maybe()` forgives. Ruling 141 makes each a cycle. A condition that reads
+beside the place closes none. -/
+def sourceConditionCases : List (Decls × Val × Data) :=
+  let one : Val := int 1
+  let made : Val := m [("v", one)]
+  let k : Val := m [("k", one)]
+  let xb : Val := p ["x", "b"]
+  let each (s : Val) : Val := c .each [s, one]
+  let pack (s : Val) : Val := c .pack [s, made]
+  let near : Val := each (.filter (lst [one]) (rel 1 ["b"]))
+  let forgiven : Val := each (.select (c .maybe [xb]) [(one, lst [one])] (some (lst [one])))
+  let waits (v : Val) (n : Data) : Decls × Val × Data :=
+    ([], atX (.select (p ["j"]) [(int 2, v)] (some (m [("z", one)]))) [("j", .integer)], dm [("j", n)])
+  let doc (v : Val) (rest : List (String × Val) := []) : Decls × Val × Data := ([], atX v rest, dm [])
+  let byY : Val := pack (.filter k (p ["y"]))
+  let y : List (String × Val) := [("y", p ["x", "k"])]
+  [doc (each (.filter (lst [one]) xb)), doc near, doc (orZ near), doc (.pref 1 near), waits near (j 1), waits near (j 2),
+    doc (pack (.filter k (rel 1 ["b"]))), doc byY y, doc (orZ byY) y, doc (m [("m", near), ("b", one)]),
+    doc (m [("m", each (.filter (lst [one]) (rel 2 ["b"]))), ("b", one)]),
+    doc (each (p ["s"])) [("s", .filter (lst [one]) xb)], ([("c", .filter (lst [one]) xb)], atX (each (.alias "c")), dm []),
+    doc (pack (p ["s"])) [("s", .filter k (p ["x", "k", "v"]))], doc forgiven, waits forgiven (j 1),
+    doc (each (.filter (lst [one]) (p ["w", "b"]))) [("w", m [("b", one)])],
+    doc (pack (p ["s"])) [("s", .filter k (p ["w"])), ("w", one)]]
+
+/-- A generator's template that reads the member it makes, or another it
+makes, whole or a member it doesn't write otherwise: bare, forgiven, copied,
+and in an arm; on its own, in an arm, and in a result of a waiting `match`.
+One that reads a member its template writes beside closes no cycle. -/
+def ownMemberCases : List (Decls × Val × Data) :=
+  let one : Val := int 1
+  let k : Val := m [("k", one)]
+  let kl : Val := m [("k", one), ("l", one)]
+  let xk : Val := p ["x", "k"]
+  let pack (s t : Val) : Val := c .pack [s, t]
+  let each (t : Val) : Val := c .each [lst [one], t]
+  let reads (at' : List Seg) (n : String) : Val := m [("v", .path (.key "x" :: at' ++ [.key n])), ("w", one)]
+  let waits (v : Val) (n : Data) : Decls × Val × Data :=
+    ([], atX (.select (p ["j"]) [(int 2, v)] (some (m [("z", one)]))) [("j", .integer)], dm [("j", n)])
+  let doc (v : Val) : Decls × Val × Data := ([], atX v, dm [])
+  [pack k xk, each (.path [.key "x", .idx 0]), pack kl (p ["x", "l"]), pack k (c .maybe [xk]), pack k (c .copy [xk]),
+      pack k (.or [(0, xk), (0, one)]), pack k (rel 1 ["k"]), pack k (reads [.key "k"] "v"), pack kl (reads [.key "l"] "v"),
+      pack k (reads [.key "k"] "w"), each (reads [.idx 0] "w"), pack kl (reads [.key "l"] "w"), orZ (pack k xk),
+      orZ (pack k (reads [.key "k"] "v")), orZ (pack k (reads [.key "k"] "w"))].map doc ++
+    [waits (pack k xk) (j 1), waits (pack k xk) (j 2), waits (pack k (reads [.key "k"] "w")) (j 2)]
+
+/-- The forms the reference and the changelog write out, where no list above
+has them: a template that reads its own member, through a `maybe()` and an
+operation too, with no member to land on but the data's; a copy of what
+stands beneath it; a pattern; a `match` that takes the member it's handed;
+a name that holds a choice, used once and twice; and an arm that reads
+beneath the choice's own place. -/
+def writtenOutCases : List (Decls × Val × Data) :=
+  let one : Val := int 1
+  let a : Val := rel 1 ["a"]
+  let y : Val := p ["y"]
+  let xa : Val := p ["x", "a"]
+  let k : Val := m [("k", one)]
+  let lands (v : Val) : Val := atX (ms [("k", m [])] (m [("a", v)]))
+  let handed : Val := c .pack [m [("q", one), ("r", int 2)], m [("b", .select .hole [(one, y)] (some one))]]
+  let use : Val := .alias "c"
+  let ways : Decls := [("c", .or [(0, m [("a", rel 1 ["b"]), ("b", one)]), (0, m [("a", one), ("b", a)])])]
+  [lands (.or [(0, c .maybe [a]), (0, int 3)]), lands (c .plus [a, one]), lands a, atX (ms [] (m [("a", a)])),
+      m [("a", .meet (m [("t", k)]) (c .copy [p ["a", "t"]]))],
+      atX (.select one [(y, m [("a", one)])] (some (m [("a", int 2)]))) [("y", xa)],
+      atX (orZ handed) [("y", c .maybe [p ["x", "q", "b"]])], atX (orZ handed) [("y", c .maybe [p ["x", "r", "b"]])],
+      atX handed [("y", p ["x", "q", "b"])], atX handed [("y", p ["x", "r", "b"])],
+      m [("n", .or [(0, .meet (m [("a", k)]) (p ["n", "a"])), (0, int 3)])],
+      atX (.or [(0, m [("a", xa)]), (0, m [("a", one)])])].map (fun v => ([], v, dm [])) ++
+    [([], atX (ms [] (m [("a", a)])), dm [("x", dm [("k", dm [])])]), (ways, atX use, dm []), (ways, atX (.meet use use), dm [])]
+
+/-- A generator's source, or a map beside a spread, through a path that steps
+off the top, which names nothing, or out of a name's body, which reads from
+where the name is used. -/
+def stepsOutCases : List (Decls × Val × Data) :=
+  let one : Val := int 1
+  let t : Val := m [("a", rel 1 ["a"])]
+  let k : Val := m [("k", one)]
+  let ks : Val := m [("k", m [])]
+  let hidden (v : Val) : Val := m [("k", .ride .hide v [])]
+  let made (up : Nat) : Val := c .pack [rel up ["q"], t]
+  let spread (up : Nat) : Val := .meet (ms [] t) (rel up ["q"])
+  let use : Val := .alias "c"
+  let named (body x q : Val) : Decls × Val × Data := ([("c", body)], atX x [("q", q)], dm [])
+  [([], atX (orZ (made 2)) [("q", k)], dm []), ([], atX (orZ (spread 2)) [("q", ks)], dm []),
+    named (made 1) use k, named (made 1) (orZ use) k, named (made 1) use (hidden one), named (m [("b", made 2)]) (orZ use) k,
+    named (spread 1) use (hidden (m [])), named (spread 1) (orZ use) ks]
+
 /-- The rows of a cycle in an arm, with their header. -/
 def armCycleRows : IO Unit := do
   IO.println "# A cycle that one arm of a choice closes is the schema's error, whatever the"
@@ -504,12 +691,19 @@ def armCycleRows : IO Unit := do
   IO.println "# call's own place through a path or a result. Then an `each` over members that"
   IO.println "# exclude each other, which makes as many elements as stand together, a"
   IO.println "# relative path as a template or a condition, and names whose body holds a"
-  IO.println "# choice, which each use of one makes for itself, beside a `match` too. Last"
+  IO.println "# choice, which each use of one makes for itself, beside a `match` too. Then"
   IO.println "# a `match` in a generator's template, which is read where the template lands."
+  IO.println "# Then the members a generator's template or a spread lands on: none that is"
+  IO.println "# absent, nor for a generator one that is hidden, that is optional and gives"
+  IO.println "# nothing, or that a `filter` drops. Last a condition in a generator's source"
+  IO.println "# that reads beneath the generator's place (ruling 141), a template that reads"
+  IO.println "# the member it makes, the forms the reference and the changelog write out, and"
+  IO.println "# a source whose path steps off the top or out of a name's body."
   pathRows "ac" (armFormCases ++ armPlaceCases ++ armGeneratorCases ++ resultArmCases ++ severalChoiceCases ++
     noArmCycleCases ++ nothingStandsCases ++ dataArmCases ++ lostPathCases ++ furtherDownCases ++ madeLaterCases ++
     armResultCases ++ otherResultCases ++ ledResultCases ++ sourceByPathCases ++ resultSourceCases ++ countedCases ++
-    namedChoiceCases ++ templateChoiceCases)
+    namedChoiceCases ++ templateChoiceCases ++ landedCases ++ leftOutCases ++
+    sourceConditionCases ++ ownMemberCases ++ writtenOutCases ++ stepsOutCases)
 
 /-- What those that close no cycle write. -/
 def armCycleGenRows : IO Unit := do

@@ -5039,10 +5039,10 @@ until the phase that encodes it lands.
 
 139. **A generator beneath its own place in one arm of a choice.**
    Raised by #1228 while building ruling 134.
-   `a: {t: {k: {}}} & (pack($.a.t, {x: 1}) | {z: 1})` is `path_cycle`
-   in both engines, whose rule reads every term a place holds, a
-   choice's arms among them. The definition drops the failing arm and
-   keeps `{z: 1}`, so the document is `valid`. **Ruled 2026-12-10 (the
+   `a: {t: {k: {}}} & (pack($.a.t, {x: 1}) | {z: 1})` is `path_cycle` in
+   both engines, whose rule reads every term a place holds, a choice's
+   arms among them. The definition drops the failing arm and keeps
+   `{z: 1}`, so the document is `valid`. **Ruled 2026-12-10 (the
    project's owner): the document is refused.** A cycle in any arm is
    the schema's error, as `a: $.a | 1` already is in all three. The
    definition moves, and both engines stand. **Built 2026-12-26** in all
@@ -5066,47 +5066,59 @@ until the phase that encodes it lands.
    template gives counts as the other side of one more choice (`RESULT`
    and `GIVEN` in `ts/src/cycle.ts`). What a generator, a `filter`, or
    an `apply` reads of its source carries that mark only inside another
-   call. No `match` counts as making a member there either.
-   The search runs again over every path that's left once the tree
-   settles, and a result the schema does take can still close a cycle
-   that neither run sees (decision 143).
-   Seven points were left to the build. A path to a place where nothing
-   stands names nothing (decision 104 and the `own-place-*` rows of
-   `test/spec/pref.tsv`), so a read counts only in the arms in which a
-   term stands at the place it names (`Decls.standsAt`): `n: $.n.a | 3`
-   is 3, and `n: {a: 1} & ($.n.a | {b: 1})` is a cycle. The source of a
-   generator, and of a `filter`, counts whether anything stands there or
-   not, as decision 134 has it. An `each` makes as many elements as
-   members of its source stand there together, so its second element
-   counts only in the arms that give the source two members
-   (`Decls.keysF`). Each use of a name is a choice of its own, as if its
-   body stood there, while one template or one path is one choice by
-   however many ways it lands (`Standing.pos`). A member that only the
-   data writes can close a cycle through a template that lands on it,
-   which is the data's error (`Decls.cyclicD`, `Verdict.closing`); a
-   template in a result that waits stays the data's too (decision 124),
-   until ruling 165 of `sketch/LANG-REFINEMENT-PLAN.0.md` (#1275) is
-   built. A `match` in a generator's template takes its result where the
-   template lands, by the member it's handed, the keys there, and what
-   stands at the places it reads in the arms that lead there
-   (`Decls.readAt`, `Decls.landsAt`), so one member can close a cycle
-   that another doesn't. The engines ask the settled tree instead
-   (`opens` in `ts/src/cycle.ts`). Where it doesn't say what such a
-   `match` chooses by, a member of a source that waits, or one beside it
-   in a result still to be taken, they leave it to evaluation, and miss a
-   cycle that the definition refuses until the data bring it out
-   (decision 143). And the condition of a `filter` that is a generator's
-   source is read as any other `filter`'s, which is decision 141's for a
-   condition; the members of a source wait for that decision's own
-   build. The rows from `ac0` on of `test/spec/def-path.tsv` and of
-   `test/spec/def-gen.tsv` hold all three. The search settles what the
-   rounds lost the path of as well: the calls of a spread's template in
-   both engines (#1322), a spread that is a path in a sealed or marked
-   map there (#1272), and in the definition the cycles of #1269 and
-   #1273, the second tables of #1203 and #1206, and those of #1183. One
-   reading of decision 158's moves: a selection is labelled by its
-   subject and patterns with each path as its name, in an arm too, so
-   two equal ones in one arm take one result (`choiceLabel`).
+   call. No `match` counts as making a member there either. The search
+   runs again over every path that's left once the tree settles, and a
+   result the schema does take can still close a cycle that neither run
+   sees (decision 143). Eight points were left to the build. A path to a
+   place where nothing stands names nothing (decision 104 and the
+   `own-place-*` rows of `test/spec/pref.tsv`), so a read counts only in
+   the arms in which a term stands at the place it names
+   (`Decls.standsAt`): `n: $.n.a | 3` is 3, and
+   `n: {a: 1} & ($.n.a | {b: 1})` is a cycle. The source of a generator,
+   and of a `filter`, counts whether anything stands there or not, as
+   decision 134 has it. An `each` makes as many elements as members of
+   its source stand there together, so its second element counts only in
+   the arms that give the source two members (`Decls.keysF`). Each use
+   of a name is a choice of its own, as if its body stood there, while
+   one template or one path is one choice by however many ways it lands
+   (`Standing.pos`). A member that only the data writes can close a
+   cycle through a template that lands on it, which is the data's error
+   (`Decls.cyclicD`, `Verdict.closing`); a template in a result that
+   waits stays the data's too (decision 124), until ruling 165 of
+   `sketch/LANG-REFINEMENT-PLAN.0.md` (#1275) is built. A `match` in a
+   generator's template takes its result where the template lands, by
+   the member it's handed, the keys there, and what stands at the places
+   it reads in the arms that lead there (`Decls.readAt`,
+   `Decls.landsAt`), so one member can close a cycle that another
+   doesn't. The engines ask the settled tree instead (`opens` in
+   `ts/src/cycle.ts`). Where it doesn't say what such a `match` chooses
+   by, a member of a source that waits, or one beside it in a result
+   still to be taken, they leave it to evaluation, and miss a cycle that
+   the definition refuses until the data bring it out (decision 143). A
+   generator's template stands only at the members its source gives, so
+   at none that is marked, that is optional and gives nothing, or that a
+   `filter` drops, and a spread's at each member there but an absent one
+   or a `nil`. Where a term leaves that open, the terms at the place are
+   read together in the arms that lead there (`Decls.given`). An element
+   that leaves its list stands where no path leads, and the others close
+   up (`Decls.elementsAt`). Before evaluation the engines count a member
+   only where every term that writes it gives it for certain, and an
+   element only where each before it surely stays or leaves (`stepsAt`,
+   `stepsOf` and `written` in `ts/src/cycle.ts`). The search after
+   evaluation reads the rest, and a member that a `match` still waiting
+   could hide or leave absent is the data's to say (decision 143). And
+   the condition of a `filter` that is a generator's source is read as
+   any other `filter`'s, which is decision 141's for a condition; the
+   members of a source wait for that decision's own build. The rows from
+   `ac0` on of `test/spec/def-path.tsv` and of `test/spec/def-gen.tsv`
+   hold all three. The search settles what the rounds lost the path of
+   as well: the calls of a spread's template in both engines (#1322), a
+   spread that is a path in a sealed or marked map there (#1272), and in
+   the definition the cycles of #1269 and #1273, the second tables of
+   #1203 and #1206, and those of #1183. One reading of decision 158's
+   moves: a selection is labelled by its subject and patterns with each
+   path as its name, in an arm too, so two equal ones in one arm take
+   one result (`choiceLabel`).
 
 140. **A `match` or an `apply` over its own whole place.** Raised by
    #1229 while building ruling 134.

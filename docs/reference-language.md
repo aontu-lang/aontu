@@ -2727,11 +2727,14 @@ the arm drops out. Where something does, as in
 engine refuses the document. What a generator or a spread's template
 gives a member stands there too, so both
 `x: {a: pack({k: 1}, $.x.b), b: .a.k}` and `x: {k: {}, &: {a: .a}}` are
-cycles. A `match` in a template takes its result where the template
-lands: `x: pack({q: 1, r: 2}, {b: match(_, 1, $.y, 1)})` is a cycle
-beside `y: $.x.q.b`, and none beside `y: $.x.r.b`. A cycle that only a
-member in the data closes, `{"x": {"k": {}}}` for `x: {&: {a: .a}}`, is
-the data's error, `invalid`.
+cycles. A generator makes nothing for a hidden member of its source, or
+for an optional one that generates nothing, so
+`x: pack({k: hide(1)}, {a: .a})` closes none. A `match` in a template
+takes its result where the template lands:
+`x: pack({q: 1, r: 2}, {b: match(_, 1, $.y, 1)})` is a cycle beside
+`y: $.x.q.b`, and none beside `y: $.x.r.b`. A cycle that only a member
+in the data closes, `{"x": {"k": {}}}` for `x: {&: {a: .a}}`, is the
+data's error, `invalid`.
 
 **A `match` the data decides stands for every result it could take.**
 A cycle that any of its results closes is the schema's error, whatever

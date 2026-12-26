@@ -129,6 +129,20 @@ What's left, each in an issue of its own:
   the data (#1232). `x: match($.k, 2, pack({q: 1}, {c: 1, b: match((.c),
   1, $.y, 1)}), {z: 1})` beside `k: integer` and `y: maybe($.x.q.b)` is
   an `error` there, and in both engines `invalid` once `k` is 2.
+- A member that a waiting `match` could hide or leave absent, in a
+  generator's source or beside a spread: the definition refuses a cycle
+  at it, and both engines leave it to the data (#1232). In an arm, and
+  in a result that isn't taken, they also leave open the members of a
+  source whose spread holds a mark, and those of two lists that meet
+  where an element could leave one.
+- Both engines make a generator's member for an absent one of a map, and a
+  spread's template lands on one that a path leaves absent (#1330). A
+  template that reads its own place is a cycle there in both, in an arm
+  as at the top, and none in the definition.
+- Where a meet leaves a hidden value of an element that was a choice or a
+  default, both engines drop the element, and still find a cycle at the
+  written positions after it (#1299): evaluation does at the top, and the
+  search in an arm.
 
 ## Ruling 143: begun, not pushed
 

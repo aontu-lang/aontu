@@ -18,6 +18,8 @@ const HOLDERS = new Set([...RIDERS, 'copy', 'move', 'pref', 'super']);
 const ASKS = new Set(['acyclic', 'inverse', 'relate', 'path', 'gen', 'key', 'index', 'outer', 'maybe']);
 // A generator merges what it makes into its own place, so its source is read before any member there (ruling 134).
 const MAKERS = new Set(['pack', 'each', 'apply', 'emit']);
+// Before the index of an element that leaves its list, where no path leads.
+const LEFT = '\u0001';
 const OPEN = 1;
 const DONE = 2;
 // What a value holds: a reference, a path among them, a template with a path in it, and of a name, a choice.
@@ -42,7 +44,7 @@ function aliasCycle(ctx, root) {
     const found = closed(ctx, root);
     if (undefined !== found) {
         const nil = (0, err_1.makeNilErr)(ctx, 'path_cycle', found.ref);
-        nil.path = found.at;
+        nil.path = asWritten(found.at);
         return nil;
     }
     return undefined;
@@ -54,13 +56,16 @@ function aliasCycle(ctx, root) {
 function resultCycle(ctx, res) {
     const known = new Map();
     // What reads alike at a place is one value there, so that a choice in it is one choice.
-    const alike = (v, at, what, make) => {
+    const alike = (v, from, what, make) => {
+        const at = asWritten(from);
         const id = v.id + idOf(at) + ' ' + what;
-        known.has(id) || known.set(id, make());
+        known.has(id) || known.set(id, make(at));
         return known.get(id);
     };
+    const members = (v, at) => alike(v, at, 'members', (at) => membersOf(ctx, v, at));
     const found = closed(ctx, res, {
-        match: (v, at) => alike(v, at, 'match', () => {
+        members,
+        match: (v, at) => alike(v, at, 'match', (at) => {
             const match = idOf(at) === idOf(v.path) ? v : (0, PrefVal_1.placed)(v, ctx, at);
             // The data supplies what one reads at its own place.
             const taken = match.readsOwn() ? undefined : match.settledOn(ctx);
@@ -74,22 +79,23 @@ function resultCycle(ctx, res) {
             };
         }),
         hand: (v, at, step) => {
-            const member = alike(v, at, 'members', () => membersOf(ctx, v, at)).get(step);
+            const member = members(v, at).get(asWritten([step])[0]);
             return undefined === member ? v.peg[1] : alike(v, at, '=' + member.canon, () => (0, PlaceVal_1.fillPlace)(v.peg[1], member, ctx));
         },
     });
     if (undefined !== found) {
-        (0, err_1.makeNilErr)(ctx, 'path_cycle', found.ref).path = found.at;
+        (0, err_1.makeNilErr)(ctx, 'path_cycle', found.ref).path = asWritten(found.at);
     }
 }
 // The members a generator hands its template, by the step each lands at: those the schema settles.
 function membersOf(ctx, call, at) {
-    const from = Object.assign(ctx.clone({ err: [], path: at, collect: true }), { untaken: undefined, taken: new Map() });
+    const from = Object.assign(ctx.clone({ err: [], path: at, collect: true }), { untaken: undefined, taken: new Map(), argsnap: true });
     const source = (0, admission_1.trialMeet)(from, (0, PrefVal_1.placed)(call.peg[0], from, at), (0, top_1.top)());
     const all = true === call.isApplyFunc ? [{ key: '', val: source }] :
         true === call.isPackFunc ? (0, PackFuncVal_1.packMembers)(from, source, undefined) :
             (0, members_1.bagMembers)(source, from)?.map(({ val }, i) => ({ key: '' + i, val }));
-    return new Map((Array.isArray(all) ? all : []).filter(({ val }) => true === val.done && true !== val.isNil)
+    return new Map((Array.isArray(all) ? all : [])
+        .filter(({ val }) => true === val.done && true !== val.isNil && true !== val.isAbsent)
         .map(({ key, val }) => [key, val]));
 }
 // Whether a tree holds what a value reads, a kind the data fills too.
@@ -283,7 +289,7 @@ function add(map, id, path) {
 function graph(root, open, by) {
     return {
         root, open, by, names: namesOf(root), holds: new Map(), places: new Map(), reads: new Map(), ways: new Map(),
-        stands: new Map(), left: 100 * LIMIT, on: 0, low: Infinity, loose: []
+        stands: new Map(), gone: new Map(), kept: new Map(), left: 100 * LIMIT, on: 0, low: Infinity, loose: []
     };
 }
 // What is asked for on the way to itself isn't whole yet: `low` is the outermost such one, by how deep it's built.
@@ -499,15 +505,18 @@ function stand(g, at, t) {
         v.peg.forEach((_, i) => 0 < i && asks.push(i));
     }
     else if (true === v.isApplyFunc && true === v.peg[1]?.isVal) {
-        stand(g, at, {
-            ...t, v: handedTo(g, v, at.path, ''), inner: true, called: t.called || !t.made, laid: true
-        });
+        // A call on an absent argument is no call.
+        if (!lacks(g, v.peg[0], at.path) || true === g.open?.members(v, at.path).has('')) {
+            stand(g, at, {
+                ...t, v: handedTo(g, v, at.path, ''), inner: true, called: t.called || !t.made, laid: true
+            });
+        }
         asks.push(0);
     }
     else if (true === v.isMap || true === v.isList || 0 < templates(v).length || 0 !== holds(g, v)) {
         at.terms.push(t);
     }
-    else {
+    else if (true !== v.isAbsent && true !== v.isNil) {
         at.bare.push(t.took);
     }
     0 < asks.length && 0 !== holds(g, v) && at.terms.push({ ...t, asks });
@@ -579,16 +588,38 @@ function members(g, up, step) {
                 laid: t.laid || true === v.isFunc
             });
         };
-        if (true === v.isMap ? Object.prototype.hasOwnProperty.call(v.peg, step) :
-            true === v.isList && /^(0|[1-9][0-9]*)$/.test(step) && +step < v.peg.length) {
-            add(v.peg[step], t.took);
+        const kids = written(g, v);
+        if (Object.prototype.propertyIsEnumerable.call(kids, step)) {
+            add(kids[step], t.took);
         }
         for (const kid of landing(g, v)) {
-            along(g, t.took, (true === v.isFunc ? stepsOf(g, up.path, t) : stepsAt(g, up)).get(step) ?? [])
+            along(g, t.took, (true === v.isFunc ? madeBy(g, up.path, t) : stepsAt(g, up, 'steps')).get(step) ?? [])
                 .forEach((on, i) => add(true === v.isFunc ? handedTo(g, v, up.path, step) : kid, on, t.inner || true !== kid.isRef, t.more || 0 < i));
         }
     }
     return out;
+}
+// What a map or list holds, by step. No index leads to an element that leaves its list, nor to or past one that could.
+function written(g, v) {
+    if (true !== v.isList) {
+        return true === v.isMap ? v.peg : [];
+    }
+    let out = g.kept.get(v);
+    if (undefined === out) {
+        const at = out = {};
+        let to = 0;
+        let sure = true;
+        v.peg.forEach((e, i) => {
+            const leaves = marked(e);
+            sure &&= leaves || true === e.isPref || undefined !== g.open || !marked(e, true);
+            at[leaves || !sure ? LEFT + i : '' + to++] = e;
+        });
+        g.kept.set(v, out);
+    }
+    return out;
+}
+function asWritten(path) {
+    return path.map((step) => LEFT === step[0] ? step.slice(1) : step);
 }
 // A settled tree holds what its spreads landed.
 function landing(g, v) {
@@ -601,61 +632,133 @@ function widened(ways, took) {
 function noted(steps, step, took) {
     steps.set(step, widened(steps.get(step) ?? [], took));
 }
-// The members the terms at a place write, or with `text` the strings of a list there, as `pack` reads them.
-function stepsAt(g, at, text = false) {
-    const key = text ? 'texts' : 'steps';
-    const had = at[key];
+function stepsAt(g, at, mode) {
+    const had = at[mode];
     if (undefined !== had) {
         return asked(g, had);
     }
-    const out = Object.assign(new Map(), { on: g.on++ });
-    at[key] = out;
+    const out = Object.assign(new Map(), { on: g.on++, hid: new Map(), moves: false, unsure: false });
+    at[mode] = out;
     // A longer chain of places that rest on each other takes all the steps, since the walk nests once for each.
     if (LIMIT < g.on) {
         g.left = -1;
     }
     else {
-        for (const t of at.terms) {
-            stepsOf(g, at.path, t, text).forEach((ways, step) => ways.forEach((took) => noted(out, step, took)));
+        const terms = at.terms.filter((t) => undefined === t.asks);
+        const moves = terms.filter((t) => stepsOf(g, at.path, t, mode, out));
+        out.moves = 0 < moves.length;
+        const met = moves.flatMap((t) => along(g, t.took, terms.filter((o) => o !== t).map((o) => o.took)))
+            .reduce(widened, []);
+        undefined === g.by || out.forEach((ways, step) => {
+            const off = [...met, ...out.hid.get(step) ?? []];
+            const clear = ways.filter((way) => off.every((by) => undefined === both(way, by)));
+            0 < clear.length ? out.set(step, clear) : out.delete(step);
+        });
+    }
+    return whole(g, out, () => at[mode] = undefined);
+}
+// Notes the members a term surely writes: none that could be absent or stands beneath a `filter`, nor in a source one
+// that is optional or could be hidden. An element after one that could leave has no place, but a path counts an absent
+// one. Says whether the term could leave out or move the members of those it's met with, as a spread's mark could.
+function stepsOf(g, path, t, mode, out) {
+    const { v } = t;
+    const took = t.inner ? given(g, t.took) : t.took;
+    const list = true === v.isList || true === v.isEachFunc;
+    const source = 'steps' !== mode;
+    const veils = source && true !== v.isFunc && templates(v).some((k) => marked(k, true));
+    let moves = veils;
+    const write = (step, val, ways, optional = false) => {
+        const hides = (list || source) && marked(val, true) || lacks(g, val, [...path, step]);
+        const sure = !(hides || veils || t.made || optional);
+        out.unsure ||= !sure;
+        moves ||= list && !sure;
+        sure && ways.forEach((way) => noted(out, step, way));
+        hides && !list && ways.forEach((way) => noted(out.hid, step, way));
+        return sure;
+    };
+    if (true === v.isMap) {
+        Object.keys(v.peg).forEach((k) => v.aliasKeys.includes(k) || write(k, v.peg[k], [took], source && v.optionalKeys.includes(k)));
+    }
+    else if (true === v.isList) {
+        let to = 0;
+        let moved = false;
+        Object.values(written(g, v)).forEach((e, i) => {
+            const sure = ('texts' !== mode || true === e.isString) && write('texts' === mode ? e.peg : '' + to, e, [took]);
+            to += sure || true === e.isNil ? 1 : 0;
+            moved ||= marked(e, true);
+            sure && !moved && !source && noted(out, '' + i, took);
+        });
+    }
+    else if (true === v.isRef) {
+        const to = target(g, v, path);
+        const from = undefined === to ? undefined : stepsAt(g, place(g, to), mode);
+        out.unsure ||= t.made || false !== from?.unsure;
+        moves = false !== from?.moves;
+        if (undefined !== from) {
+            t.made || handOn(g, from, took, out);
+            handOn(g, from.hid, took, out.hid);
         }
     }
-    return whole(g, out, () => at[key] = undefined);
+    else if (0 < templates(v).length && !('texts' === mode && list)) {
+        madeBy(g, path, t).forEach((ways, step) => write(step, v.peg[1], ways));
+    }
+    return moves;
 }
-function stepsOf(g, path, t, text = false) {
+// The members a generator makes, of those its source has. Of the unsure ones, a settled tree says which are there.
+function madeBy(g, path, t) {
     const { v } = t;
     if (undefined !== t.steps) {
         return asked(g, t.steps);
     }
-    const took = t.inner ? given(g, t.took) : t.took;
-    const out = new Map();
-    if (true === v.isMap) {
-        Object.keys(v.peg).forEach((k) => v.aliasKeys.includes(k) || out.set(k, [took]));
-    }
-    else if (true === v.isList) {
-        v.peg.forEach((e, i) => text ? true === e.isString && noted(out, e.peg, took) : out.set('' + i, [took]));
-    }
-    else if (true === v.isRef) {
-        const to = target(g, v, path);
-        undefined === to || handOn(g, stepsAt(g, place(g, to), text), took, out);
-    }
-    else if (0 < templates(v).length && !(text && true === v.isEachFunc)) {
-        const source = { path, terms: [], bare: [], above: [] };
-        out.on = g.on++;
-        t.steps = out;
-        stand(g, source, { ...t, v: v.peg[0], steps: undefined });
-        const from = stepsAt(g, source, true === v.isPackFunc);
-        handOn(g, true === v.isPackFunc ? from : numbered(g, from), [], out);
-        whole(g, out, () => t.steps = undefined);
-    }
-    return out;
+    const source = { path, terms: [], bare: [], above: [] };
+    const out = Object.assign(new Map(), { on: g.on++ });
+    t.steps = out;
+    stand(g, source, { ...t, v: v.peg[0], made: false, steps: undefined });
+    const from = stepsAt(g, source, true === v.isPackFunc ? 'texts' : 'items');
+    const left = true === v.isEachFunc && marked(v.peg[1]) ? LEFT : '';
+    handOn(g, true === v.isPackFunc ? from : numbered(g, from, left), [], out);
+    from.unsure && g.open?.members(v, path).forEach((_, step) => noted(out, left + step, t.took));
+    return whole(g, out, () => t.steps = undefined);
 }
 // Notes the members another place or a source gives, where the arms `took` hold.
 function handOn(g, from, took, out) {
     const on = given(g, took);
     from.forEach((ways, step) => along(g, on, ways).forEach((way) => noted(out, step, way)));
 }
+// Whether a value at a place could be absent, or `nil`, which leaves an optional member out: a path to nothing, which
+// only a `maybe` leaves so, or whatever but a default holds one of these outside its own members.
+function lacks(g, v, at, deep = DEEPER) {
+    g.lacks ??= has(g.root, (v) => true === v.isMaybeFunc || true === v.isAbsent || true === v.isNil);
+    if (!g.lacks) {
+        return false;
+    }
+    if (true === v.isRef) {
+        const to = 0 < deep ? target(g, v, at) : undefined;
+        const id = idOf(to ?? []);
+        let out = undefined === to ? true : g.gone.get(id);
+        if (undefined === out) {
+            g.gone.set(id, true);
+            const { terms, bare } = place(g, to);
+            out = 0 === terms.length + bare.length || terms.some((t) => lacks(g, t.v, to, deep - 1));
+            g.gone.set(id, out);
+        }
+        return out;
+    }
+    return true === v.isAbsent || true === v.isNil ||
+        true !== v.isPref && around(v, at).some(([k, on]) => lacks(g, k, on, deep));
+}
+function around(v, at) {
+    return true === v.isMap || true === v.isList ? [] : parts(v, at);
+}
+// Whether a value carries a mark of its own, for sure or, with `could`, by what a call makes or the arm a choice keeps.
+function marked(v, could = false) {
+    const call = true === v.isFunc ? v.funcname() : '';
+    return true === v.mark?.hide || true === v.mark?.type || 'hide' === call || 'type' === call ||
+        (could || true === v.isConjunct ? around(v, []) : RIDERS.has(call) ? around(v, []).slice(0, 1) : [])
+            .some(([k]) => marked(k, could));
+}
 // The members an `each` makes: in any arms, as many as its source has there together. Past the limit all count.
-function numbered(g, from) {
+function numbered(g, from, left) {
     const out = new Map();
     const all = [...from.values()];
     const known = new Map([['[]', []]]);
@@ -665,7 +768,7 @@ function numbered(g, from) {
     }));
     const past = WAYS < known.size;
     known.forEach((at) => all.filter((ways) => past || ways.some((way) => pays(g, 1) && at === both(at, way)))
-        .forEach((_, i) => noted(out, '' + i, at)));
+        .forEach((_, i) => noted(out, left + i, at)));
     return out;
 }
 // The places a cycle is looked for from: the top, and each where a term that reads something stands itself, in the
@@ -684,14 +787,15 @@ function starts(g) {
         const steps = new Map();
         terms.forEach((t, i) => {
             const { v } = t;
-            for (const k of true === v.isMap || true === v.isList ? Object.keys(v.peg) : []) {
-                0 === holds(g, v.peg[k]) || steps.set(k, k);
+            const kids = written(g, v);
+            for (const k of Object.keys(kids)) {
+                0 === holds(g, kids[k]) || steps.set(k, k);
             }
             for (const kid of landing(g, v)) {
                 const bits = holds(g, kid);
                 const own = 0 !== (bits & LANDS) ||
                     undefined !== g.open && has(kid, (o) => selects(o) || readsMember(o));
-                0 === bits || (true === v.isFunc ? stepsOf(g, path, t) : stepsAt(g, at)).forEach((ways, k) => steps.set(k, own ? k : (steps.get(k) ?? '\u0000') + i + JSON.stringify(ways)));
+                0 === bits || (true === v.isFunc ? madeBy(g, path, t) : stepsAt(g, at, 'steps')).forEach((ways, k) => steps.set(k, own ? k : (steps.get(k) ?? '\u0000') + i + JSON.stringify(ways)));
             }
         });
         const seen = new Set();

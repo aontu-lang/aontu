@@ -261,7 +261,8 @@ Four notes on how the budgets behave, and one caveat:
   that one.
 - The search for cycles before evaluation takes 100000 such steps too,
   and leaves a cycle further on to evaluation, which the pass budget
-  bounds.
+  bounds. It follows 32 links to a value that could be absent, and leaves
+  what stands past them to evaluation too.
 - `unify_cycle` remains *suspicion*, not proof, which is why it is class
   `budget` and not `reference`: the revisit bound cannot distinguish a
   genuine cycle from a model too large to settle within it. A legal

@@ -60,6 +60,19 @@ evaluation where the generator's source still waits, and in a result
 that isn't taken yet where the `match` chooses by a member beside it.
 The definition refuses a cycle there (#1232).
 
+A template closes a cycle only at a member that takes it. A generator
+makes none for a member of its source that is marked `hide()` or
+`type()`, that is optional and generates nothing, or that a `filter`
+drops, so `x: pack({k: hide(1)}, {a: .a})` is still `{"x": {}}`. A
+spread meets each member but an absent one or a `nil`. Where the text
+leaves it open whether a member is there, evaluation says. A list closes
+up over a hidden element here, as it does for a path. So
+`x: [hide({a: $.y}), 1]` beside `y: maybe($.x.0.a)`, which both engines
+refused, is `{"x": [1]}`, and the cycle in `x: [hide(1), {a: .a}]` is
+reported at `$.x.0.a`. Both engines still make a generator's member for
+an absent one of a map, so a template that reads its own place is a
+cycle there (#1330).
+
 The search has limits: 100 ways to take arms on the way to one place or
 one member, 100 sets of arms for an `each` to count its elements in, a
 chain of 1000 places that take their members from each other, and 100000
@@ -80,7 +93,8 @@ Rows: `ac0` on in `test/spec/def-path.tsv` and in
 through a result, in `test/spec/pref.tsv`. Six rows of
 `test/spec/def-path.tsv` move (`wc219` to `wc224`), two of
 `test/spec/maybe.tsv`, and one each of `test/spec/refer.tsv` and
-`test/spec/budget.tsv`.
+`test/spec/budget.tsv`. Two new ones in `test/spec/vet.tsv` hold the
+place a cycle in a list with a hidden element is reported at.
 
 ### The formatter puts two spaces between joined trailing comments
 

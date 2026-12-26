@@ -98,6 +98,17 @@ func TestCycleLimits(t *testing.T) {
 	if why, past := refused(told(490)), refused(told(491)); "path_cycle" != why || "" != past {
 		t.Errorf("490 and 491 uses of a name told apart: %q, %q", why, past)
 	}
+	// Past the limit, evaluation says whether the source's member is there.
+	absent := func(n int) string {
+		src := "x: pack({k: $.z0}, {a: .a})\ny: maybe($.none)\n"
+		for i := 0; i < n; i++ {
+			src += fmt.Sprintf("z%d: $.z%d\n", i, i+1)
+		}
+		return src + fmt.Sprintf("z%d: 1", n)
+	}
+	if why, past := refused(absent(31)), refused(absent(32)); "path_cycle" != why || "" != past {
+		t.Errorf("31 and 32 links to what could be absent: %q, %q", why, past)
+	}
 	// The first cycle takes both arms, and the path in the second leads ever further down its own place.
 	if why := refused("x: {a: $.x | (pack({}, .a.b) & .a.b), b: .a}"); "path_cycle" != why {
 		t.Errorf("steps that run out between two arms: %q", why)

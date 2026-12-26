@@ -86,6 +86,18 @@ describe('cycle-limits', () => {
     Assert.equal(refused(doc(100)), 'path_cycle')
   })
 
+  test('the-links-to-what-could-be-absent', () => {
+    // Past the limit, evaluation says whether the source's member is there.
+    const doc = (links: number) => [
+      'x: pack({k: $.z0}, {a: .a})',
+      'y: maybe($.none)',
+      ...Array.from({ length: links }, (_, i) => `z${i}: $.z${i + 1}`),
+      `z${links}: 1`,
+    ].join('\n')
+    Assert.equal(refused(doc(31)), 'path_cycle')
+    Assert.equal(refused(doc(32)), undefined)
+  })
+
   test('places-that-take-their-members-from-each-other', () => {
     const doc = (links: number, made: string, end: string) => [
       'x: {a: $.x.b, b: 1} | {a: 1, b: $.x.a}',
