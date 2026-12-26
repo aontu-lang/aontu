@@ -56,16 +56,17 @@ type cycleVia struct {
 }
 
 // A term at a place: `again` below a name it's read through once more, `inner` in an arm, a default, a call or a name,
-// `called` in a call that isn't a generator's source, `more` by a further way to what stands there already, `use` the
-// uses of names it stands for, and the arguments it `asks` for, where the others stand as terms of their own.
+// `called` in a call that isn't a generator's source, `more` by a further way to what stands there already, `laid` in a
+// generator's template, `use` its uses of names, and the arguments it `asks` for, where the others stand as terms of
+// their own.
 type cycleTerm struct {
-	v                                Val
-	took                             []cycleTook
-	via                              *cycleVia
-	again, made, inner, called, more bool
-	use                              string
-	asks                             []int
-	steps                            *cycleSteps
+	v                                      Val
+	took                                   []cycleTook
+	via                                    *cycleVia
+	again, made, inner, called, more, laid bool
+	use                                    string
+	asks                                   []int
+	steps                                  *cycleSteps
 }
 
 // The members a term writes, in order, each with the arms that lead to it.
@@ -115,14 +116,19 @@ type cycleSearch struct {
 	state map[string]int
 }
 
-// What a `match` still to be made stands for: the results it could take, and what it chooses by. Where that reads the
-// place it stands at (`own`), the data supplies it.
+// What a `match` still to be made at a place stands for: the results it could take, what it chooses by, the arguments
+// that `asks` for, and whether the tree has `said` what that reads.
 type cycleOpened struct {
 	results, choice []Val
-	own             bool
+	asks            []int
+	said            bool
 }
 
-type cycleOpen func(Val) *cycleOpened
+// How a search reads a settled tree: what a `match` opens to at a place, and a template with the member it's handed.
+type cycleOpen struct {
+	match func(f *FuncVal, at []string) *cycleOpened
+	hand  func(f *FuncVal, at []string, step string) Val
+}
 
 type cycleBy func(v Val, at []string, use string) int
 
@@ -136,7 +142,7 @@ type cycleName struct {
 // whether anything does.
 type cycleGraph struct {
 	root   Val
-	open   cycleOpen
+	open   *cycleOpen
 	by     cycleBy
 	plain  *cycleGraph
 	names  map[string]*cycleName
@@ -170,38 +176,118 @@ func aliasCycle(ctx *Ctx, root Val) *NilVal {
 // is the schema's error, whatever the data (ruling 142). One the schema settles, wherever another's result holds it,
 // stands for the result it takes.
 func resultCycle(ctx *Ctx, res Val) {
-	opened := map[Val]*cycleOpened{}
-	found := cycleClosed(res, func(v Val) *cycleOpened {
-		if !selects(v) {
-			return nil
+	type key struct {
+		v        Val
+		at, what string
+	}
+	// What reads alike at a place is one value there, so that a choice in it is one choice.
+	opened, members, filled := map[key]*cycleOpened{}, map[key]map[string]Val{}, map[key]Val{}
+	match := func(f *FuncVal, at []string) *cycleOpened {
+		id := key{f, cycleID(at), ""}
+		if out := opened[id]; nil != out {
+			return out
 		}
-		f := v.(*FuncVal)
-		out, seen := opened[f]
-		if !seen {
-			out = &cycleOpened{own: matchReadsOwn(f)}
-			taken, settled := matchSettledOn(ctx, f)
-			if out.own || !settled {
-				choice, results := matchParts(f.peg)
-				for _, r := range results {
-					out.results = append(out.results, instanceClone(r, f.path))
-				}
-				out.choice = choice
-			} else if !taken.Nil() {
+		m, out, settled := f, &cycleOpened{said: true}, false
+		opened[id] = out
+		if !slices.Equal(at, f.path) {
+			m = instanceClone(f, at).(*FuncVal)
+		}
+		// The data supplies what one reads at its own place.
+		if !matchReadsOwn(m) {
+			var taken Val
+			if taken, settled = matchSettledOn(ctx, m); settled && !taken.Nil() {
 				out.results = []Val{taken}
 			}
-			opened[f] = out
+		}
+		if !settled {
+			choice, results := matchParts(m.peg)
+			for _, r := range results {
+				out.results = append(out.results, instanceClone(r, m.path))
+			}
+			for _, k := range choice {
+				out.asks, out.said = append(out.asks, slices.Index(m.peg, k)), out.said && cycleSays(res, k)
+			}
+			out.choice = choice
 		}
 		return out
-	})
-	if nil != found {
+	}
+	hand := func(f *FuncVal, at []string, step string) Val {
+		id := key{f, cycleID(at), ""}
+		if nil == members[id] {
+			members[id] = cycleMembers(ctx, f, at)
+		}
+		member := members[id][step]
+		if nil == member {
+			return f.peg[1]
+		}
+		if id.what = member.Canon(); nil == filled[id] {
+			filled[id] = fillPlace(f.peg[1], member)
+		}
+		return filled[id]
+	}
+	if found := cycleClosed(res, &cycleOpen{match, hand}); nil != found {
 		makeNilErr(ctx, "path_cycle", found.ref, nil).path = found.at
 	}
+}
+
+// The members a generator hands its template, by the step each lands at: those the schema settles.
+func cycleMembers(ctx *Ctx, f *FuncVal, at []string) map[string]Val {
+	from, out := trialCtx(ctx), map[string]Val{}
+	from.slot = at
+	put := func(step string, v Val) {
+		if DONE == v.Dc() && !v.Nil() {
+			out[step] = v
+		}
+	}
+	source := trialMeet(from, instanceClone(f.peg[0], at), top())
+	if "apply" == f.name {
+		put("", source)
+	} else if "pack" == f.name {
+		for _, m := range packMembers(from, []Val{source}, at).members {
+			put(m.key, m.val)
+		}
+	} else if isBag(source) {
+		for i, m := range bagMembers(source, from) {
+			put(itoa(i), m.val)
+		}
+	}
+	return out
+}
+
+// Whether a tree holds what a value reads, a kind the data fills too.
+func cycleSays(root, v Val) bool {
+	return !cycleHas(v, func(k Val) bool {
+		ref, isRef := k.(*RefVal)
+		if !isRef {
+			return cycleReadsMember(k)
+		}
+		to := ref.plainRefPath()
+		at, rest, _ := walked(root, to)
+		return nil == to || nil == at || 0 < len(rest) || DONE != at.Dc()
+	})
+}
+
+func cycleHas(v Val, is func(Val) bool) bool {
+	out := false
+	walkVals(v, func(k Val) bool {
+		out = out || is(k)
+		return !out
+	}, map[Val]bool{})
+	return out
+}
+
+func cycleReadsMember(v Val) bool {
+	if f, ok := v.(*FuncVal); ok {
+		return "outer" == f.name
+	}
+	_, ok := v.(*PlaceVal)
+	return ok
 }
 
 // The read a cycle is refused at, if any. No data takes more than one arm of a choice, or more than one result of a
 // `match`, so a cycle that has to is none (decision 158): where there is one, it's looked for again with the choices
 // told apart.
-func cycleClosed(root Val, open cycleOpen) *cycleRead {
+func cycleClosed(root Val, open *cycleOpen) *cycleRead {
 	g := cycleGraphOf(root, open, nil)
 	if 0 == g.holds(root)&cycleRef {
 		return nil
@@ -450,7 +536,7 @@ func (s *cycleSearch) next(follow cycleFollow) []*cycleFrame {
 	return nil
 }
 
-func cycleGraphOf(root Val, open cycleOpen, by cycleBy) *cycleGraph {
+func cycleGraphOf(root Val, open *cycleOpen, by cycleBy) *cycleGraph {
 	return &cycleGraph{root: root, open: open, by: by, names: cycleNames(root), held: map[Val]int{},
 		places: map[string]*cyclePlace{}, read: map[string][]cycleRead{}, arms: map[string][][]cycleTook{},
 		stood: map[string]bool{}, left: 100 * cycleLimit}
@@ -487,11 +573,23 @@ func (g *cycleGraph) whole(on *int, forget func()) {
 	*on = 0
 }
 
-func (g *cycleGraph) opens(v Val) *cycleOpened {
-	if nil == g.open {
+// A template's `match` is left to evaluation where it chooses by what the tree doesn't say yet.
+func (g *cycleGraph) opens(v Val, at []string, laid bool) *cycleOpened {
+	if nil == g.open || !selects(v) {
 		return nil
 	}
-	return g.open(v)
+	opened := g.open.match(v.(*FuncVal), at)
+	if laid && !opened.said {
+		return &cycleOpened{choice: opened.choice, asks: opened.asks}
+	}
+	return opened
+}
+
+func (g *cycleGraph) handedTo(f *FuncVal, at []string, step string) Val {
+	if nil == g.open || !cycleHas(f.peg[1], cycleReadsMember) {
+		return f.peg[1]
+	}
+	return g.open.hand(f, at, step)
 }
 
 func cycleID(path []string) string {
@@ -554,7 +652,7 @@ func (name *cycleName) survey(v Val, at []string, users map[string][]string) int
 		return cycleRef | cyclePath
 	}
 	out := 0
-	if _, ok := v.(*DisjunctVal); ok {
+	if _, ok := v.(*DisjunctVal); ok || selects(v) {
 		out = cyclePicks
 	}
 	for _, kid := range cycleParts(v, at) {
@@ -698,11 +796,6 @@ func (g *cycleGraph) holds(v Val) int {
 			}
 			out |= held
 		}
-		if opened := g.opens(v); nil != opened {
-			for _, kid := range opened.results {
-				out |= g.holds(kid)
-			}
-		}
 	}
 	g.held[v] = out
 	return out
@@ -805,11 +898,12 @@ func (g *cycleGraph) stand(at *cyclePlace, t cycleTerm) {
 	if t.more && !g.pays(1) {
 		return
 	}
-	v, asks := t.v, []int{}
+	v, asks, laid := t.v, []int{}, t.laid
 	put := func(kid Val, took []cycleTook, made, inner, call bool) {
 		if nil != kid {
 			u := t
 			u.v, u.took, u.made, u.inner, u.called = kid, took, made, t.inner || inner, t.called || call && !made
+			u.laid = laid
 			g.stand(at, u)
 		}
 	}
@@ -827,7 +921,7 @@ func (g *cycleGraph) stand(at *cyclePlace, t cycleTerm) {
 			at.bare = append(at.bare, t.took)
 		}
 	}
-	opened := g.opens(v)
+	opened := g.opens(v, at.path, t.laid)
 	switch n := v.(type) {
 	case *ConjunctVal:
 		for _, k := range n.peg {
@@ -845,11 +939,7 @@ func (g *cycleGraph) stand(at *cyclePlace, t cycleTerm) {
 				put(r, t.took, t.made, true, false)
 			}
 		case nil != opened:
-			for i, k := range n.peg {
-				if slices.Contains(opened.choice, k) {
-					asks = append(asks, i)
-				}
-			}
+			asks = append(asks, opened.asks...)
 			each(opened.results)
 		case 0 < len(n.peg) && (holder || "filter" == n.name || "maybe" == n.name && !cycleHoldsRef(n.peg[0])):
 			put(n.peg[0], t.took, t.made || "filter" == n.name, !rider, !rider)
@@ -857,7 +947,8 @@ func (g *cycleGraph) stand(at *cyclePlace, t cycleTerm) {
 				asks = append(asks, i+1)
 			}
 		case "apply" == n.name && 1 < len(n.peg):
-			put(n.peg[1], t.took, t.made, true, true)
+			laid = true
+			put(g.handedTo(n, at.path, ""), t.took, t.made, true, true)
 			asks = append(asks, 0)
 		default:
 			term()
@@ -970,13 +1061,14 @@ func (g *cycleGraph) picks(name *cycleName, at []string) bool {
 func (g *cycleGraph) members(up *cyclePlace, step string) []*cycleTerm {
 	out := []*cycleTerm{}
 	for _, t := range up.terms {
+		call, _ := t.v.(*FuncVal)
 		add := func(kid Val, took []cycleTook, inner, more bool) {
 			if inner {
 				took = g.given(took)
 			}
-			out = append(out, &cycleTerm{v: kid, took: took, via: t.via.within(""), again: t.again, more: more, use: t.use})
+			out = append(out, &cycleTerm{v: kid, took: took, via: t.via.within(""), again: t.again, more: more,
+				laid: t.laid || nil != call, use: t.use})
 		}
-		steps := (*cycleSteps)(nil)
 		switch n := t.v.(type) {
 		case *MapVal:
 			if kid := n.peg[step]; nil != kid {
@@ -986,17 +1078,19 @@ func (g *cycleGraph) members(up *cyclePlace, step string) []*cycleTerm {
 			if i, err := strconv.Atoi(step); nil == err && itoa(i) == step && 0 <= i && i < len(n.peg) {
 				add(n.peg[i], t.took, t.inner, t.more)
 			}
-		case *FuncVal:
-			steps = &cycleSteps{}
 		}
 		for _, kid := range g.landing(t.v) {
 			_, bare := kid.(*RefVal)
-			if nil == steps {
+			var steps *cycleSteps
+			if nil == call {
 				steps = g.stepsAt(up, false)
 			} else {
 				steps = g.stepsOf(up.path, t, false)
 			}
 			for i, took := range g.along(t.took, steps.ways[step]) {
+				if nil != call {
+					kid = g.handedTo(call, up.path, step)
+				}
 				add(kid, took, t.inner || !bare, t.more || 0 < i)
 			}
 		}
@@ -1201,9 +1295,10 @@ func (g *cycleGraph) starts() [][]string {
 				if _, call := t.v.(*FuncVal); call {
 					lands = g.stepsOf(path, t, false)
 				}
+				own := nil != g.open && cycleHas(kid, func(k Val) bool { return selects(k) || cycleReadsMember(k) })
 				for _, step := range lands.keys {
 					as := step
-					if 0 == bits&cycleLands {
+					if 0 == bits&cycleLands && !own {
 						if as = like[step]; "" == as {
 							as = "\x00"
 						}
@@ -1456,17 +1551,19 @@ func (g *cycleGraph) own(at []string, t *cycleTerm, asks []int, source bool) []c
 	f, _ := t.v.(*FuncVal)
 	makes := nil != f && cycleMakers[f.name]
 	if nil == asks && !makes {
-		via := t.via
+		u := *t
 		if key, name := g.named(t.v); nil != name {
 			// A name's body stands here as a term of its own.
-			via = via.within(key)
+			u.via = t.via.within(key)
 		}
-		g.unguarded(t.v, t.took, at, via, source, add(t.made))
+		g.unguarded(u, at, source, add(t.made))
 		return out
 	}
 	for i, k := range f.peg {
 		if nil == asks || slices.Contains(asks, i) {
-			g.unguarded(k, t.took, cycleArgPlace(f, i, at), t.via, source, add(t.made || makes && 0 == i))
+			u := *t
+			u.v = k
+			g.unguarded(u, cycleArgPlace(f, i, at), source, add(t.made || makes && 0 == i))
 		}
 	}
 	return out
@@ -1537,7 +1634,8 @@ func (g *cycleGraph) target(ref *RefVal, from []string) []string {
 // The places a term reads with no key and no element between, `from` the place it reads from, where the walk can say.
 // Only a trial's count and branches are read, so `contains` keeps its member term and `rest` all but a cover's `if`, as
 // the definition reads them.
-func (g *cycleGraph) unguarded(v Val, took []cycleTook, from []string, via *cycleVia, source bool, add cycleAdd) {
+func (g *cycleGraph) unguarded(t cycleTerm, from []string, source bool, add cycleAdd) {
+	v, via := t.v, t.via
 	if nil == v || 0 == g.holds(v) {
 		return
 	}
@@ -1545,11 +1643,16 @@ func (g *cycleGraph) unguarded(v Val, took []cycleTook, from []string, via *cycl
 	if nil == at {
 		at = v.vpath()
 	}
-	each := func(kids []Val, from []string) {
-		for i, k := range kids {
-			if on, ok := g.arm(took, v, at, i, ""); ok {
-				g.unguarded(k, on, from, via, source, add)
-			}
+	kid := func(k Val, from []string) {
+		u := t
+		u.v = k
+		g.unguarded(u, from, source, add)
+	}
+	arm := func(k Val, i int, from []string) {
+		if on, ok := g.arm(t.took, v, at, i, ""); ok {
+			u := t
+			u.v, u.took = k, on
+			g.unguarded(u, from, source, add)
 		}
 	}
 	switch n := v.(type) {
@@ -1558,35 +1661,38 @@ func (g *cycleGraph) unguarded(v Val, took []cycleTook, from []string, via *cycl
 		key, name := g.named(n)
 		if 1 < len(from) && !n.absolute && nil != via && "" != via.key && nil == g.names[from[0]] {
 			// A relative path in a name's body reads as written there at the top alone.
-			took = g.given(took)
+			t.took = g.given(t.took)
 		}
 		own := nil != from && nil != name && g.picks(name, from)
 		opens := own || nil != from && nil != name && name.climbs
 		opens = opens && 0 != via.through(key) && g.pays(1+via.len()>>2)
 		if to := g.target(n, from); nil != to && !(opens && own) {
-			add(n, to, took)
+			add(n, to, t.took)
 		}
 		if opens {
+			t.via = via.within(key)
 			for _, body := range name.bodies {
-				g.unguarded(body, took, from, via.within(key), source, add)
+				kid(body, from)
 			}
 		}
 	case *DisjunctVal:
-		each(n.peg, from)
+		for i, k := range n.peg {
+			arm(k, i, from)
+		}
 	case *ConstraintVal:
 		for _, k := range cycleTrialArgs(n) {
-			g.unguarded(k, took, from, via, source, add)
+			kid(k, from)
 		}
 	case *FuncVal:
-		if opened := g.opens(n); nil != opened {
+		if opened := g.opens(n, at, t.laid); nil != opened {
 			for _, c := range opened.choice {
-				g.unguarded(c, took, from, via, source, add)
+				kid(c, from)
 			}
-			if 0 < len(opened.choice) {
-				each(opened.results, from)
-			} else {
-				for _, r := range opened.results {
-					g.unguarded(r, took, from, via, source, add)
+			for i, r := range opened.results {
+				if 0 < len(opened.choice) {
+					arm(r, i, from)
+				} else {
+					kid(r, from)
 				}
 			}
 			return
@@ -1597,16 +1703,14 @@ func (g *cycleGraph) unguarded(v Val, took []cycleTook, from []string, via *cycl
 			case "path" == n.name || source && "match" == n.name && 0 < i:
 			case "match" == n.name && slices.Contains(results, k):
 				// Of a result, only what it names from the root is read before evaluation, and in a source nothing.
-				if on, ok := g.arm(took, n, at, i, ""); ok {
-					g.unguarded(k, on, nil, via, source, add)
-				}
+				arm(k, i, nil)
 			default:
-				g.unguarded(k, took, cycleArgPlace(n, i, from), via, source, add)
+				kid(k, cycleArgPlace(n, i, from))
 			}
 		}
 	default:
 		for _, k := range cycleJoined(v) {
-			g.unguarded(k, took, from, via, source, add)
+			kid(k, from)
 		}
 	}
 }

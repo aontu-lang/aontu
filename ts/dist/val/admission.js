@@ -11,6 +11,7 @@ exports.armAdmits = armAdmits;
 exports.sealedMiss = sealedMiss;
 exports.ownJson = ownJson;
 exports.unmarkedTrial = unmarkedTrial;
+exports.trialMeet = trialMeet;
 exports.admitsSettled = admitsSettled;
 const type_1 = require("../type");
 const unify_1 = require("../unify");

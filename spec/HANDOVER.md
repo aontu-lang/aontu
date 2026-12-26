@@ -123,6 +123,12 @@ What's left, each in an issue of its own:
   which needs a ruling).
 - The definition gives no answer for a cycle beside a `match` that
   stands at one of its places (#1206), since its rounds don't finish.
+- A `match` in a generator's template, where the source waits or the
+  `match` chooses by a member beside it in a result that isn't taken:
+  the definition refuses a cycle through it, and both engines leave it to
+  the data (#1232). `x: match($.k, 2, pack({q: 1}, {c: 1, b: match((.c),
+  1, $.y, 1)}), {z: 1})` beside `k: integer` and `y: maybe($.x.q.b)` is
+  an `error` there, and in both engines `invalid` once `k` is 2.
 
 ## Ruling 143: begun, not pushed
 

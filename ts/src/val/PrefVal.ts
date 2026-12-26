@@ -744,7 +744,7 @@ function prefText(v: any, text: (peg: Val) => string, lent = false): string {
   const inner = true === peg.isPref && '' === riderText('', peg) &&
     !peg.mark.type && !peg.mark.hide ? prefText(peg, text, narrowed) : text(peg)
   return '*' + grouped(inner, narrowed ? '|+' : '&|+')
-} /* node:coverage ignore next 20 */
+} /* node:coverage ignore next 21 */
 
 
 export {
@@ -763,5 +763,6 @@ export {
   landsElsewhere,
   namesNothing,
   awaitedAt,
+  walked,
   placed,
 }

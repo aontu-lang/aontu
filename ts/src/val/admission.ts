@@ -196,7 +196,7 @@ export function unmarkedTrial(v: any, ctx: AontuContext, all: boolean): Val {
 
 // The meet run to a fixpoint as the document is, the calls that wait for
 // a settled tree, `match` among them, resolving once a pass changes nothing.
-function trialMeet(tctx: any, trial: Val, value: Val): any {
+export function trialMeet(tctx: any, trial: Val, value: Val): any {
   tctx.settle = false
   tctx.still = false
   tctx.begins(0)

@@ -4020,7 +4020,7 @@ stands in: what it needs of each term on the way to it
 (`Decls.readsAbove`), and what each term at the place itself reads, in
 the arms where something stands at the place read (`Decls.standsAt`). A
 generator reads its source in any arm. -/
-def Decls.needs (ds : Decls) (W : Arms → Decls) (S : Val) (T : Places) (p : List Seg) : List (Arms × List Seg) :=
+def Decls.needs (ds : Decls) (W : Under) (S : Val) (T : Places) (p : List Seg) : List (Arms × List Seg) :=
   let n := ds.depth S
   ((ds.way W S T p).flatMap fun (here, rest, t) =>
     let on (q : List Seg) : List Arms := if t.made then [[]] else (ds.standsAt W S T n [] [([], q)]).eraseDups
@@ -4031,8 +4031,10 @@ def Decls.needs (ds : Decls) (W : Arms → Decls) (S : Val) (T : Places) (p : Li
 A path needs the place it names, and a call what it reads. The terms at
 the places around a place count too, since `x.a` waits for those at `x`.
 A path to a place where nothing stands names nothing, so it needs
-nothing: `n: $.n.a | 3` is 3. The document holds a cycle where a place
-needs itself, by a way that takes one arm of each choice:
+nothing: `n: $.n.a | 3` is 3. A `match` needs the result it takes where
+it stands, so one in a generator's template can close a cycle at one
+member and none at the next (`Decls.readAt`). The document holds a cycle
+where a place needs itself, by a way that takes one arm of each choice:
 
 <!-- test: quote spec/Aontu/Paths.lean -->
 ```lean

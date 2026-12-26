@@ -4,7 +4,12 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.aliasCycle = aliasCycle;
 exports.resultCycle = resultCycle;
 const err_1 = require("./err");
+const admission_1 = require("./val/admission");
+const members_1 = require("./val/members");
+const PackFuncVal_1 = require("./val/PackFuncVal");
+const PlaceVal_1 = require("./val/PlaceVal");
 const PrefVal_1 = require("./val/PrefVal");
+const top_1 = require("./val/top");
 const walk_1 = require("./walk");
 // A step into one of these reads through to what its first argument holds.
 const RIDERS = new Set(['hide', 'type', 'meta', 'deprecate', 'ident', 'close', 'open']);
@@ -47,24 +52,64 @@ function aliasCycle(ctx, root) {
 // is the schema's error, whatever the data (ruling 142). One the schema settles, wherever another's result holds it,
 // stands for the result it takes.
 function resultCycle(ctx, res) {
-    const opened = new Map();
-    const found = closed(ctx, res, (v) => {
-        if (true !== v.isMatchFunc || true === v.done) {
-            return undefined;
-        }
-        let out = opened.get(v);
-        if (undefined === out) {
-            const own = v.readsOwn();
-            const taken = own ? undefined : v.settledOn(ctx);
-            out = undefined !== taken ? { results: taken.isNil ? [] : [taken], choice: [], own } :
-                { results: v.results(ctx), choice: v.choice(), own };
-            opened.set(v, out);
-        }
-        return out;
+    const known = new Map();
+    // What reads alike at a place is one value there, so that a choice in it is one choice.
+    const alike = (v, at, what, make) => {
+        const id = v.id + idOf(at) + ' ' + what;
+        known.has(id) || known.set(id, make());
+        return known.get(id);
+    };
+    const found = closed(ctx, res, {
+        match: (v, at) => alike(v, at, 'match', () => {
+            const match = idOf(at) === idOf(v.path) ? v : (0, PrefVal_1.placed)(v, ctx, at);
+            // The data supplies what one reads at its own place.
+            const taken = match.readsOwn() ? undefined : match.settledOn(ctx);
+            if (undefined !== taken) {
+                return { results: taken.isNil ? [] : [taken], choice: [], asks: [], said: true };
+            }
+            const choice = match.choice();
+            return {
+                results: match.results(ctx), choice, asks: choice.map((k) => match.peg.indexOf(k)),
+                said: choice.every((k) => says(res, k))
+            };
+        }),
+        hand: (v, at, step) => {
+            const member = alike(v, at, 'members', () => membersOf(ctx, v, at)).get(step);
+            return undefined === member ? v.peg[1] : alike(v, at, '=' + member.canon, () => (0, PlaceVal_1.fillPlace)(v.peg[1], member, ctx));
+        },
     });
     if (undefined !== found) {
         (0, err_1.makeNilErr)(ctx, 'path_cycle', found.ref).path = found.at;
     }
+}
+// The members a generator hands its template, by the step each lands at: those the schema settles.
+function membersOf(ctx, call, at) {
+    const from = Object.assign(ctx.clone({ err: [], path: at, collect: true }), { untaken: undefined, taken: new Map() });
+    const source = (0, admission_1.trialMeet)(from, (0, PrefVal_1.placed)(call.peg[0], from, at), (0, top_1.top)());
+    const all = true === call.isApplyFunc ? [{ key: '', val: source }] :
+        true === call.isPackFunc ? (0, PackFuncVal_1.packMembers)(from, source, undefined) :
+            (0, members_1.bagMembers)(source, from)?.map(({ val }, i) => ({ key: '' + i, val }));
+    return new Map((Array.isArray(all) ? all : []).filter(({ val }) => true === val.done && true !== val.isNil)
+        .map(({ key, val }) => [key, val]));
+}
+// Whether a tree holds what a value reads, a kind the data fills too.
+function says(root, value) {
+    return !has(value, (v) => {
+        const to = true === v.isRef ? v.plainRefPath() : undefined;
+        const at = undefined === to ? undefined : (0, PrefVal_1.walked)(root, to);
+        return true === v.isRef ? 0 !== at?.[1].length || true !== at[0].done : readsMember(v);
+    });
+}
+function has(value, is) {
+    let out = false;
+    (0, walk_1.walkVals)(value, (v) => !(out ||= is(v)), new Set());
+    return out;
+}
+function selects(v) {
+    return true === v.isMatchFunc && true !== v.done;
+}
+function readsMember(v) {
+    return true === v.isPlace || true === v.isOuterFunc;
 }
 // The read a cycle is refused at, if any. No data takes more than one arm of a choice, or more than one result of a
 // `match`, so a cycle that has to is none (decision 158): where there is one, it's looked for again with the choices
@@ -314,7 +359,7 @@ function survey(name, v, at) {
         name.climbs ||= true !== v.absolute && leadsOut(v, at);
         return REF | PATH;
     }
-    let out = true === v.isDisjunct ? PICKS : 0;
+    let out = true === v.isDisjunct || selects(v) ? PICKS : 0;
     for (const [kid, place] of parts(v, at)) {
         out |= survey(name, kid, place);
     }
@@ -362,9 +407,6 @@ function holds(g, v) {
             for (const kid of undefined === g.open || true === v.isFunc ? templates(v) : []) {
                 const held = holds(g, kid);
                 out |= 0 === (held & PATH) ? held : held | LANDS;
-            }
-            for (const kid of g.open?.(v)?.results ?? []) {
-                out |= holds(g, kid);
             }
         }
         g.holds.set(v, out);
@@ -427,10 +469,9 @@ function stand(g, at, t) {
     if (true === t.more && !pays(g, 1)) {
         return;
     }
-    const opened = g.open?.(v);
-    const asks = [];
+    const opened = opens(g, v, at.path, t.laid);
+    const asks = [...opened?.asks ?? []];
     if (undefined !== opened) {
-        v.peg.forEach((k, i) => opened.choice.includes(k) && asks.push(i));
         opened.results.forEach((r, i) => {
             const took = 0 === opened.choice.length ? t.took : arm(g, t.took, v, at.path, i, t.use);
             undefined === took || stand(g, at, { ...t, v: r, took });
@@ -458,7 +499,9 @@ function stand(g, at, t) {
         v.peg.forEach((_, i) => 0 < i && asks.push(i));
     }
     else if (true === v.isApplyFunc && true === v.peg[1]?.isVal) {
-        stand(g, at, { ...t, v: v.peg[1], inner: true, called: t.called || !t.made });
+        stand(g, at, {
+            ...t, v: handedTo(g, v, at.path, ''), inner: true, called: t.called || !t.made, laid: true
+        });
         asks.push(0);
     }
     else if (true === v.isMap || true === v.isList || 0 < templates(v).length || 0 !== holds(g, v)) {
@@ -468,6 +511,14 @@ function stand(g, at, t) {
         at.bare.push(t.took);
     }
     0 < asks.length && 0 !== holds(g, v) && at.terms.push({ ...t, asks });
+}
+// A template's `match` is left to evaluation where it chooses by what the tree doesn't say yet.
+function opens(g, v, at, laid) {
+    const opened = selects(v) ? g.open?.match(v, at) : undefined;
+    return true === laid && false === opened?.said ? { ...opened, results: [] } : opened;
+}
+function handedTo(g, v, at, step) {
+    return undefined === g.open || !has(v.peg[1], readsMember) ? v.peg[1] : g.open.hand(v, at, step);
 }
 function held(v) {
     return true === v?.isFunc && HOLDERS.has(v.funcname()) ? held(v.peg[0]) : v;
@@ -524,7 +575,8 @@ function members(g, up, step) {
         const { v } = t;
         const add = (kid, took, inner = t.inner, more = t.more) => {
             out.push({
-                v: kid, took: inner ? given(g, took) : took, via: within(t.via), again: t.again, made: false, more, use: t.use
+                v: kid, took: inner ? given(g, took) : took, via: within(t.via), again: t.again, made: false, more, use: t.use,
+                laid: t.laid || true === v.isFunc
             });
         };
         if (true === v.isMap ? Object.prototype.hasOwnProperty.call(v.peg, step) :
@@ -533,7 +585,7 @@ function members(g, up, step) {
         }
         for (const kid of landing(g, v)) {
             along(g, t.took, (true === v.isFunc ? stepsOf(g, up.path, t) : stepsAt(g, up)).get(step) ?? [])
-                .forEach((on, i) => add(kid, on, t.inner || true !== kid.isRef, t.more || 0 < i));
+                .forEach((on, i) => add(true === v.isFunc ? handedTo(g, v, up.path, step) : kid, on, t.inner || true !== kid.isRef, t.more || 0 < i));
         }
     }
     return out;
@@ -637,7 +689,8 @@ function starts(g) {
             }
             for (const kid of landing(g, v)) {
                 const bits = holds(g, kid);
-                const own = 0 !== (bits & LANDS);
+                const own = 0 !== (bits & LANDS) ||
+                    undefined !== g.open && has(kid, (o) => selects(o) || readsMember(o));
                 0 === bits || (true === v.isFunc ? stepsOf(g, path, t) : stepsAt(g, at)).forEach((ways, k) => steps.set(k, own ? k : (steps.get(k) ?? '\u0000') + i + JSON.stringify(ways)));
             }
         });
@@ -789,15 +842,15 @@ function makes(v) {
 }
 // What a term reads: all of it, or the arguments it `asks` for. A generator's source counts whatever stands there.
 function own(g, at, t, asks, source = false) {
-    const { v, took, via } = t;
+    const { v, via } = t;
     const out = [];
     const add = (made) => (ref, to, took) => out.push({ ref, to, took, at, made });
     if (undefined === asks && !makes(v)) {
         // A name's body stands here as a term of its own.
-        unguarded(g, v, took, at, undefined === v.aliasKey ? via : within(via, v.aliasKey), source, add(t.made));
+        unguarded(g, { ...t, via: undefined === v.aliasKey ? via : within(via, v.aliasKey) }, at, source, add(t.made));
     }
     else {
-        (asks ?? v.peg.map((_, i) => i)).forEach((i) => unguarded(g, v.peg[i], took, (0, PrefVal_1.argPlace)(v, i, at), via, source, add(t.made || makes(v) && 0 === i)));
+        (asks ?? v.peg.map((_, i) => i)).forEach((i) => unguarded(g, { ...t, v: v.peg[i] }, (0, PrefVal_1.argPlace)(v, i, at), source, add(t.made || makes(v) && 0 === i)));
     }
     return out;
 }
@@ -827,7 +880,9 @@ function target(g, ref, from) {
 // The places a term reads with no key and no element between, `from` the place it reads from, where the walk can say.
 // Only a trial's count and branches are read, so `contains` keeps its member term and `rest` all but a cover's `if`, as
 // the definition reads them.
-function unguarded(g, v, took, from, via, source, add) {
+function unguarded(g, t, from, source, add) {
+    const { v, via } = t;
+    let { took } = t;
     if (true !== v?.isVal || true === v.isMap || true === v.isList || 0 === holds(g, v)) {
         return;
     }
@@ -843,16 +898,17 @@ function unguarded(g, v, took, from, via, source, add) {
             pays(g, 1 + ((via?.n ?? 0) >> 2));
         undefined === to || opens && own || add(v, to, took);
         if (opens) {
-            name.bodies.forEach((body) => unguarded(g, body, took, from, within(via, v.aliasKey), source, add));
+            const more = { ...t, took, via: within(via, v.aliasKey) };
+            name.bodies.forEach((body) => unguarded(g, { ...more, v: body }, from, source, add));
         }
         return;
     }
-    const opened = g.open?.(v);
+    const opened = opens(g, v, from ?? v.path, t.laid);
     if (undefined !== opened) {
-        opened.choice.forEach((c) => unguarded(g, c, took, from, via, source, add));
+        opened.choice.forEach((c) => unguarded(g, { ...t, v: c }, from, source, add));
         opened.results.forEach((r, i) => {
             const on = 0 === opened.choice.length ? took : arm(g, took, v, from ?? v.path, i);
-            undefined === on || unguarded(g, r, on, from, via, source, add);
+            undefined === on || unguarded(g, { ...t, v: r, took: on }, from, source, add);
         });
         return;
     }
@@ -865,7 +921,7 @@ function unguarded(g, v, took, from, via, source, add) {
         const result = !asked.includes(k);
         const at = null === from || result ? null : true === v.isFunc ? (0, PrefVal_1.argPlace)(v, i, from) : from;
         const on = result || true === v.isDisjunct ? arm(g, took, v, from ?? v.path, i) : took;
-        undefined === on || unguarded(g, k, on, at, via, source, add);
+        undefined === on || unguarded(g, { ...t, v: k, took: on }, at, source, add);
     });
 }
 // Which result a `match` in a source takes is evaluation's to say, so there the check reads its subject alone.

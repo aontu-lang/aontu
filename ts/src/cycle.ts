@@ -4,7 +4,12 @@
 import type { Val } from './type'
 
 import { makeNilErr } from './err'
-import { argPlace, landsElsewhere, placed } from './val/PrefVal'
+import { trialMeet } from './val/admission'
+import { bagMembers } from './val/members'
+import { packMembers } from './val/PackFuncVal'
+import { fillPlace } from './val/PlaceVal'
+import { argPlace, landsElsewhere, placed, walked } from './val/PrefVal'
+import { top } from './val/top'
 import { walkVals } from './walk'
 
 
@@ -48,14 +53,14 @@ const GIVEN: Took = { by: -1, at: 1 }
 type Via = { key?: string, up?: Via, n: number }
 
 // A term at a place: `again` below a name it's read through once more, `inner` in an arm, a default, a call or a name,
-// `called` in a call that isn't a generator's source, `more` by a further way to what stands there already, `use` the
-// uses of names it stands for, and the arguments it `asks` for, where the others stand as terms of their own.
+// `called` in a call that isn't a generator's source, `more` by a further way to what stands there already, `laid` in a
+// generator's template, `use` its uses of names, and the arguments it `asks` for, where the others stand as terms of
+// their own.
 type Term = {
-  v: any, took: Took[], via?: Via, again: boolean, made: boolean,
-  inner?: boolean, called?: boolean, more?: boolean, use?: string, asks?: number[], steps?: Steps
+  v: any, took: Took[], via?: Via, again: boolean, made: boolean, inner?: boolean, called?: boolean, more?: boolean,
+  laid?: boolean, use?: string, asks?: number[], steps?: Steps
 }
 
-// The members a term writes, each with the arms that lead to it.
 type Steps = Map<string, Took[][]> & { on?: number }
 
 // What stands at a place: the terms that read something or have members, and the arms the others stand in. `above`
@@ -76,11 +81,15 @@ type Frame = { id: string, path: string[], reads: Read[], at: number }
 // A search from each place of `from` in turn, now at the place `at`: `state` holds the places read to the end.
 type Search = { from: string[][], at: number, state: Map<string, number> }
 
-// What a `match` still to be made stands for: the results it could take, and what it chooses by. Where that reads the
-// place it stands at (`own`), the data supplies it.
-type Opened = { results: any[], choice: any[], own: boolean }
+// What a `match` still to be made at a place stands for: the results it could take, what it chooses by, the arguments
+// that `asks` for, and whether the tree has `said` what that reads.
+type Opened = { results: any[], choice: any[], asks: number[], said: boolean }
 
-type Open = (v: any) => Opened | undefined
+// How a search reads a settled tree: what a `match` opens to at a place, and a template with the member it's handed.
+type Open = {
+  match: (v: any, at: string[]) => Opened
+  hand: (v: any, at: string[], step: string) => any
+}
 
 type By = (v: any, at: string[], use?: string) => number
 
@@ -129,24 +138,74 @@ function aliasCycle(ctx: any, root: Val): Val | undefined {
 // is the schema's error, whatever the data (ruling 142). One the schema settles, wherever another's result holds it,
 // stands for the result it takes.
 function resultCycle(ctx: any, res: Val): void {
-  const opened = new Map<any, Opened>()
-  const found = closed(ctx, res, (v: any) => {
-    if (true !== v.isMatchFunc || true === v.done) {
-      return undefined
-    }
-    let out = opened.get(v)
-    if (undefined === out) {
-      const own = v.readsOwn()
-      const taken: any = own ? undefined : v.settledOn(ctx)
-      out = undefined !== taken ? { results: taken.isNil ? [] : [taken], choice: [], own } :
-        { results: v.results(ctx), choice: v.choice(), own }
-      opened.set(v, out)
-    }
-    return out
+  const known = new Map<string, any>()
+  // What reads alike at a place is one value there, so that a choice in it is one choice.
+  const alike = (v: any, at: string[], what: string, make: () => any): any => {
+    const id = v.id + idOf(at) + ' ' + what
+    known.has(id) || known.set(id, make())
+    return known.get(id)
+  }
+  const found = closed(ctx, res, {
+    match: (v, at) => alike(v, at, 'match', () => {
+      const match = idOf(at) === idOf(v.path) ? v : placed(v, ctx, at)
+      // The data supplies what one reads at its own place.
+      const taken: any = match.readsOwn() ? undefined : match.settledOn(ctx)
+      if (undefined !== taken) {
+        return { results: taken.isNil ? [] : [taken], choice: [], asks: [], said: true }
+      }
+      const choice: any[] = match.choice()
+      return {
+        results: match.results(ctx), choice, asks: choice.map((k) => match.peg.indexOf(k)),
+        said: choice.every((k) => says(res, k))
+      }
+    }),
+    hand: (v, at, step) => {
+      const member = alike(v, at, 'members', () => membersOf(ctx, v, at)).get(step)
+      return undefined === member ? v.peg[1] : alike(v, at, '=' + member.canon, () => fillPlace(v.peg[1], member, ctx))
+    },
   })
   if (undefined !== found) {
     makeNilErr(ctx, 'path_cycle', found.ref).path = found.at
   }
+}
+
+
+// The members a generator hands its template, by the step each lands at: those the schema settles.
+function membersOf(ctx: any, call: any, at: string[]): Map<string, any> {
+  const from = Object.assign(ctx.clone({ err: [], path: at, collect: true }), { untaken: undefined, taken: new Map() })
+  const source = trialMeet(from, placed(call.peg[0], from, at), top())
+  const all: any = true === call.isApplyFunc ? [{ key: '', val: source }] :
+    true === call.isPackFunc ? packMembers(from, source, undefined) :
+      bagMembers(source, from)?.map(({ val }, i) => ({ key: '' + i, val }))
+  return new Map((Array.isArray(all) ? all : []).filter(({ val }) => true === val.done && true !== val.isNil)
+    .map(({ key, val }) => [key, val]))
+}
+
+
+// Whether a tree holds what a value reads, a kind the data fills too.
+function says(root: any, value: any): boolean {
+  return !has(value, (v) => {
+    const to = true === v.isRef ? v.plainRefPath() : undefined
+    const at = undefined === to ? undefined : walked(root, to)
+    return true === v.isRef ? 0 !== at?.[1].length || true !== at[0].done : readsMember(v)
+  })
+}
+
+
+function has(value: any, is: (v: any) => boolean): boolean {
+  let out = false
+  walkVals(value, (v: any) => !(out ||= is(v)), new Set())
+  return out
+}
+
+
+function selects(v: any): boolean {
+  return true === v.isMatchFunc && true !== v.done
+}
+
+
+function readsMember(v: any): boolean {
+  return true === v.isPlace || true === v.isOuterFunc
 }
 
 
@@ -432,7 +491,7 @@ function survey(name: Name, v: any, at: string[]): number {
     name.climbs ||= true !== v.absolute && leadsOut(v, at)
     return REF | PATH
   }
-  let out = true === v.isDisjunct ? PICKS : 0
+  let out = true === v.isDisjunct || selects(v) ? PICKS : 0
   for (const [kid, place] of parts(v, at)) {
     out |= survey(name, kid, place)
   }
@@ -488,9 +547,6 @@ function holds(g: Graph, v: any): number {
       for (const kid of undefined === g.open || true === v.isFunc ? templates(v) : []) {
         const held = holds(g, kid)
         out |= 0 === (held & PATH) ? held : held | LANDS
-      }
-      for (const kid of g.open?.(v)?.results ?? []) {
-        out |= holds(g, kid)
       }
     }
     g.holds.set(v, out)
@@ -565,10 +621,9 @@ function stand(g: Graph, at: Place, t: Term): void {
   if (true === t.more && !pays(g, 1)) {
     return
   }
-  const opened = g.open?.(v)
-  const asks: number[] = []
+  const opened = opens(g, v, at.path, t.laid)
+  const asks: number[] = [...opened?.asks ?? []]
   if (undefined !== opened) {
-    v.peg.forEach((k: any, i: number) => opened.choice.includes(k) && asks.push(i))
     opened.results.forEach((r, i) => {
       const took = 0 === opened.choice.length ? t.took : arm(g, t.took, v, at.path, i, t.use)
       undefined === took || stand(g, at, { ...t, v: r, took })
@@ -596,7 +651,9 @@ function stand(g: Graph, at: Place, t: Term): void {
     v.peg.forEach((_: any, i: number) => 0 < i && asks.push(i))
   }
   else if (true === v.isApplyFunc && true === v.peg[1]?.isVal) {
-    stand(g, at, { ...t, v: v.peg[1], inner: true, called: t.called || !t.made })
+    stand(g, at, {
+      ...t, v: handedTo(g, v, at.path, ''), inner: true, called: t.called || !t.made, laid: true
+    })
     asks.push(0)
   }
   else if (true === v.isMap || true === v.isList || 0 < templates(v).length || 0 !== holds(g, v)) {
@@ -606,6 +663,18 @@ function stand(g: Graph, at: Place, t: Term): void {
     at.bare.push(t.took)
   }
   0 < asks.length && 0 !== holds(g, v) && at.terms.push({ ...t, asks })
+}
+
+
+// A template's `match` is left to evaluation where it chooses by what the tree doesn't say yet.
+function opens(g: Graph, v: any, at: string[], laid?: boolean): Opened | undefined {
+  const opened = selects(v) ? g.open?.match(v, at) : undefined
+  return true === laid && false === opened?.said ? { ...opened, results: [] } : opened
+}
+
+
+function handedTo(g: Graph, v: any, at: string[], step: string): any {
+  return undefined === g.open || !has(v.peg[1], readsMember) ? v.peg[1] : g.open.hand(v, at, step)
 }
 
 
@@ -674,7 +743,8 @@ function members(g: Graph, up: Place, step: string): Term[] {
     const { v } = t
     const add = (kid: any, took: Took[], inner = t.inner, more = t.more): void => {
       out.push({
-        v: kid, took: inner ? given(g, took) : took, via: within(t.via), again: t.again, made: false, more, use: t.use
+        v: kid, took: inner ? given(g, took) : took, via: within(t.via), again: t.again, made: false, more, use: t.use,
+        laid: t.laid || true === v.isFunc
       })
     }
     if (true === v.isMap ? Object.prototype.hasOwnProperty.call(v.peg, step) :
@@ -683,7 +753,8 @@ function members(g: Graph, up: Place, step: string): Term[] {
     }
     for (const kid of landing(g, v)) {
       along(g, t.took, (true === v.isFunc ? stepsOf(g, up.path, t) : stepsAt(g, up)).get(step) ?? [])
-        .forEach((on, i) => add(kid, on, t.inner || true !== kid.isRef, t.more || 0 < i))
+        .forEach((on, i) => add(true === v.isFunc ? handedTo(g, v, up.path, step) : kid, on,
+          t.inner || true !== kid.isRef, t.more || 0 < i))
     }
   }
   return out
@@ -805,7 +876,8 @@ function starts(g: Graph): string[][] {
       }
       for (const kid of landing(g, v)) {
         const bits = holds(g, kid)
-        const own = 0 !== (bits & LANDS)
+        const own = 0 !== (bits & LANDS) ||
+          undefined !== g.open && has(kid, (o) => selects(o) || readsMember(o))
         0 === bits || (true === v.isFunc ? stepsOf(g, path, t) : stepsAt(g, at)).forEach((ways, k) =>
           steps.set(k, own ? k : (steps.get(k) ?? '\u0000') + i + JSON.stringify(ways)))
       }
@@ -977,16 +1049,16 @@ function makes(v: any): boolean {
 
 // What a term reads: all of it, or the arguments it `asks` for. A generator's source counts whatever stands there.
 function own(g: Graph, at: string[], t: Term, asks?: number[], source: boolean = false): Read[] {
-  const { v, took, via } = t
+  const { v, via } = t
   const out: Read[] = []
   const add = (made: boolean): Add => (ref, to, took) => out.push({ ref, to, took, at, made })
   if (undefined === asks && !makes(v)) {
     // A name's body stands here as a term of its own.
-    unguarded(g, v, took, at, undefined === v.aliasKey ? via : within(via, v.aliasKey), source, add(t.made))
+    unguarded(g, { ...t, via: undefined === v.aliasKey ? via : within(via, v.aliasKey) }, at, source, add(t.made))
   }
   else {
     (asks ?? v.peg.map((_: any, i: number) => i)).forEach((i: number) =>
-      unguarded(g, v.peg[i], took, argPlace(v, i, at), via, source, add(t.made || makes(v) && 0 === i)))
+      unguarded(g, { ...t, v: v.peg[i] }, argPlace(v, i, at), source, add(t.made || makes(v) && 0 === i)))
   }
   return out
 }
@@ -1027,8 +1099,9 @@ function target(g: Graph, ref: any, from: string[] | null): string[] | undefined
 // The places a term reads with no key and no element between, `from` the place it reads from, where the walk can say.
 // Only a trial's count and branches are read, so `contains` keeps its member term and `rest` all but a cover's `if`, as
 // the definition reads them.
-function unguarded(
-  g: Graph, v: any, took: Took[], from: string[] | null, via: Via | undefined, source: boolean, add: Add): void {
+function unguarded(g: Graph, t: Term, from: string[] | null, source: boolean, add: Add): void {
+  const { v, via } = t
+  let { took } = t
   if (true !== v?.isVal || true === v.isMap || true === v.isList || 0 === holds(g, v)) {
     return
   }
@@ -1044,16 +1117,17 @@ function unguarded(
       pays(g, 1 + ((via?.n ?? 0) >> 2))
     undefined === to || opens && own || add(v, to, took)
     if (opens) {
-      name.bodies.forEach((body) => unguarded(g, body, took, from, within(via, v.aliasKey), source, add))
+      const more = { ...t, took, via: within(via, v.aliasKey) }
+      name.bodies.forEach((body) => unguarded(g, { ...more, v: body }, from, source, add))
     }
     return
   }
-  const opened = g.open?.(v)
+  const opened = opens(g, v, from ?? v.path, t.laid)
   if (undefined !== opened) {
-    opened.choice.forEach((c) => unguarded(g, c, took, from, via, source, add))
+    opened.choice.forEach((c) => unguarded(g, { ...t, v: c }, from, source, add))
     opened.results.forEach((r, i) => {
       const on = 0 === opened.choice.length ? took : arm(g, took, v, from ?? v.path, i)
-      undefined === on || unguarded(g, r, on, from, via, source, add)
+      undefined === on || unguarded(g, { ...t, v: r, took: on }, from, source, add)
     })
     return
   }
@@ -1066,7 +1140,7 @@ function unguarded(
     const result = !asked.includes(k)
     const at = null === from || result ? null : true === v.isFunc ? argPlace(v, i, from) : from
     const on = result || true === v.isDisjunct ? arm(g, took, v, from ?? v.path, i) : took
-    undefined === on || unguarded(g, k, on, at, via, source, add)
+    undefined === on || unguarded(g, { ...t, v: k, took: on }, at, source, add)
   })
 }
 

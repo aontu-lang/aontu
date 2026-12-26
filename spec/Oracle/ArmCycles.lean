@@ -442,6 +442,50 @@ def namedChoiceCases : List (Decls × Val × Data) :=
     [([("c", or2 (.select (p ["k"]) [(int 2, int 1)] (some (rel 1 ["y"]))) (int 1))],
       atX (.pref 1 (use "c")) [("y", p ["x"]), ("k", .integer)], dm [])]
 
+/-- A `match` in a generator's template, which is read where the template
+lands: by the member it's handed, by a key, by a member beside it, or by what a
+path names, a place the schema settles or one it leaves to the data. Most are in
+a result that isn't taken yet, some in an arm, and `y` reads the member at which
+the `match` takes the result that closes the cycle, or the one at which it
+doesn't. Then a generator over a choice or over a `match` that waits, whose
+members differ from arm to arm. -/
+def templateChoiceCases : List (Decls × Val × Data) :=
+  let one : Val := int 1
+  let two : Val := int 2
+  let or2 (v w : Val) : Val := .or [(0, v), (0, w)]
+  let qr (v w : Val) : Val := m [("q", v), ("r", w)]
+  let on (s : Val) (w : Val := one) (v : Val := p ["y"]) (d : Val := one) : Val := .select s [(w, v)] (some d)
+  let b (v : Val) : Val := m [("b", v)]
+  let cp (v : Val) : Val := c .copy [v]
+  let pack (t : Val) (s : Val := qr one two) : Val := c .pack [s, t]
+  let waits (v : Val) : Val := .select (p ["k"]) [(two, v)] (some (m [("z", one)]))
+  let doc (v : Val) (w : String) (rest : List (String × Val)) (ks : List String := ["b"]) : Decls × Val × Data :=
+    ([], m (("k", .integer) :: rest ++ [("x", v), ("y", c .maybe [p (["x", w] ++ ks)])]), dm [("k", j 2)])
+  let two' (f : Val → Val) (v : Val) (rest : List (String × Val) := []) (ks : List String := ["b"]) : List (Decls × Val × Data) :=
+    ["q", "r"].map fun w => doc (f v) w rest ks
+  let both (v : Val) (rest : List (String × Val) := []) (ks : List String := ["b"]) : List (Decls × Val × Data) :=
+    two' waits v rest ks ++ two' orZ v rest ks
+  let h : Val := b (on .hole)
+  let words : Val := lst [str "q", str "r"]
+  let j' : List (String × Val) := [("j", .integer)]
+  let of (v w : Val) : Val := .select (p ["j"]) [(one, v)] (some w)
+  let el (f : Val → Val) (i : ℕ) : Decls × Val × Data :=
+    ([], m [("k", .integer), ("x", f (c .each [lst [one, two], h])), ("y", c .maybe [.path [.key "x", .idx i, .key "b"]])], dm [("k", j 2)])
+  both (pack h) ++ two' waits (pack (b (on .hole (str "q"))) words) ++ both (pack h (p ["s"])) [("s", qr one two)] ++
+    both (pack h (p ["s"])) [("s", qr .integer two)] ++ two' waits (pack (pack (b (on (c .outer [one]))) (m [("u", one)]))) [] ["u", "b"] ++
+    both (m [("q", c .apply [one, h]), ("r", c .apply [two, h])]) ++ [doc (waits (pack (b (on (k 1) (str "q"))))) "q" []] ++
+    [one, two, .integer].map (fun w => doc (waits (pack (b (on (cp (p ["w"])))))) "q" [("w", w)]) ++
+    [doc (waits (pack (m [("c", two), ("b", on (cp (rel 1 ["c"])))]))) "q" [],
+      doc (waits (pack (b (on (cp (p ["s", "r"])))))) "q" [("s", qr one two)]] ++
+    two' waits (pack (b (on .hole one (on (cp (p ["j"])))))) j' ++ two' waits (.meet (pack h) (m [("q", b one)])) ++
+    two' waits (pack (b (on (c .upper [.hole]) (str "Q"))) words) ++ both (pack (or2 h (b two))) ++
+    two' waits (pack (b (on .hole one (m [("v", p ["y"])]) (m [("v", one)])))) [] ["b", "v"] ++
+    [el waits 0, el waits 1, el orZ 0, el orZ 1] ++
+    [of (qr one two) (qr one two), of (qr one two) (qr two (int 3)), of (m [("q", one)]) (m [("r", two)])].map
+      (fun s => doc (orZ (pack h s)) "r" j') ++
+    [doc (orZ (pack h (of (qr two two) (qr (int 3) two)))) "q" j', doc (orZ (c .copy [pack h (of (qr one two) (qr one two))])) "r" j',
+      doc (waits (pack h (or2 (qr one two) (qr one (int 3))))) "r" [], doc (orZ (pack h (or2 (qr one two) (qr one (int 3))))) "r" []]
+
 /-- The rows of a cycle in an arm, with their header. -/
 def armCycleRows : IO Unit := do
   IO.println "# A cycle that one arm of a choice closes is the schema's error, whatever the"
@@ -460,11 +504,12 @@ def armCycleRows : IO Unit := do
   IO.println "# call's own place through a path or a result. Then an `each` over members that"
   IO.println "# exclude each other, which makes as many elements as stand together, a"
   IO.println "# relative path as a template or a condition, and names whose body holds a"
-  IO.println "# choice, which each use of one makes for itself, beside a `match` too."
+  IO.println "# choice, which each use of one makes for itself, beside a `match` too. Last"
+  IO.println "# a `match` in a generator's template, which is read where the template lands."
   pathRows "ac" (armFormCases ++ armPlaceCases ++ armGeneratorCases ++ resultArmCases ++ severalChoiceCases ++
     noArmCycleCases ++ nothingStandsCases ++ dataArmCases ++ lostPathCases ++ furtherDownCases ++ madeLaterCases ++
     armResultCases ++ otherResultCases ++ ledResultCases ++ sourceByPathCases ++ resultSourceCases ++ countedCases ++
-    namedChoiceCases)
+    namedChoiceCases ++ templateChoiceCases)
 
 /-- What those that close no cycle write. -/
 def armCycleGenRows : IO Unit := do

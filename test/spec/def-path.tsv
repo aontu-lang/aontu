@@ -5031,7 +5031,8 @@ oc407	verdict	"a": must(copy($.b), "m"), "b": 1, "c": $.a	{"c": 2}	{"verdict":"i
 # call's own place through a path or a result. Then an `each` over members that
 # exclude each other, which makes as many elements as stand together, a
 # relative path as a template or a condition, and names whose body holds a
-# choice, which each use of one makes for itself, beside a `match` too.
+# choice, which each use of one makes for itself, beside a `match` too. Last
+# a `match` in a generator's template, which is read where the template lands.
 ac0	verdict	"x": {"a": $.x.a}	{}	{"verdict":"error"}
 ac1	verdict	"x": {"a": $.x.a}	{}	{"verdict":"error","opts":{"noFill":true}}
 ac2	verdict	"x": {"a": $.x.a}	{}	{"verdict":"error","opts":{"partial":true}}
@@ -6172,6 +6173,153 @@ ac1136	verdict	%c = {"a": match(1, 1, $.y, 1), "b": (..q) | (1)}\n"x": (%c) | (5
 ac1137	verdict	%c = (match($.k, 2, 1, .y)) | (1)\n"x": *(%c), "y": $.x, "k": integer	{}	{"verdict":"error"}
 ac1138	verdict	%c = (match($.k, 2, 1, .y)) | (1)\n"x": *(%c), "y": $.x, "k": integer	{}	{"verdict":"error","opts":{"noFill":true}}
 ac1139	verdict	%c = (match($.k, 2, 1, .y)) | (1)\n"x": *(%c), "y": $.x, "k": integer	{}	{"verdict":"error","opts":{"partial":true}}
+ac1140	verdict	"k": integer, "x": match($.k, 2, pack({"q": 1, "r": 2}, {"b": match(_, 1, $.y, 1)}), {"z": 1}), "y": maybe($.x.q.b)	{"k": 2}	{"verdict":"error"}
+ac1141	verdict	"k": integer, "x": match($.k, 2, pack({"q": 1, "r": 2}, {"b": match(_, 1, $.y, 1)}), {"z": 1}), "y": maybe($.x.q.b)	{"k": 2}	{"verdict":"error","opts":{"noFill":true}}
+ac1142	verdict	"k": integer, "x": match($.k, 2, pack({"q": 1, "r": 2}, {"b": match(_, 1, $.y, 1)}), {"z": 1}), "y": maybe($.x.q.b)	{"k": 2}	{"verdict":"error","opts":{"partial":true}}
+ac1143	verdict	"k": integer, "x": match($.k, 2, pack({"q": 1, "r": 2}, {"b": match(_, 1, $.y, 1)}), {"z": 1}), "y": maybe($.x.r.b)	{"k": 2}	{"verdict":"valid"}
+ac1144	verdict	"k": integer, "x": match($.k, 2, pack({"q": 1, "r": 2}, {"b": match(_, 1, $.y, 1)}), {"z": 1}), "y": maybe($.x.r.b)	{"k": 2}	{"verdict":"incomplete","opts":{"noFill":true}}
+ac1145	verdict	"k": integer, "x": match($.k, 2, pack({"q": 1, "r": 2}, {"b": match(_, 1, $.y, 1)}), {"z": 1}), "y": maybe($.x.r.b)	{"k": 2}	{"verdict":"valid","opts":{"partial":true}}
+ac1146	verdict	"k": integer, "x": (pack({"q": 1, "r": 2}, {"b": match(_, 1, $.y, 1)})) | ({"z": 1}), "y": maybe($.x.q.b)	{"k": 2}	{"verdict":"error"}
+ac1147	verdict	"k": integer, "x": (pack({"q": 1, "r": 2}, {"b": match(_, 1, $.y, 1)})) | ({"z": 1}), "y": maybe($.x.q.b)	{"k": 2}	{"verdict":"error","opts":{"noFill":true}}
+ac1148	verdict	"k": integer, "x": (pack({"q": 1, "r": 2}, {"b": match(_, 1, $.y, 1)})) | ({"z": 1}), "y": maybe($.x.q.b)	{"k": 2}	{"verdict":"error","opts":{"partial":true}}
+ac1149	verdict	"k": integer, "x": (pack({"q": 1, "r": 2}, {"b": match(_, 1, $.y, 1)})) | ({"z": 1}), "y": maybe($.x.r.b)	{"k": 2}	{"verdict":"incomplete"}
+ac1150	verdict	"k": integer, "x": (pack({"q": 1, "r": 2}, {"b": match(_, 1, $.y, 1)})) | ({"z": 1}), "y": maybe($.x.r.b)	{"k": 2}	{"verdict":"incomplete","opts":{"noFill":true}}
+ac1151	verdict	"k": integer, "x": (pack({"q": 1, "r": 2}, {"b": match(_, 1, $.y, 1)})) | ({"z": 1}), "y": maybe($.x.r.b)	{"k": 2}	{"verdict":"valid","opts":{"partial":true}}
+ac1152	verdict	"k": integer, "x": match($.k, 2, pack(["q", "r"], {"b": match(_, "q", $.y, 1)}), {"z": 1}), "y": maybe($.x.q.b)	{"k": 2}	{"verdict":"error"}
+ac1153	verdict	"k": integer, "x": match($.k, 2, pack(["q", "r"], {"b": match(_, "q", $.y, 1)}), {"z": 1}), "y": maybe($.x.q.b)	{"k": 2}	{"verdict":"error","opts":{"noFill":true}}
+ac1154	verdict	"k": integer, "x": match($.k, 2, pack(["q", "r"], {"b": match(_, "q", $.y, 1)}), {"z": 1}), "y": maybe($.x.q.b)	{"k": 2}	{"verdict":"error","opts":{"partial":true}}
+ac1155	verdict	"k": integer, "x": match($.k, 2, pack(["q", "r"], {"b": match(_, "q", $.y, 1)}), {"z": 1}), "y": maybe($.x.r.b)	{"k": 2}	{"verdict":"valid"}
+ac1156	verdict	"k": integer, "x": match($.k, 2, pack(["q", "r"], {"b": match(_, "q", $.y, 1)}), {"z": 1}), "y": maybe($.x.r.b)	{"k": 2}	{"verdict":"incomplete","opts":{"noFill":true}}
+ac1157	verdict	"k": integer, "x": match($.k, 2, pack(["q", "r"], {"b": match(_, "q", $.y, 1)}), {"z": 1}), "y": maybe($.x.r.b)	{"k": 2}	{"verdict":"valid","opts":{"partial":true}}
+ac1158	verdict	"k": integer, "s": {"q": 1, "r": 2}, "x": match($.k, 2, pack($.s, {"b": match(_, 1, $.y, 1)}), {"z": 1}), "y": maybe($.x.q.b)	{"k": 2}	{"verdict":"error"}
+ac1159	verdict	"k": integer, "s": {"q": 1, "r": 2}, "x": match($.k, 2, pack($.s, {"b": match(_, 1, $.y, 1)}), {"z": 1}), "y": maybe($.x.q.b)	{"k": 2}	{"verdict":"error","opts":{"noFill":true}}
+ac1160	verdict	"k": integer, "s": {"q": 1, "r": 2}, "x": match($.k, 2, pack($.s, {"b": match(_, 1, $.y, 1)}), {"z": 1}), "y": maybe($.x.q.b)	{"k": 2}	{"verdict":"error","opts":{"partial":true}}
+ac1161	verdict	"k": integer, "s": {"q": 1, "r": 2}, "x": match($.k, 2, pack($.s, {"b": match(_, 1, $.y, 1)}), {"z": 1}), "y": maybe($.x.r.b)	{"k": 2}	{"verdict":"valid"}
+ac1162	verdict	"k": integer, "s": {"q": 1, "r": 2}, "x": match($.k, 2, pack($.s, {"b": match(_, 1, $.y, 1)}), {"z": 1}), "y": maybe($.x.r.b)	{"k": 2}	{"verdict":"incomplete","opts":{"noFill":true}}
+ac1163	verdict	"k": integer, "s": {"q": 1, "r": 2}, "x": match($.k, 2, pack($.s, {"b": match(_, 1, $.y, 1)}), {"z": 1}), "y": maybe($.x.r.b)	{"k": 2}	{"verdict":"valid","opts":{"partial":true}}
+ac1164	verdict	"k": integer, "s": {"q": 1, "r": 2}, "x": (pack($.s, {"b": match(_, 1, $.y, 1)})) | ({"z": 1}), "y": maybe($.x.q.b)	{"k": 2}	{"verdict":"error"}
+ac1165	verdict	"k": integer, "s": {"q": 1, "r": 2}, "x": (pack($.s, {"b": match(_, 1, $.y, 1)})) | ({"z": 1}), "y": maybe($.x.q.b)	{"k": 2}	{"verdict":"error","opts":{"noFill":true}}
+ac1166	verdict	"k": integer, "s": {"q": 1, "r": 2}, "x": (pack($.s, {"b": match(_, 1, $.y, 1)})) | ({"z": 1}), "y": maybe($.x.q.b)	{"k": 2}	{"verdict":"error","opts":{"partial":true}}
+ac1167	verdict	"k": integer, "s": {"q": 1, "r": 2}, "x": (pack($.s, {"b": match(_, 1, $.y, 1)})) | ({"z": 1}), "y": maybe($.x.r.b)	{"k": 2}	{"verdict":"incomplete"}
+ac1168	verdict	"k": integer, "s": {"q": 1, "r": 2}, "x": (pack($.s, {"b": match(_, 1, $.y, 1)})) | ({"z": 1}), "y": maybe($.x.r.b)	{"k": 2}	{"verdict":"incomplete","opts":{"noFill":true}}
+ac1169	verdict	"k": integer, "s": {"q": 1, "r": 2}, "x": (pack($.s, {"b": match(_, 1, $.y, 1)})) | ({"z": 1}), "y": maybe($.x.r.b)	{"k": 2}	{"verdict":"valid","opts":{"partial":true}}
+ac1170	verdict	"k": integer, "s": {"q": integer, "r": 2}, "x": match($.k, 2, pack($.s, {"b": match(_, 1, $.y, 1)}), {"z": 1}), "y": maybe($.x.q.b)	{"k": 2}	{"verdict":"error"}
+ac1171	verdict	"k": integer, "s": {"q": integer, "r": 2}, "x": match($.k, 2, pack($.s, {"b": match(_, 1, $.y, 1)}), {"z": 1}), "y": maybe($.x.q.b)	{"k": 2}	{"verdict":"error","opts":{"noFill":true}}
+ac1172	verdict	"k": integer, "s": {"q": integer, "r": 2}, "x": match($.k, 2, pack($.s, {"b": match(_, 1, $.y, 1)}), {"z": 1}), "y": maybe($.x.q.b)	{"k": 2}	{"verdict":"error","opts":{"partial":true}}
+ac1173	verdict	"k": integer, "s": {"q": integer, "r": 2}, "x": match($.k, 2, pack($.s, {"b": match(_, 1, $.y, 1)}), {"z": 1}), "y": maybe($.x.r.b)	{"k": 2}	{"verdict":"incomplete"}
+ac1174	verdict	"k": integer, "s": {"q": integer, "r": 2}, "x": match($.k, 2, pack($.s, {"b": match(_, 1, $.y, 1)}), {"z": 1}), "y": maybe($.x.r.b)	{"k": 2}	{"verdict":"incomplete","opts":{"noFill":true}}
+ac1175	verdict	"k": integer, "s": {"q": integer, "r": 2}, "x": match($.k, 2, pack($.s, {"b": match(_, 1, $.y, 1)}), {"z": 1}), "y": maybe($.x.r.b)	{"k": 2}	{"verdict":"valid","opts":{"partial":true}}
+ac1176	verdict	"k": integer, "s": {"q": integer, "r": 2}, "x": (pack($.s, {"b": match(_, 1, $.y, 1)})) | ({"z": 1}), "y": maybe($.x.q.b)	{"k": 2}	{"verdict":"error"}
+ac1177	verdict	"k": integer, "s": {"q": integer, "r": 2}, "x": (pack($.s, {"b": match(_, 1, $.y, 1)})) | ({"z": 1}), "y": maybe($.x.q.b)	{"k": 2}	{"verdict":"error","opts":{"noFill":true}}
+ac1178	verdict	"k": integer, "s": {"q": integer, "r": 2}, "x": (pack($.s, {"b": match(_, 1, $.y, 1)})) | ({"z": 1}), "y": maybe($.x.q.b)	{"k": 2}	{"verdict":"error","opts":{"partial":true}}
+ac1179	verdict	"k": integer, "s": {"q": integer, "r": 2}, "x": (pack($.s, {"b": match(_, 1, $.y, 1)})) | ({"z": 1}), "y": maybe($.x.r.b)	{"k": 2}	{"verdict":"incomplete"}
+ac1180	verdict	"k": integer, "s": {"q": integer, "r": 2}, "x": (pack($.s, {"b": match(_, 1, $.y, 1)})) | ({"z": 1}), "y": maybe($.x.r.b)	{"k": 2}	{"verdict":"incomplete","opts":{"noFill":true}}
+ac1181	verdict	"k": integer, "s": {"q": integer, "r": 2}, "x": (pack($.s, {"b": match(_, 1, $.y, 1)})) | ({"z": 1}), "y": maybe($.x.r.b)	{"k": 2}	{"verdict":"valid","opts":{"partial":true}}
+ac1182	verdict	"k": integer, "x": match($.k, 2, pack({"q": 1, "r": 2}, pack({"u": 1}, {"b": match(outer(1), 1, $.y, 1)})), {"z": 1}), "y": maybe($.x.q.u.b)	{"k": 2}	{"verdict":"error"}
+ac1183	verdict	"k": integer, "x": match($.k, 2, pack({"q": 1, "r": 2}, pack({"u": 1}, {"b": match(outer(1), 1, $.y, 1)})), {"z": 1}), "y": maybe($.x.q.u.b)	{"k": 2}	{"verdict":"error","opts":{"noFill":true}}
+ac1184	verdict	"k": integer, "x": match($.k, 2, pack({"q": 1, "r": 2}, pack({"u": 1}, {"b": match(outer(1), 1, $.y, 1)})), {"z": 1}), "y": maybe($.x.q.u.b)	{"k": 2}	{"verdict":"error","opts":{"partial":true}}
+ac1185	verdict	"k": integer, "x": match($.k, 2, pack({"q": 1, "r": 2}, pack({"u": 1}, {"b": match(outer(1), 1, $.y, 1)})), {"z": 1}), "y": maybe($.x.r.u.b)	{"k": 2}	{"verdict":"valid"}
+ac1186	verdict	"k": integer, "x": match($.k, 2, pack({"q": 1, "r": 2}, pack({"u": 1}, {"b": match(outer(1), 1, $.y, 1)})), {"z": 1}), "y": maybe($.x.r.u.b)	{"k": 2}	{"verdict":"incomplete","opts":{"noFill":true}}
+ac1187	verdict	"k": integer, "x": match($.k, 2, pack({"q": 1, "r": 2}, pack({"u": 1}, {"b": match(outer(1), 1, $.y, 1)})), {"z": 1}), "y": maybe($.x.r.u.b)	{"k": 2}	{"verdict":"valid","opts":{"partial":true}}
+ac1188	verdict	"k": integer, "x": match($.k, 2, {"q": apply(1, {"b": match(_, 1, $.y, 1)}), "r": apply(2, {"b": match(_, 1, $.y, 1)})}, {"z": 1}), "y": maybe($.x.q.b)	{"k": 2}	{"verdict":"error"}
+ac1189	verdict	"k": integer, "x": match($.k, 2, {"q": apply(1, {"b": match(_, 1, $.y, 1)}), "r": apply(2, {"b": match(_, 1, $.y, 1)})}, {"z": 1}), "y": maybe($.x.q.b)	{"k": 2}	{"verdict":"error","opts":{"noFill":true}}
+ac1190	verdict	"k": integer, "x": match($.k, 2, {"q": apply(1, {"b": match(_, 1, $.y, 1)}), "r": apply(2, {"b": match(_, 1, $.y, 1)})}, {"z": 1}), "y": maybe($.x.q.b)	{"k": 2}	{"verdict":"error","opts":{"partial":true}}
+ac1191	verdict	"k": integer, "x": match($.k, 2, {"q": apply(1, {"b": match(_, 1, $.y, 1)}), "r": apply(2, {"b": match(_, 1, $.y, 1)})}, {"z": 1}), "y": maybe($.x.r.b)	{"k": 2}	{"verdict":"valid"}
+ac1192	verdict	"k": integer, "x": match($.k, 2, {"q": apply(1, {"b": match(_, 1, $.y, 1)}), "r": apply(2, {"b": match(_, 1, $.y, 1)})}, {"z": 1}), "y": maybe($.x.r.b)	{"k": 2}	{"verdict":"incomplete","opts":{"noFill":true}}
+ac1193	verdict	"k": integer, "x": match($.k, 2, {"q": apply(1, {"b": match(_, 1, $.y, 1)}), "r": apply(2, {"b": match(_, 1, $.y, 1)})}, {"z": 1}), "y": maybe($.x.r.b)	{"k": 2}	{"verdict":"valid","opts":{"partial":true}}
+ac1194	verdict	"k": integer, "x": ({"q": apply(1, {"b": match(_, 1, $.y, 1)}), "r": apply(2, {"b": match(_, 1, $.y, 1)})}) | ({"z": 1}), "y": maybe($.x.q.b)	{"k": 2}	{"verdict":"error"}
+ac1195	verdict	"k": integer, "x": ({"q": apply(1, {"b": match(_, 1, $.y, 1)}), "r": apply(2, {"b": match(_, 1, $.y, 1)})}) | ({"z": 1}), "y": maybe($.x.q.b)	{"k": 2}	{"verdict":"error","opts":{"noFill":true}}
+ac1196	verdict	"k": integer, "x": ({"q": apply(1, {"b": match(_, 1, $.y, 1)}), "r": apply(2, {"b": match(_, 1, $.y, 1)})}) | ({"z": 1}), "y": maybe($.x.q.b)	{"k": 2}	{"verdict":"error","opts":{"partial":true}}
+ac1197	verdict	"k": integer, "x": ({"q": apply(1, {"b": match(_, 1, $.y, 1)}), "r": apply(2, {"b": match(_, 1, $.y, 1)})}) | ({"z": 1}), "y": maybe($.x.r.b)	{"k": 2}	{"verdict":"incomplete"}
+ac1198	verdict	"k": integer, "x": ({"q": apply(1, {"b": match(_, 1, $.y, 1)}), "r": apply(2, {"b": match(_, 1, $.y, 1)})}) | ({"z": 1}), "y": maybe($.x.r.b)	{"k": 2}	{"verdict":"incomplete","opts":{"noFill":true}}
+ac1199	verdict	"k": integer, "x": ({"q": apply(1, {"b": match(_, 1, $.y, 1)}), "r": apply(2, {"b": match(_, 1, $.y, 1)})}) | ({"z": 1}), "y": maybe($.x.r.b)	{"k": 2}	{"verdict":"valid","opts":{"partial":true}}
+ac1200	verdict	"k": integer, "x": match($.k, 2, pack({"q": 1, "r": 2}, {"b": match(key(1), "q", $.y, 1)}), {"z": 1}), "y": maybe($.x.q.b)	{"k": 2}	{"verdict":"error"}
+ac1201	verdict	"k": integer, "x": match($.k, 2, pack({"q": 1, "r": 2}, {"b": match(key(1), "q", $.y, 1)}), {"z": 1}), "y": maybe($.x.q.b)	{"k": 2}	{"verdict":"error","opts":{"noFill":true}}
+ac1202	verdict	"k": integer, "x": match($.k, 2, pack({"q": 1, "r": 2}, {"b": match(key(1), "q", $.y, 1)}), {"z": 1}), "y": maybe($.x.q.b)	{"k": 2}	{"verdict":"error","opts":{"partial":true}}
+ac1203	verdict	"k": integer, "w": 1, "x": match($.k, 2, pack({"q": 1, "r": 2}, {"b": match(copy($.w), 1, $.y, 1)}), {"z": 1}), "y": maybe($.x.q.b)	{"k": 2}	{"verdict":"error"}
+ac1204	verdict	"k": integer, "w": 1, "x": match($.k, 2, pack({"q": 1, "r": 2}, {"b": match(copy($.w), 1, $.y, 1)}), {"z": 1}), "y": maybe($.x.q.b)	{"k": 2}	{"verdict":"error","opts":{"noFill":true}}
+ac1205	verdict	"k": integer, "w": 1, "x": match($.k, 2, pack({"q": 1, "r": 2}, {"b": match(copy($.w), 1, $.y, 1)}), {"z": 1}), "y": maybe($.x.q.b)	{"k": 2}	{"verdict":"error","opts":{"partial":true}}
+ac1206	verdict	"k": integer, "w": 2, "x": match($.k, 2, pack({"q": 1, "r": 2}, {"b": match(copy($.w), 1, $.y, 1)}), {"z": 1}), "y": maybe($.x.q.b)	{"k": 2}	{"verdict":"valid"}
+ac1207	verdict	"k": integer, "w": 2, "x": match($.k, 2, pack({"q": 1, "r": 2}, {"b": match(copy($.w), 1, $.y, 1)}), {"z": 1}), "y": maybe($.x.q.b)	{"k": 2}	{"verdict":"incomplete","opts":{"noFill":true}}
+ac1208	verdict	"k": integer, "w": 2, "x": match($.k, 2, pack({"q": 1, "r": 2}, {"b": match(copy($.w), 1, $.y, 1)}), {"z": 1}), "y": maybe($.x.q.b)	{"k": 2}	{"verdict":"valid","opts":{"partial":true}}
+ac1209	verdict	"k": integer, "w": integer, "x": match($.k, 2, pack({"q": 1, "r": 2}, {"b": match(copy($.w), 1, $.y, 1)}), {"z": 1}), "y": maybe($.x.q.b)	{"k": 2}	{"verdict":"error"}
+ac1210	verdict	"k": integer, "w": integer, "x": match($.k, 2, pack({"q": 1, "r": 2}, {"b": match(copy($.w), 1, $.y, 1)}), {"z": 1}), "y": maybe($.x.q.b)	{"k": 2}	{"verdict":"error","opts":{"noFill":true}}
+ac1211	verdict	"k": integer, "w": integer, "x": match($.k, 2, pack({"q": 1, "r": 2}, {"b": match(copy($.w), 1, $.y, 1)}), {"z": 1}), "y": maybe($.x.q.b)	{"k": 2}	{"verdict":"error","opts":{"partial":true}}
+ac1212	verdict	"k": integer, "x": match($.k, 2, pack({"q": 1, "r": 2}, {"c": 2, "b": match(copy(.c), 1, $.y, 1)}), {"z": 1}), "y": maybe($.x.q.b)	{"k": 2}	{"verdict":"valid"}
+ac1213	verdict	"k": integer, "x": match($.k, 2, pack({"q": 1, "r": 2}, {"c": 2, "b": match(copy(.c), 1, $.y, 1)}), {"z": 1}), "y": maybe($.x.q.b)	{"k": 2}	{"verdict":"incomplete","opts":{"noFill":true}}
+ac1214	verdict	"k": integer, "x": match($.k, 2, pack({"q": 1, "r": 2}, {"c": 2, "b": match(copy(.c), 1, $.y, 1)}), {"z": 1}), "y": maybe($.x.q.b)	{"k": 2}	{"verdict":"valid","opts":{"partial":true}}
+ac1215	verdict	"k": integer, "s": {"q": 1, "r": 2}, "x": match($.k, 2, pack({"q": 1, "r": 2}, {"b": match(copy($.s.r), 1, $.y, 1)}), {"z": 1}), "y": maybe($.x.q.b)	{"k": 2}	{"verdict":"valid"}
+ac1216	verdict	"k": integer, "s": {"q": 1, "r": 2}, "x": match($.k, 2, pack({"q": 1, "r": 2}, {"b": match(copy($.s.r), 1, $.y, 1)}), {"z": 1}), "y": maybe($.x.q.b)	{"k": 2}	{"verdict":"incomplete","opts":{"noFill":true}}
+ac1217	verdict	"k": integer, "s": {"q": 1, "r": 2}, "x": match($.k, 2, pack({"q": 1, "r": 2}, {"b": match(copy($.s.r), 1, $.y, 1)}), {"z": 1}), "y": maybe($.x.q.b)	{"k": 2}	{"verdict":"valid","opts":{"partial":true}}
+ac1218	verdict	"k": integer, "j": integer, "x": match($.k, 2, pack({"q": 1, "r": 2}, {"b": match(_, 1, match(copy($.j), 1, $.y, 1), 1)}), {"z": 1}), "y": maybe($.x.q.b)	{"k": 2}	{"verdict":"error"}
+ac1219	verdict	"k": integer, "j": integer, "x": match($.k, 2, pack({"q": 1, "r": 2}, {"b": match(_, 1, match(copy($.j), 1, $.y, 1), 1)}), {"z": 1}), "y": maybe($.x.q.b)	{"k": 2}	{"verdict":"error","opts":{"noFill":true}}
+ac1220	verdict	"k": integer, "j": integer, "x": match($.k, 2, pack({"q": 1, "r": 2}, {"b": match(_, 1, match(copy($.j), 1, $.y, 1), 1)}), {"z": 1}), "y": maybe($.x.q.b)	{"k": 2}	{"verdict":"error","opts":{"partial":true}}
+ac1221	verdict	"k": integer, "j": integer, "x": match($.k, 2, pack({"q": 1, "r": 2}, {"b": match(_, 1, match(copy($.j), 1, $.y, 1), 1)}), {"z": 1}), "y": maybe($.x.r.b)	{"k": 2}	{"verdict":"incomplete"}
+ac1222	verdict	"k": integer, "j": integer, "x": match($.k, 2, pack({"q": 1, "r": 2}, {"b": match(_, 1, match(copy($.j), 1, $.y, 1), 1)}), {"z": 1}), "y": maybe($.x.r.b)	{"k": 2}	{"verdict":"incomplete","opts":{"noFill":true}}
+ac1223	verdict	"k": integer, "j": integer, "x": match($.k, 2, pack({"q": 1, "r": 2}, {"b": match(_, 1, match(copy($.j), 1, $.y, 1), 1)}), {"z": 1}), "y": maybe($.x.r.b)	{"k": 2}	{"verdict":"valid","opts":{"partial":true}}
+ac1224	verdict	"k": integer, "x": match($.k, 2, (pack({"q": 1, "r": 2}, {"b": match(_, 1, $.y, 1)})) & ({"q": {"b": 1}}), {"z": 1}), "y": maybe($.x.q.b)	{"k": 2}	{"verdict":"error"}
+ac1225	verdict	"k": integer, "x": match($.k, 2, (pack({"q": 1, "r": 2}, {"b": match(_, 1, $.y, 1)})) & ({"q": {"b": 1}}), {"z": 1}), "y": maybe($.x.q.b)	{"k": 2}	{"verdict":"error","opts":{"noFill":true}}
+ac1226	verdict	"k": integer, "x": match($.k, 2, (pack({"q": 1, "r": 2}, {"b": match(_, 1, $.y, 1)})) & ({"q": {"b": 1}}), {"z": 1}), "y": maybe($.x.q.b)	{"k": 2}	{"verdict":"error","opts":{"partial":true}}
+ac1227	verdict	"k": integer, "x": match($.k, 2, (pack({"q": 1, "r": 2}, {"b": match(_, 1, $.y, 1)})) & ({"q": {"b": 1}}), {"z": 1}), "y": maybe($.x.r.b)	{"k": 2}	{"verdict":"valid"}
+ac1228	verdict	"k": integer, "x": match($.k, 2, (pack({"q": 1, "r": 2}, {"b": match(_, 1, $.y, 1)})) & ({"q": {"b": 1}}), {"z": 1}), "y": maybe($.x.r.b)	{"k": 2}	{"verdict":"incomplete","opts":{"noFill":true}}
+ac1229	verdict	"k": integer, "x": match($.k, 2, (pack({"q": 1, "r": 2}, {"b": match(_, 1, $.y, 1)})) & ({"q": {"b": 1}}), {"z": 1}), "y": maybe($.x.r.b)	{"k": 2}	{"verdict":"valid","opts":{"partial":true}}
+ac1230	verdict	"k": integer, "x": match($.k, 2, pack(["q", "r"], {"b": match(upper(_), "Q", $.y, 1)}), {"z": 1}), "y": maybe($.x.q.b)	{"k": 2}	{"verdict":"error"}
+ac1231	verdict	"k": integer, "x": match($.k, 2, pack(["q", "r"], {"b": match(upper(_), "Q", $.y, 1)}), {"z": 1}), "y": maybe($.x.q.b)	{"k": 2}	{"verdict":"error","opts":{"noFill":true}}
+ac1232	verdict	"k": integer, "x": match($.k, 2, pack(["q", "r"], {"b": match(upper(_), "Q", $.y, 1)}), {"z": 1}), "y": maybe($.x.q.b)	{"k": 2}	{"verdict":"error","opts":{"partial":true}}
+ac1233	verdict	"k": integer, "x": match($.k, 2, pack(["q", "r"], {"b": match(upper(_), "Q", $.y, 1)}), {"z": 1}), "y": maybe($.x.r.b)	{"k": 2}	{"verdict":"valid"}
+ac1234	verdict	"k": integer, "x": match($.k, 2, pack(["q", "r"], {"b": match(upper(_), "Q", $.y, 1)}), {"z": 1}), "y": maybe($.x.r.b)	{"k": 2}	{"verdict":"incomplete","opts":{"noFill":true}}
+ac1235	verdict	"k": integer, "x": match($.k, 2, pack(["q", "r"], {"b": match(upper(_), "Q", $.y, 1)}), {"z": 1}), "y": maybe($.x.r.b)	{"k": 2}	{"verdict":"valid","opts":{"partial":true}}
+ac1236	verdict	"k": integer, "x": match($.k, 2, pack({"q": 1, "r": 2}, ({"b": match(_, 1, $.y, 1)}) | ({"b": 2})), {"z": 1}), "y": maybe($.x.q.b)	{"k": 2}	{"verdict":"error"}
+ac1237	verdict	"k": integer, "x": match($.k, 2, pack({"q": 1, "r": 2}, ({"b": match(_, 1, $.y, 1)}) | ({"b": 2})), {"z": 1}), "y": maybe($.x.q.b)	{"k": 2}	{"verdict":"error","opts":{"noFill":true}}
+ac1238	verdict	"k": integer, "x": match($.k, 2, pack({"q": 1, "r": 2}, ({"b": match(_, 1, $.y, 1)}) | ({"b": 2})), {"z": 1}), "y": maybe($.x.q.b)	{"k": 2}	{"verdict":"error","opts":{"partial":true}}
+ac1239	verdict	"k": integer, "x": match($.k, 2, pack({"q": 1, "r": 2}, ({"b": match(_, 1, $.y, 1)}) | ({"b": 2})), {"z": 1}), "y": maybe($.x.r.b)	{"k": 2}	{"verdict":"incomplete"}
+ac1240	verdict	"k": integer, "x": match($.k, 2, pack({"q": 1, "r": 2}, ({"b": match(_, 1, $.y, 1)}) | ({"b": 2})), {"z": 1}), "y": maybe($.x.r.b)	{"k": 2}	{"verdict":"incomplete","opts":{"noFill":true}}
+ac1241	verdict	"k": integer, "x": match($.k, 2, pack({"q": 1, "r": 2}, ({"b": match(_, 1, $.y, 1)}) | ({"b": 2})), {"z": 1}), "y": maybe($.x.r.b)	{"k": 2}	{"verdict":"valid","opts":{"partial":true}}
+ac1242	verdict	"k": integer, "x": (pack({"q": 1, "r": 2}, ({"b": match(_, 1, $.y, 1)}) | ({"b": 2}))) | ({"z": 1}), "y": maybe($.x.q.b)	{"k": 2}	{"verdict":"error"}
+ac1243	verdict	"k": integer, "x": (pack({"q": 1, "r": 2}, ({"b": match(_, 1, $.y, 1)}) | ({"b": 2}))) | ({"z": 1}), "y": maybe($.x.q.b)	{"k": 2}	{"verdict":"error","opts":{"noFill":true}}
+ac1244	verdict	"k": integer, "x": (pack({"q": 1, "r": 2}, ({"b": match(_, 1, $.y, 1)}) | ({"b": 2}))) | ({"z": 1}), "y": maybe($.x.q.b)	{"k": 2}	{"verdict":"error","opts":{"partial":true}}
+ac1245	verdict	"k": integer, "x": (pack({"q": 1, "r": 2}, ({"b": match(_, 1, $.y, 1)}) | ({"b": 2}))) | ({"z": 1}), "y": maybe($.x.r.b)	{"k": 2}	{"verdict":"incomplete"}
+ac1246	verdict	"k": integer, "x": (pack({"q": 1, "r": 2}, ({"b": match(_, 1, $.y, 1)}) | ({"b": 2}))) | ({"z": 1}), "y": maybe($.x.r.b)	{"k": 2}	{"verdict":"incomplete","opts":{"noFill":true}}
+ac1247	verdict	"k": integer, "x": (pack({"q": 1, "r": 2}, ({"b": match(_, 1, $.y, 1)}) | ({"b": 2}))) | ({"z": 1}), "y": maybe($.x.r.b)	{"k": 2}	{"verdict":"valid","opts":{"partial":true}}
+ac1248	verdict	"k": integer, "x": match($.k, 2, pack({"q": 1, "r": 2}, {"b": match(_, 1, {"v": $.y}, {"v": 1})}), {"z": 1}), "y": maybe($.x.q.b.v)	{"k": 2}	{"verdict":"error"}
+ac1249	verdict	"k": integer, "x": match($.k, 2, pack({"q": 1, "r": 2}, {"b": match(_, 1, {"v": $.y}, {"v": 1})}), {"z": 1}), "y": maybe($.x.q.b.v)	{"k": 2}	{"verdict":"error","opts":{"noFill":true}}
+ac1250	verdict	"k": integer, "x": match($.k, 2, pack({"q": 1, "r": 2}, {"b": match(_, 1, {"v": $.y}, {"v": 1})}), {"z": 1}), "y": maybe($.x.q.b.v)	{"k": 2}	{"verdict":"error","opts":{"partial":true}}
+ac1251	verdict	"k": integer, "x": match($.k, 2, pack({"q": 1, "r": 2}, {"b": match(_, 1, {"v": $.y}, {"v": 1})}), {"z": 1}), "y": maybe($.x.r.b.v)	{"k": 2}	{"verdict":"valid"}
+ac1252	verdict	"k": integer, "x": match($.k, 2, pack({"q": 1, "r": 2}, {"b": match(_, 1, {"v": $.y}, {"v": 1})}), {"z": 1}), "y": maybe($.x.r.b.v)	{"k": 2}	{"verdict":"incomplete","opts":{"noFill":true}}
+ac1253	verdict	"k": integer, "x": match($.k, 2, pack({"q": 1, "r": 2}, {"b": match(_, 1, {"v": $.y}, {"v": 1})}), {"z": 1}), "y": maybe($.x.r.b.v)	{"k": 2}	{"verdict":"valid","opts":{"partial":true}}
+ac1254	verdict	"k": integer, "x": match($.k, 2, each([1, 2], {"b": match(_, 1, $.y, 1)}), {"z": 1}), "y": maybe($.x.0.b)	{"k": 2}	{"verdict":"error"}
+ac1255	verdict	"k": integer, "x": match($.k, 2, each([1, 2], {"b": match(_, 1, $.y, 1)}), {"z": 1}), "y": maybe($.x.0.b)	{"k": 2}	{"verdict":"error","opts":{"noFill":true}}
+ac1256	verdict	"k": integer, "x": match($.k, 2, each([1, 2], {"b": match(_, 1, $.y, 1)}), {"z": 1}), "y": maybe($.x.0.b)	{"k": 2}	{"verdict":"error","opts":{"partial":true}}
+ac1257	verdict	"k": integer, "x": match($.k, 2, each([1, 2], {"b": match(_, 1, $.y, 1)}), {"z": 1}), "y": maybe($.x.1.b)	{"k": 2}	{"verdict":"valid"}
+ac1258	verdict	"k": integer, "x": match($.k, 2, each([1, 2], {"b": match(_, 1, $.y, 1)}), {"z": 1}), "y": maybe($.x.1.b)	{"k": 2}	{"verdict":"incomplete","opts":{"noFill":true}}
+ac1259	verdict	"k": integer, "x": match($.k, 2, each([1, 2], {"b": match(_, 1, $.y, 1)}), {"z": 1}), "y": maybe($.x.1.b)	{"k": 2}	{"verdict":"valid","opts":{"partial":true}}
+ac1260	verdict	"k": integer, "x": (each([1, 2], {"b": match(_, 1, $.y, 1)})) | ({"z": 1}), "y": maybe($.x.0.b)	{"k": 2}	{"verdict":"error"}
+ac1261	verdict	"k": integer, "x": (each([1, 2], {"b": match(_, 1, $.y, 1)})) | ({"z": 1}), "y": maybe($.x.0.b)	{"k": 2}	{"verdict":"error","opts":{"noFill":true}}
+ac1262	verdict	"k": integer, "x": (each([1, 2], {"b": match(_, 1, $.y, 1)})) | ({"z": 1}), "y": maybe($.x.0.b)	{"k": 2}	{"verdict":"error","opts":{"partial":true}}
+ac1263	verdict	"k": integer, "x": (each([1, 2], {"b": match(_, 1, $.y, 1)})) | ({"z": 1}), "y": maybe($.x.1.b)	{"k": 2}	{"verdict":"incomplete"}
+ac1264	verdict	"k": integer, "x": (each([1, 2], {"b": match(_, 1, $.y, 1)})) | ({"z": 1}), "y": maybe($.x.1.b)	{"k": 2}	{"verdict":"incomplete","opts":{"noFill":true}}
+ac1265	verdict	"k": integer, "x": (each([1, 2], {"b": match(_, 1, $.y, 1)})) | ({"z": 1}), "y": maybe($.x.1.b)	{"k": 2}	{"verdict":"valid","opts":{"partial":true}}
+ac1266	verdict	"k": integer, "j": integer, "x": (pack(match($.j, 1, {"q": 1, "r": 2}, {"q": 1, "r": 2}), {"b": match(_, 1, $.y, 1)})) | ({"z": 1}), "y": maybe($.x.r.b)	{"k": 2}	{"verdict":"incomplete"}
+ac1267	verdict	"k": integer, "j": integer, "x": (pack(match($.j, 1, {"q": 1, "r": 2}, {"q": 1, "r": 2}), {"b": match(_, 1, $.y, 1)})) | ({"z": 1}), "y": maybe($.x.r.b)	{"k": 2}	{"verdict":"incomplete","opts":{"noFill":true}}
+ac1268	verdict	"k": integer, "j": integer, "x": (pack(match($.j, 1, {"q": 1, "r": 2}, {"q": 1, "r": 2}), {"b": match(_, 1, $.y, 1)})) | ({"z": 1}), "y": maybe($.x.r.b)	{"k": 2}	{"verdict":"valid","opts":{"partial":true}}
+ac1269	verdict	"k": integer, "j": integer, "x": (pack(match($.j, 1, {"q": 1, "r": 2}, {"q": 2, "r": 3}), {"b": match(_, 1, $.y, 1)})) | ({"z": 1}), "y": maybe($.x.r.b)	{"k": 2}	{"verdict":"incomplete"}
+ac1270	verdict	"k": integer, "j": integer, "x": (pack(match($.j, 1, {"q": 1, "r": 2}, {"q": 2, "r": 3}), {"b": match(_, 1, $.y, 1)})) | ({"z": 1}), "y": maybe($.x.r.b)	{"k": 2}	{"verdict":"incomplete","opts":{"noFill":true}}
+ac1271	verdict	"k": integer, "j": integer, "x": (pack(match($.j, 1, {"q": 1, "r": 2}, {"q": 2, "r": 3}), {"b": match(_, 1, $.y, 1)})) | ({"z": 1}), "y": maybe($.x.r.b)	{"k": 2}	{"verdict":"valid","opts":{"partial":true}}
+ac1272	verdict	"k": integer, "j": integer, "x": (pack(match($.j, 1, {"q": 1}, {"r": 2}), {"b": match(_, 1, $.y, 1)})) | ({"z": 1}), "y": maybe($.x.r.b)	{"k": 2}	{"verdict":"incomplete"}
+ac1273	verdict	"k": integer, "j": integer, "x": (pack(match($.j, 1, {"q": 1}, {"r": 2}), {"b": match(_, 1, $.y, 1)})) | ({"z": 1}), "y": maybe($.x.r.b)	{"k": 2}	{"verdict":"incomplete","opts":{"noFill":true}}
+ac1274	verdict	"k": integer, "j": integer, "x": (pack(match($.j, 1, {"q": 1}, {"r": 2}), {"b": match(_, 1, $.y, 1)})) | ({"z": 1}), "y": maybe($.x.r.b)	{"k": 2}	{"verdict":"valid","opts":{"partial":true}}
+ac1275	verdict	"k": integer, "j": integer, "x": (pack(match($.j, 1, {"q": 2, "r": 2}, {"q": 3, "r": 2}), {"b": match(_, 1, $.y, 1)})) | ({"z": 1}), "y": maybe($.x.q.b)	{"k": 2}	{"verdict":"incomplete"}
+ac1276	verdict	"k": integer, "j": integer, "x": (pack(match($.j, 1, {"q": 2, "r": 2}, {"q": 3, "r": 2}), {"b": match(_, 1, $.y, 1)})) | ({"z": 1}), "y": maybe($.x.q.b)	{"k": 2}	{"verdict":"incomplete","opts":{"noFill":true}}
+ac1277	verdict	"k": integer, "j": integer, "x": (pack(match($.j, 1, {"q": 2, "r": 2}, {"q": 3, "r": 2}), {"b": match(_, 1, $.y, 1)})) | ({"z": 1}), "y": maybe($.x.q.b)	{"k": 2}	{"verdict":"valid","opts":{"partial":true}}
+ac1278	verdict	"k": integer, "j": integer, "x": (copy(pack(match($.j, 1, {"q": 1, "r": 2}, {"q": 1, "r": 2}), {"b": match(_, 1, $.y, 1)}))) | ({"z": 1}), "y": maybe($.x.r.b)	{"k": 2}	{"verdict":"incomplete"}
+ac1279	verdict	"k": integer, "j": integer, "x": (copy(pack(match($.j, 1, {"q": 1, "r": 2}, {"q": 1, "r": 2}), {"b": match(_, 1, $.y, 1)}))) | ({"z": 1}), "y": maybe($.x.r.b)	{"k": 2}	{"verdict":"incomplete","opts":{"noFill":true}}
+ac1280	verdict	"k": integer, "j": integer, "x": (copy(pack(match($.j, 1, {"q": 1, "r": 2}, {"q": 1, "r": 2}), {"b": match(_, 1, $.y, 1)}))) | ({"z": 1}), "y": maybe($.x.r.b)	{"k": 2}	{"verdict":"valid","opts":{"partial":true}}
+ac1281	verdict	"k": integer, "x": match($.k, 2, pack(({"q": 1, "r": 2}) | ({"q": 1, "r": 3}), {"b": match(_, 1, $.y, 1)}), {"z": 1}), "y": maybe($.x.r.b)	{"k": 2}	{"verdict":"invalid"}
+ac1282	verdict	"k": integer, "x": match($.k, 2, pack(({"q": 1, "r": 2}) | ({"q": 1, "r": 3}), {"b": match(_, 1, $.y, 1)}), {"z": 1}), "y": maybe($.x.r.b)	{"k": 2}	{"verdict":"invalid","opts":{"noFill":true}}
+ac1283	verdict	"k": integer, "x": match($.k, 2, pack(({"q": 1, "r": 2}) | ({"q": 1, "r": 3}), {"b": match(_, 1, $.y, 1)}), {"z": 1}), "y": maybe($.x.r.b)	{"k": 2}	{"verdict":"invalid","opts":{"partial":true}}
+ac1284	verdict	"k": integer, "x": (pack(({"q": 1, "r": 2}) | ({"q": 1, "r": 3}), {"b": match(_, 1, $.y, 1)})) | ({"z": 1}), "y": maybe($.x.r.b)	{"k": 2}	{"verdict":"valid"}
+ac1285	verdict	"k": integer, "x": (pack(({"q": 1, "r": 2}) | ({"q": 1, "r": 3}), {"b": match(_, 1, $.y, 1)})) | ({"z": 1}), "y": maybe($.x.r.b)	{"k": 2}	{"verdict":"incomplete","opts":{"noFill":true}}
+ac1286	verdict	"k": integer, "x": (pack(({"q": 1, "r": 2}) | ({"q": 1, "r": 3}), {"b": match(_, 1, $.y, 1)})) | ({"z": 1}), "y": maybe($.x.r.b)	{"k": 2}	{"verdict":"valid","opts":{"partial":true}}
 dp0	verdict	"v": sum($.x), "x": [_, 1]	{"v": 3, "x": [2, 1]}	{"verdict":"error"}
 dp1	verdict	"v": sum($.x), "x": [_, 1]	{"v": 3, "x": [2, 1]}	{"verdict":"error","opts":{"noFill":true}}
 dp2	verdict	"v": sum($.x), "x": [_, 1]	{"v": 3, "x": [2, 1]}	{"verdict":"error","opts":{"partial":true}}

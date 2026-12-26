@@ -5070,7 +5070,7 @@ until the phase that encodes it lands.
    The search runs again over every path that's left once the tree
    settles, and a result the schema does take can still close a cycle
    that neither run sees (decision 143).
-   Six points were left to the build. A path to a place where nothing
+   Seven points were left to the build. A path to a place where nothing
    stands names nothing (decision 104 and the `own-place-*` rows of
    `test/spec/pref.tsv`), so a read counts only in the arms in which a
    term stands at the place it names (`Decls.standsAt`): `n: $.n.a | 3`
@@ -5086,8 +5086,17 @@ until the phase that encodes it lands.
    which is the data's error (`Decls.cyclicD`, `Verdict.closing`); a
    template in a result that waits stays the data's too (decision 124),
    until ruling 165 of `sketch/LANG-REFINEMENT-PLAN.0.md` (#1275) is
-   built. And the condition of a `filter` that is a generator's source
-   is read as any other `filter`'s, which is decision 141's for a
+   built. A `match` in a generator's template takes its result where the
+   template lands, by the member it's handed, the keys there, and what
+   stands at the places it reads in the arms that lead there
+   (`Decls.readAt`, `Decls.landsAt`), so one member can close a cycle
+   that another doesn't. The engines ask the settled tree instead
+   (`opens` in `ts/src/cycle.ts`). Where it doesn't say what such a
+   `match` chooses by, a member of a source that waits, or one beside it
+   in a result still to be taken, they leave it to evaluation, and miss a
+   cycle that the definition refuses until the data bring it out
+   (decision 143). And the condition of a `filter` that is a generator's
+   source is read as any other `filter`'s, which is decision 141's for a
    condition; the members of a source wait for that decision's own
    build. The rows from `ac0` on of `test/spec/def-path.tsv` and of
    `test/spec/def-gen.tsv` hold all three. The search settles what the

@@ -51,6 +51,15 @@ call, a template, an arm, or a member of a name leads to it, so with
 evaluation can say which result that is, so a cycle through the one a
 settled `match` does take can still be missed there (ruling 143, #1232).
 
+A `match` in a generator's template chooses where the template lands, by
+the member it's handed and the keys there. So
+`x: pack({q: 1, r: 2}, {b: match(_, 1, $.y, 1)}) | {z: 1}` is refused
+beside `y: maybe($.x.q.b)`, whose member is 1, and keeps its answer
+beside `y: maybe($.x.r.b)`. Both engines leave such a `match` to
+evaluation where the generator's source still waits, and in a result
+that isn't taken yet where the `match` chooses by a member beside it.
+The definition refuses a cycle there (#1232).
+
 The search has limits: 100 ways to take arms on the way to one place or
 one member, 100 sets of arms for an `each` to count its elements in, a
 chain of 1000 places that take their members from each other, and 100000
