@@ -136,14 +136,21 @@ function asData(v: any, back = false): Val {
 
 // A copy reads each relative path again where it stands (ruling 26), and a call made again (`made`) its arguments.
 // `back` reads only what leads back so.
+const isTyped = (v: any): boolean => true === v?.mark?.type || true === v?.isTypeFunc ||
+  (true === v?.isHideFunc && isTyped(v.peg[0]))
+
+
 function rereadAt(ctx: AontuContext, v: any, path: string[], made?: boolean, back = false): Val {
-  const terms: Val[] | undefined = !back || undefined !== v.rel ? v.reread : undefined
+  // A level reads again a relative path that leads back, and what one reads in a meet.
+  const terms: any[] | undefined = !back || undefined !== v.rel || v.reread?.some((t: any) => t.back) ?
+    v.reread : undefined
   if (undefined !== terms) {
     const again = terms.map((t: Val) => {
       const c: any = t.clone(ctx, { path, dup: true })
       repathInstance(c, path)
       c.reread = undefined
       c.again = true === c.isRef
+      c.back = false
       return rereadAt(ctx, c, path, true)
     })
     const out: any = 1 === again.length ? again[0] :
@@ -552,6 +559,12 @@ class RefVal extends FeatureVal {
 
   // The path as written that this is a copy of.
   written: number = this.id
+
+  // Whether, when last read, it led back to where it's written.
+  back?: boolean
+
+  // Whether that way leads through another relative path.
+  across?: boolean
 
   constructor(
     spec: {
@@ -1054,7 +1067,9 @@ class RefVal extends FeatureVal {
         else if (null != out && !snap && refpath.join('\u0000') !== this.path.join('\u0000') &&
           (true === (back = leadsBack(ctx, this, out, target)) ||
             (undefined === back && (undefined !== this.aliasKey || !pendingCall(out))))) {
+          const typed = isTyped(out)
           out = this.residual([...target], own, ctx, undefined === back)
+          ; (out as any).seals = true === this.across && !this.copyFound && typed
         }
         // A hide() or type() still to settle is waited for, unless it reached back here above, or it never will.
         else if (null != out && !snap && !this.mark._hide_found && true !== ctx.still &&
@@ -1158,6 +1173,7 @@ class RefVal extends FeatureVal {
       reask.template = this.template
     }
     const rec = new RecurseVal({ target, xc: this.rxc, counts: this.counts(own), reask, rel: leadsAs(this, target) } as any, ctx)
+    this.back = undefined !== (rec as any).rel
     rec.site = new Site(this.site)
     rec.path = [...this.path]
     return rec
@@ -1287,6 +1303,7 @@ class RefVal extends FeatureVal {
     out.unbound = this.unbound
     out.froot = landing(this, out.path)
     out.written = this.written
+    out.back = this.back
     return out
   }
 

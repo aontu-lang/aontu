@@ -13,6 +13,7 @@ declare class RecurseVal extends FeatureVal {
     rel: any;
     away: boolean;
     lifted: number;
+    seals: boolean;
     constructor(spec: ValSpec, ctx?: AontuContext);
     clone(ctx: AontuContext, spec?: ValSpec): Val;
     lift(ctx: AontuContext): Val;

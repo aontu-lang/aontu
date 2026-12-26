@@ -104,14 +104,19 @@ function asData(v, back = false) {
 }
 // A copy reads each relative path again where it stands (ruling 26), and a call made again (`made`) its arguments.
 // `back` reads only what leads back so.
+const isTyped = (v) => true === v?.mark?.type || true === v?.isTypeFunc ||
+    (true === v?.isHideFunc && isTyped(v.peg[0]));
 function rereadAt(ctx, v, path, made, back = false) {
-    const terms = !back || undefined !== v.rel ? v.reread : undefined;
+    // A level reads again a relative path that leads back, and what one reads in a meet.
+    const terms = !back || undefined !== v.rel || v.reread?.some((t) => t.back) ?
+        v.reread : undefined;
     if (undefined !== terms) {
         const again = terms.map((t) => {
             const c = t.clone(ctx, { path, dup: true });
             (0, Val_1.repathInstance)(c, path);
             c.reread = undefined;
             c.again = true === c.isRef;
+            c.back = false;
             return rereadAt(ctx, c, path, true);
         });
         const out = 1 === again.length ? again[0] :
@@ -879,7 +884,9 @@ class RefVal extends FeatureVal_1.FeatureVal {
                 else if (null != out && !snap && refpath.join('\u0000') !== this.path.join('\u0000') &&
                     (true === (back = (0, RecurseVal_1.leadsBack)(ctx, this, out, target)) ||
                         (undefined === back && (undefined !== this.aliasKey || !pendingCall(out))))) {
+                    const typed = isTyped(out);
                     out = this.residual([...target], own, ctx, undefined === back);
+                    out.seals = true === this.across && !this.copyFound && typed;
                 }
                 // A hide() or type() still to settle is waited for, unless it reached back here above, or it never will.
                 else if (null != out && !snap && !this.mark._hide_found && true !== ctx.still &&
@@ -972,6 +979,7 @@ class RefVal extends FeatureVal_1.FeatureVal {
             reask.template = this.template;
         }
         const rec = new RecurseVal_1.RecurseVal({ target, xc: this.rxc, counts: this.counts(own), reask, rel: (0, RecurseVal_1.leadsAs)(this, target) }, ctx);
+        this.back = undefined !== rec.rel;
         rec.site = new site_1.Site(this.site);
         rec.path = [...this.path];
         return rec;
@@ -1083,6 +1091,7 @@ class RefVal extends FeatureVal_1.FeatureVal {
         out.unbound = this.unbound;
         out.froot = (0, Val_1.landing)(this, out.path);
         out.written = this.written;
+        out.back = this.back;
         return out;
     }
     // THE KEY THIS REFERENCE RESOLVES AGAINST, or undefined for a path

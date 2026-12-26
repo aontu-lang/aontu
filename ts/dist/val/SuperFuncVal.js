@@ -120,7 +120,7 @@ function superOf(ctx, v, arm) {
         }
         if (true === v.isConjunct) {
             const out = new ConjunctVal_1.ConjunctVal({ peg: v.peg.map((t) => superOf(ctx, t, arm)) }, ctx);
-            return v.place(besideRecursion(out) ? out : (0, top_1.top)());
+            return v.place(besideRecursion(out) || out.peg.some((t) => t.isRef) ? out : (0, top_1.top)());
         }
     }
     else if (true === v.isRecurse && 0 === v.lifted) {

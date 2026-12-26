@@ -149,7 +149,7 @@ that a fresh count would change.
 
 <!-- coverage-counts:begin shared -->
 
-The suite holds **71,597 cases across 170 files**:
+The suite holds **71,675 cases across 170 files**:
 
 | File | Cases | File | Cases |
 |------|------:|------|------:|
@@ -163,7 +163,7 @@ The suite holds **71,597 cases across 170 files**:
 | `def-verdict.tsv` | 1,194 | `gen-join.tsv` | 80 |
 | `def-choice.tsv` | 1,144 | `plus.tsv` | 77 |
 | `def-alias.tsv` | 1,089 | `constraint-bound.tsv` | 76 |
-| `pref.tsv` | 709 | `num.tsv` | 76 |
+| `pref.tsv` | 721 | `num.tsv` | 76 |
 | `def-gen.tsv` | 705 | `constraint-when.tsv` | 75 |
 | `def-subsume-docs.tsv` | 656 | `jsonschema-upgrade.tsv` | 75 |
 | `annotation-gen.tsv` | 644 | `optional.tsv` | 73 |
@@ -172,9 +172,9 @@ The suite holds **71,597 cases across 170 files**:
 | `jsonschema.tsv` | 466 | `comprehension.tsv` | 67 |
 | `view.tsv` | 437 | `index.tsv` | 65 |
 | `alias.tsv` | 435 | `sort.tsv` | 62 |
-| `ref.tsv` | 406 | `rest.tsv` | 60 |
-| `number-tower.tsv` | 395 | `gen-each.tsv` | 59 |
-| `recursion.tsv` | 366 | `number-cross-product.tsv` | 59 |
+| `recursion.tsv` | 432 | `rest.tsv` | 60 |
+| `ref.tsv` | 406 | `gen-each.tsv` | 59 |
+| `number-tower.tsv` | 395 | `number-cross-product.tsv` | 59 |
 | `edge.tsv` | 347 | `graph.tsv` | 58 |
 | `seal.tsv` | 305 | `mod.tsv` | 58 |
 | `fmt.tsv` | 280 | `upgrade.tsv` | 58 |

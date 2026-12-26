@@ -32,6 +32,8 @@ declare class RefVal extends FeatureVal {
     fdepth: number;
     unbound: boolean;
     written: number;
+    back?: boolean;
+    across?: boolean;
     constructor(spec: {
         peg: any[];
         absolute?: boolean;

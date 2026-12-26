@@ -354,10 +354,28 @@ and `{v: 2, k: {v: 3}}` are `no_path` at `$.x.k.k`. A path that leads
 back through a default is a recursion as one through the name is. With
 `t: type({v: integer, t: ..x})` and `%T = {v: integer, n?: ..t}`,
 `x: *%T` was `no_path` at `$.%T.n.t` for all data, and `{v: 1}` is
-`valid` now, as for `x: %T`. In the same way, with
-`t: type({v: integer, t: ..x})`, the data `{v: 2}` for
-`x: *{v: 1, n?: $.t}` were `valid`, and are `no_path` at `$.x.n.t`, as
-`x: {v: 1, n?: $.t}` always was.
+`valid` now, as for `x: %T`.
+
+The spelling of the outer path doesn't change the answer. With
+`t: type({v: integer, t: ..x})`, a member `n` of `x` leads back through
+`t` and `x` whether it's written `..t` or `$.t`, so either is read only
+where the data write `n`, and a term beside the path inside `t`, such as
+`..x & {w: 1}`, changes nothing there:
+
+| Schema, with `t: type({v: integer, t: ..x})` | Data for `x` | 0.77.1 | Now |
+|---|---|---|---|
+| `x: {v: integer, n?: $.t}` | `{v: 1}` | `error`, `no_path` at `$.x.n.t` | `valid` |
+| `x: {v: integer, n?: $.t}` | `{v: 1, n: {v: 2}}` | `error`, `no_path` at `$.x.n.t` | `invalid`, `no_path` at `$.x.n.t` |
+| `x: {v: integer, n: $.t}` | `{v: 1}` | `error`, `no_path` at `$.x.n.t` | `incomplete`, `recursion_unexpanded` at `$.x.n` |
+| `x: {a?: %T}`, `%T = {v: integer, n?: ..t}` | `{}` | `error`, `no_path` at `$.x.a.n` | `valid` |
+| `x: {a?: %T}`, `%T = {v: integer, n?: ..t}` | `{a: {v: 1}}` | `error`, `no_path` at `$.x.a.n` | `invalid`, `no_path` |
+
+A copy that leads back to itself this way needs data as one written from
+the top does. With `t: {v: 5, k?: ..x}`, `x: $.t` alone came to `{v: 5}`,
+and is `recursion_unexpanded` at `$.x`, as it was with `k?: $.x`.
+
+A path that names nothing and leads back nowhere is an `error` whatever
+the data, as before: `a: {b?: $.u}` with `u: {c: ..w}`.
 
 Rows: the `relative-recursion` rows in `test/spec/vet.tsv`,
 `test/spec/recursion.tsv`, `test/spec/jsonschema.tsv` and

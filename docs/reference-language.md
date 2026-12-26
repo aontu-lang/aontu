@@ -2745,6 +2745,14 @@ read only where the data write `n`. The rows
 `pref-lone-relative-recursion-*` in
 [`test/spec/pref.tsv`](../test/spec/pref.tsv) hold both engines to it.
 
+A path from the top may lead back through a relative one, and it's then
+the same recursion. With `t: type({v: integer, t: ..x})`, the member
+`n?` of `x: {v: integer, n?: $.t}` answers as `n?: ..t` does. The data
+`{v: 1}` for `x` are `valid`. The data `{v: 1, n: {v: 2}}` open the
+level, whose `..x` names nothing, so they are `no_path` at `$.x.n.t`. A
+member written `n: $.t`, without the `?`, needs the data to write it,
+and is `incomplete` until they do.
+
 [Subsumption](#recursive-positions) and the JSON Schema export find no
 one definition in the relative form, since its levels differ, and answer
 `undecided` and `lossy` there.

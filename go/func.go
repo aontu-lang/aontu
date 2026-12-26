@@ -1265,7 +1265,7 @@ func superOf(path []string, v Val, arm liftArm) Val {
 		for i, t := range tv.peg {
 			terms[i] = superOf(path, t, arm)
 		}
-		if out := newConjunct(terms); nil != arm && besideRecursion(out) {
+		if out := newConjunct(terms); nil != arm && (besideRecursion(out) || slices.ContainsFunc(terms, isRef)) {
 			return liftAt(path, tv, out)
 		}
 

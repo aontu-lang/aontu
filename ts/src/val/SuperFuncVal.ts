@@ -156,7 +156,7 @@ function superOf(ctx: AontuContext, v: any, arm?: Arm): Val {
     }
     if (true === v.isConjunct) {
       const out = new ConjunctVal({ peg: v.peg.map((t: Val) => superOf(ctx, t, arm)) }, ctx)
-      return v.place(besideRecursion(out) ? out : top())
+      return v.place(besideRecursion(out) || out.peg.some((t: any) => t.isRef) ? out : top())
     }
   }
   else if (true === v.isRecurse && 0 === v.lifted) {

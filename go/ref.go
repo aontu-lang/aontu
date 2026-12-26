@@ -27,6 +27,12 @@ type RefVal struct {
 	rxc       int
 	// again: a relative path a copy reads again, which resolves where the copy stands.
 	again bool
+
+	// back: a relative path that led back to where it's written when last read.
+	back bool
+
+	// across: the way back leads through another relative path.
+	across bool
 	// template: a link's whole template, which reaches itself through other links' templates too.
 	template bool
 	// lands: a relative path in a link's template, which reads where the template lands (ruling 50).
@@ -607,6 +613,7 @@ func (rv *RefVal) residual(target []string, own int, unsure bool) *RecurseVal {
 	rec.counts = rv.counts(own)
 	if rv.isRelative() && !rv.spells(target) {
 		rec.rel = rv
+		rv.back = true
 	}
 	rec.site.sp, rec.site.spu, rec.site.url = rv.site.sp, rv.site.spu, rv.site.url
 	// The source excerpt travels too, so a report frames the `$`.
@@ -756,10 +763,13 @@ func asData(v Val, back bool) Val {
 	return v
 }
 
-// holdsBack is whether a value is a relative path that leads back.
+// holdsBack is whether a value is a relative path that leads back, or what one reads in a meet.
 func holdsBack(v Val) bool {
 	r, ok := v.(*RecurseVal)
-	return ok && nil != r.rel
+	return ok && nil != r.rel || slices.ContainsFunc(v.rereads(), func(t Val) bool {
+		p, ok := t.(*RefVal)
+		return ok && p.back
+	})
 }
 
 // A copy reads each relative path again where it stands (ruling 26); what holds one isn't settled.
@@ -771,7 +781,7 @@ func rereadAt(v Val, path []string, mode rereadMode) Val {
 			setPaths(c, cp(path))
 			c.setRereads(nil)
 			if r, ok := c.(*RefVal); ok {
-				r.again = true
+				r.again, r.back = true, false
 			}
 			again[i] = rereadAt(c, path, rereadMade)
 		}
@@ -833,6 +843,11 @@ func liftCopy(out Val, typed bool) Val {
 		sealTree(out, true, false, false)
 	}
 	return out
+}
+
+func isTyped(v Val) bool {
+	f, ok := v.(*FuncVal)
+	return v.markedType() || ok && ("type" == f.name || "hide" == f.name && 0 < len(f.peg) && isTyped(f.peg[0]))
 }
 
 func liftMarks(v Val) Val {
@@ -1402,7 +1417,9 @@ func (rv *RefVal) find(ctx *Ctx, snap bool) Val {
 		if alls && !slices.Equal(refpath, rv.path) {
 			back, unsure := leadsBack(ctx, rv, node, target)
 			if _, named := rv.aliasKey(); back || (unsure && (named || !pendingCall(node))) {
-				return rv.residual(target, own, unsure)
+				rec := rv.residual(target, own, unsure)
+				rec.seals = rv.across && !rv.copyFound && isTyped(node)
+				return rec
 			}
 		}
 	}
