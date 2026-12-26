@@ -269,7 +269,7 @@ def recursiveDefaultCases : List (Decls × Val × Data) :=
   [(R, a t, ad (e (j 2))), (R, a t, ad good), (R, a t, ad lacks), (R, a t, ad (dm [("b", j 1)])),
     (R, a t, ad (lv (j 2) (lv (j 3) (e (.str "s"))))), (R, a t, ad (lv (j 1) (e (j 1)))), (R, a t, dm []),
     (R, at' (lone t), xd good), (R, at' (lone t), xd bad),
-    (R, a (.list [t] none true), ad (jl [good])), (R, a (.list [t] none true), ad (jl [bad])),
+    (R, a (.list [t] none false), ad (jl [good])), (R, a (.list [t] none false), ad (jl [bad])),
     (listed, a t, ad (cs (j 2) (jl [cs (j 3) (jl [])]))), (listed, a t, ad (cs (j 2) (jl [cs (.str "s") (jl [])]))),
     (T (own (tmpl t)), a t, ad (lv (j 2) (dm [("p", e (j 3))]))),
     (T (own (tmpl t)), a t, ad (lv (j 2) (dm [("p", e (.str "s"))]))),
