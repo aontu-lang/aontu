@@ -1048,17 +1048,19 @@ paths to numbers, to strings and to both; `mulof` over a path to a
 number, to a string, to `0` and to a negative number; a path to a
 boolean, `null`, a map, a kind, a bound and a meet, which no bound
 reads, so that the bound admits nothing, however its argument is
-written (decision 28), and a kind and `any` the data fills; a path to a
-preference and to a disjunction, a choice no bound takes, an error
-whether or not the data fills it (#413); one only the data supplies;
+written (decision 28); a path to a preference, a choice no bound takes,
+an error whether or not the data fills it (#413); a path to a kind, a
+bound, `any` or a disjunction with no preference, over which the bound
+waits for the data (decision 164); one only the data supplies;
 and `len`, which takes a term already, over a path to a count, a
 relative one, one to a bound, one to a string, and one only the data
 supplies. Then a bound over a path to `true` met with a kind, an error
 as the literal is; `neq` over a sole list, written and through a path,
-which reads its elements, so that a choice among them is an error, a
-list among them admits nothing and so does an empty list; and `len`
-over `any`, written and through a path, and over a trial, which admit
-no size, a rider and a meet with `any` read through. Last, a choice a
+which reads its elements, so that a choice written among them is an
+error, a list among them admits nothing and so does an empty list; and
+`len` over `any` and over a trial, which admit no size where they are
+written and wait through a path, a rider and a meet with `any` read
+through. Last, a choice a
 dead arm settles to one arm, which is that arm, as a size's is (ruling
 55): either way round, through a path, and in `neq`'s list. -/
 def boundArgCases : List (Decls × Val × Data) :=

@@ -2729,11 +2729,18 @@ too: `x: match($.y, 2, {a: 1}, {a: 2})` beside `y: $.x.a` is a cycle,
 since each waits for the other. A `match` the schema settles stands
 for the result it takes, so where the schema writes `k: 1` the same
 members are `valid`, and a key between the path and the member,
-`y: {w: $.x.a}`, closes no cycle. A spread in a result lands on its
-members only when the data takes that result, so a cycle through one,
-`{q: {}, &: {b: $.y}}` beside `y: $.x.q.b`, is `invalid` for the data
-that takes it. The rule holds for a whole document written as a list, or
-in a mark, as it does for a map.
+`y: {w: $.x.a}`, closes no cycle. The rule holds for a whole document
+written as a list, or in a mark, as it does for a map.
+
+A spread closes such a cycle as a written member does. In
+`x: match($.k, 2, {q: {}, &: {b: $.y}}, {q: {b: 1}})` beside
+`y: $.x.q.b`, the first result's spread gives `q` the member
+`b: $.y`, so the engine refuses the schema as it refuses the result
+`{q: {b: $.y}}`. It reads the spread over each member the schema puts at
+that place, in the result or beside the `match`. A result that holds
+the spread alone, `{&: {b: $.y}}`, has no member for the cycle to pass
+through, so the schema stands, and data that supplies `q` and takes that
+result is `invalid`.
 
 **Such a cycle has to close within one result**, since no data takes
 two. With `k: integer`, the schema
@@ -3622,6 +3629,12 @@ c: ["x"] + each(["y"], _)
 A list with a scalar is not a sum: in either order it stays an
 unresolved `+` and does not generate (`mapval_no_gen` at the field).
 
+**A `+` over a refused operand is that refusal.** The document reports
+it once, with the code and the place of the operand, so
+`x: 1 + $nosuch` answers `unknown_var` and `x: 1 + 50%` answers
+`bare_punct`. A written `nil` is no refusal, and `1 + nil` does not
+generate (`mapval_no_gen`).
+
 **A path into a `+` that waits names nothing.** A `+` that waits
 supplies no member and no element, whatever its operands are, so a path
 that reads a step into one is the schema's error (`no_path`), even where
@@ -3748,7 +3761,9 @@ Example: `v: bytes("68656c6c6f", "hex")` generates `"aGVsbG8="`, and `v: bytes` 
 
 Seal a map/list against extra keys, at every depth beneath it. With
 no argument, seal whatever map or list it meets: `close() & {}` is a
-closed empty map.
+closed empty map. In a name's body it seals what the name meets where
+it's used: with `%Y = close() & {b:1}`, `%Y & {c:1}` is `{b:1,c:1}`,
+closed to a third key.
 
 Example: see [closed values](#closed-values-close--open)
 
@@ -5912,7 +5927,7 @@ The three profile models are described [after the system vocabulary](#the-aontu-
 
 A name that begins `aontu:` is a **language-supplied model**, and it
 resolves from the engine's own table and nowhere else: the memory,
-module, file and package legs are never asked, so no file can shadow
+module and file legs are never asked, so no file can shadow
 one, and a name the engine does not serve is refused naming the set
 rather than looked for on disk.
 
@@ -6143,7 +6158,7 @@ leading zeroes" is impossible to write there rather than merely
 forbidden.
 
 `@"aontu:system"` is **bundled with the engine** (no filesystem, no
-package resolution) so it resolves under every include capability
+package store) so it resolves under every include capability
 except `'none'`, which denies every include by definition. It is
 **experimental** until the vocabulary can be versioned by canon-hash.
 
@@ -7634,6 +7649,12 @@ it does not, a bigdecimal stays exact, and any other number is a
 float. A float that writes no fraction, such as `2.0`, is the integer
 `2` to the expression.
 
+A value in the expression that the engine refuses where it is written,
+such as an elided value or the bare `50%`, is refused with its own code
+and framed there. Its path is the field's, then `custom`, then its
+place in the expression, so `v: 1 & gen({custom: {b: 50%}})` fails at
+`$.v.custom.b`, wherever the call stands.
+
 The expression stands alone. It reads the hole and nothing else of the
 document, so a reference in it names nothing, and `key()` is not the
 member's key. It is written in the `gen` call's own map: a hole in a
@@ -7789,6 +7810,38 @@ close([1,2]) & [1,2,3]          → error: closed
 close({x:{y:1}}) & {x:{z:2}}    → error: closed
 close({x:1}) & close({y?:2})    → error: closed
 ```
+
+**A bare `close()` seals the place it stands at.** With no argument, the
+call seals what every term at its place makes together, so `close() &
+{b:1} & {c:1}` holds `b` and `c` and refuses a third key. A
+[name](#aliases-) stands for what it's written as, so a bare `close()`
+in its body is read where the name is used, and each use seals its own
+value:
+
+```aontu
+%Y = close() & { b:1 }
+x: %Y & { c:1 }
+y: %Y
+```
+
+```json
+{"x":{"b":1,"c":1},"y":{"b":1}}
+```
+
+`close(v)` seals `v` before the name meets anything, and a path copies a
+value its place has sealed already. With `%C = close({b:1})` and
+`z: close() & {b:1}` declared, and the `%Y` above:
+
+```
+%Y & {c:1} & close({b:1})       → error: closed
+%C & {c:1}                      → error: closed
+$.z & {c:1}                     → error: closed
+```
+
+Rows `bare-close-in-a-name` on of
+[`test/spec/alias.tsv`](../test/spec/alias.tsv) and
+`vet-bare-close-in-a-name-seals-the-meet` on of
+[`test/spec/vet.tsv`](../test/spec/vet.tsv) hold both engines to it.
 
 **A member of a closed map may read a member beside it.** A seal
 changes which keys a map takes and nothing about the values it holds,
@@ -8122,8 +8175,20 @@ $ aontu main.aontu
 }
 ```
 
-Source files use the `.aontu` extension. When the path has no
-extension, that one is supplied, so `@"foo"` resolves `foo.aontu`.
+Source files use the `.aontu` extension. A path whose last segment has
+an extension names that one file. A path without one, `@"foo"`, names
+three, and the first that is there is read:
+
+1. `foo`, which is then refused, since a file with no extension has no
+   reader;
+2. `foo.aontu`;
+3. `foo/index.aontu`.
+
+No other file is looked for: not in a `node_modules` folder, nor in the
+folders above, nor under another name. Where none of them is there, the
+include is refused as `multisource_not_found`. A file an npm package
+ships is included by its path, `@"./node_modules/dep/d.aontu"`, or
+imported as [a package](#modules).
 
 **The extension decides what the file is**, and it says which of four
 things:
@@ -8332,10 +8397,9 @@ A **relative** path resolves against a configurable base directory: the
 it via `NewWithBase` (the TypeScript API via the `path` option). A
 relative load *inside* a loaded file resolves against **that file's own
 directory**, so a chain of files (a → b → c) each resolves relative to
-itself. Absolute paths ignore the base. Resolution tries, in order, an
-in-memory resolver,
-the filesystem, then package resolution (see
-[API reference](reference-api.md#aontuoptions)). A conflict between a loaded
+itself. Absolute paths ignore the base. A path is read from the
+filesystem, or under a `{mem}` [trust profile](trust.md) from the
+virtual files it holds, by the same three names. A conflict between a loaded
 value and a local one is a normal unification
 error.
 
@@ -8505,6 +8569,10 @@ dep: "corp.example/schemas/common": v: "1.0.0"
 publish: public
 ```
 
+A `pkg.aontu` that does not evaluate refuses the import that reads it,
+as [`package_invalid`](reference-packages.md#what-pkgaontu-declares),
+and is never read as declaring nothing.
+
 `aontu_meta/pkg-lock.aontu` is machine-written in **canonical form**: a
 line for each entry, sorted by key, so a diff names the packages that
 moved, and (its leaves being scalars) the whole is valid JSON.
@@ -8549,11 +8617,12 @@ not consulted at all: a confined evaluation sees the
 `aontu_meta/vendor/` of the projects inside the root and nothing else,
 which is what confinement means.
 
-**A vendored package is a project inside a project.** It carries its
-own `pkg.aontu`, and its imports resolve from its own directory and then
-from every project enclosing it, which is where `sync` put its
-dependencies. The vendor tree is flat: a dependency of a dependency sits
-beside its dependant, never inside it.
+**The importing project answers for the whole closure.** A package's
+imports resolve by the lockfile and the vendor tree of the project that
+imported it, never by a lockfile of the package's own. The vendor tree
+is flat: a dependency of a dependency sits beside its dependant, never
+inside it, and each package is there once. A package's own `pkg.aontu`
+still says what its aliases name and what its includes read.
 
 **The lockfile is maintained by tooling, not by hand.** `aontu sync`
 walks the closure and resolves it by **minimum version selection**:
@@ -8831,7 +8900,9 @@ stays. A comment that ends a line of code stays on that line, **two
 spaces after the last token**, whatever the author left there, because
 a single space reads as part of the value. Trailing comments are not
 aligned into a column beyond that: the gap is measured from the token
-and never from the widest line. A comment
+and never from the widest line. Where a map loses its braces, the
+comment behind its closer joins the one on its last entry, two spaces
+between them: `b: 1  # inner  # outer`. A comment
 inside a container puts the container on several lines, which is the
 only way the comment keeps its place; a comment on the line that opens
 a block stays there under the same rule, `server: {  # what the edge
@@ -9219,18 +9290,30 @@ document leaves the value out. An elided value in an alias
 declaration is refused too, even where nothing uses the name, as
 [Aliases](#aliases-) describes.
 
-The engine refuses an elided value wherever the document writes it,
-even in a value nothing generates. That includes a value `type()` or
-`hide()` marks, a template no member takes, a branch a disjunction
-does not take, a result a `match` does not take, the schema of a trial,
-and the template of a generator. Generation refuses an elided value it
-reaches. The engine refuses one it does not reach once the rest of the
-document generates, at the elided value's own path, framed where its
-value was due. A template's members stand under `&` in that path, and
-a call's arguments stand where the call does. Of several, the engine
-reports the least by path. So `t: {&: {x:}}` fails at `$.t.&.x`, and
-`a: *1 | {x:}` at `$.a.x`. `aontu vet` refuses them the same way in the
-schema and in the data.
+**A value the parse refuses is refused wherever it is written.** The
+engine refuses it even in a value nothing generates. The rule covers an
+elided value and every other value the parse gives an error code, such
+as `50%` (`bare_punct`) or `1e999` (`not_number`). It holds in a value
+`type()` or `hide()` marks, a template no member takes, a branch a
+disjunction does not take, a result a `match` does not take, and the
+template of a generator. Generation refuses such a value where it
+reaches one. The engine refuses one it does not reach once the rest of
+the document generates, with its own code at its own path, framed where
+it stands, or where its value was due when it is elided. A template's
+members stand under `&` in that path, and a call's arguments stand
+where the call does. Of several, the engine reports the least by path.
+So `t: {&: {x:}}` fails at `$.t.&.x`, and `a: *1 | {x: 50%}` at
+`$.a.x`. `aontu vet` refuses them the same way in the schema and in the
+data. A written `nil` is a value and not a refusal of the parse, so
+`a: *1 | nil` gives `1`. The canonical form, `aontu hash` and
+`aontu fmt` generate nothing, and refuse none of these.
+
+**A refused value in a check's argument refuses the check.** A
+constraint call such as `nof`, `when`, `rest`, `contains`, `must` or
+`neq` answers `invalid-arg` where the call stands when an argument holds
+a value the parse refuses, at any depth. The document reports that once,
+and not the value's own code. So `a: 1 & nof(0, {x: 50%})` fails at
+`$.a`, as it does in a template no member takes.
 
 Three things that look similar are not elisions and keep working: an
 explicit `a:null`, a colon chain (`a: b:1`, whose value is the nested
@@ -10210,11 +10293,25 @@ generator over such a field wait the same way, such as `upper(.c)` where
 What two values or two kinds refuse doesn't wait. A document that holds
 `%T = {a: 1, b: .a & 2}` is an error, whether or not anything uses `%T`.
 
-`aontu vet` judges the body of a type, a hidden map or a name as it's
-written, so there the `hi` of `%Range` is an `error` whatever the data
-gives. A bound that stands alone, `hi: min(.lo)`, one in a template or
-an arm, and a [`must`](#band-b-must) beside the map are judged with the
-data.
+`aontu vet` has data still to come, so there each check over a field with
+no value waits for the data, wherever the schema writes it: beside a
+kind, in a type, a hidden map or a name, in a template or in an arm. For
+`r: {lo: integer, hi: integer & min(.lo)}`:
+
+| Data | `vet` | `--no-fill` | `--partial` |
+|---|---|---|---|
+| `{"r": {"lo": 3, "hi": 4}}` | `valid` | `valid` | `valid` |
+| `{"r": {"lo": 3, "hi": 2}}` | `invalid` | `invalid` | `invalid` |
+| `{"r": {"hi": 4}}` | `incomplete` | `incomplete` | `valid` |
+
+A choice with no default, an `any`, a bound and an optional field hold no
+value yet either. A field with a default holds one, so `vet` refuses a
+check over it whatever the data, as the output does.
+
+The schema is still an `error`, whatever the data, where no data can mend
+it. `hi: integer & min(.name)` with `name: string` is one, since a string
+bounds no integer, and so is a cycle. A call over such a field,
+`upper(.c)`, isn't a check, and `vet` refuses it where the output does.
 
 The definition reads a bound over a term as the bound itself once each
 argument reads as a number or a string, by `bndOf` in
@@ -10223,33 +10320,42 @@ outside the bound's domain, a written `nil`, a boolean, `null`, a
 container, a kind, a bound, a pattern or a meet, or a number and a
 string together under `neq`, makes a bound that admits nothing, whatever
 form the argument takes, so data that meets it is `invalid`, and in a `filter`'s
-condition it refuses each member the condition tries. A kind the data
-fills reads as the value the data gives it, so
-`lo: number, t: min($.lo)` admits `{"lo": 2, "t": 3}`. Each argument
+condition it refuses each member the condition tries. An argument that is
+or holds a path to a field with no value yet makes no bound:
+`Decls.checksWait` in
+[`spec/Aontu/Paths.lean`](../spec/Aontu/Paths.lean) reads the check as a
+term that waits, so `lo: number, t: min($.lo)` admits
+`{"lo": 2, "t": 3}`, and `{"t": 3}` alone is `incomplete`. A field that
+no value could make a bound of, such as a boolean's kind, still makes one
+that admits nothing. Each argument
 reads by value, as an operand of `+` does: a default is its value, and
 so is any term whose arms all hold one value, so over `lo: *2`,
-`min($.lo)` is `min(2)`. A choice still to make, whose arms hold more
-than one value, is no argument at all, an error whatever the bound
-meets, as a size that holds one is, and so is an argument that never
-settles. A choice the meet or a dead arm
+`min($.lo)` is `min(2)`. A choice still to make that is written in the
+bound, or that holds a default, is no argument at all, an error whatever
+the bound meets, as a size that holds one is, and so is an argument that
+never settles. One with no default, read through a path, waits as a kind
+does. A choice the meet or a dead arm
 settles to one arm is that arm, as in a size, so `min(1 | (1 & 2))` is
 `min(1)`, and so is `min(nil | 1)`, whose written `nil` holds no value. A `neq` over a sole list that isn't
 empty reads its elements as its arguments, `neq([1, 3])` as
-`neq(1, 3)`, so a choice among them is an error too. The atom that
+`neq(1, 3)`, and an element that has no value yet waits as an argument
+does. The atom that
 admits nothing meets `any` as itself and anything else as a
 contradiction, so `min(true) & integer` is an error. Rows from bd0 on of
 [`test/spec/def-path.tsv`](../test/spec/def-path.tsv) hold both engines
 to it. A bound in a generator's template or in a `filter`'s condition
 reads a relative path where its instance lands, and rows from bg0 on
 hold both engines to that. A size over a path, `len($.n)`, reads as
-the size of the count it names, since `len` takes a term. A size reads
+the size of the count it names, since `len` takes a term. A kind or a
+bound over numbers is a size already, so `len($.n)` over `n?: integer`
+reads as `len(integer)`. A size reads
 by value as a bound does, so `len(*2)` is `len(2)`, and
 `len(*2 | integer)` is an error, as are the counts of `nof` and
-`contains` that hold such a choice. One over a path to a string admits
+`contains` that hold such a choice. One over a path to a choice with no
+default, to `any` or to a trial waits. One over a path to a string admits
 nothing, as `mulof` over a path to zero or a
-negative number does. `len(any)` and `len` over a trial admit no size
-either, written or through a path: `any` and a trial name no count,
-though each admits numbers (`Val.unsized` in
+negative number does. `len(any)` and `len` over a written trial admit no
+size either: `any` and a trial name no count, though each admits numbers (`Val.unsized` in
 [`spec/Aontu/Admits.lean`](../spec/Aontu/Admits.lean)).
 
 ### Formats: `format`

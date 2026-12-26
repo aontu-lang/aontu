@@ -394,7 +394,9 @@ func keptCustom(record *MapVal) {
 	if sv, ok := custom.(*ScalarVal); !has || (ok && KindCustom == sv.kind) {
 		return
 	}
-	record.peg["custom"] = liftAt(custom.vpath(), custom, newScalar(KindCustom, custom.Canon()))
+	text := newScalar(KindCustom, custom.Canon())
+	text.refusedIn = refusedIn(custom)
+	record.peg["custom"] = liftAt(custom.vpath(), custom, text)
 }
 
 func (f *FuncVal) superior() Val { return top() }
@@ -717,7 +719,8 @@ func (f *FuncVal) Unify(peer Val, ctx *Ctx) Val {
 		}
 		propagateMarks(f, out)
 		// A conflict with a template that arrives keeps its own place (ruling 119).
-		if !(f.arrives && out.Nil()) {
+		refused, _ := out.(*NilVal)
+		if nil == refused || !(f.arrives || refused.ownPlace) {
 			// A meet with the root's declaring map lands at the root.
 			home := f.path
 			if pm, ok := peer.(*MapVal); ok && 0 < len(pm.aliasKeys) {
@@ -1039,6 +1042,15 @@ func (f *FuncVal) resolve(ctx *Ctx, base []string, args []Val) Val {
 			spec = liftAt(sv.vpath(), sv, form)
 		}
 		rec, isMap := spec.(*MapVal)
+		if isMap {
+			if text, ok := rec.peg["custom"].(*ScalarVal); ok && nil != text.refusedIn {
+				n := *text.refusedIn.nil
+				n.path = append(append(cp(f.path), "custom"), text.refusedIn.path...)
+				n.ownPlace = true
+				ctx.adderr(&n)
+				return &n
+			}
+		}
 		if !isMap || !isData(rec) {
 			return makeNilErrFull(ctx, "func_arg", f, args[0], "", map[string]string{
 				"func": "gen",

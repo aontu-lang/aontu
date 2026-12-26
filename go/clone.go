@@ -280,7 +280,7 @@ func clonePathKind(v Val, path []string, deep bool) Val {
 		// A waiting atom's arguments are not: a trial settles them in place.
 		// One that a bag still settling has opened again is settled in a copy.
 		c := *n
-		c.path, c.kept = cp(path), ""
+		c.path, c.kept, c.admits = cp(path), "", nil
 		if nil != n.pending {
 			args := make([]Val, len(n.pending.args))
 			for i, a := range n.pending.args {
@@ -291,7 +291,7 @@ func clonePathKind(v Val, path []string, deep bool) Val {
 				args[i] = cloneAt(a, at, deep)
 			}
 			c.pending = &constraintPending{atom: n.pending.atom, args: args}
-		} else {
+		} else if !n.refusedArg {
 			c.dc = DONE
 		}
 		return &c

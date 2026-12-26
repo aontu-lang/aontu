@@ -375,6 +375,19 @@ const lsp_server_1 = require("../dist/lsp-server");
                 ]], src);
         }
     });
+    // Twin: go/lsp/lsp_test.go TestDiagnosticsOperatorRefusalOnce.
+    (0, node_test_1.test)('operator-refusal-once', () => {
+        for (const [src, code, character] of [
+            ['x: $nosuch + 1', 'unknown_var', 3],
+            ['x: (1 + $.zz) & 2', 'no_path', 8],
+            ['x: {&: {a: 1 + $.zz}, b: {}, c: {}}', 'no_path', 15],
+            ['x: 1 + 50%', 'bare_punct', 9],
+            ['x: 1 & gen({custom: _ + 50%})', 'bare_punct', 26],
+            ['x: 1 & nof(0, 50%)', 'invalid-arg', 7],
+        ]) {
+            Assert.deepEqual((0, lsp_1.computeDiagnostics)(src).map((d) => [d.code, d.range.start]), [[code, { line: 0, character }]], src);
+        }
+    });
     // Mirrors TestDiagnosticsElidedValueWhereDue in go/lsp/lsp_test.go.
     (0, node_test_1.test)('elided-value-where-due', () => {
         for (const [src, line, character, width] of [

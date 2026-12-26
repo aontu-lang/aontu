@@ -778,3 +778,15 @@ func TestVetAStarOverACallOrAPath(t *testing.T) {
 		t.Errorf("a clash at the rank it reads as: %s", r.Verdict)
 	}
 }
+
+func TestVetAnchoredRefusalNamesOnePlace(t *testing.T) {
+	for data, path := range map[string]string{
+		"b: 1\nt: {x: 50%}": "$.a.t.x", "b: 1\nx: $.zz": "$.a.x",
+		"b: 1\nx: {&: {z: 50%}, w: {}}": "$.a.x.z", "b: close({})&{c: 1}": "$.a.b.c",
+	} {
+		f := vetRun("a: {b: any}", data, &VetOptions{At: "$.a"}).Findings[0]
+		if path != f.Path || !strings.HasSuffix(f.Message, " at path "+path) {
+			t.Fatalf("%q: %s: %s", data, f.Path, f.Message)
+		}
+	}
+}

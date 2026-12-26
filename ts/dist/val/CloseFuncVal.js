@@ -4,6 +4,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.CloseFuncVal = void 0;
 exports.arrived = arrived;
 exports.mayBag = mayBag;
+const err_1 = require("../err");
 const FuncBaseVal_1 = require("./FuncBaseVal");
 const SealVal_1 = require("./SealVal");
 // Whether a seal has a map or a list to take where a term arrives: a name by what it names, a path, a
@@ -58,6 +59,9 @@ class CloseFuncVal extends FuncBaseVal_1.FuncBaseVal {
     // The seal on a template that arrives is its bag's to write, as canon writes a literal's.
     get canon() {
         return this.arrives ? this.peg[0].canon : super.canon;
+    }
+    get framed() {
+        return this.arrives ? (0, err_1.framed)(this.peg[0]) : super.framed;
     }
     resolve(ctx, args) {
         let argval = args[0];

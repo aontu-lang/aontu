@@ -1,20 +1,21 @@
 /* Copyright (c) 2021-2025 Richard Rodger, MIT License */
 
 
-import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs'
+import { existsSync, readFileSync, realpathSync } from 'node:fs'
 import {
   basename as pathBasename,
   dirname as pathDirname,
   isAbsolute as pathIsAbsolute,
   join as pathJoin,
   relative as pathRelative,
+  posix as pathPosix,
   resolve as pathResolve,
   sep as pathSep,
+  win32 as pathWin32,
 } from 'node:path'
 
 import {
   Jsonic,
-  Tabnas,
   Plugin,
   Rule,
   RuleSpec,
@@ -36,21 +37,10 @@ import { Ini } from '@tabnas/ini'
 import { Debug } from '@tabnas/debug'
 
 import {
-  MultiSource
+  MultiSource,
+  isDriveAbsolute,
+  resolvePathSpec,
 } from '@tabnas/multisource'
-
-
-import {
-  makeFileResolver
-} from '@tabnas/multisource/resolver/file'
-
-import {
-  makePkgResolver
-} from '@tabnas/multisource/resolver/pkg'
-
-import {
-  makeMemResolver
-} from '@tabnas/multisource/resolver/mem'
 
 import {
   makeJsonicProcessor,
@@ -59,7 +49,7 @@ import {
 import { AONTU_SOURCES, AONTU_SCHEME, AONTU_MODELS } from './aontumodel'
 import {
   parseModuleRef, resolveModule, modCacheDir, MODULE_REFUSAL_CODES,
-  localFileExt, refuseLocalFile, refusePackageExt, PKG_FILE, NO_READS,
+  localFileExt, refuseLocalFile, refusePackageExt, refusePackageFile, nothingLoaded, PKG_FILE, NO_READS,
   packageReads,
 } from './mod'
 import type { PackageReads } from './mod'
@@ -114,7 +104,7 @@ import { ListVal } from './val/ListVal'
 import { MapVal } from './val/MapVal'
 import { keyTable } from './val/BagVal'
 import { repathInstance } from './val/Val'
-import { landElisions, walkVals } from './walk'
+import { landElisions, refusedIn, walkVals } from './walk'
 import { AontuContext } from './ctx'
 import { descErr } from './err'
 import { NilVal } from './val/NilVal'
@@ -1071,6 +1061,9 @@ help isolate the syntax error.`,
     if (null == funcval) {
       val.refusedCall = { name: fname, args }
     }
+    else if (true === val.isConstraint && args.some((a: any) => undefined !== refusedIn(a))) {
+      val.refuseArg()
+    }
 
     return val
   }
@@ -1624,7 +1617,7 @@ help isolate the syntax error.`,
           return undefined
         }
 
-        const reservedRefusals: Val[] = []
+        const reservedRefusals: [string, Val][] = []
         for (const { key, tkn, why, details } of
           (r.u.aontu_key_refusals ?? []) as any[]) {
           const en: any = siteAt(addsite(new NilVal({ why }), r, ctx), tokenSite(tkn))
@@ -1634,7 +1627,7 @@ help isolate the syntax error.`,
           en.path = [...(r.k?.path ?? []), key]
           // A RESERVED KEY WAITS: its name is where the marks are kept.
           if ('reserved_key' === why) {
-            reservedRefusals.push(en)
+            reservedRefusals.push([key, en])
           }
           else {
             mo[key] = en
@@ -1780,25 +1773,27 @@ help isolate the syntax error.`,
         const deferred = mo[MERGE_KEY]
         delete mo[MERGE_KEY]
 
-        const merge = 0 < reservedRefusals.length ?
-          [...(deferred ?? []), ...reservedRefusals] : deferred
+        const refuseReserved = (map: any): void =>
+          reservedRefusals.forEach(([key, en]) => { map.peg[key] = en })
 
-        if (merge) {
+        if (deferred) {
           let mop = { ...mo }
 
           let mopv = addsite(new MapVal({ peg: mop }), r, ctx) as MapVal
           mopv.optionalKeys = optionalKeys
           mopv.aliasKeys = aliasKeys
           mopv.exportKeys = exportKeys
+          refuseReserved(mopv)
 
           r.node =
-            addsite(new ConjunctVal({ peg: [mopv, ...merge] }), r, ctx)
+            addsite(new ConjunctVal({ peg: [mopv, ...deferred] }), r, ctx)
         }
         else {
           r.node = addsite(new MapVal({ peg: mo }), r, ctx)
           r.node.optionalKeys = optionalKeys
           r.node.aliasKeys = aliasKeys
           r.node.exportKeys = exportKeys
+          refuseReserved(r.node)
         }
         if (landsFile) {
           for (const m of declaringMaps(r.node)) {
@@ -2715,10 +2710,28 @@ function includeProcessors(textExt?: string[], bytesExt?: string[]):
 }
 
 
+// Every file a path can name, in order (ADR-105: the list is aontu's own).
+function sourceCandidates(full: string, sep: string = '/'): string[] {
+  return full.slice(full.lastIndexOf(sep) + 1).includes('.') ? [full] :
+    [full, full + '.aontu', full + sep + 'index.aontu']
+}
+
+
+// The folder of a source, '' for a virtual key that has none.
+function folderOf(path: string): string {
+  const dir = pathDirname(path)
+  return '.' === dir && !path.startsWith('.') ? '' : dir
+}
+
+
+function readsDisk(fs: any): boolean {
+  return null == fs || readFileSync === fs.readFileSync
+}
+
+
 // What a resolved include may reach, and how it is confined:
 // docs/trust.md.
 function makeModelResolver(options: any) {
-  const useRequire = options.require || require
   const capability = options.trust?.include ?? 'system'
 
   const memCapability =
@@ -2734,14 +2747,6 @@ function makeModelResolver(options: any) {
 
   const memFiles: any =
     { __proto__: null, ...(memCapability ? (capability as any).mem : options.resolver?.mem) }
-  let memResolver = makeMemResolver(memFiles)
-
-  let fileResolver = makeFileResolver()
-
-  let pkgResolver = makePkgResolver({
-    require: useRequire,
-    ...(options.resolver?.pkg || {})
-  })
 
   const realpath = (p: string): string => {
     try {
@@ -2813,8 +2818,9 @@ function makeModelResolver(options: any) {
       if (null != rootDir && outsideRoot(rootDir, file)) {
         deny(file)
       }
-      known.set(dir, packageReads(options.mod.eval(
-        modFs(ctx).readFileSync(file, 'utf8'), file, true).gen?.pkg))
+      const { gen, failed } =
+        options.mod.eval(modFs(ctx).readFileSync(file, 'utf8'), file, 'lists', ctx.meta.aontu.loaded)
+      known.set(dir, failed ? { ...NO_READS, failed } : packageReads(gen?.pkg))
     }
     return known.get(dir) as PackageReads
   }
@@ -2841,12 +2847,20 @@ function makeModelResolver(options: any) {
     }
   }
 
+  // An extension only the lists could name asks for the package file, which failed.
+  const needed = (ctx: any, reads: PackageReads, ext: string, from: string): void => {
+    if (widens(ext) && undefined !== reads.failed) {
+      refusePackageFile(reads.failed, pathJoin(packageOf(ctx, from) as string, PKG_FILE))
+    }
+  }
+
   // The gate every leg that RESOLVES A NAME passes through. The aontu:
   // and module legs do not: both state `kind: 'aontu'` because what they
   // serve is Aontu source by construction, not by its spelling.
   const gateExtension = (ctx: any, res: any, full: string, from: string): void => {
     const ext = extKindOf(full)
     const exts = widening(ctx, from, full)
+    needed(ctx, exts, ext, from)
     if (widens(ext) && undefined !== exts.refused) {
       refusePackageExt(exts.refused, pathJoin(packageOf(ctx, from) as string, PKG_FILE))
     }
@@ -2895,32 +2909,13 @@ function makeModelResolver(options: any) {
     }
   }
 
-  const isFolder = (ctx: any, p: string): boolean => {
+  const readFile = (ctx: any, path: string): string | undefined => {
     try {
-      return (ctx.meta.fs ?? { statSync }).statSync(p).isDirectory()
+      return (ctx.meta.fs ?? { readFileSync }).readFileSync(path).toString()
     }
     catch {
-      return false
+      return undefined
     }
-  }
-
-  // multisource stats what it is handed, and an entry not yet saved is not
-  // there, so the legs get its folder; beneath a folder that is not there,
-  // the file leg seeks the include where it names and no package is sought.
-  const legsOf = (ctx: any, popts: any, path: string, from: string):
-    { file: any, pkg: any, popts: any, ctx: any } => {
-    const msmeta = ctx.meta.multisource
-    const folder = null != msmeta.path ? pathDirname(msmeta.path) : options.base
-    if (null == folder) {
-      return { file: path, pkg: path, popts, ctx }
-    }
-    const legCtx = { ...ctx, meta: { ...ctx.meta, multisource: { ...msmeta, path: undefined } } }
-    return isFolder(ctx, folder)
-      ? { file: path, pkg: path, popts: { ...popts, path: folder }, ctx: legCtx }
-      : {
-        file: pathResolve(from, path), pkg: undefined,
-        popts: { ...popts, path: undefined }, ctx: legCtx,
-      }
   }
 
   // The manifest and load sinks ride the parse meta (Lang.parse seeds
@@ -2942,8 +2937,7 @@ function makeModelResolver(options: any) {
     spec: any,
     popts: any,
     rule: Rule,
-    ctx: JsonicContext,
-    jsonic: Tabnas
+    ctx: JsonicContext
   ) {
 
     // The aontu val rule's ac has already wrapped every raw string node
@@ -2979,20 +2973,20 @@ function makeModelResolver(options: any) {
       return { found: true, path, full: path, kind: 'aontu', src: model, search: [] }
     }
 
-    let search: any = []
-    let res = memResolver(path, popts, rule, ctx, jsonic)
-    res.path = path
-    // The entry's folder is no part of a key written as the include writes it.
-    if (!res.found && memCapability && null != memFiles[path]) {
-      res = { ...res, found: true, full: path, src: memFiles[path] }
-    }
-    if (res.found) {
+    const base = null != msmeta?.path ? folderOf(msmeta.path) : options.base
+    let res: any = resolvePathSpec(popts, ctx, path, () => base as string)
+    const written = res.full as string
+
+    const key = [...sourceCandidates(written), ...sourceCandidates(path)]
+      .find((k) => null != memFiles[k])
+    if (undefined !== key) {
+      res = { ...res, found: true, full: key, kind: extKindOf(key), src: memFiles[key], search: [] }
       // THE EXTENSION DECIDES HERE TOO. A virtual file set is still a
       // file set: its keys carry extensions, and the same rule has to
       // read them, or the mem capability becomes a way to include what
       // the filesystem would refuse.
-      gateExtension(ctx, res, res.full ?? path, from)
-      record(ctx, rule, res.full ?? path, 'mem', res.src)
+      gateExtension(ctx, res, res.full, from)
+      record(ctx, rule, res.full, 'mem', res.src)
       return res
     }
 
@@ -3003,6 +2997,7 @@ function makeModelResolver(options: any) {
       const ext = localFileExt(modref.path)
       if (undefined !== ext) {
         const exts = widening(ctx, from, from)
+        needed(ctx, exts, ext, from)
         if (undefined !== includeFormat(ext, exts.text, exts.bytes)) {
           refuseLocalFile(modref.path)
         }
@@ -3020,7 +3015,7 @@ function makeModelResolver(options: any) {
           { root: { outside: (p: string) => outsideRoot(rootDir, p), deny } }),
         eval: options.mod?.eval,
         depth: options.mod?.depth,
-        verified: ctx.meta.aontu.verified,
+        loaded: ctx.meta.aontu.loaded,
         unpinned: true === options.trust?.unpinned,
       })
       record(ctx, rule, found.full, 'mod', found.src)
@@ -3034,20 +3029,19 @@ function makeModelResolver(options: any) {
       // A miss in the declared virtual set is NOT-FOUND, not denial:
       // the allowed mechanism ran and missed. Denial is reserved for a
       // capability refusing a mechanism outright.
-      res.search = search.concat(res.search)
       return res
     }
 
-    search = search.concat(res.search)
-
-    const leg = legsOf(ctx, popts, path, from)
-    res = fileResolver(leg.file, leg.popts, rule, leg.ctx, jsonic)
-    res.path = path
-    if (res.found) {
-      // `res.full` asserted non-null: a FOUND file resolution always
-      // carries the absolute path it read (and the pkg leg below is the
-      // same), so a runtime fallback arm would be dead code.
-      const full = res.full as string
+    // The real filesystem has native paths, and a host's own has POSIX ones.
+    const P = readsDisk(ctx.meta.fs) ? { resolve: pathResolve, sep: pathSep } :
+      isDriveAbsolute(written) ? pathWin32 : pathPosix
+    const search = sourceCandidates(P.resolve(written), P.sep).map((p) => P.resolve(p))
+    for (const full of search) {
+      const src = readFile(ctx, full)
+      if (undefined === src) {
+        continue
+      }
+      res = { ...res, found: true, full, kind: extKindOf(full), src }
       if (null != rootDir && outsideRoot(rootDir, full)) {
         deny(path)
       }
@@ -3069,29 +3063,7 @@ function makeModelResolver(options: any) {
       return res
     }
 
-    search = search.concat(res.search)
-
-    if (null != rootDir || undefined === leg.pkg) {
-      // Package resolution is not part of the root capability; the
-      // miss stands as not-found with the searched paths listed.
-      res.search = search
-      return res
-    }
-
-    res = pkgResolver(leg.pkg, leg.popts, rule, leg.ctx, jsonic)
-    res.path = path
-    if (res.found) {
-      gateExtension(ctx, res, res.full as string, from)
-      keepBytes(ctx, res)
-      if (null != options.trustWarn) {
-        options.trustWarn('pkg', res.full as string)
-      }
-      record(ctx, rule, res.full as string, 'pkg', res.src)
-      return res
-    }
-
-    res.search = search.concat(res.search)
-    return res
+    return { ...res, search }
   }
 }
 
@@ -3322,7 +3294,7 @@ class Lang {
           pathResolve(this.opts.base ?? '.'),
         packageDirs: new Map(),
         packageReads: new Map(),
-        verified: (this.opts as any).mod?.verified ?? new Map(),
+        loaded: (this.opts as any).mod?.loaded ?? nothingLoaded(),
       },
     }
 

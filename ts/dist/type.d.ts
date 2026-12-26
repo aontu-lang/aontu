@@ -42,7 +42,7 @@ type AontuOptions = {
     exactNumbers?: boolean;
     readByExtension?: boolean;
     hostVars?: HostVars;
-    trustWarn?: (kind: 'escape' | 'pkg', path: string) => void;
+    trustWarn?: (kind: 'escape', path: string) => void;
     trustWarnRoot?: string;
 };
 type HostVars = Record<string, {

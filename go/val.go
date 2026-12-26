@@ -96,6 +96,8 @@ type Val interface {
 	setParentType(bool)
 	isFromPlace() bool
 	setFromPlace(bool)
+	shut() bool
+	setShuts(bool)
 	setRereads(terms []Val)
 	dataReads() []Val
 	setDataReads(terms []Val)
@@ -197,6 +199,8 @@ type base struct {
 	parentType bool
 	// fromPlace: what this arm reads again came from its place's other terms, and nothing from its choice.
 	fromPlace bool
+	// shuts: a bare close() of a name's body, which found no map or list there to seal.
+	shuts bool
 	// met: what this value, and no other its struct is copied to, read when it last met top.
 	met   *met
 	metOf Val
@@ -352,6 +356,8 @@ func (b *base) isParentType() bool      { return b.parentType }
 func (b *base) setParentType(w bool)    { b.parentType = w }
 func (b *base) isFromPlace() bool       { return b.fromPlace }
 func (b *base) setFromPlace(w bool)     { b.fromPlace = w }
+func (b *base) shut() bool              { return b.shuts }
+func (b *base) setShuts(w bool)         { b.shuts = w }
 func (b *base) setMarkType(v bool)      { b.mtype = v }
 func (b *base) setMarkHide(v bool)      { b.mhide = v }
 
@@ -419,6 +425,7 @@ type NilVal struct {
 	// A call the parser refused, kept as written for the hole walk.
 	refusedCall *FuncVal
 	declaredAt  string
+	ownPlace    bool // stands where it's written, whatever call it comes through
 	// overKind: refused over what is still a kind.
 	overKind bool
 }

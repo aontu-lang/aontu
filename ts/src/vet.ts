@@ -4,6 +4,7 @@
 import type { HostVars, TrustOptions, Val } from './type'
 
 import { sharedEngine } from './engine'
+import { holds, overOpen } from './unify'
 import {
   dirname, isAbsolute, join as pathJoin, relative as pathRelative,
   resolve as pathResolve,
@@ -17,8 +18,8 @@ import { CloseFuncVal } from './val/CloseFuncVal'
 import { OpenFuncVal } from './val/OpenFuncVal'
 import { spreadId } from './val/Val'
 import { bagOf } from './val/SealVal'
-import { walkVals, collectNils, nilWithin, unreached } from './walk'
-import { sizingResidue } from './val/BagVal'
+import { walkVals, collectNils, nilWithin, refusedIn, unreached } from './walk'
+import { sizingResidue, templateDeclares } from './val/BagVal'
 import { MapVal } from './val/MapVal'
 import { collectDeprecations, walkBagVals, deprecationMessage,
   includeOpts,
@@ -136,13 +137,17 @@ const DEFAULT_DATA_URL = 'data'
 function stampUrl(v: any, url: string, seen?: Set<string>): Set<string> {
   const urls = seen ?? new Set<string>()
   urls.add(url)
-  walkVals(v, (n: any) => {
+  const seenVals = new Set<any>()
+  const stamp = (n: any): boolean => {
     if (null == n.site.url || '' === n.site.url) {
       n.site.url = url
     }
     urls.add(n.site.url)
+    // The refused value of a custom expression, which the walk passes by.
+    undefined !== n.refusal && walkVals(n.refusal[0], stamp, seenVals)
     return true
-  }, new Set())
+  }
+  walkVals(v, stamp, seenVals)
   return urls
 }
 
@@ -213,10 +218,35 @@ function filedFindings(docs: any[], prov: Prov): VetFinding[] {
 }
 
 
-function siteOf(v: any, prov: Prov): VetSite | undefined {
-  if (null == v) {
+// Where to read a meet that was made, not written: at a check in it, or at its first written term.
+function writtenIn(v: any): any {
+  if (true !== v.isConjunct || 0 <= v.site.row) {
+    return v
+  }
+  const terms = v.peg.map(writtenIn).filter((t: any) => 0 <= t.site.row)
+  return terms.find((t: any) => true === t.isConstraint) ?? terms[0] ?? v
+}
+
+
+const waits = (v: any): boolean => null != v.pending
+
+
+// The schema's first written check among the arms of a choice that it was met into and emptied.
+function checkIn(v: any, prov: Prov): any {
+  if (true === v?.isConstraint) {
+    return 0 <= v.site.row && 'schema' === roleOf(v.site.url, prov) ? v : undefined
+  }
+  const arms = true === v?.isConjunct || true === v?.isDisjunct ? v.peg : true === v?.isPref ? [v.peg] : []
+  return arms.map((arm: any) => checkIn(arm, prov)).filter((c: any) => undefined !== c)
+    .sort((a: any, b: any) => a.site.row - b.site.row || a.site.col - b.site.col)[0]
+}
+
+
+function siteOf(made: any, prov: Prov): VetSite | undefined {
+  if (null == made) {
     return undefined
   }
+  const v = writtenIn(made)
   const file = v.site.url
   const role = roleOf(file, prov)
   return {
@@ -226,7 +256,7 @@ function siteOf(v: any, prov: Prov): VetSite | undefined {
     len: v.site.len,
     role,
     src: v.site.src,
-    value: framed(v),
+    value: framed(made),
   }
 }
 
@@ -237,7 +267,8 @@ function siteOf(v: any, prov: Prov): VetSite | undefined {
 function sitesOf(nil: any, prov: Prov): VetSite[] {
   const sites: VetSite[] = [siteOf(nil.primary ?? nil, prov) as VetSite]
 
-  const secondary = siteOf(nil.secondary, prov)
+  const emptied = true === nil.primary?.isDisjunct && true === nil.secondary?.isTop
+  const secondary = siteOf((emptied && checkIn(nil.primary, prov)) || nil.secondary, prov)
   if (null != secondary) {
     sites.push(secondary)
   }
@@ -267,6 +298,40 @@ function valAt(root: any, path: string[]): any {
     v = next
   }
   return v
+}
+
+
+function writtenKey(v: any, path: any[]): string {
+  return [v.site.url, v.site.row, v.site.col, ...path].join('\u0000')
+}
+
+
+function moveTo(nil: any, path: any[]): void {
+  nil.path = path
+  // The message names the path.
+  nil.msg = ''
+}
+
+
+type Anchored = { written: Set<string>, refused: Map<string, any[]> }
+
+// A reference still reads by the path it was written at, so only what the data has refused moves here,
+// and a refusal at one of the other places moves as it's reported.
+function anchorRefusals(data: any, anchored: string[], ctx: any): Anchored {
+  const written = new Set<string>()
+  const refused = new Map<string, any[]>()
+  walkVals(data, (v: any) => {
+    if (true === v.isNil || (0 < v.path.length &&
+      undefined !== (v.aliasDeclarationsAreRooted?.(ctx) ?? templateDeclares(v, ctx)))) {
+      v.path = [...anchored, ...v.path]
+      refused.set(writtenKey(v, [v.why]), v.path)
+    }
+    else {
+      written.add(writtenKey(v, v.path))
+    }
+    return true
+  }, new Set())
+  return { written, refused }
 }
 
 
@@ -712,13 +777,14 @@ export function vet(
   //    is never blamed for it.
   const schemaCtx = aontu.ctx({ collect: true })
   schemaCtx.judged = true
+  schemaCtx.awaits = true
   const schemaVal: any = aontu.unify(schemaSrc, schemaOpts, schemaCtx)
   let held = nilWithin(schemaVal)
   // As generation does (ruling 146), a name no declaration makes is refused
-  // wherever it's written, and before an elided value nothing reaches.
+  // wherever it's written, and before a refused value nothing reaches.
   if (0 === schemaCtx.err.length && undefined === held) {
     aliasErrors(schemaCtx, schemaVal)
-    held = 0 < schemaCtx.err.length ? undefined : unreached(schemaVal, schemaCtx._elided)
+    held = 0 < schemaCtx.err.length ? undefined : unreached(schemaVal, schemaCtx._refused)
   }
   if (0 < schemaCtx.err.length || true === schemaVal?.isNil || undefined !== held) {
     const failure: any =
@@ -785,6 +851,16 @@ export function vet(
       prov.sums!.set([...anchored, ...path].join('\u0000'), v)
     }
   })
+  const { written, refused }: Anchored = null == at ? { written: new Set(), refused: new Map() } :
+    anchorRefusals(dataVal, anchored, dataCtx)
+  const refusalOf = (nil: any, from: any): VetFinding => {
+    if (written.has(writtenKey(nil.primary ?? nil, nil.path)) ||
+      anchored.some((seg, i) => seg !== String(nil.path[i]))) {
+      moveTo(nil, [...anchored, ...nil.path])
+    }
+    materialise(nil, from)
+    return pointed(findingOf(nil, prov), nil.path)
+  }
   const rootLint = filedFindings(
     [aontu.parse(schemaSrc, schemaOpts, aontu.ctx({ collect: true })), dataVal], prov)
 
@@ -811,9 +887,11 @@ export function vet(
           generalUrl: schemaUrl, specificUrl: schemaUrl,
           groot: schemaVal, sroot: schemaVal, pairs: newPairs(),
         }
+        // An alternative that waits for the data may yet admit the default.
         const admitted = rest.some(
-          (m: any) => 'yes' === subsumeNode(state, path, m, d))
+          (m: any) => overOpen(m) || holds(m, waits) || 'yes' === subsumeNode(state, path, m, d))
         if (!admitted && 0 < rest.length) {
+          const { site } = writtenIn(d)
           lintFindings.push(pointed({
             code: 'pref_not_instance',
             class: 'compat',
@@ -824,11 +902,11 @@ export function vet(
               v.canon,
             sites: [{
               file: schemaUrl,
-              row: d.site?.row ?? -1,
-              col: d.site?.col ?? -1,
-              len: d.site?.len ?? -1,
+              row: site.row,
+              col: site.col,
+              len: site.len,
               role: 'schema',
-              src: d.site?.src ?? '',
+              src: site.src,
               value: d.canon,
             }],
           }, path))
@@ -846,6 +924,7 @@ export function vet(
   shut(anchor)
 
   const ctx = aontu.ctx({ collect: true })
+  ctx.awaits = true
   let meetAnchor: any = anchor
   if (null == at) {
     const meetCtx = aontu.ctx({ collect: true })
@@ -858,7 +937,9 @@ export function vet(
       // key's does; beside a reference, which reads the data, the root's terms meet first as it's read.
       meetAnchor.own = placeTerms(meetAnchor).some(bareDirective)
       if ((meetAnchor.own || 0 < directedTemplates(meetAnchor).length) && !holdsRef(meetAnchor)) {
-        meetAnchor = aontu.unify(meetAnchor, undefined, aontu.ctx({ collect: true }))
+        const ownCtx = aontu.ctx({ collect: true })
+        ownCtx.awaits = true
+        meetAnchor = aontu.unify(meetAnchor, undefined, ownCtx)
       }
     }
   }
@@ -875,6 +956,7 @@ export function vet(
   // The meet stands at its own address, so a path that leads into it finds it.
   const pair: Val = anchored.reduceRight((v: Val, key: string) => new MapVal({ peg: { [key]: v } }, ctx),
     new ConjunctVal({ peg: [meetAnchor, dataVal] }, ctx))
+  const unreachedRefusal = refusedIn(dataVal)
   const unified: any = valAt(aontu.unify(pair, undefined, ctx), anchored)
 
   const seen = new Set<any>()
@@ -891,22 +973,24 @@ export function vet(
     }
   }
 
-  const findings: VetFinding[] = nils.map((n) => {
-    materialise(n, ctx)
-    return pointed(findingOf(n, prov), n.path)
-  })
+  const findings: VetFinding[] = nils.map((n) => refusalOf(n, ctx))
 
   const genCtx: any = aontu.ctx({ collect: true })
   genCtx.root = unified
   genCtx.probe = null != at
   const generated = genPlain(unified, genCtx)
   for (const err of genCtx.err.filter((e: any) => !again(e))) {
-    materialise(err, genCtx)
-    findings.push(pointed(findingOf(err, prov), err.path))
+    // A member's copy of its template has moved what the template refused.
+    const from = refused.get(writtenKey(err.primary ?? err, [err.why]))
+    if (undefined !== from && from[from.length - 1] === err.path[err.path.length - 1]) {
+      moveTo(err, from)
+    }
+    findings.push(refusalOf(err, genCtx))
   }
 
   if (true === options.noFill && undefined !== generated) {
     const ownCtx: any = aontu.ctx({ collect: true })
+    ownCtx.awaits = true
     const ownVal: any = aontu.parse(dataSrc, dataOpts, ownCtx)
     stampUrl(ownVal, dataUrl)
     const own: any = aontu.unify(ownVal, undefined, ownCtx)
@@ -914,6 +998,7 @@ export function vet(
     genOwn.root = own
     // Data that does not stand on its own: what stops it is the finding.
     for (const err of ownCtx.err) {
+      moveTo(err, [...anchored, ...err.path])
       materialise(err, ownCtx)
       findings.push(pointed(findingOf(err, prov), err.path))
     }
@@ -943,7 +1028,8 @@ export function vet(
     // The same file/role projection sitesOf makes: the url as stamped
     // (empty when the value belongs to neither document), the role by
     // comparing it to the data document's.
-    const file = v.site.url
+    const { site } = writtenIn(v)
+    const file = site.url
     findings.push(pointed({
       code: 'deprecated',
       class: 'compat',
@@ -952,11 +1038,11 @@ export function vet(
       message: deprecationMessage(v.deprecation),
       sites: [{
         file: displayOf(file, roleOf(file, prov), prov),
-        row: v.site.row ?? -1,
-        col: v.site.col ?? -1,
-        len: v.site.len ?? -1,
+        row: site.row,
+        col: site.col,
+        len: site.len,
         role: roleOf(file, prov),
-        src: v.site.src ?? '',
+        src: site.src,
         value: v.canon,
       }],
     }, path))
@@ -967,16 +1053,14 @@ export function vet(
     const relCtx: any = aontu.ctx({ collect: true })
     relationErrors(relCtx, unified)
     for (const err of relCtx.err) {
-      materialise(err, relCtx)
-      findings.push(pointed(findingOf(err, prov), err.path))
+      findings.push(refusalOf(err, relCtx))
     }
   }
 
-  // An elided value the data writes where nothing generated reaches it.
-  const elided = ctx._elided
-  if (undefined !== elided && !findings.some((f) => 'error' === f.severity)) {
-    const nil: any = elided[0]
-    nil.path = elided[1]
+  // A refused value the data writes where nothing generated reaches it.
+  if (undefined !== unreachedRefusal && !findings.some((f) => 'error' === f.severity)) {
+    const nil: any = unreachedRefusal[0]
+    nil.path = [...anchored, ...unreachedRefusal[1]]
     materialise(nil, ctx)
     findings.push(pointed(findingOf(nil, prov), nil.path))
   }

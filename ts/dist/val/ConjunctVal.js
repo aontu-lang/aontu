@@ -1,7 +1,7 @@
 "use strict";
 /* Copyright (c) 2021-2025 Richard Rodger, MIT License */
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.ConjunctVal = exports.bareDirective = void 0;
+exports.ConjunctVal = exports.sealish = exports.bareDirective = void 0;
 exports.norm = norm;
 exports.pends = pends;
 exports.waitsDefault = waitsDefault;
@@ -54,7 +54,7 @@ class ConjunctVal extends JunctionVal_1.JunctionVal {
         }
         const carried = [];
         this.peg = norm(this.peg, carried, true === peer.isTop);
-        if (true === peer.isData && this.peg.some(sealish)) {
+        if (true === peer.isData && this.sealsOwn(ctx)) {
             const alone = this.apart(peer, ctx);
             if (undefined !== alone) {
                 return alone;
@@ -94,6 +94,7 @@ class ConjunctVal extends JunctionVal_1.JunctionVal {
         let outvals = [];
         let val;
         let open = false;
+        let unmet = false;
         let t0 = upeer[0];
         // next_term:
         for (let pI = 0; pI < upeer.length; pI++) {
@@ -120,6 +121,9 @@ class ConjunctVal extends JunctionVal_1.JunctionVal {
                 else if (outvals.some(pending)) {
                     outvals.push(t0);
                     t0 = t1;
+                }
+                else {
+                    unmet = true;
                 }
             }
             else if (closes(t0) && !bagOrDrives(t1) && outvals.some(pending)) {
@@ -149,6 +153,9 @@ class ConjunctVal extends JunctionVal_1.JunctionVal {
                     t0 = val;
                 }
             }
+        }
+        if (unmet) {
+            outvals = outvals.map((v) => (0, SealVal_1.shutLater)(ctx, v));
         }
         let out;
         if (0 === outvals.length) {
@@ -182,6 +189,22 @@ class ConjunctVal extends JunctionVal_1.JunctionVal {
     unheld(t, other, ctx) {
         return ((0, rider_1.rides)(other) || null != other.reldecl) && this.peg.includes(t) ?
             t.clone(ctx, { path: t.path }) : t;
+    }
+    // Whether a directive seals its terms, or a member they share, in a name's body too (ruling 161).
+    sealsOwn(ctx) {
+        let found = this.peg.some(sealish);
+        const seen = new Set();
+        const visit = (t) => {
+            found = found || sealish(t);
+            if (!found && true === t.isRef) {
+                (0, walk_1.walkVals)(t.declared(ctx), visit, seen);
+            }
+            return !found;
+        };
+        if (!found && 1 < this.peg.length) {
+            this.peg.forEach((t) => (0, walk_1.walkVals)(t, visit, seen));
+        }
+        return found;
     }
     // A directive's seal covers the place's own terms, not the data's (decision 44): they meet first.
     apart(peer, ctx) {
@@ -254,7 +277,8 @@ function sealsMade(ctx, child) {
     return out;
 }
 // A bare directive still to fold, or a bag one sealed.
-const sealish = (t) => true === t.isSeal || bareDirective(t) || true === t.dirSealed;
+const sealish = (t) => true === t.isSeal || bareDirective(t) || true === t.dirSealed || true === t.shuts;
+exports.sealish = sealish;
 // Where `driven`, a staged call is read as it came to stand: a fold that waits shows its arguments as written.
 function holdsRef(v, relative = false, driven = false) {
     let found = false;
@@ -313,11 +337,11 @@ function norm(terms, carried, lift) {
                 carried.push(t);
             }
             for (const u of t.peg) {
-                expand.push(...landed(u, lift));
+                expand.push(...landed(u, lift).flatMap(SealVal_1.shutTerms));
             }
         }
         else {
-            expand.push(...landed(t, lift));
+            expand.push(...landed(t, lift).flatMap(SealVal_1.shutTerms));
         }
     }
     // Consistent ordering ensures order independent unification.
@@ -332,12 +356,13 @@ function norm(terms, carried, lift) {
     if (!sorted) {
         expand.sort((a, b) => a.cjo - b.cjo);
     }
-    // A repeated waiting match or default adds nothing, nor a residual met again.
+    // A repeated waiting match, check or default adds nothing, nor a residual met again.
     const seen = new Set();
     return expand.filter((t) => {
         const key = true === t.isRecurse ?
             '\u0000' + t.target.join('\u0000') :
-            (true === t.isMatchFunc && true !== t.done) || (waitsDefault(t) && !(0, rider_1.rides)(t)) ? t.canon : undefined;
+            null != t.pending ? t.canon + '\u0000' + t.path.join('\u0000') :
+                (true === t.isMatchFunc && true !== t.done) || (waitsDefault(t) && !(0, rider_1.rides)(t)) ? t.canon : undefined;
         return undefined === key || seen.size !== seen.add(key).size;
     });
 }

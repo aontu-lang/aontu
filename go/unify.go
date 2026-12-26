@@ -129,7 +129,7 @@ func overOpen(v Val, nils bool) bool {
 	return holds(v, func(n Val) bool {
 		switch t := n.(type) {
 		case *ConstraintVal:
-			return t.overKind
+			return t.overKind || "data" == t.kept
 		case *NilVal:
 			return nils && t.overKind
 		}
@@ -313,6 +313,10 @@ func driveArg(ctx *Ctx, a Val) Val {
 }
 
 func uniteRaw(ctx *Ctx, a, b Val) Val {
+	if nil != a && nil != b && ((a.shut() && !isTop(b)) || (b.shut() && !isTop(a))) {
+		return newConjunct([]Val{a, b}).Unify(top(), ctx)
+	}
+
 	// ABSENCE IS THE UNIT OF THE MEET. The dispatch below is
 	// the LEFT operand's, so `&` commutes only if it is answered here.
 	if nil != a && nil != b {
@@ -342,6 +346,14 @@ func uniteRaw(ctx *Ctx, a, b Val) Val {
 		ctx.slot = slot
 		out := v.Unify(peer, ctx)
 		ctx.slot = nil
+		// Under an anchor, the data's choice or default stands where it lands, not where the data wrote it:
+		// a check that waits in it reads from there.
+		if nil != ctx.fixroot && nil != slot {
+			switch out.(type) {
+			case *DisjunctVal, *PrefVal:
+				out.setvpath(cp(slot))
+			}
+		}
 		return out
 	}
 
@@ -741,7 +753,7 @@ func unifyRoot(root Val, ctx *Ctx) Val {
 		return call
 	}
 	ctx.tableNames = tableNames(root)
-	ctx.elided = elidedIn(root)
+	ctx.refused = refusedIn(root)
 	if nil == ctx.snapmap {
 		ctx.snapmap = map[string]Val{}
 	}

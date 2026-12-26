@@ -70,6 +70,8 @@ class AontuContext {
   tmpl: boolean = false
   // A verdict is on the schema as written, so what only a copy reads counts in it too.
   judged: boolean = false
+  // The data are still to come, or meet the schema here: a check over a field with no value waits for one.
+  awaits: boolean = false
   vars: Record<string, Val> = {}
   // The source of a value with no file, by its site's url: a binding's.
   texts?: Record<string, string>
@@ -129,7 +131,7 @@ class AontuContext {
 
   _tableNames?: Set<string>
 
-  _elided?: [Val, string[]]
+  _refused?: [Val, string[]]
 
   _ownroot: any
 
@@ -413,6 +415,12 @@ class AontuContext {
     const ctx = Object.create(this)
     ctx.aside = true
     ctx.tmpl = tmpl
+    return ctx
+  }
+
+  asWritten(): AontuContext {
+    const ctx = Object.create(this)
+    ctx.awaits = false
     return ctx
   }
 

@@ -219,6 +219,7 @@ func pkgNetText(verb string, report any) string {
 		if "missing" == r.Verdict {
 			lines = append(lines, r.Pkg+": not in the closure")
 		}
+		tail(nil, r.Refusal)
 
 	case aontu.PkgPublishReport:
 		lines = append(lines, "verdict: "+r.Verdict)

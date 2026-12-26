@@ -327,6 +327,14 @@ graph of a document that waits or already refuses, so `--partial`
 passes an unfinished document whatever its edges, and none under
 `--at`, since the graph belongs to the whole document.
 
+**A check that reads a field with no value yet waits for the data.**
+`r: {lo: integer, hi: integer & min(.lo)}` is no error of the schema's.
+Data that satisfies the check is `valid` and data that breaks it is
+`invalid`. Data that leaves `lo` out is `incomplete`, and `valid` under
+`--partial`. [Cross-field
+bounds](reference-language.md#cross-field-bounds-and-residuation) lists
+what stays an `error`.
+
 **A data file that will not parse is the data's fault**, and is
 reported as one `parse`-class finding with a site in that file: not as
 a broken schema. The distinction matters to the loop the verb exists
@@ -497,6 +505,12 @@ an operation or a check there reads its members from the data: under
 `T: {s: integer, e: .s + 1}`, `--at '$.T'` admits `{"s": 1, "e": 2}` and
 refuses `{"s": 1, "e": 3}`. A member that is a path and nothing more
 reads what the document declares.
+
+Each error's path is the place the anchor gives the data. Under
+`--at '$.a'`, a refused value at `t: {x: 50%}` in the data is reported
+at `$.a.t.x`, and a key a closed map does not take, `t`, at `$.a.t`.
+The site beside it keeps the row and the column the data wrote. Data
+that does not parse has no value to place, so its error is at `$`.
 
 **Relative `@"file"` loads inside either document** resolve from that
 document's own directory, exactly as they do for `aontu <file>`.
@@ -880,8 +894,8 @@ aontu breaking --against <file|git#rev> [--at <path>]
   directory by shelling out to git (no embedded git) and the old document
   is evaluated from there, so a change inside an `@"…"`-included file is
   part of the comparison. The temporary tree is removed when the run
-  ends. Sources outside the revision (package includes under
-  `node_modules`, the bundled `aontu:system`) resolve as they always do;
+  ends. Sources outside the revision (an imported package in the
+  user cache, the bundled `aontu:system`) resolve as they always do;
   their versions travel with the lockfile rather than with this
   comparison. A file the revision does not carry is a usage failure
   naming it, not a comparison against nothing.
@@ -1965,7 +1979,7 @@ The losses, and why each is one:
 | `match(key(0), …)` with an arm testing a key other than by name or pattern | JSON Schema chooses a member's schema by its name or a pattern, so the spread is dropped |
 | `match(key(0), …)` with arms whose keys can overlap | every matching keyword applies, where `match` takes the first arm, so the spread is dropped |
 | a list's `match(key(0), …)` whose arms are not its positions in order | JSON Schema places a member by its position from the first, so the spread is dropped |
-| `close()` over a template of a list, or of a map held open, written as a meet of names, over several templates where one makes a map or a list, and over a name met again inside its own seal | the seal covers what the template makes at each member, and JSON Schema seals only a schema that declares its own properties, so the schema admits keys the template doesn't declare |
+| `close()` over a template of a list, or of a map held open, written as a meet of names, over several templates where one makes a map or a list, over a name met again inside its own seal, and a bare `close()` in the body of a name that a template meets with another term | the seal covers what the template makes at each member, and JSON Schema seals only a schema that declares its own properties, so the schema admits keys the template doesn't declare |
 | residue: a reference by a relative path or into a list, a waiting call, a nil the engine minted, a template that reaches its own key or a path outside itself | not a property constraint at all; guessing one would be inventing a promise |
 
 A rider's record is not on the list. A `meta()` or `ident()`
@@ -4107,9 +4121,12 @@ into a context.
 | `textExt` | `string[]` | Extensions an include reads as text besides `.txt`, as `--text-ext` names them, each in lowercase with no dot. Go sets `Aontu.TextExt`. |
 | `bytesExt` | `string[]` | Extensions an include reads as bytes, as `--bytes-ext` names them, written as `textExt` writes them. An extension in both is read as text. Go sets `Aontu.BytesExt`. |
 
-`@"…"` resolution tries an **in-memory** resolver, then the
-**filesystem**, then **package** resolution, in that order. The chain
-is unconfined by default (a relative include follows any path the
+`@"…"` reads the file its path names from the **filesystem**, and
+searches for it nowhere else
+([Source loading](reference-language.md#source-loading-)). An import
+by package path reads the project's
+[package stores](reference-packages.md#where-a-module-resolves-from). Both
+are unconfined by default (a relative include follows any path the
 process can read) so **treat opening an untrusted source as running
 it**. Confinement is the **`trust` option** ([the trust
 contract](trust.md)), in both implementations:
@@ -4121,9 +4138,8 @@ const aontu = new Aontu({
     // include capability, one of:
     //   'none'              — @"…" always denied
     //   { mem: {...} }      — a virtual file set only
-    //   { root: '/models' } — real files, realpath-confined below root;
-    //                         no package resolution
-    //   'system'            — the full chain (today's default)
+    //   { root: '/models' } — real files, realpath-confined below root
+    //   'system'            — any file the process can read (today's default)
     include: { root: '/models' },
     budget: { passes: 9, depth: 1000 },  // integer engine-event counts
     unpinned: true,  // local mode: an unpinned module import loads unchecked
@@ -4141,23 +4157,23 @@ include rather than resolving to the process directory; Go's flat
 `IncludeRoot` has no spelling for it, its zero value being an absent
 root. Note `fs` is *not* a sandbox: it
 supplies source text for parsing and error context, and the file and
-package legs read through their own channels; the trust profile is the
+module legs read through their own channels; the trust profile is the
 confinement surface.
 
 **The include manifest.** After a parse, the resolved include closure is
 observable as sorted, deduplicated `{ path, capability }`
 entries (`result.deps` in TypeScript, `Aontu.IncludeDeps` in
-Go) hermeticity's "file set" as data (capability is `mem`, `file` or
-`pkg`). Content hashing and pinning belong to [`aontu
+Go) hermeticity's "file set" as data (capability is `file`, `mem`, `mod` or
+`aontu`). Content hashing and pinning belong to [`aontu
 hash`](#aontu-hash) and the package tooling, [`aontu pkg`](#aontu-pkg).
 
 **The bundled vocabularies.** `@"aontu:system"` ([the system
 vocabulary](reference-language.md#the-aontusystem-vocabulary)) and
 `@"aontu:view"` (the schema for a [view document's](#aontu-view)
 declarations) are served from the engine rather than from disk, so they
-need neither the filesystem nor package resolution and resolve under
+need neither the filesystem nor a package store and resolve under
 every include capability except `'none'`. They appear in the manifest
-with capability `std`. A host that wants a different vocabulary supplies its own source
+with capability `aontu`. A host that wants a different vocabulary supplies its own source
 under its own name; the bundled one is engine-owned.
 
 **Relation checks.** `relationCheck(src)` in TypeScript and

@@ -68,6 +68,7 @@ import Oracle.Identifiers
 import Oracle.PlusPaths
 import Oracle.BareSpreads
 import Oracle.ResultCycles
+import Oracle.ChecksWait
 import Oracle.ResultsApart
 import Oracle.RelativeSteps
 import Oracle.DefaultsRead
@@ -690,6 +691,7 @@ def main (args : List String) : IO UInt32 := do
     plusPathRows
     bareSpreadRows
     resultCycleRows
+    checksWaitRows
     resultsApartRows
     nearPathRows
     defaultReadRows

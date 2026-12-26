@@ -105,6 +105,9 @@ class Val {
             out.link = this.link;
         }
         out._met = this._met;
+        if (true === this.shuts) {
+            out.shuts = true;
+        }
         if (null != this.linkto) {
             out.linkto = this.linkto;
         }

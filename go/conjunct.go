@@ -213,7 +213,7 @@ func (c *ConjunctVal) Unify(peer Val, ctx *Ctx) Val {
 	c.peg = norm(c.peg, &carried, isTop(peer))
 	terms := c.peg
 
-	if dataBag(peer) && slices.ContainsFunc(terms, sealish) {
+	if dataBag(peer) && sealsOwn(ctx, terms) {
 		if alone := c.apart(terms, peer, ctx); nil != alone {
 			return alone
 		}
@@ -261,7 +261,7 @@ func (c *ConjunctVal) Unify(peer Val, ctx *Ctx) Val {
 	upeer = norm(upeer, &carried, false)
 
 	var outvals []Val
-	open := false
+	open, unmet := false, false
 	if len(upeer) == 0 {
 		return top()
 	}
@@ -289,6 +289,8 @@ func (c *ConjunctVal) Unify(peer Val, ctx *Ctx) Val {
 			} else if slices.ContainsFunc(outvals, pending) {
 				outvals = append(outvals, t0)
 				t0 = t1
+			} else {
+				unmet = true
 			}
 			continue
 		}
@@ -315,6 +317,12 @@ func (c *ConjunctVal) Unify(peer Val, ctx *Ctx) Val {
 			return val
 		} else {
 			t0 = val
+		}
+	}
+
+	if unmet {
+		for i, v := range outvals {
+			outvals[i] = shutLater(v)
 		}
 	}
 
@@ -376,6 +384,27 @@ func (c *ConjunctVal) unheld(t, other Val) Val {
 	return t
 }
 
+// sealsOwn reports whether a directive seals the terms, or a member they share, in a name's body too (ruling 161).
+func sealsOwn(ctx *Ctx, terms []Val) bool {
+	found := slices.ContainsFunc(terms, sealish)
+	if found || len(terms) < 2 {
+		return found
+	}
+	seen := map[Val]bool{}
+	var visit func(Val) bool
+	visit = func(t Val) bool {
+		found = found || sealish(t)
+		if rv, ok := t.(*RefVal); ok && !found {
+			walkVals(rv.declared(ctx), visit, seen)
+		}
+		return !found
+	}
+	for _, t := range terms {
+		walkVals(t, visit, seen)
+	}
+	return found
+}
+
 // A directive's seal covers the place's own terms, not the data's (decision 44): they meet first.
 func (c *ConjunctVal) apart(terms []Val, peer Val, ctx *Ctx) Val {
 	if slices.ContainsFunc(terms, pending) {
@@ -418,7 +447,7 @@ func sealish(t Val) bool {
 	case *ListVal:
 		return b.dirSealed
 	}
-	return bareDirective(t)
+	return t.shut() || bareDirective(t)
 }
 
 func sameTerms(cj *ConjunctVal, t0, t1 Val) bool {
@@ -576,22 +605,27 @@ func placeTerms(v Val) []Val {
 // unification is order-independent (lower cjo sorts first).
 func norm(terms []Val, carried *[]Val, lift bool) []Val {
 	var expand []Val
+	add := func(ts []Val) {
+		for _, t := range ts {
+			expand = append(expand, shutTerms(t)...)
+		}
+	}
 	for _, t := range terms {
 		if cj, ok := t.(*ConjunctVal); ok && !cj.own && nil == cj.clash {
 			if rides(cj) {
 				*carried = append(*carried, cj)
 			}
 			for _, u := range cj.peg {
-				expand = append(expand, landed(u, lift)...)
+				add(landed(u, lift))
 			}
 		} else {
-			expand = append(expand, landed(t, lift)...)
+			add(landed(t, lift))
 		}
 	}
 	sort.SliceStable(expand, func(i, j int) bool {
 		return expand[i].cjo() < expand[j].cjo()
 	})
-	// A repeated waiting match or default adds nothing, nor a residual met again.
+	// A repeated waiting match, check or default adds nothing, nor a residual met again.
 	seen := map[string]bool{}
 	out := expand[:0]
 	for _, t := range expand {
@@ -600,6 +634,8 @@ func norm(terms []Val, carried *[]Val, lift bool) []Val {
 			key = f.Canon()
 		} else if r, ok := t.(*RecurseVal); ok {
 			key = "\x00" + strings.Join(r.target, "\x00")
+		} else if c, ok := t.(*ConstraintVal); ok && nil != c.pending {
+			key = c.Canon() + "\x00" + strings.Join(c.path, "\x00")
 		} else if waitsDefault(t) && !rides(t) {
 			key = t.Canon()
 		}

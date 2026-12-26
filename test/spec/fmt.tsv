@@ -148,7 +148,7 @@ fmt-comment-first-argument	fmt	a: f( # c\n  1)\n	a: f(  # c\n  1\n)\n
 fmt-comment-lines-in-arguments	fmt	a: f( # a\n  # b\n  1 # c\n  # d\n  , 2)\n	a: f(  # a\n  # b\n  1,  # c\n  # d\n  2\n)\n
 fmt-blank-lines-around-comma	fmt	a: [1\n\n,\n\n2]\n	a: [\n  1\n\n  2\n]\n
 fmt-call-empty-argument	fmt	a: min(1,,2)\n	a: min(1, nil, 2)\n
-fmt-comment-chain-merge	fmt	a: [\n  {\n    b: 1 # inner\n  } # outer\n]\n	a: [\n  b: 1  # inner # outer\n]\n
+fmt-comment-chain-merge	fmt	a: [\n  {\n    b: 1 # inner\n  } # outer\n]\n	a: [\n  b: 1  # inner  # outer\n]\n
 fmt-comment-chain-takes-map-trail	fmt	a: [\n  { b: 1 } # outer\n]\n	a: [\n  b: 1  # outer\n]\n
 fmt-prefix-block	fmt	a: *{ xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx: 1 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx: 2 }\n	a: *{\n  xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx: 1\n  xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx: 2\n}\n
 fmt-parens-wide	fmt	a: (xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx | xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx)\n	a: (xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx|xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx)\n
@@ -173,10 +173,16 @@ fmt-merge-trailing-comments	fmt	s: a: 1 # x\ns: b: 2 # y\n	s: a: 1  # x\ns: b: 2
 fmt-merge-trail-sinks	fmt	s: { a: 1 } # x\ns: b: 2\n	s: a: 1  # x\ns: b: 2\n
 fmt-merge-not-trail-without-entry	fmt	s: {} # x\ns: b: 2\n	s: {}  # x\ns: b: 2\n
 fmt-merge-not-trail-on-comment	fmt	s: {\n  a: 1\n  # end\n} # x\ns: b: 2\n	s: {\n  a: 1\n  # end\n}  # x\n\ns: b: 2\n
-fmt-merge-trails-join	fmt	s: { a: 1 # y\n} # x\ns: b: 2\n	s: a: 1  # y # x\ns: b: 2\n
+fmt-merge-trails-join	fmt	s: { a: 1 # y\n} # x\ns: b: 2\n	s: a: 1  # y  # x\ns: b: 2\n
 fmt-repeat-nested-trail	fmt	a: {\n  b: { yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy: 1, c: 2 } # t\n  d: 3\n}\n	a: b: {\n  yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy: 1\n  c: 2\n}  # t\na: d: 3\n
 fmt-repeat-trails-join	fmt	s: { a: "the primary application server for the northern region of", b: 2 # inner\n } # outer\n	s: a: "the primary application server for the northern region of"\ns: b: 2  # inner  # outer\n
 fmt-repeat-trails-join-through-a-chain	fmt	a: {\n  b: {\n    c: {\n      x: 1\n    } # last\n  } # mid\n  e: 3\n}\n	a: b: c: x: 1  # last  # mid\na: e: 3\n
+fmt-trails-join-three-in-a-chain	fmt	a: [\n  {\n    b: {\n      c: 1 # one\n    } # two\n  } # three\n]\n	a: [\n  b: c: 1  # one  # two  # three\n]\n
+fmt-trails-join-three-in-a-merge	fmt	s: {\n  a: {\n    b: 1 # one\n  } # two\n} # three\ns: c: 2\n	s: a: b: 1  # one  # two  # three\ns: c: 2\n
+fmt-trails-join-on-a-merged-spread	fmt	s: {\n  &: integer # one\n} # two\ns: b: 2\n	s: { &: integer }  # one  # two\ns: b: 2\n
+fmt-trails-join-three-in-a-repeat	fmt	a: {\n  b: {\n    c: {\n      x: { d: 1 # one\n      } # two\n    } # three\n  } # four\n  e: 3\n}\n	a: b: c: x: d: 1  # one  # two  # three  # four\na: e: 3\n
+fmt-trails-join-keeps-inner-gaps	fmt	a: [\n  {\n    b: 1 # one # two   # three\n  } # four\n]\n	a: [\n  b: 1  # one # two   # three  # four\n]\n
+fmt-trails-join-on-a-list-element-block	fmt	a: [\n  {\n    b: {\n      yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy: 1\n      c: 2\n    } # one\n  } # two\n]\n	a: [\n  b: {\n    yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy: 1\n    c: 2\n  }  # one  # two\n]\n
 fmt-call-no-hug-empty-call	fmt	a: f({ yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy: 1 }, g())\n	a: f(\n  { yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy:1 },\n  g()\n)\n
 fmt-call-argument-paren	fmt	a: f(({ yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy: 1 }))\n	a: f(\n  ({ yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy:1 })\n)\n
 fmt-call-comment-before-container-argument	fmt	a: f( # c\n  { yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy: 1 })\n	a: f(  # c\n  { yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy:1 }\n)\n

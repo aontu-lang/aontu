@@ -12,6 +12,7 @@ import {
 
 
 
+import { framed } from '../err'
 import { FuncBaseVal } from './FuncBaseVal'
 import { SealVal, sealCjo, sealBag, sealChild } from './SealVal'
 
@@ -86,6 +87,11 @@ class CloseFuncVal extends FuncBaseVal {
   // The seal on a template that arrives is its bag's to write, as canon writes a literal's.
   get canon() {
     return this.arrives ? (this.peg[0] as any).canon : super.canon
+  }
+
+
+  get framed(): string {
+    return this.arrives ? framed(this.peg[0]) : super.framed
   }
 
 

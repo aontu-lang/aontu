@@ -102,9 +102,11 @@ declare class ConstraintVal extends FeatureVal {
     };
     clash?: boolean;
     invalid?: string;
+    refusedArg?: boolean;
     invalidWhy?: string;
     overKind?: boolean;
     kept?: 'place' | 'data';
+    admits?: string[];
     asked?: string;
     nonEmpty?: boolean;
     emptyOk?: boolean;
@@ -114,11 +116,13 @@ declare class ConstraintVal extends FeatureVal {
         atom?: string;
         state?: ConstraintState;
     }, ctx?: AontuContext);
+    refuseArg(): void;
     private fromAtom;
     unify(peer: Val, ctx: AontuContext): Val;
-    private refuse;
+    refuse(ctx?: AontuContext): Val;
     private condition;
     private placed;
+    private awaitsData;
     private settle;
     private admit;
     private check;

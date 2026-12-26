@@ -39,7 +39,9 @@ type Ctx struct {
 	// tmpl: templates meet, so what a path within them names stands at a member, not here.
 	tmpl bool
 	// judged: a verdict is on the schema as written, so what only a copy reads counts in it too.
-	judged   bool
+	judged bool
+	// awaits: the data are still to come, or meet the schema here, so a check over a field with no value waits for one.
+	awaits   bool
 	vars     map[string]Val // user-provided variables, resolved by $name
 	collect  bool
 	dropped  bool
@@ -53,7 +55,7 @@ type Ctx struct {
 	toward *towardData
 
 	tableNames map[string]bool
-	elided     *refusedAt
+	refused    *refusedAt
 
 	// Generation: its container's place, whether it only reads, whether a null was written.
 	at        []string
