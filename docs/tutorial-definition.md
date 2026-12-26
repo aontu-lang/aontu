@@ -3398,6 +3398,29 @@ A cycle the alias-cycle rule still finds is then one that a single
 result closes. Rows `ra0` on of `test/spec/def-path.tsv` hold the
 definition and both engines to it.
 
+A result's spread can close such a cycle too, which decision 162 makes
+the schema's error. In
+`x: match($.k, 2, {q: {}, &: {b: $.y}}, {q: {b: 1}})` beside
+`y: $.x.q.b`, the first result's spread gives `q` the member `b: $.y`,
+as if the result wrote it. The roots above read a spread at a result's
+members only once the data takes the result, so the verdict looks for
+such a cycle first, by a walk that reads each result's spread over the
+members the schema puts at its place:
+
+<!-- test: quote spec/Aontu/Paths.lean -->
+```lean
+def Decls.spreadCycle (ds : Decls) (S : Val) : Bool :=
+  if !ds.selects S then false else
+  let L := ds.linked S
+  match ds.takers S Decls.rootsS L with
+  | none => false
+  | some W => Decls.spreadLoops (L.1.readTaken L.2 W) W
+```
+
+A result with no member at that place closes no cycle, whatever member
+the data gives there. Rows `wd0` on of `test/spec/def-path.tsv` hold
+these readings.
+
 <!-- test: quote spec/Aontu/Paths.lean -->
 ```lean
 def Decls.rounds (ds : Decls) (S : Val) (r : Decls → Val → Val) : ℕ → List Val × List Val
@@ -3920,9 +3943,12 @@ templates met into their targets and its spreads read at each member,
 the verdict of the document whose paths are absolute. The error class
 reads a spread at the members the schema's own tree holds, and the
 others at those of the tree the data reads in, so that a member the
-data alone supplies makes the document `invalid`, never an `error`. -/
+data alone supplies makes the document `invalid`, never an `error`. A
+cycle a spread closes in one result of a selection the schema leaves to
+the data (`Decls.spreadCycle`) is an `error` whatever the data. -/
 def VetL (m : Mode) (ds : Decls) (S : Val) (j : Data) (v : Verdict) : Prop :=
-  VetA m (ds.preparedS S).1 (ds.preparedS S).2 (ds.preparedD S j).1 (ds.preparedD S j).2 j v
+  if ds.spreadCycle S then v = .error else
+    VetA m (ds.preparedS S).1 (ds.preparedS S).2 (ds.preparedD S j).1 (ds.preparedD S j).2 j v
 ```
 
 <!-- test: quote spec/Aontu/Paths.lean -->
@@ -3930,11 +3956,16 @@ def VetL (m : Mode) (ds : Decls) (S : Val) (j : Data) (v : Verdict) : Prop :=
 /-- `vetL` computes `VetL` on every document whose bodies and schema
 read no pattern and no format. -/
 theorem vetL_iff {m : Mode} {ds : Decls} {S : Val} {j : Data} (hb : ∀ d, d ∈ ds → d.2.CheckableA)
-    (hS : S.CheckableA) (v : Verdict) : vetL m ds S j = v ↔ VetL m ds S j v :=
+    (hS : S.CheckableA) (v : Verdict) : vetL m ds S j = v ↔ VetL m ds S j v := by
+  unfold vetL VetL
+  by_cases hc : ds.spreadCycle S = true
+  · rw [if_pos hc, if_pos hc]
+    exact eq_comm
+  rw [if_neg hc, if_neg hc]
   have h : Decls.ReadableDoc (ds.preparedD S j) := Decls.labelled_checkableA
     ⟨Decls.prepared_bodies_checkableA Decls.linkReader_readable (rootsD_readable j) hb hS,
       Decls.prepared_checkableA Decls.linkReader_readable (rootsD_readable j) hb hS⟩
-  vetA_iff (ds := (ds.preparedS S).1) (S := (ds.preparedS S).2) (ds' := (ds.preparedD S j).1)
+  exact vetA_iff (ds := (ds.preparedS S).1) (S := (ds.preparedS S).2) (ds' := (ds.preparedD S j).1)
     (S' := (ds.preparedD S j).2) h.1 h.2 v
 ```
 

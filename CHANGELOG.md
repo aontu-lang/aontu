@@ -287,7 +287,7 @@ Rows: `bare-close-in-a-name` on in `test/spec/alias.tsv`,
 
 ### A cycle a spread closes in one result of a waiting `match` is the schema's error
 
-Both engines (ruling 165, #1275). A path cycle that one result of a
+Both engines and the definition (ruling 165, #1275). A path cycle that one result of a
 `match` the data decides closes is the schema's error, whatever the data
 takes. Where the result closed it through a spread, both engines met the
 spread with the result's members only once the data took the result, so
@@ -313,8 +313,13 @@ member that the data alone supplies closes no cycle of the schema's: for
 data that gives `x.q` and takes the first result is `invalid`, as
 before.
 
+The definition refuses these schemas too (decision 162). It reads each
+result's spread over the members the schema puts at its place, and holds
+the result to the rule for path cycles, before any data.
+
 Rows: the `path-cycle-spread-` and `path-recursion-spread-` rows of
-`test/spec/budget.tsv`.
+`test/spec/budget.tsv`, and the rows from `wd0` on of
+`test/spec/def-path.tsv`.
 
 ## 0.77.1 — 2026-12-25
 

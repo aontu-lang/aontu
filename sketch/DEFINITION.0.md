@@ -5121,7 +5121,8 @@ until the phase that encodes it lands.
    result that names its own whole place is a cycle, as it is where the
    schema writes it on its own (decision 140). A path that steps through another path reads what
    that one names. A template in a result meets its members once the data
-   takes the result (decision 124), so a cycle through one is the data's.
+   takes the result (decision 124), so a cycle through one was the data's until
+   decision 162.
    The walk starts at the document's root whatever it is, a list, a rider
    or a `match` as well as a map, and so does the check before
    evaluation. A generator's source opens a `match` the same way, but
@@ -5628,6 +5629,41 @@ until the phase that encodes it lands.
    so the definition finds no cycle, where both engines still let a
    `match` that reads its own place there stand for every result (#1183).
    The case is now the one with `{b: 2}`, whose default closes the cycle.
+
+162. **A cycle a spread closes in one result of a waiting `match`.**
+   Raised by #1275 in the review of ruling 142, which left it to the
+   data. With `k: integer` and `y: $.x.q.b`, the schema `x: match($.k,
+   2, {q: {}, &: {b: $.y}}, {q: {b: 1}})` was `incomplete` with no data,
+   `valid` where `k` is 1 and `invalid` where it's 2, in the definition
+   and in both engines, while the same result with the member written
+   out, `{q: {b: $.y}}`, is an `error` whatever the data. **Ruled
+   2026-12-25 (ruling 165 of the language refinement plan, the project's
+   owner): the schema's error**, in every mode of `vet`, as the written
+   member's cycle is. All three move, and the definition moves here. It
+   walks the document with its links read (`Decls.heldFrom`): what
+   stands at each path, in which result of which choice, with each
+   result's spread read over each member the schema puts at that place,
+   in the result, beside the `match` or in another `match`'s result. The
+   terms the spreads put there are declared with those the document
+   writes, the results of each choice read apart as decision 158 has
+   them (`Decls.apart`), and where they close a cycle that the document
+   alone doesn't, the schema is refused (`Decls.spreadCycle`, read first
+   by `VetL`). So a cycle still has to close within one result, a result
+   the schema leaves counts for nothing, and a member the data alone
+   supplies, or one a generator makes, closes none.
+
+   One reading was a choice of the build, and all three share it: a
+   spread and a member in the results of two `match`es close a cycle
+   where some data takes both, as members written there do, so two that
+   choose alike, as decision 158 counts them, close none across their
+   results. A choice that a result holds isn't opened, so a cycle that a
+   spread in one of its arms closes stays the data's in all three. The
+   definition refuses it with the member written out, which the engines
+   miss as they miss any cycle in an arm below the top (#1255). The rows
+   from `wd0` on of `test/spec/def-path.tsv`
+   hold all three, those from `wc282` to `wc296` and from `wc306` to
+   `wc308` there are now `error`, and the `path-recursion-spread-` rows
+   of `test/spec/budget.tsv` hold the engines.
 
 ## 8. Risks
 

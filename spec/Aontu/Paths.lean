@@ -4665,6 +4665,201 @@ theorem Decls.withRel_checkableA {ds : Decls} (hb : ∀ d, d ∈ ds → d.2.Chec
   · exact hb d hd
   · exact relKind_checkableA
 
+/-! ## A cycle a spread closes in a result still to take
+
+A selection the schema leaves to the data stands for each result it
+could take, so a path cycle one of them closes is the schema's error,
+and a result's spread that meets a member there closes it as the member
+written out would (decision 162). The reading of the results takes no
+notice of such a meeting until the data takes the result (ruling 124),
+so it is read here, for the alias-cycle rule alone. -/
+
+/-- A result of a choice: the choice's label (`choiceLabel`), how many
+results it has, and which of them is taken. -/
+abbrev Took := Data × ℕ × ℕ
+
+/-- Whether two terms can stand together: no choice takes one result on
+the way to one and another on the way to the other. -/
+def agree (a b : List Took) : Bool := a.all fun x => b.all fun y => x.1 != y.1 || x.2.2 == y.2.2
+
+/-- A term a document can hold at a place: the term, the place it stands
+at (`pos`), the place its own selections are labelled from (`lab`), a
+body's own place for a term a name holds, the results of choices it
+stands in (`took`), the paths that led to it (`via`), and whether a
+spread put it there (`made`). -/
+structure Held where
+  took : List Took
+  via : List (List Seg)
+  made : Bool
+  pos : List Seg
+  lab : List Seg
+  val : Val
+
+/-- The terms the terms `os` hold at the next step `s`, each of `os` a
+map, a list or another term no walk opens: each one's member there, and
+each one's spread, tried on the member's key, placed at the member and
+its keys read there, for each that holds a member in results the spread can stand in with. A
+spread makes no member of its own. -/
+def Held.step (os : List Held) (s : Seg) : List Held :=
+  os.flatMap fun o =>
+    match s.stepIn o.val with
+    | none => []
+    | some t =>
+      let there := (o.val.stepMembers s []).map fun w =>
+        { o with pos := o.pos ++ [t], lab := o.lab ++ [t], val := w.1 }
+      if there.isEmpty then [] else
+        there ++ os.filterMap fun q =>
+          match q.val with
+          | .map _ (some sp) _ | .list _ (some sp) _ =>
+            if agree o.took q.took && (s.stepIn q.val).isSome then
+              some ⟨(o.took ++ q.took).eraseDups, (o.via ++ q.via).eraseDups, true, q.pos ++ [t], q.lab ++ [t],
+                ((sp.atKey t.text).placed (q.pos ++ [t])).keysIn ((q.pos ++ [t]).map .seg) true⟩
+            else none
+          | _ => none
+
+/-- The terms a document holds where a path from its top leads, or one
+from a body's own place (`Seg.own`), as the term `o` that holds the path
+stands, each step's terms opened by `op`. -/
+def Decls.heldFrom (ds : Decls) (S : Val) (op : Held → List Held) (o : Held)
+    (p : List Seg) : List Held :=
+  let walk (os : List Held) (q : List Seg) : List Held := q.foldl (fun os s => Held.step (os.flatMap op) s) os
+  match (p.mapM ds.bindSeg).getD p with
+  | .own n :: q => walk ((ds.bodies n).map fun b => { o with pos := [.own n], lab := [.own n], val := b }) q
+  | q => walk [{ o with pos := [], lab := [], val := S }] q
+
+/-- The terms that stand where a term does, within `n` turns: a meet's
+two sides, a rider's and a link's term, a name's bodies, what the
+document holds where a path leads, one followed once, and each result a selection can take,
+or the one it takes, read under `W` (`Decls.taken`). -/
+def Decls.heldAt (ds : Decls) (S : Val) (W : Decls) : ℕ → Held → List Held
+  | 0, _ => []
+  | n + 1, o =>
+    match o.val with
+    | .meet a b => ds.heldAt S W n { o with val := a } ++ ds.heldAt S W n { o with val := b }
+    | .ride _ v _ | .link v _ | .or [(_, v)] => ds.heldAt S W n { o with val := v }
+    | .alias m => (ds.bodies m).flatMap fun b => ds.heldAt S W n { o with lab := [.own m], val := b }
+    | .path p =>
+      if placePath p && !relPath p && !o.via.contains p then
+        (ds.heldFrom S (ds.heldAt S W n) { o with via := p :: o.via } p).flatMap (ds.heldAt S W n)
+      else []
+    | .select s arms d =>
+      let rs := (arms.map fun a => some a.2) ++ [d]
+      let l := choiceLabel o.lab s arms
+      let fixed := s.isFixed && arms.all (·.1.isFixed)
+      let t := W.taken s arms d
+      rs.zipIdx.flatMap fun r =>
+        match r.1 with
+        | none => []
+        | some v =>
+          if t.any (· != r.2) then []
+          else if t.isSome || fixed || arms.isEmpty then ds.heldAt S W n { o with val := v }
+          else if agree o.took [(l, rs.length, r.2)] then
+            ds.heldAt S W n { o with took := (o.took ++ [(l, rs.length, r.2)]).eraseDups, val := v }
+          else []
+    | _ => [o]
+
+/-- A term as it stands in the results of the choices `took`, `any` in
+each other result: a selection for each choice, carrying its label, that
+reads nothing itself. -/
+def underTook (v : Val) : List Took → Val
+  | [] => v
+  | (l, k, i) :: ts =>
+    let at_ (j : ℕ) : Val := if j = i then underTook v ts else .any
+    (Val.select .any ((List.range (k - 1)).map fun j => (.any, at_ j)) (some (at_ (k - 1)))).withLabel l
+
+mutual
+/-- The places a term standing at `pos` holds, through maps, lists,
+meets, riders, links and each result of a selection. -/
+def Val.heldPlaces (pos : List Seg) : Val → List (List Seg)
+  | .map fs _ _ => pos :: hpFields pos fs
+  | .list items _ _ => pos :: hpItems pos 0 items
+  | .meet a b => a.heldPlaces pos ++ b.heldPlaces pos
+  | .ride _ v _ => v.heldPlaces pos
+  | .link v _ => v.heldPlaces pos
+  | .select _ arms d => hpArms pos arms ++ hpOpt pos d
+  | _ => [pos]
+
+def hpFields (pos : List Seg) : List (String × Bool × Val) → List (List Seg)
+  | [] => []
+  | (k, _, v) :: fs => v.heldPlaces (pos ++ [.key k]) ++ hpFields pos fs
+
+def hpItems (pos : List Seg) : ℕ → List Val → List (List Seg)
+  | _, [] => []
+  | i, v :: vs => v.heldPlaces (pos ++ [.idx i]) ++ hpItems pos (i + 1) vs
+
+def hpArms (pos : List Seg) : List (Val × Val) → List (List Seg)
+  | [] => []
+  | (_, r) :: ps => r.heldPlaces pos ++ hpArms pos ps
+
+def hpOpt (pos : List Seg) : Option Val → List (List Seg)
+  | none => []
+  | some e => e.heldPlaces pos
+end
+
+/-- The paths that name a place a list of terms writes. -/
+def placePaths (vs : List Val) : List (List Seg) :=
+  (vs.flatMap Val.paths).filter fun p => placePath p && !relPath p
+
+/-- A term with each selection it holds, `n` deep, that takes one result
+under `W` (`Decls.taken`) read as that result. -/
+def Val.onlyTaken (W : Decls) : ℕ → Val → Val
+  | 0, v => v
+  | n + 1, v =>
+    let go := v.overKids (fun _ => Val.onlyTaken W n) []
+    match v with
+    | .select s arms d =>
+      match W.taken s arms d with
+      | some i => Val.onlyTaken W n (((arms.map (·.2))[i]?).or d |>.getD .nil)
+      | none => go
+    | _ => go
+
+/-- Whether the terms `os`, each with the path it's held at, close a path
+cycle within one result of each choice: each path declared as the terms
+it leads to, a settled selection as the result it takes under `W`, each in the results it stands in (`underTook`), the results
+of each choice read apart (`Decls.apart`), and the names held to the
+alias-cycle rule. -/
+def Held.loops (W : Decls) (os : List (List Seg × Held)) : Bool :=
+  let ds : Decls := os.flatMap fun o =>
+    let v := underTook ((o.2.val.onlyTaken W o.2.val.size).labelF o.2.val.size o.2.lab).named o.2.took
+    [(pathName o.1, v), (dataName o.1, v)]
+  !(Decls.apart (ds.choices .any) (ds, .any)).1.guardedB
+
+/-- Whether a spread that meets a member closes a path cycle in a result a
+selection leaves to the data, `L` the document with its links
+read and its results not taken read so, and `W` the declarations its
+selections are read under. Each path the document writes leads to the
+terms it holds there (`Decls.heldFrom`), as does each path a spread
+writes where it lands, and the terms such a spread puts close a cycle
+(`Held.loops`) that the others don't, which the reading of the document
+finds. -/
+def Decls.spreadLoops (L : Decls × Val) (W : Decls) : Bool :=
+  let n := L.2.size + L.1.bodiesSize + 1
+  let top : Held := ⟨[], [], false, [], [], L.2⟩
+  let held (p : List Seg) : List (List Seg × Held) :=
+    (L.1.heldFrom L.2 (L.1.heldAt L.2 W n) top p).map fun o => (p, o)
+  let writes (os : List (List Seg × Held)) : List (List Seg) :=
+    (os.flatMap (·.2.val.paths)).filter fun p => placePath p && !relPath p
+  let places := (L.2.heldPlaces [] ++ L.1.flatMap fun d => d.2.heldPlaces [.own d.1]).eraseDups
+  let made := (places.flatMap held).filter (·.2.made)
+  if made.isEmpty then false else
+  let ps := (List.range n).foldl (fun acc _ =>
+    let more := (writes (acc.flatMap held)).filter (!acc.contains ·)
+    if more.isEmpty then acc else acc ++ more.eraseDups) (L.1.docPaths L.2 ++ writes made).eraseDups
+  let all := ps.flatMap held
+  Held.loops W all && !Held.loops W (all.filter (!·.2.made))
+
+/-- Whether a spread closes a path cycle in one result of a selection
+the schema leaves to the data (`Decls.spreadLoops`), which is the
+schema's error as the same cycle is with the member written out
+(decision 162). Only a document that writes a selection and a template
+can hold one (`Decls.takers`). -/
+def Decls.spreadCycle (ds : Decls) (S : Val) : Bool :=
+  if !ds.selects S then false else
+  let L := ds.linked S
+  match ds.takers S Decls.rootsS L with
+  | none => false
+  | some W => Decls.spreadLoops (L.1.readTaken L.2 W) W
+
 /-- The verdict of a document with paths whose sources are read in: the
 document prepared (`Decls.prepared`), the relation kind declared, its
 relative paths placed, the sources its moves read hidden, its links'
@@ -4672,14 +4867,18 @@ templates met into their targets and its spreads read at each member,
 the verdict of the document whose paths are absolute. The error class
 reads a spread at the members the schema's own tree holds, and the
 others at those of the tree the data reads in, so that a member the
-data alone supplies makes the document `invalid`, never an `error`. -/
+data alone supplies makes the document `invalid`, never an `error`. A
+cycle a spread closes in one result of a selection the schema leaves to
+the data (`Decls.spreadCycle`) is an `error` whatever the data. -/
 def VetL (m : Mode) (ds : Decls) (S : Val) (j : Data) (v : Verdict) : Prop :=
-  VetA m (ds.preparedS S).1 (ds.preparedS S).2 (ds.preparedD S j).1 (ds.preparedD S j).2 j v
+  if ds.spreadCycle S then v = .error else
+    VetA m (ds.preparedS S).1 (ds.preparedS S).2 (ds.preparedD S j).1 (ds.preparedD S j).2 j v
 
 /-- The verdict of a document with paths whose sources are read in,
 computed. -/
 def vetL (m : Mode) (ds : Decls) (S : Val) (j : Data) : Verdict :=
-  vetA m (ds.preparedS S).1 (ds.preparedS S).2 (ds.preparedD S j).1 (ds.preparedD S j).2 j
+  if ds.spreadCycle S then .error else
+    vetA m (ds.preparedS S).1 (ds.preparedS S).2 (ds.preparedD S j).1 (ds.preparedD S j).2 j
 
 /-- The verdict of a document with paths: the document with the sources
 it loads read in where it loads them (`Decls.loaded`), and its verdict
@@ -9165,11 +9364,16 @@ theorem vetA_iff_readsD {m : Mode} {ds ds' : Decls} {S S' : Val} {j : Data} (h :
 /-- `vetL` computes `VetL` on every document whose bodies and schema
 read no pattern and no format. -/
 theorem vetL_iff {m : Mode} {ds : Decls} {S : Val} {j : Data} (hb : ∀ d, d ∈ ds → d.2.CheckableA)
-    (hS : S.CheckableA) (v : Verdict) : vetL m ds S j = v ↔ VetL m ds S j v :=
+    (hS : S.CheckableA) (v : Verdict) : vetL m ds S j = v ↔ VetL m ds S j v := by
+  unfold vetL VetL
+  by_cases hc : ds.spreadCycle S = true
+  · rw [if_pos hc, if_pos hc]
+    exact eq_comm
+  rw [if_neg hc, if_neg hc]
   have h : Decls.ReadableDoc (ds.preparedD S j) := Decls.labelled_checkableA
     ⟨Decls.prepared_bodies_checkableA Decls.linkReader_readable (rootsD_readable j) hb hS,
       Decls.prepared_checkableA Decls.linkReader_readable (rootsD_readable j) hb hS⟩
-  vetA_iff (ds := (ds.preparedS S).1) (S := (ds.preparedS S).2) (ds' := (ds.preparedD S j).1)
+  exact vetA_iff (ds := (ds.preparedS S).1) (S := (ds.preparedS S).2) (ds' := (ds.preparedD S j).1)
     (S' := (ds.preparedD S j).2) h.1 h.2 v
 
 /-- `vetP` computes `VetP` on every document whose bodies, sources and
@@ -9195,9 +9399,15 @@ def Decls.readsPD (ds : Decls) (S : Val) (j : Data) : Bool :=
 theorem vetP_iff_readsD {m : Mode} {ds : Decls} {S : Val} {j : Data} (h : ds.readsPD S j = true)
     (v : Verdict) : vetP m ds S j = v ↔ VetP m ds S j v := by
   simp only [Decls.readsPD, Bool.and_eq_true, Bool.not_eq_true'] at h
+  have hu : ¬ ds.unread S = true := by simp [h.1]
   unfold vetP VetP
-  rw [if_neg (by simp [h.1]), if_neg (by simp [h.1])]
-  exact vetA_iff_readsD h.2 v
+  rw [if_neg hu, if_neg hu]
+  unfold vetL VetL
+  by_cases hc : (ds.loaded S).1.spreadCycle (ds.loaded S).2 = true
+  · rw [if_pos hc, if_pos hc]
+    exact eq_comm
+  · rw [if_neg hc, if_neg hc]
+    exact vetA_iff_readsD h.2 v
 
 /-! ## The output with paths -/
 
