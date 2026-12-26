@@ -18,6 +18,8 @@ type PrefVal struct {
 
 	// An arm with no parent type: its own value is all a peer may leave of it.
 	sole bool
+	// armed: an arm of the choice that reads it now, whose parent type is no arm.
+	armed bool
 
 	// tried: the last peer its value met, what the two make, and what refused them.
 	tried *triedPeer
@@ -122,7 +124,7 @@ func (p *PrefVal) parentArm(ctx *Ctx) Val {
 	return unite(ctx, p.typeOver(ctx, false), clonePath(p.superpeg, cp(p.path)))
 }
 
-// typeOver: in a recursion's level, a relative path the level doesn't read stays, and reads where it stands.
+// typeOver: a relative path to a place the default lacks stays, and reads where it stands.
 func (p *PrefVal) typeOver(ctx *Ctx, level bool) Val {
 	own := p.own(ctx)
 	if (level || nil == ctx.ownroot) && (nil == own || unread(own)) {
@@ -130,7 +132,7 @@ func (p *PrefVal) typeOver(ctx *Ctx, level bool) Val {
 		own = prefInnerPeg(p)
 	}
 	if nil == own {
-		return clonePath(p.superpeg, cp(p.path))
+		own = p.lone()
 	}
 	was := own
 	if probe := probeOf(own); nil != probe {
@@ -148,7 +150,9 @@ func (p *PrefVal) typeOver(ctx *Ctx, level bool) Val {
 		return ctx.root
 	}
 	return unprobe(superOf(cp(p.path), own, func(ref *RefVal) Val {
-		if lift := liftedAt(root(ref), ref); nil != lift || !level || !ref.isRelative() {
+		to, depth := ref.plainRefPath(), len(p.path)
+		held := !level && depth < len(to) && slices.Equal(p.path, to[:depth]) && nil != standing(was, to[depth:])
+		if lift := liftedAt(root(ref), ref); nil != lift || !ref.isRelative() || held {
 			return lift
 		}
 		return instanceClone(ref, cp(ref.path))
@@ -845,7 +849,16 @@ func (p *PrefVal) Unify(peer Val, ctx *Ctx) Val {
 		})
 		dies := read.Nil() || made < len(ctx.err)
 		if met {
+			own := ctx.err
 			ctx.err = errs
+			// The last arm of a choice has no parent type to leave.
+			if dies && p.sole {
+				ctx.err = append(ctx.err, own...)
+				for _, e := range own[:min(1, len(own))] {
+					read = e
+				}
+				return read
+			}
 		}
 		// What stands beside can lend a path in the value a member the value lacks alone, and one that dies lifts as written.
 		if nil != lone && unread(lone) && (nil != p.alone || dies || borrows) {
@@ -937,7 +950,7 @@ func (p *PrefVal) Unify(peer Val, ctx *Ctx) Val {
 			if !valSame(inner, p.superpeg) {
 				if nil != met {
 					gate, _ = p.meetArm(ctx, p.superpeg, peer)
-				} else {
+				} else if !p.armed {
 					over, refused = p.meetArm(ctx, p.parentArm(ctx), peer)
 				}
 			}

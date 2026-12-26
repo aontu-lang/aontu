@@ -24,6 +24,7 @@ declare class PrefVal extends FeatureVal {
     narrowed?: Val;
     alone?: Val;
     sole?: boolean;
+    armed?: boolean;
     tried?: [Val, Val | undefined, any[]];
     absent?: boolean;
     before?: Val;

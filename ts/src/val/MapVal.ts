@@ -31,6 +31,7 @@ import {
   top
 } from './top'
 import { meetTemplates } from './RefVal'
+import { isRelative, leadsBack } from './RecurseVal'
 
 
 import { ConjunctVal, sealsMade, unmarkedTemplate } from './ConjunctVal'
@@ -46,7 +47,8 @@ import { joinRelates, relateText } from './PathVal'
 
 
 function spreadSnapKey(cj: any): string {
-  return cj.spelling + '~' + cj.site.url + '~' + cj.site.row + ':' + cj.site.col
+  return [cj.spelling, cj.site.url, cj.site.row + ':' + cj.site.col,
+    ...isRelative(cj) ? [].concat(cj.plainRefPath()) : []].join('~')
 }
 
 function snapshotRefSpread(cj: any, ctx: AontuContext): Val | undefined {
@@ -68,6 +70,10 @@ function snapshotRefSpread(cj: any, ctx: AontuContext): Val | undefined {
     // so a type-wrapped ref behaves like a plain-map ref spread.
     if (tgt && (tgt as any).isTypeFunc) tgt = (tgt as any).peg?.[0]
     if (tgt && pendingMarkWrapper(tgt)) {
+      return undefined
+    }
+    // A relative path back to its own template is a recursion, which each member reads.
+    if (tgt && isRelative(cj) && false !== leadsBack(ctx, cj, tgt, cj.plainRefPath())) {
       return undefined
     }
     // Only snapshot a found, path-dependent target. If the target is not

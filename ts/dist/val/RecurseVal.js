@@ -129,7 +129,9 @@ class RecurseVal extends FeatureVal_1.FeatureVal {
                 place = there.join('\u0000');
                 return walkTarget(root, there);
             };
-            return at(ctx._fixroot) ?? at(ctx.root);
+            // A relative path reads the data that stand there too.
+            const [first, last] = undefined === this.rel ? [ctx._fixroot, ctx.root] : [ctx.root, ctx._fixroot];
+            return at(first) ?? at(last);
         };
         // A hide() or type() still to settle marks the definition, not what a use of it unfolds, and one that is a path
         // unfolds as what it names.
@@ -176,7 +178,10 @@ class RecurseVal extends FeatureVal_1.FeatureVal {
     // One level of the definition, once it has assembled, as its own path copies it here.
     level(ctx) {
         const body = this.body(ctx);
-        if (undefined === body || (undefined !== this.rel && (0, RefVal_1.pendingCall)(body))) {
+        if (undefined === body || (undefined !== this.rel && (0, RefVal_1.pendingCall)(body)) ||
+            // The parent type of a meet is that of what it makes.
+            (true === body.isConjunct && !body.done &&
+                (0 < this.lifted || undefined !== this.rel && body.peg.some((t) => t.isDisjunct)))) {
             return undefined;
         }
         const level = (0, IdentFuncVal_1.undeclared)(body.clone(ctx, { dup: true, path: [...ctx.path] }));
@@ -191,7 +196,6 @@ class RecurseVal extends FeatureVal_1.FeatureVal {
         if (null == peer || true === p.isTop) {
             return undefined === this.reask ? this : this.asked(ctx);
         }
-        // The same fixpoint twice is one fixpoint.
         if (this.sameTarget(p)) {
             return undefined === this.reask ? this : peer;
         }
@@ -205,13 +209,11 @@ class RecurseVal extends FeatureVal_1.FeatureVal {
         const concrete = true === p.isMap || true === p.isList || true === p.isScalar ||
             true === p.isScalarKind || true === p.isMapKind || true === p.isListKind ||
             (true === p.isConstraint && null != p.domain && null == p.pending);
-        // CONCRETE STRUCTURE, or a kind or a scalar's bound, which pick the
-        // body's branch as structure does: expand one level against it. An expansion's own copy
-        // is not data, and waits for some: decision 7 of sketch/DEFINITION.0.md section 7.
+        // CONCRETE STRUCTURE, or a kind or a scalar's bound, picks the body's branch: expand one level against it. An
+        // expansion's own copy is not data, and waits for some: decision 7 of sketch/DEFINITION.0.md section 7.
         const key = this.key;
-        // A lift waits in the place that holds it, which holds the data too, and in a lift of its own level, read before any.
-        const within = 0 < this.lifted && (true === ctx._lifting?.includes(key) || (0, utility_1.under)(this.target, ctx.path));
-        if (concrete && undefined === p.copied && !within) {
+        // A lift waits in a lift of its own level, read before any data.
+        if (concrete && undefined === p.copied && true !== ctx._lifting?.includes(key)) {
             if (ctx.budget.depth <= this.xc) {
                 return (0, err_1.makeNilErr)(ctx, 'recursion_budget', this, peer, 'recurse', { target: this.targetSpelling });
             }

@@ -933,8 +933,8 @@ func TestTrustADocumentThatKeepsRunningPastItsDepthEnds(t *testing.T) {
 	if got, err := run(1); nil != err || `{"x0":{"a":{"c":1,"d":2}}}` != got {
 		t.Fatalf("got %s, %v", got, err)
 	}
-	if _, err := run(40); nil == err || !strings.Contains(err.Error(),
-		"[aontu/unify_cycle]: Cannot unify values at path $.x25\n") {
+	if _, err := run(60); nil == err || !strings.Contains(err.Error(),
+		"[aontu/unify_cycle]: Cannot unify values at path $.x50\n") {
 		t.Fatalf("got %v", err)
 	}
 }

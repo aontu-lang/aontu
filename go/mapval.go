@@ -166,6 +166,12 @@ func snapshotRefSpread(cj *RefVal, ctx *Ctx) Val {
 	if nil != tgt && pendingMarkWrapper(tgt) {
 		return nil
 	}
+	// A relative path back to its own template is a recursion, which each member reads.
+	if nil != tgt && cj.isRelative() {
+		if back, unsure := leadsBack(ctx, cj, tgt, cj.plainRefPath()); back || unsure {
+			return nil
+		}
+	}
 	// Only snapshot a found, path-dependent target; otherwise retry on
 	// a later pass.
 	if tgt != nil && !tgt.Nil() && hasPathFunc(tgt) {

@@ -15,7 +15,7 @@ import { FuncBaseVal } from './FuncBaseVal'
 import { MapVal } from './MapVal'
 import { keyTable } from './BagVal'
 import { ListVal } from './ListVal'
-import { ConjunctVal } from './ConjunctVal'
+import { ConjunctVal, holdsRef } from './ConjunctVal'
 import { DisjunctVal, unread } from './DisjunctVal'
 import { ScalarKindVal } from './ScalarKindVal'
 import { markCopied } from './RecurseVal'
@@ -156,7 +156,7 @@ function superOf(ctx: AontuContext, v: any, arm?: Arm): Val {
     }
     if (true === v.isConjunct) {
       const out = new ConjunctVal({ peg: v.peg.map((t: Val) => superOf(ctx, t, arm)) }, ctx)
-      return v.place(besideRecursion(out) || out.peg.some((t: any) => t.isRef) ? out : top())
+      return v.place(besideRecursion(out) || out.peg.some((t: Val) => holdsRef(t)) ? out : top())
     }
   }
   else if (true === v.isRecurse && 0 === v.lifted) {

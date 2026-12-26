@@ -2745,7 +2745,8 @@ any depth, name it from the top, `k?: $.t`, or declare it,
 A default changes none of this. With `t: type({v: 1, k?: ..t})` and
 `x: *$.t`, the data `{v: 2}` are of the parent type and `valid`. The data
 `{v: 2, k: {v: 3}}` reach a level whose `..t` names nothing, so they are
-`no_path` at `$.x.k.k`. A path may lead back through a default too, as
+`no_path` at `$.x.k.k`. So are the data `{v: 1, k: {v: 1}}` of
+`x: *{v: 1, k?: ..x} | null`. A path may lead back through a default too, as
 through the name or the path the default holds. With
 `t: type({v: integer, t: ..x})`, `%T = {v: integer, n?: ..t}` and
 `x: *%T`, the `..t` in `%T` leads through `t` and `x` to itself, so it's

@@ -335,18 +335,21 @@ class PrefVal extends FeatureVal_1.FeatureVal {
     }
     typeOver(ctx, level = false) {
         const alone = this.readAlone(ctx);
-        // In one document its peers are the schema's too, so what it can't read alone lifts as they let it read. In a
-        // recursion's level, a relative path stays, to read where it stands.
+        // In one document its peers are the schema's too, so what it can't read alone lifts as they let it read. A
+        // relative path to a place it lacks stays, to read where it stands.
         const aside = level || null == ctx._ownroot;
-        const own = aside && (undefined === alone || (0, DisjunctVal_1.unread)(alone)) ? prefInnerPeg(this) : alone;
-        const probe = undefined === own ? undefined : (0, SuperFuncVal_1.probeOf)(ctx, own);
+        const own = aside && (undefined === alone || (0, DisjunctVal_1.unread)(alone)) ? prefInnerPeg(this) : alone ?? this.alone ?? prefInnerPeg(this);
+        const probe = (0, SuperFuncVal_1.probeOf)(ctx, own);
         const met = undefined === probe ? undefined : (0, FuncBaseVal_1.trialUnify)(ctx, own.clone(ctx, { dup: true }), probe);
         const read = (undefined === met ? undefined : this.readAlone(ctx, met)) ?? own;
-        const stays = (ref) => level && (0, RecurseVal_1.isRelative)(ref) ? ref.clone(ctx, { path: ref.path }) : undefined;
+        const depth = this.path.length;
+        const holds = (to) => depth < to.length && this.path.every((part, i) => '' + part === '' + to[i]) &&
+            undefined !== standing(own, to.slice(depth));
+        const stays = (ref) => (0, RecurseVal_1.isRelative)(ref) && (level || !holds([].concat(ref.plainRefPath()))) ?
+            ref.clone(ctx, { path: ref.path }) : undefined;
         // Under vet the root is a meet, which holds the declared names alone; a path is found in the schema's own tree.
         const root = (ref) => undefined === ref.aliasKey ? ctx._ownroot ?? ctx.root : ctx.root;
-        return undefined === read ? placed(this.superpeg, ctx, this.path) :
-            (0, SuperFuncVal_1.unprobe)((0, SuperFuncVal_1.superOf)(ctx, read, (ref) => (0, RecurseVal_1.recursionAt)(root(ref), ref)?.lift(ctx) ?? stays(ref)), own);
+        return (0, SuperFuncVal_1.unprobe)((0, SuperFuncVal_1.superOf)(ctx, read, (ref) => (0, RecurseVal_1.recursionAt)(root(ref), ref)?.lift(ctx) ?? stays(ref)), own);
     }
     // Only a path to a place outside the default: one into it, a peer alone can answer.
     waitsForPath(ctx) {
@@ -438,6 +441,13 @@ class PrefVal extends FeatureVal_1.FeatureVal {
                 const over = !met && dies || ctx.refusedSince(from);
                 this.alone = !over && (undefined !== this.alone || borrows) ? this.readOn(ctx, lone) : lone;
             }
+            // The last arm of a choice has no parent type to leave.
+            if (met && dies && this.sole) {
+                ctx.err.push(...rctx.err);
+                out = [...rctx.err, read][0];
+                (0, utility_1.explainClose)(te, out);
+                return out;
+            }
             // One that dies leaves the parent arm, as `x | super(x)` does.
             if (met && dies) {
                 out = (0, unify_1.unite)(ctx, this.parentArm(ctx), peer, 'pref/over');
@@ -522,7 +532,7 @@ class PrefVal extends FeatureVal_1.FeatureVal {
                 return out;
             }
             // The override arm is trialled too, so that a failure of its own is not the code a reader sees.
-            const over = bare ? own : this.meetArm(ctx, this.parentArm(ctx), peer);
+            const over = bare || this.armed ? own : this.meetArm(ctx, this.parentArm(ctx), peer);
             if (undefined !== over[0]) {
                 (0, utility_1.explainClose)(te, over[0]);
                 return over[0];

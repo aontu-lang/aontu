@@ -10,6 +10,7 @@ const utility_1 = require("../utility");
 const err_1 = require("../err");
 const top_1 = require("./top");
 const RefVal_1 = require("./RefVal");
+const RecurseVal_1 = require("./RecurseVal");
 const ConjunctVal_1 = require("./ConjunctVal");
 const NilVal_1 = require("./NilVal");
 const BagVal_1 = require("./BagVal");
@@ -21,7 +22,8 @@ const provenance_1 = require("../provenance");
 const walk_1 = require("../walk");
 const PathVal_1 = require("./PathVal");
 function spreadSnapKey(cj) {
-    return cj.spelling + '~' + cj.site.url + '~' + cj.site.row + ':' + cj.site.col;
+    return [cj.spelling, cj.site.url, cj.site.row + ':' + cj.site.col,
+        ...(0, RecurseVal_1.isRelative)(cj) ? [].concat(cj.plainRefPath()) : []].join('~');
 }
 function snapshotRefSpread(cj, ctx) {
     let snapmap = ctx.snapmap;
@@ -43,6 +45,10 @@ function snapshotRefSpread(cj, ctx) {
         if (tgt && tgt.isTypeFunc)
             tgt = tgt.peg?.[0];
         if (tgt && (0, Val_1.pendingMarkWrapper)(tgt)) {
+            return undefined;
+        }
+        // A relative path back to its own template is a recursion, which each member reads.
+        if (tgt && (0, RecurseVal_1.isRelative)(cj) && false !== (0, RecurseVal_1.leadsBack)(ctx, cj, tgt, cj.plainRefPath())) {
             return undefined;
         }
         // Only snapshot a found, path-dependent target. If the target is not

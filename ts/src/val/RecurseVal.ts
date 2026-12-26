@@ -24,7 +24,7 @@ import { ConjunctVal } from './ConjunctVal'
 import { undecided } from './BagVal'
 import { top } from './top'
 import { unite } from '../unify'
-import { propagateMarks, under, walkPrefs } from '../utility'
+import { propagateMarks, walkPrefs } from '../utility'
 import { trialSchemas, walkVals } from '../walk'
 import { liftCopy, plainCopy, sealBag } from './SealVal'
 import { OpenFuncVal } from './OpenFuncVal'
@@ -157,7 +157,9 @@ class RecurseVal extends FeatureVal {
         place = there.join('\u0000')
         return walkTarget(root, there)
       }
-      return at((ctx as any)._fixroot) ?? at(ctx.root)
+      // A relative path reads the data that stand there too.
+      const [first, last] = undefined === this.rel ? [ctx._fixroot, ctx.root] : [ctx.root, ctx._fixroot]
+      return at(first) ?? at(last)
     }
     // A hide() or type() still to settle marks the definition, not what a use of it unfolds, and one that is a path
     // unfolds as what it names.
@@ -206,8 +208,11 @@ class RecurseVal extends FeatureVal {
 
   // One level of the definition, once it has assembled, as its own path copies it here.
   level(ctx: AontuContext): Val | undefined {
-    const body = this.body(ctx)
-    if (undefined === body || (undefined !== this.rel && pendingCall(body))) {
+    const body: any = this.body(ctx)
+    if (undefined === body || (undefined !== this.rel && pendingCall(body)) ||
+      // The parent type of a meet is that of what it makes.
+      (true === body.isConjunct && !body.done &&
+        (0 < this.lifted || undefined !== this.rel && body.peg.some((t: any) => t.isDisjunct)))) {
       return undefined
     }
     const level = undeclared(body.clone(ctx, { dup: true, path: [...ctx.path] } as any))
@@ -227,7 +232,6 @@ class RecurseVal extends FeatureVal {
       return undefined === this.reask ? this : this.asked(ctx)
     }
 
-    // The same fixpoint twice is one fixpoint.
     if (this.sameTarget(p)) {
       return undefined === this.reask ? this : peer
     }
@@ -244,13 +248,11 @@ class RecurseVal extends FeatureVal {
       true === p.isScalarKind || true === p.isMapKind || true === p.isListKind ||
       (true === p.isConstraint && null != p.domain && null == p.pending)
 
-    // CONCRETE STRUCTURE, or a kind or a scalar's bound, which pick the
-    // body's branch as structure does: expand one level against it. An expansion's own copy
-    // is not data, and waits for some: decision 7 of sketch/DEFINITION.0.md section 7.
+    // CONCRETE STRUCTURE, or a kind or a scalar's bound, picks the body's branch: expand one level against it. An
+    // expansion's own copy is not data, and waits for some: decision 7 of sketch/DEFINITION.0.md section 7.
     const key = this.key
-    // A lift waits in the place that holds it, which holds the data too, and in a lift of its own level, read before any.
-    const within = 0 < this.lifted && (true === ctx._lifting?.includes(key) || under(this.target, ctx.path))
-    if (concrete && undefined === p.copied && !within) {
+    // A lift waits in a lift of its own level, read before any data.
+    if (concrete && undefined === p.copied && true !== ctx._lifting?.includes(key)) {
       if (ctx.budget.depth <= this.xc) {
         return makeNilErr(ctx, 'recursion_budget', this, peer, 'recurse',
           { target: this.targetSpelling })

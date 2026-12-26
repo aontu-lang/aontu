@@ -488,6 +488,26 @@ back through a default is a recursion as one through the name is. With
 `x: *%T` was `no_path` at `$.%T.n.t` for all data, and `{v: 1}` is
 `valid` now, as for `x: %T`.
 
+A default that stands at the place its path leads back to has the same
+levels, alone, under a template and beside another arm, whose last one
+has no parent type to fall back on:
+
+| Schema | Data for `x` | 0.77.1 | Now |
+|---|---|---|---|
+| `x: *{v: 1, k?: ..x}` | `{v: 2, k: {v: 3}}` | `error`, `no_path` at `$.x.k.k` | `invalid`, `no_path` at `$.x.k.k` |
+| `x: *{v: 1, k?: ..x} \| null` | `{v: 1, k: {v: 1}}` | `invalid`, `scalar_kind` at `$.x` | `invalid`, `no_path` at `$.x.k.k` |
+| `x: [&: *{v: 1, k?: ..0}]` | `[{v: 2, k: {v: 3}}]` | `valid` | `invalid`, `no_path` at `$.x.0.k.k` |
+| `x: {&: *{v: 1, k?: ..m}}` | `{m: {v: 2, k: {v: 3}}}` | `valid` | `invalid`, `no_path` at `$.x.m.k.k` |
+| `x: *{v: 1, k?: $.x}` | `{v: 2, k: {v: "s"}}` | `incomplete` | `invalid`, `no_scalar_unify` at `$.x.k.v` |
+
+A template written as a relative path was read once for all copies of the
+map that holds it. With `b: {q: {n: key(), v?: integer}, k: {&: ..q}}`,
+`x: $.b & {q: {v: 1}}` and `y: $.b & {q: {v: 2}}`, the members of `y.k`
+met `$.x.q`, so `v: 2` in them was `scalar_value`. Each copy reads its
+own. Such a template back to its own holder, as in
+`x: *{v: 1, k?: {&: ...x}}`, ran for ten seconds or more, and answers at
+once.
+
 The spelling of the outer path doesn't change the answer. With
 `t: type({v: integer, t: ..x})`, a member `n` of `x` leads back through
 `t` and `x` whether it's written `..t` or `$.t`, so either is read only

@@ -158,6 +158,9 @@ class DisjunctVal extends JunctionVal {
         const placed = true === v.fromPlace || (!peer.isTop && !reads(v))
 
         const mine = freshPeer(ctx, member)
+        if (v instanceof PrefVal) {
+          v.armed = true
+        }
         oval[vI] = unite((te ? ctx.clone({ explain: ec(te, 'DIST:' + vI) }) : ctx)
           .holdArm(this.path, prefInnerPeg(v), member), v, mine, 'dj-peer')
 
@@ -246,7 +249,8 @@ class DisjunctVal extends JunctionVal {
 
     // The last arm left is no choice, so while its gate can't answer the meet is tried again.
     if (true !== ctx.still && undefined !== waits && (waits || 1 === oval.length)) {
-      const held = this.place(new ConjunctVal({ peg: [this, peer] }, ctx))
+      const held: any = this.place(new ConjunctVal({ peg: [this, peer] }, ctx))
+      held.waits = true
       explainClose(te, held)
       return held
     }

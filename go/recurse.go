@@ -61,10 +61,15 @@ func (r *RecurseVal) body(ctx *Ctx) Val {
 			place = strings.Join(there, "\x00")
 			return walkPlace(root, there)
 		}
-		if node := at(ctx.fixroot); nil != node {
+		first, last := ctx.fixroot, ctx.root
+		// A relative path reads the data that stand there too.
+		if nil != r.rel {
+			first, last = last, first
+		}
+		if node := at(first); nil != node {
 			return node
 		}
-		return at(ctx.root)
+		return at(last)
 	}
 	// A hide() or type() still to settle marks the definition, not what a use of it unfolds, and one that is a path
 	// unfolds as what it names.
@@ -99,6 +104,10 @@ func (r *RecurseVal) body(ctx *Ctx) Val {
 func (r *RecurseVal) level(ctx *Ctx) Val {
 	bodyv := r.body(ctx)
 	if nil == bodyv || (nil != r.rel && pendingCall(bodyv)) {
+		return nil
+	}
+	// The parent type of a meet is that of what it makes.
+	if met, ok := bodyv.(*ConjunctVal); ok && DONE != met.Dc() && (0 < r.lifted || nil != r.rel && slices.ContainsFunc(met.peg, isDisjunct)) {
 		return nil
 	}
 	level := undeclared(instanceClone(bodyv, cp(r.path)))
@@ -446,10 +455,8 @@ func (r *RecurseVal) Unify(peer Val, ctx *Ctx) Val {
 	// body's branch as structure does: expand one level against it. An expansion's own copy
 	// is not data, and waits for some: decision 7 of sketch/DEFINITION.0.md section 7.
 	key := r.key()
-	// A lift waits in the place that holds it, which holds the data too, and in a lift of its own level, read before any.
-	within := 0 < r.lifted && (slices.Contains(ctx.lifting, key) ||
-		len(r.target) <= len(r.path) && slices.Equal(r.target, r.path[:len(r.target)]))
-	if concrete && "" == peer.copiedBy() && !within {
+	// A lift waits in a lift of its own level, read before any data.
+	if concrete && "" == peer.copiedBy() && !slices.Contains(ctx.lifting, key) {
 		maxDepth := ctx.budgetDepth
 		if 0 == maxDepth {
 			maxDepth = maxUniteDepth

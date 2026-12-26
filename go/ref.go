@@ -1851,7 +1851,12 @@ func (rv *RefVal) aliasName() (string, bool) {
 // source position, so clones of the reference find the snapshot their
 // parse-origin captured. Twin of spreadSnapKey in ts/src/val/MapVal.ts.
 func refSnapKey(rv *RefVal) string {
-	return rv.spelling() + "~" + rv.srcurl() + "~" + itoa(rv.site.sp)
+	key := rv.spelling() + "~" + rv.srcurl() + "~" + itoa(rv.site.sp)
+	// A relative path names another place in each copy.
+	if rv.isRelative() {
+		key += "~" + strings.Join(rv.plainRefPath(), "\x00")
+	}
+	return key
 }
 
 func (rv *RefVal) Canon() string {
