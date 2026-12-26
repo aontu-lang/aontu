@@ -2195,6 +2195,23 @@ vet-at-check-when	verdict	r: {a: integer, b: integer & when(.a, 5)}	{"a": 1, "b"
 vet-check-findings-at-when	vet	r: {a: integer, b: integer & when(.a, 5)}	{"a": 1, "b": 1}	{"findings":[{"actual":"1","class":"conflict","code":"when","expected":"when(1,5)","path":"$.r.b","pointer":"/r/b","severity":"error","sites":[{"col":15,"file":"data","len":1,"role":"data","row":1,"src":"1","value":"1"},{"col":30,"file":"schema","len":-1,"role":"schema","row":1,"src":"","value":"when(1,5)"}]}],"opts":{"at":"$.r"},"truncated":false,"verdict":"invalid"}
 vet-at-check-must	verdict	r: {a: integer, b: integer & must(.a, "m")}	{"a": 1, "b": 1}	{"verdict":"valid","opts":{"at":"$.r"}}
 vet-check-findings-at-must	vet	r: {a: integer, b: integer & must(.a, "m")}	{"a": 1, "b": 2}	{"findings":[{"actual":"2","class":"conflict","code":"must","expected":"1","note":"m","path":"$.r.b","pointer":"/r/b","severity":"error","sites":[{"col":15,"file":"data","len":1,"role":"data","row":1,"src":"2","value":"2"},{"col":30,"file":"schema","len":-1,"role":"schema","row":1,"src":"","value":"must(1,\\"m\\")"}]}],"opts":{"at":"$.r"},"truncated":false,"verdict":"invalid"}
+vet-at-check-must-left	verdict	r: {a: integer, b: integer & must(.a, "m")}	{"b": 2}	{"verdict":"incomplete","opts":{"at":"$.r"}}
+vet-at-check-contains-no-fill	verdict	r: {a: integer, b: list & contains(.a)}	{"a": 1, "b": [1]}	{"verdict":"valid","opts":{"at":"$.r","noFill":true}}
+vet-at-check-contains-broken-no-fill	verdict	r: {a: integer, b: list & contains(.a)}	{"a": 1, "b": [2]}	{"verdict":"invalid","opts":{"at":"$.r","noFill":true}}
+vet-at-check-contains-under-partial	verdict	r: {a: integer, b: list & contains(.a)}	{"a": 1, "b": [1]}	{"verdict":"valid","opts":{"at":"$.r","partial":true}}
+vet-at-check-contains-broken-under-partial	verdict	r: {a: integer, b: list & contains(.a)}	{"a": 1, "b": [2]}	{"verdict":"invalid","opts":{"at":"$.r","partial":true}}
+vet-at-check-nof-no-fill	verdict	r: {a: string, b: string & nof(0, .a)}	{"a": "x", "b": "y"}	{"verdict":"valid","opts":{"at":"$.r","noFill":true}}
+vet-at-check-nof-broken-no-fill	verdict	r: {a: string, b: string & nof(0, .a)}	{"a": "x", "b": "x"}	{"verdict":"invalid","opts":{"at":"$.r","noFill":true}}
+vet-at-check-nof-under-partial	verdict	r: {a: string, b: string & nof(0, .a)}	{"a": "x", "b": "y"}	{"verdict":"valid","opts":{"at":"$.r","partial":true}}
+vet-at-check-nof-broken-under-partial	verdict	r: {a: string, b: string & nof(0, .a)}	{"a": "x", "b": "x"}	{"verdict":"invalid","opts":{"at":"$.r","partial":true}}
+vet-at-check-when-no-fill	verdict	r: {a: integer, b: integer & when(.a, 5)}	{"a": 1, "b": 2}	{"verdict":"valid","opts":{"at":"$.r","noFill":true}}
+vet-at-check-when-broken-no-fill	verdict	r: {a: integer, b: integer & when(.a, 5)}	{"a": 1, "b": 1}	{"verdict":"invalid","opts":{"at":"$.r","noFill":true}}
+vet-at-check-when-under-partial	verdict	r: {a: integer, b: integer & when(.a, 5)}	{"a": 1, "b": 2}	{"verdict":"valid","opts":{"at":"$.r","partial":true}}
+vet-at-check-when-broken-under-partial	verdict	r: {a: integer, b: integer & when(.a, 5)}	{"a": 1, "b": 1}	{"verdict":"invalid","opts":{"at":"$.r","partial":true}}
+vet-at-check-must-no-fill	verdict	r: {a: integer, b: integer & must(.a, "m")}	{"a": 1, "b": 1}	{"verdict":"valid","opts":{"at":"$.r","noFill":true}}
+vet-at-check-must-broken-no-fill	verdict	r: {a: integer, b: integer & must(.a, "m")}	{"a": 1, "b": 2}	{"verdict":"invalid","opts":{"at":"$.r","noFill":true}}
+vet-at-check-must-under-partial	verdict	r: {a: integer, b: integer & must(.a, "m")}	{"a": 1, "b": 1}	{"verdict":"valid","opts":{"at":"$.r","partial":true}}
+vet-at-check-must-broken-under-partial	verdict	r: {a: integer, b: integer & must(.a, "m")}	{"a": 1, "b": 2}	{"verdict":"invalid","opts":{"at":"$.r","partial":true}}
 vet-at-check-in-an-arm	verdict	r: {a: integer, b: 1 | contains(.a)}	{"a": 1, "b": [2]}	{"verdict":"invalid","opts":{"at":"$.r"}}
 vet-at-check-left	verdict	r: {a: integer, b: list & contains(.a)}	{"b": [2]}	{"verdict":"incomplete","opts":{"at":"$.r"}}
 vet-at-check-over-a-default	verdict	r: {a: *3 | integer, b: contains(.a)}	{"a": 1, "b": [3]}	{"verdict":"invalid","opts":{"at":"$.r"}}
