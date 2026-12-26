@@ -1479,7 +1479,10 @@ func (rv *RefVal) detectRefCycle(ctx *Ctx) bool {
 }
 
 func (rv *RefVal) chaseRefCycle(ctx *Ctx, below int, ancestors map[string]bool) bool {
-	rp := cycleTarget(rv, below)
+	if below < 0 && !rv.absolute {
+		return false
+	}
+	rp := rv.pathBelow(below)
 	if rp == nil {
 		return false
 	}
@@ -1545,6 +1548,18 @@ func (rv *RefVal) plainRefPath() []string {
 
 // The path a plain reference names, read that many children below where it's written.
 func (rv *RefVal) pathBelow(below int) []string {
+	place := cp(rv.path)
+	for ; 0 < below; below-- {
+		place = append(place, "&")
+	}
+	return rv.pathFrom(place)
+}
+
+// The path a plain reference names, read from a place, or from where it's written.
+func (rv *RefVal) pathFrom(place []string) []string {
+	if nil == place {
+		place = rv.path
+	}
 	parts := make([]string, 0, len(rv.peg))
 	for _, p := range rv.peg {
 		s, ok := p.(string)
@@ -1552,10 +1567,6 @@ func (rv *RefVal) pathBelow(below int) []string {
 			return nil
 		}
 		parts = append(parts, s)
-	}
-	place := cp(rv.path)
-	for ; 0 < below; below-- {
-		place = append(place, "&")
 	}
 	scope := rv.scope(place)
 	floor := rv.floor(scope)

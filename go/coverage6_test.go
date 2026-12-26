@@ -49,12 +49,12 @@ func TestReadsOwnArmByThePlaceItStandsAt(t *testing.T) {
 
 // Each maybe() asked since a reading began is led back to where that reading is, so what it read stands for nothing yet.
 func TestMaybeReadsNothingFromAReadingThatLeadsBack(t *testing.T) {
-	out, err := New().UnifyVars("x: {k: {}, &: {d: .b, a: *maybe(.b) | 1, b: .c, c: *.a | integer}}", nil)
+	out, err := New().UnifyVars("x: {d: .b, a: *maybe(.b) | 1, b: match(1, 1, .c, 2), c: *.a | integer}", nil)
 	if nil != err {
 		t.Fatal(err)
 	}
-	k := out.(*MapVal).peg["x"].(*MapVal).peg["k"].(*MapVal)
-	if d, b := k.peg["d"].Canon(), k.peg["b"].Canon(); d != b {
+	x := out.(*MapVal).peg["x"].(*MapVal)
+	if d, b := x.peg["d"].Canon(), x.peg["b"].Canon(); d != b {
 		t.Fatalf("d: .b reads %s, and b holds %s", d, b)
 	}
 }

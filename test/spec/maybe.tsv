@@ -278,9 +278,9 @@ maybe-of-a-sum-over-its-own-place	errc	x: {n: maybe(.n + 1) | 3}	path_cycle
 maybe-of-a-sum-that-comes-back	errc	x: {n: maybe(.m + 1) | 3, m: .n}	path_cycle
 maybe-of-a-sum-over-its-own-place-beside-a-map	errc	x: {n: map & (maybe(.n + 1) | {a: 3})}	path_cycle
 
-# In a spread's template the call takes no value from there.
-maybe-of-its-own-place-in-a-template	gens	x: {&: {n: maybe(.n) | 3}, p: {n: integer}}	{"x":{"p":{"n":3}}}
-maybe-of-a-maybe-that-reads-it-back-given-one	gens	x: {&: {n: maybe(.m), m: maybe(.n)}, p: {n: 1}}	{"x":{"p":{"m":1,"n":1}}}
+# In a spread's template it is one at each member the spread lands on.
+maybe-of-its-own-place-in-a-template	errc	x: {&: {n: maybe(.n) | 3}, p: {n: integer}}	path_cycle
+maybe-of-a-maybe-that-reads-it-back-given-one	errc	x: {&: {n: maybe(.m), m: maybe(.n)}, p: {n: 1}}	path_cycle
 
 # A maybe() of a maybe() reads what the inner one gives.
 maybe-inside-a-maybe	gens	x: {a: 1, b: maybe(maybe(.a)), c: maybe(maybe(.z))}	{"x":{"a":1,"b":1}}

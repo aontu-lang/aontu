@@ -2710,6 +2710,26 @@ condition reads a relative path from the child it tries, a step further
 down, so the condition of `a: filter([1, 2], ..a)` names the `filter`'s
 own place, and `..b` there names the field beside it.
 
+**A cycle in one arm of a choice is the schema's error**, whichever arm
+the data takes, since the arm that closes it has no definition. The
+engine refuses `x: {a: $.x.a} | {a: 1}`, and `x: {a: $.y} | {z: 1}`
+beside `y: $.x.a`, as `path_cycle`. A default counts as an arm does, and
+so does a cycle that takes one arm of each of two choices. No data takes
+two arms of one choice, so `x: {a: $.x.b, b: 1} | {a: 1, b: $.x.a}`
+closes none. Each use of a name is a choice of its own, as if its body
+stood there, so a cycle can take one arm at one use and another arm at
+the next.
+
+**A path to a place where nothing stands closes no cycle**, since it
+names nothing. `n: $.n.a | 3` is 3: nothing gives `n` a member `a`, so
+the arm drops out. Where something does, as in
+`n: ({a: {k: 1}} & $.n.a) | 3`, the arm reads what it makes, and the
+engine refuses the document. What a generator or a spread's template
+gives a member stands there too, so both
+`x: {a: pack({k: 1}, $.x.b), b: .a.k}` and `x: {k: {}, &: {a: .a}}` are
+cycles. A cycle that only a member in the data closes, `{"x": {"k": {}}}`
+for `x: {&: {a: .a}}`, is the data's error, `invalid`.
+
 **A `match` the data decides stands for every result it could take.**
 A cycle that any of its results closes is the schema's error, whatever
 the data takes, as a cycle in an arm of a choice is. The engine refuses
@@ -2750,20 +2770,23 @@ what the generator makes. The engine refuses it before evaluation, as
 `path_cycle`, sited at the source's reference:
 `a: {t: {k: {}}} & pack($.a.t, {x: 1})`, and the same through a name,
 `b: $.a.t` beside `pack($.b, {x: 1})`, or by a relative path,
-`pack(.a.t, {x: 1})`. The engine refuses a choice in the source where
-any of its arms lies beneath the place, and reads a `match` in the
-source by its subject alone, since which result the `match` takes is
-evaluation's to say. A source beside the place is no cycle,
-`a: {t: {k: {}}, out: pack($.a.t, {x: 1})}`, and nor is a template that
-reads beneath the place, or a `match` subject, since `match` makes no
-members.
+`pack(.a.t, {x: 1})`. A path, a `copy()` and a `move()` merge what they
+read in the same way, so `a: {t: {k: 1}} & copy($.a.t)` is a cycle too.
+The engine refuses a choice in the source where any of its arms lies
+beneath the place, and reads a `match` in the source by its subject
+alone, since which result the `match` takes is evaluation's to say. A
+source beside the place is no cycle,
+`a: {t: {k: {}}, out: pack($.a.t, {x: 1})}`, and nor is a `match`
+subject, since `match` makes no members, or a template that reads
+another place, `a: pack({k: 1}, {v: $.a.k.w, w: 1})`. A template that
+reads its own member, `n: pack({a: 1}, $.n.a)`, is one.
 
 For the recipe form see
 [Define a recursive schema](how-to/define-a-recursive-schema.md); the
 live version, with its checks, is
 [use-cases/13-recursive-schema](../use-cases/13-recursive-schema/).
 
-The definition reads a recursive name as the least fixpoint, a residual that expands against the data as far as the data goes: `expand` and `meetD` in [`spec/Aontu/Alias.lean`](../spec/Aontu/Alias.lean), under the alias-cycle rule `Guarded` in [`spec/Aontu/Names.lean`](../spec/Aontu/Names.lean), which refuses a name that reaches itself with no key and no element between. A use of a recursive name whose body reads its own place is a copy placed where it stands, at each level the data or the document reaches, as `Decls.reachesAt` in [`spec/Aontu/Paths.lean`](../spec/Aontu/Paths.lean) reads it.
+The definition reads a recursive name as the least fixpoint, a residual that expands against the data as far as the data goes: `expand` and `meetD` in [`spec/Aontu/Alias.lean`](../spec/Aontu/Alias.lean), under the alias-cycle rule `Guarded` in [`spec/Aontu/Names.lean`](../spec/Aontu/Names.lean), which refuses a name that reaches itself with no key and no element between. `Decls.cyclic` in [`spec/Aontu/Paths.lean`](../spec/Aontu/Paths.lean) refuses a cycle that any arm holds, through what stands at each place. A use of a recursive name whose body reads its own place is a copy placed where it stands, at each level the data or the document reaches, as `Decls.reachesAt` in [`spec/Aontu/Paths.lean`](../spec/Aontu/Paths.lean) reads it.
 
 ## Variables `$name`
 

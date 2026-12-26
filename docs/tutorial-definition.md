@@ -3361,16 +3361,18 @@ of them, so a cycle that needs two is no cycle: in
 `k: integer`, `a` reads `b` only where the data takes the first result,
 and `b` reads `a` only where it doesn't. Each selection carries a label
 for the choice it makes, what it chooses by, so that two selections with
-one label take the same result:
+one label take the same result. Each path counts as its name, so that
+one spelled from where it stands and one spelled from the root agree:
 
 <!-- test: quote spec/Aontu/Paths.lean -->
 ```lean
 /-- The label of the choice a selection at `pos` makes: its scrutinee
-and its patterns as written, held as data (`Val.quote`), beside `pos`
-where one of them reads otherwise elsewhere (`Val.placeless`). Selections
-one label names take the same result, whatever the data. -/
+and its patterns, held as data (`Val.quote`), each path as its name
+(`Val.named`), in an arm too (`unarmed`), beside `pos` where one of them
+reads otherwise elsewhere (`Val.placeless`). Selections one label names
+take the same result, whatever the data. -/
 def choiceLabel (pos : List Seg) (s : Val) (arms : List (Val × Val)) : Data :=
-  let c : Val := .list (s :: arms.map (·.1)) none false
+  let c := (Val.select s (arms.map fun a => (a.1, .any)) none).named.mapNames fun n => some (.alias (unarmed n))
   .list (c.quote :: if c.placeless then [] else pos.map Seg.quote)
 ```
 
@@ -4000,6 +4002,90 @@ example : vetP {} [] (.map [("x", false, .path [.key "z"]), ("y", false, .intege
 example : vetP {} [] (.map [("a", false, .path [.key "b"]), ("b", false, .path [.key "a"])] none false)
     (.map [("a", .integer 1), ("b", .integer 1)]) = .error := by decide
 ```
+
+The alias-cycle rule reads names, and what a root holds declares each
+name, so a cycle in one arm of a choice can pass it unseen. In
+`x: {t: {k: {}}} & (pack($.x.t, {v: 1}) | {z: 1})` the `pack` reads what
+it makes, and the roots drop that arm and keep the other. No data
+completes the arm, though, so ruling 139 has the document an `error`,
+whichever arm the data takes. The definition asks for such a cycle of the
+document as it's written, before any data. It lists the places the
+document writes, with what stands at each and the arms that lead to it
+(`Decls.places`), and asks what each place needs before it's known:
+
+<!-- test: quote spec/Aontu/Paths.lean -->
+```lean
+/-- What a place needs before it's known, each need beside the arms it
+stands in: what it needs of each term on the way to it
+(`Decls.readsAbove`), and what each term at the place itself reads, in
+the arms where something stands at the place read (`Decls.standsAt`). A
+generator reads its source in any arm. -/
+def Decls.needs (ds : Decls) (W : Arms → Decls) (S : Val) (T : Places) (p : List Seg) : List (Arms × List Seg) :=
+  let n := ds.depth S
+  ((ds.way W S T p).flatMap fun (here, rest, t) =>
+    let on (q : List Seg) : List Arms := if t.made then [[]] else (ds.standsAt W S T n [] [([], q)]).eraseDups
+    t.took.taking (if rest.isEmpty then ds.readsF W t.took n on here t.via t.v
+      else ds.readsAbove W on n here rest t)).eraseDups
+```
+
+A path needs the place it names, and a call what it reads. The terms at
+the places around a place count too, since `x.a` waits for those at `x`.
+A path to a place where nothing stands names nothing, so it needs
+nothing: `n: $.n.a | 3` is 3. The document holds a cycle where a place
+needs itself, by a way that takes one arm of each choice:
+
+<!-- test: quote spec/Aontu/Paths.lean -->
+```lean
+/-- Whether one of the readings `rs` leads back to `a` within `n` places,
+one arm taken of each choice, `t` what each place needs. -/
+def leadsBack (t : List (List Seg × List (Arms × List Seg))) (a : List Seg) : ℕ → List (Arms × List Seg) → Bool
+  | 0, _ => false
+  | n + 1, rs => rs.any (·.2 == a) ||
+      leadsBack t a n (Arms.fewest (rs ++ rs.flatMap fun r => r.1.taking ((t.lookup r.2).getD [])))
+```
+
+`Arms.taking` keeps the needs whose arms agree with those already taken,
+and `Arms.fewest` drops one that takes more arms than another does on the
+way to the same place, since the other leads wherever it does.
+
+Write `arm.aontu`:
+
+<!-- test: scenario arm -->
+<!-- test: file arm.aontu -->
+```aontu
+x: { a:$.y }|{ z:1 }
+y: $.x.a
+```
+
+and `arm-data.aontu`, which takes the other arm:
+
+<!-- test: file arm-data.aontu -->
+```aontu
+x: z: 1
+```
+
+and vet it:
+
+<!-- test: run -->
+```sh
+$ aontu vet arm.aontu arm-data.aontu
+verdict: error
+
+$.x.a: path_cycle [reference]
+  [aontu/path_cycle]: Cannot resolve value at path $.x.a
+  schema: arm.aontu:1:8 ($.y)
+$ echo $?
+4
+```
+
+No data takes two arms of one choice, so
+`x: {a: $.x.b, b: 1} | {a: 1, b: $.x.a}` holds no cycle and is `valid`.
+A member that only the data writes can close one, through a template that
+lands on it: `x: {&: {a: .a}}` stands until the data gives `x` a member.
+That's the data's fault, so the definition asks the document and the
+data together (`Decls.cyclicD`), and the verdict is `invalid`. Rows `ac0`
+on of `test/spec/def-path.tsv` hold the definition and both engines to
+each of these.
 
 The seventh generated fragment,
 [`test/spec/def-path.tsv`](../test/spec/def-path.tsv), runs documents
@@ -6210,12 +6296,13 @@ the verdict reads each template as the document writes it first, by
 <!-- test: quote spec/Aontu/Paths.lean -->
 ```lean
 /-- Whether a document can't be read: it still holds a load
-(`Decls.loadsLeft`), or a spread's template that, as the document
-writes it, holds a preference clash (`Decls.templatesClash`, ruling 90),
-which can give no member a default whatever lands on it. Either is an
+(`Decls.loadsLeft`); a spread's template that, as the document writes
+it, holds a preference clash (`Decls.templatesClash`, ruling 90), which
+can give no member a default whatever lands on it; or a cycle
+(`Decls.cyclic`, ruling 139), which no data completes. Each is an
 `error` before anything else is asked. -/
 def Decls.unread (ds : Decls) (S : Val) : Bool :=
-  ds.loadsLeft S || (ds.loaded S).1.templatesClash (ds.loaded S).2
+  ds.loadsLeft S || (ds.loaded S).1.templatesClash (ds.loaded S).2 || (ds.loaded S).1.cyclic (ds.loaded S).2
 ```
 
 Rows `tc0` on of `test/spec/def-path.tsv` hold both engines to each of
@@ -12367,13 +12454,18 @@ the load as written, a load the reading can't make. The verdict reads
 the document with its sources read in, and is an `error` wherever a
 load remains, even in an arm a selection leaves out, since both engines
 read every load before anything else. `Decls.unread` holds that test,
-beside the template clash that step 14 covers:
+beside the cycle that step 9 covers and the template clash of step 14:
 
 <!-- test: quote spec/Aontu/Paths.lean -->
 ```lean
 def VetP (m : Mode) (ds : Decls) (S : Val) (j : Data) (v : Verdict) : Prop :=
-  if ds.unread S then v = .error else VetL m (ds.loaded S).1 (ds.loaded S).2 j v
+  if ds.unread S then v = .error
+  else ∃ w, VetL m (ds.loaded S).1 (ds.loaded S).2 j w ∧
+    v = w.closing ((ds.loaded S).1.cyclicD (ds.loaded S).2 j)
 ```
+
+`Verdict.closing` makes the verdict `invalid` where the data closes a
+cycle, as step 9 has it.
 
 A source refuses data as anything the document writes does. Write
 `main-data.aontu`:

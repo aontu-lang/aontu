@@ -75,6 +75,7 @@ import Oracle.ArmsBeside
 import Oracle.ReadsBack
 import Oracle.DefaultReadings
 import Oracle.OwnPlace
+import Oracle.ArmCycles
 
 /-!
 # The oracle
@@ -437,6 +438,7 @@ def main (args : List String) : IO UInt32 := do
     readsBackGenRows
     defaultReadingsGenRows
     ownPlaceGenRows
+    armCycleGenRows
     IO.println "# A filter keeps a child each of whose values its condition admits, whatever"
     IO.println "# ranks the meet stacks on a preferred arm (ruling 51, #963), in rows fr0 on."
     writeRows "fr" (filterRankDocs.map fun v => ([], v))
@@ -694,6 +696,7 @@ def main (args : List String) : IO UInt32 := do
     readsBackRows
     defaultReadingsRows
     ownPlaceRows
+    armCycleRows
     pathRows "dp" dataPathCases
     pathRows "mv" (moveCases ++ moveReadCases ++ moveListCases)
     pathRows "rn" roundCases
