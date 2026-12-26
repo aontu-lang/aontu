@@ -403,6 +403,12 @@ that a `match` takes as well:
 | `r: {a: any & neq(.a)} \| {c: string}` | `{}` | `incomplete` | `error` at `$.r.a` |
 | `r: {a: integer & min(match(1, 1, .a, 2, 3))}` | `{"r": {"a": 5}}` | `incomplete` | `error` at `$.r.a` |
 
+A path's copy reads the arms of a choice, and its default, again where
+the copy stands, so an arm that reads the copy's own place is this error
+too. With `r: {a: integer, b: 2 | min(.a)}` and `s: {a: $.r.b}`,
+0.77.1 answered `valid` once the data settled the choice and
+`incomplete` before that, and vet answers `error` at `$.r.b` now.
+
 What `contains` tries on a member doesn't stand at the place, and a map
 that `must`, `nof` or `when` tries reads the value beside it. A path to
 the map that holds a check doesn't lead to the check either, and a

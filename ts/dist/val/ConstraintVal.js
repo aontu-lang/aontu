@@ -1739,7 +1739,7 @@ function readsWaiting(ctx, v) {
         waits ||= true === t.isConstraint && null != t.pending &&
             (!expects || t.pending.args.some((arg) => readsOpen(ctx, arg)));
         const bag = true === t.isConjunct && t.peg.some((term) => true === term.isMap || true === term.isList);
-        return !waits && !bag && true !== t.isDisjunct && true !== t.isMap && true !== t.isConstraint;
+        return !waits && !bag && true !== t.isDisjunct && true !== t.isMap && true !== t.isList && true !== t.isConstraint;
     };
     const visit = (t) => {
         if (true === t.isRef && undefined === t.aliasKey) {

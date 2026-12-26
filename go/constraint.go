@@ -2671,7 +2671,7 @@ func readsWaiting(ctx *Ctx, v Val) bool {
 			stands = true
 			waits = waits || nil != n.pending &&
 				(!expects || slices.ContainsFunc(n.pending.args, func(arg Val) bool { return readsOpen(ctx, arg) }))
-		case *MapVal, *DisjunctVal:
+		case *MapVal, *ListVal, *DisjunctVal:
 			stands = true
 		case *ConjunctVal:
 			stands = slices.ContainsFunc(n.peg, isBag)

@@ -2135,7 +2135,7 @@ function readsWaiting(ctx: AontuContext, v: any): boolean {
     waits ||= true === t.isConstraint && null != t.pending &&
       (!expects || t.pending.args.some((arg: any) => readsOpen(ctx, arg)))
     const bag = true === t.isConjunct && t.peg.some((term: any) => true === term.isMap || true === term.isList)
-    return !waits && !bag && true !== t.isDisjunct && true !== t.isMap && true !== t.isConstraint
+    return !waits && !bag && true !== t.isDisjunct && true !== t.isMap && true !== t.isList && true !== t.isConstraint
   }
   const visit = (t: any): boolean => {
     if (true === t.isRef && undefined === t.aliasKey) {
