@@ -5747,9 +5747,11 @@ until the phase that encodes it lands.
    A check waits whatever values the field could still take, so `b` in
    `{a: min(9), b: 9 | (1 & min(.a))}` is an open choice though every `a`
    it admits refuses the arm. Two checks that wait on each other give
-   neither field a value. In the schema they close a cycle, an `error`;
-   the definition's data holds plain values, so it reads no document
-   whose data closes one, which both engines answer `incomplete`.
+   neither field a value: in the schema they close a cycle, an `error`.
+   The definition's data holds plain values, so it reads no document
+   whose data closes one, which both engines answer `incomplete`. Two
+   that wait on each other from the arms of choices part the three,
+   before the ruling as after it, and stand with #1255.
 
    Rows from `ck0` on of `test/spec/def-path.tsv` hold all three, and
    `bd66` to `bd71`, `bd123` to `bd131`, `bd144` to `bd146` and `bd162` to

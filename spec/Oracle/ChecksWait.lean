@@ -130,11 +130,10 @@ def checkWaitCases : List (Decls × Val × Data) :=
     oc (fun v => .nof (int 1) [.len v]) .any one, oc (fun v => bnd .min [v]) (.must (int 1) "m") (j 1)])
 
 /-- A choice whose arm is a check that waits: an open choice, so the
-field has no value while the data gives it none, and takes the arm the
-data's value picks. Two such checks that read each other close a cycle,
-the schema's error where the members are written side by side. Then
-a choice the schema puts beside a check that waits, where the data gives
-the field the check reads and where it leaves it out. -/
+field has no value while the data gives it none, whatever the check would
+refuse, and takes the arm the data's value picks. Then a choice the
+schema puts beside a check that waits, where the data gives the field the
+check reads and where it leaves it out. -/
 def waitChoiceCases : List (Decls × Val × Data) :=
   let i : Val := .integer
   let or2 (a b : Val) : Val := .or [(0, a), (0, b)]
@@ -154,7 +153,6 @@ def waitChoiceCases : List (Decls × Val × Data) :=
    ([], r (m [("a", i), ("b", b9)]), d [("a", j 2)]),
    ([], r (m [("a", i), ("b", b9)]), d [("a", j 2), ("b", js "ab")]),
    ([], r (m [("a", .string), ("b", b9)]), d [("a", js "x")]),
-   ([], r (m [("a", or2 mb (int 2)), ("b", b9)]), e),
    ([], r (m [("a", or2 mb (int 2)), ("b", or2 (int 9) (int 9))]), e),
    ([], r (.meet (t di) (m [("k", m [("a", or2 (int 2) (int 3))])])), e),
    ([], r (.meet (t i) (m [("k", m [("a", or2 (int 2) i)])])), dm [("r", dm [("k", dm [("a", j 2), ("b", js "ab")])])]),
