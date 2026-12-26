@@ -732,7 +732,7 @@ function armsAlike(arms: any[], ctx: AontuContext, plain: boolean): { out: any }
     if (0 === gI) {
       first = gout
     }
-    else if (genShape(arms[gI], gout) !== genShape(arms[0], first)) {
+    else if (genShape(arms[gI], gout, ctx.probe) !== genShape(arms[0], first, ctx.probe)) {
       return undefined
     }
   }
@@ -740,26 +740,26 @@ function armsAlike(arms: any[], ctx: AontuContext, plain: boolean): { out: any }
 }
 
 
-function genShape(v: any, out: any): string {
+function genShape(v: any, out: any, probe: boolean): string {
   // A bag may stand beside its checks.
   const held = true === v?.isPref ? v.peg : true === v?.isDisjunct ? v.arm() :
     true === v?.isConjunct ? v.peg.find((t: any) => true === t.isBag) : undefined
   if (undefined !== held) {
-    return genShape(held, out)
+    return genShape(held, out, probe)
   }
   if ('number' === typeof out && true === v?.isScalar) {
     return (true === v.isInteger ? 'i' : true === v.isNumber ? 'f' : 'n') + exactJSON(out)
   }
   if (null != out && 'object' === typeof out && !Array.isArray(out) && true === v?.isMap) {
     return '{' + Object.keys(out).sort().map((k) =>
-      JSON.stringify(k) + ':' + genShape(v.peg[k], out[k])).join(',') + '}'
+      JSON.stringify(k) + ':' + genShape(v.peg[k], out[k], probe)).join(',') + '}'
   }
-  // Generation drops marked and absent elements, so pair what remains.
+  // Generation drops absent elements, and marked ones but under a probe, so pair what remains.
   const kids = true === v?.isList ? v.peg.filter((c: any) =>
-    !(c.mark?.type || c.mark?.hide) && true !== c.isAbsent &&
+    (probe || !(c.mark?.type || c.mark?.hide)) && true !== c.isAbsent &&
     true !== c.isMaybeFunc) : []
   if (Array.isArray(out) && kids.length === out.length) {
-    return '[' + out.map((o: any, i: number) => genShape(kids[i], o)).join(',') + ']'
+    return '[' + out.map((o: any, i: number) => genShape(kids[i], o, probe)).join(',') + ']'
   }
   return exactJSON(out)
 }

@@ -1047,13 +1047,25 @@ func keepsChecks(f *FuncVal) bool {
 }
 
 func holdsKept(v Val) bool {
-	return keptCheck(v) || slices.ContainsFunc(termsOf(v), holdsKept)
+	return waitingCheck(v) || slices.ContainsFunc(heldBy(v), holdsKept)
 }
 
 func settledButChecks(v Val) bool {
-	terms := termsOf(v)
-	return DONE == v.Dc() || keptCheck(v) ||
+	terms := heldBy(v)
+	return DONE == v.Dc() || waitingCheck(v) ||
 		(nil != terms && !slices.ContainsFunc(terms, func(t Val) bool { return !settledButChecks(t) }))
+}
+
+func waitingCheck(v Val) bool {
+	c, ok := v.(*ConstraintVal)
+	return keptCheck(v) || ok && nil != c.pending
+}
+
+func heldBy(v Val) []Val {
+	if d, ok := v.(*DisjunctVal); ok {
+		return d.peg
+	}
+	return termsOf(v)
 }
 
 // termsOf is what a map, a list, a meet, a rider, a mark or a seal holds, nil for any other value.

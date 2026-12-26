@@ -726,7 +726,7 @@ function vet(schemaSrc, dataSrc, opts) {
     };
     shut(anchor);
     const ctx = aontu.ctx({ collect: true });
-    ctx.awaits = true;
+    ctx.awaits = ctx.judged = true;
     let meetAnchor = anchor;
     if (null == at) {
         const meetCtx = aontu.ctx({ collect: true });

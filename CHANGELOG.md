@@ -430,6 +430,20 @@ maps, where the first holds a `match` still to be made. With
 and `{"r": {"a": 4, "b": 3, "c": 2, "d": 7}, "s": {"a": 7}}` it said
 `error`, `path_cycle` at `$.s.a`. It says `valid` now, as Go always did.
 
+A `hide()` or `type()` whose value waits only for its checks opens for the
+data, and vet asks them. It stayed closed, and 0.77.1 answered `valid`
+without asking. With
+`r: hide({c: contains(neq(.b)), b: [1,2] | contains(.a), a: integer})`
+and `{"r": {"a": 1, "b": [1, 2], "c": 4}}` it says `invalid`,
+`constraint` at `$.r.c`, now, as without `hide()`, and so it does for
+`r: {a: 1|2|3|4, b: hide(min((.a | 5)))}` with
+`{"r": {"a": 1, "b": "x"}}`, where 0.77.1 said `error`.
+
+Under `--at`, TypeScript answered `incomplete` for a list that stood in
+two arms of a choice under `hide()` or `type()`:
+`r: type({b: [1,2] | contains(.a), a: integer})` with
+`{"a": 1, "b": [1, 2]}` at `$.r`. It says `valid` now, as Go always did.
+
 Rows: `vet-check-*` in `test/spec/vet.tsv`, and rows `ck0` on of
 `test/spec/def-path.tsv`, which the definition generates and which hold
 all three. Rows `bd66` to `bd71`, `bd123` to `bd131`, `bd144` to `bd146`
