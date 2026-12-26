@@ -340,6 +340,94 @@ def boundOverTrialCases : List (Decls × Val × Data) :=
    ([], c_ (or2_ .string (mn ct)), dm [("c", js "a")]), ([], c_ (or2_ .string (mn ct)), c3),
    ([], c_ (.meet i (.must (mn ct) "m")), c3), ([], c_ (.meet i (mn ct)), c3)]
 
+/-- A check in an arm of a choice, or beside a default, over a field that
+is itself a check that waits: it reads the value the data give and waits
+without one, as it does at the top of its field. Each sibling stands
+under each place, then an arm that holds a map and a list, a size, a
+`must`, a third arm, a chain, a template, a type and a name, and last
+two arms and three that wait on each other, a cycle whatever the data. -/
+def waitArmCases : List (Decls × Val × Data) :=
+  let i : Val := .integer
+  let at_ (k : String) : Val := rel 1 [k]
+  let ck (o : Bnd) (k : String) : Val := bnd o [at_ k]
+  let r (b e : Val) : Val := m [("r", m [("b", b), ("a", i), ("e", e)])]
+  let d (l : List (String × Data)) : Data := dm [("r", dm l)]
+  let abe (e : Data) : Data := d [("a", j 1), ("b", j 3), ("e", e)]
+  let ask (S : Val) (ok : Data) (no : Data) : List (Decls × Val × Data) :=
+    [([], S, abe ok), ([], S, abe no), ([], S, d [("b", j 3), ("e", ok)]), ([], S, d [("a", j 1), ("e", ok)]), ([], S, dm [])]
+  let sibs : List Val := [ck .min "a", .meet i (ck .min "a"), ck .neq "a"]
+  let im : Val := .meet i (ck .min "a")
+  let lt : Val := m [("b", im), ("a", i), ("e", or2_ (int 8) (ck .neq "b"))]
+  let two (b : Val) : Val := m [("r", m [("a", or2_ (int 2) (ck .min "b")), ("b", or2_ (int 9) b)])]
+  let ring : Val := m [("r", m [("a", or2_ (int 2) (ck .min "b")), ("b", or2_ (int 9) (ck .min "c")), ("c", or2_ (int 1) (ck .min "a"))])]
+  let far : Val := m [("r", m [("a", i), ("b", .meet i (ck .min "a")), ("c", .meet i (ck .min "b")), ("e", or2_ (int 8) (ck .min "c"))])]
+  sibs.flatMap (fun b =>
+    ask (r b (or2_ (int 8) (ck .above "b"))) (j 5) (j 2) ++ ask (r b (.or [(1, int 5), (0, .meet i (ck .neq "b"))])) (j 6) (j 3) ++
+    ask (r b (.meet (or2_ (int 8) (ck .neq "b")) (ck .neq "a"))) (j 5) (j 1)) ++
+  ask (r im (or2_ (m [("v", int 8)]) (m [("v", bnd .neq [rel 2 ["b"]])]))) (dm [("v", j 5)]) (dm [("v", j 3)]) ++
+  ask (r im (or2_ .string (.list [bnd .neq [rel 2 ["b"]]] none false))) (jl [j 5]) (jl [j 3]) ++
+  ask (r im (or2_ (int 8) (.meet .string (.len (at_ "b"))))) (js "abc") (js "ab") ++
+  ask (r im (or2_ (int 8) (.meet i (.must (ck .neq "b") "m")))) (j 5) (j 3) ++
+  ask (r im (.or [(0, int 8), (0, ck .above "b"), (0, str "x")])) (js "x") (j 2) ++
+  [([], far, d [("a", j 1), ("b", j 2), ("c", j 3), ("e", j 4)]), ([], far, d [("a", j 1), ("b", j 2), ("c", j 3), ("e", j 2)]),
+   ([], far, d [("c", j 3), ("e", j 4)]), ([], far, dm []),
+   ([], m [("r", tmpl lt)], d [("k", dm [("a", j 1), ("b", j 3), ("e", j 5)])]),
+   ([], m [("r", tmpl lt)], d [("k", dm [("a", j 1), ("b", j 3), ("e", j 3)])]),
+   ([], m [("r", tmpl lt)], d [("k", dm [("b", j 3), ("e", j 5)])]),
+   ([], m [("T", type lt), ("r", p ["T"])], abe (j 5)), ([], m [("T", type lt), ("r", p ["T"])], abe (j 3)),
+   ([("T", lt)], m [("r", .alias "T")], abe (j 5)), ([("T", lt)], m [("r", .alias "T")], abe (j 3)),
+   ([], two (.len (at_ "a")), dm []), ([], two (.len (at_ "a")), d [("a", j 2), ("b", j 9)]),
+   ([], two (.meet .string (.len (at_ "a"))), d [("a", j 2), ("b", j 9)]),
+   ([], two (ck .min "a"), d [("a", j 2), ("b", j 9)]), ([], ring, dm []), ([], ring, d [("a", j 2), ("b", j 9), ("c", j 1)])]
+
+/-- A check over a path to a choice one arm of which is a check, or to a
+list whose template is one: it reads the value the place has where the
+place stands, in its own map and from another, and waits without one.
+Each bound, a size and the counts of `contains` and `nof`, a `must`, an
+arm and a spread; then a path that copies, over a list an element of
+which reads its own place. -/
+def checkOverChoiceCases : List (Decls × Val × Data) :=
+  let i : Val := .integer
+  let at_ (k : String) : Val := rel 1 [k]
+  let e_ : Val := p ["r", "e"]
+  let ck (o : Bnd) (k : String) : Val := bnd o [at_ k]
+  let far (b e : Val) (c : Val) : Val := m [("r", m [("b", b), ("e", e)]), ("s", m [("c", c)])]
+  let rs (r s : List (String × Data)) : Data := dm [("r", dm r), ("s", dm s)]
+  let ch : Val := or2_ (int 8) (ck .neq "b")
+  let ask (S : Val) (e ok no : Data) : List (Decls × Val × Data) :=
+    [([], S, rs [("b", j 3), ("e", e)] [("c", ok)]), ([], S, rs [("b", j 3), ("e", e)] [("c", no)]),
+     ([], S, rs [("e", e)] [("c", ok)]), ([], S, dm [])]
+  let near : Val := m [("r", m [("d", or2_ (str "x") (ck .neq "c")), ("c", i), ("e", ck .min "d")])]
+  let d (l : List (String × Data)) : Data := dm [("r", dm l)]
+  let ln : Val := m [("r", m [("d", .len (at_ "e")), ("e", .list [] (some (bnd .min [rel 2 ["d"]])) false)])]
+  let ab : Val := m [("r", m [("c", ck .above "b"), ("a", i), ("b", .list [] (some (bnd .neq [rel 2 ["a"]])) false)])]
+  let cp (s : List (String × Val)) : Val :=
+    m [("r", m [("a", int 1), ("l", .list [rel 2 ["a"], int 7] none false)]), ("s", m s)]
+  let nq : Val := bnd .neq [p ["r", "l"]]
+  let s1 (n : Data) : Data := dm [("s", dm [("c", n)])]
+  [([], near, d [("e", j 5)]), ([], near, d [("c", j 1), ("d", j 3), ("e", j 5)]), ([], near, d [("c", j 1), ("d", j 3), ("e", j 2)]),
+   ([], near, d [("c", j 3), ("d", j 3), ("e", j 5)]), ([], near, dm [])] ++
+  ask (far i ch (.meet i (bnd .min [e_]))) (j 5) (j 5) (j 4) ++ ask (far i ch (bnd .max [e_])) (j 5) (j 5) (j 6) ++
+  ask (far i ch (bnd .neq [e_])) (j 5) (j 4) (j 5) ++ ask (far i ch (bnd .above [e_])) (j 5) (j 6) (j 5) ++
+  ask (far i ch (.meet .string (.len e_))) (j 2) (js "ab") (js "a") ++
+  ask (far i ch (.contains (int 1) e_)) (j 1) (jl [j 1]) (jl [j 2]) ++
+  ask (far i ch (.meet i (.nof e_ [.min (nb 1), .max (nb 0)]))) (j 1) (j 4) (js "x") ++
+  ask (far i ch (.meet i (.must (bnd .min [e_]) "m"))) (j 5) (j 6) (j 4) ++
+  ask (far i ch (or2_ (int 0) (bnd .min [e_]))) (j 5) (j 0) (j 4) ++
+  ask (far i ch (bnd .min [c .plus [e_, int 1]])) (j 5) (j 6) (j 5) ++
+  ask (far (int 3) ch (.meet i (bnd .min [e_]))) (j 5) (j 5) (j 4) ++
+  ask (far (or2_ (int 2) (int 3)) ch (.meet i (bnd .min [e_]))) (j 5) (j 5) (j 4) ++
+  [([], m [("r", m [("b", i), ("e", ch)]), ("s", tmpl (m [("c", bnd .min [e_])]))],
+      rs [("b", j 3), ("e", j 5)] [("k", dm [("c", j 5)])]),
+   ([], m [("r", m [("b", i), ("e", ch)]), ("s", tmpl (m [("c", bnd .min [e_])]))],
+      rs [("b", j 3), ("e", j 5)] [("k", dm [("c", j 4)])]),
+   ([], m [("r", m [("b", int 3), ("e", or2_ (int 8) (at_ "b"))]), ("s", m [("b", int 6), ("c", bnd .min [e_])])],
+      rs [("e", j 3)] [("c", j 4)]),
+   ([], ln, dm []),
+   ([], ab, d [("a", j 2), ("b", jl [j 1, j 3]), ("c", j 4)]), ([], ab, dm []),
+   ([], cp [("a", int 5), ("c", nq)], s1 (j 1)), ([], cp [("a", int 5), ("c", nq)], s1 (j 5)), ([], cp [("c", nq)], s1 (j 1)),
+   ([], cp [("c", .len (p ["r", "l"]))], s1 (js "x"))]
+
 def checksWaitRows : IO Unit := do
   IO.println "# A check over a path to a field with no value yet waits for the data (ruling"
   IO.println "# 163, decision 164), in rows ck0 on: each bound, a size, a count and a check"
@@ -353,3 +441,9 @@ def checksWaitRows : IO Unit := do
   pathRows "cy" waitMatchCases
   IO.println "# A trial names no end, so a bound over one admits nothing, in rows cz0 on."
   pathRows "cz" boundOverTrialCases
+  IO.println "# A check in an arm of a choice, or beside a default, waits as one at the top of"
+  IO.println "# its field does, in rows wb0 on."
+  pathRows "wb" waitArmCases
+  IO.println "# A check over a path to a choice with a check in an arm reads the value the place"
+  IO.println "# has where it stands, in rows we0 on, and a list element is read at the copy."
+  pathRows "we" checkOverChoiceCases

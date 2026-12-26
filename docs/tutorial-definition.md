@@ -3682,8 +3682,8 @@ def Decls.placed (ds : Decls) (S : Val) (oj : Option Data := none) : Decls × Va
   let dl : List Seg → Option Val := fun p => oj.bind fun j => dataLit j (ds.writtenAt S p)
   let own (n : String) : List Seg := [.own n]
   let sub := ds.tmplCopy S (fun n => rn.contains n && !ds.recursiveB n) rt dl (ds.length + S.size + ds.bodiesSize + 1)
-  let T := if ds.writesRel S then S.inlined sub false false [] else S
-  let dt : Decls := if ds.writesRel S then ds.map (fun d => (d.1, d.2.inlined sub false false (own d.1))) else ds
+  let T := if ds.writesRel S then S.inlined sub false none [] else S
+  let dt : Decls := if ds.writesRel S then ds.map (fun d => (d.1, d.2.inlined sub false none (own d.1))) else ds
   (dt.map (fun d => (d.1, (d.2.atUses cp rt dl (own d.1)).placedBody (own d.1))) ++
       dt.copies T cp rt dl (ds.length + S.size + ds.bodiesSize + (oj.map fun j => j.term.size).getD 0 + 1)
         (T.usesAt cp rt [] ++ dt.flatMap fun d => d.2.usesAt cp rt (own d.1)) ++
@@ -3707,26 +3707,26 @@ such a place, or uses at its top a name whose bodies do:
 
 <!-- test: quote spec/Aontu/Paths.lean -->
 ```lean
-def Decls.relTarget (ds : Decls) (S : Val) (rs : List String) : ℕ → List Seg → Bool
+def Decls.relTarget (ds : Decls) (S : Val) (rs : List String) (ck : Bool) : ℕ → List Seg → Bool
   | 0, _ => false
   | k + 1, p =>
     match ds.written S p with
     | [] => false
     | ws => ds.writes S p && ws.any fun w =>
-        (w.underTop.any fun b => b.holdsRel || b.refs.any rs.contains ||
-          b.paths.any fun q => !relPath q && ds.relTarget S rs k q) ||
-        w.topRefs.any fun n => ds.deepName S rs k n
+        ((if ck then w.membersTop else w.underTop).any fun b => b.holdsRel || b.refs.any rs.contains ||
+          b.paths.any fun q => !relPath q && ds.relTarget S rs false k q) ||
+        w.topRefs.any fun n => ds.deepName S rs ck k n
 
 /-- Whether a name's bodies read their own place beneath their top, as
 `Decls.relTarget` asks of a place, a name used at a body's top read the
 same way, within `k` turns. -/
-def Decls.deepName (ds : Decls) (S : Val) (rs : List String) : ℕ → String → Bool
+def Decls.deepName (ds : Decls) (S : Val) (rs : List String) (ck : Bool) : ℕ → String → Bool
   | 0, _ => false
   | k + 1, n =>
     (ds.filter (·.1 == n)).any fun d =>
-      (d.2.underTop.any fun b => b.holdsRel || b.refs.any rs.contains ||
-        b.paths.any fun q => !relPath q && ds.relTarget S rs k q) ||
-      d.2.topRefs.any fun m => ds.deepName S rs k m
+      ((if ck then d.2.membersTop else d.2.underTop).any fun b => b.holdsRel || b.refs.any rs.contains ||
+        b.paths.any fun q => !relPath q && ds.relTarget S rs false k q) ||
+      d.2.topRefs.any fun m => ds.deepName S rs ck k m
 end
 ```
 
@@ -3758,6 +3758,27 @@ a sibling. `m: {k: ..n + 1}` holds its operation in a member, so
 order the document writes the path and its target: each waits while
 the top of the target holds a call it has still to make.
 
+A check places nothing, so a path in the argument of a bound or of a
+size, or in the count of a `nof` or a `contains`, asks less. It makes a
+copy only where a member of a map or an element of a list reads its own
+place, since the check takes those with the value. `ck` marks such a
+path:
+
+<!-- test: quote spec/Aontu/Paths.lean -->
+```lean
+def Val.membersTop (v : Val) : List Val :=
+  v.tops.flatMap fun
+    | .map fs _ _ => fs.map (·.2.2)
+    | .list items _ _ => items
+    | _ => []
+```
+
+So over `r: {e: 8 | neq(.b), b: integer}`, `s: {c: integer & min($.r.e)}`
+reads `r.e` where it stands and waits for its value. With the data
+`{r: {b: 3, e: 5}, s: {c: 5}}` the document is `valid`. Rows from `we0`
+on of [`test/spec/def-path.tsv`](../test/spec/def-path.tsv) hold all
+three to it.
+
 The names whose bodies read their own place come with the places, since
 each leads to the other: a name whose body writes a relative path, uses
 such a name, or holds a path reference to such a place:
@@ -3768,7 +3789,7 @@ def Decls.relNames (ds : Decls) (S : Val) : List String :=
   if ds.writesRel S then
     (List.range ds.length).foldl
       (fun rs _ => (ds.filter fun d => d.2.holdsRel || d.2.refs.any rs.contains ||
-          d.2.paths.any fun q => !relPath q && ds.relTarget S rs (S.size + 1) q).map (·.1)) []
+          d.2.paths.any fun q => !relPath q && ds.relTarget S rs false (S.size + 1) q).map (·.1)) []
   else []
 ```
 
@@ -3787,20 +3808,20 @@ it stands, as it reads the template's own:
 
 <!-- test: quote spec/Aontu/Paths.lean -->
 ```lean
-def Decls.tmplCopy (ds : Decls) (S : Val) (rn : String → Bool) (rt : List Seg → Bool)
-    (dl : List Seg → Option Val) : ℕ → List Seg → Use → Option Val
-  | 0 => fun _ _ => none
-  | k + 1 => fun pos u =>
+def Decls.tmplCopy (ds : Decls) (S : Val) (rn : String → Bool) (rt : Bool → List Seg → Bool)
+    (dl : List Seg → Option Val) : ℕ → Bool → List Seg → Use → Option Val
+  | 0 => fun _ _ _ => none
+  | k + 1 => fun ck pos u =>
     let copied : Bool :=
       match u with
       | .name n => rn n
-      | .place p => fixedPath p && rt p && !p.isPrefixOf pos
+      | .place p => fixedPath p && rt ck p && !p.isPrefixOf pos
     let data : Option Val :=
       match u with
       | .name _ => none
       | .place p => dl p
     if copied && !(ds.useBodies S u).any (·.hasMark .type) then
-      (meetAll ((ds.useBodies S u).map (fun b => b.inlined (ds.tmplCopy S rn rt dl k) true true pos) ++
+      (meetAll ((ds.useBodies S u).map (fun b => b.inlined (ds.tmplCopy S rn rt dl k) true (some false) pos) ++
         data.toList)).map fun v => v.unident.unmark
     else none
 ```
@@ -12093,17 +12114,23 @@ def Decls.armChosen (L1 : Decls) (W : Option Decls) (r : Decls → Val → List 
     match alone with
     | some own =>
       let held := (doc a').1.ofPathsHeld (r (own a').1 (own a').2) pos roots ps [a']
-      ((expand held (Decls.awaiting (held, a'.named)).2).super.armed pre,
-        held.map fun d => ("$" ++ pre ++ d.1, d.2.super.armed pre))
+      let w := Decls.awaiting (held, a'.named)
+      ((expand w.1 w.2).super.armed pre,
+        w.1.map fun d => ("$" ++ pre ++ d.1, d.2.super.armed pre))
     | none =>
-      ((Decls.awaiting ((doc a').1.ofPaths roots ps [] [a'], a'.named)).2.armed pre,
-        ((doc a').1.ofPaths roots ps [] [a']).map fun d => ("$" ++ pre ++ d.1, d.2.armed pre))
+      let w := Decls.awaiting ((doc a').1.ofPaths roots ps [] [a'], a'.named)
+      (w.2.armed pre, w.1.map fun d => ("$" ++ pre ++ d.1, d.2.armed pre))
   else (.nil, [])
 ```
 
 Both engines read each arm so too, and answer `valid` over that data.
 A check in an arm over a field with no value yet waits there, as one
-elsewhere in the document does (`Decls.awaiting`).
+elsewhere in the document does (`Decls.awaiting`), and so does a check
+in the body of a name the arm's paths take. So over
+`{b: integer & min(.a), a: integer, e: 8 | neq(.b)}`, `neq(.b)` reads
+the `b` the data give. Rows from `wb0` on of
+[`test/spec/def-path.tsv`](../test/spec/def-path.tsv) hold all three to
+it.
 
 A lone preference `*x` reads as `x | super(x)`, and its parent arm
 takes what overrides the default. Its value `x` reads its paths where

@@ -2431,7 +2431,10 @@ target stands, and the call places nothing. That holds for the source of
 with `src: {w: 1, a: {v: ..w}}` and `c: {w: 2, d: each($.src.a, _)}`,
 `c.d` is `[1]`, the members of what `src.a` generates, where the copy
 `d: $.src.a` is `{v: 2}`, and a `key()` there reads the target's key.
-A `match`'s result is a copy, as any path reference is.
+A `match`'s result is a copy, as any path reference is. A check places
+nothing either: `min($.r.e)` over `e: 8 | neq(.b)` reads the value `r.e`
+has, with `.b` read beside `e`. A map or a list whose members read their
+own place is copied there too.
 
 The definition reads a use of a name, and a path reference's copy, where
 it stands, in the schema and in a body at its own place alike, from a
@@ -10303,6 +10306,11 @@ kind, in a type, a hidden map or a name, in a template or in an arm. For
 | `{"r": {"lo": 3, "hi": 4}}` | `valid` | `valid` | `valid` |
 | `{"r": {"lo": 3, "hi": 2}}` | `invalid` | `invalid` | `invalid` |
 | `{"r": {"hi": 4}}` | `incomplete` | `incomplete` | `valid` |
+
+A check in an arm reads the same way over a field that is a check
+itself. With `r: {a: integer, b: integer & min(.a), c: 8 | neq(.b)}`,
+`{"r": {"a": 1, "b": 3, "c": 5}}` is `valid`, and without `a` it's
+`incomplete`.
 
 A choice with no default, an `any`, a bound, an optional field and a
 `match` whose subject has no value hold no value yet either.

@@ -5776,7 +5776,24 @@ until the phase that encodes it lands.
    `below(integer & min(.a))`, and the outer check waits with the inner. A trial's condition waits by the check it
    holds. The term is a sum nothing settles, met with the kinds the check
    could still hold (`Val.checkWaits`), and it keeps the arguments, so
-   that a cycle through them stays the schema's error. The tree the data
+   that a cycle through them stays the schema's error. An arm, and the
+   value of a default, is read with the names its paths take, and those
+   names' own checks wait too, so in `{b: integer & min(.a), a: integer,
+   e: 8 | neq(.b)}` the check in the arm waits as `e: neq(.b)` does, and
+   reads the value the data give `b`.
+
+   A check places nothing, so a path in the argument of a bound or of a
+   size, or in the count of a `nof` or a `contains`, reads its target
+   where that stands, as the data a call reads does (ruling 93), and
+   makes no copy of it (decision 104). So over a choice with a check in
+   an arm, `d: "x" | neq(.c)`, `min(.d)` waits as it does over `8 | 9`,
+   in the same map and from another. The same holds of a default and of a
+   template. A map or a list that reads its own place in a member or an
+   element is still copied (`Val.membersTop`): over
+   `r: {a: 1, l: [..a, 7]}`, `neq($.r.l)` reads `..a` where the check
+   stands, as both engines do.
+
+   The tree the data
    reads in is read the same way, so data that gives the field a value
    leaves the check to its own rules, and data that doesn't is
    `incomplete`. A check over a check that waits waits with it: the bodies
@@ -5804,12 +5821,15 @@ until the phase that encodes it lands.
    neither field a value: in the schema they close a cycle, an `error`.
    The definition's data holds plain values, so it reads no document
    whose data closes one, which both engines answer `incomplete`. Two
-   that wait on each other from the arms of choices part the three,
-   before the ruling as after it, and stand with #1255.
+   that wait on each other from the arms of choices close one too, and
+   all three say `error`. Both engines miss the cycle where a map in an
+   arm holds the check (#1255).
 
    Rows from `ck0` on of `test/spec/def-path.tsv` hold all three, those
    from `ck732` on a check inside a check's argument, rows from `cx0` on
-   a chain of checks, rows from `cy0` on a check over a `match`, and
+   a chain of checks, rows from `cy0` on a check over a `match`, rows
+   from `wb0` on a check in an arm or beside a default, rows from `we0` on
+   a check over a choice that holds one, and
    `bd66` to `bd71`, `bd123` to `bd131`, `bd144` to `bd146` and `bd162` to
    `bd164` moved with the ruling. The `vet-check-` rows of
    `test/spec/vet.tsv` hold the engines on the forms the definition

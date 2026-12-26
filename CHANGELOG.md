@@ -522,6 +522,27 @@ whatever the data. The same holds of `nof`, `must`, `when` and `rest`,
 and of a path to a field that `contains` alone holds. The rows from `cz0`
 on of `test/spec/def-path.tsv` hold each form.
 
+### The definition waits with a check in an arm of a choice
+
+The definition (ruling 163 of the language plan); both engines stand. A
+check in an arm, or beside a default, over a field that is a check itself
+waits for the data, and reads the value the data give. A check over a path
+to a choice that holds such an arm does too. The definition judged the
+first by the schema, and read the second's arm where the outer check
+stands:
+
+| Schema | Data | The definition was | Both engines, and now all three |
+|---|---|---|---|
+| `r: {b: integer & min(.a), a: integer, e: 8 \| neq(.b)}` | `{"r": {"a": 1, "b": 3, "e": 5}}` | `error` | `valid` |
+| `r: {b: max(.a), a: integer, c: 8 \| min(.b)}` | `{"r": {"b": 3, "c": 5}}` | `invalid` | `incomplete` |
+| `r: {d: "x" \| neq(.c), c: integer, e: min(.d)}` | `{"r": {"e": 5}}` | `error` | `incomplete` |
+| `r: {e: 8 \| neq(.b), b: integer}`, `s: {c: integer & min($.r.e)}` | `{"r": {"b": 3, "e": 5}, "s": {"c": 5}}` | `error` | `valid` |
+| `r: {c: above(.b), a: integer, b: [&: neq(.a)]}` | `{"r": {"a": 2, "b": [1, 3], "c": 4}}` | `error` | `invalid` |
+| `r: {a: min(.b) \| 2, b: 9 \| len(.a)}` | `{"r": {"a": 2, "b": 9}}` | `valid` | `error` |
+
+The last is a cycle. The rows from `wb0` and from `we0` on of
+`test/spec/def-path.tsv` hold each form.
+
 ### The definition reads a hidden member in a trial
 
 The definition (ruling 162 of the language plan); both engines stand. A
