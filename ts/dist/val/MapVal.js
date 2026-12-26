@@ -131,7 +131,7 @@ class MapVal extends BagVal_1.BagVal {
         out.copied = alone || this.copied === peer.copied ? this.copied : undefined;
         out.closed = this.closed;
         out.dirSealed = this.dirSealed && (true !== peer.closed || true === peer.dirSealed);
-        (0, BagVal_1.joinSeals)(out, this, peer);
+        (0, SealVal_1.joinSeals)(out, this, peer);
         // A member any term holds open stays open, whichever side holds it.
         out.opened = this.opened || true === peer.opened;
         out.optionalKeys = [...this.optionalKeys];

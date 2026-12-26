@@ -27,7 +27,6 @@ declare abstract class BagVal extends FeatureVal {
 }
 export { BagVal, };
 export declare function templateKey(cj: any, lent?: boolean): string;
-export declare function joinSeals(out: any, a: any, b: any): void;
 export declare function keyTable<T = any>(): Record<string, T>;
 export declare function putKey(out: any, key: string, val: any): void;
 export declare function templateDeclares(bag: any, ctx: AontuContext): Val | undefined;

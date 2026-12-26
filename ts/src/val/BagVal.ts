@@ -38,9 +38,8 @@ abstract class BagVal extends FeatureVal {
   // Sealed by a bare close(), taking every term at its place (decision 44); the data, which it refuses.
   dirSealed: boolean = false
   isData: boolean = false
-  // Closed by a close() around the template that holds it, which a copy lifts (ruling 164).
+  // Closed by a close() around its template, or over a bare close() or an open(): a copy undoes each (ruling 164).
   lent: boolean = false
-  // What a close() around it covers and a copy brings back: a bare close()'s seal, and an open().
   dirUnder: boolean = false
   openUnder: boolean = false
   optionalKeys: string[] = []
@@ -299,8 +298,7 @@ export function templateKey(cj: any, lent = true): string {
 }
 
 
-// Each seal a value holds, by its place: a sealed bag, and a seal that arrives. With `lent`, a seal a copy
-// lifts from a template is told from one it keeps.
+// Each seal a value holds, by its place: a sealed bag, and a seal that arrives. `lent` tells one a copy lifts.
 function seals(v: any, at: string, lent: boolean): string {
   const peg: any = v.peg
   const kids: any[][] = true === v.isMap ? Object.keys(peg).sort().map((k) => [k, peg[k]]) :
@@ -310,18 +308,6 @@ function seals(v: any, at: string, lent: boolean): string {
   return (true === v.closed || true === v.arrives ? (lent && v.lent && !v.dirUnder ? '\x03' : '\x01') + at : '') +
     kids.map(([k, t]) => seals(t, at + '\x02' + k, lent)).join('') +
     (null == v.spread?.cj ? '' : seals(v.spread.cj, at + '\x02&', lent))
-}
-
-
-// What a copy makes of the seal on the meet of two bags: a seal lent on each side is lent, and a bare close()'s
-// is kept where no close() written beside it seals the other.
-export function joinSeals(out: any, a: any, b: any): void {
-  const sealed = [a, b].filter((v) => true === v.closed)
-  const dir = (v: any): boolean => true === v.dirSealed || true === v.dirUnder
-  const kept = sealed.filter((v) => true !== v.lent || dir(v))
-  out.lent = sealed.some((v) => true === v.lent) && sealed.every((v) => true === v.lent || true === v.dirSealed)
-  out.dirUnder = 0 < kept.length && kept.every(dir)
-  out.openUnder = true === a.openUnder || true === b.openUnder
 }
 
 

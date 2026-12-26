@@ -14,7 +14,7 @@ import {
 import { AontuContext } from '../ctx'
 import { unite } from '../unify'
 
-import { dropPendingMarkWrappers, sealChild, takes } from './SealVal'
+import { dropPendingMarkWrappers, joinSeals, sealChild, takes } from './SealVal'
 
 import {
   propagateMarks,
@@ -35,7 +35,7 @@ import { meetTemplates } from './RefVal'
 
 import { ConjunctVal, sealsMade, unmarkedTemplate } from './ConjunctVal'
 import { NilVal } from './NilVal'
-import { BagVal, keyTable, joinSeals, templateDeclares, templateKey, undecided } from './BagVal'
+import { BagVal, keyTable, templateDeclares, templateKey, undecided } from './BagVal'
 import { pendingMarkWrapper, spreadId, spreadWaits } from './Val'
 import { cmpCodePoint } from '../keyorder'
 import { bare } from '../rider'

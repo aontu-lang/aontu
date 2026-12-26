@@ -15,7 +15,7 @@ import {
 import { AontuContext } from '../ctx'
 import { unite } from '../unify'
 
-import { sealChild, takes } from './SealVal'
+import { joinSeals, sealChild, takes } from './SealVal'
 
 import {
   propagateMarks,
@@ -35,7 +35,7 @@ import {
 import { ConjunctVal, sealsMade, unmarkedTemplate } from './ConjunctVal'
 import { meetTemplates } from './RefVal'
 import { NilVal } from './NilVal'
-import { BagVal, joinSeals, templateDeclares, templateKey, undecided } from './BagVal'
+import { BagVal, templateDeclares, templateKey, undecided } from './BagVal'
 import { repathInstance, spreadId, spreadWaits } from './Val'
 import { markSpread } from '../provenance'
 import { joinRelates, relateText } from './PathVal'

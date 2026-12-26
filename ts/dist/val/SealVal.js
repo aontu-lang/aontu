@@ -9,6 +9,7 @@ exports.sealTree = sealTree;
 exports.sealBag = sealBag;
 exports.sealChild = sealChild;
 exports.bagOf = bagOf;
+exports.joinSeals = joinSeals;
 exports.fixSeals = fixSeals;
 exports.markedElement = markedElement;
 exports.plainCopy = plainCopy;
@@ -291,6 +292,16 @@ function liftMarks(v) {
         // The copy carries a held constraint without its type.
         return true === val.isConstraintKind && null != val.held ? val.held : val;
     }));
+}
+// What a copy makes of the seal on a meet of bags: a seal lent on each side is lent, and a bare close()'s
+// is kept where no close() written beside it seals the other.
+function joinSeals(out, a, b) {
+    const sealed = [a, b].filter((v) => true === v.closed);
+    const dir = (v) => true === v.dirSealed || true === v.dirUnder;
+    const kept = sealed.filter((v) => true !== v.lent || dir(v));
+    out.lent = sealed.some((v) => true === v.lent) && sealed.every((v) => true === v.lent || true === v.dirSealed);
+    out.dirUnder = 0 < kept.length && kept.every(dir);
+    out.openUnder = true === a.openUnder || true === b.openUnder;
 }
 // A copy stands at another place, so a seal its target's place made is a seal of the value there.
 function fixSeals(v) {

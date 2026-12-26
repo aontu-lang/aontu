@@ -3,7 +3,6 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.BagVal = void 0;
 exports.templateKey = templateKey;
-exports.joinSeals = joinSeals;
 exports.keyTable = keyTable;
 exports.putKey = putKey;
 exports.templateDeclares = templateDeclares;
@@ -34,9 +33,8 @@ class BagVal extends FeatureVal_1.FeatureVal {
         // Sealed by a bare close(), taking every term at its place (decision 44); the data, which it refuses.
         this.dirSealed = false;
         this.isData = false;
-        // Closed by a close() around the template that holds it, which a copy lifts (ruling 164).
+        // Closed by a close() around its template, or over a bare close() or an open(): a copy undoes each (ruling 164).
         this.lent = false;
-        // What a close() around it covers and a copy brings back: a bare close()'s seal, and an open().
         this.dirUnder = false;
         this.openUnder = false;
         this.optionalKeys = [];
@@ -232,8 +230,7 @@ function templateKey(cj, lent = true) {
         : true === cj.isConjunct ? cj.peg.filter((t) => true === t.isPendingLink) : [];
     return cj.canon + links.map((l) => '\x00' + l.tval.canon).join('') + seals(cj, '', lent);
 }
-// Each seal a value holds, by its place: a sealed bag, and a seal that arrives. With `lent`, a seal a copy
-// lifts from a template is told from one it keeps.
+// Each seal a value holds, by its place: a sealed bag, and a seal that arrives. `lent` tells one a copy lifts.
 function seals(v, at, lent) {
     const peg = v.peg;
     const kids = true === v.isMap ? Object.keys(peg).sort().map((k) => [k, peg[k]]) :
@@ -243,16 +240,6 @@ function seals(v, at, lent) {
     return (true === v.closed || true === v.arrives ? (lent && v.lent && !v.dirUnder ? '\x03' : '\x01') + at : '') +
         kids.map(([k, t]) => seals(t, at + '\x02' + k, lent)).join('') +
         (null == v.spread?.cj ? '' : seals(v.spread.cj, at + '\x02&', lent));
-}
-// What a copy makes of the seal on the meet of two bags: a seal lent on each side is lent, and a bare close()'s
-// is kept where no close() written beside it seals the other.
-function joinSeals(out, a, b) {
-    const sealed = [a, b].filter((v) => true === v.closed);
-    const dir = (v) => true === v.dirSealed || true === v.dirUnder;
-    const kept = sealed.filter((v) => true !== v.lent || dir(v));
-    out.lent = sealed.some((v) => true === v.lent) && sealed.every((v) => true === v.lent || true === v.dirSealed);
-    out.dirUnder = 0 < kept.length && kept.every(dir);
-    out.openUnder = true === a.openUnder || true === b.openUnder;
 }
 function keyTable() {
     return Object.create(null);

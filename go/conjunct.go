@@ -81,8 +81,8 @@ func templateKey(cj Val) string {
 	return key + sealsOf(cj, "", true)
 }
 
-// sealsOf is each seal a value holds, by its place: a sealed bag, and a seal that arrives. With lent, a
-// seal a copy lifts from a template is told from one it keeps.
+// sealsOf is each seal a value holds, by its place: a sealed bag, and a seal that arrives. lent tells one a
+// copy lifts.
 func sealsOf(v Val, at string, lent bool) string {
 	out := ""
 	seal := func(lifts bool) {

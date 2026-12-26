@@ -3773,12 +3773,17 @@ Example: `content("export const N = 1\n")`
 Deep copy of a value or referenced node. It clears the `type` and
 `hide` marks and any seal, at every depth, in a choice and a default
 too, of any argument, a literal's as a reference's, so the copy is
-visible and open. What `open()` holds stays held in the copy, and a seal
-written in a spread's template still closes each member that the
-template reaches. A call in
+visible and open. So `copy(close(v))` is `copy(v)` for any `v`, a map or
+a list with a template too, wherever the copy is written: the seal that
+[`close()`](#closed-values-close--open) puts on a template is lifted with
+the rest. What `open()` holds stays held in the copy, and a seal written
+in a spread's template still closes each member that the template
+reaches. A call in
 the argument reads its own arguments as it does outside a copy, and what
 it makes is copied. The definition holds it (`callTerm` in
-`spec/Aontu/Verdict.lean`), rows cp0 on of `test/spec/def-path.tsv`.
+`spec/Aontu/Verdict.lean`), rows cp0 on of `test/spec/def-path.tsv`, and
+rows `copy-opens-*` and `copy-keeps-*` of `test/spec/seal.tsv` hold both
+engines to what a copy does with a template.
 
 Example: `copy({a:1,b:2})`→`{a:1,b:2}`; `copy($.x)`
 
@@ -7949,6 +7954,24 @@ it open, and stops beneath where `open()` holds: with
 `%Deep = {x: {y:number}}`, `close(open(%Deep))` refuses a key beside `x`
 and admits one beside `y`. A path's copy of a sealed value takes the
 seal where the copy stands, its templates with it.
+
+`copy()` lifts the seal from the templates too, and the copy takes a new
+member and a new key in any member. The template still gives each member
+its keys, and a seal written in the template stays:
+
+```aontu
+y: close({ &: { a:1 }, b:a:1 })
+x: copy($.y) & { b:c:2 m:d:3 }
+```
+
+```json
+{"x":{"b":{"a":1,"c":2},"m":{"a":1,"d":3}},"y":{"b":{"a":1}}}
+```
+
+```
+copy(close({&: {a:1}})) & {m: {a:2}}          → error
+copy(close({&: close({a:1})})) & {m: {c:2}}   → error: closed
+```
 
 The definition's reader seals every literal map and list `close()`
 holds, a template among them, and marks the seal on a term that arrives

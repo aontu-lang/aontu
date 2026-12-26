@@ -39,6 +39,29 @@ func sealsOn(v Val) seals {
 	return seals{}
 }
 
+func (s *seals) seal(closed, dir, lent bool) {
+	s.lent = closed && (s.lent || (lent && (!s.closed || s.dirSealed)))
+	s.dirUnder = closed && (s.dirUnder || (s.dirSealed && !dir))
+	// A bare close() over a sealed bag adds no key to it.
+	s.dirSealed = closed && dir && (!s.closed || s.dirSealed)
+	s.closed, s.opened = closed, !closed
+}
+
+// lift is what copy() leaves of them on the value it makes, and reports whether it lifted a seal.
+func (s *seals) lift(path bool) bool {
+	was, kept := s.closed, !path && (s.dirSealed || s.dirUnder)
+	*s = seals{closed: kept, dirSealed: kept, opened: s.opened || s.openUnder}
+	return was && !kept
+}
+
+// giveBack is what they were in a template before a close() around it reached in.
+func (s *seals) giveBack() {
+	if s.lent {
+		s.closed, s.dirSealed = s.dirUnder, s.dirUnder
+		s.lent, s.dirUnder = false, false
+	}
+}
+
 func newSeal(closed bool) *SealVal {
 	v := &SealVal{closed: closed}
 	v.site.sp = unsited
@@ -185,13 +208,9 @@ func sealTree(v Val, closed, dir, tmpl, lent bool) bool {
 			sealTree(arm, false, false, false, false)
 		}
 	}
-	// A bare close() over a sealed bag adds no key to it.
 	switch b := v.(type) {
 	case *MapVal:
-		b.lent = closed && (b.lent || (lent && (!b.closed || b.dirSealed)))
-		b.dirUnder = closed && (b.dirUnder || (b.dirSealed && !dir))
-		b.dirSealed = closed && dir && (!b.closed || b.dirSealed)
-		b.closed, b.opened = closed, !closed
+		b.seal(closed, dir, lent)
 		if tmpl {
 			b.spread, again = sealedTemplate(b.spread)
 		}
@@ -206,10 +225,7 @@ func sealTree(v Val, closed, dir, tmpl, lent bool) bool {
 			b.dc = 0
 		}
 	case *ListVal:
-		b.lent = closed && (b.lent || (lent && (!b.closed || b.dirSealed)))
-		b.dirUnder = closed && (b.dirUnder || (b.dirSealed && !dir))
-		b.dirSealed = closed && dir && (!b.closed || b.dirSealed)
-		b.closed, b.opened = closed, !closed
+		b.seal(closed, dir, lent)
 		if tmpl {
 			b.spread, again = sealedTemplate(b.spread)
 		}
@@ -346,11 +362,7 @@ func copied(v Val, path bool) (Val, bool, bool) {
 	case *DisjunctVal:
 		each(n.peg)
 	case *MapVal:
-		sealed := n.closed
-		n.dirSealed = (n.dirSealed || n.dirUnder) && !path
-		n.opened, n.dirUnder, n.openUnder = n.opened || n.openUnder, false, false
-		n.closed, n.lent = n.dirSealed, false
-		opened = sealed && !n.closed
+		opened = n.lift(path)
 		for _, k := range n.keys {
 			n.peg[k] = member(n.peg[k])
 		}
@@ -358,11 +370,7 @@ func copied(v Val, path bool) (Val, bool, bool) {
 		n.spread = unlent(liftSpread(n.spread))
 	case *ListVal:
 		dropMarked(n)
-		sealed := n.closed
-		n.dirSealed = (n.dirSealed || n.dirUnder) && !path
-		n.opened, n.dirUnder, n.openUnder = n.opened || n.openUnder, false, false
-		n.closed, n.lent = n.dirSealed, false
-		opened = sealed && !n.closed
+		opened = n.lift(path)
 		each(n.peg)
 		ownArgs(n.spread)
 		n.spread = unlent(liftSpread(n.spread))
@@ -402,10 +410,7 @@ func unlent(t Val) Val {
 		if n.closed && !n.lent {
 			return n
 		}
-		if n.lent {
-			n.closed, n.dirSealed = n.dirUnder, n.dirUnder
-			n.lent, n.dirUnder = false, false
-		}
+		n.giveBack()
 		for _, k := range n.keys {
 			n.peg[k] = unlent(n.peg[k])
 		}
@@ -414,17 +419,14 @@ func unlent(t Val) Val {
 		if n.closed && !n.lent {
 			return n
 		}
-		if n.lent {
-			n.closed, n.dirSealed = n.dirUnder, n.dirUnder
-			n.lent, n.dirUnder = false, false
-		}
+		n.giveBack()
 		each(n.peg)
 		n.spread = unlent(n.spread)
 	}
 	return t
 }
 
-// joinSeals is what a copy makes of the seal on the meet of two bags: a seal lent on each side is lent, and a
+// joinSeals is what a copy makes of the seal on a meet of bags: a seal lent on each side is lent, and a
 // bare close()'s is kept where no close() written beside it seals the other.
 func joinSeals(a, b Val) (lent, dirUnder, openUnder bool) {
 	each, own := true, false

@@ -285,6 +285,50 @@ Rows: `bare-close-in-a-name` on in `test/spec/alias.tsv`,
 `vet-bare-close-in-a-name-seals-the-meet` on in `test/spec/vet.tsv`, and
 `export-name-with-a-bare-close` on in `test/spec/jsonschema.tsv`.
 
+### A copy opens a template that a `close()` around it closed
+
+Both engines (ruling 164 of the language refinement plan).
+`copy(close(v))` is `copy(v)` for any `v`, wherever the copy is written.
+`close()` closes the template under a map's or a list's `&:` with the
+rest, and `copy()` left that seal on: a new member took no key more,
+except in a copy written above a closed value that it could already
+read. It also lifted a seal written in the template from the members the
+closed value held, so the answer turned on the order there too. A copy
+lifts what the `close()` around a value closed, and nothing that the
+template itself writes. `close(copy(v))` closes what the copy gives.
+
+With `y: close({&: {a: 1}, b: {a: 1}})`:
+
+| Document | 0.77.1 | Now |
+|---|---|---|
+| `x: copy($.y) & {m: {c: 2}}`, below `y` | `closed` at `$.x.m.c` | `{"b":{"a":1},"m":{"a":1,"c":2}}` |
+| the same, above `y` | `{"b":{"a":1},"m":{"a":1,"c":2}}` | the same |
+| `x: copy($.y) & {m: {a: 2}}` | `scalar_value` at `$.x.m.a` | the same |
+| `x: close(copy($.y)) & {b: {c: 2}}` | `closed` at `$.x.b.c` | the same |
+
+And with a seal that the template or the value writes:
+
+| Document | 0.77.1 | Now |
+|---|---|---|
+| `y: close({&: close({a: 1}), b: {a: 1}})`, then `x: copy($.y) & {b: {c: 2}}` | `{"b":{"a":1,"c":2}}` | `closed` at `$.x.b.c` |
+| the same, `x` above `y` | `closed` at `$.x.b.c` | the same |
+| `%Y = close(close() & {b: 1})`, then `x: copy(%Y)`, with `{"x":{"c":2}}` as data | `valid` | `invalid` |
+| the same, `x` above `%Y` | `invalid` | the same |
+| `%Y = close(open({b: 1}))`, then `x: close({m: copy(%Y)}) & {m: {c: 1}}` | `closed` at `$.x.m.c` | `{"m":{"b":1,"c":1}}` |
+
+A path in a template that names a closed value, and a call that makes
+one, hold the members of a copy written above the template in `vet` too:
+with `C: close({a: 1})` and `t: {&: $.C, b: {a: 1}}` below `x: copy($.t)`,
+the data `{"x":{"b":{"c":2}}}` was `valid`, and is `invalid` as it is
+with the copy below.
+
+A copy written below the closed value has the hash and the JSON Schema
+export of one written above it now: they followed the order too. A
+lockfile that pins a package with such a copy needs `aontu sync` again.
+
+Rows: `copy-opens-*`, `copy-keeps-*` and `copy-of-a-closed-*` of
+`test/spec/seal.tsv`.
+
 ## 0.77.1 — 2026-12-25
 
 The defects found in 0.77.0, fixed in both engines, and the first
