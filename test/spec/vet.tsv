@@ -1962,3 +1962,6 @@ vet-bare-close-of-a-kind-below-a-name	verdict	%Y = {u: close() & map}\nx: %Y & {
 vet-bare-close-of-a-kind-in-an-arm	verdict	%Y = close() & (map | 2)\nx: %Y & {c: 1}	{"x": {"d": 1}}	{"verdict":"invalid"}
 vet-bare-close-of-a-map-kind-at-a-key	verdict	x: close() & map	{"x": {"d": 1}}	{"verdict":"valid"}
 vet-bare-close-of-a-kind-below-a-name-by-path	verdict	%Y = {u: close() & map}\nz: {u: {c: 1}}\nx: $.z & %Y	{"x": {"u": {"d": 1}}}	{"verdict":"invalid"}
+
+# Coverage names a declared name as it's written.
+vet-coverage-unused-name	vet	%T = {v: 1}\nt: 1	x: {m: 1}	{"coverage":{"checked":0,"declared":3,"leaves":1,"unchecked":["$.x"],"unused":["$.%T","$.t"],"vacuous":true},"findings":[],"opts":{"coverage":true},"truncated":false,"verdict":"valid"}

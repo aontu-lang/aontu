@@ -297,7 +297,8 @@ func spreadCloneFor(s Val, path []string, ctx *Ctx) Val {
 	}
 	switch s.(type) {
 	case *MapVal, *ListVal:
-		if !hasPathFunc(s) {
+		// A recursion's level stands at the member it is met at.
+		if !hasPathFunc(s) && !holdsRecurse(s) {
 			markSpread(s, ctx)
 			return s
 		}

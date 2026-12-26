@@ -377,6 +377,11 @@ and is `recursion_unexpanded` at `$.x`, as it was with `k?: $.x`.
 A path that names nothing and leads back nowhere is an `error` whatever
 the data, as before: `a: {b?: $.u}` with `u: {c: ..w}`.
 
+The Go engine reports such a level at the member or the element that
+opened it where a default's template holds the recursion. It printed an
+internal key there, and in the `unused` list of `vet --coverage` it
+printed a declared name as `$.%T@#2`, where TypeScript prints `$.%T`.
+
 Rows: the `relative-recursion` rows in `test/spec/vet.tsv`,
 `test/spec/recursion.tsv`, `test/spec/jsonschema.tsv` and
 `test/spec/pref.tsv`.
