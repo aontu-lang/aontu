@@ -835,6 +835,7 @@ func Vet(schemaSrc, dataSrc string, opts *VetOptions) VetReport {
 					groot:       schemaVal,
 					sroot:       schemaVal,
 					pairs:       newSubPairs(),
+					sealed:      map[Val]Val{},
 				}
 				admitted := false
 				for _, m := range rest {

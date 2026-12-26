@@ -42,6 +42,7 @@ abstract class BagVal extends FeatureVal {
   lent: boolean = false
   dirUnder: boolean = false
   openUnder: boolean = false
+  reshut?: boolean
   optionalKeys: string[] = []
 
   aliasKeys: string[] = []
@@ -305,7 +306,8 @@ function seals(v: any, at: string, lent: boolean): string {
     true === v.isPref ? [['', peg]] :
       true === v.isList || true === v.isConjunct || true === v.isDisjunct || true === v.isFunc ?
         peg.map((t: any, i: number) => [i, t]) : []
-  return (true === v.closed || true === v.arrives ? (lent && v.lent && !v.dirUnder ? '\x03' : '\x01') + at : '') +
+  return (true === v.isRecurse ? v.calls.join() : '') +
+    (true === v.closed || true === v.arrives ? (lent && v.lent && !v.dirUnder ? '\x03' : '\x01') + at : '') +
     kids.map(([k, t]) => seals(t, at + '\x02' + k, lent)).join('') +
     (null == v.spread?.cj ? '' : seals(v.spread.cj, at + '\x02&', lent))
 }

@@ -30,7 +30,7 @@ import { makeNilErr, AontuError } from '../err'
 import {
   top
 } from './top'
-import { meetTemplates } from './RefVal'
+import { lentAny, meetTemplates } from './RefVal'
 import { isRelative, leadsBack } from './RecurseVal'
 
 
@@ -206,7 +206,6 @@ class MapVal extends BagVal {
         exit = true
       }
 
-      // ensure determinism of unification
       else if (this.closed && peer.closed) {
         const peerkeys = Object.keys(peer.peg)
         const selfkeys = Object.keys(this.peg)
@@ -249,7 +248,6 @@ class MapVal extends BagVal {
         if (snap) spread_cj = snap
       }
 
-      // Always unify own children first
       for (let key in this.peg) {
         const child = this.peg[key]
         const declared = this.aliasKeys.includes(key)
@@ -280,6 +278,11 @@ class MapVal extends BagVal {
         }
         else if (!met && (member.isAbsent || undecided(member))) {
           oval = member
+        }
+        // A default's parent type has no template, and the peer's member met it.
+        else if (!met && lentAny(this.spread.cj) && peer instanceof MapVal &&
+          (peer.peg[key] as any)?._spr === spreadId(spread_cj)) {
+          oval = child
         }
         else {
           // No spread: the shared top, which nothing writes on.
@@ -486,6 +489,7 @@ class MapVal extends BagVal {
     out.lent = this.lent
     out.dirUnder = this.dirUnder
     out.openUnder = this.openUnder
+    out.reshut = this.reshut
     out.isData = this.isData
     out.optionalKeys = [...this.optionalKeys]
     out.aliasKeys = [...this.aliasKeys]

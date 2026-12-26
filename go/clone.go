@@ -197,7 +197,9 @@ func clonePathRec(v Val, path []string, deep bool) Val {
 	out.setMet(out, v.metBy(v))
 	if out != v {
 		setSprOn(out, sprOf(v))
+		out.(sprVal).setFits(v.(sprVal).getFits())
 		out.(sprVal).setSid(v.(sprVal).getSid())
+		out.(sprVal).setOrg(v.(sprVal).getOrg())
 	}
 	return out
 }

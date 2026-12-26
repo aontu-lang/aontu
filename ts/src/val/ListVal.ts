@@ -507,6 +507,7 @@ class ListVal extends BagVal {
     out.lent = this.lent
     out.dirUnder = this.dirUnder
     out.openUnder = this.openUnder
+    out.reshut = this.reshut
     out.isData = this.isData
     out.was = this.was
     out.told = this.told

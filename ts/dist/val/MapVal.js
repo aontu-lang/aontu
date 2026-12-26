@@ -154,7 +154,6 @@ class MapVal extends BagVal_1.BagVal {
                 out = peer.unify(this, te ? ctx.clone({ explain: (0, utility_1.ec)(te, 'PMC') }) : ctx);
                 exit = true;
             }
-            // ensure determinism of unification
             else if (this.closed && peer.closed) {
                 const peerkeys = Object.keys(peer.peg);
                 const selfkeys = Object.keys(this.peg);
@@ -183,7 +182,6 @@ class MapVal extends BagVal_1.BagVal {
                 if (snap)
                     spread_cj = snap;
             }
-            // Always unify own children first
             for (let key in this.peg) {
                 const child = this.peg[key];
                 const declared = this.aliasKeys.includes(key);
@@ -209,6 +207,11 @@ class MapVal extends BagVal_1.BagVal {
                 }
                 else if (!met && (member.isAbsent || (0, BagVal_1.undecided)(member))) {
                     oval = member;
+                }
+                // A default's parent type has no template, and the peer's member met it.
+                else if (!met && (0, RefVal_1.lentAny)(this.spread.cj) && peer instanceof MapVal &&
+                    peer.peg[key]?._spr === (0, Val_1.spreadId)(spread_cj)) {
+                    oval = child;
                 }
                 else {
                     // No spread: the shared top, which nothing writes on.
@@ -380,6 +383,7 @@ class MapVal extends BagVal_1.BagVal {
         out.lent = this.lent;
         out.dirUnder = this.dirUnder;
         out.openUnder = this.openUnder;
+        out.reshut = this.reshut;
         out.isData = this.isData;
         out.optionalKeys = [...this.optionalKeys];
         out.aliasKeys = [...this.aliasKeys];

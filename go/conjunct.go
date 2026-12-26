@@ -121,6 +121,8 @@ func sealsOf(v Val, at string, lent bool) string {
 		kids(n.peg)
 	case *DisjunctVal:
 		kids(n.peg)
+	case *RecurseVal:
+		out = strings.Join(n.calls, ",")
 	case *PrefVal:
 		out += sealsOf(n.peg, at+"\x02", lent)
 	}

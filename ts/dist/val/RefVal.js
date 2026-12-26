@@ -9,6 +9,7 @@ exports.landPaths = landPaths;
 exports.landedAt = landedAt;
 exports.landsOnly = landsOnly;
 exports.member = member;
+exports.lentAny = lentAny;
 exports.meetTemplates = meetTemplates;
 exports.asRead = asRead;
 exports.pendingCall = pendingCall;
@@ -288,8 +289,28 @@ function leadsOut(tmpl, root, named, depth = 0) {
     }, new Set());
     return out;
 }
+// A default's parent type holds any for a call, which a close() around it seals.
+function lentAny(t) {
+    return true === t?.isCloseFunc && true === t.lent && true === t.peg[0].isTop;
+}
+// A template still to be read that meets itself sealed: the sealed one, for met as two every level below meets both.
+function oneTemplate(a, b, ctx) {
+    if (lentAny(a) || lentAny(b)) {
+        return lentAny(a) ? b : a;
+    }
+    const lent = [a, b].find((t) => true === t.isCloseFunc && true === t.lent);
+    if (undefined === lent || (0, Val_1.originId)(a) !== (0, Val_1.originId)(b) || [a, b].some((t) => true === t.isMap || true === t.isList)) {
+        return undefined;
+    }
+    (0, Val_1.spreadId)(lent);
+    return lent.clone(ctx, { path: lent.path });
+}
 // Templates meet as one, but where a path leads out of either: there both stand, and each member reads them.
 function meetTemplates(a, b, ctx, why) {
+    const one = oneTemplate(a, b, ctx);
+    if (undefined !== one) {
+        return one;
+    }
     const [own, met] = [templateCopy(a, ctx), templateCopy(b, ctx)];
     if (![own, met].some((t) => leadsOut(t, ctx.root, new Set()))) {
         // However late they meet, each member makes a template's calls.
@@ -1182,6 +1203,6 @@ class RefVal extends FeatureVal_1.FeatureVal {
             this.prefix ? 'prefix' : '',
         ].filter(p => '' != p).join(',');
     }
-} /* node:coverage ignore next 17 */
+} /* node:coverage ignore next 18 */
 exports.RefVal = RefVal;
 //# sourceMappingURL=RefVal.js.map

@@ -383,6 +383,7 @@ class ListVal extends BagVal_1.BagVal {
         out.lent = this.lent;
         out.dirUnder = this.dirUnder;
         out.openUnder = this.openUnder;
+        out.reshut = this.reshut;
         out.isData = this.isData;
         out.was = this.was;
         out.told = this.told;

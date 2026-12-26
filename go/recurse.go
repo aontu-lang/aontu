@@ -122,7 +122,7 @@ func (r *RecurseVal) level(ctx *Ctx) Val {
 		asRead(level, false)
 		root = nil
 	}
-	level = r.underCalls(liftCopy(rereadAt(level, cp(r.path), rereadWaits, root), r.seals && !slices.Contains(r.calls, "copy")))
+	level = liftCopy(rereadAt(level, cp(r.path), rereadWaits, root), r.seals && !slices.Contains(r.calls, "copy"))
 	// Each level lifts as a default holding it does: read on its own first, before any data. The schema's own tree has
 	// the level's names under others, so they're read in this one.
 	names, lifting := ctx.names, ctx.lifting
@@ -135,7 +135,8 @@ func (r *RecurseVal) level(ctx *Ctx) Val {
 		held.resuper()
 		level = held.typeOver(ctx, true)
 	}
-	return level
+	// The calls go round the lift, as one still to be made has no parent type.
+	return r.underCalls(level)
 }
 
 // lift is the parent type of the recursion, which no path asks again: a level reads whatever its target comes to.
@@ -162,17 +163,57 @@ func (r *RecurseVal) uncopied() {
 	r.calls = slices.DeleteFunc(slices.Clone(r.calls), func(call string) bool { return "copy" == call })
 }
 
+// shuts is a bare close(), which seals the meet it is a term of.
+func shuts(t Val) bool {
+	f, ok := t.(*FuncVal)
+	_, seal := t.(*SealVal)
+	return seal || (ok && "close" == f.name && 0 == len(f.peg))
+}
+
+// openLater opens what a level still waits for once it is there, so that the level stays the map it is.
+func openLater(v Val) Val {
+	if DONE == v.Dc() {
+		return v
+	}
+	each := func(peg []Val) {
+		for i, t := range peg {
+			peg[i] = openLater(t)
+		}
+	}
+	switch n := v.(type) {
+	case *MapVal:
+		for _, k := range n.keys {
+			n.peg[k] = openLater(n.peg[k])
+		}
+	case *ListVal:
+		each(n.peg)
+	case *ConjunctVal:
+		if slices.ContainsFunc(n.peg, shuts) {
+			return openCall(v)
+		}
+		each(n.peg)
+	case *DisjunctVal:
+		each(n.peg)
+	case *PrefVal:
+		n.peg = openLater(n.peg)
+	case *RefVal, *FuncVal:
+		return openCall(v)
+	}
+	return v
+}
+
+func openCall(v Val) Val {
+	open := newFunc("open", []Val{v})
+	open.path = cp(v.vpath())
+	open.site.sp, open.site.spu, open.site.url, open.site.src = v.pos(), v.posu(), v.srcurl(), v.srctext()
+	return open
+}
+
 // underCalls is a level of the recursion, which the copy() and the open() around it reach as they reach any other value.
 func (r *RecurseVal) underCalls(level Val) Val {
 	if slices.Contains(r.calls, "open") {
-		if DONE != level.Dc() {
-			open := newFunc("open", []Val{level})
-			open.path = cp(level.vpath())
-			open.site.sp, open.site.spu, open.site.url, open.site.src = level.pos(), level.posu(), level.srcurl(), level.srctext()
-			level = open
-		} else {
-			sealBag(level, false, false, false)
-		}
+		sealBag(level, false, false, false)
+		level = openLater(level)
 	}
 	if slices.Contains(r.calls, "copy") {
 		return plainCopy(level, 1 != len(r.target) || !isAliasName(aliasBareName(r.target[0])))
@@ -541,12 +582,15 @@ func (r *RecurseVal) targetSpelling() string {
 	return "$." + strings.Join(segs, ".")
 }
 
-func (r *RecurseVal) Canon() string {
+func (r *RecurseVal) Canon() string { return r.spelled(nil) }
+
+// spelled: the calls lift seals, which the hash form writes and Canon leaves out.
+func (r *RecurseVal) spelled(under []string) string {
 	out := strings.Repeat("super(", r.lifted)
-	for _, call := range r.calls {
+	for _, call := range under {
 		out += call + "("
 	}
-	return out + r.targetSpelling() + strings.Repeat(")", r.lifted+len(r.calls))
+	return out + r.targetSpelling() + strings.Repeat(")", r.lifted+len(under))
 }
 
 func (r *RecurseVal) Gen(ctx *Ctx) (any, error) {

@@ -648,6 +648,7 @@ function vet(schemaSrc, dataSrc, opts) {
         coverage = vetCoverage(anchor, measured, options.coverageAt, schemaVal);
     }
     const lintFindings = [];
+    const lintCtx = schemaCtx.clone({ err: [], collect: true });
     (0, utility_1.walkBagVals)(anchor, (v, path) => {
         if (true === v.isDisjunct && Array.isArray(v.peg)) {
             const d = (0, subsume_1.effectiveDefault)(v);
@@ -656,7 +657,7 @@ function vet(schemaSrc, dataSrc, opts) {
                 const state = {
                     profile: 'values', findings: [],
                     generalUrl: schemaUrl, specificUrl: schemaUrl,
-                    groot: schemaVal, sroot: schemaVal, pairs: (0, subsume_1.newPairs)(),
+                    groot: schemaVal, sroot: schemaVal, gctx: lintCtx, sctx: lintCtx, pairs: (0, subsume_1.newPairs)(), sealed: new Map(),
                 };
                 // An alternative that waits for the data may yet admit the default.
                 const admitted = rest.some((m) => (0, unify_1.overOpen)(m) || (0, unify_1.holds)(m, waits) || 'yes' === (0, subsume_1.subsumeNode)(state, path, m, d));

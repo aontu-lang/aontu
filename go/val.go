@@ -187,7 +187,11 @@ type base struct {
 	lk      linkInfo
 	spr     Val
 	// sid: the template this is a copy of, by which its members know they have met it.
-	sid  Val
+	sid Val
+	// org: the template a sealed one came from.
+	org Val
+	// fits: the template, unsealed since, that this met sealed.
+	fits Val
 	pdep int8
 	// arms: the choice as written that this is the last arm of, where one it lost held a relative path.
 	arms *DisjunctVal
@@ -220,10 +224,14 @@ func (b *base) setMet(v Val, m *met) { b.metOf, b.met = v, m }
 
 func (b *base) setVpath(p []string) { b.path = p }
 
-func (b *base) getSpr() Val  { return b.spr }
-func (b *base) setSpr(s Val) { b.spr = s }
-func (b *base) getSid() Val  { return b.sid }
-func (b *base) setSid(s Val) { b.sid = s }
+func (b *base) getSpr() Val   { return b.spr }
+func (b *base) setSpr(s Val)  { b.spr = s }
+func (b *base) getFits() Val  { return b.fits }
+func (b *base) setFits(s Val) { b.fits = s }
+func (b *base) getSid() Val   { return b.sid }
+func (b *base) setSid(s Val)  { b.sid = s }
+func (b *base) getOrg() Val   { return b.org }
+func (b *base) setOrg(s Val)  { b.org = s }
 
 func (b *base) getPdep() int8  { return b.pdep }
 func (b *base) setPdep(p int8) { b.pdep = p }
@@ -238,8 +246,12 @@ type pdepVal interface {
 type sprVal interface {
 	getSpr() Val
 	setSpr(Val)
+	getFits() Val
+	setFits(Val)
 	getSid() Val
 	setSid(Val)
+	getOrg() Val
+	setOrg(Val)
 }
 
 func sprOf(v Val) Val {
@@ -267,6 +279,13 @@ func spreadID(cj Val) Val {
 		b.setSid(cj)
 	}
 	return b.getSid()
+}
+
+func originID(cj Val) Val {
+	if org := cj.(sprVal).getOrg(); nil != org {
+		return org
+	}
+	return spreadID(cj)
 }
 
 func setSprOn(v Val, s Val) {
