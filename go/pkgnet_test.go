@@ -1195,6 +1195,14 @@ func TestEditDeps(t *testing.T) {
 	if bad := EditDeps(app, DepEdit{Op: "add", Key: "corp.example/service", V: "1.4.2"}, w.opts); !strings.Contains(bad, "did not take") {
 		t.Fatal(bad)
 	}
+	// A second version for an entry leaves a file that does not evaluate.
+	write(t, pkgAon, "dep: {\"corp.example/service\": {v: \"1.4.2\"}}\n")
+	if bad := EditDeps(app, DepEdit{Op: "add", Key: "corp.example/service", V: "1.4.3"}, w.opts); !strings.Contains(bad, "did not take") {
+		t.Fatal(bad)
+	}
+	if "dep: {\"corp.example/service\": {v: \"1.4.2\"}}\n" != mustRead(t, pkgAon) {
+		t.Fatalf("not restored: %q", mustRead(t, pkgAon))
+	}
 	write(t, pkgAon, "dep: {}")
 	if bad := EditDeps(app, DepEdit{Op: "add", Key: "corp.example/service", V: "1.4.2"}, w.opts); "" != bad {
 		t.Fatal(bad)

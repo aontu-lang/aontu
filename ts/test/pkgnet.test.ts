@@ -1140,6 +1140,12 @@ describe('pkg-net', () => {
     Fs.writeFileSync(Path.join(app, 'pkg.aontu'), 'dep: {')
     Assert.match(editDeps(app, { op: 'add', key: 'corp.example/service', v: '1.4.2' }, options) as string,
       /did not take/)
+    // A second version for an entry leaves a file that does not evaluate.
+    Fs.writeFileSync(Path.join(app, 'pkg.aontu'), 'dep: {"corp.example/service": {v: "1.4.2"}}\n')
+    Assert.match(editDeps(app, { op: 'add', key: 'corp.example/service', v: '1.4.3' }, options) as string,
+      /did not take/)
+    Assert.equal(Fs.readFileSync(Path.join(app, 'pkg.aontu'), 'utf8'),
+      'dep: {"corp.example/service": {v: "1.4.2"}}\n')
     Fs.writeFileSync(Path.join(app, 'pkg.aontu'), 'dep: {}')
     Assert.equal(editDeps(app, { op: 'add', key: 'corp.example/service', v: '1.4.2' }, options), undefined)
     Assert.equal(Fs.readFileSync(Path.join(app, 'pkg.aontu'), 'utf8'),
