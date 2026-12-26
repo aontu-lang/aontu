@@ -325,7 +325,7 @@ describe('trust-include', () => {
     Assert.equal(answer(w.root, pinned('corp.example/x', 'w: "main"'),
       { trust: { include: { root: w.root } } }),
       '[aontu/package_invalid]: package file does not evaluate: ' + file +
-      ' (include_denied: include denied: ' + Path.join(w.dir, 'entry.txt') +
+      ' (include_denied: include denied: ' + srcPath(w.dir) + '/entry.txt' +
       ' (capability: root:' + w.root + '))')
     Assert.equal(answer(w.root, pinned('corp.example/x', 'w: "alt"'), {}), '{"x":{"w":"alt"}}')
   })
@@ -363,7 +363,7 @@ describe('trust-include', () => {
       Path.join(w.root, file) + ' (' + cause + ')'
     Assert.equal(at('x: @"corp.example/a"', { include: root, unpinned: true }),
       refused(vendored + 'a/pkg.aontu', 'include_denied: include denied: ' +
-        Path.join(w.dir, 'entry.txt') + ' (capability: root:' + w.root + ')'))
+        srcPath(w.dir) + '/entry.txt (capability: root:' + w.root + ')'))
     Assert.equal(at('x: @"corp.example/a"', { unpinned: true }), '{"x":{"w":"alt"}}')
 
     // So does a package file read for its lists.

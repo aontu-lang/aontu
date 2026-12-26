@@ -1186,8 +1186,8 @@ const SEAL_LOST = 'close() seals what this template makes where it is read, and 
     'a schema that declares its own properties; the schema admits keys the template does not declare';
 // The definition a held reference or a recursion names, where its path is written out.
 function heldTarget(v) {
-    const target = true === v.isRecurse ? v.target : true === v.isRef && true === v.absolute ?
-        v.peg : undefined;
+    const target = true === v.isRecurse && undefined === v.rel ? v.target :
+        true === v.isRef && true === v.absolute ? v.peg : undefined;
     return undefined !== target && target.every((t) => 'string' === typeof t) ? target : undefined;
 }
 // A sealed template that is no literal to read alone. A name or a path is its definition's $ref beside

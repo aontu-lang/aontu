@@ -360,7 +360,7 @@ function norm(terms, carried, lift) {
     const seen = new Set();
     return expand.filter((t) => {
         const key = true === t.isRecurse ?
-            '\u0000' + t.target.join('\u0000') :
+            '\u0000' + t.key :
             (true === t.isMatchFunc && true !== t.done) || (waitsDefault(t) && !(0, rider_1.rides)(t)) ? t.canon : undefined;
         return undefined === key || seen.size !== seen.add(key).size;
     });

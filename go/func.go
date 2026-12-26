@@ -1132,7 +1132,7 @@ func (f *FuncVal) resolve(ctx *Ctx, base []string, args []Val) Val {
 		out.path = cp(base)
 		return out
 	case "super":
-		return superOf(cp(base), args[0])
+		return superOf(cp(base), args[0], nil)
 	case "move":
 		if len(args) == 0 {
 			return makeNilErr(ctx, "arg", f, nil)
@@ -1161,7 +1161,12 @@ func (f *FuncVal) resolve(ctx *Ctx, base []string, args []Val) Val {
 	return makeNilErr(ctx, "func:"+f.name, f, nil)
 }
 
-func superOf(path []string, v Val) Val {
+type liftArm func(ref *RefVal) Val
+
+// superOf is the immediate parent type of a value. `arm` is the lift a default takes data by, whose recursion unfolds
+// where they reach it, and answers what a path left in it lifts to; a call the document wrote has none, and keeps
+// a recursion symbolic.
+func superOf(path []string, v Val, arm liftArm) Val {
 	switch tv := v.(type) {
 
 	// A failed argument is the failure: super(1 & 2) reports the
@@ -1170,6 +1175,12 @@ func superOf(path []string, v Val) Val {
 		return v
 
 	case *RecurseVal:
+		if nil != arm {
+			return tv.lift(path)
+		}
+		if 0 < tv.lifted {
+			return liftAt(path, tv, top())
+		}
 		nf := newFunc("super", []Val{clonePath(tv, cp(path))})
 		nf.path = cp(path)
 		nf.site.sp, nf.site.spu, nf.site.url, nf.site.src = tv.site.sp, tv.site.spu, tv.site.url, tv.site.src
@@ -1182,35 +1193,35 @@ func superOf(path []string, v Val) Val {
 		out.closed, out.dirSealed, out.lent = tv.closed, tv.dirSealed, tv.lent
 		out.optional = append([]string{}, tv.optional...)
 		if tv.spread != nil {
-			out.spread = superTemplate(append(cp(path), "&"), tv.spread)
+			out.spread = superTemplate(append(cp(path), "&"), tv.spread, arm)
 		}
 		for _, k := range tv.keys {
-			out.set(k, superOf(append(cp(path), k), tv.peg[k]))
+			out.set(k, superOf(append(cp(path), k), tv.peg[k], arm))
 		}
 		return out
 
 	case *ListVal:
 		elems := make([]Val, 0, len(tv.peg))
 		for i, e := range tv.peg {
-			elems = append(elems, superOf(append(cp(path), itoa(i)), e))
+			elems = append(elems, superOf(append(cp(path), itoa(i)), e, arm))
 		}
 		out := newList(elems)
 		out.path = cp(path)
 		out.site.sp, out.site.spu, out.site.url, out.site.src = tv.site.sp, tv.site.spu, tv.site.url, tv.site.src
 		out.closed, out.dirSealed, out.lent = tv.closed, tv.dirSealed, tv.lent
 		if tv.spread != nil {
-			out.spread = superTemplate(append(cp(path), "&"), tv.spread)
+			out.spread = superTemplate(append(cp(path), "&"), tv.spread, arm)
 		}
 		return out
 
 	case *PrefVal:
-		return superOf(path, tv.peg)
+		return superOf(path, tv.peg, arm)
 
 	case *DisjunctVal:
 		arms := make([]Val, 0, len(tv.peg))
 		seen := map[string]bool{}
 		for _, a := range tv.peg {
-			lift := superOf(path, a)
+			lift := superOf(path, a, arm)
 			if isTop(lift) {
 				return liftAt(path, tv, top())
 			}
@@ -1224,9 +1235,10 @@ func superOf(path []string, v Val) Val {
 			return liftAt(path, tv, arms[0])
 		}
 		out := newDisjunct(arms)
-		out.path = cp(path)
-		out.site.sp, out.site.spu, out.site.url, out.site.src = tv.site.sp, tv.site.spu, tv.site.url, tv.site.src
-		return out
+		if nil != arm {
+			besideRecursion(out)
+		}
+		return liftAt(path, tv, out)
 
 	case *ConstraintVal:
 		if tv.kind != KindTop {
@@ -1239,6 +1251,22 @@ func superOf(path []string, v Val) Val {
 			return liftAt(path, tv, newScalarKind(KindString))
 		}
 		return liftAt(path, tv, top())
+
+	case *RefVal:
+		if nil != arm {
+			if lift := arm(tv); nil != lift {
+				return liftAt(path, tv, lift)
+			}
+		}
+
+	case *ConjunctVal:
+		terms := make([]Val, len(tv.peg))
+		for i, t := range tv.peg {
+			terms[i] = superOf(path, t, arm)
+		}
+		if out := newConjunct(terms); nil != arm && besideRecursion(out) {
+			return liftAt(path, tv, out)
+		}
 
 	// A call here is one still waiting on a hole, and an unmade call's
 	// parent type is any, whatever its superior() says it would make.
@@ -1266,14 +1294,30 @@ func superOf(path []string, v Val) Val {
 	return liftAt(path, v, top())
 }
 
+// What stands beside a recursion in a lift, as a term or an arm, is no data for it to unfold against: such lifts,
+// met, would unfold against each other for ever.
+func besideRecursion(lift Val) bool {
+	var rec *RecurseVal
+	walkVals(lift, func(v Val) bool {
+		if r, ok := v.(*RecurseVal); ok && nil == rec {
+			rec = r
+		}
+		return nil == rec
+	}, map[Val]bool{})
+	if nil != rec {
+		markCopied(lift, rec.key())
+	}
+	return nil != rec
+}
+
 // A template written as `close(t)` lifts as `t` does, sealed still (ruling 105).
-func superTemplate(path []string, t Val) Val {
+func superTemplate(path []string, t Val, arm liftArm) Val {
 	if f, ok := t.(*FuncVal); ok && "close" == f.name && 1 == len(f.peg) {
-		lifted := newFunc("close", []Val{superOf(path, f.peg[0])})
+		lifted := newFunc("close", []Val{superOf(path, f.peg[0], arm)})
 		lifted.arrives, lifted.lent = f.arrives, f.lent
 		return liftAt(path, t, lifted)
 	}
-	return superOf(path, t)
+	return superOf(path, t, arm)
 }
 
 // A leaf super makes stands where the value it lifts did, as a container does.

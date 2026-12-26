@@ -285,6 +285,70 @@ Rows: `bare-close-in-a-name` on in `test/spec/alias.tsv`,
 `vet-bare-close-in-a-name-seals-the-meet` on in `test/spec/vet.tsv`, and
 `export-name-with-a-bare-close` on in `test/spec/jsonschema.tsv`.
 
+### A default over a recursive name takes data of its parent type at any depth
+
+Both engines (ruling 169, #1315). A lone default takes the data its value
+takes, or those its parent type takes. Where the default holds a recursive
+name, the engines left the parent type an unmade `super()` call, so data
+that override the default stayed `incomplete` with `mapval_no_gen`,
+whatever they held. The parent type of a recursive name is each level's own
+parent type now: the name unfolds one level where the data reach it, and
+that level is lifted. With `%t = {k: 1, b?: %t}` and `x: *{a: %t}`,
+`aontu vet` in its default mode answers:
+
+| Data | 0.77.1 | Now |
+|---|---|---|
+| `{"x": {"a": {"k": 2}}}` | `incomplete` | `valid` |
+| `{"x": {"a": {"k": 2, "b": {"k": 3}}}}` | `incomplete` | `valid` |
+| `{"x": {"a": {"b": {"k": 2}}}}` | `incomplete` | `incomplete`, for the `k` that `a` lacks |
+| `{"x": {"a": {"b": 1}}}` | `incomplete` | `invalid` |
+
+The same holds for a recursion in a list or a template, in an arm of a
+choice, through a second name, and through a path to a recursive `type()`.
+A recursive name as the template of a list the default holds, as in
+`x: *{a: [&: %t]}`, took any element, and refuses one outside its parent
+type. `aontu subsume` compares two such defaults by what the names lift to,
+where it called any two with names spelled alike equal. What `super($.N)`
+prints, and what it takes where a document writes it, stay as they were.
+
+Rows: `pref-lone-recursive-*` in `test/spec/pref.tsv`. Two rows of
+`test/spec/recursion.tsv` report the refusal as `empty`, at the default,
+where they reported `mapval_no_gen`.
+
+### A relative path back to its own template reads where each level stands
+
+Both engines (ruling 168, #1304). A template whose member names the
+template by a relative path, such as `t: type({v: integer, k?: ..t})`,
+recurses, and the path reads where each level stands. With `x: $.t`, the
+`..t` at `x.k` names `$.t`, and the one at `x.k.k` names `$.x.t`, which
+is nothing. The engines kept the path as written and never found what it
+named, so data that reached the second level were `incomplete`, and
+`valid` under `--partial`. They are `invalid` now, and evaluation
+refuses them:
+
+| Schema, with `x: $.t` | Data | 0.77.1 | Now |
+|---|---|---|---|
+| `t: type({v: integer, k?: ..t})` | `{"x": {"v": 1}}` | `valid` | `valid` |
+| `t: type({v: integer, k?: ..t})` | `{"x": {"v": 1, "k": {"v": 2}}}` | `incomplete`, `mapval_required` | `invalid`, `no_path` at `$.x.k.k` |
+| `t: type({v: integer, k?: ..t, t?: {w: integer}})` | `{"x": {"v": 1, "k": {"v": 2, "k": {"w": 3}}}}` | `incomplete`, `mapval_required` | `valid` |
+| `t: type({v: integer, j?: $.t, k?: ..t})` | `{"x": {"v": 1, "j": {"v": 2}}}` | `valid` | `invalid`, `no_path` at `$.x.j.k` |
+| `t: type({v: integer, k?: ..t & {w: 1}})` | `{"x": {"v": 1}}` | `valid` | `error`, `no_path` at `$.t.k.k` |
+
+In the last of them the schema itself writes at the level, so it is
+reached whatever the data. It holds for a `hide()`, a declared name, a
+plain member and a spread's template alike. A template that names itself
+from the top, `k?: $.t`, or by its name, `%T`, recurses as before, and is
+the way to write one that repeats. A path is printed as it was written,
+`..t`, where the canonical form showed `$...t`.
+
+It holds in a default too, whose parent type lifts each level: with
+`t: type({v: 1, k?: ..t})` and `x: *$.t`, the data `{v: 2}` are `valid`,
+and `{v: 2, k: {v: 3}}` are `no_path` at `$.x.k.k`.
+
+Rows: the `relative-recursion` rows in `test/spec/vet.tsv`,
+`test/spec/recursion.tsv`, `test/spec/jsonschema.tsv` and
+`test/spec/pref.tsv`.
+
 ### A copy opens a template that a `close()` around it closed
 
 Both engines (ruling 164 of the language refinement plan).

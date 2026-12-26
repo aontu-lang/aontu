@@ -47,6 +47,7 @@ export type Pairs = {
     settled: Map<string, Tri>;
     pending: Map<string, number>;
     unfolding: Set<string>;
+    lifts: Map<any, any>;
 };
 export declare function newPairs(): Pairs;
 export declare function pathText(path: string[]): string;

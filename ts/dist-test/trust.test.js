@@ -304,7 +304,7 @@ function firstCode(fn) {
         put(w.root, 'aontu_meta/vendor/corp.example/x/alt.aontu', 'w: "alt"\n');
         const file = Path.join(w.root, 'aontu_meta/vendor/corp.example/x/pkg.aontu');
         Assert.equal(answer(w.root, pinned('corp.example/x', 'w: "main"'), { trust: { include: { root: w.root } } }), '[aontu/package_invalid]: package file does not evaluate: ' + file +
-            ' (include_denied: include denied: ' + Path.join(w.dir, 'entry.txt') +
+            ' (include_denied: include denied: ' + (0, srcpath_1.srcPath)(w.dir) + '/entry.txt' +
             ' (capability: root:' + w.root + '))');
         Assert.equal(answer(w.root, pinned('corp.example/x', 'w: "alt"'), {}), '{"x":{"w":"alt"}}');
     });
@@ -336,7 +336,7 @@ function firstCode(fn) {
         const refused = (file, cause) => '[aontu/package_invalid]: package file does not evaluate: ' +
             Path.join(w.root, file) + ' (' + cause + ')';
         Assert.equal(at('x: @"corp.example/a"', { include: root, unpinned: true }), refused(vendored + 'a/pkg.aontu', 'include_denied: include denied: ' +
-            Path.join(w.dir, 'entry.txt') + ' (capability: root:' + w.root + ')'));
+            (0, srcpath_1.srcPath)(w.dir) + '/entry.txt (capability: root:' + w.root + ')'));
         Assert.equal(at('x: @"corp.example/a"', { unpinned: true }), '{"x":{"w":"alt"}}');
         // So does a package file read for its lists.
         const logo = 'x: @"./logo.png"';

@@ -132,6 +132,7 @@ class NilVal extends Val {
 
     out.primary = this.primary
     out.secondary = this.secondary
+    out.attempt = this.attempt
 
     out.msg = this.msg
     out.attempt = this.attempt

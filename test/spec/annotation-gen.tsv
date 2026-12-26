@@ -649,6 +649,10 @@ gen-custom-elided-element	errc	v: 1 & gen({custom: [_, ,]})	elided_value
 gen-custom-elided	errc	v: 1 & gen({custom: })	elided_value
 gen-custom-unknown-function	errc	v: "a" & gen({custom: nosuch(_)})	unknown_function
 gen-custom-bare-punct	errc	v: "a" & gen({custom: {b: 50%}})	bare_punct
+gen-custom-written-nil	errc	v: "a" & gen({custom: nil})	gen_custom
+gen-custom-written-nil-cause	err	v: "a" & gen({custom: nil})	stopped by:  literal_nil
+gen-custom-written-nil-member	errc	v: "a" & gen({custom: {b: nil}})	gen_custom
+gen-custom-written-nil-element	errc	v: 1 & gen({custom: [_, nil]})	gen_custom
 # Ruling 154: a refused value in the expression is that refusal, at its own
 # place, wherever the call stands.
 gen-custom-refused-elided-top	errc	v: "a" & gen({custom: })	elided_value

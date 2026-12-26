@@ -259,7 +259,7 @@ load-pkg-ext-both-table	gens	x:@"__FIXTURES__/pkgbothext/data.aontu"	{"x":{"conf
 # package's, and the project's own for an alias or for its lists. What
 # needs neither still reads.
 load-pkg-invalid-vendored	errc	x:@"__FIXTURES__/modinvalid/main.aontu"	package_invalid
-load-pkg-invalid-vendored-file	err	x:@"__FIXTURES__/modinvalid/main.aontu"	modinvalid/aontu_meta/vendor/corp.example/x/pkg.aontu (
+load-pkg-invalid-vendored-file	err	x:@"__FIXTURES__/modinvalid/main.aontu"	pkg.aontu (mapval_no_gen:
 load-pkg-invalid-vendored-cause	err	x:@"__FIXTURES__/modinvalid/main.aontu"	(mapval_no_gen: Cannot resolve value at path $.pkg.version)
 load-pkg-invalid-lists	errc	x:@"__FIXTURES__/pkginvalid/main.aontu"	package_invalid
 load-pkg-invalid-lists-cause	err	x:@"__FIXTURES__/pkginvalid/main.aontu"	(scalar_value: Cannot unify values at path $.dep.alias:x.v)

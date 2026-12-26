@@ -1472,8 +1472,8 @@ const SEAL_LOST = 'close() seals what this template makes where it is read, and 
 
 // The definition a held reference or a recursion names, where its path is written out.
 function heldTarget(v: any): string[] | undefined {
-  const target = true === v.isRecurse ? v.target : true === v.isRef && true === v.absolute ?
-    v.peg : undefined
+  const target = true === v.isRecurse && undefined === v.rel ? v.target :
+    true === v.isRef && true === v.absolute ? v.peg : undefined
   return undefined !== target && target.every((t: any) => 'string' === typeof t) ? target : undefined
 }
 

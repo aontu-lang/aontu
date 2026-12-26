@@ -641,7 +641,7 @@ func norm(terms []Val, carried *[]Val, lift bool) []Val {
 		if f, ok := t.(*FuncVal); ok && "match" == f.name && DONE != f.Dc() {
 			key = f.Canon()
 		} else if r, ok := t.(*RecurseVal); ok {
-			key = "\x00" + strings.Join(r.target, "\x00")
+			key = "\x00" + r.key()
 		} else if waitsDefault(t) && !rides(t) {
 			key = t.Canon()
 		}

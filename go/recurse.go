@@ -24,6 +24,12 @@ type RecurseVal struct {
 	xc int
 	// The path itself, while only a call that may answer without it leads back here: it's asked again on each pass.
 	reask *RefVal
+	// The relative path this is, which each level reads again where it stands.
+	rel *RefVal
+	// Copied by a path, to where the relative one would name another place.
+	away bool
+	// How many times each level is lifted to its parent type as it unfolds (ruling 169).
+	lifted int
 }
 
 func newRecurse(target []string, xc int) *RecurseVal {
@@ -88,16 +94,47 @@ func (r *RecurseVal) body(ctx *Ctx) Val {
 // level is one level of the definition, once it has assembled, as its own path copies it here.
 func (r *RecurseVal) level(ctx *Ctx) Val {
 	bodyv := r.body(ctx)
-	if nil == bodyv {
+	if nil == bodyv || (nil != r.rel && pendingCall(bodyv)) {
 		return nil
 	}
-	level := undeclared(liftCopy(instanceClone(bodyv, cp(r.path)), false))
+	level := undeclared(instanceClone(bodyv, cp(r.path)))
 	forceRootPath(level, cp(r.path))
 	// A body that sits deeper than this place takes its paths from the place, as a copy does.
 	if at := bodyv.vpath(); len(r.path) < len(at) && !slices.Contains(at, "&") {
 		setPaths(level, cp(r.path))
 	}
+	mode := rereadBack
+	if nil != r.rel {
+		asRead(level, false)
+		mode = rereadWaits
+	}
+	level = liftCopy(rereadAt(level, cp(r.path), mode), false)
+	// Each level lifts as a default holding it does: read on its own first, before any data. The schema's own tree has
+	// the level's names under others, so they're read in this one.
+	names, lifting := ctx.names, ctx.lifting
+	defer func() { ctx.names, ctx.lifting = names, lifting }()
+	for range r.lifted {
+		ctx.names, ctx.lifting = ctx.root, append(slices.Clip(lifting), r.key())
+		markCopied(level, r.key())
+		held := &PrefVal{peg: level}
+		held.path = cp(r.path)
+		held.resuper()
+		level = held.typeOver(ctx, true)
+	}
 	return level
+}
+
+// lift is the parent type of the recursion, which no path asks again: a level reads whatever its target comes to.
+func (r *RecurseVal) lift(path []string) Val {
+	out := *r
+	out.path, out.reask, out.dc = cp(path), nil, DONE
+	out.lifted++
+	return &out
+}
+
+// key tells one recursion from another: its target, and how often it's lifted.
+func (r *RecurseVal) key() string {
+	return itoa(r.lifted) + "\x00" + strings.Join(r.target, "\x00")
 }
 
 // asked is what the path comes to now: this recursion again, or a value that doesn't lead back.
@@ -120,6 +157,14 @@ func (r *RecurseVal) beside(peer Val, waits bool) Val {
 		out.setDc(DONE)
 	}
 	return out
+}
+
+// definition is what each level unfolds in a document, nil where a relative path makes the levels differ.
+func (r *RecurseVal) definition(root Val) Val {
+	if nil != r.rel {
+		return nil
+	}
+	return walkTarget(root, r.target)
 }
 
 // walkTarget descends a tree by the residual's absolute target path,
@@ -299,7 +344,7 @@ func unmarked(v Val) Val {
 }
 
 func (r *RecurseVal) sameTarget(p *RecurseVal) bool {
-	if len(r.target) != len(p.target) {
+	if r.lifted != p.lifted || len(r.target) != len(p.target) {
 		return false
 	}
 	for i, s := range r.target {
@@ -307,7 +352,7 @@ func (r *RecurseVal) sameTarget(p *RecurseVal) bool {
 			return false
 		}
 	}
-	return true
+	return (nil == r.rel) == (nil == p.rel) && (nil == r.rel || r.rel.sameAs(p.rel))
 }
 
 func (r *RecurseVal) Unify(peer Val, ctx *Ctx) Val {
@@ -343,8 +388,11 @@ func (r *RecurseVal) Unify(peer Val, ctx *Ctx) Val {
 	// CONCRETE STRUCTURE, or a kind or a scalar's bound, which pick the
 	// body's branch as structure does: expand one level against it. An expansion's own copy
 	// is not data, and waits for some: decision 7 of sketch/DEFINITION.0.md section 7.
-	key := strings.Join(r.target, "\x00")
-	if concrete && "" == peer.copiedBy() {
+	key := r.key()
+	// A lift waits in the place that holds it, which holds the data too, and in a lift of its own level, read before any.
+	within := 0 < r.lifted && (slices.Contains(ctx.lifting, key) ||
+		len(r.target) <= len(r.path) && slices.Equal(r.target, r.path[:len(r.target)]))
+	if concrete && "" == peer.copiedBy() && !within {
 		maxDepth := ctx.budgetDepth
 		if 0 == maxDepth {
 			maxDepth = maxUniteDepth
@@ -392,6 +440,9 @@ func (r *RecurseVal) targetSpelling() string {
 	for i, seg := range r.target {
 		segs[i] = aliasPathSegment(seg)
 	}
+	if nil != r.rel && !r.away {
+		return r.rel.Canon()
+	}
 	// A residual spells as the reference that made it, an alias by name.
 	if 1 == len(segs) && aliasNameRe.MatchString(segs[0]) {
 		return segs[0]
@@ -400,7 +451,7 @@ func (r *RecurseVal) targetSpelling() string {
 }
 
 func (r *RecurseVal) Canon() string {
-	return r.targetSpelling()
+	return strings.Repeat("super(", r.lifted) + r.targetSpelling() + strings.Repeat(")", r.lifted)
 }
 
 func (r *RecurseVal) Gen(ctx *Ctx) (any, error) {
@@ -490,19 +541,28 @@ type wayKey struct {
 	root, v Val
 	target  string
 	links   bool
+	written string
 }
 
-// waysBack follows each name or path v holds to what it names too, given the root.
-func waysBack(v Val, target []string, root Val, links bool) *ways {
+// waysBack follows each name or path v holds to what it names too, given the root. A relative path, given as `rel`, leads
+// back where it comes to one written alike; what only stands beside a recursion copies it.
+func waysBack(v Val, target []string, root Val, links bool, rel *RefVal) *ways {
 	out := &ways{held: map[string]int{}}
 	// The places followed, and how each was reached.
 	seen := map[string]int{}
-	name := aliasBareName(target[0])
-	named := links || (1 == len(target) && aliasRe.FindString(name) == name)
+	named := links || (1 == len(target) && isAliasName(aliasBareName(target[0])))
+	// Whether it's written as the path asked of is, and reached past a key or an element.
+	itself := func(path *RefVal, past bool) bool {
+		return nil == rel || past && nil != path && path.sameAs(rel)
+	}
+	// A path from the top to a place around it is a recursion of its own, which a relative one beside it copies.
+	inItself := func(v Val, at []string) bool {
+		return nil != rel && nil != at && around(at, v.vpath())
+	}
 	// `way` is how the walk came here, `inside` whether v is written in a call, and `each` whether in a template, whose
-	// calls are read at its members.
-	var follow func(v Val, way int, inside, each bool) bool
-	follow = func(v Val, way int, inside, each bool) bool {
+	// calls are read at its members. `past` is whether a key or an element lies between.
+	var follow func(v Val, way int, inside, each, past bool) bool
+	follow = func(v Val, way int, inside, each, past bool) bool {
 		if nil == v {
 			return false
 		}
@@ -515,17 +575,18 @@ func waysBack(v Val, target []string, root Val, links bool) *ways {
 		if each && written != v {
 			way, inside = max(way, wayHeld), true
 		}
-		within := func(e Val) bool { return follow(e, way, inside, each) }
+		within := func(e Val) bool { return follow(e, way, inside, each, past) }
+		member := func(e Val) bool { return follow(e, way, inside, each, true) }
 		// What the place it names reaches, as a name does.
 		reaches := func(at []string) bool {
-			key := strings.Join(at, "\x00")
+			key := fmt.Sprint(past, "\x00", strings.Join(at, "\x00"))
 			if was, any := seen[key]; nil == root || nil == at || (any && was <= way) {
 				return false
 			}
 			seen[key] = way
 			to := walkPlace(root, at)
 			out.called = out.called || nil == to
-			return follow(to, way, false, false)
+			return follow(to, way, false, false, past)
 		}
 		found := func(at string) bool {
 			if was, any := out.held[at]; inside && (!any || way < was) {
@@ -534,59 +595,94 @@ func waysBack(v Val, target []string, root Val, links bool) *ways {
 			out.called = out.called || wayOpen != way
 			return wayOpen == way
 		}
+		// A level the data has reached still leads where the path it read does.
+		if nil != rel && slices.ContainsFunc(v.rereads(), within) {
+			return true
+		}
 		back := false
 		switch n := v.(type) {
 		case *RecurseVal:
-			if !slices.Equal(n.target, target) {
+			if (nil == rel && nil != n.rel) || (nil == n.rel && inItself(n, n.target)) {
+				return false
+			}
+			if !slices.Equal(n.target, target) || !itself(n.rel, past) {
 				return reaches(n.target)
 			}
 			return found(writtenPlace(n))
 		case *RefVal:
-			if !n.spells(target) {
-				return reaches(n.namedPlace())
+			to := n.namedPlace()
+			if inItself(n, to) {
+				return false
+			}
+			back := n.spells(target)
+			if nil != rel && n.isRelative() {
+				to = n.plainRefPath()
+				back = slices.Equal(to, target)
+			}
+			if !back || !itself(n, past) {
+				return reaches(to)
 			}
 			return found(writtenPlace(n))
 		case *MapVal:
-			back = slices.ContainsFunc(n.keys, func(k string) bool { return within(n.peg[k]) }) ||
-				follow(n.spread, way, inside, true)
+			back = slices.ContainsFunc(n.keys, func(k string) bool { return member(n.peg[k]) }) ||
+				follow(n.spread, way, inside, true, true)
 		case *ListVal:
-			back = slices.ContainsFunc(n.peg, within) || follow(n.spread, way, inside, true)
+			back = slices.ContainsFunc(n.peg, member) || follow(n.spread, way, inside, true, true)
 		case *ConjunctVal:
 			back = slices.ContainsFunc(n.peg, within)
 		case *DisjunctVal:
 			back = slices.ContainsFunc(n.peg, within)
 		default:
 			given, how := answers(v)
+			if f, ok := v.(*FuncVal); ok && nil != rel && "maybe" == f.name {
+				given = nil
+			}
 			if each {
 				how = max(how, wayHeld)
 			}
 			back = slices.ContainsFunc(given, func(e Val) bool {
-				return follow(e, max(way, how), inside || wayOpen != how, each)
+				return follow(e, max(way, how), inside || wayOpen != how, each, past)
 			})
 		}
 		// A link's template is part of a name's body: the name inside it makes the body recursive.
 		return back || (named && slices.ContainsFunc(linkTemplates(v), within))
 	}
-	out.open = follow(v, wayOpen, false, false)
+	out.open = follow(v, wayOpen, false, false, false)
 	return out
 }
 
 // leadsBack tells whether what a path reads leads back to it. A way by a call may open as the pass makes the call: it's
 // looked for again. One by a call that may answer without this path is unsure until a settled pass changes nothing.
 func leadsBack(ctx *Ctx, rv *RefVal, v Val, target []string) (back, unsure bool) {
-	key := wayKey{ctx.root, v, strings.Join(target, "\x00"), rv.template}
+	var rel *RefVal
+	from := ""
+	if rv.isRelative() && !rv.spells(target) {
+		rel, from = rv, rv.Canon()
+		// A place still to assemble that the path stands in is one it leads back to.
+		if around(target, rv.path) && pendingCall(v) {
+			return true, false
+		}
+	}
+	key := wayKey{ctx.root, v, strings.Join(target, "\x00"), rv.template, from}
 	if open, known := ctx.ways[key]; known {
 		return open, false
 	}
-	found := waysBack(v, target, ctx.root, rv.template)
+	found := waysBack(v, target, ctx.root, rv.template, rel)
 	if nil != ctx.ways && (found.open || !found.called) {
 		ctx.ways[key] = found.open
 	}
 	held, any := found.held[writtenPlace(rv)]
-	any = any && (rv.absolute || nil != rv.froot)
 	back = found.open || (any && (wayHeld == held || ctx.still))
 	return back, any && !back
 }
+
+// around is whether a place lies around a path.
+func around(place, path []string) bool {
+	return len(place) < len(path) && slices.Equal(place, path[:len(place)])
+}
+
+// isRelative is whether a path starts from the map around it.
+func (rv *RefVal) isRelative() bool { return !rv.absolute && nil == rv.froot }
 
 // spells tells whether a path is written as these steps.
 func (rv *RefVal) spells(target []string) bool {
@@ -596,6 +692,37 @@ func (rv *RefVal) spells(target []string) bool {
 		same = same && ok && seg == target[i]
 	}
 	return same
+}
+
+// Whether what a value names comes back to a name on the way there; each name is followed once.
+func recurs(root, v Val, trail []string, done map[string]bool) bool {
+	found := false
+	walkVals(v, func(e Val) bool {
+		ref, ok := e.(*RefVal)
+		found = found || isRecurse(e)
+		if !ok || found {
+			return !found
+		}
+		if to := ref.namedPlace(); nil != to {
+			key := strings.Join(to, "\x00")
+			found = slices.Contains(trail, key)
+			if !found && !done[key] {
+				done[key] = true
+				found = recurs(root, walkTarget(root, to), append(cp(trail), key), done)
+			}
+		}
+		return !found
+	}, map[Val]bool{})
+	return found
+}
+
+// liftedAt is the lift of the recursion a template's name leads to, as the value it stands for is read at no member yet.
+func liftedAt(root Val, ref *RefVal) Val {
+	target := ref.namedPlace()
+	if nil == target || !recurs(root, ref, nil, map[string]bool{}) {
+		return nil
+	}
+	return ref.residual(target, 0, false).lift(ref.path)
 }
 
 // The place a name or an absolute path of plain steps names.
@@ -701,3 +828,6 @@ func bumpRecurse(v Val, xc int) {
 		}
 	}
 }
+
+// A bare alias name, whole.
+func isAliasName(name string) bool { return aliasRe.FindString(name) == name }

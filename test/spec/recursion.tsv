@@ -462,8 +462,8 @@ recursion-that-is-the-template-unmet	errc	T: type({v?: integer, n?: [&: $.T]})\n
 # A default of a mark, a mark of a mark, and a sealed template, each in either order.
 recursion-behind-a-default-of-a-type	gens	%T = {v?: integer, n?: *type(%T)}\nt: %T & {n: {v: 1, n: {v: 2}}}	{"t":{"n":{"n":{"v":2},"v":1}}}
 recursion-behind-a-default-of-a-type-use-first	gens	t: %T & {n: {v: 1, n: {v: 2}}}\n%T = {v?: integer, n?: *type(%T)}	{"t":{"n":{"n":{"v":2},"v":1}}}
-recursion-behind-a-default-of-a-type-refuses	errc	%T = {v?: integer, n?: *type(%T)}\nt: %T & {n: {v: 1, n: {v: x}}}	mapval_no_gen
-recursion-behind-a-default-of-a-type-refuses-use-first	errc	t: %T & {n: {v: 1, n: {v: x}}}\n%T = {v?: integer, n?: *type(%T)}	mapval_no_gen
+recursion-behind-a-default-of-a-type-refuses	errc	%T = {v?: integer, n?: *type(%T)}\nt: %T & {n: {v: 1, n: {v: x}}}	empty
+recursion-behind-a-default-of-a-type-refuses-use-first	errc	t: %T & {n: {v: 1, n: {v: x}}}\n%T = {v?: integer, n?: *type(%T)}	empty
 recursion-behind-a-type-of-a-hide	gens	%T = {v?: integer, n?: type(hide(%T))}\nt: %T & {n: {v: 1, n: {v: 2}}}	{"t":{"n":{"n":{"v":2},"v":1}}}
 recursion-behind-a-type-of-a-hide-use-first	gens	t: %T & {n: {v: 1, n: {v: 2}}}\n%T = {v?: integer, n?: type(hide(%T))}	{"t":{"n":{"n":{"v":2},"v":1}}}
 recursion-behind-a-type-of-a-hide-refuses	errc	%T = {v?: integer, n?: type(hide(%T))}\nt: %T & {n: {v: 1, n: {v: x}}}	no_scalar_unify
@@ -518,3 +518,23 @@ recursion-behind-sum-under-close-unmet-use-first	errc	t: %T\n%T = {v?: integer, 
 recursion-in-a-call-met-with-itself	gens	T: {v?: integer, n?: match(1, 1, $.T & $.T)}\nt: $.T & {v: 1, n: {v: 2}}	{"T":{},"t":{"n":{"v":2},"v":1}}
 recursion-of-a-default-beside-a-choice-met-with-an-empty-map	gens	T: *{a: 1, n?: $.T} | {a: integer, m?: $.T}\nt: $.T & {n: {}}	{"T":{"a":1},"t":{"a":1,"n":{"a":1}}}
 recursion-of-a-choice-of-scalars-met-with-a-kind-refused	errc	T: 1 | 2 | {n?: $.T}\nt: $.T & {n: integer}	disjunct_no_gen
+
+# A relative path that leads back to the template around it: the second
+# level reads where it stands, and names nothing.
+relative-recursion-type-first	gens	t: type({v: integer, k?: ..t})\nx: $.t\nx: {v: 1}	{"x":{"v":1}}
+relative-recursion-type-second	errc	t: type({v: integer, k?: ..t})\nx: $.t\nx: {v: 1, k: {v: 2}}	no_path
+relative-recursion-hide-first	gens	t: hide({v: integer, k?: ..t})\nx: $.t\nx: {v: 1}	{"x":{"v":1}}
+relative-recursion-hide-second	errc	t: hide({v: integer, k?: ..t})\nx: $.t\nx: {v: 1, k: {v: 2}}	no_path
+relative-recursion-name-first	gens	%T = {v: integer, k?: ..t}\nt: hide(%T)\nx: %T\nx: {v: 1}	{"x":{"v":1}}
+relative-recursion-name-second	errc	%T = {v: integer, k?: ..t}\nt: hide(%T)\nx: %T\nx: {v: 1, k: {v: 2}}	no_path
+relative-recursion-member-first	gens	t: {v: *0 | integer, k?: ..t}\nx: $.t\nx: {v: 1}	{"t":{"v":0},"x":{"v":1}}
+relative-recursion-member-second	errc	t: {v: *0 | integer, k?: ..t}\nx: $.t\nx: {v: 1, k: {v: 2}}	no_path
+relative-recursion-spread-first	gens	m: {&: {v: integer, k?: ..a}, a: {v: *2 | integer}}\nm: b: {v: 1}	{"m":{"a":{"v":2},"b":{"v":1}}}
+relative-recursion-spread-second	errc	m: {&: {v: integer, k?: ..a}, a: {v: *2 | integer}}\nm: b: {v: 1, k: {v: 2}}	no_path
+relative-recursion-list-first	gens	t: type({v: integer, ks?: [&: ...t]})\nx: $.t\nx: {v: 1, ks: [{v: 2}]}	{"x":{"ks":[{"v":2}],"v":1}}
+relative-recursion-list-second	errc	t: type({v: integer, ks?: [&: ...t]})\nx: $.t\nx: {v: 1, ks: [{v: 2, ks: [{v: 3}]}]}	no_path
+relative-recursion-canon-type	canon	t: type({v: integer, k?: ..t})\nx: $.t	{"t":{"k"?:..t,"v":integer},"x":{"k"?:..t,"v":integer}}
+relative-recursion-canon-copied	canon	t: {v: *0 | integer, k?: ..t}\nx: .t	{"t":{"k"?:..t,"v":*0|integer},"x":{"k"?:..t,"v":*0|integer}}
+relative-recursion-canon-member	canon	t: {k?: ..t}\ny: $.t.k	{"t":{"k"?:..t},"y":$.t}
+relative-recursion-beside-a-variable	errc	t: {j?: ..$K, k?: ..t}	unknown_var
+relative-recursion-has-no-definition-to-compare	subsume	t: type({v: integer, k?: ..t})\nx: $.t	t: type({v: integer, k?: ..t})\nx: $.t	{"findings":[{"actual":"..t","class":"compat","code":"sub_unresolved","expected":"..t","message":"a recursion whose definition its document does not hold","path":"$.t.k","severity":"error","sites":[{"col":26,"file":"general","len":1,"role":"general","row":1,"src":".","value":"..t"},{"col":26,"file":"specific","len":1,"role":"specific","row":1,"src":".","value":"..t"}]},{"actual":"..t","class":"compat","code":"sub_unresolved","expected":"..t","message":"a recursion whose definition its document does not hold","path":"$.x.k","severity":"error","sites":[{"col":26,"file":"general","len":1,"role":"general","row":1,"src":".","value":"..t"},{"col":26,"file":"specific","len":1,"role":"specific","row":1,"src":".","value":"..t"}]}],"verdict":"undecided"}

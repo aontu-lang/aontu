@@ -24,13 +24,14 @@ const BooleanVal_1 = require("./val/BooleanVal");
 const NullVal_1 = require("./val/NullVal");
 const PrefVal_1 = require("./val/PrefVal");
 const RecurseVal_1 = require("./val/RecurseVal");
+const SuperFuncVal_1 = require("./val/SuperFuncVal");
 const CloseFuncVal_1 = require("./val/CloseFuncVal");
 const DEFAULT_GENERAL_URL = 'general';
 const DEFAULT_SPECIFIC_URL = 'specific';
 function newPairs() {
     return {
         frames: [], running: new Map(), settled: new Map(), pending: new Map(),
-        unfolding: new Set(),
+        unfolding: new Set(), lifts: new Map(),
     };
 }
 function opaqueNote(g) {
@@ -517,8 +518,8 @@ function subsumeRecursion(state, path, g0, s0, g, s) {
     }
     const gr = true === g?.isRecurse ? g : undefined;
     const sr = true === s?.isRecurse ? s : undefined;
-    const gb = undefined === gr ? g0 : (0, RecurseVal_1.walkTarget)(state.groot, gr.target);
-    const sb = undefined === sr ? s0 : (0, RecurseVal_1.walkTarget)(state.sroot, sr.target);
+    const gb = undefined === gr ? g0 : unfold(state, true, gr);
+    const sb = undefined === sr ? s0 : unfold(state, false, sr);
     if (undefined === gb || undefined === sb) {
         record(state, 'sub_unresolved', path, g, s, 'a recursion whose definition its document does not hold');
         return 'undecided';
@@ -532,7 +533,7 @@ function subsumeRecursion(state, path, g0, s0, g, s) {
 // recursion inside names a definition its own document holds.
 function identical(g, s) {
     const h = (0, hcanon_1.hcanon)(g, true);
-    return h === (0, hcanon_1.hcanon)(s, true) && !/\$\.|%/.test(h);
+    return h === (0, hcanon_1.hcanon)(s, true) && !/\$\.|%|[:*|&(,[]\./.test(h);
 }
 const sideOf = (state, general) => general ?
     { root: state.groot, ctx: state.gctx, sealed: state.sealed } :
@@ -582,8 +583,20 @@ function placeBound(root, v, seen = new Set()) {
         placeBound(root, v.spread?.cj, seen);
 }
 // A recursion's definition in its own document, or the value itself.
-function unfold(root, v) {
-    return true === v?.isRecurse ? (0, RecurseVal_1.walkTarget)(root, v.target) : v;
+function unfold(state, general, v) {
+    if (true !== v?.isRecurse) {
+        return v;
+    }
+    const { root, ctx } = sideOf(state, general);
+    const lifts = state.pairs.lifts;
+    let body = v.definition(root);
+    for (let n = 0; undefined !== body && n < v.lifted; n++) {
+        if (!lifts.has(body)) {
+            lifts.set(body, (0, SuperFuncVal_1.superOf)(ctx, body, (ref) => (0, RecurseVal_1.recursionAt)(root, ref)?.lift(ctx)));
+        }
+        body = lifts.get(body);
+    }
+    return body;
 }
 // A pair of bags already under comparison is assumed to subsume, so a
 // recursion ends on the first pair it meets again (Amadio and Cardelli),
@@ -775,8 +788,8 @@ function subsumeDefaults(state, path, g, s) {
 // Walk both trees for default agreement wherever the specific side has one: at the node
 // itself and inside every corresponding bag child, each pair of bags walked once.
 function subsumeDefaultsWalk(state, path, g0, s0, seen) {
-    const g = unfold(state.groot, g0);
-    const s = unfold(state.sroot, s0);
+    const g = unfold(state, true, g0);
+    const s = unfold(state, false, s0);
     let out = subsumeDefaults(state, path, g, s);
     const bags = (true === g?.isMap && true === s?.isMap) || (true === g?.isList && true === s?.isList);
     const pair = g?.id + ' ' + s?.id;

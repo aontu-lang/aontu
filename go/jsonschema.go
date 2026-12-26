@@ -1802,6 +1802,9 @@ func schemaFromValInner(sc *schemaCtx, path []string, v Val) any {
 	// A reference the meet holds, in a template or at a recursion, is the
 	// definition it names.
 	case *RecurseVal:
+		if nil != t.rel {
+			break
+		}
 		if ref := schemaRefTo(sc, t.target); nil != ref {
 			sc.loseRead(path, []string{strings.Join(t.target, "\x00")})
 			return ref
@@ -2382,7 +2385,7 @@ func schemaSealedOut(sc *schemaCtx, path []string, r Val) any {
 		return schemaFromVal(sc, path, sealChild(bag, false, true, false))
 	}
 	sealed := bag
-	if !waysBack(bag, def.target, refs.root, links).open {
+	if !waysBack(bag, def.target, refs.root, links, nil).open {
 		sealed = sealChild(bag, false, true, false)
 	}
 	if sealed == bag || refs.sealing[def] {

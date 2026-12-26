@@ -309,7 +309,7 @@ class AontuError extends Error {
   }
 
   errs: () => NilVal[]
-} /* node:coverage ignore next 13 */
+} /* node:coverage ignore next 14 */
 
 
 export {

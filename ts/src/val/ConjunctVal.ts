@@ -475,7 +475,7 @@ function norm(terms: Val[], carried: Val[], lift: boolean): Val[] {
   const seen = new Set<string>()
   return expand.filter((t: any) => {
     const key: string | undefined = true === t.isRecurse ?
-      '\u0000' + t.target.join('\u0000') :
+      '\u0000' + t.key :
       (true === t.isMatchFunc && true !== t.done) || (waitsDefault(t) && !rides(t)) ? t.canon : undefined
     return undefined === key || seen.size !== seen.add(key).size
   })
