@@ -187,6 +187,10 @@ path-cycle-spread-over-another-match-spread-two-deep-k-2-l-1	verdict	k: integer\
 path-cycle-spread-over-another-match-spread-two-deep-k-1-l-1	verdict	k: integer\nl: integer\nx: match($.k, 2, {q: {&: {&: {b: .c, c: .b}}}}, {}) & match($.l, 2, {q: {r: {t: {}}}}, {})	{"k": 1, "l": 1}	{"verdict":"error"}
 path-cycle-spread-over-another-match-by-paths	verdict	k: integer\nl: integer\nx: match($.k, 2, {q: {&: {b: $.x.q.r.c, c: $.x.q.r.b}}}, {}) & match($.l, 2, {q: {r: {}}}, {})	{}	{"verdict":"error"}
 path-cycle-spread-over-the-same-choice-one-down	verdict	k: integer\nl: integer\nx: match($.k, 2, {q: {&: {b: .c, c: .b}}}, {}) & match($.k, 2, {q: {r: {}}}, {})	{}	{"verdict":"error"}
+path-cycle-members-over-two-choices-of-one-subject	verdict	k: integer\nx: match($.k, 2, {r: {b: $.x.r.c}}, {}) & match($.k, 3, {r: {c: $.x.r.b}}, {})	{"k": 1}	{"verdict":"error"}
+path-cycle-spread-over-two-choices-of-one-subject-no-data	verdict	k: integer\nx: match($.k, 2, {&: {b: .c, c: .b}}, {}) & match($.k, 3, {r: {}}, {})	{}	{"verdict":"error"}
+path-cycle-spread-over-two-choices-of-one-subject-k-2	verdict	k: integer\nx: match($.k, 2, {&: {b: .c, c: .b}}, {}) & match($.k, 3, {r: {}}, {})	{"k": 2}	{"verdict":"error"}
+path-cycle-spread-over-two-choices-of-one-subject-one-down	verdict	k: integer\nx: match($.k, 2, {q: {&: {b: .c, c: .b}}}, {}) & match($.k, 3, {q: {r: {}}}, {})	{"k": 3}	{"verdict":"error"}
 path-cycle-spread-over-a-member-beside-one-down	verdict	k: integer\nl: integer\nx: match($.k, 2, {q: {&: {b: .c, c: .b}}}, {}) & {q: {r: {}}}	{}	{"verdict":"error"}
 path-cycle-spread-beside-over-a-match-one-down	verdict	k: integer\nl: integer\nx: {q: {&: {b: .c, c: .b}}} & match($.l, 2, {q: {r: {}}}, {})	{}	{"verdict":"error"}
 path-recursion-spread-over-results-apart-one-down-no-data	verdict	k: integer\nl: integer\nx: match($.k, 2, {q: {&: {b: .c, c: .b}}}, {}) & match($.k, 2, {}, {q: {r: {}}})	{}	{"verdict":"incomplete"}
