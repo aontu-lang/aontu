@@ -51,6 +51,8 @@ func walkVals(v Val, visit func(Val) bool, seen map[Val]bool) {
 		for _, a := range n.peg {
 			walkVals(a, visit, seen)
 		}
+	case *ExpectVal:
+		walkVals(n.peg, visit, seen)
 	case *NilVal:
 		walkVals(n.primary, visit, seen)
 		walkVals(n.secondary, visit, seen)

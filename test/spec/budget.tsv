@@ -114,6 +114,116 @@ path-cycle-templates-that-choose-by-their-own-members	verdict	k: {n: integer}\nl
 path-recursion-an-address-a-string-or-a-path-spells	verdict	k: path()\nq: {a: match($.k, path("$.q.c"), $.q.b, 1), b: match($.k, path($.q.c), 1, $.q.a)}	{}	{"verdict":"incomplete"}
 path-cycle-filters-that-choose-by-their-own-members	verdict	v: integer\nq: {v: integer, a: match(filter([1, 2], ..v), close([2]), $.q.b, 1), b: match(filter([1, 2], $.v), close([2]), 1, $.q.a)}	{"v": 1, "q": {"v": 2}}	{"verdict":"error"}
 path-cycle-in-one-result-sited-there	err	k: integer\nx: match($.k, 2, {a: $.x.b, b: 1}, 3, {a: $.x.b, b: $.x.a}, {a: 1, b: $.x.a})	<no-file>:2:43
+# A spread in a result meets the members the schema puts beside it, so a
+# cycle it closes there is the schema's error, as with the member written
+# out (ruling 165). It has to close within one result too, and a member
+# the data alone supplies closes none of the schema's.
+path-cycle-written-in-one-result-no-data	verdict	k: integer\nx: match($.k, 2, {q: {b: $.y}}, {q: {b: 1}})\ny: $.x.q.b	{}	{"verdict":"error"}
+path-cycle-written-in-one-result-no-data-no-fill	verdict	k: integer\nx: match($.k, 2, {q: {b: $.y}}, {q: {b: 1}})\ny: $.x.q.b	{}	{"verdict":"error","opts":{"noFill":true}}
+path-cycle-written-in-one-result-no-data-partial	verdict	k: integer\nx: match($.k, 2, {q: {b: $.y}}, {q: {b: 1}})\ny: $.x.q.b	{}	{"verdict":"error","opts":{"partial":true}}
+path-cycle-written-in-one-result-k-1	verdict	k: integer\nx: match($.k, 2, {q: {b: $.y}}, {q: {b: 1}})\ny: $.x.q.b	{"k": 1}	{"verdict":"error"}
+path-cycle-written-in-one-result-k-1-no-fill	verdict	k: integer\nx: match($.k, 2, {q: {b: $.y}}, {q: {b: 1}})\ny: $.x.q.b	{"k": 1}	{"verdict":"error","opts":{"noFill":true}}
+path-cycle-written-in-one-result-k-1-partial	verdict	k: integer\nx: match($.k, 2, {q: {b: $.y}}, {q: {b: 1}})\ny: $.x.q.b	{"k": 1}	{"verdict":"error","opts":{"partial":true}}
+path-cycle-spread-in-one-result-no-data	verdict	k: integer\nx: match($.k, 2, {q: {}, &: {b: $.y}}, {q: {b: 1}})\ny: $.x.q.b	{}	{"verdict":"error"}
+path-cycle-spread-in-one-result-no-data-no-fill	verdict	k: integer\nx: match($.k, 2, {q: {}, &: {b: $.y}}, {q: {b: 1}})\ny: $.x.q.b	{}	{"verdict":"error","opts":{"noFill":true}}
+path-cycle-spread-in-one-result-no-data-partial	verdict	k: integer\nx: match($.k, 2, {q: {}, &: {b: $.y}}, {q: {b: 1}})\ny: $.x.q.b	{}	{"verdict":"error","opts":{"partial":true}}
+path-cycle-spread-in-one-result-k-1	verdict	k: integer\nx: match($.k, 2, {q: {}, &: {b: $.y}}, {q: {b: 1}})\ny: $.x.q.b	{"k": 1}	{"verdict":"error"}
+path-cycle-spread-in-one-result-k-1-no-fill	verdict	k: integer\nx: match($.k, 2, {q: {}, &: {b: $.y}}, {q: {b: 1}})\ny: $.x.q.b	{"k": 1}	{"verdict":"error","opts":{"noFill":true}}
+path-cycle-spread-in-one-result-k-1-partial	verdict	k: integer\nx: match($.k, 2, {q: {}, &: {b: $.y}}, {q: {b: 1}})\ny: $.x.q.b	{"k": 1}	{"verdict":"error","opts":{"partial":true}}
+path-cycle-spread-in-one-result-k-2	verdict	k: integer\nx: match($.k, 2, {q: {}, &: {b: $.y}}, {q: {b: 1}})\ny: $.x.q.b	{"k": 2}	{"verdict":"error"}
+path-cycle-spread-in-one-result-k-2-no-fill	verdict	k: integer\nx: match($.k, 2, {q: {}, &: {b: $.y}}, {q: {b: 1}})\ny: $.x.q.b	{"k": 2}	{"verdict":"error","opts":{"noFill":true}}
+path-cycle-spread-in-one-result-k-2-partial	verdict	k: integer\nx: match($.k, 2, {q: {}, &: {b: $.y}}, {q: {b: 1}})\ny: $.x.q.b	{"k": 2}	{"verdict":"error","opts":{"partial":true}}
+path-cycle-spread-outside-a-match	verdict	x: {q: {}, &: {b: $.y}}\ny: $.x.q.b	{}	{"verdict":"error"}
+path-cycle-spread-outside-a-match-no-fill	verdict	x: {q: {}, &: {b: $.y}}\ny: $.x.q.b	{}	{"verdict":"error","opts":{"noFill":true}}
+path-cycle-spread-outside-a-match-partial	verdict	x: {q: {}, &: {b: $.y}}\ny: $.x.q.b	{}	{"verdict":"error","opts":{"partial":true}}
+path-cycle-spread-a-path-names	verdict	k: integer\nw: {b: $.y}\nx: match($.k, 2, {q: {}, &: $.w}, {q: {b: 1}})\ny: $.x.q.b	{"k": 1}	{"verdict":"error"}
+path-cycle-spread-a-name-holds	verdict	%w = {b: $.y}\nk: integer\nx: match($.k, 2, {q: {}, &: %w}, {q: {b: 1}})\ny: $.x.q.b	{"k": 1}	{"verdict":"error"}
+path-cycle-spread-in-a-list	verdict	k: integer\nx: match($.k, 2, [{}, &: {b: $.y}], [{b: 1}])\ny: $.x.0.b	{"k": 1}	{"verdict":"error"}
+path-cycle-spread-two-deep	verdict	k: integer\nx: match($.k, 2, {q: {r: {}}, &: {&: {b: $.y}}}, {})\ny: maybe($.x.q.r.b)	{"k": 1}	{"verdict":"error"}
+path-cycle-spread-of-its-own-members	verdict	k: integer\nx: match($.k, 2, {q: {}, &: {b: .c, c: .b}}, {q: {b: 1}})	{"k": 1}	{"verdict":"error"}
+path-cycle-spread-over-an-optional-member	verdict	k: integer\nx: match($.k, 2, {q?: {}, &: {b: $.y}}, {q: {b: 1}})\ny: $.x.q.b	{"k": 1}	{"verdict":"error"}
+path-cycle-spread-over-a-member-beside-the-match	verdict	k: integer\nx: {q: {}} & match($.k, 2, {&: {b: $.y}}, {})\ny: $.x.q.b	{"k": 2}	{"verdict":"error"}
+path-cycle-spread-beside-the-match	verdict	k: integer\nx: {&: {b: $.y}} & match($.k, 2, {q: {}}, {})\ny: maybe($.x.q.b)	{"k": 1}	{"verdict":"error"}
+path-cycle-spread-and-member-by-two-choices	verdict	k: integer\nl: integer\nx: match($.k, 2, {q: {}}, {}) & match($.l, 2, {}, {&: {b: $.y}})\ny: maybe($.x.q.b)	{"k": 1, "l": 2}	{"verdict":"error"}
+path-recursion-spread-and-member-in-two-results-k-1	verdict	k: integer\nx: match($.k, 2, {q: {}}, {}) & match($.k, 2, {}, {&: {b: $.y}})\ny: maybe($.x.q.b)	{"k": 1}	{"verdict":"valid"}
+path-recursion-spread-and-member-in-two-results-k-2	verdict	k: integer\nx: match($.k, 2, {q: {}}, {}) & match($.k, 2, {}, {&: {b: $.y}})\ny: maybe($.x.q.b)	{"k": 2}	{"verdict":"valid"}
+path-recursion-spread-each-half-in-its-result-k-1	verdict	k: integer\nx: match($.k, 2, {q: {c: 1}, &: {b: .c}}, {q: {b: 1}, &: {c: .b}})	{"k": 1}	{"verdict":"valid"}
+path-recursion-spread-each-half-in-its-result-k-2	verdict	k: integer\nx: match($.k, 2, {q: {c: 1}, &: {b: .c}}, {q: {b: 1}, &: {c: .b}})	{"k": 2}	{"verdict":"valid"}
+path-recursion-spread-read-by-the-other-result-k-1	verdict	k: integer\nx: match($.k, 2, {q: {}, &: {b: $.y}}, {q: {b: 1}})\ny: match($.k, 2, 1, $.x.q.b)	{"k": 1}	{"verdict":"valid"}
+path-recursion-spread-read-by-the-other-result-k-2	verdict	k: integer\nx: match($.k, 2, {q: {}, &: {b: $.y}}, {q: {b: 1}})\ny: match($.k, 2, 1, $.x.q.b)	{"k": 2}	{"verdict":"valid"}
+path-recursion-spread-in-a-result-the-schema-leaves	verdict	k: 1\nx: match($.k, 2, {q: {}, &: {b: $.y}}, {q: {b: 1}})\ny: $.x.q.b	{}	{"verdict":"valid"}
+path-recursion-spread-in-a-result-the-schema-leaves-no-fill	verdict	k: 1\nx: match($.k, 2, {q: {}, &: {b: $.y}}, {q: {b: 1}})\ny: $.x.q.b	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+path-recursion-spread-in-a-result-the-schema-leaves-partial	verdict	k: 1\nx: match($.k, 2, {q: {}, &: {b: $.y}}, {q: {b: 1}})\ny: $.x.q.b	{}	{"verdict":"valid","opts":{"partial":true}}
+path-cycle-spread-in-the-result-the-schema-takes	verdict	k: 2\nx: match($.k, 2, {q: {}, &: {b: $.y}}, {q: {b: 1}})\ny: $.x.q.b	{}	{"verdict":"error"}
+path-recursion-spread-with-a-key-between	verdict	k: integer\nx: match($.k, 2, {q: {}, &: {b: $.y}}, {q: {b: 1}})\ny: {w: $.x.q.b}	{"k": 1}	{"verdict":"valid"}
+path-recursion-spread-with-a-key-between-no-fill	verdict	k: integer\nx: match($.k, 2, {q: {}, &: {b: $.y}}, {q: {b: 1}})\ny: {w: $.x.q.b}	{"k": 1}	{"verdict":"incomplete","opts":{"noFill":true}}
+path-recursion-spread-with-a-key-between-partial	verdict	k: integer\nx: match($.k, 2, {q: {}, &: {b: $.y}}, {q: {b: 1}})\ny: {w: $.x.q.b}	{"k": 1}	{"verdict":"valid","opts":{"partial":true}}
+path-recursion-spread-with-no-member-no-data	verdict	k: integer\nx: match($.k, 2, {&: {b: $.y}}, {q: {b: 1}})\ny?: $.x.q.b	{}	{"verdict":"incomplete"}
+path-recursion-spread-with-no-member-k-1	verdict	k: integer\nx: match($.k, 2, {&: {b: $.y}}, {q: {b: 1}})\ny?: $.x.q.b	{"k": 1}	{"verdict":"valid"}
+path-recursion-spread-with-no-member-a-data-member	verdict	k: integer\nx: match($.k, 2, {&: {b: $.y}}, {q: {b: 1}})\ny?: $.x.q.b	{"x": {"q": {}}}	{"verdict":"incomplete"}
+path-recursion-spread-with-no-member-k-1-a-data-member	verdict	k: integer\nx: match($.k, 2, {&: {b: $.y}}, {q: {b: 1}})\ny?: $.x.q.b	{"k": 1, "x": {"q": {}}}	{"verdict":"valid"}
+path-recursion-spread-with-no-member-k-2-a-data-member	verdict	k: integer\nx: match($.k, 2, {&: {b: $.y}}, {q: {b: 1}})\ny?: $.x.q.b	{"k": 2, "x": {"q": {}}}	{"verdict":"invalid"}
+path-recursion-spread-with-no-member-in-a-name	verdict	{%w = {c: 1}, k: {b: integer}} & match($.k, {b: 2}, {&: %w}, {})	{"k": {"b": 1}}	{"verdict":"valid"}
+path-cycle-spread-in-one-result-sited-there	err	k: integer\nx: match($.k, 2, {q: {}, &: {b: $.y}}, {q: {b: 1}})\ny: $.x.q.b	<no-file>:2:33
+path-cycle-spread-over-another-match-one-down-no-data	verdict	k: integer\nl: integer\nx: match($.k, 2, {q: {&: {b: .c, c: .b}}}, {}) & match($.l, 2, {q: {r: {}}}, {})	{}	{"verdict":"error"}
+path-cycle-spread-over-another-match-one-down-no-data-no-fill	verdict	k: integer\nl: integer\nx: match($.k, 2, {q: {&: {b: .c, c: .b}}}, {}) & match($.l, 2, {q: {r: {}}}, {})	{}	{"verdict":"error","opts":{"noFill":true}}
+path-cycle-spread-over-another-match-one-down-no-data-partial	verdict	k: integer\nl: integer\nx: match($.k, 2, {q: {&: {b: .c, c: .b}}}, {}) & match($.l, 2, {q: {r: {}}}, {})	{}	{"verdict":"error","opts":{"partial":true}}
+path-cycle-spread-over-another-match-one-down-k-2-l-2	verdict	k: integer\nl: integer\nx: match($.k, 2, {q: {&: {b: .c, c: .b}}}, {}) & match($.l, 2, {q: {r: {}}}, {})	{"k": 2, "l": 2}	{"verdict":"error"}
+path-cycle-spread-over-another-match-one-down-k-2-l-2-no-fill	verdict	k: integer\nl: integer\nx: match($.k, 2, {q: {&: {b: .c, c: .b}}}, {}) & match($.l, 2, {q: {r: {}}}, {})	{"k": 2, "l": 2}	{"verdict":"error","opts":{"noFill":true}}
+path-cycle-spread-over-another-match-one-down-k-2-l-2-partial	verdict	k: integer\nl: integer\nx: match($.k, 2, {q: {&: {b: .c, c: .b}}}, {}) & match($.l, 2, {q: {r: {}}}, {})	{"k": 2, "l": 2}	{"verdict":"error","opts":{"partial":true}}
+path-cycle-spread-over-another-match-one-down-k-2-l-1	verdict	k: integer\nl: integer\nx: match($.k, 2, {q: {&: {b: .c, c: .b}}}, {}) & match($.l, 2, {q: {r: {}}}, {})	{"k": 2, "l": 1}	{"verdict":"error"}
+path-cycle-spread-over-another-match-one-down-k-2-l-1-no-fill	verdict	k: integer\nl: integer\nx: match($.k, 2, {q: {&: {b: .c, c: .b}}}, {}) & match($.l, 2, {q: {r: {}}}, {})	{"k": 2, "l": 1}	{"verdict":"error","opts":{"noFill":true}}
+path-cycle-spread-over-another-match-one-down-k-2-l-1-partial	verdict	k: integer\nl: integer\nx: match($.k, 2, {q: {&: {b: .c, c: .b}}}, {}) & match($.l, 2, {q: {r: {}}}, {})	{"k": 2, "l": 1}	{"verdict":"error","opts":{"partial":true}}
+path-cycle-spread-over-another-match-one-down-k-1-l-1	verdict	k: integer\nl: integer\nx: match($.k, 2, {q: {&: {b: .c, c: .b}}}, {}) & match($.l, 2, {q: {r: {}}}, {})	{"k": 1, "l": 1}	{"verdict":"error"}
+path-cycle-spread-over-another-match-one-down-k-1-l-1-no-fill	verdict	k: integer\nl: integer\nx: match($.k, 2, {q: {&: {b: .c, c: .b}}}, {}) & match($.l, 2, {q: {r: {}}}, {})	{"k": 1, "l": 1}	{"verdict":"error","opts":{"noFill":true}}
+path-cycle-spread-over-another-match-one-down-k-1-l-1-partial	verdict	k: integer\nl: integer\nx: match($.k, 2, {q: {&: {b: .c, c: .b}}}, {}) & match($.l, 2, {q: {r: {}}}, {})	{"k": 1, "l": 1}	{"verdict":"error","opts":{"partial":true}}
+path-cycle-spread-over-another-match-two-down-no-data	verdict	k: integer\nl: integer\nx: match($.k, 2, {q: {s: {&: {b: .c, c: .b}}}}, {}) & match($.l, 2, {q: {s: {r: {}}}}, {})	{}	{"verdict":"error"}
+path-cycle-spread-over-another-match-two-down-k-2-l-2	verdict	k: integer\nl: integer\nx: match($.k, 2, {q: {s: {&: {b: .c, c: .b}}}}, {}) & match($.l, 2, {q: {s: {r: {}}}}, {})	{"k": 2, "l": 2}	{"verdict":"error"}
+path-cycle-spread-over-another-match-two-down-k-2-l-1	verdict	k: integer\nl: integer\nx: match($.k, 2, {q: {s: {&: {b: .c, c: .b}}}}, {}) & match($.l, 2, {q: {s: {r: {}}}}, {})	{"k": 2, "l": 1}	{"verdict":"error"}
+path-cycle-spread-over-another-match-two-down-k-1-l-1	verdict	k: integer\nl: integer\nx: match($.k, 2, {q: {s: {&: {b: .c, c: .b}}}}, {}) & match($.l, 2, {q: {s: {r: {}}}}, {})	{"k": 1, "l": 1}	{"verdict":"error"}
+path-cycle-spread-over-another-match-spread-two-deep-no-data	verdict	k: integer\nl: integer\nx: match($.k, 2, {q: {&: {&: {b: .c, c: .b}}}}, {}) & match($.l, 2, {q: {r: {t: {}}}}, {})	{}	{"verdict":"error"}
+path-cycle-spread-over-another-match-spread-two-deep-k-2-l-2	verdict	k: integer\nl: integer\nx: match($.k, 2, {q: {&: {&: {b: .c, c: .b}}}}, {}) & match($.l, 2, {q: {r: {t: {}}}}, {})	{"k": 2, "l": 2}	{"verdict":"error"}
+path-cycle-spread-over-another-match-spread-two-deep-k-2-l-1	verdict	k: integer\nl: integer\nx: match($.k, 2, {q: {&: {&: {b: .c, c: .b}}}}, {}) & match($.l, 2, {q: {r: {t: {}}}}, {})	{"k": 2, "l": 1}	{"verdict":"error"}
+path-cycle-spread-over-another-match-spread-two-deep-k-1-l-1	verdict	k: integer\nl: integer\nx: match($.k, 2, {q: {&: {&: {b: .c, c: .b}}}}, {}) & match($.l, 2, {q: {r: {t: {}}}}, {})	{"k": 1, "l": 1}	{"verdict":"error"}
+path-cycle-spread-over-another-match-by-paths	verdict	k: integer\nl: integer\nx: match($.k, 2, {q: {&: {b: $.x.q.r.c, c: $.x.q.r.b}}}, {}) & match($.l, 2, {q: {r: {}}}, {})	{}	{"verdict":"error"}
+path-cycle-spread-over-the-same-choice-one-down	verdict	k: integer\nl: integer\nx: match($.k, 2, {q: {&: {b: .c, c: .b}}}, {}) & match($.k, 2, {q: {r: {}}}, {})	{}	{"verdict":"error"}
+path-cycle-members-over-two-choices-of-one-subject	verdict	k: integer\nx: match($.k, 2, {r: {b: $.x.r.c}}, {}) & match($.k, 3, {r: {c: $.x.r.b}}, {})	{"k": 1}	{"verdict":"error"}
+path-cycle-spread-over-two-choices-of-one-subject-no-data	verdict	k: integer\nx: match($.k, 2, {&: {b: .c, c: .b}}, {}) & match($.k, 3, {r: {}}, {})	{}	{"verdict":"error"}
+path-cycle-spread-over-two-choices-of-one-subject-k-2	verdict	k: integer\nx: match($.k, 2, {&: {b: .c, c: .b}}, {}) & match($.k, 3, {r: {}}, {})	{"k": 2}	{"verdict":"error"}
+path-cycle-spread-over-two-choices-of-one-subject-one-down	verdict	k: integer\nx: match($.k, 2, {q: {&: {b: .c, c: .b}}}, {}) & match($.k, 3, {q: {r: {}}}, {})	{"k": 3}	{"verdict":"error"}
+path-cycle-spread-over-a-member-beside-one-down	verdict	k: integer\nl: integer\nx: match($.k, 2, {q: {&: {b: .c, c: .b}}}, {}) & {q: {r: {}}}	{}	{"verdict":"error"}
+path-cycle-spread-beside-over-a-match-one-down	verdict	k: integer\nl: integer\nx: {q: {&: {b: .c, c: .b}}} & match($.l, 2, {q: {r: {}}}, {})	{}	{"verdict":"error"}
+path-recursion-spread-over-results-apart-one-down-no-data	verdict	k: integer\nl: integer\nx: match($.k, 2, {q: {&: {b: .c, c: .b}}}, {}) & match($.k, 2, {}, {q: {r: {}}})	{}	{"verdict":"incomplete"}
+path-recursion-spread-over-results-apart-one-down-k-2-l-1	verdict	k: integer\nl: integer\nx: match($.k, 2, {q: {&: {b: .c, c: .b}}}, {}) & match($.k, 2, {}, {q: {r: {}}})	{"k": 2, "l": 1}	{"verdict":"valid"}
+path-recursion-spread-over-a-data-member-one-down	verdict	k: integer\nl: integer\nx: match($.k, 2, {q: {&: {b: .c, c: .b}}}, {})	{"k": 2, "l": 1, "x": {"q": {"r": {}}}}	{"verdict":"invalid"}
+path-cycle-spread-over-a-scalar-in-another-match-no-data	verdict	k: integer\nl: integer\nx: match($.k, 2, {r: {c: 1}}, {}) & match($.l, 2, {r: {&: {c: .c}}}, {})	{}	{"verdict":"error"}
+path-cycle-spread-over-a-scalar-in-another-match-k-2-l-2	verdict	k: integer\nl: integer\nx: match($.k, 2, {r: {c: 1}}, {}) & match($.l, 2, {r: {&: {c: .c}}}, {})	{"k": 2, "l": 2}	{"verdict":"error"}
+path-cycle-spread-over-a-scalar-in-another-match-k-2-l-1	verdict	k: integer\nl: integer\nx: match($.k, 2, {r: {c: 1}}, {}) & match($.l, 2, {r: {&: {c: .c}}}, {})	{"k": 2, "l": 1}	{"verdict":"error"}
+path-cycle-spread-over-a-scalar-in-another-match-k-1-l-1	verdict	k: integer\nl: integer\nx: match($.k, 2, {r: {c: 1}}, {}) & match($.l, 2, {r: {&: {c: .c}}}, {})	{"k": 1, "l": 1}	{"verdict":"error"}
+path-cycle-spread-over-a-scalar-in-one-result-no-data	verdict	k: integer\nl: integer\nx: match($.k, 2, {r: {c: 1, &: {c: .c}}}, {})	{}	{"verdict":"error"}
+path-cycle-spread-over-a-scalar-in-one-result-k-2-l-2	verdict	k: integer\nl: integer\nx: match($.k, 2, {r: {c: 1, &: {c: .c}}}, {})	{"k": 2, "l": 2}	{"verdict":"error"}
+path-cycle-spread-over-a-scalar-in-one-result-k-2-l-1	verdict	k: integer\nl: integer\nx: match($.k, 2, {r: {c: 1, &: {c: .c}}}, {})	{"k": 2, "l": 1}	{"verdict":"error"}
+path-cycle-spread-over-a-scalar-in-one-result-k-1-l-1	verdict	k: integer\nl: integer\nx: match($.k, 2, {r: {c: 1, &: {c: .c}}}, {})	{"k": 1, "l": 1}	{"verdict":"error"}
+path-recursion-spread-over-a-scalar-in-another-match-no-data	verdict	k: integer\nl: integer\nx: match($.k, 2, {r: {c: 1}}, {}) & match($.l, 2, {r: {&: {c: 1}}}, {})	{}	{"verdict":"incomplete"}
+path-recursion-spread-over-a-scalar-in-another-match-k-2-l-2	verdict	k: integer\nl: integer\nx: match($.k, 2, {r: {c: 1}}, {}) & match($.l, 2, {r: {&: {c: 1}}}, {})	{"k": 2, "l": 2}	{"verdict":"invalid"}
+path-recursion-spread-over-a-scalar-in-another-match-k-2-l-1	verdict	k: integer\nl: integer\nx: match($.k, 2, {r: {c: 1}}, {}) & match($.l, 2, {r: {&: {c: 1}}}, {})	{"k": 2, "l": 1}	{"verdict":"valid"}
+path-recursion-spread-over-a-scalar-in-another-match-k-1-l-1	verdict	k: integer\nl: integer\nx: match($.k, 2, {r: {c: 1}}, {}) & match($.l, 2, {r: {&: {c: 1}}}, {})	{"k": 1, "l": 1}	{"verdict":"valid"}
+path-cycle-spread-over-another-match-one-down-placed-there	err	k: integer\nl: integer\nx: match($.k, 2, {q: {&: {b: $.y}}}, {}) & match($.l, 2, {q: {r: {}}}, {})\ny: $.x.q.r.b	at path $.x.q.r.b
+path-cycle-spread-over-another-match-one-down-read-first	err	k: integer\nl: integer\ny: $.x.q.r.b\nx: match($.k, 2, {q: {&: {b: $.y}}}, {}) & match($.l, 2, {q: {r: {}}}, {})	at path $.y
+# A path that leads to the spread, or to the member it lands on, brings it along.
+path-cycle-spread-a-path-leads-to-no-data	verdict	k: integer\nx: $.w & {q: {}}\nw: match($.k, 2, {&: {b: $.y}}, {})\ny: $.x.q.b	{}	{"verdict":"error"}
+path-cycle-spread-a-path-leads-to-k-1	verdict	k: integer\nx: $.w & {q: {}}\nw: match($.k, 2, {&: {b: $.y}}, {})\ny: $.x.q.b	{"k": 1}	{"verdict":"error"}
+path-cycle-spread-a-path-leads-to-k-2	verdict	k: integer\nx: $.w & {q: {}}\nw: match($.k, 2, {&: {b: $.y}}, {})\ny: $.x.q.b	{"k": 2}	{"verdict":"error"}
+path-cycle-spread-a-path-leads-to-placed-there	err	k: integer\nx: $.w & {q: {}}\nw: match($.k, 2, {&: {b: $.y}}, {})\ny: $.x.q.b	at path $.x.q.b
+path-cycle-spread-over-a-member-a-path-leads-to-no-data	verdict	k: integer\nx: match($.k, 2, {&: {b: $.y}}, {}) & $.z\nz: match($.k, 3, {q: {}}, {})\ny: $.x.q.b	{}	{"verdict":"error"}
+path-cycle-spread-over-a-member-a-path-leads-to-k-1	verdict	k: integer\nx: match($.k, 2, {&: {b: $.y}}, {}) & $.z\nz: match($.k, 3, {q: {}}, {})\ny: $.x.q.b	{"k": 1}	{"verdict":"error"}
+path-recursion-spread-over-a-member-a-path-leads-to-in-the-other-result-no-data	verdict	k: integer\nx: match($.k, 2, {&: {b: $.y}}, {}) & $.z\nz: match($.k, 2, {}, {q: {}})\ny?: $.x.q.b	{}	{"verdict":"incomplete"}
+path-recursion-spread-over-a-member-a-path-leads-to-in-the-other-result-k-2	verdict	k: integer\nx: match($.k, 2, {&: {b: $.y}}, {}) & $.z\nz: match($.k, 2, {}, {q: {}})\ny?: $.x.q.b	{"k": 2}	{"verdict":"invalid"}
+# Answered at once, though each path leads further down its own place.
+path-cycle-in-paths-that-lead-into-their-own-place	verdict	k: integer\nx: match($.k, 2, *$.x.a.b | {b: 1, a: integer, &: "s"}, {a: $.x.a.b | ...y, b: {a: ...y, b: 1}, &: ...y})\ny: match($.k, 2, $.x.a.b, $.x.b.a & integer)	{}	{"verdict":"error"}
+# No cycle, and answered at once: nested spreads that many results share, then results taken more than 1000 ways.
+path-recursion-spread-nested-in-many-matches	verdict	j0: integer\nj1: integer\nj2: integer\nj3: integer\nj4: integer\nj5: integer\nx: match($.j0, 1, {b: {}, &: {b: {}, &: {b: {}, &: {b: {}, &: {b: {}, &: {b: {}, &: {b: {}, &: {b: {}, &: {b: {}, &: {b: {}, &: {b: {}, &: {b: {}, &: {}}}}}}}}}}}}}, {}) & match($.j1, 1, {b: {}, &: {b: {}, &: {b: {}, &: {b: {}, &: {b: {}, &: {b: {}, &: {b: {}, &: {b: {}, &: {b: {}, &: {b: {}, &: {b: {}, &: {b: {}, &: {}}}}}}}}}}}}}, {}) & match($.j2, 1, {b: {}, &: {b: {}, &: {b: {}, &: {b: {}, &: {b: {}, &: {b: {}, &: {b: {}, &: {b: {}, &: {b: {}, &: {b: {}, &: {b: {}, &: {b: {}, &: {}}}}}}}}}}}}}, {}) & match($.j3, 1, {b: {}, &: {b: {}, &: {b: {}, &: {b: {}, &: {b: {}, &: {b: {}, &: {b: {}, &: {b: {}, &: {b: {}, &: {b: {}, &: {b: {}, &: {b: {}, &: {}}}}}}}}}}}}}, {}) & match($.j4, 1, {b: {}, &: {b: {}, &: {b: {}, &: {b: {}, &: {b: {}, &: {b: {}, &: {b: {}, &: {b: {}, &: {b: {}, &: {b: {}, &: {b: {}, &: {b: {}, &: {}}}}}}}}}}}}}, {}) & match($.j5, 1, {b: {}, &: {b: {}, &: {b: {}, &: {b: {}, &: {b: {}, &: {b: {}, &: {b: {}, &: {b: {}, &: {b: {}, &: {b: {}, &: {b: {}, &: {b: {}, &: {}}}}}}}}}}}}}, {})	{}	{"verdict":"valid","opts":{"partial":true}}
+path-recursion-spread-in-many-ways	verdict	j0: integer\nj1: integer\nj2: integer\nj3: integer\nj4: integer\nj5: integer\nj6: integer\nj7: integer\nj8: integer\nj9: integer\nj10: integer\nj11: integer\nj12: integer\nj13: integer\nj14: integer\nj15: integer\nj16: integer\nj17: integer\nj18: integer\nj19: integer\nj20: integer\nx: match($.j0, 1, {b: {}}, 2, {&: {b: {}}}, {}) & match($.j1, 1, {&: {b: {}}}, 2, {&: {&: {b: {}}}}, {}) & match($.j2, 1, {&: {&: {b: {}}}}, 2, {b: {}}, {}) & match($.j3, 1, {b: {}}, 2, {&: {b: {}}}, {}) & match($.j4, 1, {&: {b: {}}}, 2, {&: {&: {b: {}}}}, {}) & match($.j5, 1, {&: {&: {b: {}}}}, 2, {b: {}}, {}) & match($.j6, 1, {b: {}}, 2, {&: {b: {}}}, {}) & match($.j7, 1, {&: {b: {}}}, 2, {&: {&: {b: {}}}}, {}) & match($.j8, 1, {&: {&: {b: {}}}}, 2, {b: {}}, {}) & match($.j9, 1, {b: {}}, 2, {&: {b: {}}}, {}) & match($.j10, 1, {&: {b: {}}}, 2, {&: {&: {b: {}}}}, {}) & match($.j11, 1, {&: {&: {b: {}}}}, 2, {b: {}}, {}) & match($.j12, 1, {b: {}}, 2, {&: {b: {}}}, {}) & match($.j13, 1, {&: {b: {}}}, 2, {&: {&: {b: {}}}}, {}) & match($.j14, 1, {&: {&: {b: {}}}}, 2, {b: {}}, {}) & match($.j15, 1, {b: {}}, 2, {&: {b: {}}}, {}) & match($.j16, 1, {&: {b: {}}}, 2, {&: {&: {b: {}}}}, {}) & match($.j17, 1, {&: {&: {b: {}}}}, 2, {b: {}}, {}) & match($.j18, 1, {b: {}}, 2, {&: {b: {}}}, {}) & match($.j19, 1, {&: {b: {}}}, 2, {&: {&: {b: {}}}}, {}) & match($.j20, 1, {&: {&: {&: {r: 1}}}}, {})\na: match($.j0, 1, ($.c), 1)\nc: match($.j0, 1, 1, $.a)	{}	{"verdict":"valid","opts":{"partial":true}}
 # A place is read once, however many paths lead to it, so choices that
 # double the ways to one close no cycle either.
 path-recursion-by-ways-that-double-at-each-choice	verdict	k0: integer\nk1: integer\nk2: integer\nk3: integer\nk4: integer\nk5: integer\nk6: integer\nk7: integer\nk: integer\nx0: match($.k0, 2, $.q.x1, ($.x1))\nx1: match($.k1, 2, $.q.x2, ($.x2))\nx2: match($.k2, 2, $.q.x3, ($.x3))\nx3: match($.k3, 2, $.q.x4, ($.x4))\nx4: match($.k4, 2, $.q.x5, ($.x5))\nx5: match($.k5, 2, $.q.x6, ($.x6))\nx6: match($.k6, 2, $.q.x7, ($.x7))\nx7: match($.k7, 2, $.q.x8, ($.x8))\nx8: match($.k, 2, {a: $.x0.b, b: 1}, {a: 1, b: $.x0.a})\nq: {x1: $.x1, x2: $.x2, x3: $.x3, x4: $.x4, x5: $.x5, x6: $.x6, x7: $.x7, x8: $.x8}	{}	{"verdict":"incomplete"}

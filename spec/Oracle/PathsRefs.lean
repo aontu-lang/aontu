@@ -355,32 +355,23 @@ def orderVerdict (i k : ℕ) : Verdict :=
 /-! Each order against each datum, one evaluation to a theorem: the nine
 together are more than one check holds in memory. -/
 
-set_option maxHeartbeats 1000000 in
-theorem orderVerdict_0_0 : orderVerdict 0 0 = .valid := by decide
+theorem orderVerdict_0_0 : orderVerdict 0 0 = .valid := by decide +kernel
 
-set_option maxHeartbeats 1000000 in
-theorem orderVerdict_0_1 : orderVerdict 0 1 = .valid := by decide
+theorem orderVerdict_0_1 : orderVerdict 0 1 = .valid := by decide +kernel
 
-set_option maxHeartbeats 1000000 in
-theorem orderVerdict_0_2 : orderVerdict 0 2 = .invalid := by decide
+theorem orderVerdict_0_2 : orderVerdict 0 2 = .invalid := by decide +kernel
 
-set_option maxHeartbeats 1000000 in
-theorem orderVerdict_1_0 : orderVerdict 1 0 = .valid := by decide
+theorem orderVerdict_1_0 : orderVerdict 1 0 = .valid := by decide +kernel
 
-set_option maxHeartbeats 1000000 in
-theorem orderVerdict_1_1 : orderVerdict 1 1 = .valid := by decide
+theorem orderVerdict_1_1 : orderVerdict 1 1 = .valid := by decide +kernel
 
-set_option maxHeartbeats 1000000 in
-theorem orderVerdict_1_2 : orderVerdict 1 2 = .invalid := by decide
+theorem orderVerdict_1_2 : orderVerdict 1 2 = .invalid := by decide +kernel
 
-set_option maxHeartbeats 1000000 in
-theorem orderVerdict_2_0 : orderVerdict 2 0 = .valid := by decide
+theorem orderVerdict_2_0 : orderVerdict 2 0 = .valid := by decide +kernel
 
-set_option maxHeartbeats 1000000 in
-theorem orderVerdict_2_1 : orderVerdict 2 1 = .valid := by decide
+theorem orderVerdict_2_1 : orderVerdict 2 1 = .valid := by decide +kernel
 
-set_option maxHeartbeats 1000000 in
-theorem orderVerdict_2_2 : orderVerdict 2 2 = .invalid := by decide
+theorem orderVerdict_2_2 : orderVerdict 2 2 = .invalid := by decide +kernel
 
 /-- The definition reads the three orders alike in the default mode:
 each is `valid` where the data supplies nothing, `valid` on the data

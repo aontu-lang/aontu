@@ -58,17 +58,17 @@ type cycleVia struct {
 }
 
 // A term at a place: `again` below a name it's read through once more, `inner` in an arm, a default, a call or a name,
-// `called` in a call that isn't a generator's source, `more` by a further way to what stands there already, `laid` in a
-// generator's template, `use` its uses of names, and the arguments it `asks` for, where the others stand as terms of
-// their own.
+// `called` in a call that isn't a generator's source, `more` by a further way to what stands there already, `raw` in a
+// result still to be taken or in a template, where no spread has met a member yet, `laid` in a template, `use` its uses
+// of names, and the arguments it `asks` for, where the others stand as terms of their own.
 type cycleTerm struct {
-	v                                      Val
-	took                                   []cycleTook
-	via                                    *cycleVia
-	again, made, inner, called, more, laid bool
-	use                                    string
-	asks                                   []int
-	steps                                  *cycleSteps
+	v                                           Val
+	took                                        []cycleTook
+	via                                         *cycleVia
+	again, made, inner, called, more, raw, laid bool
+	use                                         string
+	asks                                        []int
+	steps                                       *cycleSteps
 }
 
 // The members a place has for sure for what reads it so, in order, each with the arms that lead to it. A term leaves
@@ -81,9 +81,11 @@ type cycleSteps struct {
 	on            int
 }
 
-// What reads a place's members: a spread, or a source's `pack`, which takes a list's strings, or its `each`.
+// What reads a place's members: a spread, or one that has some still to meet, or a source's `pack`, which takes a
+// list's strings, or its `each`.
 const (
 	cycleLanding = iota
+	cycleUnmet
 	cycleTexts
 	cycleItems
 )
@@ -101,9 +103,22 @@ type cyclePlace struct {
 	terms []*cycleTerm
 	bare  [][]cycleTook
 	above []*cyclePlace
-	steps [3]*cycleSteps
+	steps [4]*cycleSteps
 	hands []cycleRead
+	leads *cycleLeads
 	on    int
+}
+
+// The terms that paths lead to, each with the arms that do, in order.
+type cycleLeads struct {
+	terms []*cycleLead
+	at    map[Val]*cycleLead
+	on    int
+}
+
+type cycleLead struct {
+	t    cycleTerm
+	ways [][]cycleTook
 }
 
 // A place read: by which reference, in a term at which place, whether a generator there hands it to its members, and
@@ -142,12 +157,13 @@ type cycleOpened struct {
 	said            bool
 }
 
-// How a search reads a settled tree: what a `match` opens to at a place, the members a generator there has, and its
-// template with the one it's handed.
+// How a search reads a settled tree: what a `match` opens to at a place, a generator's members, its template with the
+// one it's handed, and whether a waiting spread `lands`: not beside data, whose members close no cycle of the schema's.
 type cycleOpen struct {
 	match   func(f *FuncVal, at []string) *cycleOpened
 	members func(f *FuncVal, at []string) *cycleKids
 	hand    func(f *FuncVal, at []string, step string) Val
+	lands   bool
 }
 
 type cycleBy func(v Val, at []string, use string) int
@@ -159,7 +175,8 @@ type cycleName struct {
 }
 
 // `plain` is the graph with the choices not told apart, `arms` those in which something stands at a place, `stood`
-// whether anything does, `gone` whether it could be absent, `maybe` whether anything could, and `kept` what lists hold.
+// whether anything does, `gone` whether it could be absent, `maybe` whether anything could, `deep` how far down a path
+// may lead, `far` the steps left for that, and `kept` what lists hold.
 type cycleGraph struct {
 	root   Val
 	open   *cycleOpen
@@ -173,6 +190,8 @@ type cycleGraph struct {
 	stood  map[string]bool
 	gone   map[string]bool
 	maybe  *bool
+	deep   int
+	far    int
 	kept   map[*ListVal]*cycleKids
 	left   int
 	on     int
@@ -254,7 +273,7 @@ func resultCycle(ctx *Ctx, res Val) {
 		}
 		return filled[id]
 	}
-	if found := cycleClosed(res, &cycleOpen{match, members, hand}); nil != found {
+	if found := cycleClosed(res, &cycleOpen{match, members, hand, nil == ctx.ownroot}); nil != found {
 		makeNilErr(ctx, "path_cycle", found.ref, nil).path = cycleAsWritten(found.at)
 	}
 }
@@ -568,7 +587,8 @@ func (s *cycleSearch) next(follow cycleFollow) []*cycleFrame {
 func cycleGraphOf(root Val, open *cycleOpen, by cycleBy) *cycleGraph {
 	return &cycleGraph{root: root, open: open, by: by, names: cycleNames(root), held: map[Val]int{},
 		places: map[string]*cyclePlace{}, read: map[string][]cycleRead{}, arms: map[string][][]cycleTook{},
-		stood: map[string]bool{}, gone: map[string]bool{}, kept: map[*ListVal]*cycleKids{}, left: 100 * cycleLimit}
+		stood: map[string]bool{}, gone: map[string]bool{}, kept: map[*ListVal]*cycleKids{}, left: 100 * cycleLimit,
+		far: 100 * cycleLimit}
 }
 
 // Whether a place no walk down the document reaches, or a name's use, is still to be paid for: a chain of names or of
@@ -911,6 +931,7 @@ func (g *cycleGraph) place(path []string) *cyclePlace {
 		g.stand(at, *t)
 	}
 	g.openNames(at)
+	g.openPaths(at)
 	if nil != up {
 		at.above = up.above
 		if slices.ContainsFunc(up.terms, g.gives) {
@@ -927,12 +948,12 @@ func (g *cycleGraph) stand(at *cyclePlace, t cycleTerm) {
 	if t.more && !g.pays(1) {
 		return
 	}
-	v, asks, laid := t.v, []int{}, t.laid
+	v, asks, raw, laid := t.v, []int{}, t.raw, t.laid
 	put := func(kid Val, took []cycleTook, made, inner, call bool) {
 		if nil != kid {
 			u := t
 			u.v, u.took, u.made, u.inner, u.called = kid, took, made, t.inner || inner, t.called || call && !made
-			u.laid = laid
+			u.raw, u.laid = raw, laid
 			g.stand(at, u)
 		}
 	}
@@ -951,6 +972,7 @@ func (g *cycleGraph) stand(at *cyclePlace, t cycleTerm) {
 		}
 	}
 	opened := g.opens(v, at.path, t.laid)
+	raw = raw || nil != opened
 	switch n := v.(type) {
 	case *ConjunctVal:
 		for _, k := range n.peg {
@@ -1066,6 +1088,7 @@ func (g *cycleGraph) openNames(at *cyclePlace) {
 		if nil != name && 0 != up && g.pays(len(at.path)+1+t.via.len()>>8) {
 			more := *t
 			more.via, more.again, more.inner, more.called = t.via.within(key), t.again || 0 < up, true, true
+			more.raw = t.raw || nil != g.open
 			if own {
 				more.use = fmt.Sprint(t.use, ",", g.by(t.v, at.path, t.use))
 			}
@@ -1078,6 +1101,118 @@ func (g *cycleGraph) openNames(at *cyclePlace) {
 			}
 		}
 	}
+}
+
+// A path or a name that a settled tree still holds leads to what waits, which has yet to meet what stands beside it: so
+// it stands here too, for a template in it to land on that, but not again below itself (ruling 165).
+func (g *cycleGraph) openPaths(at *cyclePlace) {
+	if nil == g.open || !g.open.lands || 0 == g.holds(g.root)&cycleLands {
+		return
+	}
+	give := []*cycleTerm{}
+	for _, t := range at.terms {
+		_, ref := t.v.(*RefVal)
+		_, call := t.v.(*FuncVal)
+		if nil == t.asks && (ref || call || 0 < len(g.written(t.v).steps)) {
+			give = append(give, t)
+		}
+	}
+	out := cycleLeads{at: map[Val]*cycleLead{}}
+	for _, t := range give {
+		ref, ok := t.v.(*RefVal)
+		if !ok || 2 > len(give) {
+			continue
+		}
+		name, named := ref.aliasKey()
+		opened := named && slices.ContainsFunc(give, func(o *cycleTerm) bool { return 0 == o.via.through(name) })
+		to := g.target(ref, at.path)
+		if opened || nil == to {
+			continue
+		}
+		for _, o := range g.leading(to).terms {
+			if key := fmt.Sprintf("#%p", o.t.v); -1 == t.via.through(key) {
+				more := o.t
+				more.via, more.made, more.raw, more.more = t.via.within(key), t.made || o.t.made, true, true
+				g.lead(&out, more, t.took, o.ways)
+			}
+		}
+	}
+	for _, o := range out.terms {
+		for _, took := range o.ways {
+			t := o.t
+			t.took = took
+			at.terms = append(at.terms, &t)
+		}
+	}
+}
+
+func (g *cycleGraph) lead(to *cycleLeads, t cycleTerm, took []cycleTook, ways [][]cycleTook) {
+	had := to.at[t.v]
+	if nil == had {
+		had = &cycleLead{t: t}
+		to.at[t.v] = had
+		to.terms = append(to.terms, had)
+	}
+	if g.follows(1) {
+		for _, on := range g.along(took, ways) {
+			had.ways = cycleWidened(had.ways, on)
+		}
+	}
+}
+
+// The maps and lists that hold a path which a path to a place leads to: those there, and those the paths there, and
+// above, lead on to.
+func (g *cycleGraph) leading(path []string) *cycleLeads {
+	at := g.place(path)
+	if nil != at.leads {
+		g.asked(at.leads.on)
+		return at.leads
+	}
+	g.on++
+	out := &cycleLeads{at: map[Val]*cycleLead{}, on: g.on}
+	at.leads = out
+	next := []cycleWay{}
+	for _, t := range at.terms {
+		if ref, ok := t.v.(*RefVal); ok && nil == t.asks {
+			next = append(next, cycleWay{to: g.target(ref, path), took: t.took})
+		}
+		if isBag(t.v) && 0 != g.holds(t.v)&cyclePath {
+			g.lead(out, *t, nil, [][]cycleTook{t.took})
+		}
+	}
+	_, above := g.beyond(path)
+	// A path that leads into its own place leads ever further down, so a place further down than the last costs more.
+	for _, way := range append(next, above...) {
+		cost := 1
+		if len(path) < len(way.to) {
+			cost = 100
+		}
+		if g.on <= cycleLimit && nil != way.to && len(way.to) <= g.deepest() && g.follows(cost) {
+			for _, o := range g.leading(way.to).terms {
+				g.lead(out, o.t, way.took, o.ways)
+			}
+		}
+	}
+	g.whole(&out.on, func() { at.leads = nil })
+	return out
+}
+
+func (g *cycleGraph) follows(cost int) bool {
+	g.far -= cost
+	return 0 <= g.far
+}
+
+// How far down a path may lead: as far down the tree as its paths stand, with their own steps.
+func (g *cycleGraph) deepest() int {
+	if 0 == g.deep {
+		walkVals(g.root, func(v Val) bool {
+			if ref, ok := v.(*RefVal); ok {
+				g.deep = max(g.deep, len(ref.vpath())+len(ref.peg))
+			}
+			return true
+		}, map[Val]bool{})
+	}
+	return g.deep
 }
 
 // picks answers whether a name holds a choice, which the search tells apart at each use of it: its body stands there
@@ -1094,29 +1229,23 @@ func (g *cycleGraph) members(up *cyclePlace, step string) []*cycleTerm {
 	out := []*cycleTerm{}
 	for _, t := range up.terms {
 		call, _ := t.v.(*FuncVal)
-		add := func(kid Val, took []cycleTook, inner, more bool) {
+		add := func(kid Val, took []cycleTook, inner, more, laid bool) {
 			if inner {
 				took = g.given(took)
 			}
 			out = append(out, &cycleTerm{v: kid, took: took, via: t.via.within(""), again: t.again, more: more,
-				laid: t.laid || nil != call, use: t.use})
+				raw: t.raw || laid, laid: laid, use: t.use})
 		}
 		if kid := g.written(t.v).at[step]; nil != kid {
-			add(kid, t.took, t.inner, t.more)
+			add(kid, t.took, t.inner, t.more, t.laid)
 		}
 		for _, kid := range g.landing(t.v) {
 			_, bare := kid.(*RefVal)
-			var steps *cycleSteps
-			if nil == call {
-				steps = g.stepsAt(up, cycleLanding)
-			} else {
-				steps = g.madeBy(up.path, t)
-			}
-			for i, took := range g.along(t.took, steps.ways[step]) {
+			for i, took := range g.along(t.took, g.landsOn(up, t).ways[step]) {
 				if nil != call {
 					kid = g.handedTo(call, up.path, step)
 				}
-				add(kid, took, t.inner || !bare, t.more || 0 < i)
+				add(kid, took, t.inner || !bare, t.more || 0 < i, true)
 			}
 		}
 	}
@@ -1160,12 +1289,23 @@ func cycleAsWritten(path []string) []string {
 	return out
 }
 
-// A settled tree holds what its spreads landed.
 func (g *cycleGraph) landing(v Val) []Val {
-	if _, call := v.(*FuncVal); nil == g.open || call {
+	if _, call := v.(*FuncVal); nil == g.open || call || g.open.lands {
 		return cycleTemplates(v)
 	}
 	return nil
+}
+
+// The members a template lands on. In a settled tree a spread has met those beside it, but none that waits, and one a
+// waiting `match` holds has met none (ruling 165).
+func (g *cycleGraph) landsOn(at *cyclePlace, t *cycleTerm) *cycleSteps {
+	if _, call := t.v.(*FuncVal); call {
+		return g.madeBy(at.path, t)
+	}
+	if nil == g.open || t.raw {
+		return g.stepsAt(at, cycleLanding)
+	}
+	return g.stepsAt(at, cycleUnmet)
 }
 
 // Adds a way, unless one of those known takes no arm it doesn't. Past the limit any arms do.
@@ -1248,12 +1388,14 @@ func (g *cycleGraph) stepsAt(at *cyclePlace, mode int) *cycleSteps {
 // that is optional or could be hidden. An element after one that could leave has no place, but a path counts an absent
 // one. Says whether the term could leave out or move the members of those it's met with, as a spread's mark could.
 func (g *cycleGraph) stepsOf(path []string, t *cycleTerm, mode int, out *cycleSteps) bool {
-	took, source := t.took, cycleLanding != mode
+	took, source := t.took, cycleUnmet < mode
 	if t.inner {
 		took = g.given(took)
 	}
 	f, _ := t.v.(*FuncVal)
 	list := cycleIsList(t.v) || nil != f && "each" == f.name
+	_, isMap := t.v.(*MapVal)
+	met := cycleUnmet == mode && !t.raw && (isMap || cycleIsList(t.v))
 	marks := func(k Val) bool { return cycleMarked(k, true) }
 	veils := source && nil == f && slices.ContainsFunc(cycleTemplates(t.v), marks)
 	moves := veils
@@ -1262,7 +1404,7 @@ func (g *cycleGraph) stepsOf(path []string, t *cycleTerm, mode int, out *cycleSt
 		sure := !(hides || veils || t.made || optional)
 		out.unsure, moves = out.unsure || !sure, moves || list && !sure
 		for _, way := range ways {
-			if sure {
+			if sure && !met {
 				out.note(step, way)
 			} else if hides && !list {
 				out.hid.note(step, way)
@@ -1293,14 +1435,18 @@ func (g *cycleGraph) stepsOf(path []string, t *cycleTerm, mode int, out *cycleSt
 				to++
 			}
 			moved = moved || cycleMarked(e, true)
-			if sure && !moved && !source {
+			if sure && !moved && !source && !met {
 				out.note(itoa(i), took)
 			}
 		}
 	case *RefVal:
 		var from *cycleSteps
+		of := mode
+		if cycleUnmet == mode {
+			of = cycleLanding
+		}
 		if to := g.target(n, path); nil != to {
-			from = g.stepsAt(g.place(to), mode)
+			from = g.stepsAt(g.place(to), of)
 			if !t.made {
 				g.handOn(from, took, out)
 			}
@@ -1496,12 +1642,7 @@ func (g *cycleGraph) starts() [][]string {
 				if 0 == bits {
 					continue
 				}
-				var lands *cycleSteps
-				if _, call := t.v.(*FuncVal); call {
-					lands = g.madeBy(path, t)
-				} else {
-					lands = g.stepsAt(at, cycleLanding)
-				}
+				lands := g.landsOn(at, t)
 				own := nil != g.open && cycleHas(kid, func(k Val) bool { return selects(k) || cycleReadsMember(k) })
 				for _, step := range lands.keys {
 					as := step

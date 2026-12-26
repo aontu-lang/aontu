@@ -229,13 +229,10 @@ drops, so no tree is left to search. The last two wait for the data.
   settled it.
 - **#1274:** the definition is `incomplete` on `hide(…)` or `type(…)`
   around a whole document.
-- **#1275 is ruled, and not built:** a cycle a spread closes in one
-  result of a waiting `match` is the data's error in all three, where
-  the same member written out is the schema's. Ruling 165 of
-  `sketch/LANG-REFINEMENT-PLAN.0.md` makes it the schema's in all three.
-  In the definition a spread in a result is `Standing.waits`, and in the
-  engines the search after evaluation (`landing` in `ts/src/cycle.ts`,
-  `go/cycle.go`) reads no spread of a map.
+- **#1275 is ruled and built:** a cycle a spread closes in one result of
+  a waiting `match` is the schema's error in all three (decision 162).
+  Beside the data such a spread still waits, by `Under.late` in the
+  definition and by `land` in the engines' search after evaluation.
 - **#1277:** a `match` whose pattern waits for the data takes its
   default in the definition, where both engines wait.
 - **To file:** the last two rows of ruling 143's table.

@@ -5,7 +5,7 @@ import { describe, test } from 'node:test'
 import * as Assert from 'node:assert'
 
 import { Aontu } from '../dist/aontu'
-import { aliasCycle } from '../dist/cycle'
+import { aliasCycle, resultCycle } from '../dist/cycle'
 
 
 function refused(src: string): string | undefined {
@@ -96,6 +96,26 @@ describe('cycle-limits', () => {
     ].join('\n')
     Assert.equal(refused(doc(31)), 'path_cycle')
     Assert.equal(refused(doc(32)), undefined)
+  })
+
+  test('the-paths-to-a-spread-that-waits', () => {
+    // As evaluation leaves it: past the limit, the data has to take the result before the spread closes the cycle.
+    const doc = (links: number) => [
+      'k: integer',
+      'x: $.v0 & {q: {}}',
+      'y: $.x.q.b',
+      ...Array.from({ length: links }, (_, i) => `v${i}: $.v${i + 1}`),
+      `v${links}: match($.k, 2, {&: {b: $.y}}, {})`,
+    ].join('\n')
+    const settled = (src: string): string[] => {
+      const aontu = new Aontu()
+      const ctx: any = aontu.ctx({ src })
+      const root: any = aontu.parse(src)
+      resultCycle(ctx, root)
+      return ctx.err.map((err: any) => err.why)
+    }
+    Assert.deepEqual(settled(doc(998)), ['path_cycle'])
+    Assert.deepEqual(settled(doc(999)), [])
   })
 
   test('places-that-take-their-members-from-each-other', () => {

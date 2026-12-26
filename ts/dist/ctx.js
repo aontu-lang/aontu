@@ -19,6 +19,11 @@ class AontuContext {
         this.tmpl = false;
         // A verdict is on the schema as written, so what only a copy reads counts in it too.
         this.judged = false;
+        // The data are still to come, or meet the schema here: a check over a field with no value waits for one.
+        this.awaits = false;
+        this._finds = [];
+        this.member = false;
+        this.keeps = false;
         this.vars = {};
         this.probe = false;
         this.root = cfg.root;
@@ -134,7 +139,7 @@ class AontuContext {
     view(places) {
         const it = this;
         const reads = [it.settle, it.still, it.aside, it.tmpl, it.judged, it._starred, it._apart, it.argsnap, it.argseen,
-            it.checkArg, it._callAt, it._meetsHeld, it._matchRead, it.feeds?.join('\u0000')];
+            it.checkArg, it.member, it._callAt, it._meetsHeld, it._matchRead, it.feeds?.join('\u0000')];
         return REFUSED === places[0] ? [...reads, this._armAt, this._restAt, this._besideAt] : [...reads,
             ...places.filter((to) => to.startsWith('\u0002')).map((to) => this._asking.has(to.slice(1))),
             ...heldAbove(this._armAt, places), ...heldAbove(this._restAt, places),
@@ -197,6 +202,20 @@ class AontuContext {
         const ctx = Object.create(this);
         ctx.aside = true;
         ctx.tmpl = tmpl;
+        return ctx;
+    }
+    // The context a member is found by a trial in, and none where that trial is being made.
+    finding(at) {
+        if (this._finds.some(([terms, part]) => terms === at[0] && part === at[1])) {
+            return undefined;
+        }
+        const ctx = Object.create(this);
+        ctx._finds = [...this._finds, at];
+        return ctx;
+    }
+    asWritten() {
+        const ctx = Object.create(this);
+        ctx.awaits = false;
         return ctx;
     }
     starred() {

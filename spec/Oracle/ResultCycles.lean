@@ -37,9 +37,10 @@ a result or not. A generator whose source leads beneath its place
 through a result, or in a result of a `match` the source is, is a
 cycle, and so is one a result holds (ruling 139); and a path that steps
 through another path reads what that one names. A template in a result reads
-at its members once the data takes the result, so a cycle it closes is
-the data's, a path or a map; one the document writes, a path to a
-waiting `match` or to a member it supplies, reads there already. A
+at the result's members before the data takes it, a path or a map, so a
+cycle it closes there is the schema's error too (`spreadCycleCases`), as
+is one the document writes, a path to a waiting `match` or to a member it
+supplies. A
 document that is a list, a rider or a `match` holds the rule as a map
 does, before any `match` waits too: names that read each other, a
 member that reads itself, and a generator whose source leads beneath
@@ -224,8 +225,198 @@ def resultCycleCases : List (Decls × Val × Data) :=
     ([], lst [c .pack [at0 ["a"], v1]], jl [dm []]),
     ([], .ride .deprecate (m [("x", y), ("y", p ["x"])]) [], dm [])]
 
+/-- A cycle a spread closes in one result of a waiting `match` is the
+schema's error, as the same cycle is with the member written out
+(decision 162): with no data and beside data that takes either result,
+where the default holds it, where the template is a path, a name's body
+or a relative path, where the whole result is a name or a path, in a
+list, a level down, in a spread's own spread, where the template's
+members read each other or the member's own, where the member is
+optional, where a rider or a mark rides the result, and through another
+path, and so where the reader alone is a `match` and the spread stands
+outside one. The member may stand beside the `match` or in another one's
+result, and so may the spread, a level down or more, but not each in
+another result of one choice. A generator beside the spread may make it.
+No member closes none, though the data give one. Nor does a result the
+schema leaves, one the reader's own result leaves, a key between, or a
+key that a `match` in the template tells apart. A `match` over a path is
+no checkable term, so these carry no theorem. -/
+
+def spreadCycleCases : List (Decls × Val × Data) :=
+  let k : String × Val := ("k", .integer)
+  let k2 (r d : Val) : Val := .select (p ["k"]) [(int 2, r)] (some d)
+  let e : Val := m []
+  let y : Val := p ["y"]
+  let b (v : Val) : Val := m [("b", v)]
+  let qb1 : Val := m [("q", b (int 1))]
+  let q0 : Val := ms [("q", e)] (b y)
+  let xqb : Val := p ["x", "q", "b"]
+  let doc (x : Val) (more : List (String × Val) := []) : Val := m ([k, ("x", x), ("y", xqb)] ++ more)
+  let alone (x : Val) : Val := m [("x", x), ("y", xqb)]
+  let d0 : Data := dm []
+  let d (n : ℤ) (h : IntegerLeaf n := by decide) : Data := dm [("k", j n h)]
+  let opt (v : Val) (s : Val) : Val := .map [("q", true, v)] (some s) false
+  let on (n : ℤ) (h : IntegerLeaf n := by decide) : Val := .select (int 1) [(int n h, q0)] (some qb1)
+  let w : String × Val := ("w", b y)
+  let j2 (r t : Val) : Val := .select (p ["j"]) [(int 2, r)] (some t)
+  let own (v : Val) : Val := m [("q", e), ("k", v)]
+  let loose (s : Val) : Val := .map [("k", false, .integer), ("x", false, s), ("y", true, xqb)] none false
+  let bc : Val := m [("b", rel 1 ["c"]), ("c", rel 1 ["b"])]
+  let two (x : Val) : List (Decls × Val × Data) :=
+    let s := m [k, ("j", .integer), ("x", x)]
+    let kj (a b : Data) : Data := dm [("k", a), ("j", b)]
+    [([], s, d0), ([], s, kj (j 2) (j 2)), ([], s, kj (j 1) (j 1)), ([], s, kj (j 2) (j 1)), ([], s, kj (j 1) (j 2))]
+  let r1 : Val := m [("q", m [("r", e)])]
+  [([], doc (k2 (m [("q", b y)]) qb1), d0),
+    ([], doc (k2 (m [("q", b y)]) qb1), d 1),
+    ([], doc (k2 q0 qb1), d0),
+    ([], alone q0, d0),
+    ([], doc (k2 qb1 q0), d0),
+    ([], doc (k2 qb1 q0), d 2),
+    ([], doc (k2 (ms [("q", e)] (p ["w"])) qb1) [w], d0),
+    ([("w", b y)], doc (k2 (ms [("q", e)] (.alias "w")) qb1), d0),
+    ([("w", b y)], doc (k2 (ms [("q", e)] (.alias "w")) qb1), d 1),
+    ([("w", q0)], doc (k2 (.alias "w") qb1), d 1),
+    ([], m [k, ("x", k2 (.list [e] (some (b y)) false) (lst [b (int 1)])), ("y", .path [.key "x", .idx 0, .key "b"])], d0),
+    ([], m [k, ("x", k2 (m [("a", q0)]) (m [("a", qb1)])), ("y", p ["x", "a", "q", "b"])], d 1),
+    ([], doc (k2 (m [("q", ms [("b", e)] y)]) qb1), d 1),
+    ([], m [k, ("x", k2 (ms [("q", m [("c", e)])] (tmpl (b y))) (m [("q", m [("c", b (int 1))])])),
+        ("y", p ["x", "q", "c", "b"])], d 1),
+    ([], m [k, ("x", k2 (ms [("q", e)] (m [("a", rel 1 ["b"]), ("b", rel 1 ["a"])])) e)], d 1),
+    ([], m [k, ("x", k2 (ms [("q", e)] (m [("a", rel 1 ["b"]), ("b", int 1)])) e)], d 1),
+    ([], m [k, ("x", k2 (ms [("q", e)] (m [("a", rel 1 ["b"]), ("b", int 1)])) e)], d 2),
+    ([], doc (k2 (ms [("q", m [("r", y)])] (b (rel 1 ["r"]))) qb1), d 1),
+    ([], doc (k2 (ms [("q", m [("r", int 1)])] (b (rel 1 ["r"]))) qb1), d 2),
+    ([], doc (k2 (ms [("q", e), ("r", y)] (b (rel 2 ["r"]))) qb1), d 1),
+    ([], doc (k2 (opt e (b y)) qb1), d0),
+    ([], doc (k2 (opt e (b y)) qb1), d 1),
+    ([], doc (k2 (opt (b y) .any) qb1), d 1),
+    ([], doc (k2 (tmpl (b y)) qb1), d0),
+    ([], doc (k2 (tmpl (b y)) qb1), d 1),
+    ([], doc (k2 (tmpl (b y)) qb1), dm [("x", dm [("q", dm [])])]),
+    ([], doc (k2 (tmpl (b y)) qb1), dm [("k", j 1), ("x", dm [("q", dm [])])]),
+    ([], doc (k2 (tmpl (b y)) qb1), dm [("k", j 2), ("x", dm [("q", dm [])])]),
+    ([], loose (k2 (tmpl (b y)) qb1), dm [("x", dm [("q", dm [])])]),
+    ([], loose (k2 (tmpl (b y)) qb1), dm [("k", j 1), ("x", dm [("q", dm [])])]),
+    ([], loose (k2 (tmpl (b y)) qb1), dm [("k", j 2), ("x", dm [("q", dm [])])]),
+    ([], doc (.meet (m [("q", e)]) (k2 (tmpl (b y)) e)), d0),
+    ([], doc (.meet (m [("q", e)]) (k2 (tmpl (b y)) e)), d 1),
+    ([], doc (.meet (m [("q", e)]) (k2 (m [("q", b y)]) e)), d0),
+    ([], doc (.meet (tmpl (b y)) (k2 (m [("q", e)]) e)), d0),
+    ([], doc (.meet (tmpl (b y)) (k2 (m [("q", e)]) qb1)), d 1),
+    ([], doc (.meet (k2 (tmpl (b y)) e) (k2 (m [("q", e)]) qb1)), d 1),
+    ([], doc (.meet (k2 (tmpl (b y)) e) (k2 (m [("r", e)]) qb1)), d 1),
+    ([], doc (.meet (k2 (tmpl (b y)) e) (j2 (m [("q", e)]) qb1)) [("j", .integer)], dm [("k", j 1), ("j", j 1)]),
+    ([], m [k, ("x", k2 (ms [("q", m [("c", int 1)])] (b (rel 1 ["c"]))) (ms [("q", b (int 1))] (m [("c", rel 1 ["b"])])))], d 1),
+    ([], m [k, ("x", k2 (ms [("q", m [("c", int 1)])] (b (rel 1 ["c"]))) (ms [("q", b (int 1))] (m [("c", rel 1 ["b"])])))], d 2),
+    ([], m [k, ("x", k2 q0 qb1), ("y", k2 (int 1) xqb)], d 1),
+    ([], m [k, ("x", k2 q0 qb1), ("y", k2 (int 1) xqb)], d 2),
+    ([], m [k, ("x", q0), ("y", k2 (int 1) xqb)], d 1),
+    ([], m [k, ("x", ms [("q", m [("c", y)])] (b (rel 1 ["c"]))), ("y", k2 (int 1) xqb)], d 1),
+    ([], m [k, ("x", k2 q0 qb1), ("y", m [("w", xqb)])], d 1),
+    ([], m [k, ("x", k2 (ms [("q", e)] (m [("c", y)])) qb1), ("y", .call .maybe [xqb])], d 1),
+    ([], m [k, ("x", k2 q0 qb1), ("y", .meet xqb .integer)], d 1),
+    ([], m [k, ("x", k2 q0 qb1), ("z", xqb), ("y", p ["z"])], d 1),
+    ([], m [("k", int 1), ("x", k2 q0 qb1), ("y", xqb)], d0),
+    ([], m [("k", int 2), ("x", k2 q0 qb1), ("y", xqb)], d0),
+    ([], doc (k2 (on 2) qb1), d 1),
+    ([], doc (k2 (on 1) qb1), d 1),
+    ([], doc (k2 (k2 q0 qb1) qb1), d 1),
+    ([], doc (k2 (.select (p ["k"]) [(int 3, q0)] (some qb1)) qb1), d 1),
+    ([], doc (k2 (.meet (.call .pack [m [("q", int 1)], e]) (tmpl (b y))) qb1), d 1),
+    ([], doc (k2 (.ride .deprecate q0 []) qb1), d 1),
+    ([], doc (k2 (hide q0) qb1), d 1),
+    ([], doc (.ride .deprecate (k2 q0 qb1) []), d 1),
+    ([], m [k, ("x", k2 q0 qb1), ("t", p ["x"]), ("y", p ["t", "q", "b"])], d 1),
+    ([], m [k, ("r", m [("a", q0)]), ("x", k2 (p ["r", "a"]) qb1), ("y", xqb)], d 1),
+    ([], doc (k2 (.select (p ["y"]) [(int 1, q0)] (some qb1)) qb1), d 1),
+    ([], doc (k2 (ms [("q", e)] (m [("b", .or [(0, y), (0, int 1)])])) qb1), d 1),
+    ([], doc (k2 (ms [("q", e)] (m [("b", c .add [y, int 1])])) qb1), d 1),
+    ([], doc (k2 (ms [("q", e)] (m [("b", .len y)])) qb1), d 1),
+    ([], doc (k2 (ms [("q", e), ("r", e)] (b (.select (.keyUp 1) [(str "r", y)] (some (int 1))))) qb1), d 1),
+    ([], doc (k2 (ms [("q", e), ("r", e)] (b (.select (.keyUp 1) [(str "q", y)] (some (int 1))))) qb1), d 1),
+    ([], doc (.meet (own .integer) (.select (p ["x", "k"]) [(int 2, tmpl (b y))] (some e))), dm [("x", d 1)]),
+    ([], doc (.meet (own .integer) (.select (p ["x", "k"]) [(int 2, m [("q", b y)])] (some e))), dm [("x", d 1)]),
+    ([], m [k, ("w", b y), ("x", k2 (ms [("q", e)] (rel 2 ["w"])) qb1), ("y", xqb)], d 1),
+    ([], .ride .deprecate (doc (k2 q0 qb1)) [], d 1),
+    ([], lst [m [("k", .integer), ("x", .select (.path [.idx 0, .key "k"]) [(int 2, ms [("q", e)] (b (.path [.idx 0, .key "y"])))] (some qb1)),
+        ("y", .path [.idx 0, .key "x", .key "q", .key "b"])]], jl [d 1]),
+    ([("t", m [("k", .integer), ("x", .select (rel 1 ["k"]) [(int 2, ms [("q", e)] (b (rel 3 ["y"])))] (some qb1)), ("y", rel 1 ["x", "q", "b"])])],
+      m [("a", .alias "t")], dm [("a", d 1)])] ++
+  two (.meet (k2 (m [("q", tmpl bc)]) e) (j2 r1 e)) ++
+  two (k2 (m [("q", ms [("r", e)] bc)]) e) ++
+  two (.meet (k2 (m [("q", tmpl bc)]) e) (j2 r1 (m [("q", m [("s", int 1)])]))) ++
+  two (.meet (k2 (m [("p", m [("q", tmpl bc)])]) e) (j2 (m [("p", r1)]) e)) ++
+  two (.meet (k2 (m [("q", tmpl bc)]) e) (j2 (m [("p", m [("r", e)])]) e)) ++
+  two (.meet (k2 (m [("r", m [("c", int 1)])]) e) (j2 (m [("r", tmpl (m [("c", rel 1 ["c"])]))]) e)) ++
+  two (.meet (k2 (m [("r", m [("c", int 1)])]) e) (j2 (m [("r", tmpl (m [("c", int 1)]))]) e)) ++
+  two (k2 (m [("r", ms [("c", int 1)] (m [("c", rel 1 ["c"])]))]) e)
+
+/-- A spread that waits lands on what stands beside a path that leads to
+it too, and the cycle it closes there is the schema's error in the same
+way (decision 162): through a chain of paths, a step into the result, a
+name, a copy, a rider, a result, an arm or a list, where the template is
+a path itself, and where the member is written, made by a generator, held
+by another `match`'s result, or reached by a path of its own. Two such
+spreads close one together. None does where the member's own value or the
+other side ends the reads, nor where the spread and the member are in two
+results of one choice. A generator's members count in a result as they do
+beside it, where the schema settles its source. -/
+
+def spreadLedCases : List (Decls × Val × Data) :=
+  let k : String × Val := ("k", .integer)
+  let k2 (r d : Val) : Val := .select (p ["k"]) [(int 2, r)] (some d)
+  let j2 (r d : Val) : Val := .select (p ["j"]) [(int 2, r)] (some d)
+  let e : Val := m []
+  let y : Val := p ["y"]
+  let w : Val := p ["w"]
+  let v : Val := p ["v"]
+  let b (v : Val) : Val := m [("b", v)]
+  let q : Val := m [("q", e)]
+  let bc : Val := m [("b", rel 1 ["c"]), ("c", rel 1 ["b"])]
+  let xqb : Val := p ["x", "q", "b"]
+  let over (S : Val) (ds : Decls := []) : List (Decls × Val × Data) :=
+    [(ds, S, dm []), (ds, S, dm [("k", j 1)]), (ds, S, dm [("k", j 2)])]
+  let on (t x : Val) (more : List (String × Val)) : Val := m ([k, ("x", x), ("w", t)] ++ more)
+  let led (x : Val) (more : List (String × Val) := []) : Val := on (k2 (tmpl (b y)) e) x (("y", xqb) :: more)
+  let made (x : Val) (more : List (String × Val) := []) : Val := m ([k, ("x", x), ("y", xqb)] ++ more)
+  let pq (s : Val) : Val := .call .pack [s, e]
+  over (led (.meet w q)) ++
+  over (on (.meet (tmpl (b y)) (k2 (m [("r", e)]) e)) (.meet w q) [("y", xqb)]) ++
+  over (led (.meet v q) [("v", p ["u"]), ("u", w)]) ++
+  over (on (k2 (tmpl (b y)) e) (.meet v (m [("p", q)])) [("v", k2 (m [("p", w)]) e), ("y", p ["x", "p", "q", "b"])]) ++
+  over (on (k2 (m [("p", tmpl (b y))]) (m [("p", e)])) (.meet (p ["w", "p"]) q) [("y", xqb)]) ++
+  over (led (.meet (.alias "c") q)) [("c", w)] ++
+  over (led (.meet (c .copy [w]) q)) ++
+  over (led (.meet (.ride .opened w []) q)) ++
+  over (led (.meet (k2 (.meet w e) e) q)) ++
+  over (led (.meet w (j2 q e)) [("j", .integer)]) ++
+  over (led (.meet w v) [("v", q)]) ++
+  over (on (k2 (tmpl (p ["t"])) e) (.meet w q) [("t", b y), ("y", xqb)]) ++
+  over (on (k2 (.list [] (some (b y)) false) (lst []))
+    (.meet w (lst [e])) [("y", .path [.key "x", .idx 0, .key "b"])]) ++
+  over (led (.or [(0, .meet w q), (0, m [("z", int 1)])])) ++
+  over (led (.meet (.or [(0, w), (0, m [("z", int 1)])]) q)) ++
+  over (led (.meet w (pq (lst [str "q"])))) ++
+  over (on (k2 (tmpl bc) e) (.meet w q) []) ++
+  over (on (k2 (tmpl (b (rel 1 ["c"]))) e) (.meet (.meet w v) q)
+    [("j", .integer), ("v", j2 (tmpl (m [("c", rel 1 ["b"])])) e)]) ++
+  over (on (k2 (tmpl (m [("c", rel 1 ["b"])])) e) (.meet w (m [("q", b (int 1))])) []) ++
+  over (on (k2 (tmpl (b (rel 1 ["c"]))) e) (.meet w (m [("q", m [("c", y)])])) [("y", int 1)]) ++
+  over (on (k2 (tmpl bc) e) (.meet w (k2 e q)) []) ++
+  over (made (k2 (.meet (pq (m [("q", int 1)])) (tmpl (b y))) e)) ++
+  over (made (.meet (pq (m [("q", int 1)])) (k2 (tmpl (b y)) e))) ++
+  over (made (k2 (.meet (pq (p ["d"])) (tmpl (b y))) e) [("d", m [("q", int 1)])]) ++
+  over (made (.meet (pq (p ["d"])) (k2 (tmpl (b y)) e)) [("d", m [("q", int 1)])])
+
 def resultCycleRows : IO Unit := do
   IO.println "# A cycle any result of a `match` the data decides closes is the schema's"
   IO.println "# error, whatever the data takes (ruling 142), in rows wc0 on; a `match` the"
   IO.println "# schema settles, one a result holds among them, stands for the result it takes."
   pathRows "wc" resultCycleCases
+  IO.println "# So is a cycle a spread closes there, at a member the results hold (decision"
+  IO.println "# 162), in rows wd0 on, and none where they hold no such member."
+  pathRows "wd" spreadCycleCases
+  IO.println "# Nor does it matter how a path, a name or a copy leads to the spread, in rows"
+  IO.println "# we0 on."
+  pathRows "we" spreadLedCases

@@ -471,12 +471,13 @@ function norm(terms: Val[], carried: Val[], lift: boolean): Val[] {
   }
 
 
-  // A repeated waiting match or default adds nothing, nor a residual met again.
+  // A repeated waiting match, check or default adds nothing, nor a residual met again.
   const seen = new Set<string>()
   return expand.filter((t: any) => {
     const key: string | undefined = true === t.isRecurse ?
       '\u0000' + t.target.join('\u0000') :
-      (true === t.isMatchFunc && true !== t.done) || (waitsDefault(t) && !rides(t)) ? t.canon : undefined
+      null != t.pending ? t.canon + '\u0000' + t.path.join('\u0000') :
+        (true === t.isMatchFunc && true !== t.done) || (waitsDefault(t) && !rides(t)) ? t.canon : undefined
     return undefined === key || seen.size !== seen.add(key).size
   })
 }

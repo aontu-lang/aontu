@@ -2002,13 +2002,199 @@ def Decls.apart : List (Data × ℕ) → Decls × Val → Decls × Val
     if d.1.guardedB || !Decls.guardedB (d.1.filter fun b => (b.2.choicesF b.2.size).isEmpty) then d
     else Decls.apart cs (Decls.apartAt d cs.length c)
 
+/-! ## A check that waits for the data -/
+
+/-- The domains a term in normal form can still turn out in, `n` deep:
+those of any arm of a choice, and those every side of a meet shares. -/
+def Val.mayDoms : ℕ → Val → List Dom
+  | 0, v => v.doms
+  | n + 1, v =>
+    match v with
+    | .or arms => (arms.flatMap fun a => Val.mayDoms n a.2).eraseDups
+    | .meet a b => (Val.mayDoms n a).filter ((Val.mayDoms n b).contains ·)
+    | .pref _ x | .ride _ x _ | .link x _ => Val.mayDoms n x
+    | v => v.doms
+
+/-- Whether a term in normal form generates a value, a default's among
+them. -/
+def Decls.hasValue (ds : Decls) (w : Val) : Bool := (genD ds w.unride.visible).isSome
+
+/-- Whether a term is a name. -/
+def Val.isName : Val → Bool
+  | .alias _ => true
+  | _ => false
+
+/-- Whether a term is a `match`. -/
+def Val.isMatch : Val → Bool
+  | .select _ _ _ => true
+  | _ => false
+
+/-- Whether a term in normal form has no value yet: a call that waits,
+a kind, a bound or a choice that generates nothing, and a `match` whose
+subject does. A default is a value, and so is a map or a list whatever it
+holds. -/
+def Decls.noValue (ds : Decls) (w : Val) : Bool :=
+  w.stalls || match w.unride with
+  | .lit _ | .addr _ | .map _ _ _ | .list _ _ _ | .nil | .nothing | .absent | .alias _ | .path _
+  | .filter _ _ | .call _ _ | .hole | .key | .keyUp _ => false
+  | .select s _ _ => !ds.hasValue (normaliseD ds s)
+  | u => !u.dead && !ds.hasValue w
+
+/-- Whether a term holds a path the document reads (`pathName`). -/
+def Val.readsPath (v : Val) : Bool :=
+  v.holds fun
+    | .alias n => match n.toList with
+      | ['$'] => true
+      | '$' :: c :: _ => c == '.' || c == '#' || c == '$' || c == '^' || c == '%'
+      | _ => false
+    | _ => false
+
+/-- The domains a bound orders values in, of `l`: a string and a path
+order together, and a truth, a null, a map and a list with nothing. -/
+def orderDoms (l : List Dom) : List Dom :=
+  (l.flatMap fun
+    | .num => [.num]
+    | .str | .addr => [.str, .addr]
+    | .typed t => [.typed t]
+    | _ => []).eraseDups
+
+/-- An argument of a check as it reads, its names and its calls read, in
+normal form. -/
+def Decls.argOf (ds : Decls) (a : Val) : Val := normaliseD ds (ds.readU a)
+
+/-- Whether a term reads, at any depth and inside a check it holds too, a
+path to a field with no value yet. -/
+def Decls.waitsIn (ds : Decls) (a : Val) : Bool :=
+  a.holds fun
+    | .alias n => (Val.alias n).readsPath && ds.noValue (ds.argOf (.alias n))
+    | _ => false
+
+/-- The domains the value of one argument `a` can be in, `w` how it reads:
+any where it's a path to a check that waits, which is no argument yet. -/
+def Val.argDoms (a w : Val) : List Dom :=
+  match a with
+  | .alias _ => if w.stalls then Val.any.doms else w.mayDoms w.size
+  | _ => w.mayDoms w.size
+
+/-- The domains the bound `b` over `args` can still order values in: none
+where no argument waits (`Decls.waitsIn`), where one is a default, or
+where no value the data gives could make the bound. A `neq`
+over a sole list reads its elements. A path to a bound that waits says
+nothing of its domains, so then every domain is left. -/
+def Decls.boundWaits (ds : Decls) (b : Bnd) (args : List Val) : Option (List Dom) :=
+  if !args.any Val.readsPath then none else
+  let ws : List (Bool × Val × Val) := match b, args, args.map fun a => (ds.argOf a).unride with
+    | .neq, [.list (x :: xs) _ _], _ => (x :: xs).map fun (v : Val) => (ds.waitsIn v, v, ds.argOf v)
+    | .neq, _, [.list (x :: xs) _ _] => (x :: xs).map fun (v : Val) => (args.any Val.readsPath, v, ds.argOf v)
+    | _, _, _ => args.map fun (a : Val) => (ds.waitsIn a, a, ds.argOf a)
+  if !(ws.any fun w => w.1 && ds.noValue w.2.2) then none else
+  if ws.any fun w => w.2.2.choiceLeft && ds.hasValue w.2.2 then none else
+  if ws.any fun w => w.2.1.isName && w.2.2.stalls then some Val.any.doms else
+  let ls := ws.map fun w =>
+    let l := orderDoms (w.2.1.argDoms w.2.2)
+    if b = .mulof then l.filter (· == .num) else l
+  match ls.foldl (fun acc l => acc.filter (l.contains ·)) (orderDoms Val.any.doms) with
+  | [] => none
+  | l => some l
+
+/-- How a size or a count `c` reads where it reads a path: as it stands
+where it is a value, a number's kind or a bound; `some true` where it has
+no value yet, a call or a `match` that waits, a choice with no default,
+`any` or a trial, and `some false` where no number can come of it. -/
+def Decls.countWaits (ds : Decls) (c : Val) : Option Bool :=
+  if !c.readsPath then none else
+  let w := ds.argOf c
+  if w.dead || w.isAbsent then none else
+  if !(c.argDoms w).contains .num then some false else
+  if ds.waitsIn c && (w.stalls || w.unride.unsized || w.unride.isMatch ||
+      (w.choiceLeft && !ds.hasValue w)) then some true else none
+
+/-- The term that waits (`Val.waiting`) for a check over `args` whose
+value is in one of the domains `l`, every domain read as any: it keeps
+the arguments, so that a cycle through them stays one. -/
+def Val.checkWaits (args : List Val) (l : List Dom) : Val :=
+  let w := Val.call .plus [.any, .list args none true]
+  let ks := l.filterMap fun
+    | .num => some Val.number
+    | .str => some .anyString
+    | .addr => some .pathKind
+    | .map => some .mapKind
+    | .list => some .listKind
+    | .typed t => some (.typedKind t)
+    | _ => none
+  if l = Val.any.doms then w else
+  match ks with
+  | [] => w
+  | [k] => .meet w k
+  | ks => .meet w (.or (ks.map (0, ·)))
+
+/-- The term with each check it holds, `n` deep, that reads a path to a
+field with no value yet read as the term that waits (ruling 163): a bound
+(`Decls.boundWaits`), a size, and the count of a `nof` or a `contains`
+(`Decls.countWaits`). A size no number can come of admits nothing, as
+one over a string does, and a count none can come of is an error. -/
+def Decls.checksWait (ds : Decls) : ℕ → Val → Val
+  | 0, v => v
+  | n + 1, v =>
+    match v with
+    | .call (.bnd b) args =>
+      match ds.boundWaits b (args.map (ds.checksWait n)) with
+      | some l => .checkWaits (args.map (ds.checksWait n)) l
+      | none => v
+    | .len c =>
+      match ds.countWaits (ds.checksWait n c) with
+      | some true => .checkWaits [ds.checksWait n c] (Val.len .any).doms
+      | some false => .nothing
+      | none => v
+    | .nof c cs =>
+      match ds.countWaits (ds.checksWait n c) with
+      | some true => .checkWaits [ds.checksWait n c] Val.any.doms
+      | some false => .nil
+      | none => .nof c (cs.map (ds.checksWait n))
+    | .contains t c =>
+      match ds.countWaits (ds.checksWait n c) with
+      | some true => .checkWaits [ds.checksWait n c] (Val.contains .any .any).doms
+      | some false => .nil
+      | none => .contains (ds.checksWait n t) c
+    | _ => v.overKids (fun _ => ds.checksWait n) []
+
+/-- Whether a term holds a check that reads a path. -/
+def Val.checksPath (v : Val) : Bool :=
+  v.holds fun
+    | .call (.bnd _) args => args.any Val.readsPath
+    | .len c | .nof c _ | .contains _ c => c.readsPath
+    | _ => false
+
+/-- The bodies `ds` with their checks waiting by how a body reads in
+`rs`, and then by how it reads in what that gave, until a round changes
+no body's size or `n` rounds are done. A check that turns into the term
+that waits grows its body, so a round that changes none is the last. -/
+def Decls.awaitRounds (ds : Decls) : ℕ → Decls → Decls
+  | 0, rs => rs
+  | n + 1, rs =>
+    let next : Decls := ds.map fun b => (b.1, rs.checksWait b.2.size b.2)
+    if next.map (·.2.size) = rs.map (·.2.size) then rs else ds.awaitRounds n next
+
+/-- A document with each check that reads a path to a field with no value
+yet waiting for the data (`Decls.checksWait`), where its names keep the
+alias-cycle rule. A check over a check that waits waits in the round
+after it, so a chain of any length waits in as many rounds as there are
+names. -/
+def Decls.awaiting (d : Decls × Val) : Decls × Val :=
+  if (d.2.checksPath || d.1.any (·.2.checksPath)) && d.1.guardedB then
+    let ds := d.1.awaitRounds (d.1.length + 1) d.1
+    (ds, ds.checksWait d.2.size d.2)
+  else d
+
 /-- The document with its paths read as names from roots: each path is
 declared as the term at it in the first root it names something in, or
 of the places `bs` for a path a body writes, and the bodies and the
 schema refer to the names, the results of each choice the document makes
-read apart (`Decls.apart`). -/
+read apart (`Decls.apart`), and each check over a field with no value yet
+waiting for the data (`Decls.awaiting`). -/
 def Decls.withPathsFrom (ds : Decls) (S : Val) (roots : List Val) (bs : List Val := []) : Decls × Val :=
-  Decls.apart (ds.choices S) (ds.map (fun d => (d.1, d.2.named)) ++ ds.ofPaths roots (ds.docPaths S) bs [S], S.named)
+  Decls.awaiting (Decls.apart (ds.choices S)
+    (ds.map (fun d => (d.1, d.2.named)) ++ ds.ofPaths roots (ds.docPaths S) bs [S], S.named))
 
 /-! ## What a link names and sends -/
 
@@ -2644,15 +2830,16 @@ def landLeaf (t : Val) : List Seg → List Val × List (Val × List Seg)
   | s :: p => ([], t.stepItems s p)
 
 /-- One step of reading what the schema `S` writes at a path, on an
-item, a term and the path left below it: a meet's two sides and a
-rider's term on the same path, a path reference's target read from the
-top of `S` with the rest of the path after it, and any other term as
-`landLeaf` reads it. -/
+item, a term and the path left below it: a meet's two sides, a
+rider's term and a `copy`'s argument on the same path, a path
+reference's target read from the top of `S` with the rest of the path
+after it, and any other term as `landLeaf` reads it. -/
 def landStep (S : Val) (i : Val × List Seg) : List Val × List (Val × List Seg) :=
   match i.1 with
   | .meet a b => ([], [(a, i.2), (b, i.2)])
   | .ride _ v _ => ([], [(v, i.2)])
   | .link v _ => ([], [(v, i.2)])
+  | .call .copy [v] => ([], [(v, i.2)])
   | .path q => ([], [(S, q ++ i.2)])
   | _ => landLeaf i.1 i.2
 
@@ -2834,15 +3021,17 @@ def opSpread : Option Val → Option Val
 
 mutual
 /-- The term with each spread whose template reads its member's place
-blanked (`Val.blank`), where `Val.neutral` reads one, and in each result
-a selection can take, since the result it takes stands where the
-selection does: the schema the tree a spread is read at comes from. -/
+blanked (`Val.blank`), where `Val.neutral` reads one, a `copy`'s
+argument among them, and in each result a selection can take, since the
+result it takes stands where the selection does: the schema the tree a
+spread is read at comes from. -/
 def Val.opened : Val → Val
   | .map fs spread closed => .map (opFields fs) (opSpread spread) closed
   | .list items spread closed => .list (opItems items) (opSpread spread) closed
   | .meet a b => .meet a.opened b.opened
   | .ride k v r => .ride k v.opened r
   | .link v lt => .link v.opened lt
+  | .call .copy [v] => .call .copy [v.opened]
   | .select s arms d => .select s (opPairs arms) (opResult d)
   | v => v
 
@@ -2946,8 +3135,9 @@ def ntItems : List Val → List Val
   | [] => []
   | v :: vs => v.neutral :: ntItems vs
 
-/-- A call's arguments, a generator's template neutral and with its
-relative paths read as `any` (`Val.relBlank`), and an `emit`'s table
+/-- A call's arguments, a `copy`'s neutral, since its value is the
+argument where the call stands, a generator's template neutral and with
+its relative paths read as `any` (`Val.relBlank`), and an `emit`'s table
 neutral, so that each generator its bodies hold reads its template so
 too, the relative paths read where each instance lands in the output
 instead (`Val.landedRels`). -/
@@ -2956,6 +3146,7 @@ def ntArgs (f : Fn) : List Val → List Val
     if f == .each || f == .pack then [d, t.neutral.relBlank]
     else if f == .emit then [d, t.neutral] else [d, t]
   | [d, t, k] => if f == .pack then [d, t.neutral.relBlank, k] else [d, t, k]
+  | [v] => if f == .copy then [v.neutral] else [v]
   | args => args
 end
 
@@ -3167,6 +3358,7 @@ generator its bodies hold keeps as written (`plArgs`). -/
 def pmArgs (f : Fn) : List Val → Bool
   | [_, t] => (f == .each || f == .pack) && (t.holdsRel || t.perMembers) || f == .emit && t.holdsRel
   | [_, t, _] => f == .pack && (t.holdsRel || t.perMembers)
+  | [v] => f == .copy && v.perMembers
   | _ => false
 end
 
@@ -4065,6 +4257,113 @@ def armPre (tag : String) (i : ℕ) : String := "|" ++ tag ++ "|" ++ toString i 
 that reads its member's place, or a name, whose body may hold one. -/
 def Val.armReads (a : Val) : Bool := !a.paths.isEmpty || a.perMembers || !a.refs.isEmpty
 
+/-! ### A default alone
+
+The parent arm of a lone preference lifts what the preference holds as
+the preference alone holds it (ruling 167 of the language plan, decision
+160 of the design note's §7): in `x: *{a: number, b: .a} & {a: 5}` the
+`.a` of the default is `number`, not 5. So the arm reads its own paths in
+the document less the terms beside the preference (`Val.aloneAt`), and in
+the whole document only where that names nothing, since a member the
+default lacks is one the schema's other terms supply. -/
+
+/-- What stays of a term met beside a lone preference: each value another
+lone preference there prefers, since preferences met at one place read as
+one default (ruling 53), those the values `kp` name among them, and
+nothing else. -/
+def Val.prefsLeft (kp : List Val) : Val → Val
+  | .pref _ v => v
+  | .meet a b => .meet (a.prefsLeft kp) (b.prefsLeft kp)
+  | v => if kp.any (Val.beq v) then v else .any
+
+/-- The values the lone preferences among a meet's conjuncts prefer. -/
+def Val.preferred : Val → List Val
+  | .pref _ v => [v]
+  | .meet a b => a.preferred ++ b.preferred
+  | _ => []
+
+mutual
+/-- The term `v` with what it holds at the steps `p`, a place beside a
+lone preference, left out but for the values other preferences prefer
+(`Val.prefsLeft`). -/
+def Val.lessAt (kp : List Val) : Val → List Seg → Val
+  | v, [] => v.prefsLeft kp
+  | .map fs s c, .key k :: p => .map (lessFields kp fs k p) s c
+  | .list items s c, .idx i :: p => .list (lessItems kp items i p) s c
+  | .meet a b, p => .meet (a.lessAt kp p) (b.lessAt kp p)
+  | .ride k v r, p => .ride k (v.lessAt kp p) r
+  | .link v t, p => .link (v.lessAt kp p) t
+  | v, _ => v
+
+def lessFields (kp : List Val) : List (String × Bool × Val) → String → List Seg → List (String × Bool × Val)
+  | [], _, _ => []
+  | (k', o, v) :: fs, k, p => (k', o, if k' = k then v.lessAt kp p else v) :: lessFields kp fs k p
+
+def lessItems (kp : List Val) : List Val → ℕ → List Seg → List Val
+  | [], _, _ => []
+  | v :: vs, 0, p => v.lessAt kp p :: vs
+  | v :: vs, i + 1, p => v :: lessItems kp vs i p
+end
+
+/-- The steps from a term to the place the address `a` reaches in it
+(`Val.orNodes`): a map's key and a list's index, and nothing for a side
+of a meet, an arm or a rider, which stand where the term does. -/
+def Val.stepsAt : List ℕ → Val → List Seg
+  | j :: a, .map fs _ _ => ((fs[j]?).map fun f => .key f.1 :: Val.stepsAt a f.2.2).getD []
+  | j :: a, .list items _ _ => ((items[j]?).map fun v => .idx j :: Val.stepsAt a v).getD []
+  | 0 :: a, .meet l _ => Val.stepsAt a l
+  | _ :: a, .meet _ r => Val.stepsAt a r
+  | _ :: a, .ride _ v _ => Val.stepsAt a v
+  | _ :: a, .link v _ => Val.stepsAt a v
+  | j :: a, .or arms => ((arms[j]?).map fun p => Val.stepsAt a p.2).getD []
+  | _ :: a, .pref _ v => Val.stepsAt a v
+  | j :: a, .select _ arms d => (((arms[j]?).map (·.2)).or d).elim [] (Val.stepsAt a)
+  | _, _ => []
+termination_by structural a _ => a
+
+/-- The term with `x` at the address `a`, as `Val.chooseAt` puts it there,
+and nothing met beside it: each meet on the way keeps the side the
+address takes, and leaves out what the other holds at the same place
+(`Val.lessAt`), and each map or list on the way loses its spread. Where
+the way passes an arm of a disjunction, the values its arms' preferences
+prefer stay, since an arm two preferences make holds the value of one
+beside the parent type of the other (`Val.meetOrs`). -/
+def Val.aloneAt : List ℕ → List Val → Val → Val → Val
+  | [], _, _, x => x
+  | j :: a, kp, .map fs s c, x =>
+    match fs[j]? with
+    | some (k, o, v) => .map (fs.set j (k, o, Val.aloneAt a kp v x)) none c
+    | none => .map fs s c
+  | j :: a, kp, .list items s c, x =>
+    match items[j]? with
+    | some v => .list (items.set j (Val.aloneAt a kp v x)) none c
+    | none => .list items s c
+  | 0 :: a, kp, .meet l r, x => .meet (Val.aloneAt a kp l x) (r.lessAt kp (Val.stepsAt a l))
+  | _ :: a, kp, .meet l r, x => .meet (l.lessAt kp (Val.stepsAt a r)) (Val.aloneAt a kp r x)
+  | _ :: a, kp, .ride k v r, x => .ride k (Val.aloneAt a kp v x) r
+  | _ :: a, kp, .link v t, x => .link (Val.aloneAt a kp v x) t
+  | j :: a, kp, .or arms, x =>
+    match arms[j]? with
+    | some (_, b) => Val.aloneAt a (kp ++ arms.flatMap (·.2.preferred)) b x
+    | none => .or arms
+  | _ :: a, kp, .pref _ v, x => Val.aloneAt a kp v x
+  | j :: a, kp, .select s arms d, x =>
+    match arms[j]? with
+    | some (p, b) => .select s (arms.set j (p, Val.aloneAt a kp b x)) d
+    | none => .select s arms (d.map fun e => Val.aloneAt a kp e x)
+  | _ :: _, _, v, _ => v
+termination_by structural a _ _ _ => a
+
+/-- The declarations of the paths `ps` a lone preference at `pos` reads
+(`Decls.ofPaths`), as its parent arm lifts them: a path into the
+preference's own place read in the roots `held`, which hold the
+preference alone, where it names something there, and in `roots`, the
+whole document's, where it doesn't, as every other path is. -/
+def Decls.ofPathsHeld (ds : Decls) (held : List Val) (pos : List Seg) (roots : List Val) (ps : List (List Seg))
+    (us : List Val) : Decls :=
+  let own (p : List Seg) : Bool := pos.isPrefixOf p && (ds.pathIn held p).isSome
+  ds.ofPaths held (ps.filter own) [] us ++ ds.ofPaths roots (ps.filter fun p => !own p) [] us
+
 /-- The arm `a` of a disjunction standing at `pos`, read where it holds,
 `doc` the document with a term in the disjunction's place and `root` the
 tree that document with the arm there holds where the disjunction
@@ -4077,12 +4376,14 @@ from the roots `r` reads the document with the arm read so in the
 disjunction's place, with each path the declared terms read in turn, so
 that a chain of paths reads within the arm; `nil` where a path that must
 name something names nothing there, or where a path names a dead term,
-since the arm is dead there with the data met in. `parent` reads it as
-a lone preference's parent arm (`Decls.nodeChosen`): the parent type of
-the arm with each path read as the term it names (`expand`), so that
-`Val.super` lifts what the arm reads as. -/
+since the arm is dead there with the data met in. `alone`, the document
+less the terms beside the preference with a term in its place, reads it
+as a lone preference's parent arm (`Decls.nodeChosen`): the parent type
+of the arm with each path read as the term it names (`expand`), so that
+`Val.super` lifts what the arm reads as, a path into the preference's own
+place read there first (`Decls.ofPathsHeld`). -/
 def Decls.armChosen (L1 : Decls) (W : Option Decls) (r : Decls → Val → List Val) (doc : Val → Decls × Val)
-    (pre : String) (pos : List Seg) (root a : Val) (parent : Bool) : Val × Decls :=
+    (pre : String) (pos : List Seg) (root a : Val) (alone : Option (Val → Decls × Val)) : Val × Decls :=
   let a' := L1.membersRead (L1.armsRead W root pos [] (expandF L1 (a.size + L1.bodiesSize + 1) a)) root pos
   let roots := r (doc a').1 (doc a').2
   let ps := (List.range ((doc a').1.docPaths (doc a').2).length).foldl
@@ -4091,11 +4392,13 @@ def Decls.armChosen (L1 : Decls) (W : Option Decls) (r : Decls → Val → List 
     (a'.paths.filter placePath).eraseDups
   if ((a'.forgive.paths.filter placePath).all fun p => ((doc a').1.pathIn roots p).isSome) &&
       !(((doc a').1.ofPaths roots ps [] [a']).any fun d => d.2.dead) then
-    if parent then
-      ((expand ((doc a').1.ofPaths roots ps [] [a']) a'.named).super.armed pre,
-        ((doc a').1.ofPaths roots ps [] [a']).map fun d => ("$" ++ pre ++ d.1, d.2.super.armed pre))
-    else
-      (a'.named.armed pre,
+    match alone with
+    | some own =>
+      let held := (doc a').1.ofPathsHeld (r (own a').1 (own a').2) pos roots ps [a']
+      ((expand held (Decls.awaiting (held, a'.named)).2).super.armed pre,
+        held.map fun d => ("$" ++ pre ++ d.1, d.2.super.armed pre))
+    | none =>
+      ((Decls.awaiting ((doc a').1.ofPaths roots ps [] [a'], a'.named)).2.armed pre,
         ((doc a').1.ofPaths roots ps [] [a']).map fun d => ("$" ++ pre ++ d.1, d.2.armed pre))
   else (.nil, [])
 
@@ -4111,9 +4414,9 @@ def Decls.armsAt (L1 : Decls) (W : Option Decls) (r : Decls → Val → List Val
     ℕ → List (ℕ × Val) → List (ℕ × Val) × Decls
   | _, [] => ([], [])
   | i, (rk, a) :: as =>
-    ((rk, (L1.armChosen W r (doc n.1) (armPre tag i) n.2.1 (root n a) a false).1) ::
+    ((rk, (L1.armChosen W r (doc n.1) (armPre tag i) n.2.1 (root n a) a none).1) ::
         (L1.armsAt W r doc tag n root (i + 1) as).1,
-      (L1.armChosen W r (doc n.1) (armPre tag i) n.2.1 (root n a) a false).2 ++
+      (L1.armChosen W r (doc n.1) (armPre tag i) n.2.1 (root n a) a none).2 ++
         (L1.armsAt W r doc tag n root (i + 1) as).2)
 
 /-- The term the node `n` reads as with each arm read where it holds
@@ -4123,17 +4426,19 @@ lone preference `*x` as `x | super(x)`, `x` read so and its parent arm
 the parent type of what `x` reads as on its own, `xS`, which is `x` with
 each node inside it read before any data, its paths read where it
 stands in the schema's own tree (`Decls.rootsS`), and the arm lifted
-with each path read as the term it names (decision 40). -/
+with each path read as the term it names (decision 40), a path into the
+preference's own place as the preference alone holds it, in the document
+`alone` (decision 160). -/
 def Decls.nodeChosen (L1 : Decls) (W : Option Decls) (r : Decls → Val → List Val)
-    (doc : List ℕ → Val → Decls × Val)
+    (doc alone : List ℕ → Val → Decls × Val)
     (tag : String) (n : List ℕ × List Seg × Val) (root : List ℕ × List Seg × Val → Val → Val) (xS : Val) :
     Val × Decls :=
   match n.2.2 with
   | .pref rk x =>
-    (.or [(rk, (L1.armChosen W r (doc n.1) (armPre tag 0) n.2.1 (root n x) x false).1),
-        (0, (L1.armChosen W Decls.rootsS (doc n.1) (armPre tag 1) n.2.1 (root n xS) xS true).1)],
-      (L1.armChosen W r (doc n.1) (armPre tag 0) n.2.1 (root n x) x false).2 ++
-        (L1.armChosen W Decls.rootsS (doc n.1) (armPre tag 1) n.2.1 (root n xS) xS true).2)
+    (.or [(rk, (L1.armChosen W r (doc n.1) (armPre tag 0) n.2.1 (root n x) x none).1),
+        (0, (L1.armChosen W Decls.rootsS (doc n.1) (armPre tag 1) n.2.1 (root n xS) xS (some (alone n.1))).1)],
+      (L1.armChosen W r (doc n.1) (armPre tag 0) n.2.1 (root n x) x none).2 ++
+        (L1.armChosen W Decls.rootsS (doc n.1) (armPre tag 1) n.2.1 (root n xS) xS (some (alone n.1))).2)
   | v => ((.or (L1.armsAt W r doc tag n root 0 v.nodeArms).1), (L1.armsAt W r doc tag n root 0 v.nodeArms).2)
 
 /-- The node `n` as the term `Q` holds it now, the nodes inside it read
@@ -4165,17 +4470,17 @@ arms' paths make. `QS` is the term with each node inside a lone
 preference read so before any data (`Decls.rootsS`), which the
 preference's parent arm lifts. -/
 def Decls.armsChosen (L1 : Decls) (W : Option Decls) (r : Decls → Val → List Val)
-    (doc : List ℕ → Val → Decls × Val)
+    (doc alone : List ℕ → Val → Decls × Val)
     (tag : ℕ → String) (root : List ℕ × List Seg × Val → Val → Val) :
     ℕ → List (List ℕ × List Seg × Val) → Val → Val → Val × Decls
   | _, [], Q, _ => (Q, [])
   | k, n :: ns, Q, QS =>
-    let c := L1.nodeChosen W r doc (tag k) (nodeIn Q n) root (prefValue QS n)
-    let s := if underPref ns n then L1.nodeChosen W Decls.rootsS doc (tag k) (nodeIn QS n) root (prefValue QS n)
+    let c := L1.nodeChosen W r doc alone (tag k) (nodeIn Q n) root (prefValue QS n)
+    let s := if underPref ns n then L1.nodeChosen W Decls.rootsS doc alone (tag k) (nodeIn QS n) root (prefValue QS n)
       else c
-    ((L1.armsChosen W r doc tag root (k + 1) ns (Q.replaceAt n.1 (expand c.2 c.1))
+    ((L1.armsChosen W r doc alone tag root (k + 1) ns (Q.replaceAt n.1 (expand c.2 c.1))
         (QS.replaceAt n.1 (expand s.2 s.1))).1,
-      c.2 ++ (L1.armsChosen W r doc tag root (k + 1) ns (Q.replaceAt n.1 (expand c.2 c.1))
+      c.2 ++ (L1.armsChosen W r doc alone tag root (k + 1) ns (Q.replaceAt n.1 (expand c.2 c.1))
         (QS.replaceAt n.1 (expand s.2 s.1))).2)
 
 /-- The disjunctions and lone preferences of a term whose arms read
@@ -4192,11 +4497,217 @@ def Val.splitOrs : Val → List (List (ℕ × Val)) × List Val
   | .or arms => ([arms], [])
   | v => ([], [v])
 
+/-! ### A member beside a disjunction
+
+A path a member beside a disjunction writes into the disjunction's place
+reads the arm that holds (ruling 166 of the language plan, decision 161 of
+the design note's §7): in `x: ({k: 1} | {k: 2}) & {a: .k}` the `.k` is 1
+in the first arm and 2 in the second, as it is where the member is an arm
+itself. A member that is no arm is a disjunction of one, so the meet is
+read as the disjunction of its meets with each arm (`Val.meetOrs`). Where
+the two are written apart, one a template, another statement or beside a
+name for the disjunction, they are brought together first
+(`Val.landChoices`, `Val.gather`, `Val.nodesBeside`). -/
+
+/-- Whether a term is a map or a list that reads its place: a path in a
+member of it, or a template that reads its member's place. -/
+def Val.readsIn : Val → Bool
+  | .map fs s c => !(Val.map fs s c).paths.isEmpty || (Val.map fs s c).perMembers
+  | .list items s c => !(Val.list items s c).paths.isEmpty || (Val.list items s c).perMembers
+  | _ => false
+
+/-- Whether a term reads its place itself, in a map or a list among its
+conjuncts, its arms', or what a rider or a preference holds. A path or a
+call alone stands for what it reads, and `maybe($.gone)` leaves its
+member out, so a disjunction a template would land there stays out. -/
+def Val.readsPlace : Val → Bool
+  | .or arms => arms.any fun p => p.2.conjuncts.any Val.readsIn
+  | .pref _ x | .ride _ x _ | .link x _ => x.conjuncts.any Val.readsIn
+  | v => v.conjuncts.any Val.readsIn
+
+/-- Whether a term holds a disjunction or a lone preference
+(`Val.orNodes`). -/
+def Val.holdsChoice (v : Val) : Bool := !(v.orNodes [] [] true).isEmpty
+
+/-- The templates of the maps and lists among a meet's conjuncts. -/
+def Val.templates : Val → List Val
+  | .meet a b => a.templates ++ b.templates
+  | .map _ s _ => s.toList
+  | .list _ s _ => s.toList
+  | _ => []
+
+/-- A member that reads its place met with each template among `ts` that
+holds a disjunction, as `h` tells, and reads no place itself. -/
+def Val.withTemplates (h : Val → Bool) (ts : List Val) (v : Val) : Val :=
+  (ts.filter fun t => v.readsPlace && h t && !t.readsPlace).foldl .meet v
+
+mutual
+/-- A term with each member that reads its place met with the disjunction
+a template lands on it (`Val.withTemplates`), a map's or a list's own or
+one of `ts`, those met beside it: through maps by key, lists by index,
+disjunctions' arms, preferred values, meets, riders and links. -/
+def Val.landChoices (h : Val → Bool) (ts : List Val) : Val → Val
+  | .meet a b => .meet (a.landChoices h (ts ++ b.templates)) (b.landChoices h (ts ++ a.templates))
+  | .map fs s c => .map (choiceFields h (ts ++ s.toList) fs) s c
+  | .list items s c => .list (choiceItems h (ts ++ s.toList) items) s c
+  | .or arms => .or (choiceArms h arms)
+  | .pref r v => .pref r (v.landChoices h [])
+  | .ride k v r => .ride k (v.landChoices h ts) r
+  | .link v t => .link (v.landChoices h []) t
+  | v => v
+
+def choiceFields (h : Val → Bool) (ts : List Val) : List (String × Bool × Val) → List (String × Bool × Val)
+  | [] => []
+  | (k, o, v) :: fs => (k, o, (v.landChoices h []).withTemplates h ts) :: choiceFields h ts fs
+
+def choiceItems (h : Val → Bool) (ts : List Val) : List Val → List Val
+  | [] => []
+  | v :: vs => (v.landChoices h []).withTemplates h ts :: choiceItems h ts vs
+
+def choiceArms (h : Val → Bool) : List (ℕ × Val) → List (ℕ × Val)
+  | [] => []
+  | (r, a) :: as => (r, a.landChoices h []) :: choiceArms h as
+end
+
+/-- What each map among a meet's conjuncts declares under the key `k`. -/
+def Val.keyTerms (k : String) : Val → List Val
+  | .meet a b => a.keyTerms k ++ b.keyTerms k
+  | .map fs _ _ => (fs.filter fun f => f.1 == k).map (·.2.2)
+  | _ => []
+
+/-- The element each list among a meet's conjuncts declares at `i`. -/
+def Val.idxTerms (i : ℕ) : Val → List Val
+  | .meet a b => a.idxTerms i ++ b.idxTerms i
+  | .list vs _ _ => (vs[i]?).toList
+  | _ => []
+
+/-- The meet with what each map among its conjuncts declares under the
+key `k` read as `any`, the key still declared. -/
+def Val.blankKey (k : String) : Val → Val
+  | .meet a b => .meet (a.blankKey k) (b.blankKey k)
+  | .map fs s c => .map (fs.map fun f => (f.1, f.2.1, if f.1 == k then .any else f.2.2)) s c
+  | v => v
+
+/-- The meet with the element each list among its conjuncts declares at
+`i` read as `any`. -/
+def Val.blankIdx (i : ℕ) : Val → Val
+  | .meet a b => .meet (a.blankIdx i) (b.blankIdx i)
+  | .list vs s c => .list (vs.set i .any) s c
+  | v => v
+
+/-- Whether one of two terms met at one place holds a disjunction, as `h`
+tells, and the other reads its place. -/
+def nodeBeside (h : Val → Bool) (a b : Val) : Bool := (b.readsPlace && h a) || (a.readsPlace && h b)
+
+/-- Two terms met, as two: each member the first declares that the second
+declares too, one of them holding a disjunction the other reads beside
+(`nodeBeside`), met in the first and `any` in the second. `h` tells
+whether a term holds a disjunction. -/
+def Val.gather (h : Val → Bool) : Val → Val → Val × Val
+  | .map fs s c, b =>
+    let beside (f : String × Bool × Val) : List Val := (b.keyTerms f.1).filter (nodeBeside h f.2.2)
+    (.map (fs.map fun f => (f.1, f.2.1, (beside f).foldl .meet f.2.2)) s c,
+      (fs.filter fun f => !(beside f).isEmpty).foldl (fun b f => b.blankKey f.1) b)
+  | .list vs s c, b =>
+    let beside (p : Val × ℕ) : List Val := (b.idxTerms p.2).filter (nodeBeside h p.1)
+    (.list (vs.zipIdx.map fun p => (beside p).foldl .meet p.1) s c,
+      (vs.zipIdx.filter fun p => !(beside p).isEmpty).foldl (fun b p => b.blankIdx p.2) b)
+  | .meet a a', b => (.meet (a.gather h (a'.gather h b).2).1 (a'.gather h b).1, (a.gather h (a'.gather h b).2).2)
+  | a, b => (a, b)
+
+/-- Whether a map or a list among a term's conjuncts holds a member `p`
+answers for. -/
+def Val.memberAny (p : Val → Bool) : Val → Bool
+  | .meet a b => a.memberAny p || b.memberAny p
+  | .map fs _ _ => fs.any (p ·.2.2)
+  | .list vs _ _ => vs.any p
+  | _ => false
+
+/-- Whether `p` answers for one of the conjuncts of a term. -/
+def Val.conjunctAny (p : Val → Bool) : Val → Bool
+  | .meet a b => a.conjunctAny p || b.conjunctAny p
+  | v => p v
+
+/-- Whether two members of one place among a meet's conjuncts can be such a
+pair: one reads its place and one holds a disjunction. -/
+def Val.gathers (h : Val → Bool) (v : Val) : Bool := v.memberAny Val.readsPlace && v.memberAny h
+
+/-- A term with each two members one place declares brought together where
+one holds a disjunction the other reads beside (`Val.gather`), within
+`n` levels, through maps by key, lists by index, disjunctions' arms,
+preferred values, meets, riders and links. `off` marks a part of a meet
+that holds no such two (`Val.gathers`). -/
+def Val.gatheredF (h : Val → Bool) : ℕ → Bool → Val → Val
+  | 0, _, v => v
+  | n + 1, off, v =>
+    match v with
+    | .meet a b =>
+      if !off && (Val.meet a b).gathers h then
+        .meet ((a.gather h b).1.gatheredF h n false) ((a.gather h b).2.gatheredF h n false)
+      else .meet (a.gatheredF h n true) (b.gatheredF h n true)
+    | .map fs s c => .map (fs.map fun f => (f.1, f.2.1, f.2.2.gatheredF h n false)) s c
+    | .list vs s c => .list (vs.map (·.gatheredF h n false)) s c
+    | .or arms => .or (arms.map fun p => (p.1, p.2.gatheredF h n false))
+    | .pref r x => .pref r (x.gatheredF h n false)
+    | .ride k x r => .ride k (x.gatheredF h n off) r
+    | .link x t => .link (x.gatheredF h n false) t
+    | v => v
+
 /-- Whether a term is a lone preference, a node of a meet beside its
 disjunctions or another lone preference (`Val.meetOrs`). -/
 def Val.isPrefB : Val → Bool
   | .pref _ _ => true
   | _ => false
+
+/-- Whether a term is a node of a meet: a disjunction or a lone
+preference. -/
+def Val.isNodeB : Val → Bool
+  | .or _ => true
+  | v => v.isPrefB
+
+/-- A meet of one disjunction and a template that reads its member's
+place, as the disjunction of the meets of the two, so that the template
+lands on the members of each arm; any other term as written. -/
+def Val.templateArms (v : Val) : Val :=
+  if v.conjunctAny Val.isNodeB then
+    match v.splitOrs with
+    | ([arms], others) =>
+      if others.any Val.perMembers then .or (arms.map fun p => (p.1, others.foldl .meet p.2)) else v
+    | _ => v
+  else v
+
+mutual
+/-- The term with each name for a disjunction read as the term `nm` gives,
+where a conjunct that reads its place stands beside it, as `beside`
+tells, and each template that reads its member's place beside one met
+with each arm (`Val.templateArms`): through maps by key, lists by index, disjunctions' arms, preferred
+values, meets, riders and links. -/
+def Val.nodesBeside (nm : String → Option Val) (beside : Bool) : Val → Val
+  | .meet a b => Val.templateArms <|
+    .meet (a.nodesBeside nm (beside || a.conjunctAny Val.readsPlace || b.conjunctAny Val.readsPlace))
+      (b.nodesBeside nm (beside || a.conjunctAny Val.readsPlace || b.conjunctAny Val.readsPlace))
+  | .alias n => if beside then (nm n).getD (.alias n) else .alias n
+  | .map fs s c => .map (nbFields nm fs) s c
+  | .list items s c => .list (nbItems nm items) s c
+  | .or arms => .or (nbArms nm arms)
+  | .pref r v => .pref r (v.nodesBeside nm false)
+  | .ride k v r => .ride k (v.nodesBeside nm beside) r
+  | .link v t => .link (v.nodesBeside nm false) t
+  | v => v
+
+def nbFields (nm : String → Option Val) :
+    List (String × Bool × Val) → List (String × Bool × Val)
+  | [] => []
+  | (k, o, v) :: fs => (k, o, v.nodesBeside nm false) :: nbFields nm fs
+
+def nbItems (nm : String → Option Val) : List Val → List Val
+  | [] => []
+  | v :: vs => v.nodesBeside nm false :: nbItems nm vs
+
+def nbArms (nm : String → Option Val) : List (ℕ × Val) → List (ℕ × Val)
+  | [] => []
+  | (r, a) :: as => (r, a.nodesBeside nm false) :: nbArms nm as
+end
 
 /-- A lone preference as the arms of a node met beside disjunctions
 (`Val.meetOrs`): its value at its rank, and its parent arm kept as the
@@ -4208,6 +4719,14 @@ def Val.prefArms : Val → List (ℕ × Val)
   | .pref r x => [(r, x), (0, .pref (r + 1) x)]
   | v => [(0, v)]
 
+/-- A lone preference as the arms of a node of a meet, beside a conjunct
+that reads its place: as `Val.prefArms` gives them, but that the parent
+arm of a value that reads nothing is its parent type, since nothing is
+left for the reading to lift. -/
+def Val.prefAlone : Val → List (ℕ × Val)
+  | .pref r x => [(r, x), (0, if x.armReads then .pref (r + 1) x else x.super.parentOf)]
+  | v => [(0, v)]
+
 /-- A meet whose conjuncts hold two nodes or more, each a disjunction or a
 lone preference, an arm of one of which reads its place
 (`Val.armReads`), read as one disjunction of the meets of the nodes'
@@ -4215,18 +4734,24 @@ arms (`orMeet`), the disjunctions' first, a lone preference's as
 `Val.prefArms` gives them, ranked as the meet ranks them (`meetNodes`),
 each met with the other conjuncts, so that a path in an arm, or in a
 preference's value, reads the arm the meet makes there, two lone
-preferences with no disjunction beside them among them (ruling 53); any
-other term as written. -/
+preferences with no disjunction beside them among them (ruling 53). A
+conjunct that is no node and reads its place (`Val.readsPlace`) is a
+disjunction of one, so a meet that holds one beside a node is read so
+too, a lone preference's arms as `Val.prefAlone` gives them (ruling
+166); any other term as written. -/
 def Val.meetOrs (v : Val) : Val :=
-  match v.splitOrs.1 ++ (v.splitOrs.2.filter Val.isPrefB).map Val.prefArms with
-  | as :: more =>
-    if 2 ≤ more.length + 1 &&
-        (v.splitOrs.1.any (·.any (·.2.armReads)) ||
-          (v.splitOrs.2.filter Val.isPrefB).any (·.nodeArms.any (·.2.armReads))) then
-      .or ((more.foldl orMeet as).map
-        fun p => (p.1, (v.splitOrs.2.filter fun c => !c.isPrefB).foldl .meet p.2))
-    else v
-  | [] => v
+  if v.conjunctAny Val.isNodeB then
+    let prefs := v.splitOrs.2.filter Val.isPrefB
+    let others := v.splitOrs.2.filter fun c => !c.isPrefB
+    let reads := others.any Val.readsPlace
+    match v.splitOrs.1 ++ prefs.map (if reads then Val.prefAlone else Val.prefArms) with
+    | as :: more =>
+      if reads || (!more.isEmpty && (v.splitOrs.1.any (·.any (·.2.armReads)) ||
+          prefs.any (·.nodeArms.any (·.2.armReads)))) then
+        .or ((more.foldl orMeet as).map fun p => (p.1, others.foldl .meet p.2))
+      else v
+    | [] => v
+  else v
 
 mutual
 /-- The term with each meet of disjunctions read as one (`Val.meetOrs`),
@@ -4265,6 +4790,23 @@ def dsDefault : Option Val → Option Val
   | some e => some e.distributed
 end
 
+/-- The names whose bodies, the names they hold read, hold a disjunction or
+a lone preference, each with that body. -/
+def Decls.nodeBodies (ds : Decls) : List (String × Val) :=
+  (ds.map fun d => (d.1, expandF ds ds.bodiesSize (.alias d.1))).filter (·.2.holdsChoice)
+
+/-- Whether a term holds a disjunction or a lone preference, itself or by
+one of the names `ns` gives. -/
+def Val.holdsBody (ns : List (String × Val)) (v : Val) : Bool :=
+  v.holdsChoice || v.refs.any fun n => (ns.lookup n).isSome
+
+/-- The term `v` with each member that reads its place beside a
+disjunction, or beside a name for one, of those `ns` gives, brought
+together with it (`Val.gatheredF`, `Val.nodesBeside`). -/
+def Val.besideMet (ns : List (String × Val)) (v : Val) : Val :=
+  if v.paths.isEmpty && !v.perMembers then v
+  else (v.gatheredF (·.holdsBody ns) (v.size + 1) false).nodesBeside (ns.lookup ·) false
+
 /-- The tree a document a reader `r` reads holds at `pos`, its templates
 blanked (`Val.opened`), under the declarations `ds` blanked so too. -/
 def Decls.treeAt (ds : Decls) (r : Decls → Val → List Val) (T : Val) (pos : List Seg) : Val :=
@@ -4285,9 +4827,11 @@ def Decls.readArms (L1 : Decls) (W : Option Decls) (ds' : Decls) (r : Decls → 
     (ns : List (List ℕ × List Seg × Val)) (root : List ℕ × List Seg × Val → Val → Val)
     (isBody : String → Bool) (drop : List String) : Decls × Val :=
   let own (d : String × Val) : Val × Decls :=
-    L1.armsChosen W r (fun a x => (ds', ownDoc d.1 (d.2.chooseAt a x))) (fun k => d.1 ++ "#" ++ toString k)
+    L1.armsChosen W r (fun a x => (ds', ownDoc d.1 (d.2.chooseAt a x)))
+      (fun a x => (ds', ownDoc d.1 (Val.aloneAt a [] d.2 x))) (fun k => d.1 ++ "#" ++ toString k)
       (fun n a => L1.treeAt r (ownDoc d.1 (d.2.chooseAt n.1 a)) n.2.1) 0 (d.2.armNodes [.own d.1]) d.2 d.2
-  let top := L1.armsChosen W r (fun a x => (ds', P.chooseAt a x)) toString root 0 ns P P
+  let top := L1.armsChosen W r (fun a x => (ds', P.chooseAt a x)) (fun a x => (ds', Val.aloneAt a [] P x)) toString
+    root 0 ns P P
   let owned : Decls := ds'.map fun d => if isBody d.1 then (d.1, (own d).1) else d
   let armDs : Decls := (ds'.filter (isBody ·.1)).flatMap (fun d => (own d).2) ++ top.2
   let used := (List.range ds'.length).foldl
@@ -4306,14 +4850,20 @@ selection stands (`Decls.armsRead`); each body read at its own place
 too (`Decls.ownRead`), and each copy whose templates that reading
 reaches (`Decls.reached`, `Decls.armsReached`) left to admit any
 member, since each is read where the copy stands, its selections'
-results read there (`Decls.copyArms`, `Decls.usePlaces`). -/
+results read there (`Decls.copyArms`, `Decls.usePlaces`). A member that
+reads its place beside a disjunction meets each of its arms, both where
+the two are written and where a spread lands one (`Val.landChoices`,
+`Val.besideMet`). -/
 def Decls.preparedFrom (ds : Decls) (r : Decls → Val → List Val) (root : Val) (W : Option Decls)
     (L : Decls × Val) : Decls × Val :=
   let isBody (n : String) : Bool := ds.withRel.any (·.1 == n)
   let places := L.1.usePlaces L.2
-  let orNames := (L.1.filter fun d => !isBody d.1 && !(d.2.armNodes []).isEmpty).map (·.1)
-  let T := L.2.unfoldAt orNames.contains fun n => expandF L.1 1 (.alias n)
-  let P := (L.1.membersRead (L.1.armsRead W root [] [] T) root []).distributed
+  let nb := L.1.nodeBodies
+  let read (v : Val) : Val := (v.besideMet nb).distributed
+  let orNames := (L.1.filter fun d => !isBody d.1 &&
+    (!((read d.2).armNodes []).isEmpty || (d.2.readsPlace && d.2.holdsBody nb))).map (·.1)
+  let T := ((L.2.unfoldAt orNames.contains fun n => expandF L.1 1 (.alias n)).landChoices (·.holdsBody nb) []).besideMet nb
+  let P := read (L.1.membersRead (L.1.armsRead W root [] [] T) root [])
   let ns := P.armNodes []
   let armRoot (n : List ℕ × List Seg × Val) (a : Val) : Val := L.1.treeAt r (P.chooseAt n.1 a) n.2.1
   let reached := L.1.reached T root ++ L.1.armsReached root [] T ++
@@ -4324,7 +4874,7 @@ def Decls.preparedFrom (ds : Decls) (r : Decls → Val → List Val) (root : Val
     ns.flatMap fun n => n.2.2.nodeArms.flatMap fun a =>
       L.1.reached a.2 (armRoot n a.2) ++ L.1.armsReached (armRoot n a.2) [] a.2
   let ds' : Decls := L.1.map fun d =>
-    (d.1, if isBody d.1 then (L.1.ownRead W d).distributed
+    (d.1, if isBody d.1 then read (L.1.ownRead W (d.1, d.2.landChoices (·.holdsBody nb) []))
       else if reached.contains d.1 then (L.1.copyArms W root places d).neutral
       else if d.2.relTable then d.2.neutral else d.2)
   let armUses := (List.range L.1.length).foldl
@@ -4418,17 +4968,19 @@ def Arms.taking (as : Arms) (rs : List (Arms × List Seg)) : List (Arms × List 
   (rs.filter fun r => as.agree r.1).map fun r => (as ++ r.1, r.2)
 
 /-- A term as it stands at a place: the arms a reading takes to it, the
-names it's read through, whether it stands in a result a selection still
-to be made could take, whether it's a generator, or a `filter`'s source,
-which is read whether anything stands at the place it names or not, its
-position in what the place is given, which tells the choices at one place
-apart, the term, and where a mark or a `filter` stands around it, what
-those make of all they hold in those arms. -/
+names it's read through, whether it stands in a result that waits for the
+data to take it, whether it's a generator, or a `filter`'s source, which
+is read whether anything stands at the place it names or not, whether a
+path there leads to it (`Decls.withLed`), its position in what the place
+is given, which tells the choices at one place apart, the term, and where
+a mark or a `filter` stands around it, what those make of all they hold
+in those arms. -/
 structure Standing where
   took : Arms
   via : List String
   waits : Bool
   made : Bool
+  led : Bool
   pos : List ℕ
   v : Val
   whole : Option Val
@@ -4453,13 +5005,17 @@ def Decls.placeOf (ds : Decls) (here : List Seg) (p : List Seg) : Option (List S
 /-- What a document's selections are read under: its paths and names as
 declarations (`Decls.takersIn`), which read each place from outside its
 arms, the places, by which each is read in the arms taken, how deep the
-document goes (`Decls.depth`), and whether it writes a `maybe`, without
-which nothing is absent. -/
+document goes (`Decls.depth`), whether it writes a `maybe`, without which
+nothing is absent, whether it writes a spread whose template reads a path,
+and whether the data stand beside the schema, so that a result still to
+be taken waits for them. -/
 structure Under where
   decls : Decls
   places : Places
   deep : ℕ
   lacks : Bool
+  spreads : Bool
+  late : Bool
 
 /-- A place's step as a key read there has it, a numeral as the index a
 path names an element by. -/
@@ -4794,7 +5350,7 @@ def Decls.standsF (ds : Decls) (W : Under) (here : List Seg) : ℕ → Standing 
     | .select s arms d =>
       { t with v := .select s (arms.map fun a => (a.1, .any)) none } ::
         (if ds.lacksAt W here t.took s then [] else ds.resultsAt W here s arms d n t.took).zipIdx.flatMap fun r =>
-          (go r.2 r.1.1 r.1.2).map fun u => { u with waits := u.waits || !r.1.1.isEmpty }
+          (go r.2 r.1.1 r.1.2).map fun u => { u with waits := u.waits || W.late && !r.1.1.isEmpty }
     | _ => [t]
 
 /-- The members a term at `here` writes, `n` deep, each beside the arms
@@ -4846,17 +5402,19 @@ def Decls.keysF (ds : Decls) (W : Under) (T : Places) :
 `n` deep: a map's member and a list's element, a generator's template
 where it makes the member (`Decls.keysF`), with the member it's handed
 (`Decls.landsAt`), and each spread's, with the arms of the term that
-writes the member, where that gives one (`Decls.given`). A spread in a
-result a selection could still take, and one that would meet only a
-member such a result writes, wait for the data to take the result (ruling
-124). -/
+writes the member, where that gives one (`Decls.given`). A cycle that a
+spread closes in one result is the schema's error, as it is with the
+member written out (decision 162). Beside the data (`Under.late`), a
+spread in a result a selection could still take, and one that would meet
+only a member such a result writes, wait for the data to take the result,
+since a member the data alone writes closes no cycle of the schema's. -/
 def Decls.standsIn (ds : Decls) (W : Under) (T : Places) (n : ℕ) (here : List Seg) (ts : List Standing)
     (s : Seg) : List Standing :=
   let on (t : Standing) : List (Arms × Seg × Bool) := (ds.keysF W T n [] none here t).filter (·.2.1 == s)
   let ws := ((ds.given W here none ts ((ts.filter fun t => !t.waits).flatMap on)).map (·.1)).eraseDups
   ts.flatMap fun t =>
     let put (as : Arms) (i : ℕ) (v : Val) : Standing :=
-      { t with took := as, made := false, pos := i :: t.pos, v, whole := none }
+      { t with took := as, made := false, led := false, pos := i :: t.pos, v, whole := none }
     let sp (v : Option Val) : List Standing :=
       if t.waits then []
       else v.toList.flatMap fun v => (ws.filter t.took.agree).map fun as => put (t.took ++ as).eraseDups 0 v
@@ -4866,6 +5424,59 @@ def Decls.standsIn (ds : Decls) (W : Under) (T : Places) (n : ℕ) (here : List 
     | .call f [c, v] =>
       if f == .each || f == .pack then ((on t).map (·.1)).eraseDups.map fun as => put as 0 (ds.landsAt W here as f c v s n) else []
     | _ => []
+
+/-- Whether a term is a map or a list. -/
+def Val.isBag : Val → Bool
+  | .map .. | .list .. => true
+  | _ => false
+
+/-- Whether a term writes members, or may give some. -/
+def Val.members? : Val → Bool
+  | .map (_ :: _) _ _ | .list (_ :: _) _ _ | .path _ | .call .pack _ | .call .each _ | .call .emit _ => true
+  | _ => false
+
+/-- Whether a term reads a path. -/
+def Val.holdsPath (v : Val) : Bool := v.holds fun | .path _ => true | _ => false
+
+/-- The maps and lists that read a path to which one of the places `ps`
+leads, each beside the arms that lead to it, `k` places on: those there,
+with their place, and those that the paths there, or above it, lead on to.
+One place is followed once in arms that hold those of a way before it
+(`seen`). -/
+def Decls.ledF (ds : Decls) (T : Places) :
+    ℕ → List (Arms × List Seg) → List (Arms × List Seg) → List (List Seg × Standing)
+  | 0, _, _ | _, _, [] => []
+  | k + 1, seen, r :: ps =>
+    if seen.any fun s => s.2 == r.2 && s.1.within r.1 then ds.ledF T k seen ps
+    else
+      let ts := (List.range (r.2.length + 1)).flatMap fun i =>
+        (((T.lookup (r.2.take i)).getD []).filter fun u => !u.led && r.1.agree u.took).map fun u =>
+          (i, { u with took := (r.1 ++ u.took).eraseDups })
+      (ts.filterMap fun (i, u) =>
+        if i == r.2.length && u.v.isBag && u.v.holdsPath then some (r.2, u) else none) ++
+        ds.ledF T k (r :: seen) (ps ++ ts.flatMap fun (i, u) => match u.v with
+          | .path p => (ds.placeOf (r.2.take i) p).toList.map fun q => (u.took, q ++ r.2.drop i)
+          | _ => [])
+
+/-- What stands at `here`, where the terms `os` do. A map or a list that a
+path there leads to (`Decls.ledF`) stands there too where another term
+writes members beside the path, since the spreads it holds land on those
+as well (ruling 165), but not again below itself. -/
+def Decls.withLed (ds : Decls) (W : Under) (T : Places) (n : ℕ) (here : List Seg) (os : List Standing) :
+    List Standing :=
+  if !W.spreads || (os.filter (·.v.members?)).length < 2 then os
+  else os ++ os.zipIdx.flatMap fun (t, i) => match t.v with
+    | .path p => (ds.ledF T n [] ((ds.placeOf here p).toList.map fun q => (t.took, q))).filterMap fun (r, u) =>
+        let a := pathName r ++ toString u.pos
+        if t.via.contains a then none
+        else some { u with via := a :: (t.via ++ u.via), waits := t.waits || u.waits, made := t.made || u.made,
+                           led := true, pos := i :: (u.pos ++ t.pos) }
+    | _ => []
+
+/-- The terms `os` at `here`, and those that a path there leads to
+(`Decls.withLed`), as the places `T` hold them. -/
+def Places.withLed (T : Places) (here : List Seg) (os : List Standing) : List Standing :=
+  os ++ ((T.lookup here).getD []).filter (·.led)
 
 /-- How deep a document's terms go, each name's bodies read once. -/
 def Decls.depth (ds : Decls) (S : Val) : ℕ := S.size + ds.bodiesSize + 2
@@ -4878,7 +5489,7 @@ def Decls.placesF (ds : Decls) (W : Under) (T : Places) (n : ℕ) :
     ℕ → List Seg → List Standing → Places
   | 0, _, _ => []
   | m + 1, here, ts =>
-    let os := ts.flatMap (ds.standsF W here n)
+    let os := ds.withLed W T n here (ts.flatMap (ds.standsF W here n))
     (here, os) :: (os.flatMap fun t => (ds.keysF W T n [] none here t).map (·.2.1)).eraseDups.flatMap fun s =>
       match ds.standsIn W T n here os s with
       | [] => []
@@ -4886,7 +5497,7 @@ def Decls.placesF (ds : Decls) (W : Under) (T : Places) (n : ℕ) :
 
 /-- What the place of the name `a` is given (`Seg.own`): its bodies. -/
 def Decls.bodiesAt (ds : Decls) (a : String) : List Standing :=
-  (ds.filter (·.1 == a)).zipIdx.map fun d => ⟨[], [a], false, false, [d.2], d.1.2, none⟩
+  (ds.filter (·.1 == a)).zipIdx.map fun d => ⟨[], [a], false, false, false, [d.2], d.1.2, none⟩
 
 /-- The places a document writes, in its schema and at each name's own
 place (`Seg.own`), `k` rounds: a member that waits for another place's,
@@ -4895,7 +5506,7 @@ def Decls.placesR (ds : Decls) (W : Under) (S : Val) : ℕ → Places → Places
   | 0, T => T
   | k + 1, T =>
     let n := ds.depth S
-    let T' := ds.placesF W T n n [] [⟨[], [], false, false, [0], S, none⟩] ++
+    let T' := ds.placesF W T n n [] [⟨[], [], false, false, false, [0], S, none⟩] ++
       (ds.map (·.1)).eraseDups.flatMap fun a => ds.placesF W T n n [Seg.own a] (ds.bodiesAt a)
     let size (T : Places) : List ℕ := T.map (·.2.length)
     if size T' == size T then T else ds.placesR W S k T'
@@ -4909,9 +5520,9 @@ the place it stands at and what is left of the way from there, the terms
 can lead there. -/
 def Decls.wayF (ds : Decls) (W : Under) (T : Places) (n : ℕ) :
     List Seg → List Standing → List Seg → List (List Seg × List Seg × Standing)
-  | here, ts, [] => (ts.flatMap (ds.standsF W here n)).map fun t => (here, [], t)
+  | here, ts, [] => (T.withLed here (ts.flatMap (ds.standsF W here n))).map fun t => (here, [], t)
   | here, ts, s :: rest =>
-    let os := ts.flatMap (ds.standsF W here n)
+    let os := T.withLed here (ts.flatMap (ds.standsF W here n))
     (os.map fun t => (here, s :: rest, t)) ++
       ds.wayF W T n (here ++ [s]) ((ds.standsIn W T n here os s).map fun t => { t with via := [] }) rest
 
@@ -4921,21 +5532,22 @@ def Decls.way (ds : Decls) (W : Under) (S : Val) (T : Places) (p : List Seg) :
     List (List Seg × List Seg × Standing) :=
   match p with
   | .own a :: r => ds.wayF W T (ds.depth S) [.own a] (ds.bodiesAt a) r
-  | _ => ds.wayF W T (ds.depth S) [] [⟨[], [], false, false, [0], S, none⟩] p
+  | _ => ds.wayF W T (ds.depth S) [] [⟨[], [], false, false, false, [0], S, none⟩] p
 
 /-- The arms in which something stands at one of the places `ps`, each
 beside the arms that lead to it, `k` places on: those of a term there, of
 a generator above it, which may make it, and those in which something
 stands where a path above it leads. A path that leads into its own place
-can lead ever further down, and names nothing there. -/
+can lead ever further down, and names nothing there. One place is followed
+once in arms that hold those of a way before it (`seen`). -/
 def Decls.standsAt (ds : Decls) (W : Under) (S : Val) (T : Places) :
     ℕ → List (Arms × List Seg) → List (Arms × List Seg) → List Arms
   | 0, _, _ | _, _, [] => []
   | k + 1, seen, r :: ps =>
-    if seen.contains r then ds.standsAt W S T k seen ps
+    if seen.any fun s => s.2 == r.2 && s.1.within r.1 then ds.standsAt W S T k seen ps
     else
       let ts := ((ds.way W S T r.2).filter fun w => r.1.agree w.2.2.took).map fun w =>
-        (w.1, w.2.1, r.1 ++ w.2.2.took, w.2.2.v)
+        (w.1, w.2.1, (r.1 ++ w.2.2.took).eraseDups, w.2.2.v)
       (ts.flatMap fun
         | (_, [], as, _) | (_, _, as, .call .each _) | (_, _, as, .call .pack _) | (_, _, as, .call .emit _) => [as]
         | _ => []) ++
@@ -4971,6 +5583,10 @@ def Val.lands : Val → Bool
   | .map _ (some _) _ | .list _ (some _) _ | .call .pack _ | .call .each _ | .call .apply _ => true
   | _ => false
 
+/-- Whether a document writes a spread whose template reads a path. -/
+def Decls.spreadsPath (ds : Decls) (S : Val) : Bool :=
+  ds.holds S fun | .map _ (some v) _ | .list _ (some v) _ => v.holdsPath | _ => false
+
 /-- What a document's selections are read under (`Under`), `L` the document
 with its links read and `rl` reading a document to its roots: the
 document's paths, and those of each term where it stands
@@ -4980,7 +5596,7 @@ selection, and lands no template on members that it may leave out. -/
 def Decls.takersIn (ds : Decls) (S : Val) (rl : Decls → Val → List Val) (L : Decls × Val) : Decls × Places :=
   if ds.selects S || ds.holds S Val.lands && ds.holds S Val.leavesOut then
     let ds' : Decls := L.1.map fun d => (d.1, d.2.opened)
-    let ps := ds.places ⟨[], [], ds.depth S, false⟩ S
+    let ps := ds.places ⟨[], [], ds.depth S, false, ds.spreadsPath S, false⟩ S
     let ts := ps.flatMap fun p => p.2.map fun t => t.v.placed p.1
     ((Decls.withPathsFrom ds' (.list (L.2.opened :: ts) none false) (rl ds' L.2.opened)).1.callsMade, ps)
   else ([], [])
@@ -5015,10 +5631,11 @@ def leadsBack (t : List (List Seg × List (Arms × List Seg))) (a : List Seg) : 
 choice, the selections read under `D` (`Decls.takersIn`). Where none does
 with the arms left out, as the rule for names tells it (`Decls.guardedB`),
 none does with them. -/
-def Decls.cyclicBy (ds : Decls) (D : Decls × Places) (S : Val) : Bool :=
+def Decls.cyclicBy (ds : Decls) (D : Decls × Places) (late : Bool) (S : Val) : Bool :=
   let lacks := ds.holds S fun | .call .maybe _ => true | _ => false
-  let T := ds.places ⟨D.1, D.2, ds.depth S, lacks⟩ S
-  let W : Under := ⟨D.1, T, ds.depth S, lacks⟩
+  let spreads := ds.spreadsPath S
+  let T := ds.places ⟨D.1, D.2, ds.depth S, lacks, spreads, late⟩ S
+  let W : Under := ⟨D.1, T, ds.depth S, lacks, spreads, late⟩
   let t := ds.needsTable W S T (ds.depth S) (T.map (·.1)) []
   let u := needsDecls t
   !u.guardedB &&
@@ -5028,14 +5645,14 @@ def Decls.cyclicBy (ds : Decls) (D : Decls × Places) (S : Val) : Bool :=
 /-- Whether a document holds a cycle as it's written. One that writes no
 path holds none but a name's own (`Decls.guardedB`). -/
 def Decls.cyclic (ds : Decls) (S : Val) : Bool :=
-  !(ds.docPaths S).isEmpty && ds.cyclicBy (ds.takersIn S Decls.rootsS (ds.linked S Decls.rootsS)) S
+  !(ds.docPaths S).isEmpty && ds.cyclicBy (ds.takersIn S Decls.rootsS (ds.linked S Decls.rootsS)) false S
 
 /-- Whether a document met with the data holds a cycle, which a member
 the data writes can close. -/
 def Decls.cyclicD (ds : Decls) (S : Val) (j : Data) : Bool :=
   !(ds.docPaths S).isEmpty &&
     ds.cyclicBy (ds.takersIn (.meet S j.term) (ds.linkReader S j) (ds.linked S (ds.linkReader S j) (some j)))
-      (.meet S j.term)
+      true (.meet S j.term)
 
 /-- Whether a document can't be read: it still holds a load
 (`Decls.loadsLeft`); a spread's template that, as the document writes
@@ -5196,6 +5813,13 @@ theorem landStep_checkableA {S : Val} (hS : S.CheckableA) {i : Val × List Seg}
       refine ⟨fun _ h => (nomatch h), fun j hj => ?_⟩
       simp only [List.mem_singleton] at hj
       rw [hj]; exact hv
+  next v heq =>
+    rw [heq] at hi
+    cases hi with
+    | call ha =>
+      refine ⟨fun _ h => (nomatch h), fun j hj => ?_⟩
+      simp only [List.mem_singleton] at hj
+      rw [hj]; exact ha v (by simp)
   next =>
     refine ⟨fun _ h => (nomatch h), fun j hj => ?_⟩
     simp only [List.mem_singleton] at hj
@@ -7360,6 +7984,11 @@ theorem ntArgs_checkableA {f : Fn} {args : List Val} (ha : ∀ a, a ∈ args →
       · exact relBlank_checkableA (iha t (by simp))
       · exact ha _ (by simp)
     · exact ha a hm
+  · rename_i v
+    split at hm
+    · simp only [List.mem_singleton] at hm
+      rw [hm]; exact iha v (by simp)
+    · exact ha a hm
   · exact ha a hm
 
 theorem neutral_checkableA {v : Val} (h : v.CheckableA) : v.neutral.CheckableA := by
@@ -8374,10 +9003,87 @@ theorem Decls.apart_checkableA : ∀ (cs : List (Data × ℕ)) {d : Decls × Val
     · exact h
     · exact Decls.apart_checkableA cs (Decls.apartAt_checkableA _ _ h)
 
+theorem Val.checkWaits_checkableA {args : List Val} {l : List Dom}
+    (h : ∀ a, a ∈ args → a.CheckableA) : (Val.checkWaits args l).CheckableA := by
+  have hw : (Val.call .plus [.any, .list args none true]).CheckableA := .call fun a ha => by
+    rcases List.mem_cons.1 ha with rfl | ha
+    · exact .any
+    · rw [List.mem_singleton.1 ha]
+      exact .list h fun _ h => nomatch h
+  unfold Val.checkWaits
+  extract_lets w ks
+  have hk : ∀ k, k ∈ ks → k.CheckableA := by
+    intro k hk
+    obtain ⟨d, _, hd⟩ := List.mem_filterMap.1 hk
+    cases d <;> simp only [Option.some.injEq, reduceCtorEq] at hd <;> subst hd <;> constructor
+  clear_value ks
+  split
+  · exact hw
+  split
+  · exact hw
+  · exact .meet hw (hk _ (by simp))
+  · refine .meet hw (.or fun r a ha => ?_)
+    simp only [List.mem_map, Prod.mk.injEq] at ha
+    obtain ⟨b, hb, rfl, rfl⟩ := ha
+    exact hk _ hb
+
+theorem Decls.checksWait_checkableA (ds : Decls) :
+    ∀ (n : ℕ) {v : Val}, v.CheckableA → (ds.checksWait n v).CheckableA
+  | 0, _, h => h
+  | n + 1, v, h => by
+    unfold Decls.checksWait
+    split
+    · split
+      · cases h with
+        | call ha =>
+          refine Val.checkWaits_checkableA fun a h' => ?_
+          obtain ⟨a', h'', rfl⟩ := List.mem_map.1 h'
+          exact ds.checksWait_checkableA n (ha a' h'')
+      · exact h
+    · split
+      · cases h with | len hc => exact Val.checkWaits_checkableA (by simpa using ds.checksWait_checkableA n hc)
+      · exact .nothing
+      · exact h
+    · cases h with
+      | nof hn hc =>
+        split
+        · exact Val.checkWaits_checkableA (by simpa using ds.checksWait_checkableA n hn)
+        · exact .nil
+        · refine .nof hn fun c hc' => ?_
+          obtain ⟨c', h', rfl⟩ := List.mem_map.1 hc'
+          exact ds.checksWait_checkableA n (hc c' h')
+    · cases h with
+      | contains hc hn =>
+        split
+        · exact Val.checkWaits_checkableA (by simpa using ds.checksWait_checkableA n hn)
+        · exact .nil
+        · exact .contains (ds.checksWait_checkableA n hc) hn
+    · exact overKids_checkableA (f := fun _ => ds.checksWait n) (fun _ {_} h => ds.checksWait_checkableA n h)
+        (fun _ => by cases n <;> rfl) (fun _ s => by cases n <;> rfl) [] h
+
+theorem Decls.awaitRounds_checkableA {ds : Decls} (h : ∀ b, b ∈ ds → b.2.CheckableA) :
+    ∀ (n : ℕ) {rs : Decls}, (∀ b, b ∈ rs → b.2.CheckableA) → ∀ b, b ∈ ds.awaitRounds n rs → b.2.CheckableA
+  | 0, _, hr => hr
+  | n + 1, rs, hr => by
+    unfold Decls.awaitRounds
+    extract_lets next
+    split
+    · exact hr
+    · refine Decls.awaitRounds_checkableA h n fun b hb => ?_
+      obtain ⟨b', hb', rfl⟩ := List.mem_map.1 hb
+      exact Decls.checksWait_checkableA _ _ (h b' hb')
+
+theorem Decls.awaiting_checkableA {d : Decls × Val} (h : Decls.ReadableDoc d) :
+    Decls.ReadableDoc (Decls.awaiting d) := by
+  unfold Decls.awaiting
+  split
+  · exact ⟨Decls.awaitRounds_checkableA h.1 _ h.1, Decls.checksWait_checkableA _ _ h.2⟩
+  · exact h
+
 theorem Decls.withPathsFrom_checkableA {ds : Decls} {S : Val} {roots bs : List Val}
     (hb : ∀ d, d ∈ ds → d.2.CheckableA) (hS : S.CheckableA) (hr : ∀ root, root ∈ roots → root.CheckableA)
     (hbs : ∀ root, root ∈ bs → root.CheckableA) : Decls.ReadableDoc (ds.withPathsFrom S roots bs) := by
-  refine Decls.apart_checkableA _ ⟨fun d hd => ?_, named_checkableA hS⟩
+  refine Decls.awaiting_checkableA (Decls.apart_checkableA _ ⟨fun d hd => ?_, named_checkableA hS⟩)
   simp only [List.mem_append, List.mem_map] at hd
   rcases hd with ⟨d', hd', rfl⟩ | hd
   · exact named_checkableA (hb d' hd')
@@ -9212,6 +9918,163 @@ theorem chooseAt_checkableA : ∀ (a : List ℕ) {v x : Val}, v.CheckableA → x
           exact he ▸ chooseAt_checkableA a (hd e rfl) hx
     | _ => cases j <;> (constructor <;> assumption)
 
+theorem prefsLeft_checkableA {kp : List Val} {v : Val} (h : v.CheckableA) : (v.prefsLeft kp).CheckableA := by
+  induction h with
+  | pref hx _ => exact hx
+  | meet _ _ iha ihb => exact .meet iha ihb
+  | _ =>
+    simp only [Val.prefsLeft]
+    split
+    · constructor <;> assumption
+    · exact .any
+
+mutual
+theorem lessAt_checkableA {kp : List Val} : ∀ {v : Val}, v.CheckableA → ∀ p, (v.lessAt kp p).CheckableA := by
+  intro v h
+  induction h with
+  | @map fs spread closed _ hs ihf _ =>
+    intro p
+    match p with
+    | [] => rw [Val.lessAt]; exact prefsLeft_checkableA (.map ‹_› hs)
+    | .key k :: p => rw [Val.lessAt]; exact .map (lessFields_checkableA fs ‹_› ihf k p) hs
+    | .idx _ :: _ | .var _ :: _ | .up _ :: _ | .node :: _ | .own _ :: _ | .global :: _ | .lands _ :: _ =>
+      simp only [Val.lessAt]; exact .map ‹_› hs
+  | @list items spread closed _ hs ihi _ =>
+    intro p
+    match p with
+    | [] => rw [Val.lessAt]; exact prefsLeft_checkableA (.list ‹_› hs)
+    | .idx i :: p => rw [Val.lessAt]; exact .list (lessItems_checkableA items ‹_› ihi i p) hs
+    | .key _ :: _ | .var _ :: _ | .up _ :: _ | .node :: _ | .own _ :: _ | .global :: _ | .lands _ :: _ =>
+      simp only [Val.lessAt]; exact .list ‹_› hs
+  | meet ha hb iha ihb =>
+    intro p
+    cases p with
+    | nil => rw [Val.lessAt]; exact prefsLeft_checkableA (.meet ha hb)
+    | cons s p => simp only [Val.lessAt]; exact .meet (iha _) (ihb _)
+  | ride hv ih =>
+    intro p
+    cases p with
+    | nil => rw [Val.lessAt]; exact prefsLeft_checkableA (.ride hv)
+    | cons s p => simp only [Val.lessAt]; exact .ride (ih _)
+  | link hv ht ih _ =>
+    intro p
+    cases p with
+    | nil => rw [Val.lessAt]; exact prefsLeft_checkableA (.link hv ht)
+    | cons s p => simp only [Val.lessAt]; exact .link (ih _) ht
+  | _ =>
+    intro p
+    cases p with
+    | nil => rw [Val.lessAt]; exact prefsLeft_checkableA (by constructor <;> assumption)
+    | cons s p => simp only [Val.lessAt]; constructor <;> assumption
+
+theorem lessFields_checkableA {kp : List Val} : ∀ (fs : List (String × Bool × Val)),
+    (∀ k o v, (k, o, v) ∈ fs → v.CheckableA) → (∀ k o v, (k, o, v) ∈ fs → ∀ p, (v.lessAt kp p).CheckableA) →
+    ∀ (k : String) (p : List Seg) k' o v, (k', o, v) ∈ lessFields kp fs k p → v.CheckableA
+  | [], _, _, _, _, _, _, _, h => nomatch h
+  | (k₀, o₀, v₀) :: fs, hf, ih, k, p, k', o, v, h => by
+    rw [lessFields, List.mem_cons] at h
+    rcases h with h | h
+    · cases h
+      split
+      · exact ih k₀ o₀ v₀ List.mem_cons_self p
+      · exact hf k₀ o₀ v₀ List.mem_cons_self
+    · exact lessFields_checkableA fs (fun k o v h => hf k o v (List.mem_cons_of_mem _ h))
+        (fun k o v h => ih k o v (List.mem_cons_of_mem _ h)) k p k' o v h
+
+theorem lessItems_checkableA {kp : List Val} : ∀ (vs : List Val),
+    (∀ v, v ∈ vs → v.CheckableA) → (∀ v, v ∈ vs → ∀ p, (v.lessAt kp p).CheckableA) →
+    ∀ (i : ℕ) (p : List Seg) v, v ∈ lessItems kp vs i p → v.CheckableA
+  | [], _, _, _, _, _, h => nomatch h
+  | v₀ :: vs, hf, ih, 0, p, v, h => by
+    rw [lessItems, List.mem_cons] at h
+    rcases h with rfl | h
+    · exact ih v₀ List.mem_cons_self p
+    · exact hf v (List.mem_cons_of_mem _ h)
+  | v₀ :: vs, hf, ih, i + 1, p, v, h => by
+    rw [lessItems, List.mem_cons] at h
+    rcases h with rfl | h
+    · exact hf v List.mem_cons_self
+    · exact lessItems_checkableA vs (fun v h => hf v (List.mem_cons_of_mem _ h))
+        (fun v h => ih v (List.mem_cons_of_mem _ h)) i p v h
+end
+
+/-- A term the checker can read stays one with a term it can read put
+alone at an address. -/
+theorem aloneAt_checkableA : ∀ (a : List ℕ) {kp : List Val} {v x : Val}, v.CheckableA → x.CheckableA →
+    (Val.aloneAt a kp v x).CheckableA
+  | [], _, _, _, _, hx => by simp only [Val.aloneAt]; exact hx
+  | j :: a, kp, v, x, hv, hx => by
+    cases hv with
+    | @map fs s c hf hs =>
+      simp only [Val.aloneAt]
+      split
+      · rename_i k o w hj
+        refine .map (fun k' o' w' hm => ?_) (fun _ h => nomatch h)
+        rcases List.mem_or_eq_of_mem_set hm with hm | hm
+        · exact hf k' o' w' hm
+        · simp only [Prod.mk.injEq] at hm
+          obtain ⟨-, -, rfl⟩ := hm
+          exact aloneAt_checkableA a (hf k o w (List.mem_of_getElem? hj)) hx
+      · exact .map hf hs
+    | @list items s c hi hs =>
+      simp only [Val.aloneAt]
+      split
+      · rename_i w hj
+        refine .list (fun w' hm => ?_) (fun _ h => nomatch h)
+        rcases List.mem_or_eq_of_mem_set hm with hm | rfl
+        · exact hi w' hm
+        · exact aloneAt_checkableA a (hi w (List.mem_of_getElem? hj)) hx
+      · exact .list hi hs
+    | meet hl hr =>
+      cases j with
+      | zero =>
+        simp only [Val.aloneAt]
+        exact .meet (aloneAt_checkableA a hl hx) (lessAt_checkableA hr _)
+      | succ j =>
+        simp only [Val.aloneAt]
+        exact .meet (lessAt_checkableA hl _) (aloneAt_checkableA a hr hx)
+    | ride h => cases j <;> exact .ride (aloneAt_checkableA a h hx)
+    | link h ht => cases j <;> exact .link (aloneAt_checkableA a h hx) ht
+    | len hc => cases j <;> exact .len hc
+    | @or arms ha =>
+      simp only [Val.aloneAt]
+      split
+      · rename_i rk b hj
+        exact aloneAt_checkableA a (ha rk b (List.mem_of_getElem? hj)) hx
+      · exact .or ha
+    | pref hx' => cases j <;> exact aloneAt_checkableA a hx' hx
+    | nof hn hcs => cases j <;> exact .nof hn hcs
+    | call ha => cases j <;> exact .call ha
+    | must hc => cases j <;> exact .must hc
+    | when hc ht he => cases j <;> exact .when hc ht he
+    | contains hc hn => cases j <;> exact .contains hc hn
+    | rest ht h1 h2 h3 => cases j <;> exact .rest ht h1 h2 h3
+    | @selectKey arms d hp hr hd =>
+      simp only [Val.aloneAt]
+      split
+      · rename_i p b hj
+        have h := pairsSet_checkableA hp hr hj (aloneAt_checkableA (kp := kp) a (hr p b (List.mem_of_getElem? hj)) hx)
+        exact .selectKey h.1 h.2 hd
+      · refine .selectKey hp hr fun e' he => ?_
+        cases d with
+        | none => simp at he
+        | some e =>
+          simp only [Option.map_some, Option.some.injEq] at he
+          exact he ▸ aloneAt_checkableA a (hd e rfl) hx
+    | @selectLit s arms d hp hr hd =>
+      simp only [Val.aloneAt]
+      split
+      · rename_i p b hj
+        have h := pairsSet_checkableA hp hr hj (aloneAt_checkableA (kp := kp) a (hr p b (List.mem_of_getElem? hj)) hx)
+        exact .selectLit h.1 h.2 hd
+      · refine .selectLit hp hr fun e' he => ?_
+        cases d with
+        | none => simp at he
+        | some e =>
+          simp only [Option.map_some, Option.some.injEq] at he
+          exact he ▸ aloneAt_checkableA a (hd e rfl) hx
+    | _ => cases j <;> (constructor <;> assumption)
+
 /-- The term a term the checker can read holds at an address is one it
 can read. -/
 theorem termAt_checkableA : ∀ (a : List ℕ) {v w : Val}, v.CheckableA → v.termAt a = some w → w.CheckableA
@@ -9391,13 +10254,23 @@ theorem nodeArms_checkableA {v : Val} (h : v.CheckableA) : ∀ rk a, (rk, a) ∈
     exact hm.2 ▸ hx
   | _ => simp [Val.nodeArms] at hm
 
+theorem Decls.ofPathsHeld_checkableA {ds : Decls} {held roots : List Val} {pos : List Seg} {ps : List (List Seg)}
+    {us : List Val} (hb : ∀ d, d ∈ ds → d.2.CheckableA) (hh : ∀ v, v ∈ held → v.CheckableA)
+    (hr : ∀ v, v ∈ roots → v.CheckableA) : ∀ d, d ∈ ds.ofPathsHeld held pos roots ps us → d.2.CheckableA := by
+  intro d hd
+  rcases List.mem_append.mp hd with hd | hd
+  · exact Decls.ofPaths_checkableA (bs := []) hb hh (fun _ h => nomatch h) _ d hd
+  · exact Decls.ofPaths_checkableA (bs := []) hb hr (fun _ h => nomatch h) _ d hd
+
 /-- An arm read where it holds is a term the checker can read. -/
 theorem Decls.armChosen_checkableA {L1 : Decls} {W : Option Decls} {r : Decls → Val → List Val}
     {doc : Val → Decls × Val}
-    {pre : String} {pos : List Seg} {root a : Val} {parent : Bool} (hr : RootsReadable r)
+    {pre : String} {pos : List Seg} {root a : Val} {alone : Option (Val → Decls × Val)} (hr : RootsReadable r)
     (hL : ∀ d, d ∈ L1 → d.2.CheckableA)
     (hdoc : ∀ x, x.CheckableA → (∀ d, d ∈ (doc x).1 → d.2.CheckableA) ∧ (doc x).2.CheckableA)
-    (ha : a.CheckableA) : (L1.armChosen W r doc pre pos root a parent).1.CheckableA := by
+    (hown : ∀ own, alone = some own → ∀ x, x.CheckableA →
+      (∀ d, d ∈ (own x).1 → d.2.CheckableA) ∧ (own x).2.CheckableA)
+    (ha : a.CheckableA) : (L1.armChosen W r doc pre pos root a alone).1.CheckableA := by
   have ha' := membersRead_checkableA
     (P := L1.armsRead W root pos [] (expandF L1 (a.size + L1.bodiesSize + 1) a)) hL
     (armsRead_checkableA hL (expandF_checkableA hL _ _ ha) _) root pos
@@ -9406,19 +10279,25 @@ theorem Decls.armChosen_checkableA {L1 : Decls} {W : Option Decls} {r : Decls �
   dsimp only
   split
   · split
-    · exact armed_checkableA (expand_checkableA (Decls.ofPaths_checkableA (bs := []) hd.1 (hr hd.1 hd.2) (fun _ h => nomatch h) _)
-        (named_checkableA ha')).super
-    · exact armed_checkableA (named_checkableA ha')
+    · rename_i own
+      have ho := hown own rfl _ ha'
+      exact armed_checkableA (expand_checkableA (Decls.ofPathsHeld_checkableA hd.1 (hr ho.1 ho.2) (hr hd.1 hd.2))
+        (Decls.awaiting_checkableA
+          ⟨Decls.ofPathsHeld_checkableA hd.1 (hr ho.1 ho.2) (hr hd.1 hd.2), named_checkableA ha'⟩).2).super
+    · exact armed_checkableA (Decls.awaiting_checkableA
+        ⟨Decls.ofPaths_checkableA (bs := []) hd.1 (hr hd.1 hd.2) (fun _ h => nomatch h) _, named_checkableA ha'⟩).2
   · exact .nil
 
 /-- The declarations an arm's paths make where it holds are terms the
 checker can read. -/
 theorem Decls.armChosen_decls_checkableA {L1 : Decls} {W : Option Decls} {r : Decls → Val → List Val}
     {doc : Val → Decls × Val}
-    {pre : String} {pos : List Seg} {root a : Val} {parent : Bool} (hr : RootsReadable r)
+    {pre : String} {pos : List Seg} {root a : Val} {alone : Option (Val → Decls × Val)} (hr : RootsReadable r)
     (hL : ∀ d, d ∈ L1 → d.2.CheckableA)
     (hdoc : ∀ x, x.CheckableA → (∀ d, d ∈ (doc x).1 → d.2.CheckableA) ∧ (doc x).2.CheckableA)
-    (ha : a.CheckableA) : ∀ d, d ∈ (L1.armChosen W r doc pre pos root a parent).2 → d.2.CheckableA := by
+    (hown : ∀ own, alone = some own → ∀ x, x.CheckableA →
+      (∀ d, d ∈ (own x).1 → d.2.CheckableA) ∧ (own x).2.CheckableA)
+    (ha : a.CheckableA) : ∀ d, d ∈ (L1.armChosen W r doc pre pos root a alone).2 → d.2.CheckableA := by
   have ha' := membersRead_checkableA
     (P := L1.armsRead W root pos [] (expandF L1 (a.size + L1.bodiesSize + 1) a)) hL
     (armsRead_checkableA hL (expandF_checkableA hL _ _ ha) _) root pos
@@ -9427,10 +10306,12 @@ theorem Decls.armChosen_decls_checkableA {L1 : Decls} {W : Option Decls} {r : De
   dsimp only
   split
   · split
-    · intro d h
+    · rename_i own
+      have ho := hown own rfl _ ha'
+      intro d h
       simp only [List.mem_map] at h
       obtain ⟨d', hd', rfl⟩ := h
-      exact armed_checkableA (Decls.ofPaths_checkableA (bs := []) hd.1 (hr hd.1 hd.2) (fun _ h => nomatch h) _ d' hd').super
+      exact armed_checkableA (Decls.ofPathsHeld_checkableA hd.1 (hr ho.1 ho.2) (hr hd.1 hd.2) d' hd').super
     · intro d h
       simp only [List.mem_map] at h
       obtain ⟨d', hd', rfl⟩ := h
@@ -9455,22 +10336,23 @@ theorem Decls.armsAt_checkableA {L1 : Decls} {W : Option Decls} {r : Decls → V
     simp only [Decls.armsAt, List.mem_cons, Prod.mk.injEq, List.mem_append]
     refine ⟨fun r' a' h => ?_, fun d h => ?_⟩
     · rcases h with ⟨-, rfl⟩ | h
-      · exact Decls.armChosen_checkableA hr hL (hdoc n.1) h0
+      · exact Decls.armChosen_checkableA hr hL (hdoc n.1) (by intro _ h; cases h) h0
       · exact rest.1 r' a' h
     · rcases h with h | h
-      · exact Decls.armChosen_decls_checkableA hr hL (hdoc n.1) h0 d h
+      · exact Decls.armChosen_decls_checkableA hr hL (hdoc n.1) (by intro _ h; cases h) h0 d h
       · exact rest.2 d h
 
 /-- A disjunction or a lone preference read with each arm where it holds
 is a term the checker can read, and so is each declaration it makes. -/
 theorem Decls.nodeChosen_checkableA {L1 : Decls} {W : Option Decls} {r : Decls → Val → List Val}
-    {doc : List ℕ → Val → Decls × Val} {tag : String} {n : List ℕ × List Seg × Val}
+    {doc alone : List ℕ → Val → Decls × Val} {tag : String} {n : List ℕ × List Seg × Val}
     {root : List ℕ × List Seg × Val → Val → Val} {xS : Val} (hr : RootsReadable r)
     (hL : ∀ d, d ∈ L1 → d.2.CheckableA)
     (hdoc : ∀ a x, x.CheckableA → (∀ d, d ∈ (doc a x).1 → d.2.CheckableA) ∧ (doc a x).2.CheckableA)
+    (halone : ∀ a x, x.CheckableA → (∀ d, d ∈ (alone a x).1 → d.2.CheckableA) ∧ (alone a x).2.CheckableA)
     (hn : n.2.2.CheckableA) (hxS : xS.CheckableA) :
-    (L1.nodeChosen W r doc tag n root xS).1.CheckableA ∧
-      ∀ d, d ∈ (L1.nodeChosen W r doc tag n root xS).2 → d.2.CheckableA := by
+    (L1.nodeChosen W r doc alone tag n root xS).1.CheckableA ∧
+      ∀ d, d ∈ (L1.nodeChosen W r doc alone tag n root xS).2 → d.2.CheckableA := by
   unfold Decls.nodeChosen
   split
   · rename_i rk x hx
@@ -9480,12 +10362,13 @@ theorem Decls.nodeChosen_checkableA {L1 : Decls} {W : Option Decls} {r : Decls �
       refine ⟨.or fun rk' a' hm => ?_, fun d h => ?_⟩
       · simp only [List.mem_cons, Prod.mk.injEq, List.not_mem_nil, or_false] at hm
         rcases hm with ⟨-, rfl⟩ | ⟨-, rfl⟩
-        · exact Decls.armChosen_checkableA hr hL (hdoc n.1) hx'
-        · exact Decls.armChosen_checkableA rootsS_readable hL (hdoc n.1) hxS
+        · exact Decls.armChosen_checkableA hr hL (hdoc n.1) (by intro _ h; cases h) hx'
+        · exact Decls.armChosen_checkableA rootsS_readable hL (hdoc n.1) (fun _ h => by cases h; exact halone n.1) hxS
       · simp only [List.mem_append] at h
         rcases h with h | h
-        · exact Decls.armChosen_decls_checkableA hr hL (hdoc n.1) hx' d h
-        · exact Decls.armChosen_decls_checkableA rootsS_readable hL (hdoc n.1) hxS d h
+        · exact Decls.armChosen_decls_checkableA hr hL (hdoc n.1) (by intro _ h; cases h) hx' d h
+        · exact Decls.armChosen_decls_checkableA rootsS_readable hL (hdoc n.1)
+            (fun _ h => by cases h; exact halone n.1) hxS d h
   · have ha := Decls.armsAt_checkableA (W := W) (tag := tag) (n := n) (root := root) hr hL hdoc 0 _
       (nodeArms_checkableA hn)
     exact ⟨.or ha.1, ha.2⟩
@@ -9506,39 +10389,40 @@ theorem prefValue_checkableA {QS : Val} {n : List ℕ × List Seg × Val} (hQS :
   cases (nodeIn QS n).2.2 <;> intro h <;> first | exact h | (cases h; assumption)
 
 theorem Decls.armsChosen_checkableA {L1 : Decls} {W : Option Decls} {r : Decls → Val → List Val}
-    {doc : List ℕ → Val → Decls × Val} {tag : ℕ → String}
+    {doc alone : List ℕ → Val → Decls × Val} {tag : ℕ → String}
     {root : List ℕ × List Seg × Val → Val → Val} (hr : RootsReadable r)
     (hL : ∀ d, d ∈ L1 → d.2.CheckableA)
-    (hdoc : ∀ a x, x.CheckableA → (∀ d, d ∈ (doc a x).1 → d.2.CheckableA) ∧ (doc a x).2.CheckableA) :
+    (hdoc : ∀ a x, x.CheckableA → (∀ d, d ∈ (doc a x).1 → d.2.CheckableA) ∧ (doc a x).2.CheckableA)
+    (halone : ∀ a x, x.CheckableA → (∀ d, d ∈ (alone a x).1 → d.2.CheckableA) ∧ (alone a x).2.CheckableA) :
     ∀ (k : ℕ) (ns : List (List ℕ × List Seg × Val)) (Q QS : Val),
     (∀ n, n ∈ ns → n.2.2.CheckableA) → Q.CheckableA → QS.CheckableA →
-    (L1.armsChosen W r doc tag root k ns Q QS).1.CheckableA ∧
-      ∀ d, d ∈ (L1.armsChosen W r doc tag root k ns Q QS).2 → d.2.CheckableA
+    (L1.armsChosen W r doc alone tag root k ns Q QS).1.CheckableA ∧
+      ∀ d, d ∈ (L1.armsChosen W r doc alone tag root k ns Q QS).2 → d.2.CheckableA
   | _, [], _, _, _, hQ, _ => ⟨hQ, fun _ h => (nomatch h)⟩
   | k, n :: ns, Q, QS, hns, hQ, hQS => by
     have hn := hns n List.mem_cons_self
     have hx := prefValue_checkableA hQS hn
-    have ha := Decls.nodeChosen_checkableA (W := W) (tag := tag k) (n := nodeIn Q n) (root := root) hr hL hdoc
+    have ha := Decls.nodeChosen_checkableA (W := W) (tag := tag k) (n := nodeIn Q n) (root := root) hr hL hdoc halone
       (nodeIn_checkableA hQ hn) hx
     have hs : (if underPref ns n then
-          L1.nodeChosen W Decls.rootsS doc (tag k) (nodeIn QS n) root (prefValue QS n)
-        else L1.nodeChosen W r doc (tag k) (nodeIn Q n) root (prefValue QS n)).1.CheckableA ∧
+          L1.nodeChosen W Decls.rootsS doc alone (tag k) (nodeIn QS n) root (prefValue QS n)
+        else L1.nodeChosen W r doc alone (tag k) (nodeIn Q n) root (prefValue QS n)).1.CheckableA ∧
         ∀ d, d ∈ (if underPref ns n then
-          L1.nodeChosen W Decls.rootsS doc (tag k) (nodeIn QS n) root (prefValue QS n)
-        else L1.nodeChosen W r doc (tag k) (nodeIn Q n) root (prefValue QS n)).2 → d.2.CheckableA := by
+          L1.nodeChosen W Decls.rootsS doc alone (tag k) (nodeIn QS n) root (prefValue QS n)
+        else L1.nodeChosen W r doc alone (tag k) (nodeIn Q n) root (prefValue QS n)).2 → d.2.CheckableA := by
       split
       · exact Decls.nodeChosen_checkableA (W := W) (tag := tag k) (n := nodeIn QS n) (root := root)
-          rootsS_readable hL hdoc (nodeIn_checkableA hQS hn) hx
+          rootsS_readable hL hdoc halone (nodeIn_checkableA hQS hn) hx
       · exact ha
-    have rest := Decls.armsChosen_checkableA (W := W) (tag := tag) (root := root) hr hL hdoc (k + 1) ns
-      (Q.replaceAt n.1 (expand (L1.nodeChosen W r doc (tag k) (nodeIn Q n) root (prefValue QS n)).2
-        (L1.nodeChosen W r doc (tag k) (nodeIn Q n) root (prefValue QS n)).1))
+    have rest := Decls.armsChosen_checkableA (W := W) (tag := tag) (root := root) hr hL hdoc halone (k + 1) ns
+      (Q.replaceAt n.1 (expand (L1.nodeChosen W r doc alone (tag k) (nodeIn Q n) root (prefValue QS n)).2
+        (L1.nodeChosen W r doc alone (tag k) (nodeIn Q n) root (prefValue QS n)).1))
       (QS.replaceAt n.1 (expand (if underPref ns n then
-          L1.nodeChosen W Decls.rootsS doc (tag k) (nodeIn QS n) root (prefValue QS n)
-        else L1.nodeChosen W r doc (tag k) (nodeIn Q n) root (prefValue QS n)).2
+          L1.nodeChosen W Decls.rootsS doc alone (tag k) (nodeIn QS n) root (prefValue QS n)
+        else L1.nodeChosen W r doc alone (tag k) (nodeIn Q n) root (prefValue QS n)).2
         (if underPref ns n then
-          L1.nodeChosen W Decls.rootsS doc (tag k) (nodeIn QS n) root (prefValue QS n)
-        else L1.nodeChosen W r doc (tag k) (nodeIn Q n) root (prefValue QS n)).1))
+          L1.nodeChosen W Decls.rootsS doc alone (tag k) (nodeIn QS n) root (prefValue QS n)
+        else L1.nodeChosen W r doc alone (tag k) (nodeIn Q n) root (prefValue QS n)).1))
       (fun n' hn' => hns n' (List.mem_cons_of_mem _ hn'))
       (replaceAt_checkableA _ hQ (expand_checkableA ha.2 ha.1))
       (replaceAt_checkableA _ hQS (expand_checkableA hs.2 hs.1))
@@ -9571,6 +10455,223 @@ theorem splitOrs_checkableA {v : Val} (h : v.CheckableA) :
       subst h
       constructor <;> assumption
 
+theorem foldMeet_checkableA : ∀ {cs : List Val} {acc : Val}, acc.CheckableA → (∀ c, c ∈ cs → c.CheckableA) →
+    (cs.foldl .meet acc).CheckableA
+  | [], _, hacc, _ => hacc
+  | c :: cs, _, hacc, hc => foldMeet_checkableA (cs := cs) (.meet hacc (hc c List.mem_cons_self))
+      fun c' h => hc c' (List.mem_cons_of_mem _ h)
+
+theorem keyTerms_checkableA {k : String} {v : Val} (h : v.CheckableA) : ∀ w, w ∈ v.keyTerms k → w.CheckableA := by
+  induction h with
+  | meet _ _ iha ihb =>
+    intro w hw
+    rcases List.mem_append.mp hw with hw | hw
+    · exact iha w hw
+    · exact ihb w hw
+  | map hf _ _ _ =>
+    intro w hw
+    obtain ⟨f, hm, rfl⟩ := List.mem_map.mp hw
+    exact hf f.1 f.2.1 f.2.2 (List.mem_filter.mp hm).1
+  | _ => intro w hw; exact nomatch hw
+
+theorem idxTerms_checkableA {i : ℕ} {v : Val} (h : v.CheckableA) : ∀ w, w ∈ v.idxTerms i → w.CheckableA := by
+  induction h with
+  | meet _ _ iha ihb =>
+    intro w hw
+    rcases List.mem_append.mp hw with hw | hw
+    · exact iha w hw
+    · exact ihb w hw
+  | list hi _ _ _ =>
+    intro w hw
+    exact hi w (List.mem_of_getElem? (Option.mem_toList.mp hw))
+  | _ => intro w hw; exact nomatch hw
+
+theorem blankKey_checkableA {k : String} {v : Val} (h : v.CheckableA) : (v.blankKey k).CheckableA := by
+  induction h with
+  | meet _ _ iha ihb => exact .meet iha ihb
+  | map hf hs _ _ =>
+    refine .map (fun k' o w hm => ?_) hs
+    obtain ⟨f, hm', he⟩ := List.mem_map.mp hm
+    cases he
+    split
+    · exact .any
+    · exact hf _ _ _ hm'
+  | _ => simp only [Val.blankKey]; constructor <;> assumption
+
+theorem blankIdx_checkableA {i : ℕ} {v : Val} (h : v.CheckableA) : (v.blankIdx i).CheckableA := by
+  induction h with
+  | meet _ _ iha ihb => exact .meet iha ihb
+  | list hi hs _ _ =>
+    refine .list (fun w hm => ?_) hs
+    rcases List.mem_or_eq_of_mem_set hm with hm | rfl
+    · exact hi w hm
+    · exact .any
+  | _ => simp only [Val.blankIdx]; constructor <;> assumption
+
+theorem gather_checkableA {h : Val → Bool} {a : Val} (ha : a.CheckableA) : ∀ {b : Val}, b.CheckableA →
+    (a.gather h b).1.CheckableA ∧ (a.gather h b).2.CheckableA := by
+  have hkeys : ∀ (fs : List (String × Bool × Val)) {b : Val}, b.CheckableA →
+      (fs.foldl (fun b f => b.blankKey f.1) b).CheckableA := by
+    intro fs
+    induction fs with
+    | nil => exact fun h => h
+    | cons f fs ih => exact fun h => ih (blankKey_checkableA h)
+  have hidx : ∀ (ps : List (Val × ℕ)) {b : Val}, b.CheckableA →
+      (ps.foldl (fun b p => b.blankIdx p.2) b).CheckableA := by
+    intro ps
+    induction ps with
+    | nil => exact fun h => h
+    | cons f fs ih => exact fun h => ih (blankIdx_checkableA h)
+  induction ha with
+  | meet _ _ iha ihb =>
+    intro b hb
+    exact ⟨.meet (iha (ihb hb).2).1 (ihb hb).1, (iha (ihb hb).2).2⟩
+  | map hf hs _ _ =>
+    intro b hb
+    refine ⟨.map (fun k o w hm => ?_) hs, hkeys _ hb⟩
+    obtain ⟨f, hm', he⟩ := List.mem_map.mp hm
+    cases he
+    exact foldMeet_checkableA (hf f.1 f.2.1 f.2.2 hm') fun c hc => keyTerms_checkableA hb c (List.mem_filter.mp hc).1
+  | list hi hs _ _ =>
+    intro b hb
+    refine ⟨.list (fun w hm => ?_) hs, hidx _ hb⟩
+    obtain ⟨p, hm', rfl⟩ := List.mem_map.mp hm
+    exact foldMeet_checkableA (hi p.1 (List.fst_mem_of_mem_zipIdx hm'))
+      fun c hc => idxTerms_checkableA hb c (List.mem_filter.mp hc).1
+  | _ => intro b hb; exact ⟨by simp only [Val.gather]; constructor <;> assumption, hb⟩
+
+theorem gatheredF_checkableA {f : Val → Bool} : ∀ (n : ℕ) (off : Bool) {v : Val},
+    v.CheckableA → (v.gatheredF f n off).CheckableA
+  | 0, _, _, h => h
+  | n + 1, off, v, h => by
+    cases h with
+    | meet ha hb =>
+      simp only [Val.gatheredF]
+      split
+      · exact .meet (gatheredF_checkableA n false (gather_checkableA ha hb).1)
+          (gatheredF_checkableA n false (gather_checkableA ha hb).2)
+      · exact .meet (gatheredF_checkableA n true ha) (gatheredF_checkableA n true hb)
+    | map hf hs =>
+      refine .map (fun k o w hm => ?_) hs
+      obtain ⟨f, hm', he⟩ := List.mem_map.mp hm
+      cases he
+      exact gatheredF_checkableA n false (hf f.1 f.2.1 f.2.2 hm')
+    | list hi hs =>
+      refine .list (fun w hm => ?_) hs
+      obtain ⟨v, hm', rfl⟩ := List.mem_map.mp hm
+      exact gatheredF_checkableA n false (hi v hm')
+    | or ha =>
+      refine .or fun r a hm => ?_
+      obtain ⟨p, hm', he⟩ := List.mem_map.mp hm
+      cases he
+      exact gatheredF_checkableA n false (ha p.1 p.2 hm')
+    | pref hx => exact .pref (gatheredF_checkableA n _ hx)
+    | ride hx => exact .ride (gatheredF_checkableA n _ hx)
+    | link hx ht => exact .link (gatheredF_checkableA n _ hx) ht
+    | _ => simp only [Val.gatheredF]; constructor <;> assumption
+
+/-- The templates of a term the checker can read are such terms. -/
+theorem templates_checkableA {v : Val} (h : v.CheckableA) : ∀ t, t ∈ v.templates → t.CheckableA := by
+  induction h with
+  | meet _ _ iha ihb =>
+    intro t ht
+    rcases List.mem_append.mp ht with ht | ht
+    · exact iha t ht
+    · exact ihb t ht
+  | map _ hs _ _ => exact fun t ht => hs t (Option.mem_toList.mp ht)
+  | list _ hs _ _ => exact fun t ht => hs t (Option.mem_toList.mp ht)
+  | _ => intro t ht; exact absurd ht (by simp [Val.templates])
+
+/-- A term the checker can read stays one with each member that reads its
+place met with the disjunction a template lands on it. -/
+theorem landChoices_checkableA {h : Val → Bool} {v : Val} (hv : v.CheckableA) :
+    ∀ ts : List Val, (∀ t, t ∈ ts → t.CheckableA) → (v.landChoices h ts).CheckableA := by
+  have hw : ∀ {ts : List Val} {v : Val}, (∀ t, t ∈ ts → t.CheckableA) → v.CheckableA →
+      (v.withTemplates h ts).CheckableA := fun hts hv =>
+    foldMeet_checkableA hv fun c hc => hts c (List.mem_filter.mp hc).1
+  have h0 : ∀ t, t ∈ ([] : List Val) → t.CheckableA := fun _ ht => absurd ht List.not_mem_nil
+  induction hv with
+  | meet ha hb iha ihb =>
+    refine fun ts hts => .meet (iha _ fun t ht => ?_) (ihb _ fun t ht => ?_)
+    · rcases List.mem_append.mp ht with ht | ht
+      · exact hts t ht
+      · exact templates_checkableA hb t ht
+    · rcases List.mem_append.mp ht with ht | ht
+      · exact hts t ht
+      · exact templates_checkableA ha t ht
+  | @map _ s _ _ hs ihf _ =>
+    refine fun ts hts => .map (fun k o w hm => ?_) hs
+    obtain ⟨v, hv, rfl⟩ := (mem_mapFields (g := choiceFields h (ts ++ s.toList)) rfl fun _ _ _ _ => rfl).mp hm
+    refine hw (fun t ht => ?_) (ihf k o v hv [] h0)
+    rcases List.mem_append.mp ht with ht | ht
+    · exact hts t ht
+    · exact hs t (Option.mem_toList.mp ht)
+  | @list _ s _ _ hs ihi _ =>
+    refine fun ts hts => .list (fun w hm => ?_) hs
+    obtain ⟨v, hv, rfl⟩ := (mem_mapItems (g := choiceItems h (ts ++ s.toList)) rfl fun _ _ => rfl).mp hm
+    refine hw (fun t ht => ?_) (ihi v hv [] h0)
+    rcases List.mem_append.mp ht with ht | ht
+    · exact hts t ht
+    · exact hs t (Option.mem_toList.mp ht)
+  | or _ ih =>
+    refine fun _ _ => .or fun r b hm => ?_
+    obtain ⟨a, ha, rfl⟩ := (mem_mapArms (g := choiceArms h) rfl fun _ _ _ => rfl).mp hm
+    exact ih r a ha [] h0
+  | pref _ ih => exact fun _ _ => .pref (ih [] h0)
+  | ride _ ih => exact fun ts hts => .ride (ih ts hts)
+  | link _ ht ih _ => exact fun _ _ => .link (ih [] h0) ht
+  | _ => intro _ _; simp only [Val.landChoices]; constructor <;> assumption
+
+/-- A term the checker can read stays one with a template met with each
+arm of the disjunction beside it. -/
+theorem templateArms_checkableA {v : Val} (h : v.CheckableA) : v.templateArms.CheckableA := by
+  have hs := splitOrs_checkableA h
+  unfold Val.templateArms
+  split
+  rotate_left
+  · exact h
+  split
+  · rename_i arms others heq
+    rw [heq] at hs
+    split
+    · refine .or fun r a h' => ?_
+      obtain ⟨p, hp, he⟩ := List.mem_map.mp h'
+      cases he
+      exact foldMeet_checkableA (hs.1 arms (List.mem_singleton.mpr rfl) p hp) hs.2
+    · exact h
+  · exact h
+
+/-- A term the checker can read stays one with each name for a
+disjunction read as the disjunction. -/
+theorem nodesBeside_checkableA {nm : String → Option Val} {v : Val}
+    (hn : ∀ n w, nm n = some w → w.CheckableA) (h : v.CheckableA) : ∀ b : Bool, (v.nodesBeside nm b).CheckableA := by
+  induction h with
+  | meet _ _ iha ihb => exact fun _ => templateArms_checkableA (.meet (iha _) (ihb _))
+  | @alias n =>
+    intro b
+    rw [Val.nodesBeside]
+    split
+    · cases he : nm n with
+      | none => exact .alias
+      | some w => exact hn n w he
+    · exact .alias
+  | map _ hs ihf _ =>
+    refine fun _ => .map (fun k o w hm => ?_) hs
+    obtain ⟨v, hv, rfl⟩ := (mem_mapFields (g := nbFields nm) rfl fun _ _ _ _ => rfl).mp hm
+    exact ihf k o v hv false
+  | list _ hs ihi _ =>
+    refine fun _ => .list (fun w hm => ?_) hs
+    obtain ⟨v, hv, rfl⟩ := (mem_mapItems (g := nbItems nm) rfl fun _ _ => rfl).mp hm
+    exact ihi v hv false
+  | or _ ih =>
+    refine fun _ => .or fun r b hm => ?_
+    obtain ⟨a, ha, rfl⟩ := (mem_mapArms (g := nbArms nm) rfl fun _ _ _ => rfl).mp hm
+    exact ih r a ha false
+  | pref _ ih => exact fun _ => .pref (ih false)
+  | ride _ ih => exact fun b => .ride (ih b)
+  | link _ ht ih _ => exact fun _ => .link (ih false) ht
+  | _ => intro b; simp only [Val.nodesBeside]; constructor <;> assumption
+
 theorem prefArms_checkableA {c : Val} (h : c.CheckableA) : ∀ p, p ∈ c.prefArms → p.2.CheckableA := by
   cases c with
   | pref r x =>
@@ -9583,16 +10684,23 @@ theorem prefArms_checkableA {c : Val} (h : c.CheckableA) : ∀ p, p ∈ c.prefAr
       · exact .pref hx
   | _ => intro p hp; rw [List.mem_singleton.mp hp]; exact h
 
+theorem prefAlone_checkableA {c : Val} (h : c.CheckableA) : ∀ p, p ∈ c.prefAlone → p.2.CheckableA := by
+  cases c with
+  | pref r x =>
+    cases h with
+    | pref hx =>
+      intro p hp
+      simp only [Val.prefAlone, List.mem_cons, List.not_mem_nil, or_false] at hp
+      rcases hp with rfl | rfl
+      · exact hx
+      · dsimp only
+        split
+        · exact .pref hx
+        · exact .ride hx.super
+  | _ => intro p hp; rw [List.mem_singleton.mp hp]; exact h
+
 theorem meetOrs_checkableA {v : Val} (h : v.CheckableA) : v.meetOrs.CheckableA := by
   have hs := splitOrs_checkableA h
-  have hmeet : ∀ (cs : List Val) (acc : Val), acc.CheckableA → (∀ c, c ∈ cs → c.CheckableA) →
-      (cs.foldl .meet acc).CheckableA := by
-    intro cs
-    induction cs with
-    | nil => intro acc hacc _; exact hacc
-    | cons c cs ih =>
-      intro acc hacc hc
-      exact ih _ (.meet hacc (hc c List.mem_cons_self)) fun c' h' => hc c' (List.mem_cons_of_mem _ h')
   have hfold : ∀ (more : List (List (ℕ × Val))) (acc : List (ℕ × Val)),
       (∀ p, p ∈ acc → p.2.CheckableA) → (∀ as', as' ∈ more → ∀ p, p ∈ as' → p.2.CheckableA) →
       ∀ p, p ∈ more.foldl orMeet acc → p.2.CheckableA := by
@@ -9603,23 +10711,33 @@ theorem meetOrs_checkableA {v : Val} (h : v.CheckableA) : v.meetOrs.CheckableA :
       intro acc hacc hr
       exact ih (orMeet acc c) (orMeet_checkableA hacc (hr c List.mem_cons_self))
         fun as' h' => hr as' (List.mem_cons_of_mem _ h')
+  have hor : ∀ as : List (ℕ × Val), (∀ p, p ∈ as → p.2.CheckableA) →
+      (Val.or (as.map fun p => (p.1, (v.splitOrs.2.filter fun c => !c.isPrefB).foldl .meet p.2))).CheckableA := by
+    intro as has
+    refine .or fun r a h' => ?_
+    obtain ⟨p, hp, he⟩ := List.mem_map.mp h'
+    cases he
+    exact foldMeet_checkableA (has p hp) fun c hc => hs.2 c (List.mem_filter.mp hc).1
   unfold Val.meetOrs
   split
+  rotate_left
+  · exact h
+  dsimp only
+  split
   · rename_i as more heq
+    have hm : ∀ as', as' ∈ as :: more → ∀ p, p ∈ as' → p.2.CheckableA := by
+      intro as' h'
+      rw [← heq] at h'
+      rcases List.mem_append.mp h' with h' | h'
+      · exact hs.1 as' h'
+      · obtain ⟨c, hc, rfl⟩ := List.mem_map.mp h'
+        have hc' := hs.2 c (List.mem_filter.mp hc).1
+        split
+        · exact prefAlone_checkableA hc'
+        · exact prefArms_checkableA hc'
     split
-    · have hm : ∀ as', as' ∈ as :: more → ∀ p, p ∈ as' → p.2.CheckableA := by
-        intro as' h'
-        rw [← heq] at h'
-        rcases List.mem_append.mp h' with h' | h'
-        · exact hs.1 as' h'
-        · obtain ⟨c, hc, rfl⟩ := List.mem_map.mp h'
-          exact prefArms_checkableA (hs.2 c (List.mem_filter.mp hc).1)
-      refine .or fun r a h' => ?_
-      simp only [List.mem_map, Prod.mk.injEq] at h'
-      obtain ⟨p, hp, rfl, rfl⟩ := h'
-      exact hmeet _ _ (hfold more as (hm as List.mem_cons_self)
-        (fun as' h'' => hm as' (List.mem_cons_of_mem _ h'')) p hp)
-        fun c hc => hs.2 c (List.mem_filter.mp hc).1
+    · exact hor _ (hfold more as (hm as List.mem_cons_self)
+        fun as' h' => hm as' (List.mem_cons_of_mem _ h'))
     · exact h
   · exact h
 
@@ -9695,6 +10813,19 @@ theorem dsArms_checkableA : ∀ (arms : List (ℕ × Val)), (∀ r a, (r, a) ∈
     · exact dsArms_checkableA as (fun r a h' => ih r a (List.mem_cons_of_mem _ h')) r' a' h
 end
 
+/-- A term the checker can read stays one with each member beside a
+disjunction brought together with it, under declarations it can read. -/
+theorem besideMet_checkableA {ds : Decls} {v : Val} (hb : ∀ d, d ∈ ds → d.2.CheckableA) (hv : v.CheckableA) :
+    (v.besideMet ds.nodeBodies).CheckableA := by
+  unfold Val.besideMet
+  split
+  · exact hv
+  · refine nodesBeside_checkableA (fun n w h => ?_) (gatheredF_checkableA _ _ hv) false
+    obtain ⟨_, hk⟩ := lookup_some_mem h
+    obtain ⟨d, _, he⟩ := List.mem_map.mp (List.mem_filter.mp hk).1
+    cases he
+    exact expandF_checkableA hb _ _ .alias
+
 /-- A document's declarations and schema read with each arm read where it
 holds are terms the checker can read. -/
 theorem Decls.readArms_checkableA {L1 : Decls} {W : Option Decls} {ds' : Decls} {r : Decls → Val → List Val}
@@ -9705,12 +10836,16 @@ theorem Decls.readArms_checkableA {L1 : Decls} {W : Option Decls} {ds' : Decls} 
     (hns : ∀ n, n ∈ ns → n.2.2.CheckableA) :
     (L1.readArms W ds' r P ns root isBody drop).2.CheckableA ∧
       ∀ d, d ∈ (L1.readArms W ds' r P ns root isBody drop).1 → d.2.CheckableA := by
-  have top := Decls.armsChosen_checkableA (W := W) (doc := fun a x => (ds', P.chooseAt a x)) (tag := toString)
-    (root := root) hr hL (fun a x hx => ⟨hds, chooseAt_checkableA a hP hx⟩) 0 ns P P hns hP hP
+  have top := Decls.armsChosen_checkableA (W := W) (doc := fun a x => (ds', P.chooseAt a x))
+    (alone := fun a x => (ds', Val.aloneAt a [] P x)) (tag := toString)
+    (root := root) hr hL (fun a x hx => ⟨hds, chooseAt_checkableA a hP hx⟩)
+    (fun a x hx => ⟨hds, aloneAt_checkableA a hP hx⟩) 0 ns P P hns hP hP
   have own : ∀ d, d ∈ ds' → _ := fun d hd => Decls.armsChosen_checkableA (W := W)
-    (doc := fun a x => (ds', ownDoc d.1 (d.2.chooseAt a x))) (tag := fun k => d.1 ++ "#" ++ toString k)
+    (doc := fun a x => (ds', ownDoc d.1 (d.2.chooseAt a x)))
+    (alone := fun a x => (ds', ownDoc d.1 (Val.aloneAt a [] d.2 x))) (tag := fun k => d.1 ++ "#" ++ toString k)
     (root := fun n a => L1.treeAt r (ownDoc d.1 (d.2.chooseAt n.1 a)) n.2.1) hr hL
-    (fun a x hx => ⟨hds, ownDoc_checkableA (chooseAt_checkableA a (hds d hd) hx)⟩) 0
+    (fun a x hx => ⟨hds, ownDoc_checkableA (chooseAt_checkableA a (hds d hd) hx)⟩)
+    (fun a x hx => ⟨hds, ownDoc_checkableA (aloneAt_checkableA a (hds d hd) hx)⟩) 0
     (d.2.armNodes [.own d.1]) d.2 d.2
     (fun n hn => orNodes_checkableA (hds d hd) _ [] _ n (List.mem_filter.mp hn).1) (hds d hd) (hds d hd)
   unfold Decls.readArms
@@ -9732,21 +10867,25 @@ theorem Decls.preparedFrom_readable {ds : Decls} {r : Decls → Val → List Val
     {W : Option Decls} {L : Decls × Val} (hr : RootsReadable r) (hL : ∀ d, d ∈ L.1 → d.2.CheckableA)
     (hL2 : L.2.CheckableA) :
     (ds.preparedFrom r root W L).2.CheckableA ∧ ∀ d, d ∈ (ds.preparedFrom r root W L).1 → d.2.CheckableA := by
-  have hT : ∀ f : String → Bool, (L.2.unfoldAt f fun n => expandF L.1 1 (.alias n)).CheckableA :=
-    fun _ => unfoldAt_checkableA (fun n _ => expandF_checkableA hL 1 (.alias n) .alias) hL2
+  have hread : ∀ {v : Val}, v.CheckableA → ((v.besideMet L.1.nodeBodies).distributed).CheckableA :=
+    fun hv => distributed_checkableA (besideMet_checkableA hL hv)
+  have hland : ∀ {v : Val}, v.CheckableA → (v.landChoices (·.holdsBody L.1.nodeBodies) []).CheckableA := fun hv =>
+    landChoices_checkableA hv [] fun _ ht => absurd ht List.not_mem_nil
+  have hP : ∀ f : String → Bool, (((L.1.membersRead (L.1.armsRead W root [] []
+      (((L.2.unfoldAt f fun n => expandF L.1 1 (.alias n)).landChoices (·.holdsBody L.1.nodeBodies) []).besideMet
+        L.1.nodeBodies)) root []).besideMet L.1.nodeBodies).distributed).CheckableA := fun _ =>
+    hread (membersRead_checkableA hL (armsRead_checkableA hL
+      (besideMet_checkableA hL (hland (unfoldAt_checkableA (fun n _ => expandF_checkableA hL 1 (.alias n) .alias) hL2))) _) _ _)
   unfold Decls.preparedFrom
   dsimp only
-  refine Decls.readArms_checkableA hr ?_ hL
-    (distributed_checkableA (membersRead_checkableA hL (armsRead_checkableA hL (hT _) _) _ _))
-    fun n hn => orNodes_checkableA
-      (distributed_checkableA (membersRead_checkableA hL (armsRead_checkableA hL (hT _) _) _ _)) [] [] _ n
-      (List.mem_filter.mp hn).1
+  refine Decls.readArms_checkableA hr ?_ hL (hP _)
+    fun n hn => orNodes_checkableA (hP _) [] [] _ n (List.mem_filter.mp hn).1
   intro d hd
   simp only [List.mem_map] at hd
   obtain ⟨d', hd', rfl⟩ := hd
   dsimp only
   split
-  · exact distributed_checkableA (ownRead_checkableA hL (hL d' hd'))
+  · exact hread (ownRead_checkableA hL (hland (hL d' hd')))
   · split
     · refine neutral_checkableA ?_
       unfold Decls.copyArms
@@ -9896,11 +11035,10 @@ theorem outputA_iff {ds : Decls} {S : Val} {root : Data} (hg : (ds.withPathsS S)
     (h : (normaliseD (ds.withPathsS S).1 ((ds.withPathsS S).1.readR (ds.withPathsS S).2)).CheckableA)
     (j : Data) : outputA ds S = some j ↔ OutputA ds root S j := by
   unfold outputA OutputA
-  by_cases hr : ds.resolvesB S = true
-  · rw [if_pos hr, outputD_iff hg hb h j]
-    exact ⟨fun h' => ⟨Decls.resolvesB_iff.mp hr, h'⟩, fun h' => h'.2⟩
-  · rw [if_neg hr]
-    exact ⟨fun h' => absurd h' (by simp), fun h' => absurd (Decls.resolvesB_iff.mpr h'.1) hr⟩
+  refine Iff.trans ?_ (and_congr Decls.resolvesB_iff (outputD_iff hg hb h j))
+  generalize outputD _ _ = x
+  generalize ds.resolvesB S = b
+  cases b <;> simp
 
 /-- What a document with paths whose sources are read in generates: the
 document prepared before any data (`Decls.preparedS`), the relation

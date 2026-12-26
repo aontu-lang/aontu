@@ -758,7 +758,8 @@ func matchBelow(scrutinee, pattern Val) bool {
 // generates: a scalar, or a bag whose output members are such; a nil or an absence goes on as before.
 func generates(v Val) bool {
 	unseen := func(c Val) bool { return c.markedType() || c.markedHide() }
-	switch t := effectiveScrutinee(v).(type) {
+	s := effectiveScrutinee(v)
+	switch t := s.(type) {
 	case *ScalarVal:
 		return true
 	case *MapVal:
@@ -777,7 +778,7 @@ func generates(v Val) bool {
 		}
 		return true
 	}
-	return v.Nil() || isAbsent(v)
+	return s.Nil() || isAbsent(s)
 }
 
 // given: what the document gives, rather than a kind or a default the data may replace.

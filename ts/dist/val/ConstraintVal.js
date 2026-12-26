@@ -2,6 +2,7 @@
 /* Copyright (c) 2025 Richard Rodger, MIT License */
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.RestConstraintVal = exports.ContainsConstraintVal = exports.WhenConstraintVal = exports.NofConstraintVal = exports.MustConstraintVal = exports.UniqueConstraintVal = exports.LenConstraintVal = exports.FormatConstraintVal = exports.ReConstraintVal = exports.MulofConstraintVal = exports.NeqConstraintVal = exports.BelowConstraintVal = exports.AboveConstraintVal = exports.MaxConstraintVal = exports.MinConstraintVal = exports.ConstraintVal = void 0;
+exports.ownRead = ownRead;
 exports.normaliseRe = normaliseRe;
 exports.nofCounts = nofCounts;
 exports.pendingNof = pendingNof;
@@ -17,6 +18,7 @@ const utility_1 = require("../utility");
 const Val_1 = require("./Val");
 const keyorder_1 = require("../keyorder");
 const ConjunctVal_1 = require("./ConjunctVal");
+const DisjunctVal_1 = require("./DisjunctVal");
 const PrefVal_1 = require("./PrefVal");
 const BagVal_1 = require("./BagVal");
 const NilVal_1 = require("./NilVal");
@@ -33,6 +35,7 @@ const encode_1 = require("../encode");
 const scalartype_1 = require("../scalartype");
 const regex_1 = require("../regex");
 const hints_1 = require("../hints");
+const walk_1 = require("../walk");
 const FeatureVal_1 = require("./FeatureVal");
 const FuncBaseVal_1 = require("./FuncBaseVal");
 const MatchFuncVal_1 = require("./MatchFuncVal");
@@ -404,6 +407,16 @@ function byValue(atom, args) {
     const at = VALUE_ARGS[atom];
     return args.map((a, i) => undefined === at || at.includes(i) ? (0, operand_1.operandOf)(a) : a);
 }
+// The kinds an atom reads and admits; one that names none here reads any that orders, and admits what it read.
+const TEXT = ['string', 'path'];
+const ARG_KINDS = {
+    re: ['string'], format: ['string'], unique: ['string'], must: ['string'],
+    mulof: ['number'], len: ['number'], nof: ['number'], contains: ['number'],
+};
+const PEER_KINDS = {
+    re: TEXT, format: TEXT, unique: ['bag'], contains: ['bag'], must: undefined, nof: undefined,
+    len: [...TEXT, 'bag', ...scalartype_1.SCALAR_TYPES.filter((t) => t.size).map((t) => t.name)],
+};
 // What a cover record of rest() may hold: the condition on the whole
 // value, and the trial schemas of the keys and members it evaluates.
 const COVER_KEYS = ['if', 'keys', 'members'];
@@ -705,12 +718,16 @@ class ConstraintVal extends FeatureVal_1.FeatureVal {
     // A must's condition, as written while a bound in it reads a kind. One that reads the must's own place waits for
     // what the place holds, and a bound in it takes a default there.
     condition(ctx, arg, peer) {
-        const drive = (at) => (0, unify_1.driveArg)(at, arg.clone(ctx, { dup: true }));
+        const drive = (at) => {
+            const mctx = at.clone({});
+            mctx.member = true;
+            return (0, unify_1.driveArg)(mctx, arg.clone(ctx, { dup: true }));
+        };
         const was = this.kept;
         this.kept = undefined;
         if (!readsPlace(arg, this.path)) {
             const next = drive(ctx);
-            this.kept = true === ctx.settle && (0, unify_1.overOpen)(next) ? 'data' : undefined;
+            this.kept = (true === ctx.settle || ctx.awaits) && (0, unify_1.overOpen)(next) ? 'data' : undefined;
             return (0, unify_1.overOpen)(next) ? arg : next;
         }
         // Another check says nothing of the place.
@@ -747,14 +764,44 @@ class ConstraintVal extends FeatureVal_1.FeatureVal {
         return true !== at?.isMap && true !== at?.isList && true !== at?.isScalar ? undefined :
             undefined === data || data === at ? at : (0, FuncBaseVal_1.trialUnify)(ctx, at.clone(ctx), data.clone(ctx)) ?? at;
     }
+    // Whether the data may still give the values a check was refused for want of, and one the peer takes.
+    awaitsData(atom, written, read, peer) {
+        this.admits = undefined;
+        // No data gives a path back to where it stands a value.
+        if (!written.some(readsField) || read.some((a) => true === a.isRecurse || (0, MatchFuncVal_1.generates)(a) && (0, MatchFuncVal_1.defaulted)(a))) {
+            return false;
+        }
+        const over = mayTake(atom, read);
+        const [admits, met] = atom in PEER_KINDS ? [PEER_KINDS[atom], mayBe(peer)] : [over, orders(mayBe(peer))];
+        if (0 === over?.length || 0 === narrow(admits, met)?.length) {
+            return false;
+        }
+        this.admits = admits;
+        return true;
+    }
     settle(peer, ctx) {
         const pend = this.pending;
         let settled = true;
         let moved = false;
-        const args = [];
+        let args = [];
+        this.kept = 'must' === pend.atom ? this.kept : undefined;
+        if (undefined !== ctx._loops && !ctx.member && !this.path.includes('&')) {
+            ctx._loops.push(...undefined === ownRead(this, this.path) ? [] : [this]);
+        }
+        // A check that waits is met again beside each term of its meet, and reads once for them all.
+        const drove = ctx.awaits && this.drove?.pass === ctx.taken && this.drove?.root === ctx.root &&
+            this.drove?.at === this.path.join('\u0000') ? this.drove?.args : undefined;
+        // A check that waits is read where it's written, so a path to one is left as it stands.
+        const behind = pend.args.map((arg) => ctx.awaits && readsWaiting(ctx, arg));
+        const member = ctx.member;
+        // What an argument reads is copied to the place, and doesn't stand there.
+        ctx.member = true;
         for (const [i, arg] of pend.args.entries()) {
-            let next = arg;
-            if ('rest' === pend.atom && 0 < i) {
+            let next = drove?.[i] ?? arg;
+            if (undefined !== drove || behind[i]) {
+                // Read already, or it waits.
+            }
+            else if ('rest' === pend.atom && 0 < i) {
                 next = coverArg(ctx, arg, this.path);
             }
             else if (('nof' === pend.atom && 0 < i) || 'when' === pend.atom || 'rest' === pend.atom ||
@@ -762,18 +809,52 @@ class ConstraintVal extends FeatureVal_1.FeatureVal {
                 next = trialArg(ctx, arg, this.path);
             }
             else if (true !== arg?.done) {
-                next = 'must' === pend.atom && 0 === i ? this.condition(ctx, arg, peer) : (0, unify_1.driveArg)(ctx, arg);
+                next = 'must' === pend.atom && 0 === i ? this.condition(ctx, arg, peer) :
+                    (0, unify_1.driveArg)(ctx, ctx.awaits && arg.path.length >= ctx.path.length ? arg.clone(ctx, { dup: true }) : arg);
+            }
+            if (ctx.keeps && TRIAL_ATOMS.includes(pend.atom) && readsOpen(ctx, arg)) {
+                next = arg;
             }
             settled = settled && true === next?.done && !starWaits(next) && !(0, FuncBaseVal_1.awaitsCall)(ctx, next, this.path);
             moved = moved || next?.canon !== arg?.canon;
             args.push(next);
         }
+        ctx.member = member;
+        const driven = args;
         const waiting = () => {
             const again = this.clone(ctx, { path: this.path });
             again.peg = args;
             again.pending = { atom: pend.atom, args };
             return again;
         };
+        const values = (from) => atomArgs(pend.atom, from)
+            .filter((_a, i) => VALUE_ARGS[pend.atom]?.includes(i) ?? true);
+        const [wrote, read] = [values(pend.args), values(args)];
+        const held = behind.includes(true) ||
+            (ctx.awaits && read.some((a) => 'data' === a.kept || (true === a.isConjunct && (0, unify_1.overOpen)(a))));
+        // An argument waits for a field it reads itself, and for one a check in it reads.
+        const open = () => read.filter((a, i) => wrote.length !== read.length ||
+            true !== a.done || (0, unify_1.overOpen)(a) || (!(0, MatchFuncVal_1.given)(a) && (true === wrote[i].isRef || readsOpen(ctx, wrote[i]))));
+        if (held || (ctx.awaits && settled && !read.some((a) => a.isNil) && !read.every(MatchFuncVal_1.given) &&
+            null != new ConstraintVal({ peg: args, atom: pend.atom }, ctx).invalid && (0, unify_1.readsKind)(open()))) {
+            // A path to a check that waits is no argument yet, whatever kinds that check admits.
+            if (this.awaitsData(pend.atom, wrote, read, peer) ||
+                behind.includes(true) || (held && pend.args.some((a) => true === a?.isRef))) {
+                this.kept = 'data';
+                this.cjo = LATE_CJO;
+                args = pend.args;
+                settled = moved = false;
+            }
+            else if (held) {
+                return this.settle(peer, ctx.asWritten());
+            }
+        }
+        this.kept = ctx.awaits && args.some((a) => (0, unify_1.overOpen)(a)) ? 'data' : this.kept;
+        // Kept as read, checks that read each other would double at every pass.
+        if (ctx.awaits && (!settled || args.some((a, i) => a.isDisjunct && pend.args[i].isRef && (0, DisjunctVal_1.unsettled)(a)))) {
+            args = pend.args;
+            settled = moved = false;
+        }
         if (settled) {
             // The residual the atom always meant, at this atom's site: a bound's
             // stands against the top unless it reads a choice, and another atom's
@@ -787,6 +868,7 @@ class ConstraintVal extends FeatureVal_1.FeatureVal {
             const at = VALUE_ARGS[pend.atom];
             if (null != built.invalid && (0, unify_1.readsKind)(args.filter((_a, i) => undefined === at || at.includes(i)))) {
                 built.overKind = true;
+                built.never = ctx.awaits && (0 === mayTake(pend.atom, read)?.length || !(0, unify_1.readsKind)(open()));
                 built.asked = pend.atom + '(' + pend.args.map(asWritten).join(',') + ')';
             }
             const choice = byValue(pend.atom, atomArgs(pend.atom, args))
@@ -797,7 +879,7 @@ class ConstraintVal extends FeatureVal_1.FeatureVal {
         }
         // Settled, a path that leads below the check's own place is the schema's error: no argument supplies a member.
         if (true === ctx.settle && ('when' === pend.atom || 'nof' === pend.atom) && (null == peer || peer.isTop)) {
-            for (const a of args) {
+            for (const a of driven) {
                 const stray = (0, PrefVal_1.strictStray)(a, this.path);
                 if (undefined !== stray) {
                     const nil = (0, err_1.makeNilErr)(ctx, 'no_path', stray[0]);
@@ -813,6 +895,12 @@ class ConstraintVal extends FeatureVal_1.FeatureVal {
         // a meet beside another waiting atom sees no progress, not a new term.
         const built = moved ? new ConstraintVal({ peg: args, atom: pend.atom }, ctx) : this;
         const again = null == built.pending ? waiting() : built;
+        if (ctx.awaits) {
+            again.kept = this.kept;
+            again.admits = this.admits;
+            again.drove = moved || 'must' === pend.atom ? undefined :
+                { pass: ctx.taken, root: ctx.root, at: this.path.join('\u0000'), args: driven };
+        }
         again.path = this.path;
         again.site.row = this.site.row;
         again.site.col = this.site.col;
@@ -820,6 +908,10 @@ class ConstraintVal extends FeatureVal_1.FeatureVal {
         (0, utility_1.propagateMarks)(this, again);
         if (null == peer || peer.isTop) {
             return again;
+        }
+        // No scalar has members, whatever the check waits for.
+        if (ctx.awaits && ctx.settle && 'contains' === pend.atom && peer.isScalar) {
+            return again.fail(ctx, peer);
         }
         // No nil-peer arm: `unite` returns a nil operand before dispatching
         // to any Val's unify (ts/src/unify.ts), so a nil never reaches here
@@ -1393,6 +1485,7 @@ class ConstraintVal extends FeatureVal_1.FeatureVal {
         out.rests = [...this.rests];
         // A copy of a waiting atom waits too; the constructor called it done.
         out.pending = this.pending;
+        out.drove = this.drove;
         if (null != this.pending) {
             out.dc = this.dc;
             // An instance (`dup`) holds its own arguments: re-pathing one
@@ -1410,6 +1503,7 @@ class ConstraintVal extends FeatureVal_1.FeatureVal {
         }
         out.invalidWhy = this.invalidWhy;
         out.overKind = this.overKind;
+        out.never = this.never;
         out.asked = this.asked;
         out.nonEmpty = this.nonEmpty;
         out.emptyOk = this.emptyOk;
@@ -1570,6 +1664,7 @@ function trialArg(ctx, arg, path) {
     tctx._trialMode = false;
     tctx.aside = ctx.aside;
     tctx.checkArg = true;
+    tctx.member = true;
     const next = (0, unify_1.driveArg)(tctx, at);
     if (0 === tctx.err.length || !tctx.err.every((e) => 'conflict' === (0, hints_1.codeClass)(e.why))) {
         for (const e of tctx.err) {
@@ -1609,6 +1704,107 @@ function readsPlace(v, place) {
         return null != at && (0, utility_1.under)(place, at);
     }
     return heldVals(v).some((c) => true === c?.isVal && readsPlace(c, place));
+}
+// A path to a field, whose value the data may give, unlike a name's.
+function readsField(v) {
+    let found = false;
+    (0, walk_1.walkVals)(v, (t) => {
+        found ||= true === t.isRef && undefined === t.aliasKey;
+        return !found;
+    }, new Set());
+    return found;
+}
+// The path a waiting check reads a place by itself: a member's schema and a map step into what they hold. With a
+// context, a match that the schema settles there stands for the result it takes.
+function ownRead(v, place, ctx) {
+    const { atom, args } = v.pending ?? { args: [] };
+    let own;
+    const visit = (t) => {
+        const at = true !== t.isRef ? undefined : true === t.absolute ? t.peg : t.plainRefPath();
+        own ??= at?.join('\u0000') === place.join('\u0000') ? t : undefined;
+        own ??= true === t.isConstraint ? ownRead(t, place, ctx) : undefined;
+        const taken = undefined !== ctx && true === t.isMatchFunc && !t.done ? t.settledOn(ctx) : undefined;
+        (0, walk_1.walkVals)(taken?.isNil ? undefined : taken, visit, new Set());
+        return undefined === own && undefined === taken && true !== t.isMap && true !== t.isConstraint;
+    };
+    const from = 'rest' === atom ? args.length : 'contains' === atom ? 1 : 0;
+    args.slice(from).forEach((arg) => (0, walk_1.walkVals)(arg, visit, new Set()));
+    return own;
+}
+// Whether a path in what is written, but for a name's, leads to a check that waits and stands beside no map.
+function readsWaiting(ctx, v) {
+    let waits = false;
+    const tctx = ctx.clone({ err: [], collect: true });
+    // What a template requires settles only when read, so its check waits for its fields alone.
+    let expects = false;
+    const lead = (t) => {
+        expects ||= true === t.isExpect;
+        waits ||= true === t.isConstraint && null != t.pending &&
+            (!expects || t.pending.args.some((arg) => readsOpen(ctx, arg)));
+        const bag = true === t.isConjunct && t.peg.some((term) => true === term.isMap || true === term.isList);
+        return !waits && !bag && true !== t.isDisjunct && true !== t.isMap && true !== t.isList && true !== t.isConstraint;
+    };
+    const visit = (t) => {
+        if (true === t.isRef && undefined === t.aliasKey) {
+            expects = false;
+            (0, walk_1.walkVals)(t.find(tctx, true), lead, new Set());
+        }
+        const match = true === t.isMatchFunc && !t.done;
+        for (const read of match ? [...t.choice(), t.settledOn(tctx)] : []) {
+            (0, walk_1.walkVals)(read, visit, new Set());
+        }
+        return !waits && !match && true !== t.isNil && true !== t.isMap && true !== t.isConstraint;
+    };
+    (0, walk_1.walkVals)(v, visit, new Set());
+    return waits;
+}
+// Whether a field read outside every check in what is written has no value yet, looked up as driving it doubles by level.
+function readsOpen(ctx, v) {
+    let open = false;
+    const tctx = ctx.clone({ err: [], collect: true });
+    (0, walk_1.walkVals)(v, (t) => {
+        const field = true === t.isRef && undefined === t.aliasKey;
+        open ||= field && !(0, MatchFuncVal_1.given)(t.find(tctx, true));
+        return !open && !field && true !== t.isConstraint;
+    }, new Set());
+    return open;
+}
+// The kinds a value may still turn out to be; undefined where it may be any.
+function mayBe(v) {
+    if (true === v.isPref) {
+        return mayBe(v.peg);
+    }
+    if (true === v.isDisjunct) {
+        const arms = v.peg.map(mayBe);
+        return arms.includes(undefined) ? undefined : arms.flat();
+    }
+    if (true === v.isConjunct) {
+        return v.peg.map(mayBe).reduce(narrow, undefined);
+    }
+    if (true === v.isMap || true === v.isList || true === v.isContainerKind) {
+        return ['bag'];
+    }
+    if (true === v.isConstraint) {
+        return v.admits ?? (true === v.pathKind ? ['path'] : null == v.domain ? undefined : [v.domain]);
+    }
+    if (true === v.isScalarKind) {
+        const typed = (0, scalartype_1.scalarType)(v.peg)?.name;
+        return [typed ?? (String === v.peg ? 'string' : ScalarKindVal_1.Path === v.peg ? 'path' :
+                Boolean === v.peg || ScalarKindVal_1.Null === v.peg ? 'none' : 'number')];
+    }
+    return true === v.isScalar ? [true === v.isPath ? 'path' : leafDomain(v) ?? 'none'] : undefined;
+}
+// The kinds a check's arguments may still turn out to be, of those it takes.
+function mayTake(atom, read) {
+    const need = ARG_KINDS[atom];
+    return read.map((a) => undefined === need ? orders(mayBe(a)) : narrow(mayBe(a), need)).reduce(narrow, undefined);
+}
+function narrow(a, b) {
+    return undefined === a ? b : undefined === b ? a : a.filter((k) => b.includes(k));
+}
+// Text and a path order against each other, and a truth, a null, a map and a list against nothing.
+function orders(kinds) {
+    return kinds?.flatMap((k) => TEXT.includes(k) ? TEXT : 'none' === k || 'bag' === k ? [] : [k]);
 }
 function conflictNil(n) {
     return 'literal_nil' !== n.why;
@@ -2210,6 +2406,6 @@ class UniqueConstraintVal extends ConstraintVal {
     constructor(spec, ctx) {
         super({ ...spec, atom: 'unique' }, ctx);
     }
-} /* node:coverage ignore next 32 */
+} /* node:coverage ignore next 34 */
 exports.UniqueConstraintVal = UniqueConstraintVal;
 //# sourceMappingURL=ConstraintVal.js.map

@@ -1630,6 +1630,14 @@ until the phase that encodes it lands.
    form with its marks cleared and every map and list in it unsealed
    (`Val.unseal`). Twenty-seven cases of the path fragment hold it, rows cp0
    on, and both ports answer every one as the definition does.
+
+   **A template in the argument 2026-12-26.** The definition read no
+   template written in the argument of `copy()` at the copy's members,
+   so a `key(n)` or a relative path there named nothing, and
+   `x: copy({r: {c: 2}, &: {b: match(key(1), "q", 5, 1)}})` was
+   `invalid` where the same map without `copy()` is `valid`. It now
+   reads the argument where the call stands (`landStep`, `Val.neutral`),
+   as both ports do. Rows cg0 on of `test/spec/def-path.tsv` hold it.
 28. **An atom over an argument outside its domain.** Raised 2026-10-23
    by P8's bounds over terms (#509). Both ports' `vet` reads an atom
    over a bare path to an argument outside its domain, such as `mulof`
@@ -1647,8 +1655,8 @@ until the phase that encodes it lands.
    stands, refuses every value (`Judge.nothing`), generates nothing,
    and the meet makes it `nil` against all but `any` (`nothingOr`).
    `bndOf` in `spec/Aontu/Verdict.lean` makes it of a bound over an
-   argument outside its domain, a kind, a bound, a pattern and a meet
-   among them (`Val.noEnd`), and refuses a bound over a choice
+   argument outside its domain, a kind, a bound, a pattern, a trial and
+   a meet among them (`Val.noEnd`), and refuses a bound over a choice
    (`Val.isChoice`). Rows bd45 to bd71 and bd78 to bd80 read `invalid`
    where they read `error`, ten cases join them as rows bd102 to
    bd131, and both ports answer every row as the definition does
@@ -1658,7 +1666,10 @@ until the phase that encodes it lands.
    trial admits no size (`Val.unsized` in `spec/Aontu/Admits.lean`), as
    both ports refuse either its argument, and `resolveD` makes such a
    size `Val.nothing`, as `bndOf` makes a bound, so that it refuses at
-   the meet. Fourteen cases join the rows as bd132 to bd173.
+   the meet. Fourteen cases join the rows as bd132 to bd173. A trial
+   alone in a bound, as in `min(contains(2))`, was left out of
+   `Val.noEnd`, so the schema was refused where both ports refuse the
+   data; it joined on 2026-12-26, with rows cz0 on.
 29. **A call over a hole the document leaves unfilled.** Raised
    2026-10-24 by decision 21's build. The definition fills a hole from
    the document alone, and reads a call over a hole that no peer in the
@@ -5083,42 +5094,42 @@ until the phase that encodes it lands.
    one template or one path is one choice by however many ways it lands
    (`Standing.pos`). A member that only the data writes can close a
    cycle through a template that lands on it, which is the data's error
-   (`Decls.cyclicD`, `Verdict.closing`); a template in a result that
-   waits stays the data's too (decision 124), until ruling 165 of
-   `sketch/LANG-REFINEMENT-PLAN.0.md` (#1275) is built. A `match` in a
-   generator's template takes its result where the template lands, by
-   the member it's handed, the keys there, and what stands at the places
-   it reads in the arms that lead there (`Decls.readAt`,
-   `Decls.landsAt`), so one member can close a cycle that another
-   doesn't. The engines ask the settled tree instead (`opens` in
-   `ts/src/cycle.ts`). Where it doesn't say what such a `match` chooses
-   by, a member of a source that waits, or one beside it in a result
-   still to be taken, they leave it to evaluation, and miss a cycle that
-   the definition refuses until the data bring it out (decision 143). A
-   generator's template stands only at the members its source gives, so
-   at none that is marked, that is optional and gives nothing, or that a
-   `filter` drops, and a spread's at each member there but an absent one
-   or a `nil`. Where a term leaves that open, the terms at the place are
-   read together in the arms that lead there (`Decls.given`). An element
-   that leaves its list stands where no path leads, and the others close
-   up (`Decls.elementsAt`). Before evaluation the engines count a member
-   only where every term that writes it gives it for certain, and an
-   element only where each before it surely stays or leaves (`stepsAt`,
-   `stepsOf` and `written` in `ts/src/cycle.ts`). The search after
-   evaluation reads the rest, and a member that a `match` still waiting
-   could hide or leave absent is the data's to say (decision 143). And
-   the condition of a `filter` that is a generator's source is read as
-   any other `filter`'s, which is decision 141's for a condition; the
-   members of a source wait for that decision's own build. The rows from
-   `ac0` on of `test/spec/def-path.tsv` and of `test/spec/def-gen.tsv`
-   hold all three. The search settles what the rounds lost the path of
-   as well: the calls of a spread's template in both engines (#1322), a
-   spread that is a path in a sealed or marked map there (#1272), and in
-   the definition the cycles of #1269 and #1273, the second tables of
-   #1203 and #1206, and those of #1183. One reading of decision 158's
-   moves: a selection is labelled by its subject and patterns with each
-   path as its name, in an arm too, so two equal ones in one arm take
-   one result (`choiceLabel`).
+   (`Decls.cyclicD`, `Verdict.closing`); one in a result that waits
+   stands on what the schema writes, and waits for the data beside it
+   (decision 162). A `match` in a generator's template takes its result
+   where the template lands, by the member it's handed, the keys there,
+   and what stands at the places it reads in the arms that lead there
+   (`Decls.readAt`, `Decls.landsAt`), so one member can close a cycle
+   that another doesn't. The engines ask the settled tree instead
+   (`opens` in `ts/src/cycle.ts`). Where it doesn't say what such a
+   `match` chooses by, a member of a source that waits, or one beside it
+   in a result still to be taken, they leave it to evaluation, and miss
+   a cycle that the definition refuses until the data bring it out
+   (decision 143). A generator's template stands only at the members its
+   source gives, so at none that is marked, that is optional and gives
+   nothing, or that a `filter` drops, and a spread's at each member
+   there but an absent one or a `nil`. Where a term leaves that open,
+   the terms at the place are read together in the arms that lead there
+   (`Decls.given`). An element that leaves its list stands where no path
+   leads, and the others close up (`Decls.elementsAt`). Before
+   evaluation the engines count a member only where every term that
+   writes it gives it for certain, and an element only where each before
+   it surely stays or leaves (`stepsAt`, `stepsOf` and `written` in
+   `ts/src/cycle.ts`). The search after evaluation reads the rest, and a
+   member that a `match` still waiting could hide or leave absent is the
+   data's to say (decision 143). And the condition of a `filter` that is
+   a generator's source is read as any other `filter`'s, which is
+   decision 141's for a condition; the members of a source wait for that
+   decision's own build. The rows from `ac0` on of
+   `test/spec/def-path.tsv` and of `test/spec/def-gen.tsv` hold all
+   three. The search settles what the rounds lost the path of as well:
+   the calls of a spread's template in both engines (#1322), a spread
+   that is a path in a sealed or marked map there (#1272), and in the
+   definition the cycles of #1269 and #1273, the second tables of #1203
+   and #1206, and those of #1183. One reading of decision 158's moves: a
+   selection is labelled by its subject and patterns with each path as
+   its name, in an arm too, so two equal ones in one arm take one result
+   (`choiceLabel`).
 
 140. **A `match` or an `apply` over its own whole place.** Raised by
    #1229 while building ruling 134.
@@ -5193,7 +5204,8 @@ until the phase that encodes it lands.
    result that names its own whole place is a cycle, as it is where the
    schema writes it on its own (decision 140). A path that steps through another path reads what
    that one names. A template in a result meets its members once the data
-   takes the result (decision 124), so a cycle through one is the data's.
+   takes the result (decision 124), so a cycle through one was the data's until
+   decision 162.
    The walk starts at the document's root whatever it is, a list, a rider
    or a `match` as well as a map, and so does the check before
    evaluation. A generator's source opens a `match` the same way, and
@@ -5703,6 +5715,188 @@ until the phase that encodes it lands.
    The case is now the one with `{b: 2}`, whose default closes the cycle.
    Since decision 139 was built the first is a cycle in the definition
    too: a result counts there whether or not some data takes it.
+
+159. **What a trial reads of a member left out of the output.** Raised
+   by finding 182 of `admin/handover.md`. A `hide()` or a `type()`
+   leaves a member out of the output, and the definition held a trial to
+   that output: over `{a: 1, z: hide(2)}` it left `nof(1, {a: 1, z: 2})`
+   `incomplete`, where both engines pass it and a `match` with that
+   pattern takes the value. **Ruled 2026-12-25 (the project's owner,
+   ruling 162 of the language refinement plan): the trial reads the
+   member, as `match` does.** The definition moves, and both engines
+   stand. Each trial beside a term that holds such a member is answered
+   before the visible part is taken (`Val.told` in
+   `spec/Aontu/Alias.lean`), on the value the term holds with its hidden
+   members in it (`Decls.readings`), and so is a spread's template on
+   such a member. A hidden member with no value, `hide(integer)`,
+   stands, and a branch asks only that the two meet, so
+   `nof(1, {a: 1, z: 2})` admits `{a: 1, z: hide(integer)}` too.
+   `contains`, `rest`, `len` and `unique` try the members a container
+   holds in the output, wherever they're written, and read what `hide()`
+   marks inside each: `len(1)` admits `{a: 1, z: hide(2)}`, which the
+   definition refused. Without the fill, the data as written isn't held
+   to such a trial (`Val.untold`), since it shows no hidden member. Rows
+   from `hm0` on of `test/spec/def-trial.tsv` and of
+   `test/spec/def-gen.tsv`, generated by `spec/Oracle/Trials.lean`,
+   which both engines answer as the definition does.
+
+160. **What a default's parent type lifts.** Raised by #1291. In
+   `x: *{a: number, b: .a} & {a: 5}` another term narrows a member that
+   the default holds. The definition lifted the value `b` reads where
+   the default stands in the schema, 5, so `b` took an `integer`. Both
+   engines lift what the default reads by itself, `number`, so `b` takes
+   anything, and over `{"x": {"b": 2.5}}` the definition answered
+   `invalid` and both engines `valid`. **Ruled 2026-12-25 (the project's
+   owner, ruling 167 of the language refinement plan): a member the
+   default holds is lifted as the default alone holds it**, not as the
+   rest of the schema narrows it, since a term beside a default says
+   what the document may hold, and it still holds whatever replaces the
+   default. Where the default lacks the member, the schema's other terms
+   supply it, as before. The definition moves, and both engines and the
+   row `pref-lone-path-parent-arm-of-a-kind` of `test/spec/pref.tsv`
+   stand. The parent arm reads a path into the preference's own place in
+   the document less the terms met beside it (`Val.aloneAt`,
+   `Val.lessAt`), and in the whole document where that names nothing
+   (`Decls.ofPathsHeld`), all in `spec/Aontu/Paths.lean`. Another lone
+   preference met there stays, since the two read as one default (ruling
+   53). Rows from `ba828` on of `test/spec/def-path.tsv` and row `ba81`
+   of `test/spec/def-gen.tsv`, generated by
+   `spec/Oracle/ArmsBeside.lean`, which both engines answer as the
+   definition does.
+
+161. **A member beside a disjunction that reads a key of its arms.**
+   Raised by #1289. In `x: ({k: 1} | {k: 2}) & {a: .k}` the `.k` names a
+   key that only the arms hold. The definition refused the schema, an
+   `error`, as `docs/reference-language.md` had a path from outside into
+   an arm name nothing, and both engines read the member in each arm.
+   **Ruled 2026-12-25 (the project's owner, ruling 166 of the language
+   refinement plan): in each arm.** A member that is no arm is a
+   disjunction of one, so it reads as `{a: .k} | string` does, which the
+   definition took apart already (ruling 53). The definition moves, and
+   the reference's sentence with it, and both engines stand. A meet of
+   one disjunction, or one lone preference, and a conjunct that reads
+   its place is read as the disjunction of the meets of the two
+   (`Val.meetOrs`, `Val.prefAlone`). Where the two are written apart
+   they are brought together first (`Val.besideMet`): a member two
+   maps or lists declare (`Val.gather`), a template that lands on a
+   member, the template or the member the disjunction
+   (`Val.landChoices`), and a name for the disjunction
+   (`Val.nodesBeside`), all in `spec/Aontu/Paths.lean`. A path from any
+   other place into an arm still names nothing. A disjunction a path
+   copies, `x: $.t & {a: .k}` with `t: {k: 1} | {k: 2}`, isn't one of
+   these: `x` takes the one arm `t` holds, where a name leaves each use
+   its own choice, and the definition still refuses it. Rows from
+   `ba930` on of `test/spec/def-path.tsv`, generated by
+   `spec/Oracle/ArmsBeside.lean`, which both engines answer as the
+   definition does.
+
+162. **A cycle a spread closes in one result of a waiting `match`.**
+   Raised by #1275 in the review of ruling 142, which left it to the
+   data. With `k: integer` and `y: $.x.q.b`, the schema
+   `x: match($.k, 2, {q: {}, &: {b: $.y}}, {q: {b: 1}})` was
+   `incomplete` with no data, `valid` where `k` is 1 and `invalid` where
+   it's 2, in the definition and in both engines, while the same result
+   with the member written out, `{q: {b: $.y}}`, is an `error` whatever
+   the data. **Ruled 2026-12-25 (ruling 165 of the language refinement
+   plan, the project's owner): the schema's error**, in every mode of
+   `vet`, as the written member's cycle is. All three move. The check of
+   decision 139 reads it: before the data takes a result, a spread in it
+   lands on each member the schema puts at that place, in the result,
+   beside the `match` or in another `match`'s result, with the arms and
+   results of both terms (`Decls.standsIn`). A spread that a path, a
+   name or a copy leads to counts where it's read, as it lands there
+   once the data has taken the result (`Decls.withLed`): beside
+   `w: match($.k, 2, {&: {b: $.y}}, {})`, the schema `x: $.w & {q: {}}`
+   is the same error. So a cycle still has to close within one result,
+   and a result the schema leaves counts for nothing. Beside the data
+   (`Under.late`), a spread in a result that waits lands on nothing, so
+   a member the data alone supplies closes no cycle of the schema's. The
+   engines' search after evaluation does the same: a spread evaluation
+   has met already lands there only on what still waits beside it.
+
+   Two readings were a choice of the build, and all three share them. A
+   spread and a member in the results of two `match`es close a cycle, at
+   any depth, as members written there do, unless the two are different
+   results of one choice, as decision 158 counts choices. Two `match`es
+   over one subject with patterns 2 and 3 are two choices, so theirs
+   close one though no data takes both, as members written there do
+   (rows `wc36` and `ra87`). And a member that a generator makes counts,
+   in the result or beside the `match`, as it does with no `match`
+   around the two, where the schema settles the generator's source (rows
+   `wd165` to `wd167` and `we189` to `we224`). A source the data has to
+   fill makes none before it does. A choice that a result holds is read
+   by its arms, so a cycle that a spread in one of them closes is the
+   schema's error too. The rows from `wd0` and from `we0` on of
+   `test/spec/def-path.tsv` hold all three, those from `wc282` to
+   `wc296`, from `wc306` to `wc308`, from `ac471` to `ac488`, from
+   `ac1572` to `ac1574`, from `ac1581` to `ac1583` and from `ac1605` to
+   `ac1607` there are now `error`, and the `path-cycle-spread-` and
+   `path-recursion-spread-` rows of `test/spec/budget.tsv` hold the
+   engines.
+
+163. **A relative path in a template that leads back to it.** Raised by
+   #1304. **Ruled 2026-12-25 (the project's owner, ruling 168 of the
+   language refinement plan): each level reads the path where it
+   stands.** Both engines and the definition move in one change, which
+   is still being built: this entry takes its text when it lands.
+
+164. **A check over a field with no value yet.** Raised by ruling 163 of
+   the language refinement plan, on what `vet` answers where the data is
+   still to come. For `r: {lo: integer, hi: integer & min(.lo)}` the
+   definition and both engines answered `error` whatever the data, since
+   a kind orders nothing, while in a template or an arm the same check
+   was judged with the data. **Ruled 2026-12-25 (ruling 163, the
+   project's owner): the check waits for the data**, wherever the schema
+   writes it. The definition moves here, after both engines. Where the
+   paths of a document become names (`Decls.withPathsFrom`), and where an
+   arm is read on its own (`Decls.armChosen`), `Decls.awaiting` reads each
+   check whose argument is, or holds, a path to a field with no value yet
+   (`Decls.noValue`) as a term that waits: a bound, a size, and the count
+   of `nof` and `contains`. The argument may hold the path inside a check
+   of its own, bare or in a meet or a choice (`Decls.waitsIn`), as in
+   `below(integer & min(.a))`, and the outer check waits with the inner. A trial's condition waits by the check it
+   holds. The term is a sum nothing settles, met with the kinds the check
+   could still hold (`Val.checkWaits`), and it keeps the arguments, so
+   that a cycle through them stays the schema's error. The tree the data
+   reads in is read the same way, so data that gives the field a value
+   leaves the check to its own rules, and data that doesn't is
+   `incomplete`. A check over a check that waits waits with it: the bodies
+   are read again until a round changes none, at most one round more than
+   there are names (`Decls.awaitRounds`), so a chain of checks waits
+   however long it is. A bound over a check is judged by those rules too: with
+   `a` given, the argument is still a kind or a bound and names no end,
+   so `below(integer & min(.a))` admits nothing and the data is `invalid`.
+
+   A kind, a bound, `any`, a choice with no default, a `match` whose
+   subject has none and another check that waits have no value yet. A
+   default is a value, so a check over one is
+   an `error` still (row `bd72`), and so is one over a field that no value
+   could make a check of, beside anything the check could then hold. The
+   readings the ruling doesn't state are the engines', each stated as a
+   rule: a size and a count read a number's kind or a bound as they read
+   `len(integer)`, so over an optional `n?: integer` the size is made and
+   takes any list; one over `any`, a trial or a choice waits; and a path
+   to a check that waits says nothing of its kind, so `neq(.a, .p)` waits
+   where `a` is `min(.lo)` and `p` a string.
+
+   A check waits whatever values the field could still take, so `b` in
+   `{a: min(9), b: 9 | (1 & min(.a))}` is an open choice though every `a`
+   it admits refuses the arm. Two checks that wait on each other give
+   neither field a value: in the schema they close a cycle, an `error`.
+   Where the data alone supplies the member that closes one, as in
+   `r: {&: {b: min(.c), c: min(.b)}}` beside `{"r": {"k": {"b": 2}}}`,
+   the definition says `invalid`, as of any cycle only the data's tree
+   holds, and both engines say `incomplete`. Two that wait on each
+   other from the arms of choices part the three, before the ruling as
+   after it, and stand with #1255.
+
+   Rows from `ck0` on of `test/spec/def-path.tsv` hold all three, those
+   from `ck732` on a check inside a check's argument, rows from `cx0` on
+   a chain of checks, rows from `cy0` on a check over a `match`, and
+   `bd66` to `bd71`, `bd123` to `bd131`, `bd144` to `bd146` and `bd162` to
+   `bd164` moved with the ruling. The `vet-check-` rows of
+   `test/spec/vet.tsv` hold the engines on the forms the definition
+   doesn't read, such as `re` and `format` over a path.
 
 ## 8. Risks
 

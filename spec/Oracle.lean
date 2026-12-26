@@ -68,6 +68,7 @@ import Oracle.Identifiers
 import Oracle.PlusPaths
 import Oracle.BareSpreads
 import Oracle.ResultCycles
+import Oracle.ChecksWait
 import Oracle.ResultsApart
 import Oracle.RelativeSteps
 import Oracle.DefaultsRead
@@ -435,6 +436,9 @@ def main (args : List String) : IO UInt32 := do
     nearGenRows
     defaultGenRows
     armsBesideGenRows
+    IO.println "# What a document writes whose trial reads a member hide() leaves out, in rows"
+    IO.println "# hm0 on."
+    writeRows "hm" hiddenTrialGenCases
     readsBackGenRows
     defaultReadingsGenRows
     ownPlaceGenRows
@@ -689,6 +693,7 @@ def main (args : List String) : IO UInt32 := do
     plusPathRows
     bareSpreadRows
     resultCycleRows
+    checksWaitRows
     resultsApartRows
     nearPathRows
     defaultReadRows
@@ -954,6 +959,10 @@ def main (args : List String) : IO UInt32 := do
     IO.println "# A filter takes a member where its condition narrows nothing in it, read by"
     IO.println "# the order: a bound inside the condition's looser bound stays, in rows tb0 on."
     trialRows "tb" filterOrderCases
+    IO.println "# A trial reads a member hide() or type() leaves out as a match does (ruling"
+    IO.println "# 162), and so does a template, in rows hm0 on; contains, rest, len and unique"
+    IO.println "# read the members the output holds."
+    trialRows "hm" hiddenTrialCases
     keyedRows "yk"
     return 0
   | ["calls"] =>

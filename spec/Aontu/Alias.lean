@@ -4605,35 +4605,551 @@ theorem admits_normaliseD {ds : Decls} {root : Data} (v : Val) (j : Data) :
   rw [normaliseD, admits_meetD]
   exact ⟨fun h => h.2, fun h => ⟨.any, h⟩⟩
 
+/-! ## What a trial reads of a member left out
+
+A mark leaves a member out of the output, and a trial still reads it, as
+a `match` does (ruling 162 of the language plan, decision 159 of the
+design note's §7): `nof(1, {a: 1, z: 2})` admits `{a: 1, z: hide(2)}`,
+whose output is `{a: 1}`. So each trial beside a term that holds such a
+member is answered before the visible part is taken (`Val.told`), on the
+value the term holds with those members in it (`Decls.readings`), and so
+is a container's spread on such a member. A trial that counts or tries a
+container's members, `contains`, `rest`, `len` or `unique`, reads the
+members the output holds. -/
+
+
+/-- The generator under the declarations: the checker reads the names. -/
+def genD (ds : Decls) : Val → Option Data := genWith (checkR ds)
+
+/-- What reads a leaf and leaves a map or a list unread: any map, any
+list, or what `v` admits. -/
+def Val.onLeaves (v : Val) : Val := .or [(0, .mapKind), (0, .listKind), (0, v)]
+
+mutual
+/-- A term with its trials and sizes unread on a map or a list: each
+`contains`, `rest` and `unique`, a selection and a `filter` as `any`,
+and each `len`, `nof`, `must` and `when` read on a leaf alone. -/
+def Val.untried : Val → Val
+  | .contains _ _ | .rest _ _ | .select _ _ _ | .filter _ _ | .unique _ => .any
+  | .len c => (Val.len c).onLeaves
+  | .nof n cs => (Val.nof n cs).onLeaves
+  | .must c m => (Val.must c m).onLeaves
+  | .when c y n => (Val.when c y n).onLeaves
+  | .map fs spread closed => .map (untriedFields fs) (untriedSpread spread) closed
+  | .list items spread closed => .list (untriedItems items) (untriedSpread spread) closed
+  | .or arms => .or (untriedArms arms)
+  | .pref r x => .pref r x.untried
+  | .meet a b => .meet a.untried b.untried
+  | .ride k v r => .ride k v.untried r
+  | .link v lt => .link v.untried lt
+  | v => v
+
+def untriedFields : List (String × Bool × Val) → List (String × Bool × Val)
+  | [] => []
+  | (k, o, v) :: fs => (k, o, v.untried) :: untriedFields fs
+
+def untriedItems : List Val → List Val
+  | [] => []
+  | v :: vs => v.untried :: untriedItems vs
+
+def untriedSpread : Option Val → Option Val
+  | none => none
+  | some s => some s.untried
+
+def untriedArms : List (ℕ × Val) → List (ℕ × Val)
+  | [] => []
+  | (r, a) :: as => (r, a.untried) :: untriedArms as
+end
+
+theorem mem_untriedFields {fs : List (String × Bool × Val)} {k : String} {o : Bool} {w : Val} :
+    (k, o, w) ∈ untriedFields fs ↔ ∃ v, (k, o, v) ∈ fs ∧ w = v.untried :=
+  mem_mapFields rfl fun _ _ _ _ => rfl
+
+theorem mem_untriedItems {items : List Val} {w : Val} :
+    w ∈ untriedItems items ↔ ∃ v, v ∈ items ∧ w = v.untried :=
+  mem_mapItems rfl fun _ _ => rfl
+
+theorem untriedSpread_eq {spread : Option Val} {t : Val} :
+    untriedSpread spread = some t ↔ ∃ s, spread = some s ∧ t = s.untried :=
+  mapSpread_eq rfl fun _ => rfl
+
+theorem mem_untriedArms {arms : List (ℕ × Val)} {r : ℕ} {b : Val} :
+    (r, b) ∈ untriedArms arms ↔ ∃ a, (r, a) ∈ arms ∧ b = a.untried :=
+  mem_mapArms rfl fun _ _ _ => rfl
+
+/-- A term the checker can read stays one with its trials unread. -/
+theorem onLeaves_checkableA {v : Val} (h : v.CheckableA) : v.onLeaves.CheckableA := by
+  refine .or fun r b hm => ?_
+  simp only [List.mem_cons, Prod.mk.injEq, List.mem_nil_iff, or_false] at hm
+  rcases hm with ⟨-, rfl⟩ | ⟨-, rfl⟩ | ⟨-, rfl⟩
+  · exact .mapKind
+  · exact .listKind
+  · exact h
+
+theorem untried_checkableA {v : Val} (h : v.CheckableA) : v.untried.CheckableA := by
+  induction h with
+  | unique | contains _ _ _ _ | rest _ _ _ _ _ _ _ _ => exact .any
+  | len hc _ => exact onLeaves_checkableA (.len hc)
+  | nof hn hcs _ _ => exact onLeaves_checkableA (.nof hn hcs)
+  | must hc _ => exact onLeaves_checkableA (.must hc)
+  | when hc ht he _ _ _ => exact onLeaves_checkableA (.when hc ht he)
+  | @map fs spread closed _ _ ihf ihs =>
+    refine .map ?_ ?_
+    · intro k o w hm
+      obtain ⟨v, hv, rfl⟩ := mem_untriedFields.mp hm
+      exact ihf k o v hv
+    · intro t ht
+      obtain ⟨s, hs, rfl⟩ := untriedSpread_eq.mp ht
+      exact ihs s hs
+  | @list items spread closed _ _ ihi ihs =>
+    refine .list ?_ ?_
+    · intro w hm
+      obtain ⟨v, hv, rfl⟩ := mem_untriedItems.mp hm
+      exact ihi v hv
+    · intro t ht
+      obtain ⟨s, hs, rfl⟩ := untriedSpread_eq.mp ht
+      exact ihs s hs
+  | @or arms _ ih =>
+    refine .or fun r b hm => ?_
+    obtain ⟨a, ha, rfl⟩ := mem_untriedArms.mp hm
+    exact ih r a ha
+  | pref _ ih => exact .pref ih
+  | meet _ _ iha ihb => exact .meet iha ihb
+  | ride _ ih => exact .ride ih
+  | link _ ht ih _ => exact .link ih ht
+  | call h _ => simp only [Val.untried]; exact .call h
+  | formatTyped h => simp only [Val.untried]; exact .formatTyped h
+  | _ => simp only [Val.untried]; constructor
+
+mutual
+/-- Whether a term holds a map's member a mark leaves out, at any depth
+the visible part reads (`Val.visible`). -/
+def Val.holdsMarked : Val → Bool
+  | .map fs _ _ => markedFields fs
+  | .list items _ _ => markedItems items
+  | .or arms => markedArms arms
+  | .meet a b => a.holdsMarked || b.holdsMarked
+  | .pref _ x | .ride _ x _ | .link x _ => x.holdsMarked
+  | _ => false
+
+def markedFields : List (String × Bool × Val) → Bool
+  | [] => false
+  | (_, _, v) :: fs => v.marked || v.holdsMarked || markedFields fs
+
+def markedItems : List Val → Bool
+  | [] => false
+  | v :: vs => v.holdsMarked || markedItems vs
+
+def markedArms : List (ℕ × Val) → Bool
+  | [] => false
+  | (_, a) :: arms => a.holdsMarked || markedArms arms
+end
+
+mutual
+/-- What a trial reads of a term: a member left out of the output stands
+in it where it gives a value, and is optional and `any`, as in the
+visible part, where it gives none. With `top` the container's own
+members left out are none of it, as `contains`, `rest`, `len` and
+`unique` read the members the output holds. -/
+def Val.seen (ds : Decls) (top : Bool) : Val → Val
+  | .map fs spread closed => .map (seenFields ds top fs) spread closed
+  | .list items spread closed => .list (seenItems ds items) spread closed
+  | .or arms => .or (seenArms ds top arms)
+  | .pref r x => .pref r (x.seen ds top)
+  | .meet a b => .meet (a.seen ds top) (b.seen ds top)
+  | .ride k v r => .ride k (v.seen ds top) r
+  | .link v t => .link (v.seen ds top) t
+  | v => v
+
+def seenFields (ds : Decls) (top : Bool) : List (String × Bool × Val) → List (String × Bool × Val)
+  | [] => []
+  | (k, o, v) :: fs =>
+    (if v.leftOut && (top || (genD ds v.untried).isNone) then (k, true, .any) else (k, o, v.seen ds false)) ::
+      seenFields ds top fs
+
+def seenItems (ds : Decls) : List Val → List Val
+  | [] => []
+  | v :: vs => v.seen ds false :: seenItems ds vs
+
+def seenArms (ds : Decls) (top : Bool) : List (ℕ × Val) → List (ℕ × Val)
+  | [] => []
+  | (r, a) :: arms => (r, a.seen ds top) :: seenArms ds top arms
+end
+
+mutual
+/-- The member a term declares under a key, its declarations met. -/
+def Val.memberOf (k : String) : Val → Option Val
+  | .map fs _ _ => memberIn k fs
+  | .meet a b =>
+    match a.memberOf k, b.memberOf k with
+    | some x, some y => some (.meet x y)
+    | some x, none | none, some x => some x
+    | none, none => none
+  | .pref _ x | .ride _ x _ | .link x _ => x.memberOf k
+  | .or [(_, a)] => a.memberOf k
+  | _ => none
+
+def memberIn (k : String) : List (String × Bool × Val) → Option Val
+  | [] => none
+  | (k', _, v) :: fs => if k = k' then some v else memberIn k fs
+end
+
+/-- The members a term leaves out that give no value, each with its term. -/
+def Val.valueless (ds : Decls) : Val → List (String × Val)
+  | .map fs _ _ => fs.filterMap fun f =>
+      if f.2.2.marked && (genD ds f.2.2.untried).isNone then some (f.1, f.2.2.dropMarks) else none
+  | .meet a b => a.valueless ds ++ b.valueless ds
+  | .pref _ x | .ride _ x _ | .link x _ => x.valueless ds
+  | .or [(_, a)] => a.valueless ds
+  | _ => []
+
+/-- Whether two terms meet in a term that stands. -/
+def Decls.joins (ds : Decls) (a b : Val) : Bool := !(normaliseD ds (.meet a b)).dead
+
+mutual
+/-- A branch as it is tried on what `a` holds, with each member `a`
+leaves out and gives no value for answered: the member stands, so a
+branch that names it, or whose spread reads it, asks only that the two
+meet, and a sealed one that doesn't name it refuses. -/
+def besideD (ds : Decls) (a : Val) : Val → Val
+  | .map fs spread closed =>
+    .map (besideFields ds a fs ++ (a.valueless ds).filterMap fun m =>
+        if declared m.1 fs then
+          match spread with
+          | some s => if ds.joins m.2 (s.atKey m.1) then none else some (m.1, false, .nil)
+          | none => none
+        else if closed then some (m.1, false, .nil)
+        else match spread with
+          | some s => if ds.joins m.2 (s.atKey m.1) then none else some (m.1, false, .nil)
+          | none => none) spread closed
+  | .or arms => .or (besideArms ds a arms)
+  | .meet b c => .meet (besideD ds a b) (besideD ds a c)
+  | .pref r x => .pref r (besideD ds a x)
+  | .ride k v r => .ride k (besideD ds a v) r
+  | .link v t => .link (besideD ds a v) t
+  | v => v
+  termination_by structural v => v
+
+def besideFields (ds : Decls) (a : Val) : List (String × Bool × Val) → List (String × Bool × Val)
+  | [] => []
+  | (k, o, v) :: fs =>
+    (match a.memberOf k with
+      | some w =>
+        if w.marked && (genD ds w.untried).isNone then
+          if ds.joins w.dropMarks v then (k, true, .any) else (k, false, .nil)
+        else (k, o, besideD ds w v)
+      | none => (k, o, v)) :: besideFields ds a fs
+  termination_by structural fs => fs
+
+def besideArms (ds : Decls) (a : Val) : List (ℕ × Val) → List (ℕ × Val)
+  | [] => []
+  | (r, b) :: arms => (r, besideD ds a b) :: besideArms ds a arms
+  termination_by structural arms => arms
+end
+
+mutual
+/-- Whether a trial, or a branch of one, admits what `a` holds: `w` with
+the members `a` leaves out in it, `w'` with its own top's left out,
+which is what a trial that counts or tries the members reads. -/
+def hearsD (ds : Decls) (a : Val) (w w' : Data) : Val → Bool
+  | .contains c n => checkR ds (.contains c n) w'
+  | .rest t cs => checkR ds (.rest t cs) w'
+  | .len c => checkR ds (.len c) w'
+  | .unique k => checkR ds (.unique k) w'
+  | .nof n cs => checkR ds (.nof n (hearsItems ds a w w' cs)) w
+  | .must c _ => hearsD ds a w w' c
+  | .when c t e => if hearsD ds a w w' c then hearsD ds a w w' t else hearsOpt ds a w w' e
+  | .meet b c => hearsD ds a w w' b && hearsD ds a w w' c
+  | .or arms => hearsArms ds a w w' arms
+  | .ride _ v _ | .link v _ => hearsD ds a w w' v
+  | v => checkR ds (besideD ds a (normaliseD ds v)) w
+  termination_by structural v => v
+
+def hearsItems (ds : Decls) (a : Val) (w w' : Data) : List Val → List Val
+  | [] => []
+  | c :: cs => (if hearsD ds a w w' c then .any else .nil) :: hearsItems ds a w w' cs
+  termination_by structural cs => cs
+
+def hearsOpt (ds : Decls) (a : Val) (w w' : Data) : Option Val → Bool
+  | none => true
+  | some e => hearsD ds a w w' e
+  termination_by structural e => e
+
+def hearsArms (ds : Decls) (a : Val) (w w' : Data) : List (ℕ × Val) → Bool
+  | [] => false
+  | (_, c) :: arms => hearsD ds a w w' c || hearsArms ds a w w' arms
+  termination_by structural arms => arms
+end
+
+/-- Whether a term is a trial or a size, or a meet of them alone. -/
+def Val.tries : Val → Bool
+  | .nof _ _ | .must _ _ | .when _ _ _ | .contains _ _ | .rest _ _ | .len _ | .unique _ => true
+  | .ride _ v _ | .link v _ => v.tries
+  | .meet a b => a.tries && b.tries
+  | _ => false
+
+/-- What a term gives a trial beside it to read (`Val.hears`), `none`
+where it gives no value yet. -/
+def Decls.readings (ds : Decls) (a : Val) : Option (Data × Data) :=
+  match genD ds (a.untried.seen ds false), genD ds (a.untried.seen ds true) with
+  | some w, some w' => some (w, w')
+  | _, _ => none
+
+/-- A trial tried on what stands beside it, `b` the term it leaves: `b`
+alone where it admits what `a` holds, `b` with a trial that nothing
+passes where it doesn't, and the two as they are while `a` waits. -/
+def Decls.tell (ds : Decls) (a b t : Val) : Val :=
+  match ds.readings a with
+  | some (w, w') => if hearsD ds a w w' t then b else .meet b (.nof (.lit (.num (.integer (.of 2)))) [.any])
+  | none => .meet b t
+
+/-- Whether a container's spread admits each member as a trial reads it. -/
+def Decls.spreadHeard (ds : Decls) (s : Val) (k : String) (v : Val) : Bool :=
+  v.leftOut || match ds.readings v with
+  | some (w, w') => hearsD ds v w w' (s.atKey k)
+  | none => true
+
+mutual
+def Val.told (ds : Decls) : Val → Val
+  | .meet a b =>
+    if b.tries && a.holdsMarked then ds.tell a (a.told ds) b
+    else if a.tries && b.holdsMarked then ds.tell b (b.told ds) a
+    else .meet (a.told ds) (b.told ds)
+  | .map fs spread closed =>
+    .map (toldFields ds fs)
+      (if markedFields fs && spread.all (fun s => fs.all fun f => ds.spreadHeard s f.1 f.2.2) then none else spread)
+      closed
+  | .list items spread closed =>
+    if markedItems items && spread.any (fun s => items.zipIdx.all fun v => ds.spreadHeard s (toString v.2) v.1) then
+      .list (toldItems ds items) none false
+    else .list (toldItems ds items) spread closed
+  | .or arms => .or (toldArms ds arms)
+  | .pref r x => .pref r (x.told ds)
+  | .ride k v r => .ride k (v.told ds) r
+  | .link v t => .link (v.told ds) t
+  | v => v
+
+def toldFields (ds : Decls) : List (String × Bool × Val) → List (String × Bool × Val)
+  | [] => []
+  | (k, o, v) :: fs => (k, o, v.told ds) :: toldFields ds fs
+
+def toldItems (ds : Decls) : List Val → List Val
+  | [] => []
+  | v :: vs => v.told ds :: toldItems ds vs
+
+def toldArms (ds : Decls) : List (ℕ × Val) → List (ℕ × Val)
+  | [] => []
+  | (r, a) :: arms => (r, a.told ds) :: toldArms ds arms
+end
+
+/-- The keys of the members `fs` that hold a marked member, as a term. -/
+def markedKeys (fs : List (String × Val)) : Val :=
+  .or ((fs.filter fun f => f.2.holdsMarked).map fun f => (0, .lit (.str f.1)))
+
+mutual
+/-- A term with each trial beside a marked member left out, the members
+holding one out of their container's spread too. -/
+def Val.untold : Val → Val
+  | .meet a b =>
+    if b.tries && a.holdsMarked then a.untold else if a.tries && b.holdsMarked then b.untold
+    else .meet a.untold b.untold
+  | .map fs none closed => .map (untoldFields fs) none closed
+  | .map fs (some s) closed =>
+    if markedFields fs && !s.keyed then
+      .meet (.map (untoldFields fs) none closed)
+        (.rest s.untold.visible [(none, some (markedKeys (fs.map fun f => (f.1, f.2.2))), none)])
+    else .map (untoldFields fs) (some s.untold) closed
+  | .list items none closed => .list (untoldItems items) none closed
+  | .list items (some s) closed =>
+    if markedItems items && !s.keyed then
+      .meet (.list (untoldItems items) none false)
+        (.rest s.untold.visible [(none, some (markedKeys (items.zipIdx.map fun v => (toString v.2, v.1))), none)])
+    else .list (untoldItems items) (some s.untold) closed
+  | .or arms => .or (untoldArms arms)
+  | .pref r x => .pref r x.untold
+  | .ride k v r => .ride k v.untold r
+  | .link v t => .link v.untold t
+  | v => v
+
+def untoldFields : List (String × Bool × Val) → List (String × Bool × Val)
+  | [] => []
+  | (k, o, v) :: fs => (k, o, v.untold) :: untoldFields fs
+
+def untoldItems : List Val → List Val
+  | [] => []
+  | v :: vs => v.untold :: untoldItems vs
+
+def untoldArms : List (ℕ × Val) → List (ℕ × Val)
+  | [] => []
+  | (r, a) :: arms => (r, a.untold) :: untoldArms arms
+end
+
+/-! ### The checker reads what a trial leaves -/
+
+theorem mem_seenFields {ds : Decls} {top : Bool} : ∀ {fs : List (String × Bool × Val)} {k : String} {o : Bool} {w : Val},
+    (k, o, w) ∈ seenFields ds top fs → ∃ o' v, (k, o', v) ∈ fs ∧ (w = .any ∨ w = v.seen ds false)
+  | (k', o', v') :: fs, k, o, w, h => by
+    rw [seenFields, List.mem_cons] at h
+    rcases h with h | h
+    · split at h
+      · cases h; exact ⟨_, v', List.mem_cons_self, .inl rfl⟩
+      · cases h; exact ⟨_, v', List.mem_cons_self, .inr rfl⟩
+    · obtain ⟨o₁, v, hm, hw⟩ := mem_seenFields h
+      exact ⟨o₁, v, List.mem_cons_of_mem _ hm, hw⟩
+
+/-- A term the checker can read stays one as a trial reads it. -/
+theorem seen_checkableA {ds : Decls} {v : Val} (h : v.CheckableA) : ∀ {top : Bool}, (v.seen ds top).CheckableA := by
+  induction h with
+  | map _ hs ihf _ =>
+    intro top
+    refine .map (fun k o w hm => ?_) hs
+    obtain ⟨o', v, hv, rfl | rfl⟩ := mem_seenFields hm
+    · exact .any
+    · exact ihf k o' v hv
+  | list _ hs ihi _ =>
+    intro top
+    refine .list (fun w hm => ?_) hs
+    obtain ⟨v, hv, rfl⟩ := (mem_mapItems (g := seenItems ds) rfl fun _ _ => rfl).mp hm
+    exact ihi v hv
+  | or _ ih =>
+    intro top
+    refine .or fun r b hm => ?_
+    obtain ⟨a, ha, rfl⟩ := (mem_mapArms (g := seenArms ds top) rfl fun _ _ _ => rfl).mp hm
+    exact ih r a ha
+  | pref _ ih => exact .pref ih
+  | meet _ _ iha ihb => exact .meet iha ihb
+  | ride _ ih => exact .ride ih
+  | link _ ht ih _ => exact .link ih ht
+  | _ => intro top; simp only [Val.seen]; constructor <;> assumption
+
+theorem tell_checkableA {ds : Decls} {a b t : Val} (hb : b.CheckableA) (ht : t.CheckableA) :
+    (ds.tell a b t).CheckableA := by
+  unfold Decls.tell
+  split
+  · split
+    · exact hb
+    · exact .meet hb (.nof .lit fun c hc => by rw [List.mem_singleton.mp hc]; exact .any)
+  · exact .meet hb ht
+
+/-- A term the checker can read stays one with its trials answered. -/
+theorem told_checkableA {ds : Decls} {v : Val} (h : v.CheckableA) : (v.told ds).CheckableA := by
+  induction h with
+  | @meet a b ha hb iha ihb =>
+    rw [Val.told]
+    split
+    · exact tell_checkableA iha hb
+    · split
+      · exact tell_checkableA ihb ha
+      · exact .meet iha ihb
+  | map _ hs ihf _ =>
+    rw [Val.told]
+    refine .map (fun k o w hm => ?_) (fun s h => ?_)
+    · obtain ⟨v, hv, rfl⟩ := (mem_mapFields (g := toldFields ds) rfl fun _ _ _ _ => rfl).mp hm
+      exact ihf k o v hv
+    · split at h
+      · exact nomatch h
+      · exact hs s h
+  | list _ hs ihi _ =>
+    have hi : ∀ w, w ∈ toldItems ds _ → w.CheckableA := fun w hm => by
+      obtain ⟨v, hv, rfl⟩ := (mem_mapItems (g := toldItems ds) rfl fun _ _ => rfl).mp hm
+      exact ihi v hv
+    rw [Val.told]
+    split
+    · exact .list hi fun _ h => nomatch h
+    · exact .list hi hs
+  | or _ ih =>
+    refine .or fun r b hm => ?_
+    obtain ⟨a, ha, rfl⟩ := (mem_mapArms (g := toldArms ds) rfl fun _ _ _ => rfl).mp hm
+    exact ih r a ha
+  | pref _ ih => exact .pref ih
+  | ride _ ih => exact .ride ih
+  | link _ ht ih _ => exact .link ih ht
+  | _ => simp only [Val.told]; constructor <;> assumption
+
+theorem markedKeys_checkableA {fs : List (String × Val)} : (markedKeys fs).CheckableA := by
+  refine .or fun r a hm => ?_
+  obtain ⟨f, -, hf⟩ := List.mem_map.mp hm
+  cases hf
+  exact .lit
+
+/-- A spread read as `rest` reads a term, but at the members under the keys
+`ks`, is one the checker can read. -/
+theorem restBut_checkableA {s ks : Val} (hs : s.CheckableA) (hk : ks.CheckableA) :
+    (Val.rest s [(none, some ks, none)]).CheckableA := by
+  refine .rest hs ?_ ?_ ?_ <;> intro c hc v hv <;> rw [List.mem_singleton.mp hc] at hv
+  · exact nomatch hv
+  · cases hv; exact hk
+  · exact nomatch hv
+
+/-- A term the checker can read stays one with its trials left out. -/
+theorem untold_checkableA {v : Val} (h : v.CheckableA) : v.untold.CheckableA := by
+  induction h with
+  | meet _ _ iha ihb =>
+    rw [Val.untold]
+    split
+    · exact iha
+    · split
+      · exact ihb
+      · exact .meet iha ihb
+  | @map fs spread closed _ _ ihf ihs =>
+    have hf : ∀ k o w, (k, o, w) ∈ untoldFields fs → w.CheckableA := fun k o w hm => by
+      obtain ⟨v, hv, rfl⟩ := (mem_mapFields (g := untoldFields) rfl fun _ _ _ _ => rfl).mp hm
+      exact ihf k o v hv
+    cases spread with
+    | none => rw [Val.untold]; exact .map hf fun _ h => nomatch h
+    | some s =>
+      rw [Val.untold]
+      split
+      · exact .meet (.map hf fun _ h => nomatch h) (restBut_checkableA (ihs _ rfl).visible markedKeys_checkableA)
+      · exact .map hf fun _ h => by cases h; exact ihs _ rfl
+  | @list items spread closed _ _ ihi ihs =>
+    have hi : ∀ w, w ∈ untoldItems items → w.CheckableA := fun w hm => by
+      obtain ⟨v, hv, rfl⟩ := (mem_mapItems (g := untoldItems) rfl fun _ _ => rfl).mp hm
+      exact ihi v hv
+    cases spread with
+    | none => rw [Val.untold]; exact .list hi fun _ h => nomatch h
+    | some s =>
+      rw [Val.untold]
+      split
+      · exact .meet (.list hi fun _ h => nomatch h) (restBut_checkableA (ihs _ rfl).visible markedKeys_checkableA)
+      · exact .list hi fun _ h => by cases h; exact ihs _ rfl
+  | or _ ih =>
+    refine .or fun r b hm => ?_
+    obtain ⟨a, ha, rfl⟩ := (mem_mapArms (g := untoldArms) rfl fun _ _ _ => rfl).mp hm
+    exact ih r a ha
+  | pref _ ih => exact .pref ih
+  | ride _ ih => exact .ride ih
+  | link _ ht ih _ => exact .link ih ht
+  | _ => simp only [Val.untold]; constructor <;> assumption
+
 /-! ## What evaluation singles out, under the declarations -/
 
 /-- What evaluation singles out for `v` under the declarations: what
-the visible part of its normal form generates. -/
+the visible part of its normal form generates, each trial beside a
+member left out answered first (`Val.told`). -/
 def OutputD (ds : Decls) (root : Data) (v : Val) (j : Data) : Prop :=
-  Gen ds.envE root (normaliseD ds v).visible j
+  Gen ds.envE root ((normaliseD ds v).told ds).visible j
 
 /-- What evaluation singles out under the declarations is an instance
-of the visible part of the normal form. -/
+of the visible part of the normal form, each trial beside a member left
+out answered. -/
 theorem outputD_admits {ds : Decls} {root : Data} (v : Val) (j : Data) (h : OutputD ds root v j) :
-    Admits ds.envE root (normaliseD ds v).visible j :=
+    Admits ds.envE root ((normaliseD ds v).told ds).visible j :=
   gen_admits _ j h
 
 theorem outputD_unique {ds : Decls} {root : Data} {v : Val} {j j' : Data}
     (h : OutputD ds root v j) (h' : OutputD ds root v j') : j = j' :=
   gen_unique _ _ _ h h'
 
-/-- The generator under the declarations: the checker reads the names. -/
-def genD (ds : Decls) : Val → Option Data := genWith (checkR ds)
-
 /-- What evaluation singles out under the declarations, computed. -/
-def outputD (ds : Decls) (v : Val) : Option Data := genD ds (normaliseD ds v).visible
+def outputD (ds : Decls) (v : Val) : Option Data := genD ds ((normaliseD ds v).told ds).visible
 
 /-- `outputD` computes `OutputD` wherever the normal form can be read,
 and the names keep the alias-cycle rule. -/
 theorem outputD_iff {ds : Decls} {root : Data} (hg : ds.Guarded) (hb : ∀ d, d ∈ ds → d.2.CheckableA)
     {v : Val} (h : (normaliseD ds v).CheckableA) (j : Data) :
     outputD ds v = some j ↔ OutputD ds root v j :=
-  genWith_iff h.visible (fun _ j hw _ => checkR_iff hg hb hw j) j
+  genWith_iff (told_checkableA h).visible (fun _ j hw _ => checkR_iff hg hb hw j) j
 
 
 /-! ## The normal form can be read

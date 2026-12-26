@@ -2522,10 +2522,15 @@ document uses the name and at its own place. An arm whose path names
 nothing there drops out, as a dead arm does, and so does one whose path
 names a member the data kills, so that over `name: "y"` an arm
 `{a: {name: string, url: string}}` beside that one takes the data. A
-path from outside into an arm names nothing, unless the meet leaves the
-disjunction one arm: in `x: (%T | null) & %T` with `%T = {a: 1, b: .a}`,
-the copy beside the disjunction reads `b` as the one arm's `a`, since
-`null` meets a map in nothing. Both engines read a path in an arm where
+member beside a disjunction reads a key of its arms in each arm, as it
+would as an arm itself: in `x: ({k: 1} | {k: 2}) & {a: .k}`, `a` is `1`
+in one arm and `2` in the other, so `{k: 2, a: 2}` passes and
+`{k: 2, a: 1}` doesn't. So does a member beside a lone preference or
+beside a name for the disjunction, and one a spread's template lands
+there. A path from any other place into an arm names nothing, unless the
+meet leaves the disjunction one arm: beside `x: {k: 1} | {k: 2}`, the
+path `$.x.k` is `no_path`, and beside `x: ({k: 1} | {k: 2}) & {k: 2}` it
+reads `2`. Both engines read a path in an arm where
 the disjunction holds it, so over `hosts: {a: {name: "x", url: "y"}}`
 the first arm refuses the data through `url` and the second takes it. A
 path that names a member the arm doesn't write waits for the terms the
@@ -2540,7 +2545,11 @@ reads the same, where the preference holds its value, and the parent
 arm, which takes what overrides the default, is the parent type of what
 the value reads as on its own: in `x: *{a: 1, b: .a}` the default is
 `{a: 1, b: 1}` and the parent arm is `{a: integer, b: integer}`, so
-`{a: 2, b: 3}` passes and `{a: 2, b: "s"}` doesn't. Both engines read a
+`{a: 2, b: 3}` passes and `{a: 2, b: "s"}` doesn't. A term beside the
+preference narrows what the default reads, and not the parent arm: in
+`x: *{a: number, b: .a} & {a: 5}` the preference alone reads `b` as
+`number`, so `{a: 5, b: "s"}` passes. A member the preference lacks is
+read from the terms beside it, in the parent arm too. Both engines read a
 lone preference so, and a template inside it the same: in
 `x: *{&: {name: "a", url: .name}}` the parent arm holds each member's
 `url` to `string`, the parent type of the `name` it reads. A preference
@@ -2746,11 +2755,22 @@ too: `x: match($.y, 2, {a: 1}, {a: 2})` beside `y: $.x.a` is a cycle,
 since each waits for the other. A `match` the schema settles stands
 for the result it takes, so where the schema writes `k: 1` the same
 members are `valid`, and a key between the path and the member,
-`y: {w: $.x.a}`, closes no cycle. A spread in a result lands on its
-members only when the data takes that result, so a cycle through one,
-`{q: {}, &: {b: $.y}}` beside `y: $.x.q.b`, is `invalid` for the data
-that takes it. The rule holds for a whole document written as a list, or
-in a mark, as it does for a map.
+`y: {w: $.x.a}`, closes no cycle. The rule holds for a whole document
+written as a list, or in a mark, as it does for a map.
+
+A spread closes such a cycle as a written member does. In
+`x: match($.k, 2, {q: {}, &: {b: $.y}}, {q: {b: 1}})` beside
+`y: $.x.q.b`, the first result's spread gives `q` the member `b: $.y`,
+so the engine refuses the schema as it refuses the result
+`{q: {b: $.y}}`. It reads the spread over each member the schema puts at
+that place, in the result or beside the `match`, one that a generator
+makes from a source the schema settles among them. A path, a name, or a
+`copy()` that leads to the spread brings it along: with
+`w: match($.k, 2, {&: {b: $.y}}, {})`, the member `x: $.w & {q: {}}`
+holds the same cycle. A result that holds the spread alone,
+`{&: {b: $.y}}`, has no member for the cycle to pass through, so the
+schema stands, and data that supplies `q` and takes that result is
+`invalid`.
 
 **Such a cycle has to close within one result**, since no data takes
 two. With `k: integer`, the schema
@@ -6945,7 +6965,11 @@ read it. `Output` in
 term's visible part, `Val.visible`, in which a marked member of a map is
 optional and holds anything: the output leaves the member out, and the
 member still meets the data at its key. Without the fill, `vet` asks
-the data to be an instance of the schema's visible part. A reference
+the data to be an instance of the schema's visible part. A trial beside
+a marked member reads it, as a `match` does: `nof(1, {a: 1, z: 2})`
+admits `{a: 1, z: hide(2)}` in the definition (`Val.told`) and in both
+engines, while `contains`, `rest`, `len` and `unique` try the members the
+output holds. A reference
 reads a body with its marks cleared at every depth, `Val.unmark` in
 [`spec/Aontu/Names.lean`](../spec/Aontu/Names.lean), and a reference to
 a name whose body carries `type()` meets the copy with `Val.restrict`
@@ -10302,46 +10326,70 @@ generator over such a field wait the same way, such as `upper(.c)` where
 What two values or two kinds refuse doesn't wait. A document that holds
 `%T = {a: 1, b: .a & 2}` is an error, whether or not anything uses `%T`.
 
-`aontu vet` judges the body of a type, a hidden map or a name as it's
-written, so there the `hi` of `%Range` is an `error` whatever the data
-gives. A bound that stands alone, `hi: min(.lo)`, one in a template or
-an arm, and a [`must`](#band-b-must) beside the map are judged with the
-data.
+`aontu vet` has data still to come, so there each check over a field with
+no value waits for the data, wherever the schema writes it: beside a
+kind, in a type, a hidden map or a name, in a template or in an arm. For
+`r: {lo: integer, hi: integer & min(.lo)}`:
+
+| Data | `vet` | `--no-fill` | `--partial` |
+|---|---|---|---|
+| `{"r": {"lo": 3, "hi": 4}}` | `valid` | `valid` | `valid` |
+| `{"r": {"lo": 3, "hi": 2}}` | `invalid` | `invalid` | `invalid` |
+| `{"r": {"hi": 4}}` | `incomplete` | `incomplete` | `valid` |
+
+A choice with no default, an `any`, a bound, an optional field and a
+`match` whose subject has no value hold no value yet either.
+A field with a default holds one, so `vet` refuses a
+check over it whatever the data, as the output does.
+
+The schema is still an `error`, whatever the data, where no data can mend
+it. `hi: integer & min(.name)` with `name: string` is one, since a string
+bounds no integer, and so is a cycle. A call over such a field,
+`upper(.c)`, isn't a check, and `vet` refuses it where the output does.
 
 The definition reads a bound over a term as the bound itself once each
 argument reads as a number or a string, by `bndOf` in
 [`spec/Aontu/Verdict.lean`](../spec/Aontu/Verdict.lean). An argument
 outside the bound's domain, a written `nil`, a boolean, `null`, a
-container, a kind, a bound, a pattern or a meet, or a number and a
-string together under `neq`, makes a bound that admits nothing, whatever
+container, a kind, a bound, a pattern, a trial or a meet, or a number and
+a string together under `neq`, makes a bound that admits nothing, whatever
 form the argument takes, so data that meets it is `invalid`, and in a `filter`'s
-condition it refuses each member the condition tries. A kind the data
-fills reads as the value the data gives it, so
-`lo: number, t: min($.lo)` admits `{"lo": 2, "t": 3}`. Each argument
+condition it refuses each member the condition tries. An argument that is
+or holds a path to a field with no value yet makes no bound:
+`Decls.checksWait` in
+[`spec/Aontu/Paths.lean`](../spec/Aontu/Paths.lean) reads the check as a
+term that waits, so `lo: number, t: min($.lo)` admits
+`{"lo": 2, "t": 3}`, and `{"t": 3}` alone is `incomplete`. A field that
+no value could make a bound of, such as a boolean's kind, still makes one
+that admits nothing. Each argument
 reads by value, as an operand of `+` does: a default is its value, and
 so is any term whose arms all hold one value, so over `lo: *2`,
-`min($.lo)` is `min(2)`. A choice still to make, whose arms hold more
-than one value, is no argument at all, an error whatever the bound
-meets, as a size that holds one is, and so is an argument that never
-settles. A choice the meet or a dead arm
+`min($.lo)` is `min(2)`. A choice still to make that is written in the
+bound, or that holds a default, is no argument at all, an error whatever
+the bound meets, as a size that holds one is, and so is an argument that
+never settles. One with no default, read through a path, waits as a kind
+does. A choice the meet or a dead arm
 settles to one arm is that arm, as in a size, so `min(1 | (1 & 2))` is
 `min(1)`, and so is `min(nil | 1)`, whose written `nil` holds no value. A `neq` over a sole list that isn't
 empty reads its elements as its arguments, `neq([1, 3])` as
-`neq(1, 3)`, so a choice among them is an error too. The atom that
+`neq(1, 3)`, and an element that has no value yet waits as an argument
+does. The atom that
 admits nothing meets `any` as itself and anything else as a
 contradiction, so `min(true) & integer` is an error. Rows from bd0 on of
 [`test/spec/def-path.tsv`](../test/spec/def-path.tsv) hold both engines
 to it. A bound in a generator's template or in a `filter`'s condition
 reads a relative path where its instance lands, and rows from bg0 on
 hold both engines to that. A size over a path, `len($.n)`, reads as
-the size of the count it names, since `len` takes a term. A size reads
+the size of the count it names, since `len` takes a term. A kind or a
+bound over numbers is a size already, so `len($.n)` over `n?: integer`
+reads as `len(integer)`. A size reads
 by value as a bound does, so `len(*2)` is `len(2)`, and
 `len(*2 | integer)` is an error, as are the counts of `nof` and
-`contains` that hold such a choice. One over a path to a string admits
+`contains` that hold such a choice. One over a path to a choice with no
+default, to `any` or to a trial waits. One over a path to a string admits
 nothing, as `mulof` over a path to zero or a
-negative number does. `len(any)` and `len` over a trial admit no size
-either, written or through a path: `any` and a trial name no count,
-though each admits numbers (`Val.unsized` in
+negative number does. `len(any)` and `len` over a written trial admit no
+size either: `any` and a trial name no count, though each admits numbers (`Val.unsized` in
 [`spec/Aontu/Admits.lean`](../spec/Aontu/Admits.lean)).
 
 ### Formats: `format`

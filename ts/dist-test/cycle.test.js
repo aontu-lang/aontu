@@ -116,6 +116,25 @@ function refused(src) {
         Assert.equal(refused(doc(31)), 'path_cycle');
         Assert.equal(refused(doc(32)), undefined);
     });
+    (0, node_test_1.test)('the-paths-to-a-spread-that-waits', () => {
+        // As evaluation leaves it: past the limit, the data has to take the result before the spread closes the cycle.
+        const doc = (links) => [
+            'k: integer',
+            'x: $.v0 & {q: {}}',
+            'y: $.x.q.b',
+            ...Array.from({ length: links }, (_, i) => `v${i}: $.v${i + 1}`),
+            `v${links}: match($.k, 2, {&: {b: $.y}}, {})`,
+        ].join('\n');
+        const settled = (src) => {
+            const aontu = new aontu_1.Aontu();
+            const ctx = aontu.ctx({ src });
+            const root = aontu.parse(src);
+            (0, cycle_1.resultCycle)(ctx, root);
+            return ctx.err.map((err) => err.why);
+        };
+        Assert.deepEqual(settled(doc(998)), ['path_cycle']);
+        Assert.deepEqual(settled(doc(999)), []);
+    });
     (0, node_test_1.test)('places-that-take-their-members-from-each-other', () => {
         const doc = (links, made, end) => [
             'x: {a: $.x.b, b: 1} | {a: 1, b: $.x.a}',

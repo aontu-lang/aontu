@@ -82,6 +82,7 @@ function resultCycle(ctx, res) {
             const member = members(v, at).get(asWritten([step])[0]);
             return undefined === member ? v.peg[1] : alike(v, at, '=' + member.canon, () => (0, PlaceVal_1.fillPlace)(v.peg[1], member, ctx));
         },
+        lands: null == ctx._ownroot,
     });
     if (undefined !== found) {
         (0, err_1.makeNilErr)(ctx, 'path_cycle', found.ref).path = asWritten(found.at);
@@ -289,7 +290,8 @@ function add(map, id, path) {
 function graph(root, open, by) {
     return {
         root, open, by, names: namesOf(root), holds: new Map(), places: new Map(), reads: new Map(), ways: new Map(),
-        stands: new Map(), gone: new Map(), kept: new Map(), left: 100 * LIMIT, on: 0, low: Infinity, loose: []
+        stands: new Map(), gone: new Map(), kept: new Map(), left: 100 * LIMIT, far: 100 * LIMIT, on: 0, low: Infinity,
+        loose: []
     };
 }
 // What is asked for on the way to itself isn't whole yet: `low` is the outermost such one, by how deep it's built.
@@ -410,7 +412,7 @@ function holds(g, v) {
             for (const [kid] of parts(v, [])) {
                 out |= holds(g, kid);
             }
-            for (const kid of undefined === g.open || true === v.isFunc ? templates(v) : []) {
+            for (const kid of landing(g, v)) {
                 const held = holds(g, kid);
                 out |= 0 === (held & PATH) ? held : held | LANDS;
             }
@@ -465,6 +467,7 @@ function place(g, path) {
         (name?.bodies ?? [g.root]).map((v) => ({ v, took: [], via: within(undefined, path[0]), again: false, made: false }));
     given.forEach((t) => stand(g, out, t));
     openNames(g, out);
+    openPaths(g, out);
     out.above = undefined === up ? [] : up.terms.some((t) => gives(g, t)) ? [...up.above, up] : up.above;
     return whole(g, out, () => g.places.delete(id));
 }
@@ -480,7 +483,7 @@ function stand(g, at, t) {
     if (undefined !== opened) {
         opened.results.forEach((r, i) => {
             const took = 0 === opened.choice.length ? t.took : arm(g, t.took, v, at.path, i, t.use);
-            undefined === took || stand(g, at, { ...t, v: r, took });
+            undefined === took || stand(g, at, { ...t, v: r, took, raw: true });
         });
     }
     else if (true === v.isConjunct) {
@@ -565,12 +568,71 @@ function openNames(g, at) {
         if (undefined !== name && 0 !== up && pays(g, at.path.length + 1 + ((t.via?.n ?? 0) >> 8))) {
             const more = {
                 ...t, via: within(t.via, key), again: t.again || undefined !== up, inner: true, called: true,
-                use: own ? [t.use, g.by?.(t.v, at.path, t.use)].join() : t.use
+                use: own ? [t.use, g.by?.(t.v, at.path, t.use)].join() : t.use, raw: t.raw || undefined !== g.open
             };
             name.bodies.forEach((body) => stand(g, at, { ...more, v: body }));
             own && terms.splice(i--, 1);
         }
     }
+}
+// A path or a name that a settled tree still holds leads to what waits, which has yet to meet what stands beside it: so
+// it stands here too, for a template in it to land on that, but not again below itself (ruling 165).
+function openPaths(g, at) {
+    if (true !== g.open?.lands || 0 === (holds(g, g.root) & LANDS)) {
+        return;
+    }
+    const give = at.terms.filter(({ v, asks }) => undefined === asks &&
+        (true === v.isRef || true === v.isFunc || 0 < Object.keys(written(g, v)).length));
+    const out = { terms: new Map() };
+    for (const t of 1 < give.length ? give : []) {
+        const name = t.v.aliasKey;
+        const opened = undefined !== name && give.some((o) => 0 === through(o.via, name));
+        const to = true === t.v.isRef && !opened ? target(g, t.v, at.path) : undefined;
+        undefined === to || leading(g, to).terms.forEach(({ t: o, ways }, v) => {
+            const key = '#' + v.id;
+            undefined === through(t.via, key) &&
+                lead(g, out, { ...o, via: within(t.via, key), made: t.made || o.made, raw: true, more: true }, t.took, ways);
+        });
+    }
+    out.terms.forEach(({ t, ways }) => ways.forEach((took) => at.terms.push({ ...t, took })));
+}
+function lead(g, to, t, took, ways) {
+    const had = to.terms.get(t.v) ?? { t, ways: [] };
+    to.terms.set(t.v, had);
+    follows(g, 1) && along(g, took, ways).forEach((on) => had.ways = widened(had.ways, on));
+}
+// The maps and lists that hold a path which a path to a place leads to: those there, and those the paths there, and
+// above, lead on to.
+function leading(g, path) {
+    const at = place(g, path);
+    if (undefined !== at.leads) {
+        return asked(g, at.leads);
+    }
+    const out = at.leads = { terms: new Map(), on: g.on++ };
+    const next = [...at.terms.filter((t) => true === t.v.isRef && undefined === t.asks)
+            .map((t) => ({ to: target(g, t.v, path), took: t.took })), ...beyond(g, path).next];
+    at.terms.forEach((t) => (true === t.v.isMap || true === t.v.isList) && 0 !== (holds(g, t.v) & PATH) &&
+        lead(g, out, t, [], [t.took]));
+    // A path that leads into its own place leads ever further down, so a place further down than the last costs more.
+    const deep = g.deep ??= deepest(g.root);
+    for (const { to, took } of LIMIT < g.on ? [] : next) {
+        if (undefined !== to && to.length <= deep && follows(g, path.length < to.length ? 100 : 1)) {
+            leading(g, to).terms.forEach(({ t, ways }) => lead(g, out, t, took, ways));
+        }
+    }
+    return whole(g, out, () => at.leads = undefined);
+}
+function follows(g, cost) {
+    g.far -= cost;
+    return 0 <= g.far;
+}
+function deepest(root) {
+    let out = 0;
+    (0, walk_1.walkVals)(root, (v) => {
+        out = Math.max(out, true === v.isRef ? v.path.length + v.peg.length : 0);
+        return true;
+    }, new Set());
+    return out;
 }
 // Whether a name holds a choice, which the search tells apart at each use of it: its body stands there in its place.
 // With half the steps spent, it's read at the name's own place alone, as it is on the way there.
@@ -582,10 +644,10 @@ function members(g, up, step) {
     const out = [];
     for (const t of up.terms) {
         const { v } = t;
-        const add = (kid, took, inner = t.inner, more = t.more) => {
+        const add = (kid, took, inner = t.inner, more = t.more, laid = t.laid) => {
             out.push({
                 v: kid, took: inner ? given(g, took) : took, via: within(t.via), again: t.again, made: false, more, use: t.use,
-                laid: t.laid || true === v.isFunc
+                raw: t.raw || laid, laid
             });
         };
         const kids = written(g, v);
@@ -593,8 +655,8 @@ function members(g, up, step) {
             add(kids[step], t.took);
         }
         for (const kid of landing(g, v)) {
-            along(g, t.took, (true === v.isFunc ? madeBy(g, up.path, t) : stepsAt(g, up, 'steps')).get(step) ?? [])
-                .forEach((on, i) => add(true === v.isFunc ? handedTo(g, v, up.path, step) : kid, on, t.inner || true !== kid.isRef, t.more || 0 < i));
+            along(g, t.took, landsOn(g, up, t).get(step) ?? [])
+                .forEach((on, i) => add(true === v.isFunc ? handedTo(g, v, up.path, step) : kid, on, t.inner || true !== kid.isRef, t.more || 0 < i, true));
         }
     }
     return out;
@@ -621,9 +683,14 @@ function written(g, v) {
 function asWritten(path) {
     return path.map((step) => LEFT === step[0] ? step.slice(1) : step);
 }
-// A settled tree holds what its spreads landed.
 function landing(g, v) {
-    return undefined === g.open || true === v.isFunc ? templates(v) : [];
+    return true === v.isFunc || false !== g.open?.lands ? templates(v) : [];
+}
+// The members a template lands on. In a settled tree a spread has met those beside it, but none that waits, and one a
+// waiting `match` holds has met none (ruling 165).
+function landsOn(g, at, t) {
+    return true === t.v.isFunc ? madeBy(g, at.path, t) :
+        stepsAt(g, at, undefined === g.open || true === t.raw ? 'steps' : 'unmet');
 }
 // Adds a way, unless one of those known takes no arm it doesn't. Past the limit any arms do.
 function widened(ways, took) {
@@ -664,7 +731,8 @@ function stepsOf(g, path, t, mode, out) {
     const { v } = t;
     const took = t.inner ? given(g, t.took) : t.took;
     const list = true === v.isList || true === v.isEachFunc;
-    const source = 'steps' !== mode;
+    const source = 'texts' === mode || 'items' === mode;
+    const met = 'unmet' === mode && true !== t.raw && (true === v.isMap || true === v.isList);
     const veils = source && true !== v.isFunc && templates(v).some((k) => marked(k, true));
     let moves = veils;
     const write = (step, val, ways, optional = false) => {
@@ -672,7 +740,7 @@ function stepsOf(g, path, t, mode, out) {
         const sure = !(hides || veils || t.made || optional);
         out.unsure ||= !sure;
         moves ||= list && !sure;
-        sure && ways.forEach((way) => noted(out, step, way));
+        sure && !met && ways.forEach((way) => noted(out, step, way));
         hides && !list && ways.forEach((way) => noted(out.hid, step, way));
         return sure;
     };
@@ -686,12 +754,12 @@ function stepsOf(g, path, t, mode, out) {
             const sure = ('texts' !== mode || true === e.isString) && write('texts' === mode ? e.peg : '' + to, e, [took]);
             to += sure || true === e.isNil ? 1 : 0;
             moved ||= marked(e, true);
-            sure && !moved && !source && noted(out, '' + i, took);
+            sure && !moved && !source && !met && noted(out, '' + i, took);
         });
     }
     else if (true === v.isRef) {
         const to = target(g, v, path);
-        const from = undefined === to ? undefined : stepsAt(g, place(g, to), mode);
+        const from = undefined === to ? undefined : stepsAt(g, place(g, to), 'unmet' === mode ? 'steps' : mode);
         out.unsure ||= t.made || false !== from?.unsure;
         moves = false !== from?.moves;
         if (undefined !== from) {
@@ -795,7 +863,7 @@ function starts(g) {
                 const bits = holds(g, kid);
                 const own = 0 !== (bits & LANDS) ||
                     undefined !== g.open && has(kid, (o) => selects(o) || readsMember(o));
-                0 === bits || (true === v.isFunc ? madeBy(g, path, t) : stepsAt(g, at, 'steps')).forEach((ways, k) => steps.set(k, own ? k : (steps.get(k) ?? '\u0000') + i + JSON.stringify(ways)));
+                0 === bits || landsOn(g, at, t).forEach((ways, k) => steps.set(k, own ? k : (steps.get(k) ?? '\u0000') + i + JSON.stringify(ways)));
             }
         });
         const seen = new Set();

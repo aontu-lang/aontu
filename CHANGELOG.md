@@ -373,6 +373,324 @@ Rows: `bare-close-in-a-name` on in `test/spec/alias.tsv`,
 `vet-bare-close-in-a-name-seals-the-meet` on in `test/spec/vet.tsv`, and
 `export-name-with-a-bare-close` on in `test/spec/jsonschema.tsv`.
 
+### A cycle a spread closes in one result of a waiting `match` is the schema's error
+
+Both engines and the definition (ruling 165, #1275). A path cycle that
+one result of a `match` the data decides closes is the schema's error,
+whatever the data takes. Where the result closed it through a spread,
+both engines met the spread with the result's members only once the data
+took the result, so the verdict turned on the data. The check for such
+cycles now reads a result's spread over the members beside it, as it
+reads a member written out, and both refuse the schema as `path_cycle`,
+in every mode of `vet`:
+
+| Schema, beside `k: integer` and `y: $.x.q.b` | Data | 0.77.1 | Now |
+|---|---|---|---|
+| `x: match($.k, 2, {q: {}, &: {b: $.y}}, {q: {b: 1}})` | none | `incomplete` | error |
+| the same | `{"k": 1}` | `valid` | error |
+| the same | `{"k": 2}` | `invalid` | error |
+| `x: {q: {}} & match($.k, 2, {&: {b: $.y}}, {})` | `{"k": 2}` | `invalid` | error |
+| `x: match($.k, 2, {q: {b: $.y}}, {q: {b: 1}})` | `{"k": 1}` | error | the same |
+
+A spread that names a path or an alias, one in a list, and one inside
+another spread count too, and so does a spread that stands beside the
+`match` and meets a member its result holds. A member that a generator
+makes there, from a source the schema settles, counts as one written
+out, and so does a spread that a path, a name, a `copy()` or a step into
+a result leads to: beside `w: match($.k, 2, {&: {b: $.y}}, {})`, the
+schema `x: $.w & {q: {}}` is an error too. A spread in a result of one
+`match` meets a member in a result of another too, at any depth, as
+members written out in the two do:
+`x: match($.k, 2, {&: {b: $.y}}, {}) & match($.j, 2, {q: {}}, {q: {b: 1}})`
+beside `j: integer` was `valid` for `{"k": 1, "j": 1}` and is an error
+now. Two `match`es are one choice where they ask the same thing, the
+same subject and the same patterns. So
+`match($.k, 2, …) & match($.k, 3, …)` are two, and their results are
+read together though no `k` is 2 and 3, as 0.77.1 already read their
+members written out. Within one choice a cycle still has to close in one
+result, so a spread in one result and a member in the other close none,
+and nor does a spread in a result that the schema leaves. A member that
+the data alone supplies closes no cycle of the schema's: for
+`x: match($.k, 2, {&: {b: $.y}}, {q: {b: 1}})` beside `y?: $.x.q.b`,
+data that gives `x.q` and takes the first result is `invalid`, as
+before.
+
+The definition refuses these schemas too (decision 162). It reads each
+result's spread over the members the schema puts at its place, and holds
+the result to the rule for path cycles, before any data.
+
+Rows: the `path-cycle-spread-` and `path-recursion-spread-` rows of
+`test/spec/budget.tsv`, and the rows from `wd0` and from `we0` on of
+`test/spec/def-path.tsv`. Rows `ac471` to `ac488`, `ac1572` to `ac1574`,
+`ac1581` to `ac1583`, and `ac1605` to `ac1607` there held the old
+answers.
+
+### `vet` lets a check wait for the data
+
+Both engines and the definition (ruling 163). `aontu vet` refused a
+schema for a check that reads a field with no value yet, such as `hi:
+integer & min(.lo)` beside `lo: integer`, before it read any data.
+Whether it did depended on where the check stood: beside a kind it was
+an `error`, in a template or in an arm it was judged with the data.
+Every check waits now, wherever the schema writes it: `min`, `max`,
+`above`, `below`, `neq`, `mulof`, `len`, `re`, `format`, `unique`,
+`contains`, `nof`, `when` and `must`.
+
+For `r: {lo: integer, hi: integer & min(.lo)}`:
+
+| Data | 0.77.1 | Now |
+|---|---|---|
+| `{"r": {"lo": 3, "hi": 4}}` | `error` | `valid` |
+| `{"r": {"lo": 3, "hi": 2}}` | `error` | `invalid` |
+| `{"r": {"hi": 4}}` | `error` | `incomplete`, and `valid` under `--partial` |
+
+The same schema in a `type()`, a `hide()` or a declared name answers the
+same, used or not, and so do these:
+
+| Schema | Data | 0.77.1 | Now |
+|---|---|---|---|
+| `r: {lo: integer, hi: min(.lo)}` | `{"r": {"hi": 4}}` | `invalid` | `incomplete` |
+| `r: {&: {c: integer, d: min(.c), a: must(.d, "m")}}` | `{"r": {"k": {"a": 4}}}` | `invalid` | `incomplete` |
+| `r: {lo: 1 \| 3, hi: min(.lo)}` | `{"r": {"lo": 1, "hi": 2}}` | `error` | `valid` |
+| `r: {p: string, s: string & re(.p)}` | `{"r": {"p": "a", "s": "a"}}` | `error` | `valid` |
+
+What no data can mend is an `error` still: two values or two kinds that
+conflict, a check over a field that can only hold the wrong kind, such
+as `integer & min(.name)` beside `name: string`, and a cycle. So is a
+check over a field with a default, such as `lo: *1 | integer`.
+Evaluation, the JSON Schema export, `subsume` and `breaking` answer as
+before.
+
+A check that waits keeps every arm of a choice it meets. The Go engine
+refused them under `--at` where the field has the anchor's name: with
+`a: {b: integer, a: min(.b + 1)}` and the data `a: 1|2`,
+`vet --at '$.a'` answered `invalid`, and answers `incomplete` now, as
+TypeScript did. It also refused the arms beside a sum that waits, such
+as `.d + 1 | "z"`, and reads them now.
+
+A check inside the argument of a check settles with its field, at any
+depth and in every check that takes one:
+
+| Schema | Data | 0.77.1 | Now |
+|---|---|---|---|
+| `r: {a: integer, b: list & contains(1, integer & min(.a))}` | `{"r": {"a": 1, "b": [1, 2]}}` | `error` | `valid` |
+| the same | `{"r": {"a": 3, "b": [1, 2]}}` | `error` | `invalid` |
+| `r: {a: integer, b: integer & must(below(integer & min(.a)), "m")}` | `{"r": {"a": 1, "b": 4}}` | `error` | `invalid` |
+| `r: {a: integer, b: integer & below(min(min(.a)))}` | `{"r": {"a": 1, "b": 4}}` | `error` | `invalid` |
+
+The Go engine read a path in an argument after a list from the list's
+place: `nof([1], upper(.a))` was `no_path` a level below its field, and
+is `invalid-arg` at the field now, as in TypeScript.
+
+The last two take no value whatever `a` holds, since a bound over a
+check is no bound: they are `incomplete` until `a` has a value, and
+`invalid` with one.
+
+A check that reads its own place is an `error`, `path_cycle`, whatever
+the data. It was one where the schema writes it out, and is one through
+a copy, through a template, in the arm of a choice and in the result
+that a `match` takes as well:
+
+| Schema | Data | 0.77.1 | Now |
+|---|---|---|---|
+| `T: type({d: neq($.r.d)})`, `r: $.T` | `{}` | `incomplete` | `error` at `$.T.d` |
+| the same | `{"r": {"d": 5}}` | `invalid` | `error` at `$.T.d` |
+| `r: {&: {d: neq($.r.x.d)}, x: {}}` | `{}` | `incomplete` | `error` at `$.r.x.d` |
+| the same | `{"r": {"x": {"d": 5}}}` | `invalid` | `error` at `$.r.x.d` |
+| `T: type({d: when($.r.d, 7)})`, `r: $.T` | `{"r": {"d": 5}}` | `valid` | `error` at `$.T.d` |
+| `T: type({d: 1 \| neq($.r.d)})`, `r: $.T` | `{"r": {"d": 1}}` | `valid` | `error` at `$.T.d` |
+| `r: *{a: *3 \| len($.r.a)} \| {d: len(.a), b: maybe(.b)}` | `{}` with `--partial` | `valid` | `error` at `$.r.a` |
+| `r: {a: any & neq(.a)} \| {c: string}` | `{}` | `incomplete` | `error` at `$.r.a` |
+| `r: {a: integer & min(match(1, 1, .a, 2, 3))}` | `{"r": {"a": 5}}` | `incomplete` | `error` at `$.r.a` |
+
+A path's copy reads the arms of a choice, and its default, again where
+the copy stands, so an arm that reads the copy's own place is this error
+too. With `r: {a: integer, b: 2 | min(.a)}` and `s: {a: $.r.b}`,
+0.77.1 answered `valid` once the data settled the choice and
+`incomplete` before that, and vet answers `error` at `$.r.b` now.
+
+What `contains` tries on a member doesn't stand at the place, and a map
+that `must` tries reads the value beside it. A path to
+the map that holds a check doesn't lead to the check either, and a
+`match` that the schema settles reads the result it takes alone. So
+`contains(min($.r.d))` and `neq($.r)` at `$.r.d`, and
+`x: {b: integer} & must({b: min(.b)}, "m")`, are judged with the data as
+before.
+
+A path in a list's template that names no field is reported as such under
+`hide()`, `type()` and `close()` too. The template was read inside itself
+until the depth budget ran out, so `r: hide({c: .b, b: [&: neq(.a)]})`
+with `{"r": {"b": [1, 2]}}` said `unify_cycle` in 0.77.1. It says
+`no_path` at `$.r.b.0` now, as without `hide()`.
+
+TypeScript refused a copy of a check that stands in the second of two
+maps, where the first holds a `match` still to be made. With
+`s: {a: $.r.d}` beside
+`r: {c: match(.b, 1, 2, any), b: integer} & {a: any, d: any & above(.a)}`
+and `{"r": {"a": 4, "b": 3, "c": 2, "d": 7}, "s": {"a": 7}}` it said
+`error`, `path_cycle` at `$.s.a`. It says `valid` now, as Go always did.
+
+A `hide()` or `type()` whose value waits only for its checks opens for the
+data, and vet asks them. It stayed closed, and 0.77.1 answered `valid`
+without asking. With
+`r: hide({c: contains(neq(.b)), b: [1,2] | contains(.a), a: integer})`
+and `{"r": {"a": 1, "b": [1, 2], "c": 4}}` it says `invalid`,
+`constraint` at `$.r.c`, now, as without `hide()`, and so it does for
+`r: {a: 1|2|3|4, b: hide(min((.a | 5)))}` with
+`{"r": {"a": 1, "b": "x"}}`, where 0.77.1 said `error`.
+
+Under `--at`, TypeScript answered `incomplete` for a list that stood in
+two arms of a choice under `hide()` or `type()`:
+`r: type({b: [1,2] | contains(.a), a: integer})` with
+`{"a": 1, "b": [1, 2]}` at `$.r`. It says `valid` now, as Go always did.
+
+TypeScript also reported a path as naming nothing where it waited for a
+call under `hide()`, so `r: hide({a: integer, c: match($.r.a, 1, 2, any)})`
+with `{"c": "x"}` at `$.r` was `invalid`, `no_path` at `$.r.c`. It is
+`incomplete` now, as in Go, since the data leave `a` out.
+
+Under `--at`, TypeScript also refused a template's member that reads its
+own document by the full path. `r: {&: {a?: integer, b?: integer &
+min($.r.k.a)}}` with `{"k": {"a": 1}}` at `$.r` was `invalid`, `no_path`
+at `$.r.k.b`. It is `valid` now, as Go always said.
+
+TypeScript reports a cycle that a `match` pattern closes in a member of
+a template, where the data supply the member. `r: {&: {b: match(.a,
+nof(1, 3, .e), 5, any), a: 1, e: above(.b)}}` with
+`{"r": {"k": {"a": 1, "b": 5}}}` is `invalid`, `path_cycle` at
+`$.r.k.b`, where 0.77.1 said `incomplete`. Go says `incomplete` still.
+
+A bound that no value meets is refused where its field and a list read
+each other. `b: (integer|string) & neq(.d)` beside
+`d: list & contains(len(.b))` is `error`, `empty` at `$.b`, in both
+engines, since a list is no end of a bound. 0.77.1 said `incomplete`.
+
+A path's copy holds the checks of the field it names while they wait for
+the data, and they read where that field stands. With
+`r: {b: max(.a), a: integer}` and `s: {c: $.r.b}`, the data
+`{"s": {"c": "x"}}` is `invalid`, `invalid-arg` at `$.s.c`, where 0.77.1
+said `incomplete`, since no integer bounds a string.
+
+TypeScript named a choice by its map's code, `mapval_no_gen`, where an arm
+read a refused field through `maybe()`. It says `disjunct_no_gen` now, as
+Go always did, for `r: {b: max(.a), a: string, c: integer | neq(maybe(.b))}`
+with `{"r": {"b": 3, "a": "x"}}`.
+
+Rows: `vet-check-*` in `test/spec/vet.tsv`, and rows `ck0` on of
+`test/spec/def-path.tsv`, which the definition generates and which hold
+all three. Rows `bd66` to `bd71`, `bd123` to `bd131`, `bd144` to `bd146`
+and `bd162` to `bd164` there held the old answers.
+
+A finding on a value beside a check that waits names the place where the
+check is written, and so does one on a choice that the check emptied. It
+used to name no file, line or column for either.
+
+### `vet --at` reads the data in `contains`, `nof`, `when` and `must`
+
+Both engines. Under `--at`, these four read a field of the data as the
+kind the schema gives it, not as its value. `vet` called wrong data
+`valid` and right data `invalid`. With `--at '$.r'`:
+
+| Schema | Data | 0.77.1 | Now |
+|---|---|---|---|
+| `r: {a: integer, b: list & contains(.a)}` | `{"a": 1, "b": [2]}` | `valid` | `invalid` |
+| `r: {a: integer, b: integer & must(.a, "m")}` | `{"a": 1, "b": 2}` | `valid` | `invalid` |
+| `r: {a: string, b: string & nof(0, .a)}` | `{"a": "x", "b": "y"}` | `invalid` | `valid` |
+| `r: {a: integer, b: integer & when(.a, 5)}` | `{"a": 1, "b": 2}` | `invalid` | `valid` |
+
+They answer as the same data under `r` always did. Rows:
+`vet-at-check-*` and `vet-check-findings-at-*` in `test/spec/vet.tsv`.
+
+### A path in a later argument of `contains` or `must` reads from the call's place
+
+TypeScript only. A path that was a term of `&` or `|` in an argument
+after the first was read one level too deep, so
+`b: [1] & contains(1, integer & min(.a))` beside `a: 1` didn't resolve.
+It reads `a`, as the Go engine did. Rows:
+`contains-count-over-a-meet-*` in `test/spec/constraint-contains.tsv`
+and `must-message-in-a-meet-*` in `test/spec/constraint-must.tsv`.
+
+### The definition waits with a check over a `match`
+
+The definition; both engines stand. A `match` whose subject has no value
+yet has none either, so a check over it waits for the data. The
+definition refused the schema:
+
+| Schema | Data | The definition was | Both engines, and now all three |
+|---|---|---|---|
+| `a: integer`, `c: min(match($.a, 2, 3, 4))` | `{"a": 2, "c": 3}` | `error` | `valid` |
+| the same | `{"a": 1, "c": 3}` | `error` | `invalid` |
+| the same | `{"c": 3}` | `error` | `incomplete` |
+
+The rows from `cy0` on of `test/spec/def-path.tsv` hold each form.
+
+### The definition makes a bound over a trial admit nothing
+
+The definition; both engines stand. A trial names no end for a bound, so
+`min(contains(2))` admits nothing, as `min(integer)` does, and data that
+meets it is `invalid`. The definition refused the schema, an `error`
+whatever the data. The same holds of `nof`, `must`, `when` and `rest`,
+and of a path to a field that `contains` alone holds. The rows from `cz0`
+on of `test/spec/def-path.tsv` hold each form.
+
+### The definition reads a hidden member in a trial
+
+The definition (ruling 162 of the language plan); both engines stand. A
+`nof`, a `must`, a `when` or a spread's template beside a member that
+`hide()` or `type()` marks reads that member, as `match` does. The
+definition read only the output, which leaves the member out, and both
+engines answered otherwise:
+
+| Schema | Data | The definition was | Both engines, and now all three |
+|---|---|---|---|
+| `x: {a: 1, z: hide(2)} & nof(1, {a: 1, z: 2})` | `{}` | `incomplete` | `valid` |
+| the same | `{"x": {"a": 1}}` | `incomplete` | `valid` |
+| `x: {a: 1, z: hide(2)} & len(1)` | `{}` | `invalid` | `valid` |
+| `x: {a: 1, z: hide(2)} & contains(2)` | `{}` | `incomplete` | `invalid` |
+
+`contains`, `rest`, `len` and `unique` try the members the output holds,
+as the last two rows show. The rows from `hm0` on of
+`test/spec/def-trial.tsv` hold each form.
+
+### The definition lifts a default's member as the default alone holds it
+
+The definition (#1291, ruling 167 of the language plan); both engines
+stand. A default's parent type takes what overrides the default. Where
+another term of the schema narrows a member the default holds itself, the
+definition lifted the narrowed value, and it lifts the default's own now,
+as both engines do:
+
+| Schema | Data | The definition was | Both engines, and now all three |
+|---|---|---|---|
+| `x: *{a: number, b: .a} & {a: 5}` | `{"x": {"b": 2.5}}` | `invalid` | `valid` |
+| the same | `{"x": {"b": "s"}}` | `invalid` | `valid` |
+| the same | `{"x": {"b": 6}}` | `valid` | `valid` |
+| `x: *{a: number, b: .a}` | `{"x": {"a": 5, "b": 2.5}}` | `valid` | `valid` |
+
+The one document `x: *{a: number, b: .a} & {a: 5, b: 2.5}` evaluates in
+all three. A member the default lacks is still the other terms' to
+supply. The rows from `ba828` on of `test/spec/def-path.tsv` hold each
+form.
+
+### The definition reads a member beside a disjunction in each arm
+
+The definition (#1289, ruling 166 of the language plan); both engines
+stand. In `x: ({k: 1} | {k: 2}) & {a: .k}`, `a` reads a key that only the
+arms hold. The definition refused the schema, and it reads the member in
+each arm now, as both engines do:
+
+| Data | The definition was | Both engines, and now all three |
+|---|---|---|
+| `{}` | `error` | `incomplete` |
+| `{"x": {"k": 2, "a": 2}}` | `error` | `valid` |
+| `{"x": {"k": 2, "a": 1}}` | `error` | `invalid` |
+
+The same holds beside a lone default, `x: *{k: 1} & {a: .k}`, for a
+template over a member or an element that is a disjunction, and beside a
+name for the disjunction. A path from any other place into an arm still
+names nothing. The language reference states the rule, and the rows from
+`ba930` on of `test/spec/def-path.tsv` hold each form.
+
 ## 0.77.1 — 2026-12-25
 
 The defects found in 0.77.0, fixed in both engines, and the first

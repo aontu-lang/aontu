@@ -4,6 +4,7 @@ package aontu
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -108,6 +109,26 @@ func TestCycleLimits(t *testing.T) {
 	}
 	if why, past := refused(absent(31)), refused(absent(32)); "path_cycle" != why || "" != past {
 		t.Errorf("31 and 32 links to what could be absent: %q, %q", why, past)
+	}
+	// As evaluation leaves it: past the limit, the data has to take the result before the spread closes the cycle.
+	settled := func(n int) (out []string) {
+		src := "k: integer\nx: $.v0 & {q: {}}\ny: $.x.q.b\n"
+		for i := 0; i < n; i++ {
+			src += fmt.Sprintf("v%d: $.v%d\n", i, i+1)
+		}
+		root, err := New().Parse(src + fmt.Sprintf("v%d: match($.k, 2, {&: {b: $.y}}, {})", n))
+		if nil != err {
+			t.Fatal(err)
+		}
+		ctx := &Ctx{root: root}
+		resultCycle(ctx, root)
+		for _, e := range ctx.err {
+			out = append(out, e.why)
+		}
+		return out
+	}
+	if why, past := settled(998), settled(999); !slices.Equal([]string{"path_cycle"}, why) || 0 < len(past) {
+		t.Errorf("998 and 999 paths to a spread that waits: %q, %q", why, past)
 	}
 	// The first cycle takes both arms, and the path in the second leads ever further down its own place.
 	if why := refused("x: {a: $.x | (pack({}, .a.b) & .a.b), b: .a}"); "path_cycle" != why {

@@ -517,9 +517,15 @@ type ConstraintVal struct {
 	// twin carries the same string.
 	invalidWhy string
 	overKind   bool
-	// kept: why a must's condition stays as written, for a copy of its place to read again: it reads the "place", or a
-	// kind the "data" replaces.
+	// never: over a kind it takes no value of, so it waits for none.
+	never bool
+	drove *drovenArgs
+	// kept: why a check stays as written, for a copy of its place to read again: it reads the "place", or a kind the
+	// "data" replaces.
 	kept string
+	// admits: what a check that waits for the data may still admit, nil where that is anything. late: it meets last.
+	admits []string
+	late   bool
 	// asked: the call as written, where a kind refused it.
 	asked string
 	// sites is the call each part of a residual met from several was
@@ -557,6 +563,45 @@ func byValue(atom string, args []Val) []Val {
 	return out
 }
 
+// argKinds and peerKinds: the kinds an atom reads and admits; one that names none here reads any that orders, and
+// admits what it read.
+var textKinds = []string{"string", "path"}
+var argKinds = map[string][]string{
+	"re": {"string"}, "format": {"string"}, "unique": {"string"}, "must": {"string"},
+	"mulof": {"number"}, "len": {"number"}, "nof": {"number"}, "contains": {"number"},
+}
+var peerKinds = map[string][]string{
+	"re": textKinds, "format": textKinds, "unique": {"bag"}, "contains": {"bag"}, "must": nil, "nof": nil,
+	"len": append([]string{"string", "path", "bag"}, sizedTypes()...),
+}
+
+func sizedTypes() []string {
+	out := []string{}
+	for _, t := range scalarTypes {
+		if nil != t.size {
+			out = append(out, t.name)
+		}
+	}
+	return out
+}
+
+// values: what an atom reads as a value.
+func (c *ConstraintVal) values(args []Val) []Val {
+	at, some := valueArgs[c.pending.atom]
+	out := []Val{}
+	for i, a := range atomArgs(c.pending.atom, args) {
+		if !some || slices.Contains(at, i) {
+			out = append(out, a)
+		}
+	}
+	return out
+}
+
+// readsKind: a value still a kind, or a default the data may replace, is among what was read.
+func readsKind(read []Val) bool {
+	return !slices.ContainsFunc(read, Val.Nil) && slices.ContainsFunc(read, func(a Val) bool { return !given(a) })
+}
+
 // coverKeys are what a cover record of rest() may hold: the condition on
 // the whole value, and the trial schemas of the keys and members it
 // evaluates.
@@ -567,7 +612,7 @@ func (c *ConstraintVal) bandBs() int {
 }
 
 func (c *ConstraintVal) cjo() int {
-	if c.refusedLate || nil != c.count || c.uniq || 0 < len(c.uniqBy) || 0 < c.bandBs()+len(c.contains) ||
+	if c.refusedLate || c.late || nil != c.count || c.uniq || 0 < len(c.uniqBy) || 0 < c.bandBs()+len(c.contains) ||
 		(nil != c.pending && lateAtom(c.pending.atom)) {
 		return sizingCjo
 	}
@@ -1016,11 +1061,13 @@ func (c *ConstraintVal) refuse(ctx *Ctx) Val {
 func (c *ConstraintVal) condition(ctx *Ctx, arg, peer Val) Val {
 	was := c.kept
 	c.kept = ""
+	defer func(member bool) { ctx.member = member }(ctx.member)
+	ctx.member = true
 	if !readsPlace(arg, c.path) {
 		if next := driveArg(ctx, cloneAt(arg, arg.vpath(), true)); !overOpen(next, false) {
 			return next
 		}
-		if ctx.settle {
+		if ctx.settle || ctx.awaits {
 			c.kept = "data"
 		}
 		return arg
@@ -1106,12 +1153,83 @@ func taken(v Val) Val {
 	return value
 }
 
+// drovenArgs: what a check that waits read in a pass.
+type drovenArgs struct {
+	pass *passReads
+	root Val
+	at   []string
+	args []Val
+}
+
+// awaitsData: whether the data may still give the values a check was refused for want of, and one the peer takes.
+func (c *ConstraintVal) awaitsData(written, read []Val, peer Val) bool {
+	c.admits = nil
+	if !slices.ContainsFunc(written, readsField) ||
+		slices.ContainsFunc(read, func(a Val) bool {
+			// No data gives a path back to where it stands a value.
+			_, back := a.(*RecurseVal)
+			return back || generates(a) && defaulted(a)
+		}) {
+		return false
+	}
+	atom := c.pending.atom
+	over, met := mayTake(atom, read), mayBe(peer)
+	admits, named := peerKinds[atom]
+	if !named {
+		admits, met = over, orders(met)
+	}
+	if none(over) || none(narrow(admits, met)) {
+		return false
+	}
+	c.admits = admits
+	return true
+}
+
+// mayTake: the kinds a check's arguments may still turn out to be, of those it takes.
+func mayTake(atom string, read []Val) []string {
+	var over []string
+	for _, a := range read {
+		if need, named := argKinds[atom]; named {
+			over = narrow(over, narrow(mayBe(a), need))
+		} else {
+			over = narrow(over, orders(mayBe(a)))
+		}
+	}
+	return over
+}
+
 func (c *ConstraintVal) settle(peer Val, ctx *Ctx) Val {
 	settled, moved := true, false
+	if "must" != c.pending.atom {
+		c.kept = ""
+	}
+	if nil != ctx.loops && !ctx.member && !slices.Contains(c.path, "&") {
+		if nil != c.ownRead(c.path, nil) {
+			*ctx.loops = append(*ctx.loops, c)
+		}
+	}
 	args := make([]Val, 0, len(c.pending.args))
+	// A check that waits is met again beside each term of its meet, and reads once for them all.
+	drove := c.drove
+	if !ctx.awaits || nil == ctx.pass || nil != drove && (drove.pass != ctx.pass || drove.root != ctx.root || !slices.Equal(drove.at, c.path)) {
+		drove = nil
+	}
+	// A check that waits is read where it's written, so a path to one is left as it stands.
+	behind := false
+	slot, member := ctx.slot, ctx.member
+	// What an argument reads is copied to the place, and doesn't stand there.
+	ctx.member = true
 	for i, arg := range c.pending.args {
+		// Driving a list or map moves it.
+		ctx.slot = slot
 		next := arg
-		if "rest" == c.pending.atom && 0 < i {
+		waits := ctx.awaits && readsWaiting(ctx, arg)
+		behind = behind || waits
+		if nil != drove {
+			next = drove.args[i]
+		} else if waits {
+			next = arg
+		} else if "rest" == c.pending.atom && 0 < i {
 			next = coverArg(ctx, arg, c.path)
 		} else if ("nof" == c.pending.atom && 0 < i) || "when" == c.pending.atom || "rest" == c.pending.atom ||
 			("contains" == c.pending.atom && 0 == i) {
@@ -1119,14 +1237,22 @@ func (c *ConstraintVal) settle(peer Val, ctx *Ctx) Val {
 		} else if DONE != arg.Dc() {
 			if "must" == c.pending.atom && 0 == i {
 				next = c.condition(ctx, arg, peer)
+			} else if ctx.awaits {
+				next = driveArg(ctx, cloneAt(arg, arg.vpath(), true))
 			} else {
 				next = driveArg(ctx, arg)
 			}
+		}
+		if ctx.keeps && trialAtoms[c.pending.atom] && readsOpen(ctx, arg) {
+			next = arg
 		}
 		settled = settled && DONE == next.Dc() && !starWaits(next) && !awaitsCall(ctx, next, c.path, c.path)
 		moved = moved || next.Canon() != arg.Canon()
 		args = append(args, next)
 	}
+
+	ctx.member = member
+	driven := args
 
 	built := makeConstraint(c.pending.atom, args, c.site.sp)
 	built.path = cp(c.path)
@@ -1135,6 +1261,51 @@ func (c *ConstraintVal) settle(peer Val, ctx *Ctx) Val {
 	built.mtype = c.mtype
 	built.mhide = c.mhide
 
+	var open func() []Val
+	if ctx.awaits {
+		read := c.values(args)
+		held := slices.ContainsFunc(read, func(a Val) bool {
+			k, ok := a.(*ConstraintVal)
+			return ok && "data" == k.kept || isConjunct(a) && overOpen(a, false)
+		})
+		// An argument waits for a field it reads itself, and for one a check in it reads.
+		wrote := c.values(c.pending.args)
+		open = func() []Val {
+			var out []Val
+			for i, a := range read {
+				if len(wrote) != len(read) || DONE != a.Dc() || overOpen(a, false) ||
+					(!given(a) && (isRef(wrote[i]) || readsOpen(ctx, wrote[i]))) {
+					out = append(out, a)
+				}
+			}
+			return out
+		}
+		if behind || held || (settled && "" != built.invalid && !slices.ContainsFunc(read, Val.Nil) && readsKind(open())) {
+			// A path to a check that waits is no argument yet, whatever kinds that check admits.
+			if c.awaitsData(wrote, read, peer) || behind ||
+				(held && slices.ContainsFunc(c.pending.args, func(a Val) bool { _, ref := a.(*RefVal); return ref })) {
+				c.kept, c.late = "data", true
+				args, settled, moved = c.pending.args, false, false
+			} else if held {
+				ctx.awaits = false
+				defer func() { ctx.awaits = true }()
+				return c.settle(peer, ctx)
+			}
+		}
+		if slices.ContainsFunc(args, func(a Val) bool { return overOpen(a, false) }) {
+			c.kept = "data"
+		}
+		// Kept as read, checks that read each other would double at every pass.
+		doubles := false
+		for i, a := range args {
+			_, choice := a.(*DisjunctVal)
+			doubles = doubles || choice && isRef(c.pending.args[i]) && unsettled(a)
+		}
+		if !settled || doubles {
+			args, settled, moved = c.pending.args, false, false
+		}
+	}
+
 	waiting := func() *ConstraintVal {
 		again := *c
 		again.pending = &constraintPending{atom: c.pending.atom, args: args}
@@ -1142,11 +1313,9 @@ func (c *ConstraintVal) settle(peer Val, ctx *Ctx) Val {
 	}
 
 	if settled {
-		at, some := valueArgs[c.pending.atom]
-		for i, a := range args {
-			built.overKind = built.overKind || ("" != built.invalid && (!some || slices.Contains(at, i)) && !given(a))
-		}
+		built.overKind = "" != built.invalid && readsKind(c.values(args))
 		if built.overKind {
+			built.never = ctx.awaits && (none(mayTake(c.pending.atom, c.values(args))) || !readsKind(open()))
 			built.asked = c.pending.atom + "(" + askedText(c.pending.args) + ")"
 		}
 		// A bound's residual stands against the top, but a choice in the
@@ -1164,7 +1333,7 @@ func (c *ConstraintVal) settle(peer Val, ctx *Ctx) Val {
 
 	// Settled, a path that leads below the check's own place is the schema's error: no argument supplies a member.
 	if ctx.settle && ("when" == c.pending.atom || "nof" == c.pending.atom) && (nil == peer || isTop(peer)) {
-		for _, a := range args {
+		for _, a := range driven {
 			if stray := strictStray(a, c.path); nil != stray {
 				return makeNilErr(ctx, "no_path", stray, nil)
 			}
@@ -1177,11 +1346,24 @@ func (c *ConstraintVal) settle(peer Val, ctx *Ctx) Val {
 	// another waiting atom sees no progress, not a new term.
 	if !moved {
 		built = c
-	} else if nil == built.pending {
-		built = waiting()
+	} else {
+		if nil == built.pending {
+			built = waiting()
+		}
+		if ctx.awaits {
+			built.kept, built.admits = c.kept, c.admits
+		}
+	}
+	built.drove = nil
+	if ctx.awaits && !moved && "must" != built.pending.atom {
+		built.drove = &drovenArgs{ctx.pass, ctx.root, built.path, driven}
 	}
 	if nil == peer || isTop(peer) {
 		return built
+	}
+	// No scalar has members, whatever the check waits for.
+	if _, ok := peer.(*ScalarVal); ok && ctx.awaits && ctx.settle && "contains" == c.pending.atom {
+		return built.fail(ctx, peer)
 	}
 	out := newConjunct([]Val{built, peer})
 	out.path = cp(c.path)
@@ -1926,7 +2108,7 @@ func (c *ConstraintVal) cloneState() *ConstraintVal {
 		clash:   c.clash,
 		invalid: c.invalid,
 	}
-	out.invalidWhy, out.overKind, out.asked = c.invalidWhy, c.overKind, c.asked
+	out.invalidWhy, out.overKind, out.never, out.asked = c.invalidWhy, c.overKind, c.never, c.asked
 	out.contains = append([]constraintContains{}, c.contains...)
 	out.rests = append([]constraintRest{}, c.rests...)
 	out.nonEmpty = c.nonEmpty
@@ -2358,6 +2540,7 @@ func trialArg(ctx *Ctx, arg Val) Val {
 	}
 	tctx := trialCtx(ctx)
 	tctx.untaken, tctx.checkArg, tctx.aside = ctx.untaken, true, ctx.aside
+	tctx.member = true
 	next := driveArg(tctx, arg)
 	conflicts := 0 < len(tctx.err)
 	for _, e := range tctx.err {
@@ -2419,6 +2602,222 @@ func readsPlace(v Val, place []string) bool {
 		}
 	}
 	return slices.ContainsFunc(kids, func(c Val) bool { return nil != c && readsPlace(c, place) })
+}
+
+// readsField: whether it reads a path to a field, whose value the data may give, unlike a name's.
+func readsField(v Val) bool {
+	return holdsPath(v, func(t *RefVal) bool { _, named := t.aliasKey(); return !named })
+}
+
+// ownRead: the path a waiting check reads a place by itself: a member's schema and a map step into what they hold. With a
+// context, a match that the schema settles there stands for the result it takes.
+func (c *ConstraintVal) ownRead(place []string, ctx *Ctx) *RefVal {
+	if nil == c.pending {
+		return nil
+	}
+	args := c.pending.args
+	switch c.pending.atom {
+	case "rest":
+		args = nil
+	case "contains":
+		args = args[1:]
+	}
+	var own *RefVal
+	var visit func(t Val) bool
+	visit = func(t Val) bool {
+		stands := false
+		switch n := t.(type) {
+		case *RefVal:
+			if nil == own && n.readsAt(place) {
+				own = n
+			}
+		case *ConstraintVal:
+			if nil == own {
+				own = n.ownRead(place, ctx)
+			}
+			stands = true
+		case *MapVal:
+			stands = true
+		case *FuncVal:
+			if nil != ctx && selects(n) && DONE != n.Dc() {
+				var taken Val
+				if taken, stands = matchSettledOn(ctx, n); stands && !taken.Nil() {
+					walkVals(taken, visit, map[Val]bool{})
+				}
+			}
+		}
+		return nil == own && !stands
+	}
+	for _, arg := range args {
+		walkVals(arg, visit, map[Val]bool{})
+	}
+	return own
+}
+
+// readsAt: whether the path names this very place.
+func (rv *RefVal) readsAt(place []string) bool {
+	if !readsPlace(rv, place) {
+		return false
+	}
+	return len(place) == len(rv.peg) && rv.absolute || len(place) == len(rv.plainRefPath())
+}
+
+// readsWaiting: whether a path in what is written, but for a name's, leads to a check that waits and stands beside no map.
+func readsWaiting(ctx *Ctx, v Val) bool {
+	waits, tctx := false, trialCtx(ctx)
+	// What a template requires settles only when read, so its check waits for its fields alone.
+	var lead func(t Val) bool
+	expects := false
+	lead = func(t Val) bool {
+		stands := false
+		switch n := t.(type) {
+		case *ConstraintVal:
+			stands = true
+			waits = waits || nil != n.pending &&
+				(!expects || slices.ContainsFunc(n.pending.args, func(arg Val) bool { return readsOpen(ctx, arg) }))
+		case *MapVal, *ListVal, *DisjunctVal:
+			stands = true
+		case *ConjunctVal:
+			stands = slices.ContainsFunc(n.peg, isBag)
+		case *ExpectVal:
+			expects = true
+		}
+		return !waits && !stands
+	}
+	var visit func(t Val) bool
+	visit = func(t Val) bool {
+		stands := false
+		switch n := t.(type) {
+		case *RefVal:
+			if _, named := n.aliasKey(); !named {
+				expects = false
+				walkVals(n.find(tctx, true), lead, map[Val]bool{})
+			}
+		case *ConstraintVal, *MapVal, *NilVal:
+			stands = true
+		case *FuncVal:
+			if stands = selects(n) && DONE != n.Dc(); stands {
+				choice, _ := matchParts(n.peg)
+				taken, _ := matchSettledOn(tctx, n)
+				for _, read := range append(slices.Clone(choice), taken) {
+					walkVals(read, visit, map[Val]bool{})
+				}
+			}
+		}
+		return !waits && !stands
+	}
+	walkVals(v, visit, map[Val]bool{})
+	return waits
+}
+
+// readsOpen: whether a field read outside every check in what is written has no value yet, looked up as driving it
+// doubles by level.
+func readsOpen(ctx *Ctx, v Val) bool {
+	open, tctx := false, trialCtx(ctx)
+	walkVals(v, func(t Val) bool {
+		_, check := t.(*ConstraintVal)
+		ref, field := t.(*RefVal)
+		if field {
+			_, named := ref.aliasKey()
+			field = !named
+		}
+		if field && !open {
+			at := ref.find(tctx, true)
+			open = nil == at || !given(at)
+		}
+		return !open && !field && !check
+	}, map[Val]bool{})
+	return open
+}
+
+// mayBe: the kinds a value may still turn out to be, nil where that is any.
+func mayBe(v Val) []string {
+	switch t := v.(type) {
+	case *PrefVal:
+		return mayBe(t.peg)
+	case *DisjunctVal:
+		out := []string{}
+		for _, m := range t.peg {
+			arm := mayBe(m)
+			if nil == arm {
+				return nil
+			}
+			out = append(out, arm...)
+		}
+		return out
+	case *ConjunctVal:
+		var out []string
+		for _, m := range t.peg {
+			out = narrow(out, mayBe(m))
+		}
+		return out
+	case *MapVal, *ListVal, *MapKindVal, *ListKindVal:
+		return []string{"bag"}
+	case *ConstraintVal:
+		if nil != t.admits {
+			return t.admits
+		}
+		if t.pathKind {
+			return []string{"path"}
+		}
+		if "" != t.domain {
+			return []string{t.domain}
+		}
+	case *ScalarKindVal:
+		return []string{kindName(t.kind)}
+	case *ScalarVal:
+		return []string{kindName(t.kind)}
+	}
+	return nil
+}
+
+func kindName(k Kind) string {
+	if t := typeOfKind(k); nil != t {
+		return t.name
+	}
+	switch k {
+	case KindString:
+		return "string"
+	case KindPath:
+		return "path"
+	case KindBoolean, KindNull:
+		return "none"
+	}
+	return "number"
+}
+
+func none(kinds []string) bool { return nil != kinds && 0 == len(kinds) }
+
+func narrow(a, b []string) []string {
+	if nil == a {
+		return b
+	}
+	if nil == b {
+		return a
+	}
+	out := []string{}
+	for _, k := range a {
+		if slices.Contains(b, k) {
+			out = append(out, k)
+		}
+	}
+	return out
+}
+
+// orders: text and a path order against each other, and a truth, a null, a map and a list against nothing.
+func orders(kinds []string) []string {
+	if nil == kinds {
+		return nil
+	}
+	out := []string{}
+	for _, k := range kinds {
+		if slices.Contains(textKinds, k) {
+			out = append(out, textKinds...)
+		} else if "none" != k && "bag" != k {
+			out = append(out, k)
+		}
+	}
+	return out
 }
 
 func holdsNil(v Val, only func(Val) bool) bool {

@@ -625,7 +625,7 @@ func norm(terms []Val, carried *[]Val, lift bool) []Val {
 	sort.SliceStable(expand, func(i, j int) bool {
 		return expand[i].cjo() < expand[j].cjo()
 	})
-	// A repeated waiting match or default adds nothing, nor a residual met again.
+	// A repeated waiting match, check or default adds nothing, nor a residual met again.
 	seen := map[string]bool{}
 	out := expand[:0]
 	for _, t := range expand {
@@ -634,6 +634,8 @@ func norm(terms []Val, carried *[]Val, lift bool) []Val {
 			key = f.Canon()
 		} else if r, ok := t.(*RecurseVal); ok {
 			key = "\x00" + strings.Join(r.target, "\x00")
+		} else if c, ok := t.(*ConstraintVal); ok && nil != c.pending {
+			key = c.Canon() + "\x00" + strings.Join(c.path, "\x00")
 		} else if waitsDefault(t) && !rides(t) {
 			key = t.Canon()
 		}
