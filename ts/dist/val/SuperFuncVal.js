@@ -39,33 +39,56 @@ class SuperFuncVal extends FuncBaseVal_1.FuncBaseVal {
 }
 exports.SuperFuncVal = SuperFuncVal;
 const PROBE = aliasname_1.RESERVED_KEY_PREFIX + 'probe';
-// Ruling 40: a template reads its paths at a member, so the lift gives each one a member to read at.
+// Ruling 40: a template reads its paths at a member or an element, so the lift gives each one some to read at.
 function probeOf(ctx, v) {
-    if (true !== v.isMap) {
-        return undefined;
-    }
-    const peg = (0, BagVal_1.keyTable)();
-    for (const k of Object.keys(v.peg)) {
-        const kid = probeOf(ctx, v.peg[k]);
-        if (undefined !== kid) {
-            peg[k] = kid;
+    if (true === v.isMap) {
+        const peg = (0, BagVal_1.keyTable)();
+        for (const k of Object.keys(v.peg)) {
+            const kid = probeOf(ctx, v.peg[k]);
+            if (undefined !== kid) {
+                peg[k] = kid;
+            }
+        }
+        const inner = probeAt(ctx, v.spread?.cj);
+        if (undefined !== inner) {
+            peg[PROBE] = inner;
+        }
+        if (0 < Object.keys(peg).length) {
+            const out = new MapVal_1.MapVal({ peg }, ctx);
+            out.optionalKeys = [...v.optionalKeys];
+            return out;
         }
     }
-    const tmpl = v.spread?.cj;
-    const inner = null == tmpl ? undefined : probeOf(ctx, tmpl);
-    if (undefined !== inner || (null != tmpl && (0, DisjunctVal_1.unread)(tmpl))) {
-        peg[PROBE] = inner ?? (true === tmpl.isMap ? new MapVal_1.MapVal({ peg: (0, BagVal_1.keyTable)() }, ctx) : (0, top_1.top)());
+    else if (true === v.isList) {
+        const kids = v.peg.map((e) => probeOf(ctx, e));
+        const inner = probeAt(ctx, v.spread?.cj);
+        if (undefined !== inner || kids.some((kid) => undefined !== kid)) {
+            return new ListVal_1.ListVal({ peg: [...kids.map((kid) => kid ?? (0, top_1.top)()), ...undefined === inner ? [] : [inner]] }, ctx);
+        }
     }
-    return 0 < Object.keys(peg).length ? new MapVal_1.MapVal({ peg }, ctx) : undefined;
+    return undefined;
 }
-// The member a template was read at is the template's lift.
-function unprobe(v) {
-    if (true === v.isMap) {
-        Object.keys(v.peg).forEach((k) => unprobe(v.peg[k]));
+function probeAt(ctx, tmpl) {
+    return null == tmpl ? undefined : probeOf(ctx, tmpl) ?? (!(0, DisjunctVal_1.unread)(tmpl) ? undefined :
+        true === tmpl.isMap ? new MapVal_1.MapVal({ peg: (0, BagVal_1.keyTable)() }, ctx) :
+            true === tmpl.isList ? new ListVal_1.ListVal({ peg: [] }, ctx) : (0, top_1.top)());
+}
+// The member or the element a template was read at is the template's lift, and `was` is what was probed.
+function unprobe(v, was) {
+    if (true === v.isMap && true === was?.isMap) {
         if (undefined !== v.peg[PROBE]) {
-            v.spread.cj = v.peg[PROBE];
+            v.spread.cj = unprobe(v.peg[PROBE], was.spread.cj);
             delete v.peg[PROBE];
         }
+        Object.keys(v.peg).forEach((k) => unprobe(v.peg[k], was.peg[k]));
+    }
+    else if (true === v.isList && true === was?.isList) {
+        const at = was.peg.length;
+        if (at < v.peg.length) {
+            v.spread.cj = unprobe(v.peg[at], was.spread.cj);
+            v.peg.length = at;
+        }
+        v.peg.forEach((e, i) => unprobe(e, was.peg[i]));
     }
     return v;
 }
@@ -97,7 +120,7 @@ function superOf(ctx, v, arm) {
         }
         if (true === v.isConjunct) {
             const out = new ConjunctVal_1.ConjunctVal({ peg: v.peg.map((t) => superOf(ctx, t, arm)) }, ctx);
-            return v.place(besideRecursion(out) ? out : (0, top_1.top)());
+            return v.place(besideRecursion(out) || out.peg.some((t) => t.isRef) ? out : (0, top_1.top)());
         }
     }
     else if (true === v.isRecurse && 0 === v.lifted) {
@@ -127,6 +150,10 @@ function superOf(ctx, v, arm) {
         out.lent = v.lent;
         if (null != v.spread?.cj) {
             out.spread.cj = superTemplate(ctx, v.spread.cj, arm);
+            // A template that stays a path is read at an element alone, so the list waits for one as it did.
+            if (true === out.spread.cj.isRef && 0 === peg.length) {
+                out.dc = v.dc;
+            }
         }
         return v.place(out);
     }

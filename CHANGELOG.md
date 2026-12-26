@@ -307,7 +307,14 @@ The same holds for a recursion in a list or a template, in an arm of a
 choice, through a second name, and through a path to a recursive `type()`.
 A recursive name as the template of a list the default holds, as in
 `x: *{a: [&: %t]}`, took any element, and refuses one outside its parent
-type. `aontu subsume` compares two such defaults by what the names lift to,
+type. So does a list's template that names no recursion, by a name or by a
+path. With `%u = {k: 1}` and `x: *{a: [&: %u]}`, the data
+`{"x": {"a": [{"k": "s"}]}}` were `valid`, and are `invalid` now, as they
+were where the document writes `[&: {k: 1}]`. In `x: *{v: 1, k?: [&: $.x]}`,
+whose template names the place it stands in, elements under `x.k` were
+`valid` and are `incomplete`, as members are for `k?: $.x`. An optional
+member of a default that holds a map with such a template may be left out of
+the data, where the engines made it required. `aontu subsume` compares two such defaults by what the names lift to,
 where it called any two with names spelled alike equal. What `super($.N)`
 prints, and what it takes where a document writes it, stay as they were.
 
@@ -343,7 +350,37 @@ the way to write one that repeats. A path is printed as it was written,
 
 It holds in a default too, whose parent type lifts each level: with
 `t: type({v: 1, k?: ..t})` and `x: *$.t`, the data `{v: 2}` are `valid`,
-and `{v: 2, k: {v: 3}}` are `no_path` at `$.x.k.k`.
+and `{v: 2, k: {v: 3}}` are `no_path` at `$.x.k.k`. A path that leads
+back through a default is a recursion as one through the name is. With
+`t: type({v: integer, t: ..x})` and `%T = {v: integer, n?: ..t}`,
+`x: *%T` was `no_path` at `$.%T.n.t` for all data, and `{v: 1}` is
+`valid` now, as for `x: %T`.
+
+The spelling of the outer path doesn't change the answer. With
+`t: type({v: integer, t: ..x})`, a member `n` of `x` leads back through
+`t` and `x` whether it's written `..t` or `$.t`, so either is read only
+where the data write `n`, and a term beside the path inside `t`, such as
+`..x & {w: 1}`, changes nothing there:
+
+| Schema, with `t: type({v: integer, t: ..x})` | Data for `x` | 0.77.1 | Now |
+|---|---|---|---|
+| `x: {v: integer, n?: $.t}` | `{v: 1}` | `error`, `no_path` at `$.x.n.t` | `valid` |
+| `x: {v: integer, n?: $.t}` | `{v: 1, n: {v: 2}}` | `error`, `no_path` at `$.x.n.t` | `invalid`, `no_path` at `$.x.n.t` |
+| `x: {v: integer, n: $.t}` | `{v: 1}` | `error`, `no_path` at `$.x.n.t` | `incomplete`, `recursion_unexpanded` at `$.x.n` |
+| `x: {a?: %T}`, `%T = {v: integer, n?: ..t}` | `{}` | `error`, `no_path` at `$.x.a.n` | `valid` |
+| `x: {a?: %T}`, `%T = {v: integer, n?: ..t}` | `{a: {v: 1}}` | `error`, `no_path` at `$.x.a.n` | `invalid`, `no_path` |
+
+A copy that leads back to itself this way needs data as one written from
+the top does. With `t: {v: 5, k?: ..x}`, `x: $.t` alone came to `{v: 5}`,
+and is `recursion_unexpanded` at `$.x`, as it was with `k?: $.x`.
+
+A path that names nothing and leads back nowhere is an `error` whatever
+the data, as before: `a: {b?: $.u}` with `u: {c: ..w}`.
+
+The Go engine reports such a level at the member or the element that
+opened it where a default's template holds the recursion. It printed an
+internal key there, and in the `unused` list of `vet --coverage` it
+printed a declared name as `$.%T@#2`, where TypeScript prints `$.%T`.
 
 Rows: the `relative-recursion` rows in `test/spec/vet.tsv`,
 `test/spec/recursion.tsv`, `test/spec/jsonschema.tsv` and

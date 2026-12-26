@@ -871,7 +871,10 @@ The parent type of `%t` here is what `%s = {k: integer, b?: %s}` names. So
 its own `k`, and `{a: {b: 1}}` is `invalid`. This holds wherever a default
 holds the recursion: as its whole value, in a list or a template, in an arm
 of a choice, through a second name, and through a path to a recursive
-`type()`. The one exception is a path into the place it stands in, as in
+`type()`. A list's template is read at an element and lifted, as a map's is
+at a member, whether it names a recursion or not: with `%u = {k: 1}` and
+`x: *{a: [&: %u]}`, an element `{k: 3}` is `valid` and `{k: "s"}` is
+`invalid`. The one exception is a path into the place it stands in, as in
 `x: *{k: 1, b?: $.x}` or `x: *{k: 1, b?: ..x}`. That place holds the data
 as well as the default, so its lift stays unmade and data at `x.b` are
 `incomplete`. Ruling 169 set
@@ -2734,8 +2737,21 @@ any depth, name it from the top, `k?: $.t`, or declare it,
 A default changes none of this. With `t: type({v: 1, k?: ..t})` and
 `x: *$.t`, the data `{v: 2}` are of the parent type and `valid`. The data
 `{v: 2, k: {v: 3}}` reach a level whose `..t` names nothing, so they are
-`no_path` at `$.x.k.k`. The rows `pref-lone-relative-recursion-*` in
+`no_path` at `$.x.k.k`. A path may lead back through a default too, as
+through the name or the path the default holds. With
+`t: type({v: integer, t: ..x})`, `%T = {v: integer, n?: ..t}` and
+`x: *%T`, the `..t` in `%T` leads through `t` and `x` to itself, so it's
+read only where the data write `n`. The rows
+`pref-lone-relative-recursion-*` in
 [`test/spec/pref.tsv`](../test/spec/pref.tsv) hold both engines to it.
+
+A path from the top may lead back through a relative one, and it's then
+the same recursion. With `t: type({v: integer, t: ..x})`, the member
+`n?` of `x: {v: integer, n?: $.t}` answers as `n?: ..t` does. The data
+`{v: 1}` for `x` are `valid`. The data `{v: 1, n: {v: 2}}` open the
+level, whose `..x` names nothing, so they are `no_path` at `$.x.n.t`. A
+member written `n: $.t`, without the `?`, needs the data to write it,
+and is `incomplete` until they do.
 
 [Subsumption](#recursive-positions) and the JSON Schema export find no
 one definition in the relative form, since its levels differ, and answer
