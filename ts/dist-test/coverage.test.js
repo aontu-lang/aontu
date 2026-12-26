@@ -338,6 +338,7 @@ function makeCtx(vars) {
             'x: [&: number, maybe($.gone), maybe($.s)]\ns: sum([1])',
             'a: upper($.b)\nb: "q"',
             'p: *$.q | integer\nq: 1',
+            'T: close({&: {c: min(1)}, b: {}})\nU: close({&: copy($.T), b: {}})\nx: copy($.U)',
         ]) {
             const a0 = new Aontu();
             const ctx = a0.ctx();

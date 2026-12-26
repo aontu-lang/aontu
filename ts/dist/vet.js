@@ -101,7 +101,7 @@ function writtenIn(v) {
         return v;
     }
     const terms = v.peg.map(writtenIn).filter((t) => 0 <= t.site.row);
-    return terms.find((t) => true === t.isConstraint) ?? terms[0] ?? v;
+    return terms.find((t) => true === t.isConstraint) ?? [...terms, v][0];
 }
 const waits = (v) => null != v.pending;
 // The schema's first written check among the arms of a choice that it was met into and emptied.

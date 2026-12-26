@@ -198,3 +198,7 @@ kinds-with-two-titles	canon	t: meta(map, {title: a}) | meta(map, {title: b})	{"t
 kinds-with-two-titles-hashed	hcanon	t: meta(map, {title: a}) | meta(map, {title: b})	{"t":meta(map,{"title":"a"},{"title":"b"})}
 a-deprecated-kind-beside-a-plain-one	canon	t: deprecate(map, {msg: a}) | map	{"t":deprecate(map,{"msg":"a"})}
 a-deprecated-kind-beside-a-plain-one-hashed	hcanon	t: deprecate(map, {msg: a}) | map	{"t":deprecate(map,{"msg":"a"})}
+
+# A recursion's hash form names the call around it.
+hcanon-a-recursion-under-copy	hcanon	T: close({a: 1, k?: $.T})\nx: copy($.T)	{"T":close({"a":1,"k"?:$.T}),"x":copy($.T)}
+hcanon-a-recursion-under-open	hcanon	T: close({a: 1, k?: $.T})\nx: open($.T)	{"T":close({"a":1,"k"?:$.T}),"x":open($.T)}

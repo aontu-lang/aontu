@@ -2509,3 +2509,8 @@ default-over-a-choice-whose-level-a-term-opens-with-null-in-the-other-order-part
 default-over-a-choice-whose-level-a-term-opens-without-data-in-the-other-order	verdict	x: *$.u\nu: {v: 1, k?: ..x & {w?: 1}} | null	{}	{"verdict":"incomplete"}
 default-over-a-choice-whose-level-a-term-opens-without-data-in-the-other-order-no-fill	verdict	x: *$.u\nu: {v: 1, k?: ..x & {w?: 1}} | null	{}	{"opts":{"noFill":true},"verdict":"incomplete"}
 default-over-a-choice-whose-level-a-term-opens-without-data-in-the-other-order-partial	verdict	x: *$.u\nu: {v: 1, k?: ..x & {w?: 1}} | null	{}	{"opts":{"partial":true},"verdict":"valid"}
+
+# A copy opens the type, so the default waits at the level whose path names nothing, as one over the plain map does.
+copy-of-a-type-in-a-default-whose-second-level-names-nothing	verdict	T: type({a: 1, k?: {&: *...T | null}})\nx: *copy($.T) | null	{"x": {"a": 1, "k": {"m": {"a": 1, "k": {"m": {"a": 1}}}}}}	{"verdict":"incomplete"}
+copy-of-a-type-in-a-default-whose-second-level-names-nothing-no-fill	verdict	T: type({a: 1, k?: {&: *...T | null}})\nx: *copy($.T) | null	{"x": {"a": 1, "k": {"m": {"a": 1, "k": {"m": {"a": 1}}}}}}	{"opts":{"noFill":true},"verdict":"incomplete"}
+copy-of-a-type-in-a-default-whose-second-level-names-nothing-partial	verdict	T: type({a: 1, k?: {&: *...T | null}})\nx: *copy($.T) | null	{"x": {"a": 1, "k": {"m": {"a": 1, "k": {"m": {"a": 1}}}}}}	{"opts":{"partial":true},"verdict":"valid"}

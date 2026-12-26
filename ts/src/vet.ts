@@ -224,7 +224,7 @@ function writtenIn(v: any): any {
     return v
   }
   const terms = v.peg.map(writtenIn).filter((t: any) => 0 <= t.site.row)
-  return terms.find((t: any) => true === t.isConstraint) ?? terms[0] ?? v
+  return terms.find((t: any) => true === t.isConstraint) ?? [...terms, v][0]
 }
 
 

@@ -555,6 +555,12 @@ A `type()` closes the levels its members lead back by. With
 `{v: 1, j: {v: 1, n: 1}}` are `closed` at `$.x.j.n`, where they were
 `incomplete`.
 
+A `copy()` opens those levels again, so a default over one waits where a
+default over the plain map does. With
+`T: type({a: 1, k?: {&: *...T | null}})` and `x: *copy($.T) | null`, the
+data `{a: 1, k: {m: {a: 1, k: {m: {a: 1}}}}}` are `incomplete`,
+`mapval_no_gen` at `$.x.k.m.k.m`, where they were `invalid`.
+
 The spelling of the outer path doesn't change the answer. With
 `t: type({v: integer, t: ..x})`, a member `n` of `x` leads back through
 `t` and `x` whether it's written `..t` or `$.t`, so either is read only

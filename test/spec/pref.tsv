@@ -1240,3 +1240,19 @@ relative-recursion-in-a-default-by-optional-match-unfilled	verdict	t: *{v: 1, k?
 relative-recursion-in-a-default-by-optional-match-own-value	verdict	t: *{v: 1, k?: match(1, 1, ..t)}\nx: *$.t	{"x": {"v": 1}}	{"verdict":"valid"}
 relative-recursion-in-a-default-by-optional-match-unfilled-below	verdict	x: *$.t\nt: *{v: 1, k?: match(1, 1, ..t)}	{}	{"verdict":"valid"}
 relative-recursion-in-a-default-by-optional-match-own-value-below	verdict	x: *$.t\nt: *{v: 1, k?: match(1, 1, ..t)}	{"x": {"v": 1}}	{"verdict":"valid"}
+
+# A default's template that holds a list, or a list that holds a template, lifts at its elements.
+default-lifts-a-template-of-a-list-with-a-path	verdict	u: *{&: [$.t]}\nx: $.u\nt: 1	{"x": {"m": [2]}}	{"verdict":"valid"}
+default-lifts-a-template-of-a-list-with-a-path-of-another-kind	verdict	u: *{&: [$.t]}\nx: $.u\nt: 1	{"x": {"m": ["s"]}}	{"verdict":"valid"}
+default-lifts-a-template-of-a-path-to-a-list	verdict	u: *{&: $.t}\nx: $.u\nt: [1]	{"x": {"m": [2]}}	{"verdict":"valid"}
+default-lifts-a-template-of-a-path-to-a-list-of-another-kind	verdict	u: *{&: $.t}\nx: $.u\nt: [1]	{"x": {"m": ["s"]}}	{"verdict":"invalid"}
+default-lifts-a-template-of-a-path-in-an-element	verdict	u: *{p: [{&: $.t}, 1]}\nx: $.u\nt: 1	{"x": {"p": [{"m": 2}, 3]}}	{"verdict":"valid"}
+default-lifts-a-template-of-a-path-in-an-element-of-another-kind	verdict	u: *{p: [{&: $.t}, 1]}\nx: $.u\nt: 1	{"x": {"p": [{"m": "s"}, 3]}}	{"verdict":"invalid"}
+
+# Two members of a level that name one place in the default that holds them, met as the default is.
+default-read-at-one-place-by-two-members	verdict	%T = {v: 1, b?: %T, k?: ..t, j?: ..t}\nt: hide(%T)\nx: *{t: %T, s: .t}	{"x": {"t": {"v": 2}}}	{"verdict":"incomplete"}
+default-read-at-one-place-by-two-members-no-fill	verdict	%T = {v: 1, b?: %T, k?: ..t, j?: ..t}\nt: hide(%T)\nx: *{t: %T, s: .t}	{"x": {"t": {"v": 2}}}	{"opts":{"noFill":true},"verdict":"incomplete"}
+default-read-at-one-place-by-two-members-partial	verdict	%T = {v: 1, b?: %T, k?: ..t, j?: ..t}\nt: hide(%T)\nx: *{t: %T, s: .t}	{"x": {"t": {"v": 2}}}	{"opts":{"partial":true},"verdict":"valid"}
+default-read-at-one-place-by-two-members-with-data-at-both	verdict	%T = {v: 1, b?: %T, k?: ..t, j?: ..t}\nt: hide(%T)\nx: *{t: %T, s: .t}	{"x": {"t": {"v": 2}, "s": {"v": 2}}}	{"verdict":"valid"}
+default-read-at-one-place-by-two-members-with-data-at-both-no-fill	verdict	%T = {v: 1, b?: %T, k?: ..t, j?: ..t}\nt: hide(%T)\nx: *{t: %T, s: .t}	{"x": {"t": {"v": 2}, "s": {"v": 2}}}	{"opts":{"noFill":true},"verdict":"valid"}
+default-read-at-one-place-by-two-members-with-data-at-both-partial	verdict	%T = {v: 1, b?: %T, k?: ..t, j?: ..t}\nt: hide(%T)\nx: *{t: %T, s: .t}	{"x": {"t": {"v": 2}, "s": {"v": 2}}}	{"opts":{"partial":true},"verdict":"valid"}
