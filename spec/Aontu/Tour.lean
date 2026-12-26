@@ -679,11 +679,11 @@ example : vetP {} [] (refDoc .any)
 
 /-- A path to nothing is an error: `{x: $.z, y: integer}`. -/
 example : vetP {} [] (.map [("x", false, .path [.key "z"]), ("y", false, .integer)] none false)
-    (.map [("x", .integer 1), ("y", .integer 1)]) = .error := by decide
+    (.map [("x", .integer 1), ("y", .integer 1)]) = .error := by decide +kernel
 
 /-- A document that reads only by its own paths is an error: `{a: $.b, b: $.a}`. -/
 example : vetP {} [] (.map [("a", false, .path [.key "b"]), ("b", false, .path [.key "a"])] none false)
-    (.map [("a", .integer 1), ("b", .integer 1)]) = .error := by decide
+    (.map [("a", .integer 1), ("b", .integer 1)]) = .error := by decide +kernel
 
 /-! ## The graph of names -/
 
