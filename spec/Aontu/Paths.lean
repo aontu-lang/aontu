@@ -1993,13 +1993,171 @@ def Decls.apart : List (Data × ℕ) → Decls × Val → Decls × Val
     if d.1.guardedB || !Decls.guardedB (d.1.filter fun b => (b.2.choicesF b.2.size).isEmpty) then d
     else Decls.apart cs (Decls.apartAt d cs.length c)
 
+/-! ## A check that waits for the data -/
+
+/-- The domains a term in normal form can still turn out in, `n` deep:
+those of any arm of a choice, and those every side of a meet shares. -/
+def Val.mayDoms : ℕ → Val → List Dom
+  | 0, v => v.doms
+  | n + 1, v =>
+    match v with
+    | .or arms => (arms.flatMap fun a => Val.mayDoms n a.2).eraseDups
+    | .meet a b => (Val.mayDoms n a).filter ((Val.mayDoms n b).contains ·)
+    | .pref _ x | .ride _ x _ | .link x _ => Val.mayDoms n x
+    | v => v.doms
+
+/-- Whether a term in normal form generates a value, a default's among
+them. -/
+def Decls.hasValue (ds : Decls) (w : Val) : Bool := (genD ds w.unride.visible).isSome
+
+/-- Whether a term is a name. -/
+def Val.isName : Val → Bool
+  | .alias _ => true
+  | _ => false
+
+/-- Whether a term in normal form has no value yet: a call that waits,
+and a kind, a bound or a choice that generates nothing. A default is a
+value, and so is a map or a list whatever it holds. -/
+def Decls.noValue (ds : Decls) (w : Val) : Bool :=
+  w.stalls || match w.unride with
+  | .lit _ | .addr _ | .map _ _ _ | .list _ _ _ | .nil | .nothing | .absent | .alias _ | .path _
+  | .select _ _ _ | .filter _ _ | .call _ _ | .hole | .key | .keyUp _ => false
+  | u => !u.dead && !ds.hasValue w
+
+/-- Whether a term holds a path the document reads (`pathName`). -/
+def Val.readsPath (v : Val) : Bool :=
+  v.holds fun
+    | .alias n => match n.toList with
+      | ['$'] => true
+      | '$' :: c :: _ => c == '.' || c == '#' || c == '$' || c == '^' || c == '%'
+      | _ => false
+    | _ => false
+
+/-- The domains a bound orders values in, of `l`: a string and a path
+order together, and a truth, a null, a map and a list with nothing. -/
+def orderDoms (l : List Dom) : List Dom :=
+  (l.flatMap fun
+    | .num => [.num]
+    | .str | .addr => [.str, .addr]
+    | .typed t => [.typed t]
+    | _ => []).eraseDups
+
+/-- An argument of a check as it reads, its names and its calls read, in
+normal form. -/
+def Decls.argOf (ds : Decls) (a : Val) : Val := normaliseD ds (ds.readU a)
+
+/-- The domains the value of one argument `a` can be in, `w` how it reads:
+any where it's a path to a check that waits, which is no argument yet. -/
+def Val.argDoms (a w : Val) : List Dom :=
+  match a with
+  | .alias _ => if w.stalls then Val.any.doms else w.mayDoms w.size
+  | _ => w.mayDoms w.size
+
+/-- The domains the bound `b` over `args` can still order values in: none
+where no argument that reads a path has no value yet, where one is a
+default, or where no value the data gives could make the bound. A `neq`
+over a sole list reads its elements. A path to a bound that waits says
+nothing of its domains, so then every domain is left. -/
+def Decls.boundWaits (ds : Decls) (b : Bnd) (args : List Val) : Option (List Dom) :=
+  if !args.any Val.readsPath then none else
+  let ws : List (Bool × Val × Val) := match b, args.map fun a => (ds.argOf a).unride with
+    | .neq, [.list (x :: xs) _ _] => (x :: xs).map fun (v : Val) => (args.any Val.readsPath, v, ds.argOf v)
+    | _, _ => args.map fun (a : Val) => (a.readsPath, a, ds.argOf a)
+  if !(ws.any fun w => w.1 && ds.noValue w.2.2) then none else
+  if ws.any fun w => w.2.2.choiceLeft && ds.hasValue w.2.2 then none else
+  if ws.any fun w => w.2.1.isName && w.2.2.stalls then some Val.any.doms else
+  let ls := ws.map fun w =>
+    let l := orderDoms (w.2.1.argDoms w.2.2)
+    if b = .mulof then l.filter (· == .num) else l
+  match ls.foldl (fun acc l => acc.filter (l.contains ·)) (orderDoms Val.any.doms) with
+  | [] => none
+  | l => some l
+
+/-- How a size or a count `c` reads where it reads a path: as it stands
+where it is a value, a number's kind or a bound; `some true` where it has
+no value yet, a call that waits, a choice with no default, `any` or a
+trial, and `some false` where no number can come of it. -/
+def Decls.countWaits (ds : Decls) (c : Val) : Option Bool :=
+  if !c.readsPath then none else
+  let w := ds.argOf c
+  if w.dead || w.isAbsent then none else
+  if !(c.argDoms w).contains .num then some false else
+  if w.stalls || w.unride.unsized || (w.choiceLeft && !ds.hasValue w) then some true else none
+
+/-- The term that waits (`Val.waiting`) for a check over `args` whose
+value is in one of the domains `l`, every domain read as any: it keeps
+the arguments, so that a cycle through them stays one. -/
+def Val.checkWaits (args : List Val) (l : List Dom) : Val :=
+  let w := Val.call .plus [.any, .list args none true]
+  let ks := l.filterMap fun
+    | .num => some Val.number
+    | .str => some .anyString
+    | .addr => some .pathKind
+    | .map => some .mapKind
+    | .list => some .listKind
+    | .typed t => some (.typedKind t)
+    | _ => none
+  if l = Val.any.doms then w else
+  match ks with
+  | [] => w
+  | [k] => .meet w k
+  | ks => .meet w (.or (ks.map (0, ·)))
+
+/-- The term with each check it holds, `n` deep, that reads a path to a
+field with no value yet read as the term that waits (ruling 163): a bound
+(`Decls.boundWaits`), a size, and the count of a `nof` or a `contains`
+(`Decls.countWaits`). A size no number can come of admits nothing, as
+one over a string does, and a count none can come of is an error. -/
+def Decls.checksWait (ds : Decls) : ℕ → Val → Val
+  | 0, v => v
+  | n + 1, v =>
+    match v with
+    | .call (.bnd b) args =>
+      match ds.boundWaits b args with
+      | some l => .checkWaits args l
+      | none => v
+    | .len c =>
+      match ds.countWaits (ds.checksWait n c) with
+      | some true => .checkWaits [c] (Val.len .any).doms
+      | some false => .nothing
+      | none => v
+    | .nof c cs =>
+      match ds.countWaits (ds.checksWait n c) with
+      | some true => .checkWaits [c] Val.any.doms
+      | some false => .nil
+      | none => .nof c (cs.map (ds.checksWait n))
+    | .contains t c =>
+      match ds.countWaits (ds.checksWait n c) with
+      | some true => .checkWaits [c] (Val.contains .any .any).doms
+      | some false => .nil
+      | none => .contains (ds.checksWait n t) c
+    | _ => v.overKids (fun _ => ds.checksWait n) []
+
+/-- Whether a term holds a check that reads a path. -/
+def Val.checksPath (v : Val) : Bool :=
+  v.holds fun
+    | .call (.bnd _) args => args.any Val.readsPath
+    | .len c | .nof c _ | .contains _ c => c.readsPath
+    | _ => false
+
+/-- A document with each check that reads a path to a field with no value
+yet waiting for the data (`Decls.checksWait`), where its names keep the
+alias-cycle rule. -/
+def Decls.awaiting (d : Decls × Val) : Decls × Val :=
+  if (d.2.checksPath || d.1.any (·.2.checksPath)) && d.1.guardedB then
+    let ds : Decls := d.1.map fun b => (b.1, d.1.checksWait b.2.size b.2)
+    (d.1.map fun b => (b.1, ds.checksWait b.2.size b.2), ds.checksWait d.2.size d.2)
+  else d
+
 /-- The document with its paths read as names from roots: each path is
 declared as the term at it in the first root it names something in, or
 of the places `bs` for a path a body writes, and the bodies and the
 schema refer to the names, the results of each choice the document makes
-read apart (`Decls.apart`). -/
+read apart (`Decls.apart`), and each check over a field with no value yet
+waiting for the data (`Decls.awaiting`). -/
 def Decls.withPathsFrom (ds : Decls) (S : Val) (roots : List Val) (bs : List Val := []) : Decls × Val :=
-  Decls.apart (ds.choices S) (ds.map (fun d => (d.1, d.2.named)) ++ ds.ofPaths roots (ds.docPaths S) bs [S], S.named)
+  Decls.awaiting (Decls.apart (ds.choices S)
+    (ds.map (fun d => (d.1, d.2.named)) ++ ds.ofPaths roots (ds.docPaths S) bs [S], S.named))
 
 /-! ## What a link names and sends -/
 
@@ -4202,11 +4360,11 @@ def Decls.armChosen (L1 : Decls) (W : Option Decls) (r : Decls → Val → List 
       !(((doc a').1.ofPaths roots ps [] [a']).any fun d => d.2.dead) then
     match alone with
     | some own =>
-      ((expand ((doc a').1.ofPathsHeld (r (own a').1 (own a').2) pos roots ps [a']) a'.named).super.armed pre,
-        ((doc a').1.ofPathsHeld (r (own a').1 (own a').2) pos roots ps [a']).map
-          fun d => ("$" ++ pre ++ d.1, d.2.super.armed pre))
+      let held := (doc a').1.ofPathsHeld (r (own a').1 (own a').2) pos roots ps [a']
+      ((expand held (Decls.awaiting (held, a'.named)).2).super.armed pre,
+        held.map fun d => ("$" ++ pre ++ d.1, d.2.super.armed pre))
     | none =>
-      (a'.named.armed pre,
+      ((Decls.awaiting ((doc a').1.ofPaths roots ps [] [a'], a'.named)).2.armed pre,
         ((doc a').1.ofPaths roots ps [] [a']).map fun d => ("$" ++ pre ++ d.1, d.2.armed pre))
   else (.nil, [])
 
@@ -8013,10 +8171,73 @@ theorem Decls.apart_checkableA : ∀ (cs : List (Data × ℕ)) {d : Decls × Val
     · exact h
     · exact Decls.apart_checkableA cs (Decls.apartAt_checkableA _ _ h)
 
+theorem Val.checkWaits_checkableA {args : List Val} {l : List Dom}
+    (h : ∀ a, a ∈ args → a.CheckableA) : (Val.checkWaits args l).CheckableA := by
+  have hw : (Val.call .plus [.any, .list args none true]).CheckableA := .call fun a ha => by
+    rcases List.mem_cons.1 ha with rfl | ha
+    · exact .any
+    · rw [List.mem_singleton.1 ha]
+      exact .list h fun _ h => nomatch h
+  unfold Val.checkWaits
+  extract_lets w ks
+  have hk : ∀ k, k ∈ ks → k.CheckableA := by
+    intro k hk
+    obtain ⟨d, _, hd⟩ := List.mem_filterMap.1 hk
+    cases d <;> simp only [Option.some.injEq, reduceCtorEq] at hd <;> subst hd <;> constructor
+  clear_value ks
+  split
+  · exact hw
+  split
+  · exact hw
+  · exact .meet hw (hk _ (by simp))
+  · refine .meet hw (.or fun r a ha => ?_)
+    simp only [List.mem_map, Prod.mk.injEq] at ha
+    obtain ⟨b, hb, rfl, rfl⟩ := ha
+    exact hk _ hb
+
+theorem Decls.checksWait_checkableA (ds : Decls) :
+    ∀ (n : ℕ) {v : Val}, v.CheckableA → (ds.checksWait n v).CheckableA
+  | 0, _, h => h
+  | n + 1, v, h => by
+    unfold Decls.checksWait
+    split
+    · split
+      · cases h with | call ha => exact Val.checkWaits_checkableA ha
+      · exact h
+    · split
+      · cases h with | len hc => exact Val.checkWaits_checkableA (by simpa using hc)
+      · exact .nothing
+      · exact h
+    · cases h with
+      | nof hn hc =>
+        split
+        · exact Val.checkWaits_checkableA (by simpa using hn)
+        · exact .nil
+        · refine .nof hn fun c hc' => ?_
+          obtain ⟨c', h', rfl⟩ := List.mem_map.1 hc'
+          exact ds.checksWait_checkableA n (hc c' h')
+    · cases h with
+      | contains hc hn =>
+        split
+        · exact Val.checkWaits_checkableA (by simpa using hn)
+        · exact .nil
+        · exact .contains (ds.checksWait_checkableA n hc) hn
+    · exact overKids_checkableA (f := fun _ => ds.checksWait n) (fun _ {_} h => ds.checksWait_checkableA n h)
+        (fun _ => by cases n <;> rfl) (fun _ s => by cases n <;> rfl) [] h
+
+theorem Decls.awaiting_checkableA {d : Decls × Val} (h : Decls.ReadableDoc d) :
+    Decls.ReadableDoc (Decls.awaiting d) := by
+  unfold Decls.awaiting
+  split
+  · refine ⟨fun b hb => ?_, Decls.checksWait_checkableA _ _ h.2⟩
+    obtain ⟨b', hb', rfl⟩ := List.mem_map.1 hb
+    exact Decls.checksWait_checkableA _ _ (h.1 b' hb')
+  · exact h
+
 theorem Decls.withPathsFrom_checkableA {ds : Decls} {S : Val} {roots bs : List Val}
     (hb : ∀ d, d ∈ ds → d.2.CheckableA) (hS : S.CheckableA) (hr : ∀ root, root ∈ roots → root.CheckableA)
     (hbs : ∀ root, root ∈ bs → root.CheckableA) : Decls.ReadableDoc (ds.withPathsFrom S roots bs) := by
-  refine Decls.apart_checkableA _ ⟨fun d hd => ?_, named_checkableA hS⟩
+  refine Decls.awaiting_checkableA (Decls.apart_checkableA _ ⟨fun d hd => ?_, named_checkableA hS⟩)
   simp only [List.mem_append, List.mem_map] at hd
   rcases hd with ⟨d', hd', rfl⟩ | hd
   · exact named_checkableA (hb d' hd')
@@ -9215,8 +9436,10 @@ theorem Decls.armChosen_checkableA {L1 : Decls} {W : Option Decls} {r : Decls �
     · rename_i own
       have ho := hown own rfl _ ha'
       exact armed_checkableA (expand_checkableA (Decls.ofPathsHeld_checkableA hd.1 (hr ho.1 ho.2) (hr hd.1 hd.2))
-        (named_checkableA ha')).super
-    · exact armed_checkableA (named_checkableA ha')
+        (Decls.awaiting_checkableA
+          ⟨Decls.ofPathsHeld_checkableA hd.1 (hr ho.1 ho.2) (hr hd.1 hd.2), named_checkableA ha'⟩).2).super
+    · exact armed_checkableA (Decls.awaiting_checkableA
+        ⟨Decls.ofPaths_checkableA (bs := []) hd.1 (hr hd.1 hd.2) (fun _ h => nomatch h) _, named_checkableA ha'⟩).2
   · exact .nil
 
 /-- The declarations an arm's paths make where it holds are terms the
@@ -9724,11 +9947,10 @@ theorem outputA_iff {ds : Decls} {S : Val} {root : Data} (hg : (ds.withPathsS S)
     (h : (normaliseD (ds.withPathsS S).1 ((ds.withPathsS S).1.readR (ds.withPathsS S).2)).CheckableA)
     (j : Data) : outputA ds S = some j ↔ OutputA ds root S j := by
   unfold outputA OutputA
-  by_cases hr : ds.resolvesB S = true
-  · rw [if_pos hr, outputD_iff hg hb h j]
-    exact ⟨fun h' => ⟨Decls.resolvesB_iff.mp hr, h'⟩, fun h' => h'.2⟩
-  · rw [if_neg hr]
-    exact ⟨fun h' => absurd h' (by simp), fun h' => absurd (Decls.resolvesB_iff.mpr h'.1) hr⟩
+  refine Iff.trans ?_ (and_congr Decls.resolvesB_iff (outputD_iff hg hb h j))
+  generalize outputD _ _ = x
+  generalize ds.resolvesB S = b
+  cases b <;> simp
 
 /-- What a document with paths whose sources are read in generates: the
 document prepared before any data (`Decls.preparedS`), the relation

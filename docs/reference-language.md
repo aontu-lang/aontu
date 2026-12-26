@@ -10315,33 +10315,42 @@ outside the bound's domain, a written `nil`, a boolean, `null`, a
 container, a kind, a bound, a pattern or a meet, or a number and a
 string together under `neq`, makes a bound that admits nothing, whatever
 form the argument takes, so data that meets it is `invalid`, and in a `filter`'s
-condition it refuses each member the condition tries. A kind the data
-fills reads as the value the data gives it, so
-`lo: number, t: min($.lo)` admits `{"lo": 2, "t": 3}`. Each argument
+condition it refuses each member the condition tries. An argument that is
+or holds a path to a field with no value yet makes no bound:
+`Decls.checksWait` in
+[`spec/Aontu/Paths.lean`](../spec/Aontu/Paths.lean) reads the check as a
+term that waits, so `lo: number, t: min($.lo)` admits
+`{"lo": 2, "t": 3}`, and `{"t": 3}` alone is `incomplete`. A field that
+no value could make a bound of, such as a boolean's kind, still makes one
+that admits nothing. Each argument
 reads by value, as an operand of `+` does: a default is its value, and
 so is any term whose arms all hold one value, so over `lo: *2`,
-`min($.lo)` is `min(2)`. A choice still to make, whose arms hold more
-than one value, is no argument at all, an error whatever the bound
-meets, as a size that holds one is, and so is an argument that never
-settles. A choice the meet or a dead arm
+`min($.lo)` is `min(2)`. A choice still to make that is written in the
+bound, or that holds a default, is no argument at all, an error whatever
+the bound meets, as a size that holds one is, and so is an argument that
+never settles. One with no default, read through a path, waits as a kind
+does. A choice the meet or a dead arm
 settles to one arm is that arm, as in a size, so `min(1 | (1 & 2))` is
 `min(1)`, and so is `min(nil | 1)`, whose written `nil` holds no value. A `neq` over a sole list that isn't
 empty reads its elements as its arguments, `neq([1, 3])` as
-`neq(1, 3)`, so a choice among them is an error too. The atom that
+`neq(1, 3)`, and an element that has no value yet waits as an argument
+does. The atom that
 admits nothing meets `any` as itself and anything else as a
 contradiction, so `min(true) & integer` is an error. Rows from bd0 on of
 [`test/spec/def-path.tsv`](../test/spec/def-path.tsv) hold both engines
 to it. A bound in a generator's template or in a `filter`'s condition
 reads a relative path where its instance lands, and rows from bg0 on
 hold both engines to that. A size over a path, `len($.n)`, reads as
-the size of the count it names, since `len` takes a term. A size reads
+the size of the count it names, since `len` takes a term. A kind or a
+bound over numbers is a size already, so `len($.n)` over `n?: integer`
+reads as `len(integer)`. A size reads
 by value as a bound does, so `len(*2)` is `len(2)`, and
 `len(*2 | integer)` is an error, as are the counts of `nof` and
-`contains` that hold such a choice. One over a path to a string admits
+`contains` that hold such a choice. One over a path to a choice with no
+default, to `any` or to a trial waits. One over a path to a string admits
 nothing, as `mulof` over a path to zero or a
-negative number does. `len(any)` and `len` over a trial admit no size
-either, written or through a path: `any` and a trial name no count,
-though each admits numbers (`Val.unsized` in
+negative number does. `len(any)` and `len` over a written trial admit no
+size either: `any` and a trial name no count, though each admits numbers (`Val.unsized` in
 [`spec/Aontu/Admits.lean`](../spec/Aontu/Admits.lean)).
 
 ### Formats: `format`

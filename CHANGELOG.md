@@ -323,7 +323,7 @@ Rows: the `path-cycle-spread-` and `path-recursion-spread-` rows of
 
 ### `vet` lets a check wait for the data
 
-Both engines (ruling 163). `aontu vet` refused a schema for a check that
+Both engines and the definition (ruling 163). `aontu vet` refused a schema for a check that
 reads a field with no value yet, such as `hi: integer & min(.lo)` beside
 `lo: integer`, before it read any data. Whether it did depended on where
 the check stood: beside a kind it was an `error`, in a template or in an
@@ -362,7 +362,10 @@ TypeScript did. It also refused the arms beside a sum that waits, such
 as `.d + 1 | "z"`, and reads them now.
 
 Rows: `vet-check-waits-*`, `vet-check-refused-*` and
-`vet-check-findings-*` in `test/spec/vet.tsv`.
+`vet-check-findings-*` in `test/spec/vet.tsv`, and rows `ck0` on of
+`test/spec/def-path.tsv`, which the definition generates and which hold
+all three. Rows `bd66` to `bd71`, `bd123` to `bd131`, `bd144` to `bd146`
+and `bd162` to `bd164` there held the old answers.
 
 A finding on a value beside a check that waits names the place where the
 check is written, and so does one on a choice that the check emptied. It

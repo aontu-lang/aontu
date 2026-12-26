@@ -5713,6 +5713,50 @@ until the phase that encodes it lands.
    `wc308` there are now `error`, and the `path-recursion-spread-` rows
    of `test/spec/budget.tsv` hold the engines.
 
+164. **A check over a field with no value yet.** Raised by ruling 163 of
+   the language refinement plan, on what `vet` answers where the data is
+   still to come. For `r: {lo: integer, hi: integer & min(.lo)}` the
+   definition and both engines answered `error` whatever the data, since
+   a kind orders nothing, while in a template or an arm the same check
+   was judged with the data. **Ruled 2026-12-25 (ruling 163, the
+   project's owner): the check waits for the data**, wherever the schema
+   writes it. The definition moves here, after both engines. Where the
+   paths of a document become names (`Decls.withPathsFrom`), and where an
+   arm is read on its own (`Decls.armChosen`), `Decls.awaiting` reads each
+   check whose argument is, or holds, a path to a field with no value yet
+   (`Decls.noValue`) as a term that waits: a bound, a size, and the count
+   of `nof` and `contains`. A trial's condition waits by the check it
+   holds. The term is a sum nothing settles, met with the kinds the check
+   could still hold (`Val.checkWaits`), and it keeps the arguments, so
+   that a cycle through them stays the schema's error. The tree the data
+   reads in is read the same way, so data that gives the field a value
+   leaves the check to its own rules, and data that doesn't is
+   `incomplete`.
+
+   A kind, a bound, `any`, a choice with no default and another check that
+   waits have no value yet. A default is a value, so a check over one is
+   an `error` still (row `bd72`), and so is one over a field that no value
+   could make a check of, beside anything the check could then hold. The
+   readings the ruling doesn't state are the engines', each stated as a
+   rule: a size and a count read a number's kind or a bound as they read
+   `len(integer)`, so over an optional `n?: integer` the size is made and
+   takes any list; one over `any`, a trial or a choice waits; and a path
+   to a check that waits says nothing of its kind, so `neq(.a, .p)` waits
+   where `a` is `min(.lo)` and `p` a string.
+
+   A check waits whatever values the field could still take, so `b` in
+   `{a: min(9), b: 9 | (1 & min(.a))}` is an open choice though every `a`
+   it admits refuses the arm. Two checks that wait on each other give
+   neither field a value. In the schema they close a cycle, an `error`;
+   the definition's data holds plain values, so it reads no document
+   whose data closes one, which both engines answer `incomplete`.
+
+   Rows from `ck0` on of `test/spec/def-path.tsv` hold all three, and
+   `bd66` to `bd71`, `bd123` to `bd131`, `bd144` to `bd146` and `bd162` to
+   `bd164` moved with the ruling. The `vet-check-` rows of
+   `test/spec/vet.tsv` hold the engines on the forms the definition
+   doesn't read, such as `re` and `format` over a path.
+
 ## 8. Risks
 
 | Risk | Mitigation |
