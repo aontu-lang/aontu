@@ -36,7 +36,7 @@ are in flight, and each pull request that lands one moves its row here:
 | 155, 156 | the anchored path of `vet`, joined trailing comments | built in both engines |
 | 161 | a bare `close()` in a name's body | built in both engines, which now part from the definition where a name is an arm of a choice or its default: [the first question below](#settled-building-rulings-151-to-169) |
 | 162, 167 | a hidden member in a check, a default's parent type | built in the definition, where both engines stood |
-| 163, 165 | a check that waits in `vet`, #1275 | built in both engines and the definition |
+| 163, 165 | a check that waits in `vet`, #1275 | built in both engines and the definition; for #1275 the engines leave two kinds to the data and refuse one past a bound, findings 353 to 355 |
 | 166 | a member beside a disjunction | built in the definition, where both engines stood |
 | 164, 168, 169 | a copied template's seal, #1304, #1315 | built in both engines on the branches `claude/happy-sagan-unfzdd-r169`, `-r168` and `-r164`, each of which holds the one before it; each waits for the definition's half, since one change carries the two |
 
@@ -58,8 +58,9 @@ What is left, in the order to take it:
    Where a ruling moves the engines and the definition both, one change
    carries the two, since the definition's generated rows are checked
    against both engines. Two issues close with their rulings: #1304 and
-   #1315. Four findings of this building are defects to mend beside
-   them: 336, 338 and 339 in the engines, and 337 in the definition.
+   #1315. Five findings of this building are defects to mend beside
+   them: 337 in the definition, and in the engines 345, which the
+   build of these rulings mends already, and 353 to 355.
 2. **Release 0.77.2**, once the maintainer says so, with what is under
    Unreleased in the changelog. `package_invalid`, the one code these
    rulings add, says 0.77.2 in `test/spec/errcodes.tsv` and in the
@@ -1259,7 +1260,8 @@ meet.
     the last section.
 203. **A check on its own place in an arm of a choice**,
     `a: 9 | integer & min($.a)`, is `path_cycle`, and 9 in the definition
-    and in 0.76.3.
+    and in 0.76.3. Read again on 2026-12-26: the definition says `error`
+    too, in every mode, so the three agree.
 204. **What the exports make of a value that waits**: `view doc` draws a
     waiting `type()` or `close()` as one leaf, and `aontu jsonschema`
     writes `{}` with a `lossy` note for a whole `close({...})` that
@@ -1302,7 +1304,8 @@ turned up, on the engines it leaves. The two engines answer each alike.
     the same `match` in a type.
 209. **A `filter` whose condition reads what it makes**, `k: [1]`,
     `x: filter($.k, min($.q))`, `q: $.x`, is `path_cycle`, and `x: []`
-    in the definition and in 0.76.3.
+    in the definition and in 0.76.3. Read again on 2026-12-26: the
+    definition says `error` too, in every mode, so the three agree.
 210. **A selection over a value that holds a written `nil`.** The
     engines find that such a value matches nothing, and the definition
     refuses the document.
@@ -1538,7 +1541,12 @@ turned up, on the engines it leaves. The two engines answer each alike.
     `path_cycle`. `n: ($.n.a | {b: 1}) & {a: 5}` is refused in every
     version and `{"a":5,"b":1}` in the definition. And
     `x: (*filter([2], 1) | $.x.b)` with `x: hide((3 | 2))` is `empty`,
-    where 0.76.3 said `pref_rank_clash` and the definition `{}`.
+    where 0.76.3 said `pref_rank_clash` and the definition `{}`. #1329
+    moves three of them: the first two and `n: ($.n.a | {b: 1}) & {a:
+    5}` are an `error`, `path_cycle` at `$.n`, in both engines and the
+    definition, whatever the data, since ruling 139 makes a cycle in an
+    arm of a choice the schema's error. The three with a call for `A`
+    part as before.
 244. **What `vet` says of a rule that no data reaches.** For
     `v: {start: integer, end: integer} & must({end: min(.start)}, "m")`
     and the data `{}` the finding is `conjunct` at `$.v`, where 0.76.3
@@ -2079,7 +2087,12 @@ turned up, on the engines it leaves. The two engines answer each alike.
      and #1232 is open on how the cycle checks read one, so both forms
      may yet become `valid`. No row pins the spread form, so that such
      a change can move it. The rows `wc90` to `wc92` of
-     `test/spec/def-path.tsv` hold a written form of the kind.
+     `test/spec/def-path.tsv` hold a written form of the kind. The join
+     with #1329's search answers the spread form otherwise: `incomplete`
+     with no data and `valid` with `k` 2 in all three, as 0.77.1 did,
+     since the member that settles the inner `match` stands in the same
+     result. The written form is an `error` in all three still. Finding
+     353 has the kinds where the three part.
 321. **The definition refuses a path in the condition of a `must` that
      a name's body holds.** `%R = {start: integer, end: integer} &
      must({end: .start}, "m")` with `x: %R` and `{"x": {"start": 2,
@@ -2101,7 +2114,11 @@ turned up, on the engines it leaves. The two engines answer each alike.
      too. One check that reads its own place parts the same way, `r:
      {&: {e: neq(.e)}}` with `{"r": {"m": {"e": 1}}}`. Under `hide()`,
      `e: hide(neq(.e))`, both engines call that data `valid`, as 0.77.1
-     does, and that is theirs to mend.
+     does, and that is theirs to mend. Fixed in #1329: its search
+     follows a cycle that only the data's tree holds, and both engines
+     say `invalid`, `path_cycle` at `$.r.k.b`, for both documents, and
+     at `$.r.m.e` for the check that reads its own place, under `hide()`
+     too.
 323. **The definition doesn't settle a `match` over a field beside it
      where it looks for a check that reads its own place.** `r: {a:
      integer & min(match((.k), 1, 3, 2, .a)), k: 1}` with `{"r": {"a":
@@ -2291,9 +2308,8 @@ turned up, on the engines it leaves. The two engines answer each alike.
      Fixed: TypeScript reads each of these calls as Go does. A guard in
      `ts/src/lang.ts` ends an argument after the first before the
      plugin makes the list a member of itself. The plain cycle is an
-     `error` in both. The template half is left to #1255 on `main`,
-     whose Go answers `invalid` for each template here, and whose
-     TypeScript does wherever its parser doesn't throw.
+     `error` in both. The template half came with #1329: both engines
+     say `invalid`, `path_cycle` at `$.r.k.b`, for each template here.
 337. **The definition doesn't let a check in an arm of a choice wait.**
      Ruling 163 has a check wait wherever the schema writes it, and the
      definition judges one in an arm, or beside a default, by the
@@ -2435,6 +2451,20 @@ turned up, on the engines it leaves. The two engines answer each alike.
      engine gives each argument a record of its own. The paths need no
      star: `neq($.a, $.b, 5)` was misread too, and so was `match($.a,
      $.b, 5, 6)`.
+345. **A check that waits takes a pass of the budget.** Since ruling 163
+     a waiting check is read again on a later pass, so a schema whose
+     fields settle one after another can run out of passes where 0.77.1
+     finished. `r: *{a: *.e, e: integer, b: copy(.d), d: maybe(.f), f:
+     min(.e)}` with no data is an `error`, `budget_passes` at `$`, in
+     both engines and every mode. 0.77.1 and the definition say
+     `incomplete`, and `valid` under `--partial`. `r: {a: .b & integer,
+     b: .c & integer, c: min(.d), d: integer, f: integer | .g} | null`
+     moves the same way in both engines. Of 9,000 documents generated to
+     sit near the budget, chains and webs of checks, lists, matches and
+     calls, 5 that 0.77.1 called `incomplete` are `budget_passes` now. A
+     regression of #1328, and the engines' to mend: the change that
+     builds rulings 164, 168 and 169 has a pass that changes nothing
+     spend no budget, which answers each of the 5 as 0.77.1 did.
 346. **A mark over a check on a list or a map loses the check.** `r: {b:
      hide(contains(3))}` with `{"r": {"b": [1]}}` is `valid` in both
      engines and in 0.77.1, and `invalid` in the definition. Evaluation
@@ -2510,6 +2540,92 @@ turned up, on the engines it leaves. The two engines answer each alike.
      the document an `error`, which is finding 237. Go is the one to
      move. Of 11,340 answers over copies of maps with a template, 36
      part between the engines, all so, and none in a verdict.
+351. **A check over a `maybe()` whose path finds nothing.** `c: 1`
+     beside `x: neq(maybe(.z))` with `{"x": 2}` is `invalid`,
+     `invalid-arg` at `$.x`, in both engines and every mode, as in
+     0.77.1. The definition says `valid`, and `incomplete` under
+     `--no-fill` for `c`. The reference has an absence travel through
+     `+` and leave a list without a hole, and doesn't say what a check
+     makes of one: the engines read a check with no argument, and the
+     definition no check. Older than ruling 163, and the maintainer's to
+     settle.
+352. **A macOS job of the daily run that gets no runner.** Of the 240
+     macOS jobs in the sixty daily runs to 2026-12-26, 64 were cancelled
+     with no step run and no log: 59 of them fifteen to seventeen
+     minutes after they were queued, and five with their run. GitHub's
+     annotation on such a job reads "The job was not acquired by Runner
+     of type hosted even after multiple attempts", beside a notice of
+     capacity limits on macOS runners. No job on Linux or Windows has
+     it, and nothing in the tree causes it: the run's failed jobs are
+     re-run once. One macOS job in the sixty ran and was cut at its time
+     limit with a share of the shared rows silent, `TypeScript
+     (macos-latest, latest)` on 2026-12-25 with Node 26.15.1, before the
+     watch for a stalled share landed. None has since, so the watch has
+     named no row yet.
+353. **A `match` in a spread's template that chooses by a member, in a
+     result of a waiting `match`.** With `k: integer` and `y: $.x.q.b`,
+     `x: match($.k, 2, {q: {c: 2}, &: {b: match(.c, 1, 5, $.y)}}, {})`
+     holds a cycle wherever `k` is 2: `c` is 2, so the inner `match`
+     takes `$.y`. The definition says `error` whatever the data, as
+     ruling 165 has it, and all three say so of the member written out,
+     `{q: {c: 2, b: match(.c, 1, 5, $.y)}}`. Both engines say
+     `incomplete` with no data, and with `{"k": 2}` too,
+     `recursion_unexpanded` at `$.x.q.b` and `$.y`, which is `valid`
+     under `--partial`. So did 0.77.1. They answer the same with `c:
+     integer`, and with the member beside the `match`, `x: {q: {c: 2}} &
+     match($.k, 2, {&: {b: match(.c, 1, 5, $.y)}}, {})`. The first build
+     of ruling 165 refused these in both engines. #1329's search, which
+     #1328 joins, leaves a `match` in a template to evaluation where it
+     chooses by a member beside it, as its changelog entry says. With
+     `q: {c: 1}` beside the `match` the inner one takes 5 and no data
+     closes a cycle: the engines say `valid` where `k` is 2, as 0.77.1
+     does, and the definition `error`. That one is the definition's to
+     move, by its decision 143 (#1232). The rest is the engines' to
+     mend, with rows then.
+354. **Past 100 ways to a waiting spread, the search finds a cycle that
+     isn't one.** Take a chain of `match`es that each lead on by either
+     result, `p0: match($.j0, 1, $.p1, $.p1)` to `p6: match($.j6, 1,
+     $.p7, $.p7)` with `j0?: 1|2` to `j6?: 1|2`, that ends at `p7:
+     match($.k, 2, {&: {b: $.y}}, {})`, beside `x: $.p0 & match($.k, 2,
+     {}, {q: {}})` and `y: $.x.q.b | 1`. No data closes a cycle: the
+     spread stands where `k` is 2 and the member `q` where it isn't.
+     With six `match`es in the chain every build says `incomplete` with
+     no data, and `valid` with `k` 3 and each `j` 1. With seven, 128
+     ways lead to the spread, past the 100 the search tells apart, and
+     both engines say `error`, `path_cycle` at `$.x.q.b`, whatever the
+     data. 0.77.1, #1329's search alone and the first build of ruling
+     165 say `incomplete` and `valid`. The trust page states the bound's
+     answer: past it the engine answers `path_cycle` as if one result
+     closed the cycle. The same chain in front of a cycle through plain
+     members, `p7: match($.k, 2, {c: $.y}, {c: 1})` with `y: match($.k,
+     2, 1, $.p0.c)`, keeps its answer. The mirror is refused too, with
+     the spread written in `x` and the member `q` behind the seven.
+     #1329 has the same for a generator, on `main` too: with the chain
+     ending at `p7: match($.k, 2, {}, {q: {}})`, `x: match($.k, 2,
+     pack($.p0, {b: $.y}), {})` beside `y: maybe($.x.q.b)` is an `error`
+     behind seven such `match`es and `incomplete` behind six, where
+     0.77.1 says `incomplete` of both. So the changelog's line for
+     ruling 139, that choices which double the ways no longer make a
+     cycle where none is, holds up to the bound only. For a spread that
+     waits, leaving the cycle to the data past the bound would keep the
+     released answer: the engines' to mend, or the maintainer's to rule.
+355. **The search for a waiting spread stops at a depth, and an
+     unrelated member moves it.** With `k?: integer` and `y: $.x.q.b`,
+     take `x: $.p.d.b & {q: {}}`, `p: match($.k, 2, ($.r.c.c.c), {})`,
+     `r: match($.k, 2, {c: {c: {c: ($.s)}}}, {})` and `s: match($.k, 2,
+     {d: {b: {&: {b: $.y}}}}, {})`. Where `k` is 2 the spread lands on
+     `q` and closes a cycle, so ruling 165 makes the document an
+     `error`, and the definition and the first build of the ruling say
+     so. Both engines say `incomplete` with no data, as 0.77.1 did, and
+     `invalid`, `path_cycle` at `$.x.q.b`, with `k` 2. Add `zz: a: a: a:
+     a: a: a: a: a: match($.k, 2, ($.i), 1)` and `i: 1`, which touch
+     nothing here, and both say `error`. The search follows a path only
+     as far down as the longest place of a path and its own steps in the
+     document, and the way to this spread passes a longer place,
+     `$.r.c.c.c.d.b`, before it comes back to a short one. The trust
+     page states the other bounds of that search and not this one, and
+     the step that costs 100 may bound the same ways without it. The
+     engines' to mend.
 
 ## The language server, for what follows
 
@@ -2576,7 +2692,9 @@ say, learned on this work:
   that opens the pull request. Two changes to one file that each pass
   the comment gate's density can fail it together; a resolved conflict
   in `ts/dist` must be rebuilt before the push, or the happy path
-  refuses the tree; and two definition changes meet in
+  refuses the tree, and `npm run build` can leave such a file as it
+  was, so force it with `npx tsc --build --force src test` and search
+  the tree for conflict markers; and two definition changes meet in
   `spec/Oracle.lean`'s imports and the oracle's `main`, whose nesting
   the compiler limits, so the `paths` rows are split into two lists.
 - **One heavy job at a time.** With seven builders at once on four
@@ -2937,7 +3055,11 @@ came with the definition's half of rulings 162, 163, 165 and 167.
     definition's data holds plain values, so it reads no such document,
     and no generated row holds it. Built: a check waits until its field
     has a value, so neither field has one. Recommended: keep it. The
-    same document written wholly in the schema is finding 301.
+    same document written wholly in the schema is finding 301. Answered
+    by #1329: its search calls the document `invalid`, `path_cycle` at
+    `$.r.k.b`, in both engines and every mode, and the same written
+    wholly in the schema an `error`, so neither field's value is in
+    question.
 38. **Does a size or a count wait over a number's kind (ruling 163)?**
     `n?: integer` with `t: len($.n)` and the data `{"t":[1]}` is `valid`
     in both engines, the definition and 0.77.1, as `len(integer)` is.
@@ -3078,6 +3200,34 @@ came with the definition's half of rulings 162, 163, 165 and 167.
     decision 76 for all three trials, since the reference has `must(c,
     m)` ask what `nof(1, c)` asks, as a change of its own in both
     engines and the definition.
+52. **Does a member that a generator makes close a cycle in a result of
+    a waiting `match` (ruling 165)?** With `k: integer` and `y:
+    $.x.q.b`, in `x: match($.k, 2, pack({q: 1}, {}) & {&: {b: $.y}}, {q:
+    {b: 1}})` the spread lands on the `q` that `pack` makes. Built: it
+    does where the schema settles the generator's source, in the result
+    or beside the `match`, so the document is an `error` in all three
+    whatever the data. 0.77.1 said `incomplete` with no data, `valid`
+    with `k` 1 and `invalid` with `k` 2. A source that only the data
+    fill, `d: map` with `pack($.d, {})`, makes no member before they do
+    and keeps its answers. The first build of the ruling read the other
+    way, that a generated member closes none. Recommended: keep it,
+    since the same two with no `match` around them, `x: pack({q: 1}, {})
+    & {&: {b: $.y}}`, are an `error` in all three and in 0.77.1
+    (decision 162; rows `wd165` to `wd167` and `we189` to `we224` of
+    `test/spec/def-path.tsv`).
+53. **What the last repairs of ruling 163 settled where nothing said.**
+    A check that waits inside `close()`, `open()` or `deprecate()`
+    answers as the bare check: `r: {a: integer, b: close(8 | min(.a))}`
+    beside `s: {c: $.r.b}` with `{"r": {"b": 5}, "s": {"c": 5}}` is
+    `incomplete`, where 0.77.1 said `invalid`. The definition says
+    `invalid` of it, and of the bare `8 | min(.a)`, until finding 337 is
+    mended. `pref()` over a value joined with a check isn't made while
+    the check waits, which is finding 347. `ident()` over a check that
+    waits is an `error`, `ident_place`, as in 0.77.1. And the site of a
+    check under `pref()` in a closed map names the check, `min(.b)`,
+    where it named `pref(min(.b))`, in the row
+    `vet-check-findings-in-a-closed-default`. Recommended: keep all
+    four.
 
 ### Put on 2026-12-23, ruled on 2026-12-25
 
