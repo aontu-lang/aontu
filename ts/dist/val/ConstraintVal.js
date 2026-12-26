@@ -765,9 +765,7 @@ class ConstraintVal extends FeatureVal_1.FeatureVal {
         if (!written.some(readsField) || read.some((a) => (0, MatchFuncVal_1.generates)(a) && (0, MatchFuncVal_1.defaulted)(a))) {
             return false;
         }
-        const need = ARG_KINDS[atom];
-        const over = read.map((a) => undefined === need ? orders(mayBe(a)) : narrow(mayBe(a), need))
-            .reduce(narrow, undefined);
+        const over = mayTake(atom, read);
         const [admits, met] = atom in PEER_KINDS ? [PEER_KINDS[atom], mayBe(peer)] : [over, orders(mayBe(peer))];
         if (0 === over?.length || 0 === narrow(admits, met)?.length) {
             return false;
@@ -808,8 +806,8 @@ class ConstraintVal extends FeatureVal_1.FeatureVal {
             .filter((_a, i) => VALUE_ARGS[pend.atom]?.includes(i) ?? true);
         const [wrote, read] = [values(pend.args), values(args)];
         const held = ctx.awaits && read.some((a) => 'data' === a.kept);
-        // A check written in the argument that has settled read its values already.
-        const open = read.filter((a, i) => wrote.length !== read.length || true !== wrote[i].isConstraint ||
+        // An argument whose fields are read by checks alone has read its values once those settle.
+        const open = read.filter((a, i) => wrote.length !== read.length || !readsByCheck(wrote[i]) ||
             true !== a.done || (0, unify_1.overOpen)(a));
         if (held || (ctx.awaits && settled && !read.some((a) => a.isNil) && (0, unify_1.readsKind)(open) &&
             null != new ConstraintVal({ peg: args, atom: pend.atom }, ctx).invalid)) {
@@ -844,6 +842,7 @@ class ConstraintVal extends FeatureVal_1.FeatureVal {
             const at = VALUE_ARGS[pend.atom];
             if (null != built.invalid && (0, unify_1.readsKind)(args.filter((_a, i) => undefined === at || at.includes(i)))) {
                 built.overKind = true;
+                built.never = ctx.awaits && 0 === mayTake(pend.atom, read)?.length;
                 built.asked = pend.atom + '(' + pend.args.map(asWritten).join(',') + ')';
             }
             const choice = byValue(pend.atom, atomArgs(pend.atom, args))
@@ -1471,6 +1470,7 @@ class ConstraintVal extends FeatureVal_1.FeatureVal {
         }
         out.invalidWhy = this.invalidWhy;
         out.overKind = this.overKind;
+        out.never = this.never;
         out.asked = this.asked;
         out.nonEmpty = this.nonEmpty;
         out.emptyOk = this.emptyOk;
@@ -1680,6 +1680,16 @@ function readsField(v) {
     }, new Set());
     return found;
 }
+// Whether checks alone read the fields of what is written.
+function readsByCheck(v) {
+    let [checks, other] = [false, false];
+    (0, walk_1.walkVals)(v, (t) => {
+        checks ||= true === t.isConstraint;
+        other ||= true === t.isRef && undefined === t.aliasKey;
+        return true !== t.isConstraint;
+    }, new Set());
+    return checks && !other;
+}
 // The kinds a value may still turn out to be; undefined where it may be any.
 function mayBe(v) {
     if (true === v.isPref) {
@@ -1704,6 +1714,11 @@ function mayBe(v) {
                 Boolean === v.peg || ScalarKindVal_1.Null === v.peg ? 'none' : 'number')];
     }
     return true === v.isScalar ? [true === v.isPath ? 'path' : leafDomain(v) ?? 'none'] : undefined;
+}
+// The kinds a check's arguments may still turn out to be, of those it takes.
+function mayTake(atom, read) {
+    const need = ARG_KINDS[atom];
+    return read.map((a) => undefined === need ? orders(mayBe(a)) : narrow(mayBe(a), need)).reduce(narrow, undefined);
 }
 function narrow(a, b) {
     return undefined === a ? b : undefined === b ? a : a.filter((k) => b.includes(k));

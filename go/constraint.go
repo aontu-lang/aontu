@@ -517,6 +517,8 @@ type ConstraintVal struct {
 	// twin carries the same string.
 	invalidWhy string
 	overKind   bool
+	// never: over a kind it takes no value of, so it waits for none.
+	never bool
 	// kept: why a check stays as written, for a copy of its place to read again: it reads the "place", or a kind the
 	// "data" replaces.
 	kept string
@@ -1156,15 +1158,7 @@ func (c *ConstraintVal) awaitsData(written, read []Val, peer Val) bool {
 		return false
 	}
 	atom := c.pending.atom
-	var over []string
-	for _, a := range read {
-		if need, named := argKinds[atom]; named {
-			over = narrow(over, narrow(mayBe(a), need))
-		} else {
-			over = narrow(over, orders(mayBe(a)))
-		}
-	}
-	met := mayBe(peer)
+	over, met := mayTake(atom, read), mayBe(peer)
 	admits, named := peerKinds[atom]
 	if !named {
 		admits, met = over, orders(met)
@@ -1174,6 +1168,19 @@ func (c *ConstraintVal) awaitsData(written, read []Val, peer Val) bool {
 	}
 	c.admits = admits
 	return true
+}
+
+// mayTake: the kinds a check's arguments may still turn out to be, of those it takes.
+func mayTake(atom string, read []Val) []string {
+	var over []string
+	for _, a := range read {
+		if need, named := argKinds[atom]; named {
+			over = narrow(over, narrow(mayBe(a), need))
+		} else {
+			over = narrow(over, orders(mayBe(a)))
+		}
+	}
+	return over
 }
 
 func (c *ConstraintVal) settle(peer Val, ctx *Ctx) Val {
@@ -1213,12 +1220,12 @@ func (c *ConstraintVal) settle(peer Val, ctx *Ctx) Val {
 	if ctx.awaits {
 		read := c.values(args)
 		held := slices.ContainsFunc(read, func(a Val) bool { k, ok := a.(*ConstraintVal); return ok && "data" == k.kept })
-		// A check written in the argument that has settled read its values already.
+		// An argument whose fields are read by checks alone has read its values once those settle.
 		wrote := c.values(c.pending.args)
 		var open []Val
 		for i, a := range read {
 			if len(wrote) == len(read) {
-				if _, check := wrote[i].(*ConstraintVal); check && DONE == a.Dc() && !overOpen(a, false) {
+				if readsByCheck(wrote[i]) && DONE == a.Dc() && !overOpen(a, false) {
 					continue
 				}
 			}
@@ -1257,6 +1264,7 @@ func (c *ConstraintVal) settle(peer Val, ctx *Ctx) Val {
 	if settled {
 		built.overKind = "" != built.invalid && readsKind(c.values(args))
 		if built.overKind {
+			built.never = ctx.awaits && none(mayTake(c.pending.atom, c.values(args)))
 			built.asked = c.pending.atom + "(" + askedText(c.pending.args) + ")"
 		}
 		// A bound's residual stands against the top, but a choice in the
@@ -2041,7 +2049,7 @@ func (c *ConstraintVal) cloneState() *ConstraintVal {
 		clash:   c.clash,
 		invalid: c.invalid,
 	}
-	out.invalidWhy, out.overKind, out.asked = c.invalidWhy, c.overKind, c.asked
+	out.invalidWhy, out.overKind, out.never, out.asked = c.invalidWhy, c.overKind, c.never, c.asked
 	out.contains = append([]constraintContains{}, c.contains...)
 	out.rests = append([]constraintRest{}, c.rests...)
 	out.nonEmpty = c.nonEmpty
@@ -2539,6 +2547,21 @@ func readsPlace(v Val, place []string) bool {
 // readsField: whether it reads a path to a field, whose value the data may give, unlike a name's.
 func readsField(v Val) bool {
 	return holdsPath(v, func(t *RefVal) bool { _, named := t.aliasKey(); return !named })
+}
+
+// readsByCheck: whether checks alone read the fields of what is written.
+func readsByCheck(v Val) bool {
+	checks, other := false, false
+	walkVals(v, func(t Val) bool {
+		_, check := t.(*ConstraintVal)
+		if ref, ok := t.(*RefVal); ok {
+			_, named := ref.aliasKey()
+			other = other || !named
+		}
+		checks = checks || check
+		return !check
+	}, map[Val]bool{})
+	return checks && !other
 }
 
 // mayBe: the kinds a value may still turn out to be, nil where that is any.

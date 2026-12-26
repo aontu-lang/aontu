@@ -129,7 +129,7 @@ func overOpen(v Val, nils bool) bool {
 	return holds(v, func(n Val) bool {
 		switch t := n.(type) {
 		case *ConstraintVal:
-			return t.overKind || "data" == t.kept
+			return (t.overKind && !t.never) || "data" == t.kept
 		case *NilVal:
 			return nils && t.overKind
 		}

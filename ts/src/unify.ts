@@ -201,7 +201,7 @@ function holds(v: any, mark: (v: any) => boolean): boolean {
 
 // Whether a bound in it is over a value still a kind, or, with `nils`, over a default too.
 const overOpen = (v: any, nils?: boolean): boolean =>
-  holds(v, (n: any) => 'data' === n.kept || (true === n.overKind && (true === nils || true !== n.isNil)))
+  holds(v, (n: any) => 'data' === n.kept || (true === n.overKind && true !== n.never && (true === nils || true !== n.isNil)))
 
 
 // A disjunction a meet or a call leaves ranks its defaults as a written one does (foldArms in
