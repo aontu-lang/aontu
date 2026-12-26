@@ -135,10 +135,12 @@ exports.WRAPPERS = WRAPPERS;
 // What a map, a list, a meet, a rider, a mark or a seal holds.
 const termsOf = (v) => true === v.isMap || true === v.isList || true === v.isConjunct ? Object.values(v.peg) :
     true === v.isFunc && WRAPPERS.has(v.funcname()) ? v.peg : undefined;
+const heldBy = (v) => true === v.isDisjunct ? v.peg : termsOf(v);
 const keptCheck = (v) => undefined !== v.kept;
 exports.keptCheck = keptCheck;
-const holdsKept = (v) => keptCheck(v) || true === termsOf(v)?.some(holdsKept);
-const settledButChecks = (v) => true === v.done || keptCheck(v) || true === termsOf(v)?.every(settledButChecks);
+const waitingCheck = (v) => keptCheck(v) || (true === v.isConstraint && null != v.pending);
+const holdsKept = (v) => waitingCheck(v) || true === heldBy(v)?.some(holdsKept);
+const settledButChecks = (v) => true === v.done || waitingCheck(v) || true === heldBy(v)?.every(settledButChecks);
 // A type() or hide() that waits only for checks kept as written, which each copy reads again.
 const keepsChecks = (v) => (true === v.isTypeFunc || true === v.isHideFunc) && holdsKept(v) && settledButChecks(v);
 exports.keepsChecks = keepsChecks;

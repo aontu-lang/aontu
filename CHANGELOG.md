@@ -403,6 +403,12 @@ that a `match` takes as well:
 | `r: {a: any & neq(.a)} \| {c: string}` | `{}` | `incomplete` | `error` at `$.r.a` |
 | `r: {a: integer & min(match(1, 1, .a, 2, 3))}` | `{"r": {"a": 5}}` | `incomplete` | `error` at `$.r.a` |
 
+A path's copy reads the arms of a choice, and its default, again where
+the copy stands, so an arm that reads the copy's own place is this error
+too. With `r: {a: integer, b: 2 | min(.a)}` and `s: {a: $.r.b}`,
+0.77.1 answered `valid` once the data settled the choice and
+`incomplete` before that, and vet answers `error` at `$.r.b` now.
+
 What `contains` tries on a member doesn't stand at the place, and a map
 that `must`, `nof` or `when` tries reads the value beside it. A path to
 the map that holds a check doesn't lead to the check either, and a
@@ -410,6 +416,54 @@ the map that holds a check doesn't lead to the check either, and a
 `contains(min($.r.d))` and `neq($.r)` at `$.r.d`, and
 `x: {b: integer} & must({b: min(.b)}, "m")`, are judged with the data as
 before.
+
+A path in a list's template that names no field is reported as such under
+`hide()`, `type()` and `close()` too. The template was read inside itself
+until the depth budget ran out, so `r: hide({c: .b, b: [&: neq(.a)]})`
+with `{"r": {"b": [1, 2]}}` said `unify_cycle` in 0.77.1. It says
+`no_path` at `$.r.b.0` now, as without `hide()`.
+
+TypeScript refused a copy of a check that stands in the second of two
+maps, where the first holds a `match` still to be made. With
+`s: {a: $.r.d}` beside
+`r: {c: match(.b, 1, 2, any), b: integer} & {a: any, d: any & above(.a)}`
+and `{"r": {"a": 4, "b": 3, "c": 2, "d": 7}, "s": {"a": 7}}` it said
+`error`, `path_cycle` at `$.s.a`. It says `valid` now, as Go always did.
+
+A `hide()` or `type()` whose value waits only for its checks opens for the
+data, and vet asks them. It stayed closed, and 0.77.1 answered `valid`
+without asking. With
+`r: hide({c: contains(neq(.b)), b: [1,2] | contains(.a), a: integer})`
+and `{"r": {"a": 1, "b": [1, 2], "c": 4}}` it says `invalid`,
+`constraint` at `$.r.c`, now, as without `hide()`, and so it does for
+`r: {a: 1|2|3|4, b: hide(min((.a | 5)))}` with
+`{"r": {"a": 1, "b": "x"}}`, where 0.77.1 said `error`.
+
+Under `--at`, TypeScript answered `incomplete` for a list that stood in
+two arms of a choice under `hide()` or `type()`:
+`r: type({b: [1,2] | contains(.a), a: integer})` with
+`{"a": 1, "b": [1, 2]}` at `$.r`. It says `valid` now, as Go always did.
+
+TypeScript also reported a path as naming nothing where it waited for a
+call under `hide()`, so `r: hide({a: integer, c: match($.r.a, 1, 2, any)})`
+with `{"c": "x"}` at `$.r` was `invalid`, `no_path` at `$.r.c`. It is
+`incomplete` now, as in Go, since the data leave `a` out.
+
+A bound that no value meets is refused where its field and a list read
+each other. `b: (integer|string) & neq(.d)` beside
+`d: list & contains(len(.b))` is `error`, `empty` at `$.b`, in both
+engines, since a list is no end of a bound. 0.77.1 said `incomplete`.
+
+A path's copy holds the checks of the field it names while they wait for
+the data, and they read where that field stands. With
+`r: {b: max(.a), a: integer}` and `s: {c: $.r.b}`, the data
+`{"s": {"c": "x"}}` is `invalid`, `invalid-arg` at `$.s.c`, where 0.77.1
+said `incomplete`, since no integer bounds a string.
+
+TypeScript named a choice by its map's code, `mapval_no_gen`, where an arm
+read a refused field through `maybe()`. It says `disjunct_no_gen` now, as
+Go always did, for `r: {b: max(.a), a: string, c: integer | neq(maybe(.b))}`
+with `{"r": {"b": 3, "a": "x"}}`.
 
 Rows: `vet-check-*` in `test/spec/vet.tsv`, and rows `ck0` on of
 `test/spec/def-path.tsv`, which the definition generates and which hold

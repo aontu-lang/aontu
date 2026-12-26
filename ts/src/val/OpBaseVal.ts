@@ -78,6 +78,8 @@ class OpBaseVal extends FeatureVal {
     for (let arg of this.peg) {
       if (!arg.done) {
         arg = driveArg(ctx, arg)
+        // It reads the value beside a check that waits.
+        arg = (ctx.awaits && (arg as any).isConjunct && arg.peg.find((t: any) => t.isScalar)) || arg
       }
       pegdone &&= arg.done
       newpeg.push(arg)

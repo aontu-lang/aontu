@@ -1054,7 +1054,7 @@ func Vet(schemaSrc, dataSrc string, opts *VetOptions) VetReport {
 	pair := newConjunct([]Val{meetAnchor, dataVal})
 	pair.path = anchored
 	root := addressed(pair, anchored)
-	ctx := (&Ctx{root: root, awaits: true, vars: hostVals(options.HostVars), src: dataSrc,
+	ctx := (&Ctx{root: root, judged: true, awaits: true, vars: hostVals(options.HostVars), src: dataSrc,
 		collect: true}).budgeted(options.Trust)
 	if "" != options.At {
 		ctx.fixroot = fixroot

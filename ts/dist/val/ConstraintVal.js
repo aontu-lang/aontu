@@ -3,7 +3,6 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.RestConstraintVal = exports.ContainsConstraintVal = exports.WhenConstraintVal = exports.NofConstraintVal = exports.MustConstraintVal = exports.UniqueConstraintVal = exports.LenConstraintVal = exports.FormatConstraintVal = exports.ReConstraintVal = exports.MulofConstraintVal = exports.NeqConstraintVal = exports.BelowConstraintVal = exports.AboveConstraintVal = exports.MaxConstraintVal = exports.MinConstraintVal = exports.ConstraintVal = void 0;
 exports.ownRead = ownRead;
-exports.readsWaiting = readsWaiting;
 exports.normaliseRe = normaliseRe;
 exports.nofCounts = nofCounts;
 exports.pendingNof = pendingNof;
@@ -910,6 +909,10 @@ class ConstraintVal extends FeatureVal_1.FeatureVal {
         if (null == peer || peer.isTop) {
             return again;
         }
+        // No scalar has members, whatever the check waits for.
+        if (ctx.awaits && ctx.settle && 'contains' === pend.atom && peer.isScalar) {
+            return again.fail(ctx, peer);
+        }
         // No nil-peer arm: `unite` returns a nil operand before dispatching
         // to any Val's unify (ts/src/unify.ts), so a nil never reaches here
         // — and were one to, the conjunct below folds to it unchanged.
@@ -1739,7 +1742,7 @@ function readsWaiting(ctx, v) {
         waits ||= true === t.isConstraint && null != t.pending &&
             (!expects || t.pending.args.some((arg) => readsOpen(ctx, arg)));
         const bag = true === t.isConjunct && t.peg.some((term) => true === term.isMap || true === term.isList);
-        return !waits && !bag && true !== t.isDisjunct && true !== t.isMap && true !== t.isConstraint;
+        return !waits && !bag && true !== t.isDisjunct && true !== t.isMap && true !== t.isList && true !== t.isConstraint;
     };
     const visit = (t) => {
         if (true === t.isRef && undefined === t.aliasKey) {
@@ -2403,6 +2406,6 @@ class UniqueConstraintVal extends ConstraintVal {
     constructor(spec, ctx) {
         super({ ...spec, atom: 'unique' }, ctx);
     }
-} /* node:coverage ignore next 32 */
+} /* node:coverage ignore next 34 */
 exports.UniqueConstraintVal = UniqueConstraintVal;
 //# sourceMappingURL=ConstraintVal.js.map

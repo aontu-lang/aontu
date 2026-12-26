@@ -51,6 +51,7 @@ declare class AontuContext {
     tmpl: boolean;
     judged: boolean;
     awaits: boolean;
+    _finds: [Val[], string][];
     member: boolean;
     keeps: boolean;
     vars: Record<string, Val>;
@@ -161,6 +162,7 @@ declare class AontuContext {
     holdRest(path: string[], terms: Val[]): AontuContext;
     holdBeside(path: string[], data?: Val, lit?: Val): AontuContext;
     setAside(tmpl?: boolean): AontuContext;
+    finding(at: [Val[], string]): AontuContext | undefined;
     asWritten(): AontuContext;
     starred(): AontuContext;
     holds(keyed: boolean): void;

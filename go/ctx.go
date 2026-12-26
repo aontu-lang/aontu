@@ -42,6 +42,8 @@ type Ctx struct {
 	judged bool
 	// awaits: the data are still to come, or meet the schema here, so a check over a field with no value waits for one.
 	awaits bool
+	// finds: the trials a member is being found by.
+	finds []foundTrial
 	// member: a schema is tried, so what a check in it reads stands beside it, and leads back to nothing.
 	member bool
 	// loops: the checks that read their own places, while the schema stands alone.
@@ -494,4 +496,10 @@ func (c *Ctx) movesAt(path []string, at int) bool {
 	from, open := c.undecided[strings.Join(path[:at], "\x00")]
 	pos, ok := listIndex(path[at])
 	return open && ok && from < pos
+}
+
+// foundTrial: a member of a meet's terms, being met to find it.
+type foundTrial struct {
+	terms *Val
+	part  string
 }

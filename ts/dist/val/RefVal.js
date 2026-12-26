@@ -12,7 +12,6 @@ exports.member = member;
 exports.meetTemplates = meetTemplates;
 const utility_1 = require("../utility");
 const type_1 = require("../type");
-const ConstraintVal_1 = require("./ConstraintVal");
 const aliasname_1 = require("../aliasname");
 const err_1 = require("../err");
 const site_1 = require("../site");
@@ -155,6 +154,37 @@ function ownArgs(ctx, v) {
         return out;
     });
 }
+// A value's own checks: its terms', and those a choice met, which stand in each arm where an arm's stand in one alone.
+function ownChecks(v) {
+    if (true === v.isPref) {
+        v.superpeg = v.superpeg.clone(undefined, { path: v.superpeg.path });
+        return [...ownChecks(v.peg), ...ownChecks(v.superpeg)];
+    }
+    if (true === v.isDisjunct) {
+        const arms = v.peg.map(ownChecks);
+        return arms.flat().filter((check) => arms.every((arm) => arm.some((other) => sameSite(check.site, other.site))));
+    }
+    const held = true === v.isConjunct || holder(v) ? v.peg : true === v.isExpect ? [v.peg] : undefined;
+    return undefined !== held ? held.flatMap(ownChecks) : true === v.isConstraint && null != v.pending ? [v] : [];
+}
+const sameSite = (a, b) => a.row === b.row && a.col === b.col && a.url === b.url;
+// A path's copy holds the checks of its target, which read where the target stands (ruling 104).
+function readFrom(ctx, v, target) {
+    for (const check of ownChecks(v)) {
+        check.peg = check.pending.args.map((arg) => arg.clone(ctx, { dup: true }));
+        check.pending = { atom: check.pending.atom, args: check.peg };
+        check.peg.forEach((arg) => (0, walk_1.walkVals)(arg, (t) => {
+            const to = true === t.isRef && !t.absolute && undefined === t.aliasKey ?
+                t.plainRefPath([...target, ...t.path.slice(check.path.length)]) : undefined;
+            // What the check reads in the value it is asked of, the copy has too.
+            if (undefined !== to && target.some((seg, i) => seg !== to[i])) {
+                t.peg = to;
+                t.absolute = true;
+            }
+            return true;
+        }, new Set()));
+    }
+}
 const waitingWrap = (t) => t !== (0, RecurseVal_1.throughWrap)(t);
 const readsAsBag = (t) => true === (0, RecurseVal_1.throughWrap)(t)?.isMap || true === (0, RecurseVal_1.throughWrap)(t)?.isList;
 // A call, an operation or a check still to be made, or a path a meet holds: what a place computes its value by.
@@ -219,11 +249,13 @@ function termsHold(ctx, terms, kids, part) {
     }
     const known = (t) => (0, FuncBaseVal_1.keptCheck)(t) || (undefined !== bagIn(t) &&
         (null == bagIn(t).spread.cj || undefined !== markedChild(t, part)?._spr));
-    let met = terms.every(known) && kids.every((k) => k.done) ? kids[0] : undefined;
+    // A path in what is met here leads back to it: the terms as they stand are what it reads.
+    const tctx = ctx.finding([terms, part]);
+    let met = undefined !== tctx && terms.every(known) && kids.every((k) => k.done) ? kids[0] : undefined;
     for (const kid of kids.slice(1)) {
-        met = undefined === met ? met : (0, FuncBaseVal_1.trialUnify)(ctx, met.clone(ctx), kid.clone(ctx));
+        met = undefined === met ? met : (0, FuncBaseVal_1.trialUnify)(tctx, met.clone(ctx), kid.clone(ctx));
     }
-    return met ?? new ConjunctVal_1.ConjunctVal({ peg: kids }, ctx);
+    return met ?? new ConjunctVal_1.ConjunctVal({ peg: kids, path: kids[0].path }, ctx);
 }
 function childAt(v, parts) {
     return parts.reduce((at, part) => undefined === at ? undefined : markedChild(at, part), v);
@@ -567,10 +599,6 @@ class RefVal extends FeatureVal_1.FeatureVal {
         if (null == found || (found instanceof RefVal && true !== found.again)) {
             return { found };
         }
-        // A copy of a check that waits would read its paths from here.
-        if (ctx.awaits && (0, ConstraintVal_1.readsWaiting)(ctx, this)) {
-            return {};
-        }
         // A NAME IS WHERE THE VALUE ENTERED THIS PATH; find() answers a clone, so the use travels with it.
         const aname = this.aliasName;
         if (undefined !== aname) {
@@ -806,6 +834,7 @@ class RefVal extends FeatureVal_1.FeatureVal {
             const fixroot = ctx._fixroot;
             if (this.absolute && !offtop && null != fixroot
                 && (nopath || pI !== refpath.length)) {
+                const stopped = [nopath, pI, refpath];
                 nopath = false;
                 pI = 0;
                 refpath = (0, RecurseVal_1.standsNow)(fixroot, reduced, this.counts(own));
@@ -830,7 +859,7 @@ class RefVal extends FeatureVal_1.FeatureVal {
                     node = fnode;
                 }
                 else {
-                    nopath = true;
+                    [nopath, pI, refpath] = stopped;
                 }
             }
             if (nopath || (pI !== refpath.length && true === node?.asksOnly?.(ctx, this))) {
@@ -924,6 +953,9 @@ class RefVal extends FeatureVal_1.FeatureVal {
                     }
                     else if (undefined === this.aliasKey) {
                         asData(out);
+                    }
+                    if (ctx.awaits && undefined === this.aliasKey) {
+                        readFrom(ctx, out, refpath);
                     }
                     // A name stands for what it is written as, so a bare close() in its body is the place's (ruling 161).
                     if (undefined === this.aliasKey) {

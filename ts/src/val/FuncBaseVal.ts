@@ -166,10 +166,12 @@ const WRAPPERS = new Set(['meta', 'deprecate', 'ident', 'type', 'hide', 'close',
 const termsOf = (v: any): any[] | undefined =>
   true === v.isMap || true === v.isList || true === v.isConjunct ? Object.values(v.peg) :
     true === v.isFunc && WRAPPERS.has(v.funcname()) ? v.peg : undefined
+const heldBy = (v: any): any[] | undefined => true === v.isDisjunct ? v.peg : termsOf(v)
 const keptCheck = (v: any): boolean => undefined !== v.kept
-const holdsKept = (v: any): boolean => keptCheck(v) || true === termsOf(v)?.some(holdsKept)
+const waitingCheck = (v: any): boolean => keptCheck(v) || (true === v.isConstraint && null != v.pending)
+const holdsKept = (v: any): boolean => waitingCheck(v) || true === heldBy(v)?.some(holdsKept)
 const settledButChecks = (v: any): boolean =>
-  true === v.done || keptCheck(v) || true === termsOf(v)?.every(settledButChecks)
+  true === v.done || waitingCheck(v) || true === heldBy(v)?.every(settledButChecks)
 
 
 // A type() or hide() that waits only for checks kept as written, which each copy reads again.

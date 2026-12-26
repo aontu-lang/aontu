@@ -72,6 +72,7 @@ class AontuContext {
   judged: boolean = false
   // The data are still to come, or meet the schema here: a check over a field with no value waits for one.
   awaits: boolean = false
+  _finds: [Val[], string][] = []
   member: boolean = false
   keeps: boolean = false
   vars: Record<string, Val> = {}
@@ -418,6 +419,16 @@ class AontuContext {
     const ctx = Object.create(this)
     ctx.aside = true
     ctx.tmpl = tmpl
+    return ctx
+  }
+
+  // The context a member is found by a trial in, and none where that trial is being made.
+  finding(at: [Val[], string]): AontuContext | undefined {
+    if (this._finds.some(([terms, part]) => terms === at[0] && part === at[1])) {
+      return undefined
+    }
+    const ctx = Object.create(this)
+    ctx._finds = [...this._finds, at]
     return ctx
   }
 

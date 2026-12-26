@@ -86,7 +86,10 @@ func setPathsAt(v Val, own, path, written []string) {
 			setPaths(m.v, path)
 		}
 		for _, b := range n.settledTrials() {
-			setPaths(b, path)
+			// A settled check shares its arguments with its copies, so a refusal among them keeps its own place.
+			if !b.Nil() {
+				setPaths(b, path)
+			}
 		}
 	}
 }

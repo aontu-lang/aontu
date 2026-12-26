@@ -1178,6 +1178,10 @@ class ConstraintVal extends FeatureVal {
     if (null == peer || (peer as any).isTop) {
       return again
     }
+    // No scalar has members, whatever the check waits for.
+    if (ctx.awaits && ctx.settle && 'contains' === pend.atom && (peer as any).isScalar) {
+      return again.fail(ctx, peer)
+    }
     // No nil-peer arm: `unite` returns a nil operand before dispatching
     // to any Val's unify (ts/src/unify.ts), so a nil never reaches here
     // — and were one to, the conjunct below folds to it unchanged.
@@ -2135,7 +2139,7 @@ function readsWaiting(ctx: AontuContext, v: any): boolean {
     waits ||= true === t.isConstraint && null != t.pending &&
       (!expects || t.pending.args.some((arg: any) => readsOpen(ctx, arg)))
     const bag = true === t.isConjunct && t.peg.some((term: any) => true === term.isMap || true === term.isList)
-    return !waits && !bag && true !== t.isDisjunct && true !== t.isMap && true !== t.isConstraint
+    return !waits && !bag && true !== t.isDisjunct && true !== t.isMap && true !== t.isList && true !== t.isConstraint
   }
   const visit = (t: any): boolean => {
     if (true === t.isRef && undefined === t.aliasKey) {
@@ -2920,12 +2924,11 @@ class UniqueConstraintVal extends ConstraintVal {
   constructor(spec: ValSpec, ctx?: AontuContext) {
     super({ ...spec, atom: 'unique' }, ctx)
   }
-} /* node:coverage ignore next 32 */
+} /* node:coverage ignore next 34 */
 
 
 export {
   ownRead,
-  readsWaiting,
   normaliseRe,
   nofCounts,
   pendingNof,

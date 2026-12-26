@@ -1361,6 +1361,10 @@ func (c *ConstraintVal) settle(peer Val, ctx *Ctx) Val {
 	if nil == peer || isTop(peer) {
 		return built
 	}
+	// No scalar has members, whatever the check waits for.
+	if _, ok := peer.(*ScalarVal); ok && ctx.awaits && ctx.settle && "contains" == c.pending.atom {
+		return built.fail(ctx, peer)
+	}
 	out := newConjunct([]Val{built, peer})
 	out.path = cp(c.path)
 	return out
@@ -2671,7 +2675,7 @@ func readsWaiting(ctx *Ctx, v Val) bool {
 			stands = true
 			waits = waits || nil != n.pending &&
 				(!expects || slices.ContainsFunc(n.pending.args, func(arg Val) bool { return readsOpen(ctx, arg) }))
-		case *MapVal, *DisjunctVal:
+		case *MapVal, *ListVal, *DisjunctVal:
 			stands = true
 		case *ConjunctVal:
 			stands = slices.ContainsFunc(n.peg, isBag)

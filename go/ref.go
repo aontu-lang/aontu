@@ -252,7 +252,8 @@ func (rv *RefVal) walkFrom(ctx *Ctx, root Val, refpath []string, arms bool) (Val
 			node, inArm, held, heldAt = arm.arm, true, arm, pI
 		}
 		node = throughWrap(node)
-		if fv, ok := node.(*FuncVal); ok && DONE != fv.dc &&
+		// A mark still closed in the schema behind an anchor waits: what the data gave stands in the tree.
+		if fv, ok := node.(*FuncVal); ok && arms && DONE != fv.dc &&
 			("hide" == fv.name || "type" == fv.name) && 0 < len(fv.peg) {
 			switch inner := fv.peg[0].(type) {
 			case *MapVal:
@@ -271,7 +272,7 @@ func (rv *RefVal) walkFrom(ctx *Ctx, root Val, refpath []string, arms bool) (Val
 			continue
 		}
 
-		if cj, ok := node.(*ConjunctVal); ok && pendingMarkWrapper(cj) {
+		if cj, ok := node.(*ConjunctVal); ok && arms && pendingMarkWrapper(cj) {
 			kids := []Val{}
 			for _, t := range cj.peg {
 				if kid := markedChild(t, part); nil != kid {
@@ -564,10 +565,6 @@ func (rv *RefVal) read(ctx *Ctx, slot []string) Val {
 	if fr, chain := found.(*RefVal); nil == found || chain && !fr.again {
 		return found
 	}
-	// A copy of a check that waits would read its paths from here.
-	if ctx.awaits && readsWaiting(ctx, rv) {
-		return nil
-	}
 	if name, ok := rv.aliasName(); ok {
 		found.setVia(rv.site.sp, rv.site.url, name)
 	}
@@ -694,6 +691,82 @@ func rereadArgs(v Val, mode rereadMode) []Val {
 func holder(v Val) bool {
 	f, ok := v.(*FuncVal)
 	return ok && (wrapperFuncs[f.name] || "copy" == f.name)
+}
+
+// ownChecks: a value's own checks: its terms', and those a choice met, which stand in each arm where an arm's stand in
+// one alone.
+func ownChecks(v Val) []*ConstraintVal {
+	held := []Val{}
+	switch n := v.(type) {
+	case *DisjunctVal:
+		arms, met := [][]*ConstraintVal{}, []*ConstraintVal{}
+		for _, arm := range n.peg {
+			arms = append(arms, ownChecks(arm))
+		}
+		for _, check := range slices.Concat(arms...) {
+			if !slices.ContainsFunc(arms, func(arm []*ConstraintVal) bool {
+				return !slices.ContainsFunc(arm, func(o *ConstraintVal) bool {
+					return check.site.sp == o.site.sp && check.site.url == o.site.url
+				})
+			}) {
+				met = append(met, check)
+			}
+		}
+		return met
+	case *ConstraintVal:
+		if nil != n.pending {
+			return []*ConstraintVal{n}
+		}
+	case *ConjunctVal:
+		held = n.peg
+	case *ExpectVal:
+		held = []Val{n.peg}
+	case *PrefVal:
+		n.superpeg = clonePath(n.superpeg, cp(n.superpeg.vpath()))
+		held = []Val{n.peg, n.superpeg}
+	case *FuncVal:
+		if holder(n) {
+			held = n.peg
+		}
+	}
+	out := []*ConstraintVal{}
+	for _, t := range held {
+		out = append(out, ownChecks(t)...)
+	}
+	return out
+}
+
+// readFrom: a path's copy holds the checks of its target, which read where the target stands (ruling 104).
+func readFrom(v Val, target []string) {
+	for _, check := range ownChecks(v) {
+		below := len(check.path)
+		args := make([]Val, len(check.pending.args))
+		for i, arg := range check.pending.args {
+			args[i] = clonePath(arg, cp(arg.vpath()))
+			walkVals(args[i], func(t Val) bool {
+				ref, ok := t.(*RefVal)
+				if !ok || ref.absolute {
+					return true
+				}
+				if _, named := ref.aliasKey(); named {
+					return true
+				}
+				at := ref.path
+				ref.path = append(cp(target), at[min(below, len(at)):]...)
+				to := ref.plainRefPath()
+				ref.path = at
+				// What the check reads in the value it is asked of, the copy has too.
+				if nil != to && !(len(target) <= len(to) && slices.Equal(target, to[:len(target)])) {
+					ref.absolute, ref.peg = true, []any{}
+					for _, seg := range to {
+						ref.peg = append(ref.peg, seg)
+					}
+				}
+				return true
+			}, map[Val]bool{})
+		}
+		check.pending = &constraintPending{atom: check.pending.atom, args: args}
+	}
 }
 
 // asRead: a path's copy keeps what its target read, but `key()` and its kind, and what a choice's own arm reads.
@@ -910,7 +983,13 @@ func termsHold(ctx *Ctx, terms, kids []Val, part string) Val {
 		kid := markedChild(t, part)
 		return nil == template || (nil != kid && nil != sprOf(kid))
 	}
-	met := kids[0]
+	// A path in what is met here leads back to it: the terms as they stand are what it reads.
+	at, finds, met := foundTrial{&terms[0], part}, ctx.finds, kids[0]
+	if slices.Contains(finds, at) {
+		met = nil
+	}
+	ctx.finds = append(slices.Clone(finds), at)
+	defer func() { ctx.finds = finds }()
 	for i, t := range terms {
 		if !known(t) || (i < len(kids) && DONE != kids[i].Dc()) {
 			met = nil
@@ -922,7 +1001,9 @@ func termsHold(ctx *Ctx, terms, kids []Val, part string) Val {
 	if nil != met {
 		return met
 	}
-	return newConjunct(kids)
+	out := newConjunct(kids)
+	out.path = cp(kids[0].vpath())
+	return out
 }
 
 // pendingCall: a call, an operation or a check still to be made, or a path
@@ -1041,13 +1122,25 @@ func keepsChecks(f *FuncVal) bool {
 }
 
 func holdsKept(v Val) bool {
-	return keptCheck(v) || slices.ContainsFunc(termsOf(v), holdsKept)
+	return waitingCheck(v) || slices.ContainsFunc(heldBy(v), holdsKept)
 }
 
 func settledButChecks(v Val) bool {
-	terms := termsOf(v)
-	return DONE == v.Dc() || keptCheck(v) ||
+	terms := heldBy(v)
+	return DONE == v.Dc() || waitingCheck(v) ||
 		(nil != terms && !slices.ContainsFunc(terms, func(t Val) bool { return !settledButChecks(t) }))
+}
+
+func waitingCheck(v Val) bool {
+	c, ok := v.(*ConstraintVal)
+	return keptCheck(v) || ok && nil != c.pending
+}
+
+func heldBy(v Val) []Val {
+	if d, ok := v.(*DisjunctVal); ok {
+		return d.peg
+	}
+	return termsOf(v)
 }
 
 // termsOf is what a map, a list, a meet, a rider, a mark or a seal holds, nil for any other value.
@@ -1450,6 +1543,9 @@ func (rv *RefVal) find(ctx *Ctx, snap bool) Val {
 		}
 	} else if !named {
 		asData(out, false)
+	}
+	if !named && ctx.awaits {
+		readFrom(out, refpath)
 	}
 	// A name stands for what it is written as, so a bare close() in its body is the place's (ruling 161).
 	if !named {

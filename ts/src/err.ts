@@ -65,7 +65,8 @@ function makeNilErr(
 
 // A call or a check refused over what is still a kind, which a copy may read as a value.
 function overKind(ctx: AontuContext, nil: any): Val {
-  if (true === ctx._trialMode) {
+  // A call can answer with a refusal another field holds, which refuses no arm.
+  if (TRIAL_NIL === nil) {
     ctx.err.push(TRIAL_OVER_KIND)
   }
   else {
