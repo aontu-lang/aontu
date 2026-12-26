@@ -10139,11 +10139,10 @@ theorem outputA_iff {ds : Decls} {S : Val} {root : Data} (hg : (ds.withPathsS S)
     (h : (normaliseD (ds.withPathsS S).1 ((ds.withPathsS S).1.readR (ds.withPathsS S).2)).CheckableA)
     (j : Data) : outputA ds S = some j ↔ OutputA ds root S j := by
   unfold outputA OutputA
-  by_cases hr : ds.resolvesB S = true
-  · rw [if_pos hr, outputD_iff hg hb h j]
-    exact ⟨fun h' => ⟨Decls.resolvesB_iff.mp hr, h'⟩, fun h' => h'.2⟩
-  · rw [if_neg hr]
-    exact ⟨fun h' => absurd h' (by simp), fun h' => absurd (Decls.resolvesB_iff.mpr h'.1) hr⟩
+  refine Iff.trans ?_ (and_congr Decls.resolvesB_iff (outputD_iff hg hb h j))
+  generalize outputD _ _ = x
+  generalize ds.resolvesB S = b
+  cases b <;> simp
 
 /-- What a document with paths whose sources are read in generates: the
 document prepared before any data (`Decls.preparedS`), the relation
