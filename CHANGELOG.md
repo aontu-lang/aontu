@@ -381,8 +381,10 @@ The last two take no value whatever `a` holds, since a bound over a
 check is no bound: they are `incomplete` until `a` has a value, and
 `invalid` with one.
 
-A check that reads its own place is an `error`, `path_cycle`, whatever
-the data, through a copy or a template as well as written out:
+A check that reads its own place, itself or through the checks it
+reads, is an `error`, `path_cycle`, whatever the data. It was one where
+the schema writes it out, and is one through a copy, through a template
+and in the arm of a choice as well:
 
 | Schema | Data | 0.77.1 | Now |
 |---|---|---|---|
@@ -392,11 +394,17 @@ the data, through a copy or a template as well as written out:
 | the same | `{"r": {"x": {"d": 5}}}` | `invalid` | `error` at `$.r.x.d` |
 | `T: type({d: when($.r.d, 7)})`, `r: $.T` | `{"r": {"d": 5}}` | `valid` | `error` at `$.T.d` |
 | `T: type({d: 1 \| neq($.r.d)})`, `r: $.T` | `{"r": {"d": 1}}` | `valid` | `error` at `$.T.d` |
+| `r: *{a: *3 \| len($.r.a)} \| {d: len(.a), b: maybe(.b)}` | `{}` with `--partial` | `valid` | `error` at `$.r.a` |
+| `r: {a: any & neq(.a)} \| {c: string}` | `{}` | `incomplete` | `error` at `$.r.a` |
+| `r: {&: {b: len(.a)}} & {k: {a: min(.b)}}` | `{}` | `incomplete` | `error` at `$.r.k.a` |
+| `T: {b: min(.c), c: min($.r.b)}`, `r: $.T` | `{}` | `incomplete` | `error` at `$.T.b` |
 
-A schema that `contains` tries on a member doesn't stand at the place,
-and a path to the map that holds the check doesn't lead to the check.
-So `contains(min($.r.d))` and `neq($.r)` at `$.r.d` are judged with the
-data as before.
+What `contains` tries on a member doesn't stand at the place, and a map
+that `must`, `nof` or `when` tries reads the value beside it. A path to
+the map that holds a check doesn't lead to the check either. So
+`contains(min($.r.d))` and `neq($.r)` at `$.r.d`, and
+`x: {b: integer} & must({b: min(.b)}, "m")`, are judged with the data as
+before.
 
 Rows: `vet-check-waits-*`, `vet-check-refused-*` and
 `vet-check-findings-*` in `test/spec/vet.tsv`, and rows `ck0` on of
