@@ -1165,9 +1165,7 @@ class ConstraintVal extends FeatureVal {
     const built = moved ? new ConstraintVal({ peg: args, atom: pend.atom }, ctx) : this
     const again = null == built.pending ? waiting() : built
     if (ctx.awaits) {
-      again.kept = this.kept
-      again.admits = this.admits
-      again.drove = moved || 'must' === pend.atom ? undefined :
+      again.drove = 'must' === pend.atom ? undefined :
         { pass: ctx.taken, root: ctx.root, at: this.path.join('\u0000'), args: driven }
     }
     again.path = this.path

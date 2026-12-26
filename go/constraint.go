@@ -1347,19 +1347,15 @@ func (c *ConstraintVal) settle(peer Val, ctx *Ctx) Val {
 	c.notdone()
 
 	// Where nothing moved the atom is still this one, so a meet beside
-	// another waiting atom sees no progress, not a new term.
+	// another waiting atom sees no progress, not a new term. A check that
+	// waits for the data never moves.
 	if !moved {
 		built = c
-	} else {
-		if nil == built.pending {
-			built = waiting()
-		}
-		if ctx.awaits {
-			built.kept, built.admits = c.kept, c.admits
-		}
+	} else if nil == built.pending {
+		built = waiting()
 	}
 	built.drove = nil
-	if ctx.awaits && !moved && "must" != built.pending.atom {
+	if ctx.awaits && "must" != built.pending.atom {
 		built.drove = &drovenArgs{ctx.pass, ctx.root, built.path, driven}
 	}
 	if nil == peer || isTop(peer) {
