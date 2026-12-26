@@ -20,6 +20,7 @@ declare class RefVal extends FeatureVal {
     lands: boolean;
     waits: string | undefined;
     leads: RefVal | undefined;
+    atCheck: boolean;
     template: boolean;
     prefix: boolean;
     copyFound: boolean;
@@ -40,6 +41,8 @@ declare class RefVal extends FeatureVal {
     private begin;
     private end;
     stalled(made?: string[]): boolean;
+    unread(): boolean;
+    private led;
     find(ctx: AontuContext, snap?: boolean): import("./NilVal").NilVal | Val | undefined;
     private residual;
     detectRefCycle(ctx: AontuContext): boolean;

@@ -488,7 +488,7 @@ func heldRefuses(v Val, ctx *Ctx) bool {
 func genable(v Val) bool {
 	switch n := v.(type) {
 	case *RefVal:
-		return !n.stalled()
+		return !n.unread()
 	case *ScalarVal, *MapVal, *ListVal, *PrefVal,
 		*DisjunctVal, *NilVal, *AbsentVal, *GraphAtomVal:
 		return true

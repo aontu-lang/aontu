@@ -378,7 +378,7 @@ export function bagGenable(child: any): boolean {
     || true === child.isMap
     || true === child.isList
     || true === child.isPref
-    || (true === child.isRef && !child.stalled())
+    || (true === child.isRef && !child.unread())
     || true === child.isDisjunct
     || true === child.isNil
     || true === child.isGraphAtom

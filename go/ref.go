@@ -44,6 +44,8 @@ type RefVal struct {
 	waits   string
 	reached []string
 	leads   *RefVal
+	// The field it names holds a check that waits, and no value.
+	atCheck bool
 	// unbound: a relative path an emit's body writes as a spread, which the binding leaves to the node (ruling 146).
 	unbound bool
 	// source: the path as written that this is a copy of.
@@ -567,12 +569,13 @@ func (rv *RefVal) read(ctx *Ctx, slot []string) Val {
 	}
 	// A copy of a check that waits would read its paths from here, so only the value beside it is read.
 	if ctx.awaits && (DONE != found.Dc() || isExpect(found)) && readsWaiting(ctx, rv) {
-		cj, _ := found.(*ConjunctVal)
-		if nil == cj {
-			return nil
+		cj, ok := found.(*ConjunctVal)
+		at := -1
+		if ok {
+			at = slices.IndexFunc(cj.peg, func(t Val) bool { _, ok := t.(*ScalarVal); return ok })
 		}
-		at := slices.IndexFunc(cj.peg, func(t Val) bool { _, ok := t.(*ScalarVal); return ok })
 		if 0 > at {
+			rv.atCheck = true
 			return nil
 		}
 		found = cj.peg[at]
@@ -628,14 +631,26 @@ func (rv *RefVal) residual(target []string, unsure bool) *RecurseVal {
 
 // A path waits for a call, but one of those being made, with the paths it leads through.
 func (rv *RefVal) stalled(made ...string) bool {
+	at := rv.led(func(ref *RefVal) bool { return "" != ref.waits })
+	return nil != at && !slices.Contains(made, at.waits)
+}
+
+// Nothing is wrong yet with a path left at a call or a check that waits.
+func (rv *RefVal) unread() bool {
+	return nil != rv.led(func(ref *RefVal) bool { return ref.atCheck || "" != ref.waits })
+}
+
+func (rv *RefVal) led(stops func(*RefVal) bool) *RefVal {
 	seen := map[*RefVal]bool{}
-	for at := rv; nil != at && !seen[at]; at = at.leads {
-		if "" != at.waits {
-			return !slices.Contains(made, at.waits)
-		}
+	at := rv
+	for nil != at && !seen[at] && !stops(at) {
 		seen[at] = true
+		at = at.leads
 	}
-	return false
+	if seen[at] {
+		return nil
+	}
+	return at
 }
 
 // Which arguments a copy reads again: those of what waits in it, but at the top of a path's copy, where a call
@@ -1256,7 +1271,7 @@ func memberShort(v Val) bool {
 }
 
 func (rv *RefVal) find(ctx *Ctx, snap bool) Val {
-	rv.waits, rv.leads = "", nil
+	rv.waits, rv.leads, rv.atCheck = "", nil, false
 	if memberShort(rv) || (ctx.tmpl && !rv.absolute) {
 		return nil
 	}
@@ -1880,7 +1895,7 @@ func (rv *RefVal) spelt(printed bool) string {
 
 func (rv *RefVal) Gen(ctx *Ctx) (any, error) {
 	// The call's own error, where it waits for one.
-	if rv.stalled() {
+	if rv.unread() {
 		return nil, residueWalkOn(ctx, rv, "no_gen")
 	}
 	return nil, residueWalkOn(ctx, rv, "ref")

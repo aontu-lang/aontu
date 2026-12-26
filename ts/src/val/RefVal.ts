@@ -527,6 +527,8 @@ class RefVal extends FeatureVal {
   // The place of the call a path waits for.
   waits: string | undefined = undefined
   leads: RefVal | undefined = undefined
+  // The field it names holds a check that waits, and no value.
+  atCheck: boolean = false
   template: boolean = false
   prefix: boolean = false
   copyFound: boolean = false
@@ -730,6 +732,7 @@ class RefVal extends FeatureVal {
     if (ctx.awaits && (!found.done || true === found.isExpect) && readsWaiting(ctx, this)) {
       found = true === found.isConjunct ? found.peg.find((t: any) => t.isScalar) : undefined
       if (undefined === found) {
+        this.atCheck = true
         return {}
       }
     }
@@ -770,14 +773,25 @@ class RefVal extends FeatureVal {
 
   // A path waits for a call, but one of those being `made`, with the paths it leads through.
   stalled(made: string[] = []): boolean {
+    const at = this.led((ref) => undefined !== ref.waits)
+    return undefined !== at && !made.includes(at.waits as string)
+  }
+
+
+  // Nothing is wrong yet with a path left at a call or a check that waits.
+  unread(): boolean {
+    return undefined !== this.led((ref) => ref.atCheck || undefined !== ref.waits)
+  }
+
+
+  private led(stops: (ref: RefVal) => boolean): RefVal | undefined {
     const seen = new Set<RefVal>()
-    for (let at: RefVal | undefined = this; undefined !== at && !seen.has(at); at = at.leads) {
-      if (undefined !== at.waits) {
-        return !made.includes(at.waits)
-      }
+    let at: RefVal | undefined = this
+    while (undefined !== at && !seen.has(at) && !stops(at)) {
       seen.add(at)
+      at = at.leads
     }
-    return false
+    return undefined !== at && !seen.has(at) ? at : undefined
   }
 
 
@@ -785,6 +799,7 @@ class RefVal extends FeatureVal {
     let out: Val | undefined = undefined
     this.waits = undefined
     this.leads = undefined
+    this.atCheck = false
     if (memberShort(this) || (ctx.tmpl && !this.absolute)) {
       return undefined
     }
@@ -1354,7 +1369,7 @@ class RefVal extends FeatureVal {
     // Unresolved ref cannot be generated, so always an error: the call's, where it waits for one.
     let nil = makeNilErr(
       ctx,
-      this.stalled() ? 'no_gen' : 'ref',
+      this.unread() ? 'no_gen' : 'ref',
       this, // (formatPath(this.peg, this.absolute) as any),
       undefined,
     )
