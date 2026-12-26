@@ -823,7 +823,7 @@ func valSame(a, b Val) bool {
 		})
 	case *RefVal:
 		p, ok := b.(*RefVal)
-		return ok && n.sameAs(p) && n.waits == p.waits
+		return ok && n.sameAs(p) && n.waits == p.waits && n.copyFound == p.copyFound
 	case *RecurseVal:
 		p, ok := b.(*RecurseVal)
 		return ok && n.sameTarget(p) && (nil == n.reask) == (nil == p.reask)

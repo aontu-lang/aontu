@@ -13,10 +13,15 @@ declare class RecurseVal extends FeatureVal {
     rel: any;
     away: boolean;
     lifted: number;
+    calls: string[];
     constructor(spec: ValSpec, ctx?: AontuContext);
     clone(ctx: AontuContext, spec?: ValSpec): Val;
     lift(ctx: AontuContext): Val;
+    within(call: string): void;
+    uncopied(): void;
     private sameTarget;
+    private overCalled;
+    private sameRel;
     same(peer: any): boolean;
     private asked;
     private beside;
@@ -30,6 +35,7 @@ declare class RecurseVal extends FeatureVal {
     get canon(): string;
     gen(ctx: AontuContext): undefined;
 }
+export declare function underCalls(rec: RecurseVal, level: any): Val;
 declare function walkTarget(root: any, target: string[]): Val | undefined;
 export declare function standingPath(root: any, path: string[], counts: Counts, final?: boolean): string[] | undefined;
 export declare function standsNow(root: any, path: string[], counts: Counts): string[];

@@ -289,6 +289,10 @@ func (c *ConjunctVal) Unify(peer Val, ctx *Ctx) Val {
 			t0 = t1
 			continue
 		}
+		if rec, ok := t0.(*RecurseVal); ok && closes(t1) {
+			t0 = clonePath(rec, rec.path)
+			t0.(*RecurseVal).uncopied()
+		}
 		// A close() a term that is no bag would drop seals the bag met before it, or waits for one to come.
 		if closes(t1) && !bagOrDrives(t0) {
 			if bagI := lastBag(outvals); 0 <= bagI {

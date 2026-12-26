@@ -26,7 +26,7 @@ import { BigDecimalVal } from './val/BigDecimalVal'
 import { BooleanVal } from './val/BooleanVal'
 import { NullVal } from './val/NullVal'
 import { prefInnerPeg } from './val/PrefVal'
-import { containsRecurseOf, recursionAt, walkTarget } from './val/RecurseVal'
+import { containsRecurseOf, recursionAt, underCalls, walkTarget } from './val/RecurseVal'
 import { superOf } from './val/SuperFuncVal'
 import { arrived, mayBag } from './val/CloseFuncVal'
 
@@ -785,6 +785,11 @@ function unfold(state: SubState, general: boolean, v: any): any {
   const { root, ctx } = sideOf(state, general)
   const lifts = state.pairs.lifts
   let body: any = v.definition(root)
+  if (undefined !== body && 0 < v.calls.length) {
+    const key = general + v.key
+    lifts.has(key) || lifts.set(key, underCalls(v, body.clone(ctx, { dup: true, path: body.path })))
+    body = lifts.get(key)
+  }
   for (let n = 0; undefined !== body && n < v.lifted; n++) {
     if (!lifts.has(body)) {
       lifts.set(body, superOf(ctx, body, (ref) => recursionAt(root, ref)?.lift(ctx)))

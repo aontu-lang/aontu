@@ -529,7 +529,8 @@ class RefVal extends FeatureVal_1.FeatureVal {
                     out = (0, err_1.makeNilErr)(ctx, 'ref[' + this.peg + ']', this, peer);
                 }
                 else if (this.samePath(peer)) {
-                    out = this;
+                    // Beside the path itself, a copy() of it opens nothing.
+                    out = this.copyFound ? peer : this;
                 }
                 else {
                     this.dc = type_1.DONE === this.dc ? type_1.DONE : this.dc + 1;
@@ -974,6 +975,9 @@ class RefVal extends FeatureVal_1.FeatureVal {
         const rec = new RecurseVal_1.RecurseVal({ target, xc: this.rxc, counts: this.counts(own), reask, rel: (0, RecurseVal_1.leadsAs)(this, target) }, ctx);
         rec.site = new site_1.Site(this.site);
         rec.path = [...this.path];
+        if (this.copyFound) {
+            rec.within('copy');
+        }
         return rec;
     }
     detectRefCycle(ctx) {
@@ -1062,7 +1066,7 @@ class RefVal extends FeatureVal_1.FeatureVal {
             sameSteps(this.froot, peer.froot) && sameSteps(this.peg, peer.peg);
     }
     same(peer) {
-        return this.samePath(peer) && this.waits === peer.waits;
+        return this.samePath(peer) && this.waits === peer.waits && this.copyFound === peer.copyFound;
     }
     clone(ctx, spec) {
         let out = super.clone(ctx, {

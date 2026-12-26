@@ -30,6 +30,8 @@ type RecurseVal struct {
 	away bool
 	// How many times each level is lifted to its parent type as it unfolds (ruling 169).
 	lifted int
+	// The copy() and the open() around it, which each level is under too.
+	calls []string
 }
 
 func newRecurse(target []string, xc int) *RecurseVal {
@@ -108,7 +110,7 @@ func (r *RecurseVal) level(ctx *Ctx) Val {
 		asRead(level, false)
 		mode = rereadWaits
 	}
-	level = liftCopy(rereadAt(level, cp(r.path), mode), false)
+	level = r.underCalls(liftCopy(rereadAt(level, cp(r.path), mode), false))
 	// Each level lifts as a default holding it does: read on its own first, before any data. The schema's own tree has
 	// the level's names under others, so they're read in this one.
 	names, lifting := ctx.names, ctx.lifting
@@ -134,7 +136,36 @@ func (r *RecurseVal) lift(path []string) Val {
 
 // key tells one recursion from another: its target, and how often it's lifted.
 func (r *RecurseVal) key() string {
-	return itoa(r.lifted) + "\x00" + strings.Join(r.target, "\x00")
+	return itoa(r.lifted) + strings.Join(r.calls, ",") + "\x00" + strings.Join(r.target, "\x00")
+}
+
+func (r *RecurseVal) within(call string) {
+	if !slices.Contains(r.calls, call) {
+		r.calls = slices.Sorted(slices.Values(append(slices.Clip(r.calls), call)))
+	}
+}
+
+// uncopied: a close() over a copy leaves the definition the seal that the copy lifts.
+func (r *RecurseVal) uncopied() {
+	r.calls = slices.DeleteFunc(slices.Clone(r.calls), func(call string) bool { return "copy" == call })
+}
+
+// underCalls is a level of the recursion, which the copy() and the open() around it reach as they reach any other value.
+func (r *RecurseVal) underCalls(level Val) Val {
+	if slices.Contains(r.calls, "open") {
+		if DONE != level.Dc() {
+			open := newFunc("open", []Val{level})
+			open.path = cp(level.vpath())
+			open.site.sp, open.site.spu, open.site.url, open.site.src = level.pos(), level.posu(), level.srcurl(), level.srctext()
+			level = open
+		} else {
+			sealBag(level, false, false, false)
+		}
+	}
+	if slices.Contains(r.calls, "copy") {
+		return plainCopy(level, 1 != len(r.target) || !isAliasName(aliasBareName(r.target[0])))
+	}
+	return level
 }
 
 // asked is what the path comes to now: this recursion again, or a value that doesn't lead back.
@@ -144,7 +175,7 @@ func (r *RecurseVal) asked(ctx *Ctx) Val {
 	path.mtype, path.mhide = r.mtype, r.mhide
 	path.setCopiedBy(r.copiedBy())
 	path.rxc = r.xc
-	return path.Unify(top(), ctx)
+	return r.underCalls(path.Unify(top(), ctx))
 }
 
 // beside is a term the recursion waits with, which is settled beside a settled one until data arrives.
@@ -344,15 +375,17 @@ func unmarked(v Val) Val {
 }
 
 func (r *RecurseVal) sameTarget(p *RecurseVal) bool {
-	if r.lifted != p.lifted || len(r.target) != len(p.target) {
-		return false
-	}
-	for i, s := range r.target {
-		if s != p.target[i] {
-			return false
-		}
-	}
+	return r.key() == p.key() && r.sameRel(p)
+}
+
+func (r *RecurseVal) sameRel(p *RecurseVal) bool {
 	return (nil == r.rel) == (nil == p.rel) && (nil == r.rel || r.rel.sameAs(p.rel))
+}
+
+// overCalled is whether it is met with itself under fewer calls: the seals and the marks they leave are the meet's.
+func (r *RecurseVal) overCalled(p *RecurseVal) bool {
+	return r.lifted == p.lifted && len(p.calls) < len(r.calls) && slices.Equal(r.target, p.target) && r.sameRel(p) &&
+		!slices.ContainsFunc(p.calls, func(call string) bool { return !slices.Contains(r.calls, call) })
 }
 
 func (r *RecurseVal) Unify(peer Val, ctx *Ctx) Val {
@@ -369,6 +402,12 @@ func (r *RecurseVal) Unify(peer Val, ctx *Ctx) Val {
 		if nil != r.reask {
 			return pr
 		}
+		return r
+	}
+
+	if pr, ok := peer.(*RecurseVal); ok && r.overCalled(pr) {
+		return pr
+	} else if ok && pr.overCalled(r) {
 		return r
 	}
 
@@ -451,7 +490,11 @@ func (r *RecurseVal) targetSpelling() string {
 }
 
 func (r *RecurseVal) Canon() string {
-	return strings.Repeat("super(", r.lifted) + r.targetSpelling() + strings.Repeat(")", r.lifted)
+	out := strings.Repeat("super(", r.lifted)
+	for _, call := range r.calls {
+		out += call + "("
+	}
+	return out + r.targetSpelling() + strings.Repeat(")", r.lifted+len(r.calls))
 }
 
 func (r *RecurseVal) Gen(ctx *Ctx) (any, error) {

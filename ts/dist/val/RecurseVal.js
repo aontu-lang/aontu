@@ -2,6 +2,7 @@
 /* Copyright (c) 2025 Richard Rodger, MIT License */
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.isRelative = exports.RecurseVal = void 0;
+exports.underCalls = underCalls;
 exports.standingPath = standingPath;
 exports.standsNow = standsNow;
 exports.throughWrap = throughWrap;
@@ -28,6 +29,7 @@ const unify_1 = require("../unify");
 const utility_1 = require("../utility");
 const walk_1 = require("../walk");
 const SealVal_1 = require("./SealVal");
+const OpenFuncVal_1 = require("./OpenFuncVal");
 const RefVal_1 = require("./RefVal");
 const Val_1 = require("./Val");
 class RecurseVal extends FeatureVal_1.FeatureVal {
@@ -39,6 +41,8 @@ class RecurseVal extends FeatureVal_1.FeatureVal {
         this.cjo = 47000;
         // Copied by a path, to where the relative one would name another place.
         this.away = false;
+        // The copy() and the open() around it, which each level is under too.
+        this.calls = [];
         this.target = spec.target ?? [];
         this.counts = spec.counts;
         this.xc = spec.xc ?? 0;
@@ -56,6 +60,7 @@ class RecurseVal extends FeatureVal_1.FeatureVal {
         out.rel = this.rel;
         out.away = this.away;
         out.lifted = this.lifted;
+        out.calls = this.calls;
         out.reask = this.reask?.clone(ctx, { path: out.path });
         if (undefined !== out.reask) {
             out.reask.template = this.reask.template;
@@ -71,10 +76,24 @@ class RecurseVal extends FeatureVal_1.FeatureVal {
         out.dc = type_1.DONE;
         return this.place(out);
     }
+    within(call) {
+        this.calls = this.calls.includes(call) ? this.calls : [...this.calls, call].sort();
+    }
+    // A close() over a copy leaves the definition the seal that the copy lifts.
+    uncopied() {
+        this.calls = this.calls.filter((call) => 'copy' !== call);
+    }
     sameTarget(peer) {
-        return true === peer?.isRecurse && this.lifted === peer.lifted && this.target.length === peer.target.length &&
-            this.target.every((s, i) => s === peer.target[i]) &&
-            (this.rel === peer.rel || true === this.rel?.samePath(peer.rel));
+        return true === peer?.isRecurse && this.key === peer.key && this.sameRel(peer);
+    }
+    // Met with itself under fewer calls: the seals and the marks they leave are the meet's.
+    overCalled(peer) {
+        return true === peer.isRecurse && this.lifted === peer.lifted && peer.calls.length < this.calls.length &&
+            peer.calls.every((call) => this.calls.includes(call)) &&
+            this.target.join('\u0000') === peer.target.join('\u0000') && this.sameRel(peer);
+    }
+    sameRel(peer) {
+        return this.rel === peer.rel || true === this.rel?.samePath(peer.rel);
     }
     same(peer) {
         return this.sameTarget(peer) && (undefined === this.reask) === (undefined === peer.reask);
@@ -87,7 +106,7 @@ class RecurseVal extends FeatureVal_1.FeatureVal {
         path.mark.hide = this.mark.hide;
         path.copied = this.copied;
         path.rxc = this.xc;
-        return path.unify((0, top_1.top)(), ctx);
+        return underCalls(this, path.unify((0, top_1.top)(), ctx));
     }
     // A term the recursion waits with, which is settled beside a settled one until data arrives.
     beside(peer, ctx, waits) {
@@ -163,7 +182,7 @@ class RecurseVal extends FeatureVal_1.FeatureVal {
         if (undefined !== this.rel) {
             (0, RefVal_1.asRead)(level);
         }
-        return this.lifts(ctx, (0, SealVal_1.liftCopy)((0, RefVal_1.rereadAt)(ctx, level, ctx.path, undefined, undefined === this.rel), false));
+        return this.lifts(ctx, underCalls(this, (0, SealVal_1.liftCopy)((0, RefVal_1.rereadAt)(ctx, level, ctx.path, undefined, undefined === this.rel), false)));
     }
     unify(peer, ctx) {
         const p = peer;
@@ -173,6 +192,9 @@ class RecurseVal extends FeatureVal_1.FeatureVal {
         // The same fixpoint twice is one fixpoint.
         if (this.sameTarget(p)) {
             return undefined === this.reask ? this : peer;
+        }
+        if (this.overCalled(p) || (true === p.isRecurse && p.overCalled(this))) {
+            return this.calls.length < p.calls?.length ? this : peer;
         }
         // A disjunction distributes over the residual, branch by branch.
         if (true === p.isDisjunct) {
@@ -231,10 +253,11 @@ class RecurseVal extends FeatureVal_1.FeatureVal {
             '$.' + path.join('.');
     }
     get key() {
-        return [this.lifted, ...this.target].join('\u0000');
+        return [this.lifted + this.calls.join(), ...this.target].join('\u0000');
     }
     get canon() {
-        return 'super('.repeat(this.lifted) + this.targetSpelling + ')'.repeat(this.lifted);
+        const calls = [...Array(this.lifted).fill('super'), ...this.calls];
+        return calls.map((call) => call + '(').join('') + this.targetSpelling + ')'.repeat(calls.length);
     }
     gen(ctx) {
         (0, err_1.makeNilErr)(ctx, 'recursion_unexpanded', this, undefined, 'recurse', { target: this.targetSpelling });
@@ -242,6 +265,19 @@ class RecurseVal extends FeatureVal_1.FeatureVal {
     }
 }
 exports.RecurseVal = RecurseVal;
+// A level of a recursion, which the copy() and the open() around it reach as they reach any other value.
+function underCalls(rec, level) {
+    if (rec.calls.includes('open')) {
+        if (true !== level.done) {
+            level = level.place(new OpenFuncVal_1.OpenFuncVal({ peg: [level] }));
+        }
+        else {
+            (0, SealVal_1.sealBag)(level, false);
+        }
+    }
+    return rec.calls.includes('copy') ?
+        (0, SealVal_1.plainCopy)(level, 1 < rec.target.length || !aliasname_1.ALIAS_NAME_RE.test((0, aliasname_1.aliasBareName)(rec.target[0]))) : level;
+}
 // walkTarget answers the node at a target, read as a path reads one while the tree still unifies.
 function walkTarget(root, target) {
     let node = root;

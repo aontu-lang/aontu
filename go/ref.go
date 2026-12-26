@@ -479,7 +479,7 @@ func (rv *RefVal) Unify(peer Val, ctx *Ctx) Val {
 		case peer.Nil():
 			out = makeNilErr(ctx, "ref", rv, peer)
 		case rv.sameAs(peer):
-			out = rv
+			out = rv.uncopied(peer)
 		default:
 			out = newConjunct([]Val{rv, peer})
 		}
@@ -491,7 +491,7 @@ func (rv *RefVal) Unify(peer Val, ctx *Ctx) Val {
 		case peer.Nil():
 			out = makeNilErr(ctx, "ref", rv, peer)
 		case rv.sameAs(peer):
-			out = rv
+			out = rv.uncopied(peer)
 		default:
 			out = newConjunct([]Val{rv, peer})
 		}
@@ -616,6 +616,9 @@ func (rv *RefVal) residual(target []string, own int, unsure bool) *RecurseVal {
 		rec.reask = clonePath(rv, cp(rv.path)).(*RefVal)
 		rec.reask.site, rec.reask.template = rv.site, rv.template
 		rec.dc = 0
+	}
+	if rv.copyFound {
+		rec.within("copy")
 	}
 	return rec
 }
@@ -1781,6 +1784,14 @@ func (rv *RefVal) sameAs(peer Val) bool {
 	pr, ok := peer.(*RefVal)
 	return ok && rv.absolute == pr.absolute && rv.global == pr.global && rv.filed == pr.filed &&
 		slices.Equal(rv.froot, pr.froot) && slices.EqualFunc(rv.peg, pr.peg, sameStep)
+}
+
+// uncopied is a path or the same path beside it: a copy() of it there opens nothing.
+func (rv *RefVal) uncopied(peer Val) Val {
+	if rv.copyFound {
+		return peer
+	}
+	return rv
 }
 
 func sameStep(a, b any) bool {

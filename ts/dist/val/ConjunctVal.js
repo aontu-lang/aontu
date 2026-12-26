@@ -99,6 +99,10 @@ class ConjunctVal extends JunctionVal_1.JunctionVal {
         // next_term:
         for (let pI = 0; pI < upeer.length; pI++) {
             let t1 = upeer[pI + 1];
+            if (true === t0.isRecurse && null != t1 && closes(t1)) {
+                t0 = t0.clone(ctx, { path: t0.path });
+                t0.uncopied();
+            }
             if (null == t1) {
                 outvals.push(t0);
             }

@@ -26,7 +26,8 @@ import { top } from './top'
 import { unite } from '../unify'
 import { propagateMarks, under, walkPrefs } from '../utility'
 import { trialSchemas, walkVals } from '../walk'
-import { liftCopy } from './SealVal'
+import { liftCopy, plainCopy, sealBag } from './SealVal'
+import { OpenFuncVal } from './OpenFuncVal'
 import { rereadAt, asRead, pendingCall } from './RefVal'
 import { repathInstance } from './Val'
 
@@ -54,6 +55,8 @@ class RecurseVal extends FeatureVal {
   away = false
   // How many times each level is lifted to its parent type as it unfolds (ruling 169).
   lifted: number
+  // The copy() and the open() around it, which each level is under too.
+  calls: string[] = []
 
   constructor(spec: ValSpec, ctx?: AontuContext) {
     super(spec, ctx)
@@ -75,6 +78,7 @@ class RecurseVal extends FeatureVal {
     out.rel = this.rel
     out.away = this.away
     out.lifted = this.lifted
+    out.calls = this.calls
     out.reask = this.reask?.clone(ctx, { path: out.path } as any)
     if (undefined !== out.reask) {
       out.reask.template = (this.reask as any).template
@@ -92,10 +96,28 @@ class RecurseVal extends FeatureVal {
     return this.place(out)
   }
 
+  within(call: string): void {
+    this.calls = this.calls.includes(call) ? this.calls : [...this.calls, call].sort()
+  }
+
+  // A close() over a copy leaves the definition the seal that the copy lifts.
+  uncopied(): void {
+    this.calls = this.calls.filter((call) => 'copy' !== call)
+  }
+
   private sameTarget(peer: any): boolean {
-    return true === peer?.isRecurse && this.lifted === peer.lifted && this.target.length === peer.target.length &&
-      this.target.every((s, i) => s === peer.target[i]) &&
-      (this.rel === peer.rel || true === this.rel?.samePath(peer.rel))
+    return true === peer?.isRecurse && this.key === peer.key && this.sameRel(peer)
+  }
+
+  // Met with itself under fewer calls: the seals and the marks they leave are the meet's.
+  private overCalled(peer: any): boolean {
+    return true === peer.isRecurse && this.lifted === peer.lifted && peer.calls.length < this.calls.length &&
+      peer.calls.every((call: string) => this.calls.includes(call)) &&
+      this.target.join('\u0000') === peer.target.join('\u0000') && this.sameRel(peer)
+  }
+
+  private sameRel(peer: any): boolean {
+    return this.rel === peer.rel || true === this.rel?.samePath(peer.rel)
   }
 
   same(peer: any): boolean {
@@ -110,7 +132,7 @@ class RecurseVal extends FeatureVal {
     path.mark.hide = this.mark.hide
     path.copied = this.copied
     path.rxc = this.xc
-    return path.unify(top(), ctx)
+    return underCalls(this, path.unify(top(), ctx))
   }
 
   // A term the recursion waits with, which is settled beside a settled one until data arrives.
@@ -191,7 +213,8 @@ class RecurseVal extends FeatureVal {
     if (undefined !== this.rel) {
       asRead(level)
     }
-    return this.lifts(ctx, liftCopy(rereadAt(ctx, level, ctx.path, undefined, undefined === this.rel), false))
+    return this.lifts(ctx, underCalls(this,
+      liftCopy(rereadAt(ctx, level, ctx.path, undefined, undefined === this.rel), false)))
   }
 
 
@@ -205,6 +228,9 @@ class RecurseVal extends FeatureVal {
     // The same fixpoint twice is one fixpoint.
     if (this.sameTarget(p)) {
       return undefined === this.reask ? this : peer
+    }
+    if (this.overCalled(p) || (true === p.isRecurse && p.overCalled(this))) {
+      return this.calls.length < p.calls?.length ? this : peer
     }
 
     // A disjunction distributes over the residual, branch by branch.
@@ -270,11 +296,12 @@ class RecurseVal extends FeatureVal {
   }
 
   get key(): string {
-    return [this.lifted, ...this.target].join('\u0000')
+    return [this.lifted + this.calls.join(), ...this.target].join('\u0000')
   }
 
   get canon(): string {
-    return 'super('.repeat(this.lifted) + this.targetSpelling + ')'.repeat(this.lifted)
+    const calls = [...Array(this.lifted).fill('super'), ...this.calls]
+    return calls.map((call) => call + '(').join('') + this.targetSpelling + ')'.repeat(calls.length)
   }
 
   gen(ctx: AontuContext) {
@@ -282,6 +309,21 @@ class RecurseVal extends FeatureVal {
       { target: this.targetSpelling })
     return undefined
   }
+}
+
+
+// A level of a recursion, which the copy() and the open() around it reach as they reach any other value.
+export function underCalls(rec: RecurseVal, level: any): Val {
+  if (rec.calls.includes('open')) {
+    if (true !== level.done) {
+      level = level.place(new OpenFuncVal({ peg: [level] } as any))
+    }
+    else {
+      sealBag(level, false)
+    }
+  }
+  return rec.calls.includes('copy') ? 
+    plainCopy(level, 1 < rec.target.length || !ALIAS_NAME_RE.test(aliasBareName(rec.target[0]))) : level
 }
 
 

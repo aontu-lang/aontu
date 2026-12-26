@@ -132,6 +132,12 @@ function sealTree(v: any, closed: boolean, dir: boolean = false, ctx?: AontuCont
   }
   if (!closed) {
     arms(v).forEach((arm) => sealTree(arm, false))
+    if (true === v?.isRecurse) {
+      v.within('open')
+    }
+  }
+  else if (true === v?.isRecurse) {
+    v.uncopied()
   }
   if ((true !== v?.isMap && true !== v?.isList) || (closed && true === v.opened)) {
     return false
@@ -207,7 +213,11 @@ function copied(v: any, path: boolean): [any, boolean, boolean] {
   }
   v.mark.type = false
   v.mark.hide = false
-  if (true === v.isRef) {
+  if (true === v.isRecurse) {
+    v.within('copy')
+    opened = true
+  }
+  else if (true === v.isRef) {
     v.copyFound = opened = true
   }
   else if (true === v.isFunc) {

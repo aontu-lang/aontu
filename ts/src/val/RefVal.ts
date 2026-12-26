@@ -674,7 +674,8 @@ class RefVal extends FeatureVal {
         }
 
         else if (this.samePath(peer)) {
-          out = this
+          // Beside the path itself, a copy() of it opens nothing.
+          out = this.copyFound ? peer : this
         }
 
         else {
@@ -1160,6 +1161,9 @@ class RefVal extends FeatureVal {
     const rec = new RecurseVal({ target, xc: this.rxc, counts: this.counts(own), reask, rel: leadsAs(this, target) } as any, ctx)
     rec.site = new Site(this.site)
     rec.path = [...this.path]
+    if (this.copyFound) {
+      rec.within('copy')
+    }
     return rec
   }
 
@@ -1264,7 +1268,7 @@ class RefVal extends FeatureVal {
 
 
   same(peer: any): boolean {
-    return this.samePath(peer) && this.waits === peer.waits
+    return this.samePath(peer) && this.waits === peer.waits && this.copyFound === peer.copyFound
   }
 
 

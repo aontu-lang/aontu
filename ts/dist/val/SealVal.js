@@ -108,6 +108,12 @@ function sealTree(v, closed, dir = false, ctx, later, lent = false) {
     }
     if (!closed) {
         arms(v).forEach((arm) => sealTree(arm, false));
+        if (true === v?.isRecurse) {
+            v.within('open');
+        }
+    }
+    else if (true === v?.isRecurse) {
+        v.uncopied();
     }
     if ((true !== v?.isMap && true !== v?.isList) || (closed && true === v.opened)) {
         return false;
@@ -175,7 +181,11 @@ function copied(v, path) {
     }
     v.mark.type = false;
     v.mark.hide = false;
-    if (true === v.isRef) {
+    if (true === v.isRecurse) {
+        v.within('copy');
+        opened = true;
+    }
+    else if (true === v.isRef) {
         v.copyFound = opened = true;
     }
     else if (true === v.isFunc) {

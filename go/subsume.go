@@ -948,6 +948,13 @@ func subUnfold(st *subState, root, v Val) Val {
 		return v
 	}
 	body := r.definition(root)
+	if nil != body && 0 < len(r.calls) {
+		of := subCalls{body, r.key()}
+		if nil == st.pairs.under[of] {
+			st.pairs.under[of] = r.underCalls(instanceClone(body, cp(body.vpath())))
+		}
+		body = st.pairs.under[of]
+	}
 	for n := 0; nil != body && n < r.lifted; n++ {
 		if nil == st.pairs.lifts[body] {
 			st.pairs.lifts[body] = superOf(cp(body.vpath()), body, func(ref *RefVal) Val { return liftedAt(root, ref) })
@@ -969,6 +976,13 @@ type subPairs struct {
 	unfolding map[[2]Val]bool
 	// lifts is each definition a lifted recursion names, lifted once so a recursion meets it again.
 	lifts map[Val]Val
+	// under is each one a recursion names in a copy() or an open(), as those leave it.
+	under map[subCalls]Val
+}
+
+type subCalls struct {
+	body Val
+	key  string
 }
 
 type subPair struct {
@@ -983,7 +997,7 @@ type subFrame struct {
 
 func newSubPairs() *subPairs {
 	return &subPairs{running: map[subPair]int{}, settled: map[subPair]string{},
-		pending: map[subPair]int{}, unfolding: map[[2]Val]bool{}, lifts: map[Val]Val{}}
+		pending: map[subPair]int{}, unfolding: map[[2]Val]bool{}, lifts: map[Val]Val{}, under: map[subCalls]Val{}}
 }
 
 // subAssume answers yes for a pair of bags already under comparison, so
