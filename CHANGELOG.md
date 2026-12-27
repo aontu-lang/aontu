@@ -577,16 +577,18 @@ check's place, whichever of the two fields is written first. With
 `{"y": {"b": {"w": "B"}}}` is `invalid` in either order, as in 0.77.1,
 since the key at the check's place is `b`.
 
-A default over a value with a check that waits is read as evaluation
-reads it. The data need only meet the default's parent type, which is
-lifted from the default as written, so vet answers as 0.77.1 did where
-that gave an answer. With `x: *close({a: integer, b: min(.a)})`, the data
-`{"x": {"a": 3, "b": 1}}` is `valid`, since the parent type takes what
-the default's check refuses, and `{"x": {"a": "s", "b": 2}}` is
-`invalid`. A `hide()` or `type()` that is a default's own value doesn't
-open for its checks: `x: *hide({a: integer, b: min(.a)})` is `valid` with
-no data and `incomplete` with `{"x": {"b": 2}}`. Where 0.77.1 said
-`error` for a check beside its kind in a default, the data decide:
+A default over a value with a check that waits gives way to its parent
+type, which is lifted from the default as written. With
+`x: *close({a: integer, b: min(.a)})`, the data `{"x": {"a": 3, "b": 1}}`
+is `valid`, since the parent type takes what the default's check refuses,
+and `{"x": {"a": "s", "b": 2}}` is `invalid`, both as in 0.77.1. A
+`hide()` or `type()` that is a default's own value doesn't open for its
+checks: `x: *hide({a: integer, b: min(.a)})` is `valid` with no data and
+`incomplete` with `{"x": {"b": 2}}`. In a sealed map 0.77.1 took any map
+for such a member: `x: close({k: *hide({a: integer, b: min(.a)})})` with
+`{"x": {"k": {}}}` was `valid`, and is `incomplete` now, as it is in an
+open map. Where 0.77.1 said `error` for a check beside its kind in a
+default, the data decide:
 
 | Schema | Data | 0.77.1 | Now |
 |---|---|---|---|
@@ -594,6 +596,23 @@ no data and `incomplete` with `{"x": {"b": 2}}`. Where 0.77.1 said
 | the same | `x: {a: 3, b: 1}` | `error` | `valid` |
 | the same | `x: {a: 1, b: "s"}` | `error` | `invalid` |
 | `t: type(*close({a: integer, b: integer & min(.a)}))`, `x: *close($.t)` | `x: {a: 1, b: 2, c: 1}` | `error` | `invalid`, `closed` at `$.x.c` |
+
+In some places 0.77.1 read the parent type of such a default as `any`,
+and took whatever the data held: in a template where the check sits
+beside its kind or reads a field with a default, and in a sealed map or
+through a path where one check reads another. It is the parent type of
+the map there too now, so these answer as the same default without its
+check always did:
+
+| Schema | Data | 0.77.1 | Now |
+|---|---|---|---|
+| `x: {&: *close({a: integer, b: integer & min(.a)})}` | `{"x": {"k": {"a": "s", "b": 2}}}` | `valid` | `invalid`, `no_scalar_unify` at `$.x.k.a` |
+| the same | `{"x": {"k": 5}}` | `valid` | `invalid`, `empty` at `$.x.k` |
+| `x: {&: *close({a: *1 \| integer, b: min(.a)})}` | `{"x": {"k": {"a": 1, "b": 2, "c": 1}}}` | `valid` | `invalid`, `closed` at `$.x.k.c` |
+| `x: close({k: *close({a: integer, b: min(.a), d?: max(.b)})})` | `{"x": {"k": 5}}` | `valid` | `invalid`, `empty` at `$.x.k` |
+| `t: type(*close({a: integer, b: min(.a), d?: max(.b)}))`, `x: $.t` | `{"x": {"a": "s", "b": 2}}` | `valid` | `invalid`, `empty` at `$.x` |
+
+Evaluation takes each of these still.
 
 A default doesn't answer for a field that its check reads and the data
 leave out. `x: *{a?: integer, b?: min(.a)}` with `{"x": {"b": 2}}` was
@@ -618,6 +637,24 @@ choice. Where the map arm holds two checks and one reads the other, as in
 `x: close({a: integer, b: min(.a), d?: max(.b)} | string)`, 0.77.1 said
 `incomplete` for both, and they are `valid` and `invalid` now.
 
+An arm of a choice whose check sits beside its kind stays for the data.
+0.77.1 dropped such an arm before it read them, and answered for the
+other arms alone. With
+`x: {a: integer, b: integer & min(.a)} | {z: integer}`, the data
+`{"x": {"z": 1}}` fit both arms: they were `valid`, and are `incomplete`
+now, `disjunct_no_gen` at `$.x`, as they are with `b: integer`. Through a
+path, with `u: type({a: integer, b: integer & min(.a)} | string)` and
+`x: $.u`, the data `{"x": {"a": 1}}` were `invalid` and are `incomplete`
+for want of `b`. Under a default, `x: *$.u`, they were `valid` and are
+`incomplete`. Evaluation drops the arm still, so it takes the first and
+the last of these.
+
+A path to a choice reads the arms as the choice written in its place
+does. `u: type({a: *1 | integer, b: min(.a)} | string)` with `x: $.u` and
+`{"x": {"a": 2, "b": 2}}` is `valid`, as
+`x: {a: *1 | integer, b: min(.a)} | string` always was. 0.77.1 said
+`invalid`, `not-scalar-type` at `$.x`, and evaluation refuses it still.
+
 A `hide()` or `type()` around a choice refuses what no arm takes.
 `x: hide({a: integer, b: min(.a)} | string)` with
 `{"x": {"a": "s", "b": 2}}` is `invalid`, `empty` at `$.x`, as it is
@@ -628,6 +665,12 @@ data, where 0.77.1 said `incomplete`. With `{"x": {"b": 2}}` it is
 `incomplete` as before, since the check has its value and not the field
 it reads. So it is with a kind beside the check, `b: integer & min(.a)`,
 where 0.77.1 said `valid`.
+
+A `type()` around a `maybe()` of a map whose check waits doesn't seal the
+map through a path. `t: type(maybe({a: integer, b: min(.a)}))` with
+`x: $.t` and `{"x": {"a": 1, "b": 2, "c": 1}}` is `valid`, where 0.77.1
+said `invalid`, `closed` at `$.x.c`, as every build says of the same map
+without the check. The definition answers as the engines do.
 
 A `must()` over a path to a choice answers as the same `must()` does with
 the choice written in it. `u: type({a?: integer, b?: min(.a)} | string)`
