@@ -125,6 +125,13 @@ function refused(src) {
             ...Array.from({ length: links }, (_, i) => `v${i}: $.v${i + 1}`),
             `v${links}: match($.k, 2, {&: {b: $.y}}, {})`,
         ].join('\n');
+        const deep = (keys) => [
+            'k: integer',
+            'x: $.v & {q: {}}',
+            'v: $' + '.d'.repeat(keys),
+            'y: $.x.q.b',
+            'd: {'.repeat(keys - 1) + 'd: match($.k, 2, {&: {b: $.y}}, {})' + '}'.repeat(keys - 1),
+        ].join('\n');
         const settled = (src) => {
             const aontu = new aontu_1.Aontu();
             const ctx = aontu.ctx({ src });
@@ -134,6 +141,8 @@ function refused(src) {
         };
         Assert.deepEqual(settled(doc(998)), ['path_cycle']);
         Assert.deepEqual(settled(doc(999)), []);
+        Assert.deepEqual(settled(deep(100)), ['path_cycle']);
+        Assert.deepEqual(settled(deep(101)), []);
     });
     (0, node_test_1.test)('places-that-take-their-members-from-each-other', () => {
         const doc = (links, made, end) => [

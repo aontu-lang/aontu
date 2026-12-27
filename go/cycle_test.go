@@ -111,12 +111,8 @@ func TestCycleLimits(t *testing.T) {
 		t.Errorf("31 and 32 links to what could be absent: %q, %q", why, past)
 	}
 	// As evaluation leaves it: past the limit, the data has to take the result before the spread closes the cycle.
-	settled := func(n int) (out []string) {
-		src := "k: integer\nx: $.v0 & {q: {}}\ny: $.x.q.b\n"
-		for i := 0; i < n; i++ {
-			src += fmt.Sprintf("v%d: $.v%d\n", i, i+1)
-		}
-		root, err := New().Parse(src + fmt.Sprintf("v%d: match($.k, 2, {&: {b: $.y}}, {})", n))
+	settled := func(src string) (out []string) {
+		root, err := New().Parse("k: integer\ny: $.x.q.b\n" + src)
 		if nil != err {
 			t.Fatal(err)
 		}
@@ -127,8 +123,22 @@ func TestCycleLimits(t *testing.T) {
 		}
 		return out
 	}
-	if why, past := settled(998), settled(999); !slices.Equal([]string{"path_cycle"}, why) || 0 < len(past) {
-		t.Errorf("998 and 999 paths to a spread that waits: %q, %q", why, past)
+	spread := "match($.k, 2, {&: {b: $.y}}, {})"
+	chain := func(n int) string {
+		src := "x: $.v0 & {q: {}}\n"
+		for i := 0; i < n; i++ {
+			src += fmt.Sprintf("v%d: $.v%d\n", i, i+1)
+		}
+		return src + fmt.Sprintf("v%d: ", n) + spread
+	}
+	deep := func(n int) string {
+		return "x: $.v & {q: {}}\nv: $" + strings.Repeat(".d", n) + "\n" +
+			strings.Repeat("d: {", n-1) + "d: " + spread + strings.Repeat("}", n-1)
+	}
+	for _, c := range [][2]string{{chain(998), chain(999)}, {deep(100), deep(101)}} {
+		if why, past := settled(c[0]), settled(c[1]); !slices.Equal([]string{"path_cycle"}, why) || 0 < len(past) {
+			t.Errorf("paths to a spread that waits, and one more: %q, %q", why, past)
+		}
 	}
 	// The first cycle takes both arms, and the path in the second leads ever further down its own place.
 	if why := refused("x: {a: $.x | (pack({}, .a.b) & .a.b), b: .a}"); "path_cycle" != why {

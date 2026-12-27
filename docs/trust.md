@@ -265,10 +265,11 @@ Four notes on how the budgets behave, and one caveat:
   what stands past them to evaluation too.
 - The search after evaluation takes 100000 steps more to follow the
   paths that lead to a spread a waiting `match` holds, down chains of
-  fewer than 1000 of them. A step to a place further down than the last
-  costs 100, since a path that leads into its own place leads further
-  down each time. Past these, the data has to take the result before the
-  spread closes a cycle.
+  fewer than 1000 of them, each after the first to a place at most 100
+  keys down. A step to a place further down than the last costs 100,
+  since a path that leads into its own place leads further down each
+  time. Past these, the data has to take the result before the spread
+  closes a cycle.
 - `unify_cycle` remains *suspicion*, not proof, which is why it is class
   `budget` and not `reference`: the revisit bound cannot distinguish a
   genuine cycle from a model too large to settle within it. A legal

@@ -802,7 +802,7 @@ function leading(g: Graph, path: string[]): Leads {
   at.terms.forEach((t) => (true === t.v.isMap || true === t.v.isList) && 0 !== (holds(g, t.v) & PATH) &&
     lead(g, out, t, [], [t.took]))
   // A path that leads into its own place leads ever further down, so a place further down than the last costs more.
-  const deep = g.deep ??= deepest(g.root)
+  const deep = g.deep ??= Math.min(100, deepest(g.root))
   for (const { to, took } of LIMIT < g.on ? [] : next) {
     if (undefined !== to && to.length <= deep && follows(g, path.length < to.length ? 100 : 1)) {
       leading(g, to).terms.forEach(({ t, ways }) => lead(g, out, t, took, ways))

@@ -107,6 +107,13 @@ describe('cycle-limits', () => {
       ...Array.from({ length: links }, (_, i) => `v${i}: $.v${i + 1}`),
       `v${links}: match($.k, 2, {&: {b: $.y}}, {})`,
     ].join('\n')
+    const deep = (keys: number) => [
+      'k: integer',
+      'x: $.v & {q: {}}',
+      'v: $' + '.d'.repeat(keys),
+      'y: $.x.q.b',
+      'd: {'.repeat(keys - 1) + 'd: match($.k, 2, {&: {b: $.y}}, {})' + '}'.repeat(keys - 1),
+    ].join('\n')
     const settled = (src: string): string[] => {
       const aontu = new Aontu()
       const ctx: any = aontu.ctx({ src })
@@ -116,6 +123,8 @@ describe('cycle-limits', () => {
     }
     Assert.deepEqual(settled(doc(998)), ['path_cycle'])
     Assert.deepEqual(settled(doc(999)), [])
+    Assert.deepEqual(settled(deep(100)), ['path_cycle'])
+    Assert.deepEqual(settled(deep(101)), [])
   })
 
   test('places-that-take-their-members-from-each-other', () => {

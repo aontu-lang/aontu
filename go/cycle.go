@@ -1202,7 +1202,7 @@ func (g *cycleGraph) follows(cost int) bool {
 	return 0 <= g.far
 }
 
-// How far down a path may lead: as far down the tree as its paths stand, with their own steps.
+// How far down a path may lead: as far down the tree as its paths stand, with their own steps, up to 100.
 func (g *cycleGraph) deepest() int {
 	if 0 == g.deep {
 		walkVals(g.root, func(v Val) bool {
@@ -1212,7 +1212,7 @@ func (g *cycleGraph) deepest() int {
 			return true
 		}, map[Val]bool{})
 	}
-	return g.deep
+	return min(100, g.deep)
 }
 
 // picks answers whether a name holds a choice, which the search tells apart at each use of it: its body stands there
