@@ -339,7 +339,7 @@ func (m *MapVal) Gen(ctx *Ctx) (any, error) {
 		// whose source was moved away carries the hide mark set by
 		// RefVal.find's hide-found handling), and so is a type() or hide()
 		// still waiting on its argument, as its mark will leave it (ruling 149).
-		if (child.markedType() || child.markedHide() || pendingMarkWrapper(child)) && !probing(ctx) {
+		if (child.markedType() || child.markedHide() || pendingMarkWrapper(child) || starMark(child)) && !probing(ctx) {
 			continue
 		}
 		if m.isAliasKey(k) {
@@ -494,6 +494,10 @@ func genable(v Val) bool {
 		return true
 	}
 	if _, _, ok := sizingResidue(v); ok {
+		return true
+	}
+	// The meet a default left unmade says so itself, as it does where the default stands over it.
+	if c, joined := v.(*ConjunctVal); joined && c.unmade {
 		return true
 	}
 	// The recursive residual carries its own generation refusal

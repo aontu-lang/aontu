@@ -30,7 +30,6 @@ const ConjunctVal_1 = require("./ConjunctVal");
 const genrec_1 = require("../genrec");
 const RefVal_1 = require("./RefVal");
 const RecurseVal_1 = require("./RecurseVal");
-const FuncBaseVal_2 = require("./FuncBaseVal");
 const Val_1 = require("./Val");
 const PlusOpVal_1 = require("./PlusOpVal");
 const rider_1 = require("../rider");
@@ -78,7 +77,7 @@ function strictRefs(v, found, base, top, tmpl, waits) {
     else if (true === n.isMaybeFunc || true === n.isFilterFunc) {
         strictRefs(n.peg[0], found, base, true === n.isMaybeFunc, tmpl, waits);
     }
-    else if (held && (true === n.isAtFunc || (true === n.isFunc && FuncBaseVal_2.WRAPPERS.has(n.funcname())))) {
+    else if (held && (true === n.isAtFunc || (true === n.isFunc && Val_1.WRAPPERS.has(n.funcname())))) {
         n.peg.forEach((kid, i) => strictRefs(kid, found, base, 0 === i, tmpl, waits));
     }
     else if (undefined !== waits && awaits(n)) {
@@ -143,6 +142,21 @@ const awaited = (n) => awaits(n) || (true === n.isConjunct && n.peg.some(awaited
 // A `+` still to be made, alone, a term of a meet, or marked: what it may make is no step a path reads (ruling 147).
 const sums = (n) => (true === n.isPlusOp && true !== n.done) || (true === n.isConjunct && n.peg.some(sums))
     || ((true === n.isTypeFunc || true === n.isHideFunc) && true !== n.done && sums(n.peg[0]));
+// The parent type of a default vet can't read alone, each call around a bag in it opened as the data would.
+function liftOpen(ctx, v) {
+    if (true === v.isPref) {
+        return liftOpen(ctx, v.peg);
+    }
+    if (true === v.isFunc) {
+        const opened = (0, FuncBaseVal_1.openWrap)(ctx, v, true);
+        return true === opened.isFunc && Val_1.WRAPPERS.has(opened.funcname()) && 0 < opened.peg.length &&
+            true === opened.peg[0].isPref ? liftOpen(ctx, opened.peg[0]) : (0, SuperFuncVal_1.superOf)(ctx, opened);
+    }
+    if (true === v.isConjunct && !v.peg.some(Val_1.awaitedCheck)) {
+        return v.peg.reduce((out, term) => (0, unify_1.unite)(ctx, out, liftOpen(ctx, term), 'pref/lift'), (0, top_1.top)());
+    }
+    return (0, SuperFuncVal_1.superOf)(ctx, v);
+}
 // A term read where another stands, as a match reads the result it takes.
 function placed(v, ctx, path = ctx.path) {
     const out = v.clone(ctx, { dup: true });
@@ -332,14 +346,18 @@ class PrefVal extends FeatureVal_1.FeatureVal {
     }
     // Ruling 40: the parent arm lifts the default as read on its own, each template read at a member it meets first.
     parentArm(ctx) {
+        const space = placed(this.superpeg, ctx, this.path);
+        // Under vet it's read as written, as evaluation reads it: a check that waits would leave it unread.
+        return this.liftAlone(ctx.awaits ? ctx.asWritten() : ctx, space) ?? (0, unify_1.unite)(ctx, (0, SuperFuncVal_1.unprobe)(liftOpen(ctx, placed(this.readAlone(ctx) ?? this.alone ?? prefInnerPeg(this), ctx, this.path))), space, 'pref/lift');
+    }
+    liftAlone(ctx, space) {
         const alone = this.readAlone(ctx);
         // In one document its peers are the schema's too, so what it can't read alone lifts as they let it read.
         const own = null == ctx._ownroot && (undefined === alone || (0, DisjunctVal_1.unread)(alone)) ? prefInnerPeg(this) : alone;
         const probe = undefined === own ? undefined : (0, SuperFuncVal_1.probeOf)(ctx, own);
         const met = undefined === probe ? undefined : (0, FuncBaseVal_1.trialUnify)(ctx, own.clone(ctx, { dup: true }), probe);
         const read = (undefined === met ? undefined : this.readAlone(ctx, met)) ?? own;
-        const space = placed(this.superpeg, ctx, this.path);
-        return undefined === read ? space : (0, unify_1.unite)(ctx, (0, SuperFuncVal_1.unprobe)((0, SuperFuncVal_1.superOf)(ctx, read)), space, 'pref/lift');
+        return undefined === read ? undefined : (0, unify_1.unite)(ctx, (0, SuperFuncVal_1.unprobe)((0, SuperFuncVal_1.superOf)(ctx, read)), space, 'pref/lift');
     }
     // Only a path to a place outside the default: one into it, a peer alone can answer.
     waitsForPath(ctx) {
@@ -497,6 +515,14 @@ class PrefVal extends FeatureVal_1.FeatureVal {
             const cycles = ctx._depth.cycles;
             const own = this.meetArm(ctx, inner, peer);
             const met = own[0];
+            // A mark that is the default's own value isn't opened: data beside a check that waits leave the meet unmade.
+            if (ctx.awaits && undefined !== met && (inner.mark.hide || inner.mark.type) && (0, FuncBaseVal_1.prefMet)(met)) {
+                const held = inner.place(new ConjunctVal_1.ConjunctVal({ peg: [this, peer] }, ctx));
+                held.unmade = true;
+                this.tried = undefined;
+                (0, utility_1.explainClose)(te, held);
+                return held;
+            }
             // A cycle refused on the way depends on how deep it was met.
             this.tried = cycles === ctx._depth.cycles ? [peer, met, own[1]] : undefined;
             // With no parent type but its value, what the value makes is all there is.

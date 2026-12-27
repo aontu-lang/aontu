@@ -119,13 +119,31 @@ func (p *PrefVal) ownOf(ctx *Ctx, alone Val) Val {
 // Ruling 40: the parent arm lifts the default as read on its own. A template reads its paths
 // at a member, so each meets one first, and the value that holds it is read again.
 func (p *PrefVal) parentArm(ctx *Ctx) Val {
+	// Under vet it's read as written, as evaluation reads it: a check that waits would leave it unread.
+	awaits := ctx.awaits
+	ctx.awaits = false
+	out := p.liftAlone(ctx)
+	ctx.awaits = awaits
+	if nil != out {
+		return out
+	}
+	own := p.own(ctx)
+	if nil == own {
+		own = p.lone()
+	}
+	lift := liftOpen(ctx, cp(p.path), instanceClone(own, cp(p.path)))
+	return unite(ctx, unprobe(lift), clonePath(p.superpeg, cp(p.path)))
+}
+
+// liftAlone: nil where the default can't be read alone.
+func (p *PrefVal) liftAlone(ctx *Ctx) Val {
 	own := p.own(ctx)
 	if nil == ctx.ownroot && (nil == own || unread(own)) {
 		// In one document its peers are the schema's too, so what it can't read alone lifts as they let it read.
 		own = prefInnerPeg(p)
 	}
 	if nil == own {
-		return clonePath(p.superpeg, cp(p.path))
+		return nil
 	}
 	if probe := probeOf(own); nil != probe {
 		if met := trialUnify(ctx, instanceClone(own, cp(p.path)), probe); nil != met {
@@ -867,6 +885,14 @@ func (p *PrefVal) Unify(peer Val, ctx *Ctx) Val {
 			trials := ctx.trialsOf()
 			cycles := trials.cycles
 			met, refused := p.meetArm(ctx, inner, peer)
+			// A mark that is the default's own value isn't opened for its checks: a value beside one that still waits
+			// leaves the meet unmade, as it does where the mark is around a map.
+			if ctx.awaits && nil != met && (inner.markedHide() || inner.markedType()) && prefMet(met) {
+				p.tried = nil
+				held := waitingMeet(inner, peer, p.path)
+				held.peg[0], held.unmade = p, true
+				return held
+			}
 			// A cycle refused on the way depends on how deep it was met.
 			if p.tried = nil; cycles == trials.cycles {
 				p.tried = &triedPeer{peer, met, refused}
@@ -915,4 +941,29 @@ func (p *PrefVal) Unify(peer Val, ctx *Ctx) Val {
 		out.setDc(DONE)
 	}
 	return out
+}
+
+// liftOpen: the parent type of a default vet can't read alone, each call around a bag in it opened as the data would.
+func liftOpen(ctx *Ctx, path []string, v Val) Val {
+	switch n := v.(type) {
+	case *PrefVal:
+		return liftOpen(ctx, path, n.peg)
+	case *FuncVal:
+		opened := openWrap(ctx, path, v, true)
+		if f, unmade := opened.(*FuncVal); unmade && wrapperFuncs[f.name] && 0 < len(f.peg) {
+			if inner, starred := f.peg[0].(*PrefVal); starred {
+				return liftOpen(ctx, path, inner)
+			}
+		}
+		return superOf(path, opened)
+	case *ConjunctVal:
+		if !slices.ContainsFunc(n.peg, awaitedCheck) {
+			var out Val = top()
+			for _, term := range n.peg {
+				out = unite(ctx, out, liftOpen(ctx, path, term))
+			}
+			return out
+		}
+	}
+	return superOf(path, v)
 }

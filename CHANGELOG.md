@@ -577,14 +577,98 @@ check's place, whichever of the two fields is written first. With
 `{"y": {"b": {"w": "B"}}}` is `invalid` in either order, as in 0.77.1,
 since the key at the check's place is `b`.
 
+A default over a value with a check that waits is read as evaluation
+reads it. The data need only meet the default's parent type, which is
+lifted from the default as written, so vet answers as 0.77.1 did where
+that gave an answer. With `x: *close({a: integer, b: min(.a)})`, the data
+`{"x": {"a": 3, "b": 1}}` is `valid`, since the parent type takes what
+the default's check refuses, and `{"x": {"a": "s", "b": 2}}` is
+`invalid`. A `hide()` or `type()` that is a default's own value doesn't
+open for its checks: `x: *hide({a: integer, b: min(.a)})` is `valid` with
+no data and `incomplete` with `{"x": {"b": 2}}`. Where 0.77.1 said
+`error` for a check beside its kind in a default, the data decide:
+
+| Schema | Data | 0.77.1 | Now |
+|---|---|---|---|
+| `%N = open({a: integer, b: integer & min(.a)})`, `x: *%N` | `x: {a: 1, b: 2}` | `error` | `valid` |
+| the same | `x: {a: 3, b: 1}` | `error` | `valid` |
+| the same | `x: {a: 1, b: "s"}` | `error` | `invalid` |
+| `t: type(*close({a: integer, b: integer & min(.a)}))`, `x: *close($.t)` | `x: {a: 1, b: 2, c: 1}` | `error` | `invalid`, `closed` at `$.x.c` |
+
+A default doesn't answer for a field that its check reads and the data
+leave out. `x: *{a?: integer, b?: min(.a)}` with `{"x": {"b": 2}}` was
+`valid` in 0.77.1 and is `incomplete` now, as it is without the default.
+
+A `close()`, `open()` or `deprecate()` around a map or list whose check
+waits answers as 0.77.1 did where the data leave it out or give it an
+empty map, alone or as an arm of a choice. `r: close({lo?: integer, hi?:
+min(.lo)})` is `valid` with `{}`, and `x: close({a?: integer, b?:
+min(.a)}) | string` is `valid` with `{"x": {}}`. Where the check sits
+beside its kind, as in `hi?: integer & min(.lo)`, 0.77.1 said `error`,
+or `invalid` for the choice, and the same data are `valid` now. A key
+that such a map refuses is reported alone, at the key:
+`x: close({a?: integer, b?: min(.a)})` with `{"x": {"b": 1, "c": 1}}` is
+`closed` at `$.x.c`, where 0.77.1 also said `invalid-arg` at `$.x.b`.
+
+Around a choice, a `close()`, `open()` or `deprecate()` leaves the arms as
+they are, and the data pick one. `x: close({a: integer, b: min(.a)} |
+string)` is `valid` with `{"x": "s"}` and `invalid` with `{"x": 5}`, as in
+0.77.1, and so is `x: close($.u)` where `u` is a `type()` of the same
+choice. Where the map arm holds two checks and one reads the other, as in
+`x: close({a: integer, b: min(.a), d?: max(.b)} | string)`, 0.77.1 said
+`incomplete` for both, and they are `valid` and `invalid` now.
+
+A `hide()` or `type()` around a choice refuses what no arm takes.
+`x: hide({a: integer, b: min(.a)} | string)` with
+`{"x": {"a": "s", "b": 2}}` is `invalid`, `empty` at `$.x`, as it is
+without `hide()`, where 0.77.1 said `valid`. As a default's own value the
+call gives way to the default's parent type instead, so
+`x: *hide({a: integer, b: min(.a)} | string)` is `valid` with the same
+data, where 0.77.1 said `incomplete`. With `{"x": {"b": 2}}` it is
+`incomplete` as before, since the check has its value and not the field
+it reads. So it is with a kind beside the check, `b: integer & min(.a)`,
+where 0.77.1 said `valid`.
+
+A `must()` over a path to a choice answers as the same `must()` does with
+the choice written in it. `u: type({a?: integer, b?: min(.a)} | string)`
+with `x: must($.u, "m")` and `{"x": {}}` is `invalid`, `must` at `$.x`.
+So is `u: type({a: integer, b: integer & min(.a)} | {z: integer})` with
+`x: *must($.u, "m")` and `{"x": {"a": 3, "b": 1}}`. 0.77.1 said `valid`
+for both through the path, and `invalid` with the choice written in the
+call.
+
+A finding under a `must()` over a path names the place it is at. Go said
+`$.x.b.b` for `u: type({a: integer, b: must(min(.a), "m")})` with
+`x: must($.u, "n")` and `{"x": {"a": 3, "b": 2}}`, where TypeScript said
+`$.x`. Both say `must` at `$.x`.
+
+A default over a map refuses a member of the wrong kind where the member
+is a sealed choice that a map narrows.
+`x: *{k: close({a: integer, b: min(.a)} | string) & {a: integer}}` with
+`{"x": {"k": "s"}}` is `invalid`, `empty` at `$.x`, since only the map arm
+is left. 0.77.1 said `valid`.
+
+A warning is reported where a check waits as it is where none does.
+`x: *{a: integer, b: integer & min(.a)} | string` has the warning
+`pref_not_instance` at `$.x`, and
+`t: type(deprecate({a: integer, b: min(.a)}))` has `deprecated` at `$.t`.
+0.77.1 reported neither, and both for the same schema without the check.
+
 TypeScript named a choice by its map's code, `mapval_no_gen`, where an arm
 read a refused field through `maybe()`. It says `disjunct_no_gen` now, as
 Go always did, for `r: {b: max(.a), a: string, c: integer | neq(maybe(.b))}`
 with `{"r": {"b": 3, "a": "x"}}`.
 
-Rows: `vet-check-*` in `test/spec/vet.tsv`, and rows `ck0` on of
-`test/spec/def-path.tsv`, which the definition generates and which hold
-all three. Rows `bd66` to `bd71`, `bd123` to `bd131`, `bd144` to `bd146`
+Rows: `vet-check-*`, `vet-default-over-*`, `vet-default-that-*`,
+`vet-sealed-*`, `vet-twice-sealed-*`, `vet-opened-*`, `vet-deprecated-*`,
+`vet-typed-deprecated-*`, `vet-choice-with-*`, `vet-choice-of-*`,
+`vet-must-over-*`, `vet-name-of-*`, `vet-path-to-*`, `vet-copy-of-*`,
+`vet-template-of-*`, `vet-map-with-*`, `vet-warns-of-*`,
+`vet-no-warning-of-*`, `vet-at-match-*` and `vet-at-template-*` in
+`test/spec/vet.tsv`, three `defaults-*` rows at
+the end of `test/spec/defaults.tsv`, and rows
+`ck0` on of `test/spec/def-path.tsv`, which the definition generates and
+which hold all three. Rows `bd66` to `bd71`, `bd123` to `bd131`, `bd144` to `bd146`
 and `bd162` to `bd164` there held the old answers.
 
 A finding on a value beside a check that waits names the place where the

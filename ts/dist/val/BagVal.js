@@ -118,7 +118,7 @@ class BagVal extends FeatureVal_1.FeatureVal {
                 child = child.clone(ctx, { path: at });
                 (0, Val_1.repathInstance)(child, at);
             }
-            if ((child.mark.type || child.mark.hide || (0, Val_1.pendingMarkWrapper)(child)) && true !== ctx?.probe) {
+            if ((child.mark.type || child.mark.hide || (0, Val_1.pendingMarkWrapper)(child) || (0, Val_1.starMark)(child)) && true !== ctx?.probe) {
                 continue;
             }
             // An alias declaration contributes no field, and unlike a marked
@@ -303,7 +303,9 @@ function bagGenable(child) {
         || true === child.isDisjunct
         || true === child.isNil
         || true === child.isGraphAtom
-        || undefined !== sizingResidue(child);
+        || undefined !== sizingResidue(child)
+        // The meet a default left unmade says so itself, as it does where the default stands over it.
+        || true === child.unmade;
 }
 // The recursion that a value comes to with nothing beside it but what an expansion copied.
 function unexpanded(v) {

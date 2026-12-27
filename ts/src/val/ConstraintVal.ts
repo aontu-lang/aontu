@@ -55,7 +55,7 @@ import { codeClass } from '../hints'
 import { walkVals } from '../walk'
 
 import { FeatureVal } from './FeatureVal'
-import { awaitsCall, trialUnify } from './FuncBaseVal'
+import { awaitsCall, readsPath, trialUnify } from './FuncBaseVal'
 import { defaulted, effectiveScrutinee, generates, given } from './MatchFuncVal'
 import { genPlain } from './genwrite'
 import { Site } from '../site'
@@ -641,8 +641,11 @@ class ConstraintVal extends FeatureVal {
   overKind?: boolean
   // Over a kind it takes no value of, so it waits for none.
   never?: boolean
-  drove?: { pass: object, root?: Val, at: string, args: any[] }
+  drove?: { pass: object, root?: Val, at: string, view: any[], args: any[] }
   ahead?: { at: string, args: any[] }
+  // Left waiting under vet, where the data may yet settle it; behind: on another check that waits.
+  awaited?: boolean
+  behind?: boolean
 
   // Why a check stays as written, for a copy of its place to read again: it reads the place, or a kind.
   kept?: 'place' | 'data'
@@ -981,7 +984,11 @@ class ConstraintVal extends FeatureVal {
     const was = this.kept
     this.kept = undefined
     if (!readsPlace(arg, this.path)) {
-      const next = drive(ctx)
+      let next = drive(ctx)
+      // A must over a path that waits for its own condition lends it: what one requires, the other does.
+      while (ctx.awaits && null != next.pending && 'must' === next.pending.atom && readsPath(arg)) {
+        next = next.pending.args[0]
+      }
       this.kept = (true === ctx.settle || ctx.awaits) && overOpen(next) ? 'data' : undefined
       return overOpen(next) ? arg : next
     }
@@ -1052,12 +1059,14 @@ class ConstraintVal extends FeatureVal {
     }
     // A check that waits is met again beside each term of its meet, and reads once for them all.
     const at = this.path.join('\u0000')
+    const view = ctx.awaits ? ctx.view([at]) : []
     const drove = ctx.awaits && this.drove?.pass === ctx.taken && this.drove?.root === ctx.root &&
-      this.drove?.at === at ? this.drove?.args : undefined
+      this.drove?.at === at && this.drove.view.length === view.length &&
+      view.every((v, i) => v === this.drove?.view[i]) ? this.drove?.args : undefined
     const ahead = ctx.awaits && this.ahead?.at === at ? this.ahead.args : []
     const copied: boolean[] = []
     // A check that waits is read where it's written, so a path to one is left as it stands.
-    const behind = pend.args.map((arg) => ctx.awaits && readsWaiting(ctx, arg))
+    const behind = pend.args.map((arg, i) => ctx.awaits && readsWaiting(ctx, arg, 'must' === pend.atom && 0 === i))
     const member = ctx.member
     // What an argument reads is copied to the place, and doesn't stand there.
     ctx.member = true
@@ -1120,8 +1129,9 @@ class ConstraintVal extends FeatureVal {
       }
     }
     this.kept = ctx.awaits && args.some((a) => overOpen(a)) ? 'data' : this.kept
-    // Kept as read, checks that read each other would double at every pass.
-    const reread = ctx.awaits && (!settled || args.some((a, i) => a.isDisjunct && pend.args[i].isRef && unsettled(a)))
+    // Kept as read, checks that read each other would double at every pass. A must reads its condition on.
+    const reread = ctx.awaits && 'must' !== pend.atom && (!settled ||
+      args.some((a, i) => a.isDisjunct && pend.args[i].isRef && unsettled(a)))
     if (ctx.awaits && undefined === drove) {
       // But for a path's copy with a call only settling makes: read again, it'd be the field's own value.
       const keep = args.map((a, i) => !settled && true === copied[i] && true !== a.done && a.holdsStaged)
@@ -1176,9 +1186,11 @@ class ConstraintVal extends FeatureVal {
     // a meet beside another waiting atom sees no progress, not a new term.
     const built = moved ? new ConstraintVal({ peg: args, atom: pend.atom }, ctx) : this
     const again = null == built.pending ? waiting() : built
+    again.awaited = true === ctx.awaits
+    again.behind = behind.includes(true)
     if (ctx.awaits) {
       again.drove = 'must' === pend.atom ? undefined :
-        { pass: ctx.taken, root: ctx.root, at: this.path.join('\u0000'), args: driven }
+        { pass: ctx.taken, root: ctx.root, at: this.path.join('\u0000'), view, args: driven }
     }
     again.path = this.path
     again.site.row = this.site.row
@@ -1837,6 +1849,8 @@ class ConstraintVal extends FeatureVal {
     out.pending = this.pending
     out.drove = this.drove
     out.ahead = this.ahead
+    out.awaited = this.awaited
+    out.behind = this.behind
     if (null != this.pending) {
       out.dc = this.dc
       // An instance (`dup`) holds its own arguments: re-pathing one
@@ -2141,15 +2155,15 @@ function ownRead(v: any, place: string[], ctx?: AontuContext): any {
 }
 
 
-// Whether a path in what is written, but for a name's, leads to a check that waits and stands beside no map.
-function readsWaiting(ctx: AontuContext, v: any): boolean {
+// Whether a path as written, but for a name's, leads to a waiting check beside no map. `tries` lets a must() by.
+function readsWaiting(ctx: AontuContext, v: any, tries: boolean): boolean {
   let waits = false
   const tctx = ctx.clone({ err: [], collect: true })
   // What a template requires settles only when read, so its check waits for its fields alone.
   let expects = false
   const lead = (t: any): boolean => {
     expects ||= true === t.isExpect
-    waits ||= true === t.isConstraint && null != t.pending &&
+    waits ||= true === t.isConstraint && null != t.pending && !(tries && 'must' === t.pending.atom) &&
       (!expects || t.pending.args.some((arg: any) => readsOpen(ctx, arg)))
     const bag = true === t.isConjunct && t.peg.some((term: any) => true === term.isMap || true === term.isList)
     return !waits && !bag && true !== t.isDisjunct && true !== t.isMap && true !== t.isList && true !== t.isConstraint

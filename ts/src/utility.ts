@@ -248,6 +248,21 @@ function formatExplain(t: any[], d?: number) {
 }
 
 
+// Marks a value and what it holds, but for what a check in it reads: a marked path would mark the field it leads to.
+function markHeld(v: Val, mark: 'type' | 'hide'): void {
+  const read = new Set<Val | undefined>()
+  walk(v, (_key: string | number | undefined, val: Val, parent: Val | undefined) => {
+    if (true === (parent as any)?.isConstraint || read.has(parent)) {
+      read.add(val)
+    }
+    else {
+      val.mark[mark] = true
+    }
+    return val
+  })
+}
+
+
 // The walk stops at a preference, whose value is a Val, so a pass over a copy steps into it here.
 function walkPrefs(v: Val, fn: (key: string | number | undefined, val: any) => Val): Val {
   return walk(v, (key: string | number | undefined, val: any) => {
@@ -274,7 +289,7 @@ function items(o: any) {
   else {
     return []
   }
-} /* node:coverage ignore next 22 */
+} /* node:coverage ignore next 23 */
 
 
 export type { IncludeOptions }
@@ -288,6 +303,7 @@ export {
   walkBagVals,
   deprecationMessage,
   formatPath,
+  markHeld,
   walk,
   walkPrefs,
   WalkApply,

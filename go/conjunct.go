@@ -25,6 +25,8 @@ type ConjunctVal struct {
 	// clash: the bare open() and the close() one chain writes: a conflict where it stands.
 	clash []Val
 	own   bool
+	// unmade: the meet with its data that a default left unmade over the mark that is its value.
+	unmade bool
 }
 
 // waitingMeet is the meet of a value that waits with its peer, standing where the value is written.
@@ -261,7 +263,7 @@ func (c *ConjunctVal) Unify(peer Val, ctx *Ctx) Val {
 	upeer = norm(upeer, &carried, false)
 
 	var outvals []Val
-	open, unmet := false, false
+	open, unmet, unmade := false, false, false
 	if len(upeer) == 0 {
 		return top()
 	}
@@ -311,6 +313,7 @@ func (c *ConjunctVal) Unify(peer Val, ctx *Ctx) Val {
 			// residue of other terms: a decided disjunction or one level
 			// of an expanded recursion is the meet so far.
 			open = open || cj.waits
+			unmade = unmade || cj.unmade
 			outvals = append(outvals, t0)
 			t0 = t1
 		} else if val.Nil() {
@@ -341,6 +344,7 @@ func (c *ConjunctVal) Unify(peer Val, ctx *Ctx) Val {
 		nc.path = cp(c.path)
 		nc.site.sp, nc.site.spu, nc.site.url, nc.site.src = c.site.sp, c.site.spu, c.site.url, c.site.src
 		nc.own = c.own
+		nc.unmade = unmade
 		out = nc
 	}
 	// Only the terms left after the fold decide, and a residual still

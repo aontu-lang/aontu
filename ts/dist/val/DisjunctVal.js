@@ -13,6 +13,7 @@ const rider_1 = require("../rider");
 const utility_1 = require("../utility");
 const top_1 = require("./top");
 const NilVal_1 = require("../val/NilVal");
+const Val_1 = require("../val/Val");
 const PrefVal_1 = require("../val/PrefVal");
 const FuncBaseVal_1 = require("../val/FuncBaseVal");
 const RefVal_1 = require("../val/RefVal");
@@ -249,7 +250,8 @@ class DisjunctVal extends JunctionVal_1.JunctionVal {
         this.peg = arms;
         this.prefsRanked = false;
         // An arm that waits for a check alone meets the peer as it is, once all has settled.
-        return !arms.some((v) => (0, ConjunctVal_1.pends)(v) && !(true === ctx.settle && true === v.isConjunct && !v.peg.some(ConjunctVal_1.pends)));
+        return !arms.some((v) => (0, ConjunctVal_1.pends)(v) && !(true === ctx.settle &&
+            ((true === v.isConjunct && !v.peg.some(ConjunctVal_1.pends)) || awaitsChecks(ctx, v))));
     }
     rankPrefs(ctx) {
         const prefs = [];
@@ -361,6 +363,10 @@ class DisjunctVal extends JunctionVal_1.JunctionVal {
     }
 }
 exports.DisjunctVal = DisjunctVal;
+// Under vet, a call around a bag that waits only for checks the data are to settle.
+function awaitsChecks(ctx, v) {
+    return ctx.awaits && (0, FuncBaseVal_1.wrapsBag)(v, true) && (0, Val_1.settledButChecks)(v) && !(0, Val_1.holdsUnread)(v);
+}
 // A default's parent type is no arm of the disjunction the default reaches (ruling 89).
 function flatArms(v) {
     const arms = true === v.isDisjunct ? v.peg.filter((m) => true !== m.parentType) : [v];

@@ -1130,7 +1130,7 @@ func settledButChecks(v Val) bool {
 
 func waitingCheck(v Val) bool {
 	c, ok := v.(*ConstraintVal)
-	return keptCheck(v) || ok && nil != c.pending
+	return keptCheck(v) || ok && nil != c.pending && c.awaited
 }
 
 func heldBy(v Val) []Val {
@@ -2078,4 +2078,25 @@ func landsOnly(tmpl Val) bool {
 		return !other
 	}, map[Val]bool{})
 	return lands && !other
+}
+
+// starMark: a default whose value is a mark that vet left waiting only for checks no data settled. Evaluation makes
+// that mark, so the default is hidden as it is there.
+func starMark(v Val) bool {
+	p, ok := v.(*PrefVal)
+	if !ok {
+		return false
+	}
+	f, ok := prefInnerPeg(p).(*FuncVal)
+	return ok && pendingMarkWrapper(f) && holdsAwaited(f) && settledButChecks(f) && !holdsUnread(f)
+}
+
+func holdsAwaited(v Val) bool {
+	return awaitedCheck(v) || slices.ContainsFunc(heldBy(v), holdsAwaited)
+}
+
+// holdsUnread: a must() among what it holds, or a check behind another: evaluation leaves both unread too.
+func holdsUnread(v Val) bool {
+	c, ok := v.(*ConstraintVal)
+	return ok && nil != c.pending && ("must" == c.pending.atom || c.behind) || slices.ContainsFunc(heldBy(v), holdsUnread)
 }

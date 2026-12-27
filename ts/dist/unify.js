@@ -493,34 +493,15 @@ function residuePaths(v, max) {
 // made here where it stands, for its errors alone.
 function unmadeMeets(uctx, root) {
     const err = [];
-    let tree = root;
+    const tree = [root];
     const bare = (t) => true === t.isFunc && (0, Val_1.pendingMarkWrapper)(t) ? bare(t.peg[0]) : t;
     const made = (cj, at, put) => {
         const terms = cj.peg.map((t) => bare(t).clone(uctx, { dup: true, path: at }));
         const meet = new ConjunctVal_1.ConjunctVal({ peg: terms, path: at }, uctx);
         const mark = cj.peg.find(Val_1.pendingMarkWrapper);
-        let out = mark.make(uctx, { peg: [meet], path: at });
+        const out = mark.make(uctx, { peg: [meet], path: at });
         out.site = mark.site;
-        let last;
-        for (let cc = 0, settle = false, still = false; cc < uctx.budget.passes && type_1.DONE !== out.dc; cc++) {
-            put(out);
-            let ctx = uctx.clone({ root: tree, err });
-            Object.assign(ctx, { settle, still, explain: null, untaken: undefined, prov: undefined, reads: undefined });
-            ctx.begins(cc);
-            for (const key of at) {
-                ctx = ctx.descend(key);
-            }
-            out = unite(ctx, out, (0, top_1.top)(), 'unmade');
-            const same = last === out.canon;
-            if (still && same) {
-                break;
-            }
-            still = settle && same;
-            settle = same;
-            last = out.canon;
-        }
-        put(out);
-        return out;
+        return settleAt(uctx, tree, err, out, at, put, false);
     };
     const within = (v, at) => {
         if (true === v.isMap || true === v.isList) {
@@ -550,8 +531,65 @@ function unmadeMeets(uctx, root) {
             within(v, at);
         }
     };
-    visit(root, [], (v) => { tree = v; });
+    visit(root, [], (v) => { tree[0] = v; });
     err.forEach((e) => uctx.adderr(e));
+}
+// Drives a value where it stands in a settled tree, by passes of its own, until it changes no more.
+function settleAt(uctx, tree, err, out, at, put, left) {
+    let last;
+    for (let cc = 0, settle = false, still = false; cc < uctx.budget.passes && type_1.DONE !== out.dc; cc++) {
+        put(out);
+        let ctx = uctx.clone({ root: tree[0], err });
+        Object.assign(ctx, { settle, still, left, explain: null, untaken: undefined, prov: undefined, reads: undefined });
+        ctx.begins(cc);
+        for (const key of at) {
+            ctx = ctx.descend(key);
+        }
+        out = unite(ctx, out, (0, top_1.top)(), 'unmade');
+        const same = last === out.canon;
+        if (still && same) {
+            break;
+        }
+        still = settle && same;
+        settle = same;
+        last = out.canon;
+    }
+    put(out);
+    return out;
+}
+// Under vet, a call around a bag that the data left out is made where it stands, as it is where they meet it.
+function unmetWraps(uctx, root) {
+    const isBag = (v) => true === v.isMap || true === v.isList;
+    const within = (bag, at) => {
+        for (const key of Object.keys(bag.peg)) {
+            const v = bag.peg[key];
+            if (isBag(v)) {
+                within(v, [...at, key]);
+            }
+            else if (reopen(v)) {
+                settleAt(uctx, [root], uctx.err, v, [...at, key], (w) => { bag.peg[key] = w; }, true);
+            }
+        }
+    };
+    if (isBag(root)) {
+        within(root, []);
+    }
+}
+// Whether a value holds a call around a bag still to be made. A default is done once nothing moves, whatever its value
+// waits for, so what holds such a call is opened to be read again. Evaluation leaves a call unmade that holds a must()
+// or a check behind another, and a meet has met its peer, so those stay as they are.
+function reopen(v) {
+    if (true === v.isConjunct || (true === v.isFunc && (0, Val_1.holdsUnread)(v))) {
+        return false;
+    }
+    let opened = true === v.isFunc && (0, FuncBaseVal_1.wrapsBag)(v, true);
+    for (const t of true === v.isPref ? [v.peg] : (0, Val_1.heldBy)(v) ?? []) {
+        opened = reopen(t) || opened;
+    }
+    if (opened) {
+        v.dc = 0;
+    }
+    return opened;
 }
 // The links a result holds where the output reads them: through maps,
 // lists, marks and meets, the value a preference stands as, and the arms
@@ -834,6 +872,9 @@ class Unify {
                 (0, MatchFuncVal_1.heldToMatch)(uctx, res);
                 (0, cycle_1.resultCycle)(uctx, res);
                 unmadeMeets(uctx, res);
+            }
+            if (uctx.awaits && null != uctx._ownroot) {
+                unmetWraps(uctx, res);
             }
             for (const k of [...untaken.keys()].sort(keyorder_1.cmpCodePoint)) {
                 const u = untaken.get(k);

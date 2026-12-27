@@ -524,7 +524,7 @@ func (f *FuncVal) cjo() int {
 // once, and the checks meet what it meets. pref() has a value to prefer, which may yet be met by the check beside it.
 func passesCheck(name string, v Val) bool {
 	f, isFunc := v.(*FuncVal)
-	if waitingCheck(v) || isFunc && keepsChecks(f) && !wrapsBag(f, true) {
+	if waitingCheck(v) && !pendingMust(v) || isFunc && keepsChecks(f) && !wrapsBag(f, true) {
 		return true
 	}
 	kids, joined := heldBy(v), isConjunct(v)
@@ -536,6 +536,47 @@ func passesCheck(name string, v Val) bool {
 			_, scalar := t.(*ScalarVal)
 			return !passesCheck(name, t) && (DONE != t.Dc() || isBag(t) || joined && scalar && "pref" == name)
 		})
+}
+
+// armsWait: a choice whose arms wait for their checks alone, or a must() over a path to one. A seal or a rider leaves
+// the arms of a choice as they are, and pref() prefers what no check may yet refuse.
+func armsWait(name string, v, written Val) bool {
+	for "pref" != name && pendingMust(v) && readsPath(written) {
+		v = v.(*ConstraintVal).pending.args[0]
+	}
+	d, choice := v.(*DisjunctVal)
+	return choice && 1 < len(d.peg) && settledButChecks(v) && !holdsUnread(v) && !("pref" == name && prefMet(v))
+}
+
+func prefMet(v Val) bool {
+	c, joined := v.(*ConjunctVal)
+	return joined && slices.ContainsFunc(c.peg, isScalarVal) && slices.ContainsFunc(c.peg, waitingCheck) ||
+		slices.ContainsFunc(heldBy(v), prefMet)
+}
+
+// readsPath: is what a call wraps, through the calls and musts around it, a path and no name? A name's body stands as
+// written, and vet answers of it as evaluation does.
+func readsPath(w Val) bool {
+	for {
+		if f, call := w.(*FuncVal); call && wrapperFuncs[f.name] && 0 < len(f.peg) {
+			w = f.peg[0]
+		} else if pendingMust(w) {
+			w = w.(*ConstraintVal).pending.args[0]
+		} else {
+			r, isRef := w.(*RefVal)
+			if !isRef {
+				return false
+			}
+			_, named := r.aliasKey()
+			return !named
+		}
+	}
+}
+
+// A must() holds a value of its own: no check alone.
+func pendingMust(v Val) bool {
+	c, ok := v.(*ConstraintVal)
+	return ok && nil != c.pending && "must" == c.pending.atom
 }
 
 func passes(name string) bool {
@@ -656,7 +697,8 @@ func (f *FuncVal) Unify(peer Val, ctx *Ctx) Val {
 				}
 			}
 			if na.Dc() != DONE && !("relate" == f.name && landsOnly(na)) &&
-				!(ctx.awaits && 0 == i && passes(f.name) && passesCheck(f.name, na)) {
+				!(ctx.awaits && 0 == i && (passes(f.name) && (passesCheck(f.name, na) || armsWait(f.name, na, arg)) ||
+					underStar(ctx, f) && armsWait(f.name, na, arg))) {
 				pegdone = false
 			}
 			newpeg = append(newpeg, na)
@@ -691,8 +733,8 @@ func (f *FuncVal) Unify(peer Val, ctx *Ctx) Val {
 		}
 	}
 
-	// What the document can't settle in a sealed or ridden bag waits for what the bag meets.
-	waits := met && !pegdone && !through && ctx.settle && wrapsBag(f, true)
+	// What the document can't settle in a sealed or ridden bag waits for what the bag meets, or to be left out.
+	waits := (met || ctx.left) && !pegdone && !through && ctx.settle && wrapsBag(f, true) && !starHeld(ctx, f)
 	through = through || waits
 	if pegdone || (through && wrapSettled(newpeg, waits)) {
 		if through {
@@ -743,7 +785,7 @@ func (f *FuncVal) Unify(peer Val, ctx *Ctx) Val {
 		propagateMarks(f, out)
 		// A conflict with a template that arrives keeps its own place (ruling 119).
 		refused, _ := out.(*NilVal)
-		if nil == refused || !(f.arrives || refused.ownPlace) {
+		if nil == refused || !(f.arrives || refused.ownPlace || waits) {
 			// A meet with the root's declaring map lands at the root.
 			home := f.path
 			if pm, ok := peer.(*MapVal); ok && 0 < len(pm.aliasKeys) {
@@ -1248,6 +1290,16 @@ func superOf(path []string, v Val) Val {
 		out.site.sp, out.site.spu, out.site.url, out.site.src = tv.site.sp, tv.site.spu, tv.site.url, tv.site.src
 		return out
 
+	// A check that waits for the data beside a kind lifts as that kind does.
+	case *ConjunctVal:
+		if slices.ContainsFunc(tv.peg, awaitedCheck) {
+			for _, term := range tv.peg {
+				if l := superOf(path, term); !awaitedCheck(term) && !isTop(l) {
+					return l
+				}
+			}
+		}
+
 	case *ConstraintVal:
 		if tv.kind != KindTop {
 			return liftAt(path, tv, newScalarKind(tv.kind))
@@ -1565,4 +1617,33 @@ func madePref(v Val, path []string, call site) *PrefVal {
 	p.site = call
 	p.resuper()
 	return p
+}
+
+// awaitedCheck: a check that vet left waiting for the data.
+func awaitedCheck(v Val) bool {
+	c, ok := v.(*ConstraintVal)
+	return ok && nil != c.pending && c.awaited
+}
+
+// starHeld: a mark that is a default's own value: vet doesn't open it for its checks, as evaluation has none waiting.
+func starHeld(ctx *Ctx, f *FuncVal) bool {
+	if !ctx.awaits || ("hide" != f.name && "type" != f.name) {
+		return false
+	}
+	_, held := ctx.armAt[strings.Join(f.path, "\x00")]
+	return held
+}
+
+// underStar: a mark in a default's value. Around a choice whose arms wait it's made at once, as a seal is, so that the
+// default dies where no arm takes the data.
+func underStar(ctx *Ctx, f *FuncVal) bool {
+	if !ctx.awaits || ("hide" != f.name && "type" != f.name) {
+		return false
+	}
+	for n := len(f.path); 0 <= n; n-- {
+		if _, held := ctx.armAt[strings.Join(f.path[:n], "\x00")]; held {
+			return true
+		}
+	}
+	return false
 }

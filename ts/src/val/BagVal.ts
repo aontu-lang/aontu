@@ -16,7 +16,7 @@ import {
 import { makeNilErr } from '../err'
 import { codeClass } from '../hints'
 import { parseNilIn } from '../walk'
-import { empty, pendingMarkWrapper, repathInstance } from './Val'
+import { empty, pendingMarkWrapper, repathInstance, starMark } from './Val'
 import { towardMember } from './admission'
 
 import { Val } from './Val'
@@ -151,7 +151,7 @@ abstract class BagVal extends FeatureVal {
         repathInstance(child, at)
       }
 
-      if ((child.mark.type || child.mark.hide || pendingMarkWrapper(child)) && true !== ctx?.probe) {
+      if ((child.mark.type || child.mark.hide || pendingMarkWrapper(child) || starMark(child)) && true !== ctx?.probe) {
         continue
       }
 
@@ -383,6 +383,8 @@ export function bagGenable(child: any): boolean {
     || true === child.isNil
     || true === child.isGraphAtom
     || undefined !== sizingResidue(child)
+    // The meet a default left unmade says so itself, as it does where the default stands over it.
+    || true === child.unmade
 }
 
 

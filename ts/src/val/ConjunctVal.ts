@@ -53,6 +53,8 @@ class ConjunctVal extends JunctionVal {
   // The bare open() and the close() one chain writes: a conflict where it stands.
   clash?: Val[]
   own = false
+  // The meet with its data that a default left unmade over the mark that is its value.
+  unmade = false
 
   constructor(
     spec: ValSpec,
@@ -137,6 +139,7 @@ class ConjunctVal extends JunctionVal {
     let val: Val
     let open = false
     let unmet = false
+    let unmade = false
 
 
     let t0 = upeer[0]
@@ -198,6 +201,7 @@ class ConjunctVal extends JunctionVal {
         if (val.isConjunct && !moved &&
           (true === (val as any).left || !(t0.isDisjunct || t1.isDisjunct) || sameTerms(val, u0, u1))) {
           open = open || true === (val as any).waits
+          unmade = unmade || true === (val as any).unmade
           outvals.push(t0)
           t0 = t1
         }
@@ -231,6 +235,7 @@ class ConjunctVal extends JunctionVal {
     else {
       out = new ConjunctVal({ peg: outvals, mark: { type: newtype, hide: newhide } }, ctx)
       ; (out as ConjunctVal).own = this.own
+      ; (out as ConjunctVal).unmade = unmade
       out.site.row = this.site.row
       out.site.col = this.site.col
       out.site.url = this.site.url
@@ -293,6 +298,7 @@ class ConjunctVal extends JunctionVal {
   clone(ctx: AontuContext, spec?: ValSpec): Val {
     let out = (super.clone(ctx, spec) as ConjunctVal)
     out.own = this.own
+    out.unmade = this.unmade
     out.clash = this.clash
     return out
   }

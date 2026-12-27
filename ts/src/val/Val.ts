@@ -678,6 +678,39 @@ export function pendingMarkWrapper(v: any): boolean {
 }
 
 
+const WRAPPERS = new Set(['meta', 'deprecate', 'ident', 'type', 'hide', 'close', 'open'])
+
+
+// What a map, a list, a meet, a rider, a mark or a seal holds.
+const termsOf = (v: any): any[] | undefined =>
+  true === v.isMap || true === v.isList || true === v.isConjunct ? Object.values(v.peg) :
+    true === v.isFunc && WRAPPERS.has(v.funcname()) ? v.peg : undefined
+const heldBy = (v: any): any[] | undefined => true === v.isDisjunct ? v.peg : termsOf(v)
+const keptCheck = (v: any): boolean => undefined !== v.kept
+// A check that vet left waiting for the data.
+const awaitedCheck = (v: any): boolean => true === v.isConstraint && null != v.pending && true === v.awaited
+const waitingCheck = (v: any): boolean => keptCheck(v) || awaitedCheck(v)
+const holdsKept = (v: any): boolean => waitingCheck(v) || true === heldBy(v)?.some(holdsKept)
+const settledButChecks = (v: any): boolean =>
+  true === v.done || waitingCheck(v) || true === heldBy(v)?.every(settledButChecks)
+const holdsAwaited = (v: any): boolean => awaitedCheck(v) || true === heldBy(v)?.some(holdsAwaited)
+// A must() among what it holds, or a check behind another: evaluation leaves both unread too.
+const holdsUnread = (v: any): boolean => (true === v.isConstraint && null != v.pending &&
+  ('must' === v.pending.atom || true === v.behind)) || true === heldBy(v)?.some(holdsUnread)
+
+
+// A default whose value is a mark that vet left waiting only for checks no data settled. Evaluation makes that mark,
+// so the default is hidden as it is there.
+function starMark(v: any): boolean {
+  let f = v
+  while (true === f?.isPref) {
+    f = f.peg
+  }
+  return true === v.isPref && (true === f.isTypeFunc || true === f.isHideFunc) && !f.done &&
+    holdsAwaited(f) && settledButChecks(f) && !holdsUnread(f)
+}
+
+
 const untakenKey = (at: any[], to?: any[]): string =>
   at.join('\u0000') + '\u0000\u0000' + (to ?? ['\u0000']).join('\u0000')
 
@@ -712,7 +745,7 @@ function empty(o: any) {
     || (null != o && 'object' === typeof o && 0 === Object.keys(o).length)
     || false
   )
-} /* node:coverage ignore next 21 */
+} /* node:coverage ignore next 31 */
 
 
 export type {
@@ -733,4 +766,14 @@ export {
   noteUntaken,
   repathInstance,
   spreadWaits,
+  WRAPPERS,
+  awaitedCheck,
+  heldBy,
+  holdsKept,
+  holdsUnread,
+  keptCheck,
+  settledButChecks,
+  starMark,
+  termsOf,
+  waitingCheck,
 }

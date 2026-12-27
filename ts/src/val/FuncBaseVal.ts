@@ -32,7 +32,9 @@ import { ConjunctVal } from '../val/ConjunctVal'
 import { FeatureVal } from '../val/FeatureVal'
 import { bagOf, plainCopy } from '../val/SealVal'
 import { bagMembers } from './members'
-import { repathInstance } from './Val'
+import {
+  repathInstance, WRAPPERS, heldBy, holdsKept, holdsUnread, keptCheck, settledButChecks, waitingCheck,
+} from './Val'
 import { walkVals } from '../walk'
 import { hasPlace } from '../val/PlaceVal'
 
@@ -159,34 +161,52 @@ function inTrial<T>(ctx: AontuContext, trial: (err: any[]) => T): T {
 
 
 
-const WRAPPERS = new Set(['meta', 'deprecate', 'ident', 'type', 'hide', 'close', 'open'])
-
-
-// What a map, a list, a meet, a rider, a mark or a seal holds.
-const termsOf = (v: any): any[] | undefined =>
-  true === v.isMap || true === v.isList || true === v.isConjunct ? Object.values(v.peg) :
-    true === v.isFunc && WRAPPERS.has(v.funcname()) ? v.peg : undefined
-const heldBy = (v: any): any[] | undefined => true === v.isDisjunct ? v.peg : termsOf(v)
-const keptCheck = (v: any): boolean => undefined !== v.kept
-const waitingCheck = (v: any): boolean => keptCheck(v) || (true === v.isConstraint && null != v.pending)
-const holdsKept = (v: any): boolean => waitingCheck(v) || true === heldBy(v)?.some(holdsKept)
-const settledButChecks = (v: any): boolean =>
-  true === v.done || waitingCheck(v) || true === heldBy(v)?.every(settledButChecks)
-
-
 // A type() or hide() that waits only for checks kept as written, which each copy reads again.
 const keepsChecks = (v: any): boolean =>
   (true === v.isTypeFunc || true === v.isHideFunc) && holdsKept(v) && settledButChecks(v)
 
 
+// A must() holds a value of its own: no check alone.
+const pendingMust = (v: any): boolean => null != v.pending && 'must' === v.pending.atom
+
+// Is what a call wraps, through the calls and musts around it, a path and no name? A name's body stands as written.
+function readsPath(w: any): boolean {
+  while (true) {
+    if (true === w.isFunc && WRAPPERS.has(w.funcname()) && 0 < w.peg.length) {
+      w = w.peg[0]
+    }
+    else if (pendingMust(w)) {
+      w = w.pending.args[0]
+    }
+    else {
+      return true === w.isRef && undefined === w.aliasKey
+    }
+  }
+}
+
+
 // What waits for its checks alone, and holds no map or list: a call whose value is its argument is made at once, and
 // the checks meet what it meets. pref() has a value to prefer, which may yet be met by the check beside it.
-const passesCheck = (call: any, v: any): boolean => waitingCheck(v) || (keepsChecks(v) && !wrapsBag(v, true)) ||
+const passesCheck = (call: any, v: any): boolean => (waitingCheck(v) && !pendingMust(v)) ||
+  (keepsChecks(v) && !wrapsBag(v, true)) ||
   ((true === v.isConjunct || true === v.isDisjunct) && v.peg.some((t: any) => passesCheck(call, t)) &&
     v.peg.every((t: any) => passesCheck(call, t) || (true === t.done && true !== t.isMap && true !== t.isList &&
       !(true === call.isPrefFunc && true === v.isConjunct && true === t.isScalar))))
 const passes = (call: any): boolean => true === call.isPrefFunc ||
   (WRAPPERS.has(call.funcname()) && true !== call.isTypeFunc && true !== call.isHideFunc)
+
+
+// A choice whose arms wait for their checks alone, or a must() over a path to one. A seal or a rider leaves the arms of
+// a choice as they are, and pref() prefers what no check may yet refuse.
+const prefMet = (v: any): boolean => (true === v.isConjunct && v.peg.some((t: any) => true === t.isScalar) &&
+  v.peg.some(waitingCheck)) || true === heldBy(v)?.some(prefMet)
+function armsWait(call: any, v: any, written: any): boolean {
+  while (true !== call.isPrefFunc && pendingMust(v) && readsPath(written)) {
+    v = v.pending.args[0]
+  }
+  return true === v.isDisjunct && 1 < v.peg.length &&
+    settledButChecks(v) && !holdsUnread(v) && !(true === call.isPrefFunc && prefMet(v))
+}
 
 
 // A rider, a mark or a seal around a container holding a hole, or, `waits`, around any: no call.
@@ -196,6 +216,24 @@ function wrapsBag(v: any, waits?: boolean): boolean {
   const bag = bagOf(inner)
   return null != inner && !(waits && (true === v.isTypeFunc || true === v.isHideFunc) && !keepsChecks(v)) &&
     (true === bag.isMap || true === bag.isList ? true === waits || hasPlace(bag) : wrapsBag(inner, waits))
+}
+
+
+// A mark that is a default's own value: vet doesn't open it for its checks, as evaluation has none waiting.
+const starHeld = (ctx: AontuContext, call: any): boolean => true === ctx.awaits &&
+  (true === call.isTypeFunc || true === call.isHideFunc) && true === ctx._armAt?.has(call.path.join('\u0000'))
+
+// A mark in a default's value around a choice whose arms wait: made at once, so the default dies where no arm fits.
+function underStar(ctx: AontuContext, call: any): boolean {
+  if (true !== ctx.awaits || (true !== call.isTypeFunc && true !== call.isHideFunc)) {
+    return false
+  }
+  for (let n = call.path.length; 0 <= n; n--) {
+    if (true === ctx._armAt?.has(call.path.slice(0, n).join('\u0000'))) {
+      return true
+    }
+  }
+  return false
 }
 
 
@@ -377,9 +415,8 @@ class FuncBaseVal extends FeatureVal {
     this.notdone()
 
     if (peer.isTop || (peer.id === this.id)) {
-      // Cloned rather than returned: a driver that met the same object
-      // twice in one pass would charge the revisit budget and report
-      // `unify_cycle`.
+      // Cloned rather than returned: a driver that met the same object twice in one pass would charge the
+      // revisit budget and report `unify_cycle`.
       return this.clone(ctx)
     }
 
@@ -453,7 +490,9 @@ class FuncBaseVal extends FeatureVal {
               newarg = newarg.isNil ? newarg : rideOn(argctx, newarg, arg, undefined)
             }
             pegdone &&= this.argReady(newarg) ||
-              (ctx.awaits && 0 === newpeg.length && passes(this) && passesCheck(this, newarg))
+              (ctx.awaits && 0 === newpeg.length && ((passes(this) &&
+                (passesCheck(this, newarg) || armsWait(this, newarg, arg))) ||
+                (underStar(ctx, this) && armsWait(this, newarg, arg))))
             newpeg.push(newarg)
           }
         }
@@ -468,8 +507,9 @@ class FuncBaseVal extends FeatureVal {
           return off
         }
 
-        // What the document can't settle in a sealed or ridden bag waits for what the bag meets.
-        const waits = met && !pegdone && !through && ctx.settle && wrapsBag(this, true)
+        // What the document can't settle in a sealed or ridden bag waits for what the bag meets, or to be left out.
+        const waits = (met || ctx.left) && !pegdone && !through && ctx.settle && wrapsBag(this, true) &&
+          !starHeld(ctx, this)
         through ||= waits
 
         if ((pegdone || (through && wrapSettled(newpeg, waits))) &&
@@ -502,7 +542,7 @@ class FuncBaseVal extends FeatureVal {
           propagateMarks(this, out)
 
           // A conflict with a template that arrives keeps its own place (ruling 119).
-          if (!(out.isNil && (true === (this as any).arrives || true === (out as any).ownPlace))) {
+          if (!(out.isNil && (true === (this as any).arrives || true === (out as any).ownPlace || waits))) {
             // A rider's value is its argument, and a link's its address, written where it is.
             if (!(this.rides() || this.answersAt(out)) || out.site.row < 0) {
               out.site.row = this.site.row
@@ -623,7 +663,7 @@ class FuncBaseVal extends FeatureVal {
   }
 
 
-} /* node:coverage ignore next 14 */
+} /* node:coverage ignore next 18 */
 
 
 export {
@@ -637,4 +677,8 @@ export {
   keptCheck,
   keepsChecks,
   offKind,
+  openWrap,
+  prefMet,
+  readsPath,
+  wrapsBag,
 }

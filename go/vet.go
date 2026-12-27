@@ -885,8 +885,9 @@ func Vet(schemaSrc, dataSrc string, opts *VetOptions) VetReport {
 				}
 				admitted := false
 				for _, m := range rest {
-					// An alternative that waits for the data may yet admit the default.
-					if overOpen(m, false) || holds(m, waits) || subYes == subsumeNode(st, path, m, def) {
+					// An alternative that waits for the data may yet admit a default it doesn't refuse.
+					r := subsumeNode(st, path, m, def)
+					if subYes == r || subNo != r && (overOpen(m, false) || holds(m, waits)) {
 						admitted = true
 						break
 					}

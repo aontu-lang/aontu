@@ -21,6 +21,8 @@ class AontuContext {
         this.judged = false;
         // The data are still to come, or meet the schema here: a check over a field with no value waits for one.
         this.awaits = false;
+        // The data have left this place out: a call around a bag is made as where they meet it.
+        this.left = false;
         this._finds = [];
         this.member = false;
         this.keeps = false;

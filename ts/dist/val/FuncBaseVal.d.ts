@@ -1,14 +1,17 @@
 import type { Val, ValSpec } from '../type';
 import { AontuContext } from '../ctx';
 import { FeatureVal } from '../val/FeatureVal';
+import { WRAPPERS, keptCheck } from './Val';
 declare function sameMembers(a: any, b: any, ctx: AontuContext, admit?: boolean): boolean;
 declare function trialUnify(ctx: AontuContext, a: Val, b: Val, whole?: boolean): Val | undefined;
 declare function awaitsCall(ctx: AontuContext, v: Val, own: string[], at?: string[]): boolean;
 declare function inTrial<T>(ctx: AontuContext, trial: (err: any[]) => T): T;
-declare const WRAPPERS: Set<string>;
-declare const keptCheck: (v: any) => boolean;
 declare const keepsChecks: (v: any) => boolean;
+declare function readsPath(w: any): boolean;
+declare const prefMet: (v: any) => boolean;
+declare function wrapsBag(v: any, waits?: boolean): boolean;
 declare function offKind(ctx: AontuContext, v: any, peer: any): Val | undefined;
+declare function openWrap(ctx: AontuContext, v: any, waits?: boolean): Val;
 declare function feeding(ctx: AontuContext, path: string[]): AontuContext;
 declare class FuncBaseVal extends FeatureVal {
     isFunc: boolean;
@@ -43,4 +46,4 @@ declare class FuncBaseVal extends FeatureVal {
     resolve(ctx: AontuContext, _args: Val[]): Val;
     deferResolve(_ctx: AontuContext, _args?: Val[]): boolean;
 }
-export { awaitsCall, trialUnify, inTrial, sameMembers, feeding, FuncBaseVal, WRAPPERS, keptCheck, keepsChecks, offKind, };
+export { awaitsCall, trialUnify, inTrial, sameMembers, feeding, FuncBaseVal, WRAPPERS, keptCheck, keepsChecks, offKind, openWrap, prefMet, readsPath, wrapsBag, };

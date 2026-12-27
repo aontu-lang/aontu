@@ -23,10 +23,7 @@ class TypeFuncVal extends FuncBaseVal_1.FuncBaseVal {
         let out = args[0] ?? (0, err_1.makeNilErr)(ctx, 'arg', this);
         if (!out.isNil) {
             out = out.clone(ctx);
-            (0, utility_1.walk)(out, (_key, val) => {
-                val.mark.type = true;
-                return val;
-            });
+            (0, utility_1.markHeld)(out, 'type');
         }
         return out;
     }

@@ -18,6 +18,7 @@ import { ListVal } from './ListVal'
 import { DisjunctVal, unread } from './DisjunctVal'
 import { ScalarKindVal } from './ScalarKindVal'
 import { top } from './top'
+import { awaitedCheck } from './Val'
 import { RESERVED_KEY_PREFIX } from '../aliasname'
 
 
@@ -160,6 +161,15 @@ function superOf(ctx: AontuContext, v: any): Val {
       return v.place(arms[0])
     }
     return v.place(new DisjunctVal({ peg: arms }, ctx))
+  }
+
+  // A check that waits for the data beside a kind lifts as that kind does.
+  if (true === v.isConjunct && v.peg.some(awaitedCheck)) {
+    const lift = v.peg.filter((t: Val) => !awaitedCheck(t)).map((t: Val) => superOf(ctx, t))
+      .find((l: any) => true !== l.isTop)
+    if (undefined !== lift) {
+      return lift
+    }
   }
 
   if (true === v.isConstraint) {

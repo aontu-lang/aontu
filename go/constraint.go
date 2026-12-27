@@ -521,6 +521,8 @@ type ConstraintVal struct {
 	never bool
 	drove *drovenArgs
 	ahead *aheadArgs
+	// awaited: left waiting under vet, where the data may yet settle it; behind: on another check that waits.
+	awaited, behind bool
 	// kept: why a check stays as written, for a copy of its place to read again: it reads the "place", or a kind the
 	// "data" replaces.
 	kept string
@@ -1065,7 +1067,12 @@ func (c *ConstraintVal) condition(ctx *Ctx, arg, peer Val) Val {
 	defer func(member bool) { ctx.member = member }(ctx.member)
 	ctx.member = true
 	if !readsPlace(arg, c.path) {
-		if next := driveArg(ctx, cloneAt(arg, arg.vpath(), true)); !overOpen(next, false) {
+		next := driveArg(ctx, cloneAt(arg, arg.vpath(), true))
+		// A must over a path that waits for its own condition lends it: what one requires, the other does.
+		for ctx.awaits && pendingMust(next) && readsPath(arg) {
+			next = next.(*ConstraintVal).pending.args[0]
+		}
+		if !overOpen(next, false) {
 			return next
 		}
 		if ctx.settle || ctx.awaits {
@@ -1089,10 +1096,11 @@ func (c *ConstraintVal) condition(ctx *Ctx, arg, peer Val) Val {
 		a := cloneAt(arg, arg.vpath(), true)
 		return ctx.holdCall(c.path, at, nil, func() Val { return driveArg(ctx, a) })
 	}
-	saved, trial, judged := ctx.err, ctx.trial, ctx.judged
+	// A trial that a member refuses returns from inside it, so the place is put back for the reading that counts.
+	saved, trial, judged, slot := ctx.err, ctx.trial, ctx.judged, ctx.slot
 	ctx.err, ctx.trial, ctx.judged = []*NilVal{}, false, true
 	tried := drive(at)
-	ctx.err, ctx.trial, ctx.judged = saved, trial, judged
+	ctx.err, ctx.trial, ctx.judged, ctx.slot = saved, trial, judged, slot
 	over := overOpen(tried, true)
 	if over && !generates(at) {
 		c.kept = "data"
@@ -1159,7 +1167,14 @@ type drovenArgs struct {
 	pass *passReads
 	root Val
 	at   []string
+	view []any
 	args []Val
+}
+
+// heldView: what a check's reading turns on beside the tree, so one pass reads it again where a default holds another
+// arm over it.
+func (c *ConstraintVal) heldView(ctx *Ctx) []any {
+	return ctx.view([]string{strings.Join(c.path, "\x00")})
 }
 
 // aheadArgs: what a path copied to a check's place, kept while a call in it waits for all to settle.
@@ -1218,7 +1233,8 @@ func (c *ConstraintVal) settle(peer Val, ctx *Ctx) Val {
 	args := make([]Val, 0, len(c.pending.args))
 	// A check that waits is met again beside each term of its meet, and reads once for them all.
 	drove := c.drove
-	if !ctx.awaits || nil == ctx.pass || nil != drove && (drove.pass != ctx.pass || drove.root != ctx.root || !slices.Equal(drove.at, c.path)) {
+	if !ctx.awaits || nil == ctx.pass || nil != drove && (drove.pass != ctx.pass || drove.root != ctx.root ||
+		!slices.Equal(drove.at, c.path) || !slices.Equal(drove.view, c.heldView(ctx))) {
 		drove = nil
 	}
 	var ahead []Val
@@ -1235,7 +1251,7 @@ func (c *ConstraintVal) settle(peer Val, ctx *Ctx) Val {
 		// Driving a list or map moves it.
 		ctx.slot = slot
 		next := arg
-		waits := ctx.awaits && readsWaiting(ctx, arg)
+		waits := ctx.awaits && readsWaiting(ctx, arg, "must" == c.pending.atom && 0 == i)
 		behind = behind || waits
 		if nil != drove {
 			next = drove.args[i]
@@ -1339,7 +1355,8 @@ func (c *ConstraintVal) settle(peer Val, ctx *Ctx) Val {
 				c.ahead = &aheadArgs{c.path, keep}
 			}
 		}
-		if !settled || doubles {
+		// A must's condition is the value at its place, read on from pass to pass.
+		if (!settled || doubles) && "must" != c.pending.atom {
 			args, settled, moved = c.pending.args, false, false
 		}
 	}
@@ -1389,8 +1406,10 @@ func (c *ConstraintVal) settle(peer Val, ctx *Ctx) Val {
 		built = waiting()
 	}
 	built.drove = nil
+	built.awaited = ctx.awaits
+	built.behind = behind
 	if ctx.awaits && "must" != built.pending.atom {
-		built.drove = &drovenArgs{ctx.pass, ctx.root, built.path, driven}
+		built.drove = &drovenArgs{ctx.pass, ctx.root, built.path, built.heldView(ctx), driven}
 	}
 	if nil == peer || isTop(peer) {
 		return built
@@ -2697,7 +2716,8 @@ func (rv *RefVal) readsAt(place []string) bool {
 }
 
 // readsWaiting: whether a path in what is written, but for a name's, leads to a check that waits and stands beside no map.
-func readsWaiting(ctx *Ctx, v Val) bool {
+// A must() that `tries` it takes another must() as its condition.
+func readsWaiting(ctx *Ctx, v Val, tries bool) bool {
 	waits, tctx := false, trialCtx(ctx)
 	// What a template requires settles only when read, so its check waits for its fields alone.
 	var lead func(t Val) bool
@@ -2707,7 +2727,7 @@ func readsWaiting(ctx *Ctx, v Val) bool {
 		switch n := t.(type) {
 		case *ConstraintVal:
 			stands = true
-			waits = waits || nil != n.pending &&
+			waits = waits || nil != n.pending && !(tries && "must" == n.pending.atom) &&
 				(!expects || slices.ContainsFunc(n.pending.args, func(arg Val) bool { return readsOpen(ctx, arg) }))
 		case *MapVal, *ListVal, *DisjunctVal:
 			stands = true

@@ -871,6 +871,9 @@ func unifyRoot(root Val, ctx *Ctx) Val {
 		resultCycle(ctx, res)
 		unmadeMeets(ctx, res)
 	}
+	if ctx.awaits && nil != ctx.ownroot {
+		unmetWraps(ctx, res)
+	}
 	held := make([]string, 0, len(ctx.untaken))
 	for k := range ctx.untaken {
 		held = append(held, k)
@@ -928,32 +931,7 @@ func unmadeMeets(ctx *Ctx, root Val) {
 		whole := newFunc(mark.name, []Val{meet})
 		whole.path, whole.site = cp(at), mark.site
 
-		var out Val = whole
-		last, settle, still := "", false, false
-		maxcc := ctx.budgetPasses
-		if 0 == maxcc {
-			maxcc = 9
-		}
-		for cc := 0; cc < maxcc && DONE != out.Dc(); cc++ {
-			put(out)
-			pass := *ctx
-			pass.begins(cc)
-			pass.root, pass.err, pass.depth = tree, errs, 0
-			pass.ways, pass.bodies = map[wayKey]bool{}, map[string]Val{}
-			pass.settle, pass.still = settle, still
-			pass.untaken, pass.prov, pass.reads = nil, nil, nil
-			pass.slot = cp(at)
-			out = unite(&pass, out, top())
-			errs = pass.err
-			now := out.Canon()
-			same := last == now
-			if still && same {
-				break
-			}
-			still, settle, last = settle && same, same, now
-		}
-		put(out)
-		return out
+		return settleAt(ctx, &tree, &errs, whole, at, put, false)
 	}
 
 	var visit func(v Val, at []string, put func(Val))
@@ -997,6 +975,85 @@ func unmadeMeets(ctx *Ctx, root Val) {
 	for _, e := range errs {
 		ctx.adderr(e)
 	}
+}
+
+// settleAt drives a value where it stands in a settled tree, by passes of its own, until it changes no more.
+func settleAt(ctx *Ctx, tree *Val, errs *[]*NilVal, out Val, at []string, put func(Val), left bool) Val {
+	last, settle, still := "", false, false
+	maxcc := ctx.budgetPasses
+	if 0 == maxcc {
+		maxcc = 9
+	}
+	for cc := 0; cc < maxcc && DONE != out.Dc(); cc++ {
+		put(out)
+		pass := *ctx
+		pass.begins(cc)
+		pass.root, pass.err, pass.depth = *tree, *errs, 0
+		pass.ways, pass.bodies = map[wayKey]bool{}, map[string]Val{}
+		pass.settle, pass.still, pass.left = settle, still, left
+		pass.untaken, pass.prov, pass.reads = nil, nil, nil
+		pass.slot = cp(at)
+		out = unite(&pass, out, top())
+		*errs = pass.err
+		now := out.Canon()
+		same := last == now
+		if still && same {
+			break
+		}
+		still, settle, last = settle && same, same, now
+	}
+	put(out)
+	return out
+}
+
+// unmetWraps: under vet, a call around a bag that the data left out is made where it stands, as it is where they meet it.
+func unmetWraps(ctx *Ctx, root Val) {
+	var within func(bag Val, at []string)
+	visit := func(v Val, at []string, put func(Val)) {
+		switch v.(type) {
+		case *MapVal, *ListVal:
+			within(v, at)
+		default:
+			if reopen(v) {
+				settleAt(ctx, &root, &ctx.err, v, at, put, true)
+			}
+		}
+	}
+	within = func(bag Val, at []string) {
+		switch n := bag.(type) {
+		case *MapVal:
+			for _, k := range n.keys {
+				visit(n.peg[k], append(cp(at), k), func(w Val) { n.peg[k] = w })
+			}
+		case *ListVal:
+			for i := range n.peg {
+				visit(n.peg[i], append(cp(at), strconv.Itoa(i)), func(w Val) { n.peg[i] = w })
+			}
+		}
+	}
+	within(root, nil)
+}
+
+// reopen: does this value hold a call around a bag still to be made? A default is done once nothing moves, whatever its
+// value waits for, so what holds such a call is opened to be read again. Evaluation leaves a call unmade that holds a
+// must() or a check behind another, and a meet has met its peer, so those stay as they are.
+func reopen(v Val) bool {
+	f, call := v.(*FuncVal)
+	if isConjunct(v) || call && holdsUnread(f) {
+		return false
+	}
+	opened := call && wrapsBag(f, true)
+	terms := heldBy(v)
+	if p, starred := v.(*PrefVal); starred {
+		terms = []Val{p.peg}
+	}
+	for _, t := range terms {
+		opened = reopen(t) || opened
+	}
+	if opened {
+		v.setDc(0)
+	}
+	return opened
 }
 
 // residuePaths is the Go twin of the TS residuePaths (ts/src/unify.ts):

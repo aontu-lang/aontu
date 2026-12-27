@@ -72,6 +72,8 @@ class AontuContext {
   judged: boolean = false
   // The data are still to come, or meet the schema here: a check over a field with no value waits for one.
   awaits: boolean = false
+  // The data have left this place out: a call around a bag is made as where they meet it.
+  left: boolean = false
   _finds: [Val[], string][] = []
   member: boolean = false
   keeps: boolean = false
@@ -337,7 +339,7 @@ class AontuContext {
 
 
   // What reading these places depends on beside the tree: how the context reads, and what is held above them, or at all.
-  private view(places: string[]): any[] {
+  view(places: string[]): any[] {
     const it: any = this
     const reads = [it.settle, it.still, it.aside, it.tmpl, it.judged, it._starred, it._apart, it.argsnap, it.argseen,
       it.checkArg, it.member, it._callAt, it._meetsHeld, it._matchRead, it.feeds?.join('\u0000')]

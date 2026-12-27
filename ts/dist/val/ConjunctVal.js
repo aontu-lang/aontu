@@ -35,6 +35,8 @@ class ConjunctVal extends JunctionVal_1.JunctionVal {
         this.written = false;
         this.infix = false;
         this.own = false;
+        // The meet with its data that a default left unmade over the mark that is its value.
+        this.unmade = false;
         this.mark.type = !!spec.mark?.type;
         this.mark.hide = !!spec.mark?.hide;
         this.peg = (Array.isArray(this.peg) ? this.peg : [])
@@ -95,6 +97,7 @@ class ConjunctVal extends JunctionVal_1.JunctionVal {
         let val;
         let open = false;
         let unmet = false;
+        let unmade = false;
         let t0 = upeer[0];
         // next_term:
         for (let pI = 0; pI < upeer.length; pI++) {
@@ -143,6 +146,7 @@ class ConjunctVal extends JunctionVal_1.JunctionVal {
                 if (val.isConjunct && !moved &&
                     (true === val.left || !(t0.isDisjunct || t1.isDisjunct) || sameTerms(val, u0, u1))) {
                     open = open || true === val.waits;
+                    unmade = unmade || true === val.unmade;
                     outvals.push(t0);
                     t0 = t1;
                 }
@@ -170,6 +174,7 @@ class ConjunctVal extends JunctionVal_1.JunctionVal {
         else {
             out = new ConjunctVal({ peg: outvals, mark: { type: newtype, hide: newhide } }, ctx);
             out.own = this.own;
+            out.unmade = unmade;
             out.site.row = this.site.row;
             out.site.col = this.site.col;
             out.site.url = this.site.url;
@@ -220,6 +225,7 @@ class ConjunctVal extends JunctionVal_1.JunctionVal {
     clone(ctx, spec) {
         let out = super.clone(ctx, spec);
         out.own = this.own;
+        out.unmade = this.unmade;
         out.clash = this.clash;
         return out;
     }

@@ -42,6 +42,8 @@ type Ctx struct {
 	judged bool
 	// awaits: the data are still to come, or meet the schema here, so a check over a field with no value waits for one.
 	awaits bool
+	// left: the data have left this place out, so a call around a bag is made as where they meet it.
+	left bool
 	// finds: the trials a member is being found by.
 	finds []foundTrial
 	// member: a schema is tried, so what a check in it reads stands beside it, and leads back to nothing.

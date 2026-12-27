@@ -328,8 +328,13 @@ func (d *DisjunctVal) readArms(peer Val, ctx *Ctx, written *DisjunctVal) bool {
 	// An arm that waits for a check alone meets the peer as it is, once all has settled.
 	return !slices.ContainsFunc(arms, func(v Val) bool {
 		cj, meets := v.(*ConjunctVal)
-		return pends(v) && !(ctx.settle && meets && !slices.ContainsFunc(cj.peg, pends))
+		return pends(v) && !(ctx.settle && (meets && !slices.ContainsFunc(cj.peg, pends) || awaitsChecks(ctx, v)))
 	})
+}
+
+// awaitsChecks: under vet, a call around a bag that waits only for checks the data are to settle.
+func awaitsChecks(ctx *Ctx, v Val) bool {
+	return ctx.awaits && wrapsBag(v, true) && settledButChecks(v) && !holdsUnread(v)
 }
 
 // A default's parent type is no arm of the disjunction the default reaches (ruling 89).

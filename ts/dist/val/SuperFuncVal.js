@@ -12,6 +12,7 @@ const ListVal_1 = require("./ListVal");
 const DisjunctVal_1 = require("./DisjunctVal");
 const ScalarKindVal_1 = require("./ScalarKindVal");
 const top_1 = require("./top");
+const Val_1 = require("./Val");
 const aliasname_1 = require("../aliasname");
 class SuperFuncVal extends FuncBaseVal_1.FuncBaseVal {
     constructor(spec, ctx) {
@@ -127,6 +128,14 @@ function superOf(ctx, v) {
             return v.place(arms[0]);
         }
         return v.place(new DisjunctVal_1.DisjunctVal({ peg: arms }, ctx));
+    }
+    // A check that waits for the data beside a kind lifts as that kind does.
+    if (true === v.isConjunct && v.peg.some(Val_1.awaitedCheck)) {
+        const lift = v.peg.filter((t) => !(0, Val_1.awaitedCheck)(t)).map((t) => superOf(ctx, t))
+            .find((l) => true !== l.isTop);
+        if (undefined !== lift) {
+            return lift;
+        }
     }
     if (true === v.isConstraint) {
         if (null != v.kind) {

@@ -11,7 +11,7 @@ import { makeNilErr } from './err'
 import { findAt } from './val/RelateFuncVal'
 import { namesNothing } from './val/PrefVal'
 import { given, heldToMatch } from './val/MatchFuncVal'
-import { pendingMarkWrapper } from './val/Val'
+import { heldBy, holdsUnread, pendingMarkWrapper } from './val/Val'
 import { resultCycle } from './cycle'
 import { cmpCodePoint } from './keyorder'
 import { addressPath, linkAt, parseAddress } from './val/PathVal'
@@ -23,7 +23,7 @@ import { ListVal } from './val/ListVal'
 import { MapVal } from './val/MapVal'
 import { keyTable } from './val/BagVal'
 import { holdsReread, landedAt } from './val/RefVal'
-import { WRAPPERS, trialUnify } from './val/FuncBaseVal'
+import { WRAPPERS, trialUnify, wrapsBag } from './val/FuncBaseVal'
 import { waitsOnHole } from './val/PlaceVal'
 import { expandAliases } from './alias'
 import { riderText, rides, unionDecls, unionRecords, unionVia } from './rider'
@@ -566,7 +566,7 @@ function residuePaths(v: Val, max: number): string[] {
 // made here where it stands, for its errors alone.
 function unmadeMeets(uctx: AontuContext, root: Val): void {
   const err: any[] = []
-  let tree: any = root
+  const tree: Val[] = [root]
 
   const bare = (t: any): Val => true === t.isFunc && pendingMarkWrapper(t) ? bare(t.peg[0]) : t
 
@@ -574,28 +574,9 @@ function unmadeMeets(uctx: AontuContext, root: Val): void {
     const terms = cj.peg.map((t: any) => bare(t).clone(uctx, { dup: true, path: at }))
     const meet = new ConjunctVal({ peg: terms, path: at } as any, uctx)
     const mark = cj.peg.find(pendingMarkWrapper)
-    let out: Val = mark.make(uctx, { peg: [meet], path: at })
+    const out: Val = mark.make(uctx, { peg: [meet], path: at })
     out.site = mark.site
-    let last: string | undefined
-    for (let cc = 0, settle = false, still = false; cc < uctx.budget.passes && DONE !== out.dc; cc++) {
-      put(out)
-      let ctx: any = uctx.clone({ root: tree, err })
-      Object.assign(ctx, { settle, still, explain: null, untaken: undefined, prov: undefined, reads: undefined })
-      ctx.begins(cc)
-      for (const key of at) {
-        ctx = ctx.descend(key)
-      }
-      out = unite(ctx, out, top(), 'unmade')
-      const same = last === out.canon
-      if (still && same) {
-        break
-      }
-      still = settle && same
-      settle = same
-      last = out.canon
-    }
-    put(out)
-    return out
+    return settleAt(uctx, tree, err, out, at, put, false)
   }
 
   const within = (v: any, at: string[]): void => {
@@ -628,8 +609,73 @@ function unmadeMeets(uctx: AontuContext, root: Val): void {
     }
   }
 
-  visit(root, [], (v: Val) => { tree = v })
+  visit(root, [], (v: Val) => { tree[0] = v })
   err.forEach((e: any) => uctx.adderr(e))
+}
+
+
+// Drives a value where it stands in a settled tree, by passes of its own, until it changes no more.
+function settleAt(
+  uctx: AontuContext, tree: Val[], err: any[], out: Val, at: string[], put: (v: Val) => void, left: boolean
+): Val {
+  let last: string | undefined
+  for (let cc = 0, settle = false, still = false; cc < uctx.budget.passes && DONE !== out.dc; cc++) {
+    put(out)
+    let ctx: any = uctx.clone({ root: tree[0], err })
+    Object.assign(ctx, { settle, still, left, explain: null, untaken: undefined, prov: undefined, reads: undefined })
+    ctx.begins(cc)
+    for (const key of at) {
+      ctx = ctx.descend(key)
+    }
+    out = unite(ctx, out, top(), 'unmade')
+    const same = last === out.canon
+    if (still && same) {
+      break
+    }
+    still = settle && same
+    settle = same
+    last = out.canon
+  }
+  put(out)
+  return out
+}
+
+
+// Under vet, a call around a bag that the data left out is made where it stands, as it is where they meet it.
+function unmetWraps(uctx: AontuContext, root: any): void {
+  const isBag = (v: any): boolean => true === v.isMap || true === v.isList
+  const within = (bag: any, at: string[]): void => {
+    for (const key of Object.keys(bag.peg)) {
+      const v = bag.peg[key]
+      if (isBag(v)) {
+        within(v, [...at, key])
+      }
+      else if (reopen(v)) {
+        settleAt(uctx, [root], uctx.err, v, [...at, key], (w: Val) => { bag.peg[key] = w }, true)
+      }
+    }
+  }
+  if (isBag(root)) {
+    within(root, [])
+  }
+}
+
+
+// Whether a value holds a call around a bag still to be made. A default is done once nothing moves, whatever its value
+// waits for, so what holds such a call is opened to be read again. Evaluation leaves a call unmade that holds a must()
+// or a check behind another, and a meet has met its peer, so those stay as they are.
+function reopen(v: any): boolean {
+  if (true === v.isConjunct || (true === v.isFunc && holdsUnread(v))) {
+    return false
+  }
+  let opened = true === v.isFunc && wrapsBag(v, true)
+  for (const t of true === v.isPref ? [v.peg] : heldBy(v) ?? []) {
+    opened = reopen(t) || opened
+  }
+  if (opened) {
+    v.dc = 0
+  }
+  return opened
 }
 
 
@@ -964,6 +1010,9 @@ class Unify {
         heldToMatch(uctx, res)
         resultCycle(uctx, res)
         unmadeMeets(uctx, res)
+      }
+      if (uctx.awaits && null != uctx._ownroot) {
+        unmetWraps(uctx, res)
       }
       for (const k of [...untaken.keys()].sort(cmpCodePoint)) {
         const u = untaken.get(k)

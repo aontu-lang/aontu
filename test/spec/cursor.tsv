@@ -351,10 +351,11 @@ members-none-reference-as-a-key	members	a: { b: 1, .: 2 }\n	0:12	null
 members-none-unparsed	members	a: { b: 1 }\nx: $.a.\ny: )\n	1:7	null
 members-none-include-as-a-key	members	a: @"__FIXTURES__/cursor_num.aontu"\nx: 1\n	1:1	null
 members-none-past-the-end	members	a: 1\n	5:0	null
-# A document that writes an include as a key answers nothing, nor does
-# one the parser throws on, rather than refusing.
+# A document that writes an include as a key answers nothing.
 describe-include-as-a-key	describe	a: @"__FIXTURES__/cursor_num.aontu"\n: 1\n	0:0	null
-describe-parser-throws	describe	x: pack($.xs, .q, "a")\n	3:0	null
+# A path that is a call's first argument, with another path after it.
+describe-path-first-in-a-call-before-another-path	describe	xs: {k: {q: "p"}}\nx: pack($.xs, .q, "a")\n	1:8	{"canon":"{\\"k\\":{\\"q\\":\\"p\\"}}","descriptions":[],"kind":"map","path":["xs"],"range":{"end":{"character":12,"line":1},"start":{"character":8,"line":1}},"titles":[]}
+describe-key-of-a-call-over-two-paths-and-no-source	describe	x: pack($.xs, .q, "a")\n	0:0	{"canon":"nil","descriptions":[],"kind":"error","path":["x"],"range":{"end":{"character":1,"line":0},"start":{"character":0,"line":0}},"titles":[]}
 # LS5: the outline of what a document WRITES, as both language servers
 # answer textDocument/documentSymbol. Columns: name<TAB>symbols<TAB>src<TAB>expect,
 # expect the tree of symbols, each its name, its LSP SymbolKind, the range

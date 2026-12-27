@@ -32,8 +32,9 @@ import {
 } from './top'
 
 import { TRIAL_NIL } from '../val/NilVal'
+import { holdsUnread, settledButChecks } from '../val/Val'
 import { PrefVal, freshPeer, prefInnerPeg, strayIn } from '../val/PrefVal'
-import { offKind, trialUnify } from '../val/FuncBaseVal'
+import { offKind, trialUnify, wrapsBag } from '../val/FuncBaseVal'
 import { holdsReread, reads } from '../val/RefVal'
 import { armAdmits } from '../val/admission'
 import { JunctionVal } from '../val/JunctionVal'
@@ -312,7 +313,8 @@ class DisjunctVal extends JunctionVal {
     this.peg = arms
     this.prefsRanked = false
     // An arm that waits for a check alone meets the peer as it is, once all has settled.
-    return !arms.some((v: any) => pends(v) && !(true === ctx.settle && true === v.isConjunct && !v.peg.some(pends)))
+    return !arms.some((v: any) => pends(v) && !(true === ctx.settle &&
+      ((true === v.isConjunct && !v.peg.some(pends)) || awaitsChecks(ctx, v))))
   }
 
 
@@ -447,6 +449,12 @@ class DisjunctVal extends JunctionVal {
     const prefs = this.peg.filter((v: Val) => v instanceof PrefVal) as PrefVal[]
     return 0 === prefs.length ? this.peg[0] : prefs.reduce((best, p) => p.rank < best.rank ? p : best)
   }
+}
+
+
+// Under vet, a call around a bag that waits only for checks the data are to settle.
+function awaitsChecks(ctx: AontuContext, v: any): boolean {
+  return ctx.awaits && wrapsBag(v, true) && settledButChecks(v) && !holdsUnread(v)
 }
 
 

@@ -1089,6 +1089,11 @@ const lsp_server_1 = require("../dist/lsp-server");
     (0, node_test_1.test)('a-colon-at-the-start-has-no-key-before-it', () => {
         Assert.strictEqual((0, cursor_1.keySpan)(': 1', 2, 'a'), undefined);
     });
+    (0, node_test_1.test)('a-text-the-parser-throws-on-has-no-answer', () => {
+        // A meet too long for the parser's stack, which throws where it should refuse.
+        const long = 'x: ' + '1 & '.repeat(40000) + '1\n';
+        Assert.strictEqual((0, cursor_1.describeAt)(long, { line: 0, character: 0 }), undefined);
+    });
     (0, node_test_1.test)('the-walk-visits-a-shared-value-once-and-steps-over-nothing', () => {
         const one = { isVal: true, site: { row: 1, col: 1, src: '1', url: '' } };
         const both = {

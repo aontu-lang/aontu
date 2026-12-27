@@ -924,9 +924,11 @@ export function vet(
           generalUrl: schemaUrl, specificUrl: schemaUrl,
           groot: schemaVal, sroot: schemaVal, pairs: newPairs(),
         }
-        // An alternative that waits for the data may yet admit the default.
-        const admitted = rest.some(
-          (m: any) => overOpen(m) || holds(m, waits) || 'yes' === subsumeNode(state, path, m, d))
+        // An alternative that waits for the data may yet admit a default it doesn't refuse.
+        const admitted = rest.some((m: any) => {
+          const r = subsumeNode(state, path, m, d)
+          return 'yes' === r || ('no' !== r && (overOpen(m) || holds(m, waits)))
+        })
         if (!admitted && 0 < rest.length) {
           const { site } = writtenIn(d)
           lintFindings.push(pointed({

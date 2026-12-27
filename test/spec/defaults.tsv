@@ -140,3 +140,6 @@ defaults-equal-ranks-of-another-kind-refuse	errc	a:*1\na:*"a"	empty
 defaults-container-ranks-stronger-first	gens	a: x: *{p:1}\na: x: **{p:1}	{"a":{"x":{"p":1}}}
 defaults-container-ranks-stronger-second	gens	a: x: **{p:1}\na: x: *{p:1}	{"a":{"x":{"p":1}}}
 defaults-container-same-rank-clash	errc	a: x: *{p:1}\na: x: *{p:2}	pref_rank_clash
+defaults-hidden-map-with-a-check-met-with-an-empty-map	errc	x: *hide({a: integer, b: min(.a)})\nx: {}	conjunct
+defaults-typed-map-with-a-check-met-with-a-member-missing	errc	x: *type({a: integer, b: min(.a)})\nx: {b: 2}	conjunct
+defaults-path-to-a-sealed-map-met-with-a-map-and-a-scalar	errc	t: type(close({a: integer, b: min(.a)}) & {a: integer})\nx: *$.t\nx: 5	empty

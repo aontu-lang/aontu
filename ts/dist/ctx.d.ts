@@ -51,6 +51,7 @@ declare class AontuContext {
     tmpl: boolean;
     judged: boolean;
     awaits: boolean;
+    left: boolean;
     _finds: [Val[], string][];
     member: boolean;
     keeps: boolean;
@@ -149,7 +150,7 @@ declare class AontuContext {
     around(own: any[]): any[];
     asks(at: string): boolean;
     asksBack(at: string): void;
-    private view;
+    view(places: string[]): any[];
     clone(cfg: {
         root?: Val;
         path?: string[];

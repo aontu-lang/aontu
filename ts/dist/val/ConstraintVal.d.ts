@@ -110,12 +110,15 @@ declare class ConstraintVal extends FeatureVal {
         pass: object;
         root?: Val;
         at: string;
+        view: any[];
         args: any[];
     };
     ahead?: {
         at: string;
         args: any[];
     };
+    awaited?: boolean;
+    behind?: boolean;
     kept?: 'place' | 'data';
     admits?: string[];
     asked?: string;

@@ -1,7 +1,7 @@
 "use strict";
 /* Copyright (c) 2022-2025 Richard Rodger, MIT License */
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.EMPTY_ERR = exports.SPREAD = exports.DONE = exports.Val = void 0;
+exports.waitingCheck = exports.termsOf = exports.settledButChecks = exports.keptCheck = exports.holdsUnread = exports.holdsKept = exports.heldBy = exports.awaitedCheck = exports.WRAPPERS = exports.EMPTY_ERR = exports.SPREAD = exports.DONE = exports.Val = void 0;
 exports.pendingMarkWrapper = pendingMarkWrapper;
 exports.spreadId = spreadId;
 exports.empty = empty;
@@ -9,6 +9,7 @@ exports.landing = landing;
 exports.noteUntaken = noteUntaken;
 exports.repathInstance = repathInstance;
 exports.spreadWaits = spreadWaits;
+exports.starMark = starMark;
 const node_util_1 = require("node:util");
 const site_1 = require("../site");
 const provenance_1 = require("../provenance");
@@ -432,6 +433,40 @@ function pendingMarkWrapper(v) {
     }
     return false;
 }
+const WRAPPERS = new Set(['meta', 'deprecate', 'ident', 'type', 'hide', 'close', 'open']);
+exports.WRAPPERS = WRAPPERS;
+// What a map, a list, a meet, a rider, a mark or a seal holds.
+const termsOf = (v) => true === v.isMap || true === v.isList || true === v.isConjunct ? Object.values(v.peg) :
+    true === v.isFunc && WRAPPERS.has(v.funcname()) ? v.peg : undefined;
+exports.termsOf = termsOf;
+const heldBy = (v) => true === v.isDisjunct ? v.peg : termsOf(v);
+exports.heldBy = heldBy;
+const keptCheck = (v) => undefined !== v.kept;
+exports.keptCheck = keptCheck;
+// A check that vet left waiting for the data.
+const awaitedCheck = (v) => true === v.isConstraint && null != v.pending && true === v.awaited;
+exports.awaitedCheck = awaitedCheck;
+const waitingCheck = (v) => keptCheck(v) || awaitedCheck(v);
+exports.waitingCheck = waitingCheck;
+const holdsKept = (v) => waitingCheck(v) || true === heldBy(v)?.some(holdsKept);
+exports.holdsKept = holdsKept;
+const settledButChecks = (v) => true === v.done || waitingCheck(v) || true === heldBy(v)?.every(settledButChecks);
+exports.settledButChecks = settledButChecks;
+const holdsAwaited = (v) => awaitedCheck(v) || true === heldBy(v)?.some(holdsAwaited);
+// A must() among what it holds, or a check behind another: evaluation leaves both unread too.
+const holdsUnread = (v) => (true === v.isConstraint && null != v.pending &&
+    ('must' === v.pending.atom || true === v.behind)) || true === heldBy(v)?.some(holdsUnread);
+exports.holdsUnread = holdsUnread;
+// A default whose value is a mark that vet left waiting only for checks no data settled. Evaluation makes that mark,
+// so the default is hidden as it is there.
+function starMark(v) {
+    let f = v;
+    while (true === f?.isPref) {
+        f = f.peg;
+    }
+    return true === v.isPref && (true === f.isTypeFunc || true === f.isHideFunc) && !f.done &&
+        holdsAwaited(f) && settledButChecks(f) && !holdsUnread(f);
+}
 const untakenKey = (at, to) => at.join('\u0000') + '\u0000\u0000' + (to ?? ['\u0000']).join('\u0000');
 // One record to a path and its place, whichever match holds it.
 function noteUntaken(untaken, ref, at) {
@@ -457,5 +492,5 @@ function empty(o) {
     return ((Array.isArray(o) && 0 === o.length)
         || (null != o && 'object' === typeof o && 0 === Object.keys(o).length)
         || false);
-} /* node:coverage ignore next 21 */
+} /* node:coverage ignore next 31 */
 //# sourceMappingURL=Val.js.map

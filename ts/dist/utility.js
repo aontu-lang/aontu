@@ -10,6 +10,7 @@ exports.collectDeprecations = collectDeprecations;
 exports.walkBagVals = walkBagVals;
 exports.deprecationMessage = deprecationMessage;
 exports.formatPath = formatPath;
+exports.markHeld = markHeld;
 exports.walk = walk;
 exports.walkPrefs = walkPrefs;
 exports.explainOpen = explainOpen;
@@ -188,6 +189,19 @@ function formatExplain(t, d) {
         return indent + t;
     }
 }
+// Marks a value and what it holds, but for what a check in it reads: a marked path would mark the field it leads to.
+function markHeld(v, mark) {
+    const read = new Set();
+    walk(v, (_key, val, parent) => {
+        if (true === parent?.isConstraint || read.has(parent)) {
+            read.add(val);
+        }
+        else {
+            val.mark[mark] = true;
+        }
+        return val;
+    });
+}
 // The walk stops at a preference, whose value is a Val, so a pass over a copy steps into it here.
 function walkPrefs(v, fn) {
     return walk(v, (key, val) => {
@@ -211,5 +225,5 @@ function items(o) {
     else {
         return [];
     }
-} /* node:coverage ignore next 22 */
+} /* node:coverage ignore next 23 */
 //# sourceMappingURL=utility.js.map

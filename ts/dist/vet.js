@@ -692,8 +692,11 @@ function vet(schemaSrc, dataSrc, opts) {
                     generalUrl: schemaUrl, specificUrl: schemaUrl,
                     groot: schemaVal, sroot: schemaVal, pairs: (0, subsume_1.newPairs)(),
                 };
-                // An alternative that waits for the data may yet admit the default.
-                const admitted = rest.some((m) => (0, unify_1.overOpen)(m) || (0, unify_1.holds)(m, waits) || 'yes' === (0, subsume_1.subsumeNode)(state, path, m, d));
+                // An alternative that waits for the data may yet admit a default it doesn't refuse.
+                const admitted = rest.some((m) => {
+                    const r = (0, subsume_1.subsumeNode)(state, path, m, d);
+                    return 'yes' === r || ('no' !== r && ((0, unify_1.overOpen)(m) || (0, unify_1.holds)(m, waits)));
+                });
                 if (!admitted && 0 < rest.length) {
                     const { site } = writtenIn(d);
                     lintFindings.push(pointed({

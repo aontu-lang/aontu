@@ -13,7 +13,7 @@ import {
 import { makeNilErr } from '../err'
 
 import {
-  walk,
+  markHeld,
 } from '../utility'
 
 
@@ -50,11 +50,7 @@ class TypeFuncVal extends FuncBaseVal {
     let out = args[0] ?? makeNilErr(ctx, 'arg', this)
     if (!out.isNil) {
       out = out.clone(ctx)
-
-      walk(out, (_key: string | number | undefined, val: Val) => {
-        val.mark.type = true
-        return val
-      })
+      markHeld(out, 'type')
     }
 
     return out

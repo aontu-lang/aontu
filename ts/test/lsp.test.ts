@@ -38,7 +38,7 @@ import {
 import { srcPath } from './srcpath'
 import { IntegerVal } from '../dist/val/IntegerVal'
 import {
-  actionsAt, fileRefusal, parsedTexts, hitsOf, keySpan, mapAt, renameAt, renameEntries, symbolTree,
+  actionsAt, describeAt, fileRefusal, parsedTexts, hitsOf, keySpan, mapAt, renameAt, renameEntries, symbolTree,
 } from '../dist/cursor'
 import { trimCheck } from '../dist/trim'
 
@@ -1275,6 +1275,12 @@ describe('lsp-cursor', () => {
 
   test('a-colon-at-the-start-has-no-key-before-it', () => {
     Assert.strictEqual(keySpan(': 1', 2, 'a'), undefined)
+  })
+
+  test('a-text-the-parser-throws-on-has-no-answer', () => {
+    // A meet too long for the parser's stack, which throws where it should refuse.
+    const long = 'x: ' + '1 & '.repeat(40000) + '1\n'
+    Assert.strictEqual(describeAt(long, { line: 0, character: 0 }), undefined)
   })
 
   test('the-walk-visits-a-shared-value-once-and-steps-over-nothing', () => {

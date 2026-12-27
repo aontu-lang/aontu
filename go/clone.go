@@ -344,7 +344,7 @@ func clonePathKind(v Val, path []string, deep bool) Val {
 	case *ConjunctVal:
 		out := newConjunct(nil)
 		out.dc = n.dc
-		out.own = n.own
+		out.own, out.unmade = n.own, n.unmade
 		out.clash = n.clash
 		out.path = overlayPath(path, n.path)
 		copyMarks(out, n)
