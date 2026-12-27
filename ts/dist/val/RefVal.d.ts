@@ -2,9 +2,13 @@ import type { Val, ValSpec } from '../type';
 import { AontuContext } from '../ctx';
 import { FeatureVal } from './FeatureVal';
 declare function holdsReread(v: any, made?: boolean): boolean;
+declare function asRead(v: any, arm?: boolean): void;
 declare const reads: (v: any) => boolean;
 declare function asData(v: any, back?: boolean): Val;
+declare function rereadAt(ctx: AontuContext, v: any, path: string[], made?: boolean, root?: string[]): Val;
+declare function pendingCall(v: any): boolean;
 declare function byPlace(v: Val): boolean;
+declare function lentAny(t: any): boolean;
 declare function meetTemplates(a: Val, b: Val, ctx: AontuContext, why: string): Val;
 declare function member(v: any, part: any): any;
 declare function landPaths(tmpl: Val, base: string[]): void;
@@ -29,6 +33,8 @@ declare class RefVal extends FeatureVal {
     fdepth: number;
     unbound: boolean;
     written: number;
+    back?: boolean;
+    across?: boolean;
     constructor(spec: {
         peg: any[];
         absolute?: boolean;
@@ -44,6 +50,8 @@ declare class RefVal extends FeatureVal {
     private residual;
     detectRefCycle(ctx: AontuContext): boolean;
     plainRefPath(at?: string[] | null): string[] | undefined;
+    fromTop(to: string[]): void;
+    keeps(place: string[]): number;
     counts(own: number): (at: number) => number | undefined;
     scope(at?: string[] | null): string[];
     samePath(peer: any): boolean;
@@ -58,4 +66,4 @@ declare class RefVal extends FeatureVal {
     gen(ctx: AontuContext): undefined;
     inspection(): string;
 }
-export { asData, byPlace, holdsReread, landPaths, landedAt, landsOnly, member, meetTemplates, reads, RefVal, };
+export { asData, byPlace, holdsReread, landPaths, landedAt, landsOnly, member, lentAny, meetTemplates, reads, asRead, pendingCall, rereadAt, RefVal, };

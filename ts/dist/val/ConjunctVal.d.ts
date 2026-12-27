@@ -22,7 +22,7 @@ declare class ConjunctVal extends JunctionVal {
     gen(ctx?: AontuContext): any;
 }
 declare const bareDirective: (t: any) => boolean;
-declare function sealsMade(ctx: AontuContext, child: Val): Val;
+declare function sealsMade(ctx: AontuContext, child: Val, lent: boolean): Val;
 declare const sealish: (t: any) => boolean;
 declare function holdsRef(v: any, relative?: boolean, driven?: boolean): boolean;
 declare function placeTerms(t: any): Val[];

@@ -790,3 +790,10 @@ func TestVetAnchoredRefusalNamesOnePlace(t *testing.T) {
 		}
 	}
 }
+
+func TestVetPlacesACheckOverAMapOnceInACopy(t *testing.T) {
+	report := Vet("U: close({&: {a: must({q: 1}, \"m\")}, b?: {}})\nx: copy($.U)", "x: {b: {a: {q: 2}}}", nil)
+	if 1 != len(report.Findings) || "$.x.b.a" != report.Findings[0].Path {
+		t.Fatalf("got %+v", report.Findings)
+	}
+}

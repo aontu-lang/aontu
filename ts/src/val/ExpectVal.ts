@@ -55,14 +55,13 @@ class ExpectVal extends FeatureVal {
       const peeru = unite(te ? ctx.clone({ explain: ec(te, 'EXPECT') }) : ctx,
         undefined === other ? peer : other.peg, this.peg, 'expect-self')
 
-      const theirs = undefined === other ? peer : other.peer
-      const acc = undefined === this.peer || undefined === theirs ? this.peer ?? theirs :
-        unite(te ? ctx.clone({ explain: ec(te, 'PEER') }) : ctx, this.peer, theirs, 'expect-peer')
-
       if (peeru.isGenable) {
         out = peeru
       }
       else {
+        const theirs = undefined === other ? peer : other.peer
+        const acc = undefined === this.peer || undefined === theirs ? this.peer ?? theirs :
+          unite(te ? ctx.clone({ explain: ec(te, 'PEER') }) : ctx, this.peer, theirs, 'expect-peer')
         const e = new ExpectVal({ peg: peeru }, ctx)
         e.key = this.key
         e.parent = this.parent

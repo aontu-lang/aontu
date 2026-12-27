@@ -2478,6 +2478,11 @@ theorem checkSuperWith_judge {v : Val} (h : v.CheckableA) :
     | move n => exact .ride (ihv j hu.ride)
     | opened => exact .ride (ihv j hu.ride)
     | void => exact .ride (ihv j hu.ride)
+    | metadata =>
+      simp only [checkSuperWith, Val.super]
+      split
+      · exact .ride (ihv j hu.ride)
+      · exact ihv j hu.ride
     | _ => exact ihv j hu.ride
   | @link v t _ _ ihv _ => intro j hu; exact ihv j hu.link
   | @alias k =>

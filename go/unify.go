@@ -784,16 +784,17 @@ func unifyRoot(root Val, ctx *Ctx) Val {
 		sawPrev := false
 		lastCanon := ""
 		sawLast := false
-		settle, still := false, false
-		for cc := 0; cc < maxcc && res.Dc() != DONE; cc++ {
+		// A pass that changes nothing spends no budget, or a value could stop short of its settling.
+		moved, quiet := 0, 0
+		for cc := 0; moved < maxcc && (cc < maxcc || quiet < 3) && res.Dc() != DONE; cc++ {
 			ctx.root = res
 			ctx.depth = 0
 			ctx.log = nil
 			ctx.begins(cc)
 			ctx.ways, ctx.bodies = map[wayKey]bool{}, map[string]Val{}
-			ctx.settle, ctx.still = settle, still
+			ctx.settle, ctx.still = 0 < quiet, 1 < quiet
 
-			if cc == maxcc-1 {
+			if maxcc-1 <= cc {
 				if sawLast {
 					prevCanon = lastCanon
 				} else {
@@ -806,9 +807,11 @@ func unifyRoot(root Val, ctx *Ctx) Val {
 
 			if res.Dc() != DONE {
 				nowCanon := res.Canon()
-				same := sawLast && lastCanon == nowCanon
-				still = settle && same
-				settle = same
+				if sawLast && lastCanon == nowCanon {
+					quiet++
+				} else {
+					moved, quiet = moved+1, 0
+				}
 				lastCanon = nowCanon
 				sawLast = true
 			}

@@ -10,6 +10,7 @@ const utility_1 = require("../utility");
 const err_1 = require("../err");
 const top_1 = require("./top");
 const RefVal_1 = require("./RefVal");
+const RecurseVal_1 = require("./RecurseVal");
 const ConjunctVal_1 = require("./ConjunctVal");
 const NilVal_1 = require("./NilVal");
 const BagVal_1 = require("./BagVal");
@@ -21,7 +22,8 @@ const provenance_1 = require("../provenance");
 const walk_1 = require("../walk");
 const PathVal_1 = require("./PathVal");
 function spreadSnapKey(cj) {
-    return cj.spelling + '~' + cj.site.url + '~' + cj.site.row + ':' + cj.site.col;
+    return [cj.spelling, cj.site.url, cj.site.row + ':' + cj.site.col,
+        ...(0, RecurseVal_1.isRelative)(cj) ? [].concat(cj.plainRefPath()) : []].join('~');
 }
 function snapshotRefSpread(cj, ctx) {
     let snapmap = ctx.snapmap;
@@ -43,6 +45,10 @@ function snapshotRefSpread(cj, ctx) {
         if (tgt && tgt.isTypeFunc)
             tgt = tgt.peg?.[0];
         if (tgt && (0, Val_1.pendingMarkWrapper)(tgt)) {
+            return undefined;
+        }
+        // A relative path back to its own template is a recursion, which each member reads.
+        if (tgt && (0, RecurseVal_1.isRelative)(cj) && false !== (0, RecurseVal_1.leadsBack)(ctx, cj, tgt, cj.plainRefPath())) {
             return undefined;
         }
         // Only snapshot a found, path-dependent target. If the target is not
@@ -131,6 +137,7 @@ class MapVal extends BagVal_1.BagVal {
         out.copied = alone || this.copied === peer.copied ? this.copied : undefined;
         out.closed = this.closed;
         out.dirSealed = this.dirSealed && (true !== peer.closed || true === peer.dirSealed);
+        (0, SealVal_1.joinSeals)(out, this, peer);
         // A member any term holds open stays open, whichever side holds it.
         out.opened = this.opened || true === peer.opened;
         out.optionalKeys = [...this.optionalKeys];
@@ -147,7 +154,6 @@ class MapVal extends BagVal_1.BagVal {
                 out = peer.unify(this, te ? ctx.clone({ explain: (0, utility_1.ec)(te, 'PMC') }) : ctx);
                 exit = true;
             }
-            // ensure determinism of unification
             else if (this.closed && peer.closed) {
                 const peerkeys = Object.keys(peer.peg);
                 const selfkeys = Object.keys(this.peg);
@@ -176,7 +182,6 @@ class MapVal extends BagVal_1.BagVal {
                 if (snap)
                     spread_cj = snap;
             }
-            // Always unify own children first
             for (let key in this.peg) {
                 const child = this.peg[key];
                 const declared = this.aliasKeys.includes(key);
@@ -202,6 +207,11 @@ class MapVal extends BagVal_1.BagVal {
                 }
                 else if (!met && (member.isAbsent || (0, BagVal_1.undecided)(member))) {
                     oval = member;
+                }
+                // A default's parent type has no template, and the peer's member met it.
+                else if (!met && (0, RefVal_1.lentAny)(this.spread.cj) && peer instanceof MapVal &&
+                    peer.peg[key]?._spr === (0, Val_1.spreadId)(spread_cj)) {
+                    oval = child;
                 }
                 else {
                     // No spread: the shared top, which nothing writes on.
@@ -260,7 +270,7 @@ class MapVal extends BagVal_1.BagVal {
                     let child = out.peg[peerkey];
                     const peerctx = ctx.descend(peerkey);
                     if (this.closed && undefined !== child) {
-                        child = out.peg[peerkey] = (0, ConjunctVal_1.sealsMade)(peerctx, (0, SealVal_1.sealChild)(peerctx, child, this.dirSealed));
+                        child = out.peg[peerkey] = (0, ConjunctVal_1.sealsMade)(peerctx, (0, SealVal_1.sealChild)(peerctx, child, this.dirSealed, undefined, this.lent), this.lent);
                     }
                     let oval = out.peg[peerkey] =
                         undefined === child
@@ -331,7 +341,7 @@ class MapVal extends BagVal_1.BagVal {
             }
             if (!out.isNil && out.closed) {
                 for (const key of Object.keys(out.peg)) {
-                    out.peg[key] = (0, SealVal_1.sealChild)(ctx.descend(key), out.peg[key], out.dirSealed);
+                    out.peg[key] = (0, SealVal_1.sealChild)(ctx.descend(key), out.peg[key], out.dirSealed, undefined, out.lent);
                 }
             }
             if (!out.isNil) {
@@ -370,6 +380,10 @@ class MapVal extends BagVal_1.BagVal {
         out.closed = this.closed;
         out.opened = this.opened;
         out.dirSealed = this.dirSealed;
+        out.lent = this.lent;
+        out.dirUnder = this.dirUnder;
+        out.openUnder = this.openUnder;
+        out.reshut = this.reshut;
         out.isData = this.isData;
         out.optionalKeys = [...this.optionalKeys];
         out.aliasKeys = [...this.aliasKeys];

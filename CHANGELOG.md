@@ -585,6 +585,50 @@ A finding on a value beside a check that waits names the place where the
 check is written, and so does one on a choice that the check emptied. It
 used to name no file, line or column for either.
 
+### A default over a recursive name takes data of its parent type at any depth
+
+Both engines (ruling 169, #1315). A lone default takes the data its value
+takes, or those its parent type takes. Where the default holds a recursive
+name, the engines left the parent type an unmade `super()` call, so data
+that override the default stayed `incomplete` with `mapval_no_gen`,
+whatever they held. The parent type of a recursive name is each level's own
+parent type now: the name unfolds one level where the data reach it, and
+that level is lifted. With `%t = {k: 1, b?: %t}` and `x: *{a: %t}`,
+`aontu vet` in its default mode answers:
+
+| Data | 0.77.1 | Now |
+|---|---|---|
+| `{"x": {"a": {"k": 2}}}` | `incomplete` | `valid` |
+| `{"x": {"a": {"k": 2, "b": {"k": 3}}}}` | `incomplete` | `valid` |
+| `{"x": {"a": {"b": {"k": 2}}}}` | `incomplete` | `incomplete`, for the `k` that `a` lacks |
+| `{"x": {"a": {"b": 1}}}` | `incomplete` | `invalid` |
+
+The same holds for a recursion in a list or a template, in an arm of a
+choice, through a second name, and through a path to a recursive `type()`.
+A recursive name as the template of a list the default holds, as in
+`x: *{a: [&: %t]}`, took any element, and refuses one outside its parent
+type. So does a list's template that names no recursion, by a name or by a
+path. With `%u = {k: 1}` and `x: *{a: [&: %u]}`, the data
+`{"x": {"a": [{"k": "s"}]}}` were `valid`, and are `invalid` now, as they
+were where the document writes `[&: {k: 1}]`. In `x: *{v: 1, k?: [&: $.x]}`,
+whose template names the place it stands in, elements under `x.k` were
+`valid` and are `incomplete`, as members are for `k?: $.x`. An optional
+member of a default that holds a map with such a template may be left out of
+the data, where the engines made it required. `aontu subsume` compares two such defaults by what the names lift to,
+where it called any two with names spelled alike equal. What `super($.N)`
+prints, and what it takes where a document writes it, stay as they were.
+
+The definition moves with the engines. It read the parent type of a
+recursive name as the name itself, so it refused each overriding value
+above, and now declares it as a name whose body is lifted level by level.
+A default directly inside another, over a name or a path, as in
+`x: *{a: *%t}`, was lifted twice there and is lifted once, as both engines
+lift it. The generated rows are `dl0` on in `test/spec/def-path.tsv`.
+
+Rows: `pref-lone-recursive-*` in `test/spec/pref.tsv`. Two rows of
+`test/spec/recursion.tsv` report the refusal as `empty`, at the default,
+where they reported `mapval_no_gen`.
+
 ### A call reads its arguments as written
 
 Both engines. TypeScript threw `RangeError: Maximum call stack size
@@ -749,6 +793,314 @@ The one document `x: *{a: number, b: .a} & {a: 5, b: 2.5}` evaluates in
 all three. A member the default lacks is still the other terms' to
 supply. The rows from `ba828` on of `test/spec/def-path.tsv` hold each
 form.
+
+### A relative path back to its own template reads where each level stands
+
+Both engines (ruling 168, #1304). A template whose member names the
+template by a relative path, such as `t: type({v: integer, k?: ..t})`,
+recurses, and the path reads where each level stands. With `x: $.t`, the
+`..t` at `x.k` names `$.t`, and the one at `x.k.k` names `$.x.t`, which
+is nothing. The engines kept the path as written and never found what it
+named, so data that reached the second level were `incomplete`, and
+`valid` under `--partial`. They are `invalid` now, and evaluation
+refuses them:
+
+| Schema, with `x: $.t` | Data | 0.77.1 | Now |
+|---|---|---|---|
+| `t: type({v: integer, k?: ..t})` | `{"x": {"v": 1}}` | `valid` | `valid` |
+| `t: type({v: integer, k?: ..t})` | `{"x": {"v": 1, "k": {"v": 2}}}` | `incomplete`, `mapval_required` | `invalid`, `no_path` at `$.x.k.k` |
+| `t: type({v: integer, k?: ..t, t?: {w: integer}})` | `{"x": {"v": 1, "k": {"v": 2, "k": {"w": 3}}}}` | `incomplete`, `mapval_required` | `valid` |
+| `t: type({v: integer, j?: $.t, k?: ..t})` | `{"x": {"v": 1, "j": {"v": 2}}}` | `valid` | `invalid`, `no_path` at `$.x.j.k` |
+| `t: type({v: integer, k?: ..t & {w: 1}})` | `{"x": {"v": 1}}` | `valid` | `error`, `no_path` at `$.t.k.k` |
+
+In the last of them the schema itself writes at the level, so it is
+reached whatever the data. It holds for a `hide()`, a declared name, a
+plain member and a spread's template alike. A template that names itself
+from the top, `k?: $.t`, or by its name, `%T`, recurses as before, and is
+the way to write one that repeats. A path is printed as it was written,
+`..t`, where the canonical form showed `$...t`.
+
+A place that is itself a relative path is read where the place stands.
+With `x: {n: {v: integer, k?: $.x.z}, z: .n, a: .z}`, the data
+`{"n": {"v": 3}, "a": {"v": 1, "k": {"v": 2}}}` for `x` were
+`incomplete`, and are `scalar_value` at `$.x.a.v` and `$.x.a.k.v` now.
+
+The top of a place is no part of the template beneath it, so it names
+the same place at every level. In `x: .t`, `t: {v: 1, k?: $.x}`, each
+level's `$.x` copies `x`, whose `.t` is `$.t` wherever the copy stands.
+The value of a default is read where the copy stands instead, so with
+`x: *.t` the second level's `.t` names nothing:
+
+| Schema, data `{"x": {"v": 1, "k": {"v": 1}}}` | 0.77.1 | Now |
+|---|---|---|
+| `x: .t`, `t: {v: 1, k?: $.x}` | `invalid`, `no_path` at `$.t.k.k` | `incomplete`, `recursion_unexpanded` at `$.x.k.k` |
+| `x: .t`, `t: {v: 1, k?: *$.x}` | `invalid`, `no_path` at `$.t.k.k` | `incomplete`, `recursion_unexpanded` at `$.x.k.k` |
+| `x: *.t`, `t: {v: 1, k?: $.x}` | `incomplete`, `mapval_no_gen` at `$.x.k` | `invalid`, `no_path` at `$.t.k.k` |
+
+The first two answer as `x: $.t` always has.
+
+A path that leads back to itself through a default is a recursion too,
+and these data open no level of it. With
+`x: {n: {v: integer, k?: $.x.z}, z: .y}` and the data
+`{"x": {"n": {"v": 3}}}`:
+
+| `y` in `x` | 0.77.1 | Now |
+|---|---|---|
+| `y: *$.x.n \| {v: 9}` | `valid` | `incomplete`, `recursion_unexpanded` at `$.x.y` and `$.x.z` |
+| `y: *.n` | `valid` | `incomplete`, `recursion_unexpanded` at `$.x.y` and `$.x.z` |
+| `y: *.n \| {v: 9}` | `valid` | `valid` |
+
+A choice stands without a default that's a relative path, so the last
+one closes nothing.
+
+It holds in a default too, whose parent type lifts each level: with
+`t: type({v: 1, k?: ..t})` and `x: *$.t`, the data `{v: 2}` are `valid`,
+and `{v: 2, k: {v: 3}}` are `no_path` at `$.x.k.k`. A path that leads
+back through a default is a recursion as one through the name is. With
+`t: type({v: integer, t: ..x})` and `%T = {v: integer, n?: ..t}`,
+`x: *%T` was `no_path` at `$.%T.n.t` for all data, and `{v: 1}` is
+`valid` now, as for `x: %T`.
+
+A default that stands at the place its path leads back to has the same
+levels, alone, under a template and beside another arm, whose last one
+has no parent type to fall back on:
+
+| Schema | Data for `x` | 0.77.1 | Now |
+|---|---|---|---|
+| `x: *{v: 1, k?: ..x}` | `{v: 2, k: {v: 3}}` | `error`, `no_path` at `$.x.k.k` | `invalid`, `no_path` at `$.x.k.k` |
+| `x: *{v: 1, k?: ..x} \| null` | `{v: 1, k: {v: 1}}` | `invalid`, `scalar_kind` at `$.x` | `invalid`, `no_path` at `$.x.k.k` |
+| `x: [&: *{v: 1, k?: ..0}]` | `[{v: 2, k: {v: 3}}]` | `valid` | `invalid`, `no_path` at `$.x.0.k.k` |
+| `x: {&: *{v: 1, k?: ..m}}` | `{m: {v: 2, k: {v: 3}}}` | `valid` | `invalid`, `no_path` at `$.x.m.k.k` |
+| `x: *{v: 1, k?: $.x}` | `{v: 2, k: {v: "s"}}` | `incomplete` | `invalid`, `no_scalar_unify` at `$.x.k.v` |
+
+A template written as a relative path was read once for all copies of the
+map that holds it. With `b: {q: {n: key(), v?: integer}, k: {&: ..q}}`,
+`x: $.b & {q: {v: 1}}` and `y: $.b & {q: {v: 2}}`, the members of `y.k`
+met `$.x.q`, so `v: 2` in them was `scalar_value`. Each copy reads its
+own. Such a template back to its own holder, as in
+`x: *{v: 1, k?: {&: ...x}}`, ran for ten seconds or more, and answers at
+once.
+
+A pass of the evaluation that changes nothing spends none of the pass
+budget, so a chain written last to first whose links wait for the document
+to settle has room for more of them. The default budget of nine runs at
+most 30 passes:
+
+| Longest chain written last to first | 0.77.1 | Now |
+|---|---|---|
+| `sum([$.next])`, `at([$.next], 0)` | 4 | 8 |
+| `each($.next, _)` | 2 | 4 |
+
+A document that stopped a pass short of settling was `error` or `invalid`
+with `budget_passes`, and `vet` tells now what it lacks:
+
+| Schema, with no data | 0.77.1 | Now |
+|---|---|---|
+| `r: $.T`, `T: type({a: .b & integer, b: copy(.c), c: min(.d), d: 1, e: .f + 1, f: integer})` | `invalid`, `budget_passes` | `incomplete`, `mapval_required` at `$.r.a` |
+| `r: $.T`, `T: type({f: any \| contains(.d), b: min(min(.c)), d: min(.c), e: match(.c, min(.d), any), c: [&: neq(.b)]})` | `error`, `budget_passes` | `incomplete`, `mapval_required` at `$.r.b` |
+
+The definition agrees on the first. It calls the second an `error`, since
+`b` and the template of `c` read each other. The engines don't see a cycle
+through two checks that a template closes: they answer `incomplete` for
+`r: {b: min(.c), c: [&: neq(.b)]}` too, as before. Rows:
+`budget-settles-at-the-last-pass*` of `test/spec/budget.tsv`.
+
+Two defaults that read each other without end are refused by `vet`. With
+`u: {v: 1, x?: *..y & {w?: 1}, y?: ..x}`, `x: *$.u` and `y: *$.u`, the
+data `{x: {v: 1}, y: {v: 1}}` are `invalid`, `unify_cycle` at `$.u.x`,
+where they were `valid`. Beside `null`, as in `u: {...} | null`, the
+choice stays `incomplete`.
+
+A default over a relative path answers as one over the same path from the
+top, whichever of the two statements stands first. A level that nothing
+opens isn't looked up where a template and a path lead round to it:
+
+| Schema | Data | 0.77.1 | Now |
+|---|---|---|---|
+| `t: {v: 1, k?: $.x}`, then `x: *.t` | `{}` | `error`, `no_path` at `$.t.k` | `incomplete` |
+| `x: *.t`, then `t: {v: 1, k?: $.x}` | `{}` | `valid` | `incomplete` |
+| `t: {v: 1, k?: $.x}`, then `x: *.t` | `{"x": {"v": 1}}` | `error`, `no_path` at `$.t.k` | `valid` |
+| `t: {v: null \| ..u, &: ..t}`, `u: {m?: $.t}` | `{}` | `error`, `no_path` at `$.u.m.v` | `incomplete` |
+| `t: {v?: ..u, &: ..t}`, `u: {m?: $.t}` | `{}` | `error`, `no_path` at `$.u.m.v` | `valid` |
+| `t: *{v: 1, k: match(1, 1, ..t)}`, `x: *$.t` | `{}` | `error`, `no_path` at `$.t.k.k` | `incomplete` |
+| `t: *{v: 1, k?: match(1, 1, ..t)}`, `x: *$.t` | `{}` | `error`, `no_path` at `$.t.k.k` | `valid` |
+| `t: *{v: 1, k?: match(1, 1, ..t)}`, `x: *$.t` | `{"x": {"v": 1, "k": {"v": 1}}}` | `error`, `no_path` at `$.t.k.k` | `invalid`, `no_path` at `$.x.k.k` |
+| `t: {v: integer, k?: ..t, u?: ..x}`, `x: $.t` | `{"x": {"v": 1, "u": {"v": 1}}}` | `incomplete` | `invalid`, `no_path` at `$.x.u.k` |
+
+A pass over the document that changes nothing no longer spends the pass
+budget, so a path that names nothing is reported where the document used
+to stop a pass short of it.
+
+A level that the data open reads each relative path in it where the level
+stands, under a path from the top too. A second term that the schema
+writes beside a relative path opens the level without data, so an arm of
+a choice that holds the two is dead when nothing answers the path:
+
+| Schema | Data for `x` | 0.77.1 | Now |
+|---|---|---|---|
+| `t: type({v: integer, k?: $.t, n?: ..u})`, `u: 1`, `x: $.t` | `{v: 1, k: {v: 2}}` | `valid` | `invalid`, `no_path` at `$.x.k.n` |
+| `u: {v: 1, k?: ..x & {w?: 1}} \| null`, `x: $.u` | `{v: 1}` | `incomplete` | `invalid`, `no_path` at `$.x.k.k` |
+| `u: {v: 1, k?: ..x & {w?: 1}} \| null`, `x: *$.u` | `{v: 1}` | `valid` | `invalid`, `no_path` at `$.x.k.k` |
+| `u: {v: 1, k?: ..x & {w?: 1}} \| null`, `x: $.u & {}` | none | `incomplete` | `error`, `no_path` at `$.x.k.k` |
+
+A `type()` closes the levels its members lead back by. With
+`t: type({v: integer, j?: ..t, t?: integer})` and `x: $.t`, the data
+`{v: 1, j: {v: 1, n: 1}}` are `closed` at `$.x.j.n`, where they were
+`incomplete`.
+
+A `copy()` opens those levels again, so a default over one waits where a
+default over the plain map does. With
+`T: type({a: 1, k?: {&: *...T | null}})` and `x: *copy($.T) | null`, the
+data `{a: 1, k: {m: {a: 1, k: {m: {a: 1}}}}}` are `incomplete`,
+`mapval_no_gen` at `$.x.k.m.k.m`, where they were `invalid`.
+
+The spelling of the outer path doesn't change the answer. With
+`t: type({v: integer, t: ..x})`, a member `n` of `x` leads back through
+`t` and `x` whether it's written `..t` or `$.t`, so either is read only
+where the data write `n`, and a term beside the path inside `t`, such as
+`..x & {w: 1}`, changes nothing there:
+
+| Schema, with `t: type({v: integer, t: ..x})` | Data for `x` | 0.77.1 | Now |
+|---|---|---|---|
+| `x: {v: integer, n?: $.t}` | `{v: 1}` | `error`, `no_path` at `$.x.n.t` | `valid` |
+| `x: {v: integer, n?: $.t}` | `{v: 1, n: {v: 2}}` | `error`, `no_path` at `$.x.n.t` | `invalid`, `no_path` at `$.x.n.t` |
+| `x: {v: integer, n: $.t}` | `{v: 1}` | `error`, `no_path` at `$.x.n.t` | `incomplete`, `recursion_unexpanded` at `$.x.n` |
+| `x: {a?: %T}`, `%T = {v: integer, n?: ..t}` | `{}` | `error`, `no_path` at `$.x.a.n` | `valid` |
+| `x: {a?: %T}`, `%T = {v: integer, n?: ..t}` | `{a: {v: 1}}` | `error`, `no_path` at `$.x.a.n` | `invalid`, `no_path` |
+
+A copy that leads back to itself this way needs data as one written from
+the top does. With `t: {v: 5, k?: ..x}`, `x: $.t` alone came to `{v: 5}`,
+and is `recursion_unexpanded` at `$.x`, as it was with `k?: $.x`.
+
+A path that names nothing and leads back nowhere is an `error` whatever
+the data, as before: `a: {b?: $.u}` with `u: {c: ..w}`.
+
+The Go engine reports such a level at the member or the element that
+opened it where a default's template holds the recursion. It printed an
+internal key there, and in the `unused` list of `vet --coverage` it
+printed a declared name as `$.%T@#2`, where TypeScript prints `$.%T`.
+
+The definition read the `..t` of `x: $.t` where its copy stands and
+nowhere else, and answered `error` for the first document of the table
+whatever the data. It reads each level as both engines do now, held by
+the rows from `ry0` on of `test/spec/def-path.tsv`.
+
+Rows: the `relative-recursion` rows in `test/spec/vet.tsv`,
+`test/spec/recursion.tsv`, `test/spec/jsonschema.tsv` and
+`test/spec/pref.tsv`.
+
+### A copy opens a template that a `close()` around it closed
+
+Both engines and the definition (ruling 164 of the language refinement
+plan). `copy(close(v))` is `copy(v)` for any `v`, wherever the copy is written.
+`close()` closes the template under a map's or a list's `&:` with the
+rest, and `copy()` left that seal on: a new member took no key more,
+except in a copy written above a closed value that it could already
+read. It also lifted a seal written in the template from the members the
+closed value held, so the answer turned on the order there too. A copy
+lifts what the `close()` around a value closed, and nothing that the
+template itself writes. `close(copy(v))` closes what the copy gives.
+
+With `y: close({&: {a: 1}, b: {a: 1}})`:
+
+| Document | 0.77.1 | Now |
+|---|---|---|
+| `x: copy($.y) & {m: {c: 2}}`, below `y` | `closed` at `$.x.m.c` | `{"b":{"a":1},"m":{"a":1,"c":2}}` |
+| the same, above `y` | `{"b":{"a":1},"m":{"a":1,"c":2}}` | the same |
+| `x: copy($.y) & {m: {a: 2}}` | `scalar_value` at `$.x.m.a` | the same |
+| `x: close(copy($.y)) & {b: {c: 2}}` | `closed` at `$.x.b.c` | the same |
+
+And with a seal that the template or the value writes:
+
+| Document | 0.77.1 | Now |
+|---|---|---|
+| `y: close({&: close({a: 1}), b: {a: 1}})`, then `x: copy($.y) & {b: {c: 2}}` | `{"b":{"a":1,"c":2}}` | `closed` at `$.x.b.c` |
+| the same, `x` above `y` | `closed` at `$.x.b.c` | the same |
+| `%Y = close(close() & {b: 1})`, then `x: copy(%Y)`, with `{"x":{"c":2}}` as data | `valid` | `invalid` |
+| the same, `x` above `%Y` | `invalid` | the same |
+| `%Y = close(open({b: 1}))`, then `x: close({m: copy(%Y)}) & {m: {c: 1}}` | `closed` at `$.x.m.c` | `{"m":{"b":1,"c":1}}` |
+
+A path in a template that names a closed value, and a call that makes
+one, hold the members of a copy written above the template in `vet` too:
+with `C: close({a: 1})` and `t: {&: $.C, b: {a: 1}}` below `x: copy($.t)`,
+the data `{"x":{"b":{"c":2}}}` was `valid`, and is `invalid` as it is
+with the copy below.
+
+A copy written below the closed value has the hash and the JSON Schema
+export of one written above it now: they followed the order too. A
+lockfile that pins a package with such a copy needs `aontu sync` again.
+
+The definition closed the template in every copy, and lifted a seal the
+template writes from the members the closed value held. It also takes
+`close({&: {a: 1}, b: {}})` now, as both engines do: it had called the
+document an `error`, since `b` lacks the `a` its template gives it.
+
+Rows: `copy-opens-*`, `copy-keeps-*` and `copy-of-a-closed-*` of
+`test/spec/seal.tsv`, and `co0` on of `test/spec/def-path.tsv`.
+
+### A `copy()` and an `open()` of a recursive name reach each level
+
+Both engines and the definition (ruling 164). A name or a path that leads
+back to itself
+closed each level again as it unfolded, whatever stood around it, so
+`copy()` and `open()` of a closed one left it closed. Now they reach each
+level, as they reach any other value, and what a member writes too. A
+seal in a spread's template stays.
+
+With `%T = close({a: 1, k?: %T})`, and the data under `x`:
+
+| Document and data | 0.77.1 | Now |
+|---|---|---|
+| `x: copy(%T)` with `{a: 1, z: 2}` | `closed` at `$.x.z` | valid |
+| the same with `{a: 1, k: {a: 1, y: 3}}` | `closed` at `$.x.k.y` | valid |
+| `x: open(%T)` with `{a: 1, z: 2}` | `closed` at `$.x.z` | valid |
+| `x: %T` with `{a: 1, z: 2}` | `closed` at `$.x.z` | the same |
+| `x: close(copy(%T))` with `{a: 1, z: 2}` | `closed` at `$.x.z` | the same |
+
+- **Subsumption sees the open levels.** `x: %T` subsumed `x: copy(%T)`,
+  and does not now. `x: copy(%T)` covers the same name without its
+  `close()`, which was a `does_not_subsume`.
+- **The JSON Schema export writes the open one apart.** `x: copy(%T)` was
+  a `$ref` to the closed definition. It is a `$ref` to `T_copy`, and
+  `open(%T)` to `T_open`, where the definition holds a seal.
+- **Such a document has a new hash.** The hash form of a recursion names
+  the call around it, as in `copy(%T)`, and the canonical form names the
+  recursion alone. A lockfile that pins a package with one needs
+  `aontu sync` again.
+- **A copy beside its own path opens nothing.** With `T: close({a: 1})`,
+  `x: copy($.T) & $.T` took any key of the data in `vet`. It refuses
+  them, as `x: $.T` does.
+
+Rows: `copy-*-recursive-*`, `open-*-recursive-*`,
+`close-*-recursive-*` and `copy-beside-its-closed-path-*` of
+`test/spec/seal.tsv`, the last rows of `test/spec/recursion.tsv` and
+`test/spec/jsonschema.tsv`, and `cu0` on of `test/spec/def-path.tsv`.
+
+### `vet` compares a default that is a sealed template
+
+`vet` warns of a default that is no instance of the other arms. Where the
+default was a sealed bag whose template names a value, the comparison
+panicked in Go and threw in TypeScript. With `%A = {a: 1}`, the document
+`x: *close({&: %A}) | {&: {a: 1}}` is `valid` in both now, and has no
+warning.
+
+Row: `default-of-a-sealed-template` of `test/spec/recursion.tsv`.
+
+### A chain of copied closed templates costs the same at each level
+
+In `Tn: close({&: copy($.Tm), b: {}})` over the template before it, each level met every level below it twice, and
+twelve levels took seconds. A member now meets a template again only where that could give it a seal or a refusal it
+does not have. A member that is `open()` or a default costs the same at each level too. The verdicts are the same.
+
+Rows: `chain-of-copied-closed-*` and `member-*` of `test/spec/seal.tsv`.
+
+### `contains()` and `nof()` in a template are placed at the member
+
+Where `contains()`, `nof()`, `when()` or `rest()` in a copied template refused a list or a map, TypeScript placed the
+finding at the template. It names the member that holds the value now, as Go does: `$.x.b.a`.
+
+Rows: `nof-in-a-copied-template-is-placed-at-the-member` of `test/spec/constraint-nof.tsv` and
+`contains-in-a-copied-template-is-placed-at-the-member` of `test/spec/constraint-contains.tsv`.
 
 ### The definition reads a member beside a disjunction in each arm
 

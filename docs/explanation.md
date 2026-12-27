@@ -99,8 +99,8 @@ which only resolves to `99` once `c` has settled. So unification runs in
 rounds: each pass refreshes the root and re-resolves references against
 the latest tree, and the loop ends when every node reports "done"
 (`dc == DONE`) or an error is collected. The loop is bounded (a small
-maximum pass count) so a pathological model terminates rather than
-spinning.
+maximum count of the passes that change something) so a pathological model
+terminates rather than spinning.
 
 ### The dispatch ladder
 

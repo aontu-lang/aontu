@@ -136,7 +136,7 @@ Every evaluation halts within deterministic budgets counted in
 
 | budget     | counts                                   | current state |
 |------------|------------------------------------------|-----------------|
-| `passes`   | fixpoint passes over the whole model, and the rounds that evaluate a document with links | 9 (`ctx.budget.passes`, `ts/src/ctx.ts`, read as `maxcc` in `ts/src/unify.ts`; `go/unify.go`) |
+| `passes`   | fixpoint passes over the whole model that change something, so the default of 9 runs at most 30 passes; and the rounds that evaluate a document with links | 9 (`ctx.budget.passes`, `ts/src/ctx.ts`, read as `maxcc` in `ts/src/unify.ts`; `go/unify.go`) |
 | `revisits` | same-pair re-unifications within a pass, apart from a repeat the pass answers without work | 999 (`ctx.budget.revisits`, `ts/src/ctx.ts`) |
 | `depth`    | structural recursion depth               | 1000 (`ctx.budget.depth`, `ts/src/ctx.ts`; `maxUniteDepth`, `go/unify.go`). Shared, and `test/spec/budget.tsv` pins the boundary from both sides. A parsed document, its includes loaded, that holds a value nested more than this many levels below its root is refused with `max_depth` in both engines before anything recurses into it, framed at the first such value in key order (`pastDepth`). A chain of keys nests as braces do, and a chain of one operator, such as `a & b & c`, is one level. An evaluation that recurses past the budget reports `unify_cycle`. The arm of a choice that does so is dropped, and the document is refused once 100 meets have been refused so. Before parsing, an entry source whose brackets and chained keys nest past twice this budget is refused with `max_depth` too (`findDeepNesting`), because the parser's path tracking grows with the square of the depth; a string or a comment does not count, and nor does a chain of keys in a data file, and an included source is not scanned. |
 | `trials`   | admission trials, once for each position, trial schema and value | 100000 (`ctx.budget.trials`, `ts/src/ctx.ts`; `trialBudget`, `go/admit.go`). A repeated trial reads its first verdict and is not counted again. Shared: both engines report `trial_budget` past it, and `test/spec/budget.tsv` pins the boundary from both sides. |
@@ -203,6 +203,13 @@ these: it is ordinary incompleteness, silent at unify time and a
 generate-time error (`mapval_no_gen` family, class `incomplete`).
 Only genuine cut-off earns `budget_passes`.
 
+**A pass that changes nothing spends no budget.** A value that waits for
+the document to settle is read in the passes after one that changed
+nothing, and what it reads may set the rest moving again. Once `n` passes
+have run on a budget of `n`, the third in a row that changes nothing ends
+the evaluation. So a budget of `n` runs at most `4n - 6` passes, 30 for the
+default of nine, and at most `3n - 2` where `n` is four or less.
+
 **Pattern matching is bounded by construction, not by a budget.** The
 `re()` atom matches with aontu's own engine, the same in both ports: a
 [pattern](reference-language.md#re-and-the-pattern-language)
@@ -231,14 +238,17 @@ Four notes on how the budgets behave, and one caveat:
   pinned by the shared `budget-chain-*` rows in
   [test/spec/budget.tsv](../test/spec/budget.tsv). A link through a call,
   an operation or a check, or one that stands beside a kind, takes a pass
-  as a plain one does. One that waits for the document to settle, as
-  `sum`, `at` and `each` do, takes two. The limit counts links written
+  as a plain one does. One that waits for the document to settle spends
+  nothing on the wait, and the chain spends one pass more at its end: eight
+  links through `sum` or `at` fit, and nine exhaust the budget. A link
+  through `each` takes two passes, one for the list and one for its
+  elements, so four fit and five exhaust it. The limit counts links written
   before the value they read: written after it, one pass reads them all.
 - The engines evaluate a document with links again, in rounds, until
-  no link's template is new, and the rounds have the pass budget as
-  well. A link a template carries sends its own template the round
-  after the template lands, so links nested in each other's templates
-  take a round each: nine fit, and ten exhaust the budget as
+  no link's template is new. Each round has the pass budget to itself, and
+  the rounds are counted against the same number. A link a template carries
+  sends its own template the round after the template lands, so links nested
+  in each other's templates take a round each: nine fit, and ten exhaust the budget as
   `budget_passes`, pinned by the shared `budget-nested-links-*` rows.
 -  A cycle wearing a function call is the same cycle: `a:$.b
   b:upper($.a)` is `path_cycle` in both ports, which follow function

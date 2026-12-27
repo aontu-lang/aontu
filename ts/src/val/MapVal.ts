@@ -14,7 +14,7 @@ import {
 import { AontuContext } from '../ctx'
 import { unite } from '../unify'
 
-import { dropPendingMarkWrappers, sealChild, takes } from './SealVal'
+import { dropPendingMarkWrappers, joinSeals, sealChild, takes } from './SealVal'
 
 import {
   propagateMarks,
@@ -30,7 +30,8 @@ import { makeNilErr, AontuError } from '../err'
 import {
   top
 } from './top'
-import { meetTemplates } from './RefVal'
+import { lentAny, meetTemplates } from './RefVal'
+import { isRelative, leadsBack } from './RecurseVal'
 
 
 import { ConjunctVal, sealsMade, unmarkedTemplate } from './ConjunctVal'
@@ -46,7 +47,8 @@ import { joinRelates, relateText } from './PathVal'
 
 
 function spreadSnapKey(cj: any): string {
-  return cj.spelling + '~' + cj.site.url + '~' + cj.site.row + ':' + cj.site.col
+  return [cj.spelling, cj.site.url, cj.site.row + ':' + cj.site.col,
+    ...isRelative(cj) ? [].concat(cj.plainRefPath()) : []].join('~')
 }
 
 function snapshotRefSpread(cj: any, ctx: AontuContext): Val | undefined {
@@ -68,6 +70,10 @@ function snapshotRefSpread(cj: any, ctx: AontuContext): Val | undefined {
     // so a type-wrapped ref behaves like a plain-map ref spread.
     if (tgt && (tgt as any).isTypeFunc) tgt = (tgt as any).peg?.[0]
     if (tgt && pendingMarkWrapper(tgt)) {
+      return undefined
+    }
+    // A relative path back to its own template is a recursion, which each member reads.
+    if (tgt && isRelative(cj) && false !== leadsBack(ctx, cj, tgt, cj.plainRefPath())) {
       return undefined
     }
     // Only snapshot a found, path-dependent target. If the target is not
@@ -180,6 +186,7 @@ class MapVal extends BagVal {
     out.copied = alone || this.copied === peer.copied ? this.copied : undefined
     out.closed = this.closed
     out.dirSealed = this.dirSealed && (true !== (peer as any).closed || true === (peer as any).dirSealed)
+    joinSeals(out, this, peer)
     // A member any term holds open stays open, whichever side holds it.
     out.opened = this.opened || true === (peer as any).opened
     out.optionalKeys = [...this.optionalKeys]
@@ -199,7 +206,6 @@ class MapVal extends BagVal {
         exit = true
       }
 
-      // ensure determinism of unification
       else if (this.closed && peer.closed) {
         const peerkeys = Object.keys(peer.peg)
         const selfkeys = Object.keys(this.peg)
@@ -242,7 +248,6 @@ class MapVal extends BagVal {
         if (snap) spread_cj = snap
       }
 
-      // Always unify own children first
       for (let key in this.peg) {
         const child = this.peg[key]
         const declared = this.aliasKeys.includes(key)
@@ -273,6 +278,11 @@ class MapVal extends BagVal {
         }
         else if (!met && (member.isAbsent || undecided(member))) {
           oval = member
+        }
+        // A default's parent type has no template, and the peer's member met it.
+        else if (!met && lentAny(this.spread.cj) && peer instanceof MapVal &&
+          (peer.peg[key] as any)?._spr === spreadId(spread_cj)) {
+          oval = child
         }
         else {
           // No spread: the shared top, which nothing writes on.
@@ -348,7 +358,7 @@ class MapVal extends BagVal {
           const peerctx = ctx.descend(peerkey)
 
           if (this.closed && undefined !== child) {
-            child = out.peg[peerkey] = sealsMade(peerctx, sealChild(peerctx, child, this.dirSealed))
+            child = out.peg[peerkey] = sealsMade(peerctx, sealChild(peerctx, child, this.dirSealed, undefined, this.lent), this.lent)
           }
 
           let oval = out.peg[peerkey] =
@@ -429,7 +439,7 @@ class MapVal extends BagVal {
 
       if (!out.isNil && (out as any).closed) {
         for (const key of Object.keys(out.peg)) {
-          out.peg[key] = sealChild(ctx.descend(key), out.peg[key], (out as any).dirSealed)
+          out.peg[key] = sealChild(ctx.descend(key), out.peg[key], (out as any).dirSealed, undefined, (out as any).lent)
         }
       }
 
@@ -476,6 +486,10 @@ class MapVal extends BagVal {
     out.closed = this.closed
     out.opened = this.opened
     out.dirSealed = this.dirSealed
+    out.lent = this.lent
+    out.dirUnder = this.dirUnder
+    out.openUnder = this.openUnder
+    out.reshut = this.reshut
     out.isData = this.isData
     out.optionalKeys = [...this.optionalKeys]
     out.aliasKeys = [...this.aliasKeys]

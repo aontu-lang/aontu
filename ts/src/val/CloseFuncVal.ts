@@ -36,11 +36,11 @@ function mayBag(v: any): boolean {
 }
 
 
-function later(cj: any): Val | undefined {
+function later(cj: any, lent: boolean): Val | undefined {
   if (!mayBag(cj)) {
     return undefined
   }
-  const out: any = new CloseFuncVal({ peg: [cj], arrives: true } as any)
+  const out: any = new CloseFuncVal({ peg: [cj], arrives: true, lent } as any)
   out.path = cj.path
   out.site = cj.site
   return out
@@ -48,8 +48,8 @@ function later(cj: any): Val | undefined {
 
 
 // A value as a seal reads it where it arrives: sealed as a member is, its own templates too.
-function arrived(ctx: AontuContext, v: Val): Val {
-  return sealChild(ctx, v, false, later)
+function arrived(ctx: AontuContext, v: Val, lent = false): Val {
+  return sealChild(ctx, v, false, later, lent)
 }
 
 
@@ -57,6 +57,8 @@ class CloseFuncVal extends FuncBaseVal {
   isCloseFunc = true
   // Put around a template that arrives under a seal: it seals what arrives as a member is sealed (ruling 119).
   arrives: boolean
+  // The seal is one a copy lifts from the template (ruling 164).
+  lent: boolean
 
   constructor(
     spec: ValSpec,
@@ -64,6 +66,7 @@ class CloseFuncVal extends FuncBaseVal {
   ) {
     super(spec, ctx)
     this.arrives = true === (spec as any).arrives
+    this.lent = true === (spec as any).lent
     this.validateArgs(spec.peg, 1)
     if (0 === spec.peg.length) {
       this.cjo = sealCjo(true)
@@ -72,11 +75,11 @@ class CloseFuncVal extends FuncBaseVal {
 
 
   make(_ctx: AontuContext, spec: ValSpec): Val {
-    return new CloseFuncVal({ ...spec, arrives: this.arrives } as any)
+    return new CloseFuncVal({ ...spec, arrives: this.arrives, lent: this.lent } as any)
   }
 
   clone(ctx: AontuContext, spec?: ValSpec): Val {
-    return super.clone(ctx, { arrives: this.arrives, ...(spec ?? {}) } as any)
+    return super.clone(ctx, { arrives: this.arrives, lent: this.lent, ...(spec ?? {}) } as any)
   }
 
   funcname() {
@@ -103,7 +106,7 @@ class CloseFuncVal extends FuncBaseVal {
     }
 
     if (this.arrives) {
-      return arrived(ctx, argval)
+      return arrived(ctx, argval, this.lent)
     }
 
     sealBag(argval, true, false, ctx, later)

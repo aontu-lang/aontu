@@ -173,6 +173,8 @@ abstract class Val {
   relates?: Val[]
   relroot?: boolean
 
+  // The choice as written that this is the last arm of, where one it lost held a relative path.
+  arms?: Val
   // The target whose expansion (RecurseVal) copied this, until something else meets it.
   copied?: string
   // What a path or a key read here, as written, for a copy to read again (ruling 26); unplaced waits for its use.
@@ -362,9 +364,13 @@ abstract class Val {
 
     if (null != (this as any)._spr) {
       ; (out as any)._spr = (this as any)._spr
+      ; (out as any)._fits = (this as any)._fits
     }
     if (null != (this as any)._sid) {
       ; (out as any)._sid = (this as any)._sid
+    }
+    if (null != (this as any)._org) {
+      ; (out as any)._org = (this as any)._org
     }
 
     if (true === (this as any)[WRITTEN]) {
@@ -426,6 +432,9 @@ abstract class Val {
       return true
     }
     const peg: any = this.peg
+    if (true === peg?.isVal) {
+      return peg.holdsStaged
+    }
     if (Array.isArray(peg)) {
       for (let i = 0; i < peg.length; i++) {
         if (true === peg[i]?.isVal && peg[i].holdsStaged) return true
@@ -722,7 +731,14 @@ export type {
 }
 
 
+// The template a sealed one came from.
+function originId(cj: any): number {
+  return cj._org ?? spreadId(cj)
+}
+
+
 export {
+  originId,
   spreadId,
   Val,
   DONE,

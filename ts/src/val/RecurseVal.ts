@@ -18,14 +18,17 @@ import { makeNilErr } from '../err'
 import { ALIAS_NAME_RE, aliasBareName, aliasPathSegment } from '../aliasname'
 
 import { FeatureVal } from './FeatureVal'
+import { PrefVal, prefInnerPeg } from './PrefVal'
 import { undeclared } from './IdentFuncVal'
 import { ConjunctVal } from './ConjunctVal'
 import { undecided } from './BagVal'
 import { top } from './top'
 import { unite } from '../unify'
 import { propagateMarks, walkPrefs } from '../utility'
-import { trialSchemas } from '../walk'
-import { liftCopy } from './SealVal'
+import { holdsRecurse, trialSchemas, walkVals } from '../walk'
+import { liftCopy, plainCopy, sealBag } from './SealVal'
+import { OpenFuncVal } from './OpenFuncVal'
+import { rereadAt, asRead, pendingCall } from './RefVal'
 import { repathInstance } from './Val'
 
 
@@ -46,6 +49,16 @@ class RecurseVal extends FeatureVal {
   xc: number
   // The path itself, while only a call that may answer without it leads back here: it's asked again on each pass.
   reask: Val | undefined
+  // The relative path this is, which each level reads again where it stands.
+  rel: any
+  // Copied by a path to where the relative one, which is `was` in a default, would name another place.
+  away = false
+  was: any
+  // How many times each level is lifted to its parent type as it unfolds (ruling 169).
+  lifted: number
+  // The copy() and the open() around it, which each level is under too.
+  calls: string[] = []
+  seals = false
 
   constructor(spec: ValSpec, ctx?: AontuContext) {
     super(spec, ctx)
@@ -53,6 +66,8 @@ class RecurseVal extends FeatureVal {
     this.counts = (spec as any).counts
     this.xc = (spec as any).xc ?? 0
     this.reask = (spec as any).reask
+    this.rel = (spec as any).rel
+    this.lifted = 0
     // A settled residual: a type() body carrying one must settle, and it's its own value until data arrives.
     this.dc = undefined === this.reask ? DONE : 0
   }
@@ -62,6 +77,12 @@ class RecurseVal extends FeatureVal {
     out.target = this.target
     out.counts = this.counts
     out.xc = this.xc
+    out.rel = this.rel
+    out.away = this.away
+    out.was = this.was
+    out.lifted = this.lifted
+    out.calls = this.calls
+    out.seals = this.seals
     out.reask = this.reask?.clone(ctx, { path: out.path } as any)
     if (undefined !== out.reask) {
       out.reask.template = (this.reask as any).template
@@ -70,9 +91,37 @@ class RecurseVal extends FeatureVal {
     return out
   }
 
+  // The parent type of the recursion, which no path asks again: a level reads whatever its target comes to.
+  lift(ctx: AontuContext): Val {
+    const out = this.clone(ctx, { path: this.path }) as RecurseVal
+    out.lifted++
+    out.reask = undefined
+    out.dc = DONE
+    return this.place(out)
+  }
+
+  within(call: string): void {
+    this.calls = this.calls.includes(call) ? this.calls : [...this.calls, call].sort()
+  }
+
+  // A close() over a copy leaves the definition the seal that the copy lifts.
+  uncopied(): void {
+    this.calls = this.calls.filter((call) => 'copy' !== call)
+  }
+
   private sameTarget(peer: any): boolean {
-    return true === peer?.isRecurse && this.target.length === peer.target.length &&
-      this.target.every((s, i) => s === peer.target[i])
+    return true === peer?.isRecurse && this.key === peer.key && this.sameRel(peer)
+  }
+
+  // Met with itself under fewer calls: the seals and the marks they leave are the meet's.
+  private overCalled(peer: any): boolean {
+    return true === peer.isRecurse && this.lifted === peer.lifted && peer.calls.length < this.calls.length &&
+      peer.calls.every((call: string) => this.calls.includes(call)) &&
+      this.target.join('\u0000') === peer.target.join('\u0000') && this.sameRel(peer)
+  }
+
+  private sameRel(peer: any): boolean {
+    return this.rel === peer.rel || true === this.rel?.samePath(peer.rel)
   }
 
   same(peer: any): boolean {
@@ -87,7 +136,7 @@ class RecurseVal extends FeatureVal {
     path.mark.hide = this.mark.hide
     path.copied = this.copied
     path.rxc = this.xc
-    return path.unify(top(), ctx)
+    return underCalls(this, path.unify(top(), ctx))
   }
 
   // A term the recursion waits with, which is settled beside a settled one until data arrives.
@@ -102,15 +151,24 @@ class RecurseVal extends FeatureVal {
     return out
   }
 
-  private body(ctx: AontuContext): Val | undefined {
-    let place = ''
+  get ofName(): boolean {
+    return 1 === this.target.length && ALIAS_NAME_RE.test(aliasBareName(this.target[0]))
+  }
+
+  // What the recursion unfolds, and whether a path reads it, which reads its top where it stands, as a name doesn't.
+  private body(ctx: AontuContext): [Val | undefined, boolean] {
+    let byPath = !this.ofName
+    let place: string[] = []
     const read = (path: string[], counts: Counts): any => {
       const at = (root: any) => {
         const there = standsNow(root, path, counts)
-        place = there.join('\u0000')
-        return walkTarget(root, there)
+        const node = walkTarget(root, there)
+        place = null != node ? there : place
+        return node
       }
-      return at((ctx as any)._fixroot) ?? at(ctx.root)
+      // A relative path reads the data that stand there too.
+      const [first, last] = undefined === this.rel ? [ctx._fixroot, ctx.root] : [ctx.root, ctx._fixroot]
+      return at(first) ?? at(last)
     }
     // A hide() or type() still to settle marks the definition, not what a use of it unfolds, and one that is a path
     // unfolds as what it names.
@@ -118,29 +176,89 @@ class RecurseVal extends FeatureVal {
     let node = read(this.target, this.counts)
     while (null != node && !seen.has(node)) {
       seen.add(node)
-      const to = true === node.isRef ? namedPlace(node) : undefined
-      node = (undefined !== to ? read(to, node.counts(0)) :
-        (true === node.isHideFunc || true === node.isTypeFunc) && !node.done ? node.peg?.[0] : undefined) ?? node
+      const named = true === node.isRef ? namedPlace(node) : undefined
+      const to = named ?? (byPath && true === node.isRef && isRelative(node) ? node.plainRefPath(place) : undefined)
+      if (undefined !== to) {
+        const next = read(to, node.counts(undefined === named ? node.keeps(place) : 0))
+        byPath = null == next ? byPath : undefined === node.aliasKey
+        node = next ?? node
+      }
+      else if ((true === node.isHideFunc || true === node.isTypeFunc) && !node.done) {
+        node = node.peg?.[0] ?? node
+      }
     }
     // A pass changes a definition where it stands, so every use of it unfolds one copy, whichever is read first.
-    const kept = ctx.bodies.get(place)
+    const at = place.join('\u0000')
+    const kept = ctx.bodies.get(at)
     if (undefined !== kept || null == node) {
-      return kept
+      return [kept, byPath]
     }
     const copy = node.clone(ctx, { dup: true, path: node.path })
-    ctx.bodies.set(place, copy)
-    return copy
+    ctx.bodies.set(at, copy)
+    return [copy, byPath]
+  }
+
+  // What each level unfolds in a document, undefined where a relative path makes the levels differ.
+  definition(root: any): Val | undefined {
+    return undefined === this.rel ? walkTarget(root, this.target) : undefined
+  }
+
+  // Each level lifts as a default holding it does: read on its own first, before any data. The schema's own tree has
+  // the level's names under others, so they're read in this one.
+  private lifts(ctx: AontuContext, level: Val): Val {
+    if (0 === this.lifted) {
+      return level
+    }
+    let out = level
+    const lctx = ctx.clone({})
+    lctx._names = ctx.root
+    lctx._lifting = [...ctx._lifting ?? [], this.key]
+    for (let n = 0; n < this.lifted; n++) {
+      const path = out.path
+      markCopied(out, this.key)
+      const held = new PrefVal({ peg: out }, ctx)
+      held.path = path
+      out = held.typeOver(lctx, true)
+    }
+    return out
   }
 
   // One level of the definition, once it has assembled, as its own path copies it here.
   level(ctx: AontuContext): Val | undefined {
-    const body = this.body(ctx)
-    if (undefined === body) {
+    const [body, byPath]: [any, boolean] = this.body(ctx)
+    if (undefined === body || (undefined !== this.rel && pendingCall(body)) ||
+      (0 < this.lifted && true !== ctx.still && body.holdsStaged) ||
+      // The parent type of a meet is that of what it makes.
+      (true === body.isConjunct && !body.done &&
+        (0 < this.lifted || undefined !== this.rel && body.peg.some((t: any) => t.isDisjunct)))) {
       return undefined
     }
-    const level = undeclared(liftCopy(body.clone(ctx, { dup: true, path: [...ctx.path] } as any), false))
+    const level = undeclared(body.clone(ctx, { dup: true, path: [...ctx.path] } as any))
     repathInstance(level, level.path)
-    return level
+    if (byPath) {
+      asRead(level)
+      for (const t of true === level.isConjunct ? level.peg : []) {
+        const to = true === t.isRef && isRelative(t) ? t.plainRefPath(body.path) : undefined
+        if (undefined !== to) {
+          t.fromTop(to)
+        }
+      }
+    }
+    // The calls go round the lift, as one still to be made has no parent type.
+    return underCalls(this, this.lifts(ctx,
+      liftCopy(rereadAt(ctx, level, ctx.path, undefined, undefined === this.rel ? ctx.path : undefined), this.seals && !this.calls.includes('copy'))))
+  }
+
+
+  // A term that a path from the top brings opens a level, but not one of a relative path: two could open without end.
+  private get copier(): string {
+    return (undefined === this.rel ? '' : '.') + this.key
+  }
+
+
+  private fromTop(term: any): boolean {
+    const by: string[] = term.copied.split('\u0000')
+    return undefined !== this.rel && !by[0].startsWith('.') && by.slice(1).join('\u0000') !== this.target.join('\u0000')
   }
 
 
@@ -151,12 +269,13 @@ class RecurseVal extends FeatureVal {
       return undefined === this.reask ? this : this.asked(ctx)
     }
 
-    // The same fixpoint twice is one fixpoint.
     if (this.sameTarget(p)) {
       return undefined === this.reask ? this : peer
     }
+    if (this.overCalled(p) || (true === p.isRecurse && p.overCalled(this))) {
+      return this.calls.length < p.calls?.length ? this : peer
+    }
 
-    // A disjunction distributes over the residual, branch by branch.
     if (true === p.isDisjunct) {
       return peer.unify(this, ctx)
     }
@@ -165,11 +284,12 @@ class RecurseVal extends FeatureVal {
       true === p.isScalarKind || true === p.isMapKind || true === p.isListKind ||
       (true === p.isConstraint && null != p.domain && null == p.pending)
 
-    // CONCRETE STRUCTURE, or a kind or a scalar's bound, which pick the
-    // body's branch as structure does: expand one level against it. An expansion's own copy
-    // is not data, and waits for some: decision 7 of sketch/DEFINITION.0.md section 7.
-    const key = this.target.join('\u0000')
-    if (concrete && undefined === p.copied) {
+    // CONCRETE STRUCTURE, or a kind or a scalar's bound, picks the body's branch: expand one level against it. An
+    // expansion's own copy is not data, and waits for some: decision 7 of sketch/DEFINITION.0.md section 7.
+    const key = this.key
+    // A lift waits in a lift of its own level, read before any data.
+    if (concrete && (undefined === p.copied || this.fromTop(p)) &&
+      true !== ctx._lifting?.includes(key)) {
       if (ctx.budget.depth <= this.xc) {
         return makeNilErr(ctx, 'recursion_budget', this, peer, 'recurse',
           { target: this.targetSpelling })
@@ -192,10 +312,20 @@ class RecurseVal extends FeatureVal {
         // The definition has not assembled yet (an early pass).
         return this.beside(peer, ctx, true)
       }
-      markCopied(level, key)
+      markCopied(level, this.copier)
       bumpRecurse(level, this.xc + 1)
       const cycles = ctx._depth.cycles
-      const out = metData(unite(ctx, level, peer, 'recurse-expand'))
+      let term: any = peer
+      // A default over another recursion opens against the term that opened this level.
+      if (undefined !== peer.copied && true === level.isPref && true === (prefInnerPeg(level) as any).isRecurse) {
+        term = peer.clone(ctx, { dup: true })
+        term.copied = undefined
+      }
+      const out: any = metData(unite(ctx, level, term, 'recurse-expand'))
+      // A level still to be read keeps the meet that holds it open.
+      if (true === out.isConjunct && !out.done) {
+        out.waits = true
+      }
       if (cycles !== ctx._depth.cycles) {
         ctx.tooDeep.set(key + '\u0000' + peer.canon, this.xc)
         ctx._depth.of.set(key, ctx._depth.cycle as Val)
@@ -208,13 +338,26 @@ class RecurseVal extends FeatureVal {
 
   // A residual spells as the reference that made it, an alias by name.
   get targetSpelling(): string {
+    if (undefined !== this.rel && !this.away) {
+      return this.rel.canon
+    }
     const path = this.target.map(aliasPathSegment)
     return 1 === path.length && ALIAS_NAME_RE.test(path[0]) ? path[0] :
       '$.' + path.join('.')
   }
 
+  get key(): string {
+    return [this.lifted + this.calls.join(), ...this.target].join('\u0000')
+  }
+
   get canon(): string {
-    return this.targetSpelling
+    return this.spelled([])
+  }
+
+  // The calls lift seals, which the hash form writes and canon leaves out.
+  spelled(under: string[]): string {
+    const calls = [...Array(this.lifted).fill('super'), ...under]
+    return calls.map((call) => call + '(').join('') + this.targetSpelling + ')'.repeat(calls.length)
   }
 
   gen(ctx: AontuContext) {
@@ -222,6 +365,42 @@ class RecurseVal extends FeatureVal {
       { target: this.targetSpelling })
     return undefined
   }
+}
+
+
+const shuts = (t: any): boolean => true === t.isSeal || (true === t.isCloseFunc && 0 === t.peg.length)
+
+
+// What a level still waits for is opened once it is there, so that the level stays the map it is.
+function openLater(v: any): any {
+  if (true === v.done) {
+    return v
+  }
+  if (true === v.isBag || (true === v.isJunction && !v.peg.some(shuts))) {
+    for (const k of Object.keys(v.peg)) {
+      v.peg[k] = openLater(v.peg[k])
+    }
+  }
+  else if (true === v.isPref) {
+    v.peg = openLater(v.peg)
+  }
+  else if (true === v.isRef || true === v.isFunc || true === v.isConjunct) {
+    const open: any = v.place(new OpenFuncVal({ peg: [v] } as any))
+    open.path = v.path
+    return open
+  }
+  return v
+}
+
+
+// A level of a recursion, which the copy() and the open() around it reach as they reach any other value.
+export function underCalls(rec: RecurseVal, level: any): Val {
+  if (rec.calls.includes('open')) {
+    sealBag(level, false)
+    level = openLater(level)
+  }
+  return rec.calls.includes('copy') ?
+    plainCopy(level, !rec.ofName) : level
 }
 
 
@@ -234,6 +413,15 @@ function walkTarget(root: any, target: string[]): Val | undefined {
       true === node?.isMap || true === node?.isList ? node.peg[seg] : undefined
   }
   return null != node && true === node.isVal ? node : undefined
+}
+
+
+// What each term of a meet still to make holds at a place.
+function termsAt(node: any, at: string[]): Val[] {
+  const v = unmarked(node)
+  return undefined === node || 0 === at.length ? [node].filter((t) => undefined !== t) :
+    true === v?.isConjunct ? v.peg.flatMap((t: Val) => termsAt(t, at)) :
+      termsAt(walkTarget(node, at.slice(0, 1)), at.slice(1))
 }
 
 
@@ -365,6 +553,32 @@ export function declaration(cj: any, key: string): Val | undefined {
 }
 
 
+// Whether what a value names comes back to a name on the way there; each name is followed once.
+function recurs(root: any, v: any, trail: string[], done: Set<string>): boolean {
+  let found = false
+  walkVals(v, (e: any) => {
+    const to = true === e.isRef && !found ? namedPlace(e) : undefined
+    const key = to?.join('\u0000')
+    found ||= true === e.isRecurse || (undefined !== key && trail.includes(key))
+    if (undefined !== key && !found && !done.has(key)) {
+      done.add(key)
+      found = recurs(root, walkTarget(root, to as string[]), [...trail, key], done)
+    }
+    return !found
+  }, new Set())
+  return found
+}
+
+
+export function recursionAt(root: any, ref: any): RecurseVal | undefined {
+  const target = namedPlace(ref)
+  if (undefined === target || !recurs(root, ref, [], new Set())) {
+    return undefined
+  }
+  return ref.place(new RecurseVal({ target, xc: ref.rxc, counts: ref.counts(0) } as any))
+}
+
+
 function namedPlace(ref: any): string[] | undefined {
   return undefined !== ref.aliasKey ? [ref.aliasKey] :
     ref.absolute && 0 < ref.peg.length && ref.peg.every((p: any) => 'string' === typeof p) ?
@@ -450,8 +664,9 @@ function answers(v: any): [Val[], number] {
 type Ways = { open: boolean, called: boolean, held: Map<string, number> }
 
 
-// Each name or path v holds is followed to what it names too, given the root.
-function waysBack(v: Val, target: string[], root?: any, links = false): Ways {
+// Each name or path v holds is followed to what it names too, given the root. A relative path, given as `rel`, leads back
+// where it comes to one written alike, and through others where `across`; what stands beside a recursion copies it.
+function waysBack(v: Val, target: string[], root?: any, links = false, rel?: any, across = false): Ways {
   const held = new Map<string, number>()
   let called = false
   // The places followed, and how each was reached.
@@ -459,8 +674,8 @@ function waysBack(v: Val, target: string[], root?: any, links = false): Ways {
   const named = links || (1 === target.length && ALIAS_NAME_RE.test(aliasBareName(target[0])))
 
   // `way` is how the walk came here, `inside` whether v is written in a call, and `each` whether in a template, whose
-  // calls are read at its members.
-  const follow = (v: any, way: number, inside: boolean, each: boolean): boolean => {
+  // calls are read at its members. `past` is whether a key or an element lies between, `by` whether a relative path.
+  const follow = (v: any, place: string[], way: number, inside: boolean, each: boolean, past: boolean, by: boolean): boolean => {
     // What a seal puts around a template that is a path is no call of the template's.
     const written = true === v?.arrives ? v.peg[0] : v
     v = unmarked(written)
@@ -471,42 +686,62 @@ function waysBack(v: Val, target: string[], root?: any, links = false): Ways {
       way = Math.max(way, HELD)
       inside = true
     }
-    const within = (e: any): boolean => follow(e, way, inside, each)
+    const within = (e: any): boolean => follow(e, place, way, inside, each, past, by)
+    const member = (e: any, k: any): boolean => follow(e, [...place, String(k)], way, inside, each, true, by)
+    // A level the data has reached still leads where the path it read does.
+    if ((undefined !== rel || across) && true === v.reread?.some(within) || across && undefined === rel && undefined !== v.arms && within(v.arms)) {
+      return true
+    }
     const peg: any = v.peg
     if (true === v.isRecurse || (true === v.isRef && Array.isArray(peg))) {
-      const spelt: any[] = true === v.isRecurse ? v.target : peg
-      if (spelt.length === target.length && spelt.every((s: any, i: number) => s === target[i])) {
-        const at = writtenAt(v)
+      const path = true === v.isRecurse ? v.rel : v
+      const at: string[] | undefined = true === v.isRecurse ? v.target :
+        isRelative(v) ? v.plainRefPath(place) : namedPlace(v)
+      // A path from the top to a place around it is a recursion of its own, which a relative one beside it copies.
+      if (undefined !== rel && undefined === (v.rel ?? v.was) && !(true === v.isRef && isRelative(v)) &&
+        undefined !== at && around(at, v.path)) {
+        return false
+      }
+      const spelt: any[] | undefined = undefined !== rel ? at : undefined === v.rel ? v.target ?? peg : undefined
+      if ((undefined !== rel || !across || by) && (undefined === rel || (past && true === (path ?? v.was)?.samePath(rel))) && spelt?.length === target.length &&
+        spelt.every((s: any, i: number) => s === target[i])) {
+        const here = writtenAt(v)
         if (inside) {
-          held.set(at, Math.min(way, held.get(at) ?? PICKED))
+          held.set(here, Math.min(way, held.get(here) ?? PICKED))
         }
         called ||= OPEN !== way
         return OPEN === way
       }
       // A residual or a path reaches what the place it names reaches, as a name does.
-      const at: string[] | undefined = true === v.isRecurse ? v.target : namedPlace(v)
-      if (undefined === root || undefined === at) {
+      if (undefined === root || undefined === at || (!across && undefined !== path && isRelative(path))) {
         return false
       }
-      const key = at.join('\u0000')
+      const over = by || (undefined !== path && isRelative(path))
+      const key = [past, over, ...at].join('\u0000')
       if ((seen.get(key) ?? Infinity) <= way) {
         return false
       }
       seen.set(key, way)
-      const to = walkTarget(root, at)
-      called ||= undefined === to
-      return follow(to, way, false, false)
+      const one = walkTarget(root, at)
+      const to = undefined === one && across && over ? termsAt(root, at) : [one]
+      called ||= undefined === to[0]
+      return to.some((t: any) => follow(t, at, way, false, false, past, over))
     }
-    const [given, from] = answers(v)
+    // A relative path leads through a default as through what the default holds.
+    const [given, from] = undefined !== rel && true === v.isMaybeFunc ? [[], OPEN] :
+      (by || undefined !== rel) && true === v.isPref ? [[v.peg], OPEN] : answers(v)
     const how = each ? Math.max(from, HELD) : from
-    const back = true === v.isMap && null != peg ? Object.keys(peg).some((k) => within(peg[k])) :
-      (true === v.isList || true === v.isConjunct || true === v.isDisjunct) && Array.isArray(peg) ? peg.some(within) :
-        given.some((e: any) => follow(e, Math.max(way, how), inside || OPEN !== how, each))
-    return back || (true !== v.isConstraint && null != v.spread?.cj && follow(v.spread.cj, way, inside, true)) ||
+    const back = true === v.isMap && null != peg ? Object.keys(peg).some((k) => member(peg[k], k)) :
+      true === v.isList && Array.isArray(peg) ? peg.some(member) :
+      true === v.isDisjunct && 1 < peg.length ?
+        peg.some((arm: any) => !((undefined !== rel || by) && standsWithout(arm, place)) && within(arm)) :
+      (true === v.isConjunct || true === v.isDisjunct) && Array.isArray(peg) ? peg.some(within) :
+        given.some((e: any) => follow(e, place, Math.max(way, how), inside || OPEN !== how, each, past, by))
+    return back || (true !== v.isConstraint && null != v.spread?.cj && follow(v.spread.cj, [...place, '&'], way, inside, true, true, by)) ||
       (named && (true === v.isRelateFunc ? peg : [v.tval, ...(v.relates ?? [])]).some(within))
   }
 
-  return { open: follow(v, OPEN, false, false), called, held }
+  return { open: follow(v, target, OPEN, false, false, false, false), called, held }
 }
 
 
@@ -515,10 +750,57 @@ function containsRecurseOf(v: any, target: string[], root?: any, links = false):
 }
 
 
+export const around = (place: string[], path: any[]): boolean =>
+  place.length < path.length && place.every((s, i) => s === '' + path[i])
+
+
+const isRelative = (ref: any): boolean => !ref.absolute && undefined === ref.froot
+
+
+function leadsAs(ref: any, target: string[]): any {
+  return isRelative(ref) && ref.peg.join('\u0000') !== target.join('\u0000') ? ref : undefined
+}
+
+
 // Whether what a path reads leads back to it. A way by a call may open as the pass makes the call: it's looked for again.
 // One by a call that may answer without this path is undefined until a settled pass changes nothing.
 function leadsBack(ctx: AontuContext, ref: any, v: Val, target: string[]): boolean | undefined {
-  const key = ref.template + '\u0000' + target.join('\u0000')
+  ref.across = false
+  let back = leadsVia(ctx, ref, v, target)
+  if (false === back) {
+    ref.across = true
+    back = leadsVia(ctx, ref, v, target)
+  }
+  const rel = leadsAs(ref, target)
+  // Data that met a level on the way hides it, so the schema's own tree answers too.
+  const own = false === back && undefined !== rel ? walkTarget(ctx._ownroot, target) : undefined
+  const led = undefined === own ? back : waysBack(own, target, ctx._ownroot, ref.template, rel, true).open
+  return false === led && isRelative(ref) ? topReturns(ctx, v, target) : led
+}
+
+
+// Whether the value of a place read its top by a relative path that leads back to the place.
+function topReturns(ctx: AontuContext, v: any, place: string[]): boolean {
+  return (v?.reread ?? []).some((t: any) => true === t.isRef && isRelative(t) &&
+    waysBack(t, place, ctx.root, false, undefined, true).open)
+}
+
+
+// Whether a choice stands without its default, a relative path to a place that isn't around it.
+function standsWithout(arm: any, place: string[]): boolean {
+  const held = true === arm.isPref ? arm.peg : undefined
+  const terms = undefined === held ? [] : true === held.isConjunct ? held.peg : [...held.reread ?? [], held]
+  return terms.some((t: any) => true === t.isRef && isRelative(t) && !around(t.plainRefPath(place) ?? [], place))
+}
+
+
+function leadsVia(ctx: AontuContext, ref: any, v: Val, target: string[]): boolean | undefined {
+  const rel = leadsAs(ref, target)
+  // A place that the path stands in is one it leads back to, though it's still to assemble or to open.
+  if (undefined !== rel && around(target, ref.path) && (pendingCall(v) || holdsRecurse(v))) {
+    return true
+  }
+  const key = [ref.template, ref.across, rel?.canon, ...target].join('\u0000')
   let of = ctx.ways.get(v)
   if (undefined === of) {
     ctx.ways.set(v, of = new Map())
@@ -527,19 +809,21 @@ function leadsBack(ctx: AontuContext, ref: any, v: Val, target: string[]): boole
   if (undefined !== known) {
     return known
   }
-  const ways = waysBack(v, target, ctx.root, ref.template)
+  const ways = waysBack(v, target, ctx.root, ref.template, rel, ref.across)
   if (ways.open || !ways.called) {
     of.set(key, ways.open)
   }
-  const held = ref.absolute || undefined !== ref.froot ? ways.held.get(writtenAt(ref)) : undefined
+  const held = ways.held.get(writtenAt(ref))
   return ways.open || (PICKED === held ? true === ctx.still || undefined : HELD === held)
-} /* node:coverage ignore next 12 */
+} /* node:coverage ignore next 13 */
 
 
 export {
   RecurseVal,
   bumpRecurse,
   containsRecurseOf,
+  isRelative,
+  leadsAs,
   leadsBack,
   markCopied,
   unmarked,

@@ -109,6 +109,9 @@ class DisjunctVal extends JunctionVal_1.JunctionVal {
                 ctx.err = trialErr;
                 const placed = true === v.fromPlace || (!peer.isTop && !(0, RefVal_1.reads)(v));
                 const mine = (0, PrefVal_1.freshPeer)(ctx, member);
+                if (v instanceof PrefVal_1.PrefVal) {
+                    v.armed = true;
+                }
                 oval[vI] = (0, unify_1.unite)((te ? ctx.clone({ explain: (0, utility_1.ec)(te, 'DIST:' + vI) }) : ctx)
                     .holdArm(this.path, (0, PrefVal_1.prefInnerPeg)(v), member), v, mine, 'dj-peer');
                 // An arm's path into its own place that names nothing fails the arm, once all has settled.
@@ -193,12 +196,14 @@ class DisjunctVal extends JunctionVal_1.JunctionVal {
         // The last arm left is no choice, so while its gate can't answer the meet is tried again.
         if (true !== ctx.still && undefined !== waits && (waits || 1 === oval.length)) {
             const held = this.place(new ConjunctVal_1.ConjunctVal({ peg: [this, peer] }, ctx));
+            held.waits = true;
             (0, utility_1.explainClose)(te, held);
             return held;
         }
         let out;
         if (1 == oval.length) {
             out = oval[0] instanceof PrefVal_1.PrefVal ? oval[0].armAlone(ctx) : parentMarked(ctx, oval[0], false);
+            out.arms = peer.isTop ? written ?? out.arms : out.arms;
         }
         else if (0 == oval.length) {
             const nil = (0, err_1.makeNilErr)(ctx, 'empty', this, peer);

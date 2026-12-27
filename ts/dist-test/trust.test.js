@@ -590,7 +590,7 @@ function firstCode(fn) {
         const places = (n) => Array.from({ length: n }, (_, i) => `x${i}: {&: {c: 1}, a: *$.x${i} | {d: 2}}`).join('\n');
         const a = () => new aontu_1.Aontu({ trust: { budget: { depth: 60 } } });
         Assert.deepEqual(a().generate(places(1)), { x0: { a: { c: 1, d: 2 } } });
-        Assert.throws(() => a().generate(places(40)), /\[aontu\/unify_cycle\][^]*at path \$\.x25\n/);
+        Assert.throws(() => a().generate(places(60)), /\[aontu\/unify_cycle\][^]*at path \$\.x50\n/);
     });
     // Mirrors TestTrustTrialBudgetRefusesEveryTrialAtom in go/trust_test.go.
     (0, node_test_1.test)('trial-budget-refuses-every-trial-atom', () => {

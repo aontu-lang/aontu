@@ -9,6 +9,10 @@ declare abstract class BagVal extends FeatureVal {
     opened: boolean;
     dirSealed: boolean;
     isData: boolean;
+    lent: boolean;
+    dirUnder: boolean;
+    openUnder: boolean;
+    reshut?: boolean;
     optionalKeys: string[];
     aliasKeys: string[];
     exportKeys: string[];
@@ -23,7 +27,7 @@ declare abstract class BagVal extends FeatureVal {
     gen(ctx: AontuContext): any;
 }
 export { BagVal, };
-export declare function templateKey(cj: any): string;
+export declare function templateKey(cj: any, lent?: boolean): string;
 export declare function keyTable<T = any>(): Record<string, T>;
 export declare function putKey(out: any, key: string, val: any): void;
 export declare function templateDeclares(bag: any, ctx: AontuContext): Val | undefined;

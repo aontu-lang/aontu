@@ -68,6 +68,9 @@ function render(v: any, inh: HMarks): string {
   else if (true === v.isRef && undefined !== v.expansion) {
     s = render(v.expansion, inner)
   }
+  else if (true === v.isRecurse) {
+    s = v.spelled(v.calls)
+  }
   // A template sealed as it arrives: the seal is written where a map or a list may arrive (ruling 119).
   else if (true === v.arrives) {
     s = render(v.peg[0], inner)

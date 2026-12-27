@@ -25,6 +25,7 @@ declare class PrefVal extends FeatureVal {
     narrowed?: Val;
     alone?: Val;
     sole?: boolean;
+    armed?: boolean;
     tried?: [Val, Val | undefined, any[]];
     absent?: boolean;
     before?: Val;
@@ -37,6 +38,7 @@ declare class PrefVal extends FeatureVal {
     private readAlone;
     private readOn;
     private parentArm;
+    typeOver(ctx: AontuContext, level?: boolean): Val;
     private waitsForPath;
     private stray;
     armAlone(ctx: AontuContext): Val;

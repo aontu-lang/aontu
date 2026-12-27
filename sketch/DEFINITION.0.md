@@ -5764,6 +5764,8 @@ until the phase that encodes it lands.
    `spec/Oracle/ArmsBeside.lean`, which both engines answer as the
    definition does.
 
+<<<<<<< c015b31ec
+=======
 161. **A member beside a disjunction that reads a key of its arms.**
    Raised by #1289. In `x: ({k: 1} | {k: 2}) & {a: .k}` the `.k` names a
    key that only the arms hold. The definition refused the schema, an
@@ -5790,6 +5792,7 @@ until the phase that encodes it lands.
    `spec/Oracle/ArmsBeside.lean`, which both engines answer as the
    definition does.
 
+>>>>>>> 10aff2b67
 162. **A cycle a spread closes in one result of a waiting `match`.**
    Raised by #1275 in the review of ruling 142, which left it to the
    data. With `k: integer` and `y: $.x.q.b`, the schema
@@ -5834,11 +5837,47 @@ until the phase that encodes it lands.
    `path-recursion-spread-` rows of `test/spec/budget.tsv` hold the
    engines.
 
-163. **A relative path in a template that leads back to it.** Raised by
-   #1304. **Ruled 2026-12-25 (the project's owner, ruling 168 of the
-   language refinement plan): each level reads the path where it
-   stands.** Both engines and the definition move in one change, which
-   is still being built: this entry takes its text when it lands.
+163. **A relative path that leads back to itself.** Raised by #1304. With
+   `t: type({v: integer, k?: ..t})` and `x: $.t`, the definition made a
+   copy at `x` as it does for any path that reads its own place (decision
+   26), read the `..t` in it as `$.x.t`, which names nothing, and
+   answered `error` for all data. **Ruled 2026-12-25 (ruling 168, the
+   project's owner): such a path is a recursion**, which reads where each
+   level stands, and only once something meets the level. **Built
+   2026-12-26** in the definition, after both engines. A path is a
+   recursion where it names a place around itself, or where following the
+   place it names, through names and paths and past a key or an element
+   at least, comes to a path written with the same steps that names the
+   place too (`Decls.recurs`), whether it is relative or from the top.
+   Where neither the data nor another term of the schema meets it
+   (`Decls.meetsAt`), it reads as `any`, but one from the top whose place
+   refers to itself through such paths alone as written. Where one does,
+   it reads as the copy (`Decls.reads`, `Decls.placed`), whose own
+   relative paths are read from there. So a level's missing path is a
+   fault of the data that opens the level, `invalid`, and of the schema,
+   `error`, where the schema opens it, as in `k?: ..t & {w: 1}`.
+   Five readings moved with it, each to what both engines answered
+   already. A template's spread that is a relative path is held to name
+   something in a copy too, wherever the data writes the list or the map
+   (`Decls.copyBares`). A copy of a type that refers to itself takes no
+   seal, as a use of it takes none (`Decls.unsealed`, decision 10). A
+   copy of a place that holds a marked path, `u: hide(.t)`, copies what
+   the path names. A choice that a name's body holds in an arm drops
+   its own arm where that arm's path names nothing, and not the arm
+   around it (`Val.inArms`), so `x: null | %t` with
+   `%t = {k?: null | $.zz}` takes a map. And the template of a list in a
+   default is lifted where it is a copy, as a map's is
+   (`Decls.armChosen`), decision 165's rule.
+   Rows `ry0` on of `test/spec/def-path.tsv` hold the reading, and rows
+   `rw0` on a default over a list whose template names a name or a path.
+   One document parts from both engines, so no row holds it: with
+   `x: *{v: 1, k?: ..x}`, data that write `x.k` meet a level whose own
+   `..x` names a place that isn't there, and the definition says
+   `invalid`, as both engines do for the same body without the `*`,
+   where under it they say `incomplete`. A
+   copy that leads back to itself and that nothing meets waits, however
+   its path is written: `x: $.t` with `t: {v: 5, k?: ..x}` is
+   `incomplete`, as with `k?: $.x`, and `x: $.t & {}` gives the value.
 
 164. **A check over a field with no value yet.** Raised by ruling 163 of
    the language refinement plan, on what `vet` answers where the data is
@@ -5897,6 +5936,67 @@ until the phase that encodes it lands.
    `bd164` moved with the ruling. The `vet-check-` rows of
    `test/spec/vet.tsv` hold the engines on the forms the definition
    doesn't read, such as `re` and `format` over a path.
+165. **The parent type of a recursive name under a default.** Raised by
+   #1315. `*x` is `x | super(x)`, and `Val.super` lifts a name to
+   itself, so with `%t = {k: 1, b?: %t}` and `x: *{a: %t}` the parent arm
+   held `%t` as written and the definition refused `{a: {k: 2}}`, which
+   both engines left `incomplete`. **Ruled 2026-12-25 (ruling 169, the
+   project's owner): each level takes its own parent type**, so the
+   parent type of `%t` is what `%s = {k: integer, b?: %s}` names.
+   **Built 2026-12-26** in the definition, after both engines. The parent
+   type of a recursive name is a name of its own (`liftName`), and its
+   body is the name's body as it reads on its own, lifted, each recursive
+   name in it read as that name's parent type (`Decls.lift`,
+   `Decls.withLifts`, `Decls.callsMade`). It stays a residual where the
+   recursion does and unfolds a level where a map or a list meets it. Four
+   parent types above any value is above every kind, so the fourth is its
+   own. `Val.super` still lifts a name to itself, which is what a
+   `super()` a document writes answers, where both engines leave the call
+   unmade. A default no disjunction's reading reaches, in a template, a
+   result or a name's body, is written as its two arms
+   (`Val.parented`), and the second carries the mark of a parent type
+   (`Val.parentOf`), so that a default around it lifts the value it
+   prefers and not the pair (`Val.unparented`, `Decls.nodeHeld`). That moved a reading
+   without a recursion too: in `x: *{a: *%t}` with `%t = {k: 1}` the
+   definition lifted `k` twice and took `{a: {k: 2.5}}`, which both
+   engines refuse. Rows `dl0` on of `test/spec/def-path.tsv` hold all
+   three. Two families have none, since the definition doesn't finish
+   reading them, with a default or without: a recursion written beside a
+   map, as in `%t = {k: 1, b?: %t & {z: 1}}`, and a default that reads
+   its own place, `x: *{k: 1, b?: $.x}`, which both engines leave
+   `incomplete`.
+166. **A copy of a template that a `close()` around it closed.** Raised by
+   finding 254. With `y: close({&: {a: 1}, b: {a: 1}})`, `x: copy($.y)`
+   took a key more at `x.b` and none at a new `x.m`, whose template kept
+   the seal, and with the seal written in the template,
+   `y: close({&: close({a: 1}), b: {a: 1}})`, it took one at `x.b`, which
+   the template closes. Both engines answered by the order of the two
+   statements. **Ruled 2026-12-25 (ruling 164, the project's owner): the
+   copy opens what the `close()` closed**, so `copy(close(v))` is
+   `copy(v)` for any `v`, wherever the copy is written, and only a seal
+   the template writes is the template's own. **Built 2026-12-26** in the
+   definition, after both engines. A seal tells whose it is by a mark no
+   document writes. What a `close()` around a container adds to a template,
+   or to a member the template reaches, is lent (`lentMark`,
+   `closeSeal`), and a seal such a template holds already is its own
+   (`ownMark`, `Val.ownTemplates`). A copy takes off what was lent and
+   every seal outside a template, and keeps a template's own
+   (`Val.lifted`); `open()` leaves every template's seal, as before
+   (decision 44). A member a sealed container
+   declares meets the container's template with the keys of both, so that
+   `close({&: {a: 1}, b: {}})` gives `b` its `a`, as `close($.T)` of the
+   same value does and both engines do, where the definition had called
+   the literal an `error`. The reader writes a sealed literal
+   that holds a spread as the `close()` over the literal, where it had
+   sealed each literal in it. `Val.super` keeps the two marks, so that a
+   copy of a parent type opens as well.
+   A copy or an `open()` of a recursion reaches each level the recursion
+   unfolds. The name it reads is a name of its own (`openName`), whose
+   body is the name's with its seals lifted, each recursive name in it
+   read so in turn (`Decls.withOpens`, `Decls.openedIn`), as decision 165
+   declares a parent type. A `close()` around such a copy keeps the
+   definition's seals. Rows `co0` and `cu0` on of
+   `test/spec/def-path.tsv` hold the two.
 
 ## 8. Risks
 

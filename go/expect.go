@@ -26,15 +26,15 @@ func (e *ExpectVal) Unify(peer Val, ctx *Ctx) Val {
 			in, theirs = other.peg, other.peer
 		}
 		peeru := unite(ctx, in, e.peg)
+		if expectGenable(peeru) {
+			return peeru
+		}
 		acc := theirs
 		if e.peer != nil {
 			acc = e.peer
 			if theirs != nil {
 				acc = unite(ctx, e.peer, theirs)
 			}
-		}
-		if expectGenable(peeru) {
-			return peeru
 		}
 		ne := &ExpectVal{peg: peeru, peer: acc, parent: e.parent, key: e.key}
 		ne.dc = DONE

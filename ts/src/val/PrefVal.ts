@@ -31,7 +31,7 @@ import { meetRanked, unread, unsettled } from './DisjunctVal'
 import { ConjunctVal } from './ConjunctVal'
 import { genHeld } from '../genrec'
 import { member, reads } from './RefVal'
-import { throughWrap } from './RecurseVal'
+import { isRelative, recursionAt, throughWrap } from './RecurseVal'
 import { WRAPPERS } from './FuncBaseVal'
 import { repathInstance } from './Val'
 import { grouped } from './PlusOpVal'
@@ -334,13 +334,13 @@ class PrefVal extends FeatureVal {
 
   alone?: Val
 
-  // An arm with no parent type: its own value is all a peer may leave of it.
+  // An arm with no parent type (`sole`), and one of the choice that reads it now: a peer may leave its own value alone.
   sole?: boolean
+  armed?: boolean
 
   // The last peer its value met, what the two make, and what refused them.
   tried?: [Val, Val | undefined, any[]]
 
-  // Its value reads as absent.
   absent?: boolean
 
   // Its value as it was before its paths were read, which changes what stands there.
@@ -380,11 +380,11 @@ class PrefVal extends FeatureVal {
     const peg = this.alone ?? own
     // A copy shares both with the default it is of, whose paths and checks read where that stands.
     const here = (v: Val) => undefined !== ctx && (unread(v) || unsettled(v)) ? placed(v, ctx, this.path) : v
-    this.gate = () => superOf(ctx as AontuContext, here(peg))
+    this.gate = () => superOf(ctx as AontuContext, here(peg), () => undefined)
 
     // A gate that a meet has already narrowed stays narrowed: the override space only ever shrinks.
     if (null != this.narrowed) {
-      this.superpeg = unite(ctx as AontuContext, this.superpeg, here(this.narrowed),
+      this.superpeg = unite(ctx as AontuContext, this.superpeg, placed(this.narrowed, ctx as AontuContext, this.path),
         'pref-narrow/' + this.id)
     }
   }
@@ -440,14 +440,28 @@ class PrefVal extends FeatureVal {
 
   // Ruling 40: the parent arm lifts the default as read on its own, each template read at a member it meets first.
   private parentArm(ctx: AontuContext): Val {
+    return unite(ctx, this.typeOver(ctx), placed(this.superpeg, ctx, this.path), 'pref/lift')
+  }
+
+
+  typeOver(ctx: AontuContext, level = false): Val {
     const alone = this.readAlone(ctx)
-    // In one document its peers are the schema's too, so what it can't read alone lifts as they let it read.
-    const own = null == (ctx as any)._ownroot && (undefined === alone || unread(alone)) ? prefInnerPeg(this) : alone
-    const probe = undefined === own ? undefined : probeOf(ctx, own)
-    const met = undefined === probe ? undefined : trialUnify(ctx, (own as Val).clone(ctx, { dup: true }), probe)
+    // In one document its peers are the schema's too, so what it can't read alone lifts as they let it read. A
+    // relative path to a place it lacks stays, to read where it stands.
+    const aside = level || null == (ctx as any)._ownroot
+    const own = aside && (undefined === alone || unread(alone)) ? prefInnerPeg(this) : alone ?? this.alone ?? prefInnerPeg(this)
+    const probe = probeOf(ctx, own)
+    const met = undefined === probe ? undefined : trialUnify(ctx, own.clone(ctx, { dup: true }), probe)
     const read = (undefined === met ? undefined : this.readAlone(ctx, met)) ?? own
-    const space = placed(this.superpeg, ctx, this.path)
-    return undefined === read ? space : unite(ctx, unprobe(superOf(ctx, read)), space, 'pref/lift')
+    const depth = this.path.length
+    const holds = (to: any[]): boolean => depth < to.length && this.path.every((part, i) => '' + part === '' + to[i]) &&
+      undefined !== standing(own, to.slice(depth))
+    const stays = (ref: any): Val | undefined =>
+      isRelative(ref) && (level || !holds([].concat(ref.plainRefPath()))) ?
+        ref.clone(ctx, { path: ref.path } as any) : undefined
+    // Under vet the root is a meet, which holds the declared names alone; a path is found in the schema's own tree.
+    const root = (ref: any): any => undefined === ref.aliasKey ? ctx._ownroot ?? ctx.root : ctx.root
+    return unprobe(superOf(ctx, read, (ref) => recursionAt(root(ref), ref)?.lift(ctx) ?? stays(ref)), own)
   }
 
 
@@ -564,6 +578,13 @@ class PrefVal extends FeatureVal {
         const over = !met && dies || ctx.refusedSince(from)
         this.alone = !over && (undefined !== this.alone || borrows) ? this.readOn(ctx, lone) : lone
       }
+      // The last arm of a choice has no parent type to leave.
+      if (met && dies && this.sole) {
+        ctx.err.push(...rctx.err)
+        out = [...rctx.err, read][0]
+        explainClose(te, out)
+        return out
+      }
       // One that dies leaves the parent arm, as `x | super(x)` does.
       if (met && dies) {
         out = unite(ctx, this.parentArm(ctx), peer, 'pref/over')
@@ -664,7 +685,7 @@ class PrefVal extends FeatureVal {
       }
 
       // The override arm is trialled too, so that a failure of its own is not the code a reader sees.
-      const over = bare ? own : this.meetArm(ctx, this.parentArm(ctx), peer)
+      const over = bare || this.armed ? own : this.meetArm(ctx, this.parentArm(ctx), peer)
       if (undefined !== over[0]) {
         explainClose(te, over[0])
         return over[0]

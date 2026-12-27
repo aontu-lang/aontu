@@ -124,6 +124,9 @@ func (d *DisjunctVal) Unify(peer Val, ctx *Ctx) Val {
 		ctx.slot = slot
 		placed := m.isFromPlace() || (!isTop(peer) && !readsPlaceBy(m))
 		mine := freshPeer(member)
+		if p, ok := m.(*PrefVal); ok {
+			p.armed = true
+		}
 		r := ctx.holdArm(d.path, prefInnerPeg(m), member, false, func() Val { return unite(ctx, m, mine) })
 		// An arm's path into its own place that names nothing fails the arm, once all has settled.
 		errs := ctx.err
@@ -192,7 +195,9 @@ func (d *DisjunctVal) Unify(peer Val, ctx *Ctx) Val {
 
 	// The last arm left is no choice, so while its gate can't answer the meet is tried again.
 	if wait && (waits || 1 == len(res)) {
-		return waitingMeet(d, peer, d.path)
+		held := waitingMeet(d, peer, d.path)
+		held.waits = true
+		return held
 	}
 
 	switch len(res) {
@@ -201,6 +206,9 @@ func (d *DisjunctVal) Unify(peer Val, ctx *Ctx) Val {
 			res[0] = p.armAlone()
 		}
 		res[0] = parentMarked(res[0], false)
+		if nil != written && isTop(peer) {
+			res[0].setChoice(written)
+		}
 		if annotated {
 			ride(res[0], nil, peer)
 		}
@@ -711,7 +719,7 @@ func spreadSame(a, b Val) bool {
 	if (nil == a) != (nil == b) {
 		return false
 	}
-	return nil == a || templateKey(a) == templateKey(b)
+	return nil == a || (a.Canon() == b.Canon() && sealsOf(a, "", false) == sealsOf(b, "", false))
 }
 
 // valSame reports structural equality used for disjunct dedup.
@@ -823,7 +831,7 @@ func valSame(a, b Val) bool {
 		})
 	case *RefVal:
 		p, ok := b.(*RefVal)
-		return ok && n.sameAs(p) && n.waits == p.waits
+		return ok && n.sameAs(p) && n.waits == p.waits && n.copyFound == p.copyFound
 	case *RecurseVal:
 		p, ok := b.(*RecurseVal)
 		return ok && n.sameTarget(p) && (nil == n.reask) == (nil == p.reask)

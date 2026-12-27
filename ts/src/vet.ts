@@ -914,6 +914,7 @@ export function vet(
   }
 
   const lintFindings: VetFinding[] = []
+  const lintCtx = schemaCtx.clone({ err: [], collect: true })
   walkBagVals(anchor, (v: any, path: string[]): void => {
     if (true === v.isDisjunct && Array.isArray(v.peg)) {
       const d = effectiveDefault(v)
@@ -922,7 +923,7 @@ export function vet(
         const state: any = {
           profile: 'values', findings: [],
           generalUrl: schemaUrl, specificUrl: schemaUrl,
-          groot: schemaVal, sroot: schemaVal, pairs: newPairs(),
+          groot: schemaVal, sroot: schemaVal, gctx: lintCtx, sctx: lintCtx, pairs: newPairs(), sealed: new Map(),
         }
         // An alternative that waits for the data may yet admit the default.
         const admitted = rest.some(

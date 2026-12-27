@@ -262,6 +262,13 @@ def listSpreads (vs : List Val) : List Val :=
     | .list _ (some t) _ => [t]
     | _ => []
 
+/-- The templates of the spreads of the maps among some terms, each of
+which reaches every member, a declared one too. -/
+def mapSpreads (vs : List Val) : List Val :=
+  vs.flatMap fun v => match v with
+    | .map _ (some t) _ => [t]
+    | _ => []
+
 /-- Whether a round reads a path as a name: every path but a reference
 into an `emit`'s node, a path that starts at a link's target and a
 relative path, each read where it lands. -/
@@ -283,6 +290,415 @@ def Val.isMaker : Val → Bool
   | .filter _ _ => true
   | _ => false
 
+/-! ## The seals a template holds
+
+A `close()` around a container seals each member a spread's template
+reaches, and that seal is the `close()`'s, so a copy lifts it, where a
+seal the template itself holds stays in the copy (ruling 164 of the
+language plan, decision 166 of the design note's §7). A path copies its
+target as the document reads there, where the two seals have met, so
+each is marked where it is put, by a rider under a key no document
+writes: what a `close()` adds (`lentMark`), and what a template under
+one holds (`ownMark`). -/
+
+def Val.lent (v : Val) : Val := .ride .metadata v lentMark
+
+def Val.owned (v : Val) : Val := .ride .metadata v ownMark
+
+mutual
+/-- A term with each part `hit` answers for read as that answer, each
+spread's template as `tmpl` reads it, where it's given, and each other
+part walked and then read by `post`, a call's arguments where `lands`
+has them. -/
+def Val.walk (lands : Fn → Bool) (hit : Val → Option Val) (tmpl : Option (Val → Val)) (post : Val → Val) : Val → Val
+  | .map fs s c => (hit (.map fs s c)).getD (post (.map (walkFields lands hit tmpl post fs) (walkSpread lands hit tmpl post s) c))
+  | .list items s c =>
+    (hit (.list items s c)).getD (post (.list (walkItems lands hit tmpl post items) (walkSpread lands hit tmpl post s) c))
+  | .or arms => (hit (.or arms)).getD (post (.or (walkArms lands hit tmpl post arms)))
+  | .pref r x => (hit (.pref r x)).getD (post (.pref r (x.walk lands hit tmpl post)))
+  | .meet a b => (hit (.meet a b)).getD (post (.meet (a.walk lands hit tmpl post) (b.walk lands hit tmpl post)))
+  | .ride k v r => (hit (.ride k v r)).getD (post (.ride k (v.walk lands hit tmpl post) r))
+  | .link v t => (hit (.link v t)).getD (post (.link (v.walk lands hit tmpl post) t))
+  | .select s arms d =>
+    (hit (.select s arms d)).getD (post (.select s (walkPairs lands hit tmpl post arms) (walkOpt lands hit tmpl post d)))
+  | .call f args => (hit (.call f args)).getD (if lands f then post (.call f (walkItems lands hit tmpl post args)) else .call f args)
+  | v => (hit v).getD v
+termination_by structural v => v
+
+def walkFields (lands : Fn → Bool) (hit : Val → Option Val) (tmpl : Option (Val → Val)) (post : Val → Val) :
+    List (String × Bool × Val) → List (String × Bool × Val)
+  | [] => []
+  | (k, o, v) :: fs => (k, o, v.walk lands hit tmpl post) :: walkFields lands hit tmpl post fs
+termination_by structural fs => fs
+
+def walkItems (lands : Fn → Bool) (hit : Val → Option Val) (tmpl : Option (Val → Val)) (post : Val → Val) : List Val → List Val
+  | [] => []
+  | v :: vs => v.walk lands hit tmpl post :: walkItems lands hit tmpl post vs
+termination_by structural vs => vs
+
+def walkSpread (lands : Fn → Bool) (hit : Val → Option Val) (tmpl : Option (Val → Val)) (post : Val → Val) : Option Val → Option Val
+  | none => none
+  | some s => some (match tmpl with
+    | some g => g s
+    | none => s.walk lands hit tmpl post)
+termination_by structural s => s
+
+def walkOpt (lands : Fn → Bool) (hit : Val → Option Val) (tmpl : Option (Val → Val)) (post : Val → Val) : Option Val → Option Val
+  | none => none
+  | some s => some (s.walk lands hit tmpl post)
+termination_by structural s => s
+
+def walkArms (lands : Fn → Bool) (hit : Val → Option Val) (tmpl : Option (Val → Val)) (post : Val → Val) :
+    List (ℕ × Val) → List (ℕ × Val)
+  | [] => []
+  | (r, a) :: arms => (r, a.walk lands hit tmpl post) :: walkArms lands hit tmpl post arms
+termination_by structural arms => arms
+
+def walkPairs (lands : Fn → Bool) (hit : Val → Option Val) (tmpl : Option (Val → Val)) (post : Val → Val) :
+    List (Val × Val) → List (Val × Val)
+  | [] => []
+  | (p, r) :: ps => (p, r.walk lands hit tmpl post) :: walkPairs lands hit tmpl post ps
+termination_by structural ps => ps
+end
+
+/-- A term with the seal at its own place lifted. -/
+def Val.unflag : Val → Val
+  | .map fs s _ => .map fs s false
+  | .list items s _ => .list items s false
+  | .ride (.sealed _) v _ => v
+  | v => v
+
+/-- A template under a `close()` with each seal it holds marked its own:
+each sealed container, and each name, path and call, whose value may
+bring one. What an `open()` or a mark stands on stays as it is. -/
+def Val.ownSeals : Val → Val :=
+  Val.walk (fun _ => false) (fun v => match v with
+    | .map _ _ true | .list _ _ true | .ride (.sealed _) _ _ | .alias _ | .path _ | .call _ _ => some v.owned
+    | .ride .opened _ _ => some v
+    | .ride .metadata _ r => if sealMark r then some v else none
+    | _ => none) none id
+
+/-- A value a `close()` seals with each seal its templates hold marked
+theirs (`Val.ownSeals`), but where it's held open or sealed already. -/
+def Val.ownTemplates : Val → Val :=
+  Val.walk (fun _ => false) (fun v => match v with
+    | .ride .opened _ _ | .ride (.sealed _) _ _ => some v
+    | .ride .metadata _ r => if sealMark r then some v else none
+    | _ => none) (some Val.ownSeals) id
+
+/-- What a `close()` lent, with its seals lifted, and not those a
+template holds. -/
+def Val.openLent : Val → Val :=
+  Val.walk (fun _ => false) (fun v => match v with
+    | .ride .metadata _ r => if r == ownMark then some v else none
+    | _ => none) none Val.unflag
+
+/-- A template with each seal a `close()` around it added lifted, and its
+own left (ruling 164). -/
+def Val.unlend : Val → Val :=
+  Val.walk (fun _ => false) (fun v => match v with
+    | .ride .metadata x r => if r == lentMark then some x.openLent else if r == ownMark then some v else none
+    | .ride .opened _ _ | .ride (.sealed _) _ _ => some v
+    | _ => none) none id
+
+/-- What `copy` makes of a value's seals, and a recursion under `copy` or
+`open` of its body's: each map and list
+unsealed at every depth, as `Val.unseal` has it, and each template with
+the seals a `close()` around it added lifted too (`Val.unlend`). -/
+def Val.lifted : Val → Val :=
+  Val.walk (fun _ => false) (fun v => match v with
+    | .ride .metadata x r => if r == lentMark then some x.openLent else none
+    | .select _ _ _ => some v
+    | _ => none) (some Val.unlend) Val.unflag
+
+section Walk
+
+variable {lands : Fn → Bool} {hit : Val → Option Val} {tmpl : Option (Val → Val)} {post : Val → Val} {n : String}
+
+/-- What a walk may answer with, or read a part as, reaches no name the
+part does not. -/
+def Reaches (f : Val → Val) : Prop := ∀ v {n : String}, n ∈ (f v).unguardedRefs → n ∈ v.unguardedRefs
+
+theorem getD_unguardedRefs {o : Option Val} {v w : Val} (ho : ∀ x, o = some x → n ∈ x.unguardedRefs → n ∈ v.unguardedRefs)
+    (h : n ∈ (o.getD w).unguardedRefs) (hw : n ∈ w.unguardedRefs → n ∈ v.unguardedRefs) : n ∈ v.unguardedRefs := by
+  cases o with
+  | none => exact hw h
+  | some x => exact ho x rfl h
+
+mutual
+theorem Val.walk_unguardedRefs (hh : ∀ v w, hit v = some w → ∀ {n : String}, n ∈ w.unguardedRefs → n ∈ v.unguardedRefs)
+    (hp : Reaches post) : ∀ (v : Val) {n : String},
+    n ∈ (v.walk lands hit tmpl post).unguardedRefs → n ∈ v.unguardedRefs
+  | .map fs s c, n, h => by
+    simp only [Val.walk] at h
+    exact getD_unguardedRefs (fun x hx => hh _ x hx) h fun h => by simpa [Val.unguardedRefs] using hp _ h
+  | .list items s c, n, h => by
+    simp only [Val.walk] at h
+    exact getD_unguardedRefs (fun x hx => hh _ x hx) h fun h => by simpa [Val.unguardedRefs] using hp _ h
+  | .or arms, n, h => by
+    simp only [Val.walk] at h
+    refine getD_unguardedRefs (fun x hx => hh _ x hx) h fun h => ?_
+    have h := hp _ h
+    simp only [Val.unguardedRefs] at h ⊢
+    exact walkArms_unguardedRefs hh hp arms h
+  | .pref r x, n, h => by
+    simp only [Val.walk] at h
+    refine getD_unguardedRefs (fun x hx => hh _ x hx) h fun h => ?_
+    have h := hp _ h
+    simp only [Val.unguardedRefs] at h ⊢
+    exact Val.walk_unguardedRefs hh hp x h
+  | .meet a b, n, h => by
+    simp only [Val.walk] at h
+    refine getD_unguardedRefs (fun x hx => hh _ x hx) h fun h => ?_
+    have h := hp _ h
+    simp only [Val.unguardedRefs, List.mem_append] at h ⊢
+    exact h.imp (Val.walk_unguardedRefs hh hp a) (Val.walk_unguardedRefs hh hp b)
+  | .ride k v r, n, h => by
+    simp only [Val.walk] at h
+    refine getD_unguardedRefs (fun x hx => hh _ x hx) h fun h => ?_
+    have h := hp _ h
+    simp only [Val.unguardedRefs] at h ⊢
+    exact Val.walk_unguardedRefs hh hp v h
+  | .link v t, n, h => by
+    simp only [Val.walk] at h
+    refine getD_unguardedRefs (fun x hx => hh _ x hx) h fun h => ?_
+    have h := hp _ h
+    simp only [Val.unguardedRefs, List.mem_append] at h ⊢
+    exact h.imp_left (Val.walk_unguardedRefs hh hp v)
+  | .select s arms d, n, h => by
+    simp only [Val.walk] at h
+    refine getD_unguardedRefs (fun x hx => hh _ x hx) h fun h => ?_
+    have h := hp _ h
+    simp only [Val.unguardedRefs, List.mem_append] at h ⊢
+    exact h.imp (Or.imp_right (walkPairs_unguardedRefs hh hp arms)) (walkOpt_unguardedRefs hh hp d)
+  | .call f args, n, h => by
+    simp only [Val.walk] at h
+    refine getD_unguardedRefs (fun x hx => hh _ x hx) h fun h => ?_
+    split at h
+    · have h := hp _ h
+      simp only [Val.unguardedRefs] at h ⊢
+      exact walkItems_unguardedRefs hh hp args h
+    · exact h
+  | .any, n, h | .nil, n, h | .absent, n, h | .nothing, n, h | .integer, n, h | .float, n, h
+  | .biginteger, n, h | .bigdecimal, n, h | .number, n, h | .string, n, h | .anyString, n, h
+  | .boolean, n, h | .mapKind, n, h | .listKind, n, h | .pathKind, n, h | .typedKind _, n, h
+  | .lit _, n, h | .min _, n, h | .max _, n, h | .above _, n, h | .beneath _, n, h | .neq _, n, h
+  | .mulof _, n, h | .len _, n, h | .unique _, n, h | .re _, n, h | .format _, n, h | .grammar _, n, h
+  | .alias _, n, h | .path _, n, h | .addr _, n, h | .nof _ _, n, h | .must _ _, n, h | .when _ _ _, n, h
+  | .contains _ _, n, h | .rest _ _, n, h | .filter _ _, n, h | .key, n, h
+  | .keyUp _, n, h | .hole, n, h => by
+    simp only [Val.walk] at h
+    exact getD_unguardedRefs (fun x hx => hh _ x hx) h id
+
+theorem walkArms_unguardedRefs (hh : ∀ v w, hit v = some w → ∀ {n : String}, n ∈ w.unguardedRefs → n ∈ v.unguardedRefs)
+    (hp : Reaches post) : ∀ (arms : List (ℕ × Val)) {n : String},
+    n ∈ unguardedArms (walkArms lands hit tmpl post arms) → n ∈ unguardedArms arms
+  | [], _, h => h
+  | (r, a) :: arms, n, h => by
+    simp only [walkArms, unguardedArms, List.mem_append] at h ⊢
+    exact h.imp (Val.walk_unguardedRefs hh hp a) (walkArms_unguardedRefs hh hp arms)
+
+theorem walkItems_unguardedRefs (hh : ∀ v w, hit v = some w → ∀ {n : String}, n ∈ w.unguardedRefs → n ∈ v.unguardedRefs)
+    (hp : Reaches post) : ∀ (vs : List Val) {n : String},
+    n ∈ unguardedItems (walkItems lands hit tmpl post vs) → n ∈ unguardedItems vs
+  | [], _, h => h
+  | v :: vs, n, h => by
+    simp only [walkItems, unguardedItems, List.mem_append] at h ⊢
+    exact h.imp (Val.walk_unguardedRefs hh hp v) (walkItems_unguardedRefs hh hp vs)
+
+theorem walkPairs_unguardedRefs (hh : ∀ v w, hit v = some w → ∀ {n : String}, n ∈ w.unguardedRefs → n ∈ v.unguardedRefs)
+    (hp : Reaches post) : ∀ (ps : List (Val × Val)) {n : String},
+    n ∈ unguardedPairs (walkPairs lands hit tmpl post ps) → n ∈ unguardedPairs ps
+  | [], _, h => h
+  | (p, r) :: ps, n, h => by
+    simp only [walkPairs, unguardedPairs, List.mem_append] at h ⊢
+    exact h.imp (Or.imp_right (Val.walk_unguardedRefs hh hp r)) (walkPairs_unguardedRefs hh hp ps)
+
+theorem walkOpt_unguardedRefs (hh : ∀ v w, hit v = some w → ∀ {n : String}, n ∈ w.unguardedRefs → n ∈ v.unguardedRefs)
+    (hp : Reaches post) : ∀ (s : Option Val) {n : String},
+    n ∈ unguardedSpread (walkOpt lands hit tmpl post s) → n ∈ unguardedSpread s
+  | none, _, h => h
+  | some s, n, h => by
+    simp only [walkOpt, unguardedSpread] at h ⊢
+    exact Val.walk_unguardedRefs hh hp s h
+end
+
+theorem mem_walkFields {fs : List (String × Bool × Val)} {k : String} {o : Bool} {w : Val} :
+    (k, o, w) ∈ walkFields lands hit tmpl post fs ↔ ∃ v, (k, o, v) ∈ fs ∧ w = v.walk lands hit tmpl post :=
+  mem_mapFields rfl fun _ _ _ _ => rfl
+
+theorem mem_walkItems {items : List Val} {w : Val} :
+    w ∈ walkItems lands hit tmpl post items ↔ ∃ v, v ∈ items ∧ w = v.walk lands hit tmpl post :=
+  mem_mapItems rfl fun _ _ => rfl
+
+theorem mem_walkArms {arms : List (ℕ × Val)} {r : ℕ} {w : Val} :
+    (r, w) ∈ walkArms lands hit tmpl post arms ↔ ∃ a, (r, a) ∈ arms ∧ w = a.walk lands hit tmpl post :=
+  mem_mapArms rfl fun _ _ _ => rfl
+
+theorem mem_walkPairs : ∀ {ps : List (Val × Val)} {p r : Val},
+    (p, r) ∈ walkPairs lands hit tmpl post ps → ∃ r₀, (p, r₀) ∈ ps ∧ r = r₀.walk lands hit tmpl post
+  | (p', r') :: ps, p, r, h => by
+    simp only [walkPairs, List.mem_cons, Prod.mk.injEq] at h
+    rcases h with ⟨rfl, rfl⟩ | h
+    · exact ⟨r', List.mem_cons_self .., rfl⟩
+    · obtain ⟨r₁, h₁, h₂⟩ := mem_walkPairs h
+      exact ⟨r₁, List.mem_cons_of_mem _ h₁, h₂⟩
+
+theorem getD_checkableA {o : Option Val} {w : Val} (ho : ∀ x, o = some x → x.CheckableA) (hw : w.CheckableA) :
+    (o.getD w).CheckableA := by
+  cases o with
+  | none => exact hw
+  | some x => exact ho x rfl
+
+theorem Val.walk_checkableA (hh : ∀ v w, hit v = some w → v.CheckableA → w.CheckableA)
+    (ht : ∀ g, tmpl = some g → ∀ v : Val, v.CheckableA → (g v).CheckableA)
+    (hp : ∀ v : Val, v.CheckableA → (post v).CheckableA) {v : Val} (h : v.CheckableA) :
+    (v.walk lands hit tmpl post).CheckableA := by
+  have spread : ∀ {s : Option Val}, (∀ t, s = some t → t.CheckableA) →
+      (∀ t, s = some t → (t.walk lands hit tmpl post).CheckableA) →
+      ∀ t, walkSpread lands hit tmpl post s = some t → t.CheckableA := by
+    intro s hs ihs t he
+    cases s with
+    | none => exact nomatch he
+    | some s =>
+      simp only [walkSpread, Option.some.injEq] at he
+      subst he
+      split
+      · next g => exact ht g rfl s (hs s rfl)
+      · exact ihs s rfl
+  have opt : ∀ {s : Option Val}, (∀ t, s = some t → (t.walk lands hit tmpl post).CheckableA) →
+      ∀ t, walkOpt lands hit tmpl post s = some t → t.CheckableA := by
+    intro s ihs t he
+    cases s with
+    | none => exact nomatch he
+    | some s =>
+      simp only [walkOpt, Option.some.injEq] at he
+      exact he ▸ ihs s rfl
+  induction h with
+  | map hfs hs ihf ihs =>
+    simp only [Val.walk]
+    refine getD_checkableA (fun x hx => hh _ x hx (.map hfs hs)) (hp _ (.map (fun k o w hm => ?_) (spread hs ihs)))
+    obtain ⟨v, hv, rfl⟩ := mem_walkFields.mp hm
+    exact ihf k o v hv
+  | list his hs ihi ihs =>
+    simp only [Val.walk]
+    refine getD_checkableA (fun x hx => hh _ x hx (.list his hs)) (hp _ (.list (fun w hm => ?_) (spread hs ihs)))
+    obtain ⟨v, hv, rfl⟩ := mem_walkItems.mp hm
+    exact ihi v hv
+  | or ha ih =>
+    simp only [Val.walk]
+    refine getD_checkableA (fun x hx => hh _ x hx (.or ha)) (hp _ (.or fun r b hm => ?_))
+    obtain ⟨a, ha, rfl⟩ := mem_walkArms.mp hm
+    exact ih r a ha
+  | pref hx ih => simp only [Val.walk]; exact getD_checkableA (fun x he => hh _ x he (.pref hx)) (hp _ (.pref ih))
+  | meet ha hb iha ihb =>
+    simp only [Val.walk]; exact getD_checkableA (fun x he => hh _ x he (.meet ha hb)) (hp _ (.meet iha ihb))
+  | ride hv ih => simp only [Val.walk]; exact getD_checkableA (fun x he => hh _ x he (.ride hv)) (hp _ (.ride ih))
+  | link hv ht' ih _ =>
+    simp only [Val.walk]; exact getD_checkableA (fun x he => hh _ x he (.link hv ht')) (hp _ (.link ih ht'))
+  | selectKey hps hr hd _ ihr ihd =>
+    simp only [Val.walk]
+    refine getD_checkableA (fun x he => hh _ x he (.selectKey hps hr hd))
+      (hp _ (.selectKey (fun p r hm => ?_) (fun p r hm => ?_) (opt ihd)))
+    · obtain ⟨r₀, hm₀, -⟩ := mem_walkPairs hm
+      exact hps p r₀ hm₀
+    · obtain ⟨r₀, hm₀, rfl⟩ := mem_walkPairs hm
+      exact ihr p r₀ hm₀
+  | selectLit hps hr hd _ ihr ihd =>
+    simp only [Val.walk]
+    refine getD_checkableA (fun x he => hh _ x he (.selectLit hps hr hd))
+      (hp _ (.selectLit (fun p r hm => ?_) (fun p r hm => ?_) (opt ihd)))
+    · obtain ⟨r₀, hm₀, -⟩ := mem_walkPairs hm
+      exact hps p r₀ hm₀
+    · obtain ⟨r₀, hm₀, rfl⟩ := mem_walkPairs hm
+      exact ihr p r₀ hm₀
+  | @call f args ha ih =>
+    simp only [Val.walk]
+    refine getD_checkableA (fun x he => hh _ x he (.call ha)) ?_
+    split
+    · refine hp _ (.call fun w hm => ?_)
+      obtain ⟨v, hv, rfl⟩ := mem_walkItems.mp hm
+      exact ih v hv
+    · exact .call ha
+  | _ => simp only [Val.walk]; exact getD_checkableA (fun x he => hh _ x he (by constructor <;> assumption)) (by constructor <;> assumption)
+
+end Walk
+
+theorem reaches_id : Reaches id := fun _ _ h => h
+
+theorem Val.unflag_unguardedRefs : Reaches Val.unflag := fun v n h => by
+  unfold Val.unflag at h
+  split at h
+  · simp [Val.unguardedRefs] at h
+  · simp [Val.unguardedRefs] at h
+  · exact h
+  · exact h
+
+theorem Val.CheckableA.unflag {v : Val} (h : v.CheckableA) : v.unflag.CheckableA := by
+  unfold Val.unflag
+  split
+  · cases h with | map hf hs => exact .map hf hs
+  · cases h with | list hi hs => exact .list hi hs
+  · cases h with | ride h => exact h
+  · exact h
+
+theorem Val.ownSeals_unguardedRefs : Reaches Val.ownSeals := fun v _ h =>
+  Val.walk_unguardedRefs (fun v w he _ hn => by
+    split at he <;> (try split at he) <;> cases he <;> exact hn) reaches_id v h
+
+theorem Val.ownTemplates_unguardedRefs : Reaches Val.ownTemplates := fun v _ h =>
+  Val.walk_unguardedRefs (fun v w he _ hn => by
+    split at he <;> (try split at he) <;> cases he <;> exact hn) reaches_id v h
+
+theorem Val.openLent_unguardedRefs : Reaches Val.openLent := fun v _ h =>
+  Val.walk_unguardedRefs (fun v w he _ hn => by
+    split at he <;> (try split at he) <;> cases he <;> exact hn) Val.unflag_unguardedRefs v h
+
+theorem Val.unlend_unguardedRefs : Reaches Val.unlend := fun v _ h =>
+  Val.walk_unguardedRefs (fun v w he _ hn => by
+    split at he
+    · split at he
+      · cases he; simpa only [Val.unguardedRefs] using Val.openLent_unguardedRefs _ hn
+      · split at he <;> cases he <;> exact hn
+    all_goals cases he <;> exact hn) reaches_id v h
+
+theorem Val.lifted_unguardedRefs : Reaches Val.lifted := fun v _ h =>
+  Val.walk_unguardedRefs (fun v w he _ hn => by
+    split at he
+    · split at he <;> cases he
+      simpa only [Val.unguardedRefs] using Val.openLent_unguardedRefs _ hn
+    all_goals cases he <;> exact hn) Val.unflag_unguardedRefs v h
+
+theorem Val.CheckableA.ownSeals {v : Val} (h : v.CheckableA) : v.ownSeals.CheckableA :=
+  Val.walk_checkableA (fun v w he hv => by
+    split at he <;> (try split at he) <;> cases he <;> first | exact hv | exact .ride hv)
+    (tmpl := none) (fun _ he => nomatch he) (fun _ h => h) h
+
+theorem Val.CheckableA.ownTemplates {v : Val} (h : v.CheckableA) : v.ownTemplates.CheckableA :=
+  Val.walk_checkableA (fun v w he hv => by split at he <;> (try split at he) <;> cases he <;> exact hv)
+    (fun _ he _ hv => by cases he; exact hv.ownSeals) (fun _ h => h) h
+
+theorem Val.CheckableA.openLent {v : Val} (h : v.CheckableA) : v.openLent.CheckableA :=
+  Val.walk_checkableA (fun v w he hv => by split at he <;> (try split at he) <;> cases he <;> exact hv)
+    (tmpl := none) (fun _ he => nomatch he) (fun _ h => h.unflag) h
+
+theorem Val.CheckableA.unlend {v : Val} (h : v.CheckableA) : v.unlend.CheckableA :=
+  Val.walk_checkableA (fun v w he hv => by
+    split at he
+    · split at he
+      · cases he; cases hv with | ride hv => exact hv.openLent
+      · split at he <;> cases he <;> exact hv
+    all_goals cases he <;> exact hv)
+    (tmpl := none) (fun _ he => nomatch he) (fun _ h => h) h
+
+theorem Val.CheckableA.lifted {v : Val} (h : v.CheckableA) : v.lifted.CheckableA :=
+  Val.walk_checkableA (fun v w he hv => by
+    split at he
+    · split at he <;> cases he
+      cases hv with | ride hv => exact hv.openLent
+    all_goals cases he <;> exact hv)
+    (fun _ he _ hv => by cases he; exact hv.unlend) (fun _ h => h.unflag) h
+
 /-- What the seal adds to some conjuncts, within `f` levels: for a
 selection among them, the selection of the restrictions of its results,
 each met with the other conjuncts; and nothing at a level where a
@@ -290,9 +706,11 @@ conjunct is held open, is a choice, a disjunction or a lone preference
 (`Val.isNode`), or is a call still to be made (`Val.isMaker`): the seal
 stops at one, and a directive beside a choice reaches
 each of its arms (`Val.folds`). The seal on a value that arrives sealed
-(`t`, ruling 119) holds a list's template too, by the keys the templates
-among the conjuncts declare, and waits at a level where a path no round
-has read yet stands, whose keys it can't know. -/
+(`t`, ruling 119) holds a template too, by the keys the templates among
+the conjuncts declare, as the `close()`'s own seal on it (`Val.lent`),
+and waits at a level where a path no round has read yet stands, whose
+keys it can't know. A member's level is read with what the templates
+bring it, since each of them reaches a declared member too. -/
 def restrictF (t : Bool) : ℕ → List Val → Val
   | 0, _ => .any
   | f + 1, vs =>
@@ -305,10 +723,11 @@ def restrictF (t : Bool) : ℕ → List Val → Val
     | _ =>
       if cs.any Val.heldOpen || cs.any Val.isNode || cs.any Val.isMaker || (t && cs.any Val.isUnread) then .any
       else if cs.any isMapLit then
-        .map ((declaredKeys cs).map fun k => (k, true, restrictF t f (valuesAt k cs))) none true
+        .map ((declaredKeys cs).map fun k => (k, true, restrictF t f (valuesAt k cs ++ (mapSpreads cs).map (Val.atKey k))))
+          (if t && !(mapSpreads cs).isEmpty then some (restrictF t f (mapSpreads cs)).lent else none) true
       else if cs.any isListLit then
-        .list ((List.range (listsLength cs)).map fun i => restrictF t f (itemsAt i cs))
-          (if cs.any hasListSpread then some (if t then restrictF t f (listSpreads cs) else .any) else none) true
+        .list ((List.range (listsLength cs)).map fun i => restrictF t f (itemsAt i cs ++ (listSpreads cs).map (Val.atKey (toString i))))
+          (if cs.any hasListSpread then some (if t then (restrictF t f (listSpreads cs)).lent else .any) else none) true
       else .any
 
 /-- The restriction a seal puts on a term. -/
@@ -484,6 +903,34 @@ theorem listSpreads_checkableA {cs : List Val} (h : ∀ c ∈ cs, c.CheckableA) 
     | list _ hs => exact hs _ rfl
   · exact nomatch ht
 
+theorem mapSpreads_checkableA {cs : List Val} (h : ∀ c ∈ cs, c.CheckableA) :
+    ∀ t ∈ mapSpreads cs, t.CheckableA := by
+  intro t ht
+  obtain ⟨c, hc, ht⟩ := List.mem_flatMap.mp ht
+  have hc' := h c hc
+  split at ht
+  · rw [List.mem_singleton] at ht
+    subst ht
+    cases hc' with
+    | map _ hs => exact hs _ rfl
+  · exact nomatch ht
+
+theorem valuesAt_spreads_checkableA {k : String} {cs : List Val} (h : ∀ c ∈ cs, c.CheckableA) :
+    ∀ w ∈ valuesAt k cs ++ (mapSpreads cs).map (Val.atKey k), w.CheckableA := by
+  intro w hw
+  rcases List.mem_append.mp hw with hw | hw
+  · exact valuesAt_checkableA h w hw
+  · obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hw
+    exact (mapSpreads_checkableA h t ht).atKey k
+
+theorem itemsAt_spreads_checkableA {i : ℕ} {cs : List Val} (h : ∀ c ∈ cs, c.CheckableA) :
+    ∀ w ∈ itemsAt i cs ++ (listSpreads cs).map (Val.atKey (toString i)), w.CheckableA := by
+  intro w hw
+  rcases List.mem_append.mp hw with hw | hw
+  · exact itemsAt_checkableA h w hw
+  · obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hw
+    exact (listSpreads_checkableA h t ht).atKey _
+
 theorem restrictF_checkableA {t : Bool} : ∀ (f : ℕ) (vs : List Val), (∀ v ∈ vs, v.CheckableA) →
     (restrictF t f vs).CheckableA
   | 0, _, _ => .any
@@ -528,19 +975,23 @@ theorem restrictF_checkableA {t : Bool} : ∀ (f : ℕ) (vs : List Val), (∀ v 
     · split
       · exact .any
       · split
-        · refine .map (fun k o w hm => ?_) (fun _ h => nomatch h)
-          obtain ⟨k', hk, he⟩ := List.mem_map.mp hm
-          simp only [Prod.mk.injEq] at he
-          obtain ⟨-, -, rfl⟩ := he
-          exact restrictF_checkableA f _ (valuesAt_checkableA hcs)
+        · refine .map (fun k o w hm => ?_) (fun s hs => ?_)
+          · obtain ⟨k', hk, he⟩ := List.mem_map.mp hm
+            simp only [Prod.mk.injEq] at he
+            obtain ⟨-, -, rfl⟩ := he
+            exact restrictF_checkableA f _ (valuesAt_spreads_checkableA hcs)
+          · split at hs
+            · cases hs
+              exact .ride (restrictF_checkableA f _ (mapSpreads_checkableA hcs))
+            · exact nomatch hs
         · split
           · refine .list (fun w hm => ?_) (fun s hs => ?_)
             · obtain ⟨i, -, rfl⟩ := List.mem_map.mp hm
-              exact restrictF_checkableA f _ (itemsAt_checkableA hcs)
+              exact restrictF_checkableA f _ (itemsAt_spreads_checkableA hcs)
             · split at hs
               · cases hs
                 split
-                · exact restrictF_checkableA f _ (listSpreads_checkableA hcs)
+                · exact .ride (restrictF_checkableA f _ (listSpreads_checkableA hcs))
                 · exact .any
               · exact nomatch hs
           · exact .any
@@ -1147,7 +1598,7 @@ def Val.closeConjuncts : Val → List Val
 `vs`: the restriction of the terms, as an instance's seal is, read at
 its own level through every term held open. -/
 def closeSeal (vs : List Val) : Val :=
-  restrictF false (vs.foldl (fun n v => n + v.size) 0 + 1) (vs.flatMap Val.closeConjuncts)
+  (restrictF false (vs.foldl (fun n v => n + v.size) 0 + 1) (vs.flatMap Val.closeConjuncts)).lent
 
 /-- Whether the seal a bare `close()` meets into its place, whose terms
 are `vs`, stops at a call still to be made beneath the place
@@ -1254,12 +1705,13 @@ def Val.arrived (own : Bool) (v : Val) : Val :=
 
 /-- The term a rider's body reads as: under `open()`, with every seal
 lifted (`Val.unseal`); sealed as it arrives, met with the seal it takes
-there (`Val.arrived`); under any other rider, as written. The rider
+there (`Val.arrived`), the seals its templates hold marked their own
+(`Val.ownTemplates`); under any other rider, as written. The rider
 stays on the value, so a path's copy of it is sealed again where the
 copy stands, with the keys its own paths, read by then, declare. -/
 def Rider.reads : Rider → Val → Val
   | .opened, v => v.unseal
-  | .sealed own, v => .meet v (v.arrived own)
+  | .sealed own, v => .meet v.ownTemplates (v.arrived own)
   | _, v => v
 
 /-- The expansion of a term, within `k` turns: a reference to a name
@@ -1614,13 +2066,6 @@ the place's directives on it (`Val.atPlace`). -/
 def Val.directedAt (rd : Val → Val) (all : List Val) (t w : Val) : Val :=
   if Val.folds all then (if Val.leads all t then foldPlace rd all else .any)
   else Val.atPlace all w
-
-/-- The templates of the spreads of the maps among some terms, each of
-which reaches every member, a declared one too. -/
-def mapSpreads (vs : List Val) : List Val :=
-  vs.flatMap fun v => match v with
-    | .map _ (some t) _ => [t]
-    | _ => []
 
 /-- The terms at a member, under the terms `cs` at its parent: what each
 map among them declares for its key, and each map's spread's template
@@ -2105,7 +2550,7 @@ theorem Rider.unguardedRefs_reads (k : Rider) (v : Val) {n : String}
   | opened => rwa [Rider.reads, Val.unguardedRefs_unseal] at h
   | sealed own =>
     simp only [Rider.reads, Val.unguardedRefs, List.mem_append] at h
-    exact h.elim id Val.arrived_unguardedRefs
+    exact h.elim (Val.ownTemplates_unguardedRefs v) Val.arrived_unguardedRefs
   | _ => exact h
 
 mutual
@@ -2514,7 +2959,8 @@ theorem Val.unguardedRefs_super : ∀ (v : Val) {n : String}, n ∈ v.super.ungu
         · exact .inl (Val.unguardedRefs_super a h)
         · exact .inr (Val.unguardedRefs_super b h)
   | .ride k v r, n, h => by
-    cases k <;> simp only [Val.super, Val.unguardedRefs] at h ⊢ <;> exact Val.unguardedRefs_super v h
+    cases k <;> simp only [Val.super, Val.unguardedRefs] at h ⊢ <;> (try split at h) <;>
+      exact Val.unguardedRefs_super v h
   | .link v t, n, h => by
     simp only [Val.super, Val.unguardedRefs, List.mem_append] at h ⊢
     exact .inl (Val.unguardedRefs_super v h)
@@ -3347,7 +3793,7 @@ theorem Val.closeConjuncts_checkableA : ∀ {v : Val}, v.CheckableA → ∀ c �
     exact hc ▸ h
 
 theorem closeSeal_checkableA {vs : List Val} (h : ∀ v ∈ vs, v.CheckableA) : (closeSeal vs).CheckableA :=
-  restrictF_checkableA _ _ fun c hc => by
+  .ride <| restrictF_checkableA _ _ fun c hc => by
     obtain ⟨v, hv, hc⟩ := List.mem_flatMap.mp hc
     exact Val.closeConjuncts_checkableA (h v hv) c hc
 
@@ -3360,7 +3806,7 @@ theorem Val.arrived_checkableA {own : Bool} {v : Val} (h : v.CheckableA) : (v.ar
 theorem Val.CheckableA.reads {k : Rider} {v : Val} (h : v.CheckableA) : (k.reads v).CheckableA := by
   cases k with
   | opened => exact h.unseal
-  | sealed own => exact .meet h (Val.arrived_checkableA h)
+  | sealed own => exact .meet h.ownTemplates (Val.arrived_checkableA h)
   | _ => exact h
 
 theorem Val.CheckableA.settle : ∀ {v : Val}, v.CheckableA → v.settle.CheckableA := by
@@ -3830,6 +4276,11 @@ theorem Val.CheckableA.super {v : Val} (h : v.CheckableA) : v.super.CheckableA :
     | move n => exact .ride ih
     | opened => exact .ride ih
     | void => exact .ride ih
+    | metadata =>
+      simp only [Val.super]
+      split
+      · exact .ride ih
+      · exact ih
     | _ => exact ih
   | link _ _ ih _ => exact ih
   | @meet a b ha hb iha ihb =>
@@ -3949,18 +4400,6 @@ theorem Val.directedAt_checkableA {rd : Val → Val} (hrd : ∀ x, x.CheckableA 
     · exact foldPlace_checkableA hrd hall
     · exact .any
   · exact Val.atPlace_checkableA hall hw
-
-theorem mapSpreads_checkableA {cs : List Val} (h : ∀ c ∈ cs, c.CheckableA) :
-    ∀ t ∈ mapSpreads cs, t.CheckableA := by
-  intro t ht
-  obtain ⟨c, hc, ht⟩ := List.mem_flatMap.mp ht
-  have hc' := h c hc
-  split at ht
-  · rw [List.mem_singleton] at ht
-    subst ht
-    cases hc' with
-    | map _ hs => exact hs _ rfl
-  · exact nomatch ht
 
 theorem memberTerms_checkableA {k : String} {cs : List Val} (h : ∀ c ∈ cs, c.CheckableA) :
     ∀ t ∈ memberTerms k cs, t.CheckableA := by

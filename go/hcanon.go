@@ -90,6 +90,8 @@ func hcanonRender(v Val, inh hcanonMarks) string {
 		} else {
 			s = v.Canon()
 		}
+	case *RecurseVal:
+		s = b.spelled(b.calls)
 	// A template sealed as it arrives: the seal is written where a map or a list may arrive (ruling 119).
 	case *FuncVal:
 		if b.arrives {

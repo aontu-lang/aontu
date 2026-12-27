@@ -12,12 +12,10 @@ import (
 // element-wise by index; a longer peer extends the result.
 type ListVal struct {
 	base
-	peg       []Val
-	closed    bool
-	opened    bool
-	dirSealed bool
-	isData    bool
-	spread    Val // &: spread applied to every element
+	peg []Val
+	seals
+	isData bool
+	spread Val // &: spread applied to every element
 	// Where its elements stand, once some have moved.
 	was stands
 	// The place each of a path's positions names, once no element could still be left out.
@@ -188,6 +186,7 @@ func (l *ListVal) met(peer Val, ctx *Ctx) Val {
 		pl, isList := peer.(*ListVal)
 		out.opened = l.opened || (isList && pl.opened)
 		out.dirSealed = l.dirSealed && (!isList || !pl.closed || pl.dirSealed)
+		out.lent, out.dirUnder, out.openUnder = joinSeals(l, peer)
 		out.path = cp(l.path)
 		out.site.sp = l.site.sp
 		out.site.spu = l.site.spu
@@ -230,7 +229,10 @@ func (l *ListVal) met(peer Val, ctx *Ctx) Val {
 	}
 
 	inplace := out == l
-	sid := spreadID(spreadCj)
+	var sid Val
+	if pl, ok := peer.(*ListVal); 0 < len(l.peg) || ok && 0 < len(pl.peg) {
+		sid = spreadID(spreadCj)
+	}
 	own, asked, was := askedFirst(ctx, l, dbase, spreadCj)
 	if len(own) != len(l.peg) {
 		out.counted = nil
@@ -334,7 +336,7 @@ func (l *ListVal) met(peer Val, ctx *Ctx) Val {
 			if i < len(out.peg) {
 				ctx.slot = islot
 				if l.closed {
-					out.peg[i] = sealsMade(sealChild(out.peg[i], l.dirSealed, false))
+					out.peg[i] = sealsMade(sealChild(out.peg[i], l.dirSealed, false, l.lent), l.lent)
 				}
 				uv = unite(ctx, out.peg[i], pe)
 				// The spread meets an element once, and meeting a marked one
@@ -377,7 +379,7 @@ func (l *ListVal) met(peer Val, ctx *Ctx) Val {
 	if out.closed {
 		for i := range out.peg {
 			ctx.slot = append(cp(dbase), itoa(i))
-			out.peg[i] = sealChild(out.peg[i], out.dirSealed, false)
+			out.peg[i] = sealChild(out.peg[i], out.dirSealed, false, out.lent)
 		}
 	}
 

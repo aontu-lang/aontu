@@ -11,13 +11,10 @@ import (
 // MapVal is a map of string keys to child Vals; canon and generation keep the insertion order.
 type MapVal struct {
 	base
-	keys   []string
-	peg    map[string]Val
-	closed bool // close() — no keys beyond those present may be added
-	opened bool // an explicit open(): a recursive close stops here
-	// dirSealed: a bare close() sealed it, so it takes what every term at its place declares (decision 44).
-	dirSealed bool
-	// isData: a bag of the data vet meets the schema with, whose keys such a seal refuses.
+	keys []string
+	peg  map[string]Val
+	seals
+	// isData: a bag of the data vet meets the schema with, whose keys a bare close()'s seal refuses.
 	isData   bool
 	spread   Val      // &: spread constraint applied to every key (nil if none)
 	optional []string // keys marked optional (a?:1) — dropped if unresolved
@@ -169,6 +166,12 @@ func snapshotRefSpread(cj *RefVal, ctx *Ctx) Val {
 	if nil != tgt && pendingMarkWrapper(tgt) {
 		return nil
 	}
+	// A relative path back to its own template is a recursion, which each member reads.
+	if nil != tgt && cj.isRelative() {
+		if back, unsure := leadsBack(ctx, cj, tgt, cj.plainRefPath()); back || unsure {
+			return nil
+		}
+	}
 	// Only snapshot a found, path-dependent target; otherwise retry on
 	// a later pass.
 	if tgt != nil && !tgt.Nil() && hasPathFunc(tgt) {
@@ -297,7 +300,8 @@ func spreadCloneFor(s Val, path []string, ctx *Ctx) Val {
 	}
 	switch s.(type) {
 	case *MapVal, *ListVal:
-		if !hasPathFunc(s) {
+		// A recursion's level stands at the member it is met at.
+		if !hasPathFunc(s) && !holdsRecurse(s) {
 			markSpread(s, ctx)
 			return s
 		}
@@ -622,6 +626,7 @@ func (m *MapVal) Unify(peer Val, ctx *Ctx) Val {
 		pm, isMap := peer.(*MapVal)
 		out.opened = m.opened || (isMap && pm.opened)
 		out.dirSealed = m.dirSealed && (!isMap || !pm.closed || pm.dirSealed)
+		out.lent, out.dirUnder, out.openUnder = joinSeals(m, peer)
 		out.path = cp(home)
 		// The site survives unification, as TS's `out.site = this.site`
 		// keeps it, so a unified bag frames at its brace and keeps its mark.
@@ -677,7 +682,11 @@ func (m *MapVal) Unify(peer Val, ctx *Ctx) Val {
 		}
 	}
 
-	sid := spreadID(spreadCj)
+	// A template is numbered once a member meets it, and copies made before that number their own.
+	var sid Val
+	if pm, ok := peer.(*MapVal); 0 < len(m.keys) || ok && 0 < len(pm.keys) {
+		sid = spreadID(spreadCj)
+	}
 	for _, k := range m.keys {
 		child := m.peg[k]
 		// Map marks ratchet onto children each pass (the
@@ -709,6 +718,9 @@ func (m *MapVal) Unify(peer Val, ctx *Ctx) Val {
 				cv = unite(ctx, child, top())
 			}
 			setSprOn(cv, sid)
+		} else if lentAny(m.spread) && metBy(peer, k, sid) {
+			// A default's parent type has no template, and the peer's member met it.
+			cv = child
 		} else {
 			// The template meets a member once it has decided.
 			if !isTop(spreadCj) && undecided(child) {
@@ -761,7 +773,7 @@ func (m *MapVal) Unify(peer Val, ctx *Ctx) Val {
 			if ex, ok := out.peg[pk]; ok {
 				ctx.slot = pkslot
 				if m.closed {
-					ex = sealsMade(sealChild(ex, m.dirSealed, false))
+					ex = sealsMade(sealChild(ex, m.dirSealed, false, m.lent), m.lent)
 				}
 				if nv, isNil := ex.(*NilVal); isNil && literalNilMeets(nv, pc) {
 					uv = makeNilErr(nil, "literal_nil", ex, pc)
@@ -835,7 +847,7 @@ func (m *MapVal) Unify(peer Val, ctx *Ctx) Val {
 	if out.closed {
 		for _, k := range out.keys {
 			ctx.slot = append(cp(dbase), k)
-			out.peg[k] = sealChild(out.peg[k], out.dirSealed, false)
+			out.peg[k] = sealChild(out.peg[k], out.dirSealed, false, out.lent)
 		}
 	}
 

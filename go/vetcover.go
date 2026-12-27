@@ -81,12 +81,12 @@ func coverSpread(v Val) Val {
 func coverDeclare(v Val, path []string, out map[string]bool) {
 	if tpl := coverSpread(v); nil != tpl {
 		at := append(append([]string{}, path...), coverTemplate)
-		out[subPathText(at)] = true
+		out[vetPath(at)] = true
 		coverDeclare(tpl, at, out)
 	}
 	for _, kid := range coverKids(v) {
 		at := append(append([]string{}, path...), kid.key)
-		out[subPathText(at)] = true
+		out[vetPath(at)] = true
 		coverDeclare(kid.val, at, out)
 	}
 }

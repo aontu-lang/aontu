@@ -149,37 +149,37 @@ that a fresh count would change.
 
 <!-- coverage-counts:begin shared -->
 
-The suite holds **76,732 cases across 170 files**:
+The suite holds **78,908 cases across 170 files**:
 
 | File | Cases | File | Cases |
 |------|------:|------|------:|
-| `def-path.tsv` | 21,216 | `defaults-order.tsv` | 100 |
+| `def-path.tsv` | 22,035 | `defaults-order.tsv` | 100 |
 | `def-fragment.tsv` | 15,216 | `gen-key.tsv` | 100 |
 | `def-call.tsv` | 5,964 | `why.tsv` | 96 |
 | `def-bounds.tsv` | 4,563 | `rel.tsv` | 92 |
 | `def-subsume.tsv` | 4,440 | `abnf.tsv` | 90 |
-| `vet.tsv` | 2,068 | `constraint-nof.tsv` | 86 |
+| `vet.tsv` | 2,337 | `constraint-nof.tsv` | 87 |
 | `def-trial.tsv` | 1,515 | `list.tsv` | 85 |
 | `def-verdict.tsv` | 1,194 | `gen-join.tsv` | 80 |
 | `def-choice.tsv` | 1,144 | `plus.tsv` | 77 |
 | `def-alias.tsv` | 1,089 | `constraint-bound.tsv` | 76 |
-| `def-gen.tsv` | 721 | `num.tsv` | 76 |
-| `def-subsume-docs.tsv` | 656 | `constraint-when.tsv` | 75 |
-| `annotation-gen.tsv` | 644 | `jsonschema-upgrade.tsv` | 75 |
-| `jsonschema-import.tsv` | 555 | `constraint-contains.tsv` | 74 |
-| `cursor.tsv` | 519 | `optional.tsv` | 73 |
-| `jsonschema.tsv` | 468 | `error.tsv` | 70 |
-| `pref.tsv` | 463 | `comprehension.tsv` | 67 |
-| `view.tsv` | 437 | `index.tsv` | 65 |
-| `alias.tsv` | 435 | `sort.tsv` | 62 |
-| `ref.tsv` | 406 | `rest.tsv` | 60 |
-| `number-tower.tsv` | 395 | `gen-each.tsv` | 59 |
-| `recursion.tsv` | 349 | `number-cross-product.tsv` | 59 |
-| `edge.tsv` | 347 | `graph.tsv` | 58 |
-| `seal.tsv` | 307 | `mod.tsv` | 58 |
+| `pref.tsv` | 994 | `num.tsv` | 76 |
+| `def-gen.tsv` | 721 | `constraint-contains.tsv` | 75 |
+| `seal.tsv` | 721 | `constraint-when.tsv` | 75 |
+| `def-subsume-docs.tsv` | 656 | `jsonschema-upgrade.tsv` | 75 |
+| `annotation-gen.tsv` | 644 | `optional.tsv` | 73 |
+| `jsonschema-import.tsv` | 555 | `error.tsv` | 70 |
+| `cursor.tsv` | 519 | `comprehension.tsv` | 67 |
+| `recursion.tsv` | 475 | `index.tsv` | 65 |
+| `jsonschema.tsv` | 473 | `sort.tsv` | 62 |
+| `view.tsv` | 437 | `rest.tsv` | 60 |
+| `alias.tsv` | 435 | `gen-each.tsv` | 59 |
+| `ref.tsv` | 406 | `number-cross-product.tsv` | 59 |
+| `number-tower.tsv` | 395 | `graph.tsv` | 58 |
+| `edge.tsv` | 347 | `mod.tsv` | 58 |
 | `func.tsv` | 288 | `upgrade.tsv` | 58 |
-| `fmt.tsv` | 280 | `arith.tsv` | 57 |
-| `budget.tsv` | 272 | `defaults.tsv` | 55 |
+| `budget.tsv` | 280 | `arith.tsv` | 57 |
+| `fmt.tsv` | 280 | `defaults.tsv` | 55 |
 | `format.tsv` | 267 | `keyed.tsv` | 55 |
 | `constraint-product.tsv` | 256 | `constraint-mulof.tsv` | 54 |
 | `elision.tsv` | 250 | `range.tsv` | 52 |
@@ -205,9 +205,9 @@ The suite holds **76,732 cases across 170 files**:
 | `email.tsv` | 149 | `diff.tsv` | 28 |
 | `ipv4.tsv` | 142 | `site.tsv` | 28 |
 | `uuid.tsv` | 142 | `close.tsv` | 26 |
-| `datetime.tsv` | 138 | `engine-parity.tsv` | 23 |
-| `semver.tsv` | 138 | `ident.tsv` | 23 |
-| `hcanon.tsv` | 137 | `constraint-alias.tsv` | 21 |
+| `hcanon.tsv` | 139 | `engine-parity.tsv` | 23 |
+| `datetime.tsv` | 138 | `ident.tsv` | 23 |
+| `semver.tsv` | 138 | `constraint-alias.tsv` | 21 |
 | `time.tsv` | 135 | `aontu-view.tsv` | 16 |
 | `constraint-must.tsv` | 133 | `aontu-profile.tsv` | 14 |
 | `at.tsv` | 132 | `conjunct.tsv` | 13 |

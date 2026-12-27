@@ -426,18 +426,18 @@ func TestRecurseResidualShape(t *testing.T) {
 	}
 
 	// waysBack: a target of a different length is not the fixpoint.
-	if !waysBack(mk("n"), []string{"n"}, nil, false).open {
+	if !waysBack(mk("n"), []string{"n"}, nil, false, nil).open {
 		t.Fatal("the residual is its own fixpoint")
 	}
-	if waysBack(mk("n", "m"), []string{"n"}, nil, false).open {
+	if waysBack(mk("n", "m"), []string{"n"}, nil, false, nil).open {
 		t.Fatal("length mismatch is not the fixpoint")
 	}
 
 	// ... and it looks through LIST elements and conjunct members.
-	if !waysBack(newList([]Val{mk("n")}), []string{"n"}, nil, false).open {
+	if !waysBack(newList([]Val{mk("n")}), []string{"n"}, nil, false, nil).open {
 		t.Fatal("a list element residual is the fixpoint")
 	}
-	if !waysBack(newConjunct([]Val{mk("n")}), []string{"n"}, nil, false).open {
+	if !waysBack(newConjunct([]Val{mk("n")}), []string{"n"}, nil, false, nil).open {
 		t.Fatal("a conjunct member residual is the fixpoint")
 	}
 
@@ -469,7 +469,7 @@ func TestRecurseResidualShape(t *testing.T) {
 	if !isTop(r.superior()) {
 		t.Fatal("a residual has no meaningful superior")
 	}
-	if nil != r.body(nil) {
+	if body, _ := r.body(nil); nil != body {
 		t.Fatal("body without a context is nothing")
 	}
 }
