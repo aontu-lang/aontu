@@ -34,5 +34,7 @@ import Aontu.Generation
 import Aontu.Meaning
 -- When a document can be used, what its links and moves send, and what it outputs.
 import Aontu.Document
+-- What `vet` says of data held to a schema, and what an implementation may answer.
+import Aontu.Vet
 -- When one document is an instance of another, and what `subsume` may answer.
 import Aontu.Order
