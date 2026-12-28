@@ -8,6 +8,25 @@ each change affects.
 
 ## Unreleased
 
+### The Lean definition becomes a specification
+
+No answer of either engine changes. The text under `spec/` was a
+definition with functions that computed its answers, and an oracle that
+wrote shared rows from them. It is now a specification alone: the
+abstract syntax, and rules that say what a document admits and generates,
+when it is an error, and what `vet` and `subsume` may answer.
+[`spec/README.md`](spec/README.md) says how to read it and what it leaves
+out. Nothing in it runs on a document, and nothing mechanical compares it
+with the engines.
+
+The oracle is gone, and with it the bulk comparison, the lists of forms,
+the check that held the JSON Schema importer to them, and the ledger of
+cases where the engines and the definition differed. The rows in
+`test/spec/def-*.tsv` stay, with the answers they had, as ordinary shared
+rows that both engines run. `make spec` builds the specification and
+writes no file. The tutorial on the definition is removed. The entries
+below that name the definition mean the earlier text.
+
 ### A cycle in one arm of a choice is the schema's error, wherever it stands
 
 Both engines and the definition (ruling 139: #1228, #1255). No data
