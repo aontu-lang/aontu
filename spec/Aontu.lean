@@ -10,3 +10,25 @@ import Aontu.Atom
 import Aontu.Answer
 -- The places, the ways terms read there, and the claims the chapters make of them.
 import Aontu.Judgement
+-- Conjunction and disjunction, and what a place admits.
+import Aontu.Conjunction
+-- Maps, lists, optional keys and spreads.
+import Aontu.Container
+-- How a call reads its arguments.
+import Aontu.Call
+-- Defaults, parent types, and what a place settles on.
+import Aontu.Preference
+-- Names, paths, variables, loads, and the calls that read a place.
+import Aontu.Reference
+-- Closed values.
+import Aontu.Seal
+-- Marks and annotations.
+import Aontu.Mark
+-- The constraints that try terms on a datum.
+import Aontu.Trial
+-- Selection, and instances of templates.
+import Aontu.Generator
+-- What a place comes to in the output.
+import Aontu.Generation
+-- The chapters joined into one judgement, and which form can read as what.
+import Aontu.Meaning
