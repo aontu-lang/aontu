@@ -223,6 +223,23 @@ right. Nothing in the suite can warn you, because a row that was never
 probed carries no record of having been agreed. Probing costs two
 commands; the alternative costs a wrong contract that looks green.
 
+## Checked rows
+
+A checked row is stated and proved as a theorem about the specification
+([what holds it to the engines](../../spec/README.md#what-holds-it-to-the-engines)).
+To check one:
+
+1. `node ts/scripts/conformance.cjs row FILE ID` prints its theorem, with a
+   guess at the proof. `rows FILE` prints every one it can state.
+2. Put it in the module of `spec/Conformance/Rows` for its topic, and mend
+   the proof or drop the row.
+3. Run `make spec`, which lists what is proved.
+4. `node ts/scripts/conformance.cjs tag` tags the row with the rules its
+   proof uses, and takes those off `spec/untagged.tsv`.
+
+Never change a row or a statement to make a proof pass. A row that the
+specification answers otherwise is a disagreement, for a person to settle.
+
 ## The CUE corpus
 
 `test/cue/` holds the 154 probes of the comparison with CUE, and seven

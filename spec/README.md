@@ -127,16 +127,47 @@ the specification, and there the reference holds.
 These are intended and not proved: that a claim has one answer, and that
 `a & b` is the greatest term below both of its sides
 ([`Order.lean`](Aontu/Order.lean) says where it is not). The examples
-prove no `Output` and no `Vet`.
+prove no `Output` and no `Vet`, and the rows below do.
 
 ## What holds it to the engines
 
-Nothing mechanical does. No test reads the specification, no shared row is
-written from it, and an engine that answers otherwise fails no build. The
-two engines are held to each other by the rows in
-[`test/spec/`](../test/spec/), whose answers come from running both, and a
-reviewer holds a row to the specification by reading. Where both engines
-and a rule disagree, a person has to say which has the defect.
+The two engines are held to the rows of [`test/spec/`](../test/spec/),
+which both have to pass, and some of those rows are held to the
+specification. A *checked row* is a theorem of the conformance library,
+[`Conformance/`](Conformance/), which says of the specification what the row
+says of an engine, and is proved:
+
+```lean
+theorem «pref.tsv:default-str» :
+    Outputs H (doc [] (.map [("a", false, .or [(1, .lit (.str "green")), (0, .kind .string)])] none))
+      (.map [("a", .str "green")]) := by ...
+```
+
+- The proof is found by a search that reads the rules backwards, or is
+  written by hand. The search computes no answer: one it cannot find leaves
+  the row unchecked. Lean's kernel checks every proof.
+- `H` stands for any `Host`, so a checked row assumes nothing of what the
+  specification cites.
+- [`conformance.cjs`](../ts/scripts/conformance.cjs) writes the statement
+  from the row, and `ts/test/conformance.test.ts` refuses a theorem that no
+  longer says what its row does. That script and the parser it calls are
+  trusted: if one of them misreads a row, the theorem is of another
+  document. [`Claim.lean`](Conformance/Claim.lean) says what each kind of
+  row claims. An `err` row claims that nothing is output, and not which
+  error it is.
+- The specification does not import the library.
+
+[`Conformance/Rows/`](Conformance/Rows/) lists the checked rows, which are a
+small part of the suite. The other rows bind the engines alone.
+
+Rows are also tagged with the rules they exercise
+([rule tags](../docs/shared-spec.md#rule-tags)). [`rules.tsv`](rules.tsv)
+lists the rules, and [`untagged.tsv`](untagged.tsv) those that no row is
+tagged with. A checked row is tagged with the rules its proof uses, where
+the proof tells which those are.
+
+Where both engines and a rule disagree, a person has to say which has the
+defect.
 
 There are disagreements already. One is
 `x: each({web: {p: *80 | integer}}, _ & {p: 1})`, where both engines give
@@ -147,4 +178,6 @@ There are disagreements already. One is
 
 `make spec`, or `cd spec && lake build --wfail`, checks that every
 statement is well formed and every proof is complete, with the Lean
-release that [`lean-toolchain`](lean-toolchain) names. Nothing runs.
+release that [`lean-toolchain`](lean-toolchain) names. `make spec` then
+writes the list of the rules and the lists of checked rows from what Lean
+has read, and fails where one that is committed was out of date.

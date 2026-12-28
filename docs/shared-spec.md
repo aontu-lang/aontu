@@ -65,6 +65,22 @@ name <TAB> fmt-template-lint <TAB> src <TAB> marker <TAB> expect
 name <TAB> at <TAB> src <TAB> line:character <TAB> expect
 ```
 
+### Rule tags
+
+A row may name the rules of the [specification](../spec/README.md) it
+exercises, in one more column after those its mode reads:
+
+```
+name <TAB> gen <TAB> src <TAB> expect <TAB> rules:ConjunctionRule.meet,ContainerRule.map
+```
+
+The names are those of [`spec/rules.tsv`](../spec/rules.tsv), in order and
+separated by commas. Neither runner reads the column.
+[`ts/test/conformance.test.ts`](../ts/test/conformance.test.ts) refuses a
+tag that names no rule. It also refuses a rule that no row names, unless
+[`spec/untagged.tsv`](../spec/untagged.tsv) lists it, and that list may only
+shrink.
+
 ### Modes
 
 | mode    | assertion                                                       |
