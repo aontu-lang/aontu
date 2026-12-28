@@ -79,7 +79,6 @@ def Setting.MarksAgree (S G : Setting) : Prop :=
 
 /-- What `subsume` compares: the data admitted, the defaults too, or those and the marks. -/
 inductive Profile | values | defaults | gen
-  deriving DecidableEq
 
 /-- What a profile asks beyond the order. -/
 def Profile.Agrees (S G : Setting) : Profile → Prop
@@ -89,7 +88,6 @@ def Profile.Agrees (S G : Setting) : Profile → Prop
 
 /-- What `subsume` answers of two documents that stand. For one that does not, it is an error. -/
 inductive Subsumption | subsumes | doesNotSubsume | undecided
-  deriving DecidableEq
 
 /-- `Permitted p G S a`: an implementation may answer `a` when asked, under the profile `p`, whether
 the general `G` subsumes the specific `S`. -/

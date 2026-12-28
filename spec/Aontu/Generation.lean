@@ -202,14 +202,10 @@ inductive GenerationRule (M : Setting) (S : Claim → Prop) : Claim → Prop
   /-- A marked member and an absent one are left out, whatever else they wait for. -/
   | leftOut {E w k vs} : S (.alts (⟨w, k⟩ :: E) (M.written E w k) vs) → LeftOut vs →
       w.Declares k → GenerationRule M S (.leaves E w k .absent)
-  /-- So is an optional one with no value. -/
-  | unfilled {E w k} : w.Declares k → ¬ w.Requires k →
-      S (.gives (⟨w, k⟩ :: E) (M.standing E w k) .nothing) →
-      GenerationRule M S (.leaves E w k .absent)
-  /-- So is an optional one whose value is an empty container. -/
-  | emptied {E w k x} : w.Declares k → ¬ w.Requires k → x.IsEmpty →
-      S (.gives (⟨w, k⟩ :: E) (M.standing E w k) (.value x)) →
-      GenerationRule M S (.leaves E w k .absent)
+  /-- So is an optional one with no value, or whose value is an empty container. -/
+  | unfilled {E w k o} : w.Declares k → ¬ w.Requires k →
+      o = .nothing ∨ (∃ x, o = .value x ∧ x.IsEmpty) →
+      S (.gives (⟨w, k⟩ :: E) (M.standing E w k) o) → GenerationRule M S (.leaves E w k .absent)
   /-- So is one whose place comes to an absence, as where the only arm left does. -/
   | gone {E w k} : w.Declares k → S (.gives (⟨w, k⟩ :: E) (M.standing E w k) .absent) →
       GenerationRule M S (.leaves E w k .absent)
