@@ -88,7 +88,7 @@ checked-link-edge	graph	a:{} d: path($.a) & relate()	{"edges":[{"from":"$","key"
 rel-path-leaf	gens	a: {dependsOn: relate() & [path($.b)]} b:{}	{"a":{"dependsOn":["$.b"]},"b":{}}
 alternatives-are-inert	gens	a:{q:1} y: *path(.a) | path(.b)	{"a":{"q":1},"y":".a"}
 string-never-an-address	errc	a:{} d: relate() & "$.a"	rel_address
-refer-merges-second-path	gens	a:{b:{c:1}} d: relate() & path($.a) & path($.a.b)	{"a":{"b":{"c":1}},"d":"$.a.b"}
+refer-merges-second-path	gens	a:{b:{c:1}} d: relate() & path($.a) & path($.a.b)	{"a":{"b":{"c":1}},"d":"$.a.b"}	rules:Addr.Opens,Alt.Address,ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,Data.Same.addr,Dead.empty,Dead.member,Dead.template,GenerationRule.lit,GenerationRule.value,MarkRule.relate
 refer-restated-address	gens	a:{} d: relate() & path($.a) & path($.a)	{"a":{},"d":"$.a"}
 two-typed-refers-merge-their-types	gens	a:{} x: relate({p:1}) & relate({q:2}) & path($.a)	{"a":{"p":1,"q":2},"x":"$.a"}
 # With the target ABSENT until a later pass, the two residuals merge

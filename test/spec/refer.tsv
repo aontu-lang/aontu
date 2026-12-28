@@ -22,10 +22,10 @@
 #
 # Columns: name<TAB>mode<TAB>src<TAB>expect
 #rules:Addr.Leads,Data.Links.addr,Linked.done,Linked.send,MarkRule.relate,Setting.Link,Setting.Sends.link
-link-not-embedding	gens	a: {port:8080}\nb: relate() & path($.a)	{"a":{"port":8080},"b":"$.a"}
+link-not-embedding	gens	a: {port:8080}\nb: relate() & path($.a)	{"a":{"port":8080},"b":"$.a"}	rules:Addr.Leads,Alt.Address,ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,Dead.empty,Dead.member,Dead.template,GenerationRule.lit,GenerationRule.value,Linked.done,MarkRule.relate,Means.conjunction,Means.container,Means.generation,Means.mark,Setting.Below.here,Setting.Generates,Setting.Link,Setting.Settles,Setting.Starts.root,Setting.Takes.member,Setting.Takes.start,Setting.Writes.member,Setting.Writes.start
 link-vs-plain-ref	gens	a: {port:8080}\nb: $.a	{"a":{"port":8080},"b":{"port":8080}}
 link-inside-a-node	gens	a: {ports: {http: 80}}\nb: relate() & path($.a.ports.http)	{"a":{"ports":{"http":80}},"b":"$.a.ports.http"}
-link-inside-list	gens	a: {p:[1,2]}\nb: relate() & path($.a.p.1)	{"a":{"p":[1,2]},"b":"$.a.p.1"}
+link-inside-list	gens	a: {p:[1,2]}\nb: relate() & path($.a.p.1)	{"a":{"p":[1,2]},"b":"$.a.p.1"}	rules:ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,Dead.empty,Dead.member,Dead.template,GenerationRule.lit,GenerationRule.value,MarkRule.relate,Setting.Link,Setting.Takes.member
 link-forward	gens	b: relate() & path($.a)\na: {k:1}	{"a":{"k":1},"b":"$.a"}
 link-many-to-one	gens	a: {port:8080}\nb: relate() & path($.a)\nc: relate() & path($.a)	{"a":{"port":8080},"b":"$.a","c":"$.a"}
 link-to-a-hyphen-key	gens	"team-pay": {k:1}\nb: relate() & path("$.team-pay")	{"b":"$.team-pay","team-pay":{"k":1}}
@@ -41,7 +41,7 @@ link-to-a-hyphen-key	gens	"team-pay": {k:1}\nb: relate() & path("$.team-pay")	{"
 # with its own value and each resolving its internal link inside
 # itself. Under a global name namespace the two instances were one
 # entity and the second override was a contradiction.
-relative-sibling	gens	x: {auth: {port:80}, dep: relate() & path(.auth)}	{"x":{"auth":{"port":80},"dep":".auth"}}
+relative-sibling	gens	x: {auth: {port:80}, dep: relate() & path(.auth)}	{"x":{"auth":{"port":80},"dep":".auth"}}	rules:Addr.Leads,Addr.Spellable,ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,Dead.empty,Dead.member,Dead.template,GenerationRule.lit,GenerationRule.value,MarkRule.relate,Setting.Link,Val.Captures.up
 relative-one-up	gens	x: {auth: {port:80}, billing: {dep: relate() & path(..auth)}}	{"x":{"auth":{"port":80},"billing":{"dep":"..auth"}}}
 relative-through-a-copy	gens	M: {auth: {port:80}, billing: {dep: relate() & path(..auth)}}\nT: $.M	{"M":{"auth":{"port":80},"billing":{"dep":"..auth"}},"T":{"auth":{"port":80},"billing":{"dep":"..auth"}}}
 relative-per-instance	gens	M: {auth: {port:80, region: *"eu" | string}, billing: {dep: relate() & path(..auth)}}\ntenantA: $.M\ntenantB: $.M & {auth:{region:"us"}}	{"M":{"auth":{"port":80,"region":"eu"},"billing":{"dep":"..auth"}},"tenantA":{"auth":{"port":80,"region":"eu"},"billing":{"dep":"..auth"}},"tenantB":{"auth":{"port":80,"region":"us"},"billing":{"dep":"..auth"}}}
@@ -60,7 +60,7 @@ relative-climb-off-the-top	errc	dep: relate() & path(..a)	rel_unresolved
 flow-adds-to-target	gens	a: {port:8080}\nb: relate({kind:service}) & path($.a)	{"a":{"kind":"service","port":8080},"b":"$.a"}
 flow-inside-a-node	gens	a: {p:{q:1}}\nb: relate({r:2}) & path($.a.p)	{"a":{"p":{"q":1,"r":2}},"b":"$.a.p"}
 flow-kind-constrains	gens	a: {k:1}\nb: relate({k:integer}) & path($.a)	{"a":{"k":1},"b":"$.a"}
-flow-conflict	errc	a: {kind:1}\nb: relate({kind:2}) & path($.a)	scalar_value
+flow-conflict	errc	a: {kind:1}\nb: relate({kind:2}) & path($.a)	scalar_value	rules:Broken.dead,ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.clear,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,Dead.empty,Dead.member,Dead.template,Linked.send,MarkRule.relate,Setting.Sends.link
 flow-conflict-msg	err	a: {kind:1}\nb: relate({kind:2}) & path($.a)	Cannot unify values at path $.a.kind
 flow-two-refers	gens	a: {k:1}\nb: relate({k:integer}) & relate({j:2}) & path($.a)	{"a":{"j":2,"k":1},"b":"$.a"}
 
@@ -111,8 +111,8 @@ flow-nested-in-another-flow-lands-both-ways	gens	c: {r: relate({t:1}) & [path($.
 # a tree upwards.
 unresolved-node	errc	a: {port:8080}\nb: relate() & path($.nope)	rel_unresolved
 unresolved-node-msg	err	a: {port:8080}\nb: relate() & path($.nope)	Cannot relate value at path $.b
-unresolved-inside-a-node	errc	a: {port:8080}\nb: relate() & path($.a.nope)	rel_unresolved
-unresolved-empty-document	errc	b: relate() & path($.nope)	rel_unresolved
+unresolved-inside-a-node	errc	a: {port:8080}\nb: relate() & path($.a.nope)	rel_unresolved	rules:ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,MarkRule.relate
+unresolved-empty-document	errc	b: relate() & path($.nope)	rel_unresolved	rules:ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,MarkRule.relate,Setting.Link,Setting.Takes.member
 
 # --- A SCHEMA MAY MENTION A LINK -------------------------------------
 #
@@ -144,7 +144,7 @@ schema-link-flow-refuses-a-bad-target	errc	K: type({k: integer})\nT: type({ p: r
 # address is refused at once rather than deferred: no later pass can
 # repair it. `$` alone is refused too -- the whole document has no
 # position to be written back into.
-address-not-a-number	errc	a: {}\nb: relate() & 1	rel_address
+address-not-a-number	errc	a: {}\nb: relate() & 1	rel_address	rules:Broken.dead,ConjunctionRule.atomNot,ConjunctionRule.lit,ConjunctionRule.plain,ContainerRule.map,ContainerRule.shapeNot,Dead.empty,Dead.member,MarkRule.relate
 address-not-a-boolean	errc	a: {}\nb: relate() & true	rel_address
 # A map is a bag of addresses, so it is its member that is refused.
 address-not-a-map-member	errc	a: {}\nb: relate() & {q:1}	rel_address
@@ -168,7 +168,7 @@ address-hyphen-segment	gens	a: {"A_b-c1":1}\nb: relate() & path("$.a.A_b-c1")	{"
 # rather than parked in a conjunct, because a conjunct rebuilt every
 # pass grows a level every pass. `two-addresses-conflict` is the row
 # that proves they are not simply dropped.
-held-path-kind	gens	a: {k:1}\nb: relate() & path & path($.a)	{"a":{"k":1},"b":"$.a"}
+held-path-kind	gens	a: {k:1}\nb: relate() & path & path($.a)	{"a":{"k":1},"b":"$.a"}	rules:ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.kind,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,Dead.empty,Dead.member,Dead.template,GenerationRule.lit,GenerationRule.value,MarkRule.relate
 held-regex-passes	gens	a: {k:1}\nb: relate() & re("a$") & path($.a)	{"a":{"k":1},"b":"$.a"}
 held-regex-refuses	errc	a: {k:1}\nb: relate() & re("^y$") & path($.a)	mapval_no_gen
 held-wrong-kind	errc	a: {k:1}\nb: relate() & integer & path($.a)	no_scalar_unify
@@ -195,7 +195,7 @@ spread-over-a-list-relative	gens	services: {\n  auth: {port:8080}\n  billing: {d
 canon-residual	canon	b: relate()	{"b":relate()}
 canon-residual-typed	canon	b: relate({kind:service})	{"b":relate({"kind":"service"})}
 canon-resolved	canon	a: {k:1}\nb: relate() & path($.a)	{"a":{"k":1},"b":relate()&path($.a)}
-bare-refer-is-not-concrete	errc	b: relate()	mapval_no_gen
+bare-refer-is-not-concrete	errc	b: relate()	mapval_no_gen	rules:ConjunctionRule.plain,ContainerRule.map
 hcanon-link-writes-its-call	hcanon	a: {k:1}\nb: relate() & path($.a)	{"a":{"k":1},"b":relate()&path($.a)}
 canon-held-constraint	canon	b: relate() & string	{"b":relate()&string}
 
@@ -255,7 +255,7 @@ address-relative-bad-char	errc	a: {}\nb: relate() & ".a b"	rel_address
 address-relative-slash	errc	a: {}\nb: relate() & ".a/b"	rel_address
 # A FORWARD link that also FLOWS: the target is written after the link,
 # and the template meets it all the same.
-flow-forward	gens	b: relate({k:1}) & path($.a)\na: {}	{"a":{"k":1},"b":"$.a"}
+flow-forward	gens	b: relate({k:1}) & path($.a)\na: {}	{"a":{"k":1},"b":"$.a"}	rules:ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.clear,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,Dead.empty,Dead.member,Dead.template,GenerationRule.lit,GenerationRule.value,Linked.send,MarkRule.relate,Setting.Link,Setting.Sends.link
 # A FLOW WHOSE TARGET GOES AWAY. Moving the target, or its PARENT,
 # hides it where it stands, so the address still names the node, the
 # template meets it, and the moved copy carries it. Moving the target
