@@ -178,6 +178,8 @@ const TERMS = {
   MaxConstraintVal: call('max', ['domain', 'hi', 'sites']),
   AboveConstraintVal: call('above', ['domain', 'lo', 'sites']),
   BelowConstraintVal: call('beneath', ['domain', 'hi', 'sites']),
+  NeqConstraintVal: (v, whole) => (null == spread(v, whole) ? call('neq',
+    ['neqs', 'domain', 'spread', 'sites'])(v, whole) : refuse('this spread')),
   LenConstraintVal: call('len', ['count', 'sites', 'pending']),
   MustConstraintVal: call('must', ['musts', 'sites', 'spread', 'pending']),
   NofConstraintVal: call('nof', ['nofs', 'sites', 'spread', 'pending']),
