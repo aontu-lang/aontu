@@ -34,10 +34,11 @@ inductive ConjunctionRule (M : Setting) (S : Claim → Prop) : Claim → Prop
   | meet {E f r g a b ws} : ¬ (Val.meet a b).SealClash →
       S (.alts E [.term f r g a, .term f r g b] ws) →
       ConjunctionRule M S (.alts E [.term f r g (.meet a b)] ws)
-  /-- `a | b` offers the alternatives of each arm. An arm that reads as none drops out. -/
+  /-- `a | b` offers the alternatives of each arm. An arm that reads as none drops out, and a list
+  in an arm is its own length. -/
   | or {E f r g arms} {uss : List (List Alt)} : uss.length = arms.length →
       (∀ (i : Nat) n a us, arms[i]? = some (n, a) → uss[i]? = some us →
-        S (.alts E [.term f r g a] us)) →
+        S (.alts E [.clear .whole (.term f r g a)] us)) →
       ConjunctionRule M S (.alts E [.term f r g (.or arms)] (Alt.arms f r g arms uss))
   /-- A part that reads as itself is one alternative. -/
   | plain {E p} : p.Plain → ConjunctionRule M S (.alts E [p] [.of p])

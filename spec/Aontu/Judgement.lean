@@ -24,8 +24,10 @@ namespace Aontu
 
 /-- What is cleared of what a term reads as. `marks` is a reference's copy, which loses its marks;
 `template` a spread's template, which loses its own and keeps those of its members; `seals` is
-`open(v)`, and `all` is `copy(v)`, which loses both. -/
-inductive Clear | marks | template | seals | all
+`open(v)`, and `all` is `copy(v)`, which loses both. `whole` is a term that asks which value it is,
+an arm or a pattern: each list in it, however it came there, is its own length. -/
+inductive Clear | marks | template | seals | all | whole
+  deriving DecidableEq
 
 /-- A term with what it reads from where it is written, or what a term reads as. -/
 inductive Part where
@@ -93,7 +95,7 @@ def Clear.spread (c : Clear) (t : Part) : Part :=
 /-- A container with each member and its template cleared. Any other part is as it was. -/
 def Part.inside (c : Clear) : Part → Part
   | .map fs sp => .map (fs.map fun f => (f.1, f.2.1, .clear c f.2.2)) (sp.map c.spread)
-  | .list xs sp whole => .list (xs.map (.clear c)) (sp.map c.spread) whole
+  | .list xs sp whole => .list (xs.map (.clear c)) (sp.map c.spread) (whole || c = .whole)
   | p => p
 
 /-! ## Alternatives -/
@@ -182,6 +184,7 @@ def Alt.cleared (c : Clear) (w : Alt) : Alt :=
       (if .type ∈ w.marks then [.within w.parts] else []), w.defaults, [], w.lifted⟩
   | .seals => w.opened
   | .all => ⟨unsealed.map (Part.inside .all), w.defaults, [], w.lifted⟩
+  | .whole => { w with parts := w.parts.map (Part.inside .whole) }
 
 /-- Something is declared at `k`. -/
 def Alt.Declares (w : Alt) (k : String) : Prop := w.declared k ≠ []

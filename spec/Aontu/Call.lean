@@ -58,10 +58,10 @@ inductive Comes (M : Setting) (S : Claim → Prop) : Env → Part → Given → 
       (∀ d d', o = .value d → o' = .value d' → ¬ d.Same d') → Comes M S E p .choice
   /-- A kind or a constraint written in place is no value, and no data fills it. -/
   | constraint {E p} : p.Constrains → Comes M S E p .constraint
-  /-- It waits where one arm can stand and that arm holds no value. -/
-  | waits {E p ws w} : ¬ p.Constrains → S (.alts E [p] ws) → w ∈ ws → w.IsArm →
-      S (.builds E w.settled .nothing) → (∀ v, v ∈ ws → v.IsArm → v ≠ w →
-        ∀ j, j.WellFormed M.host → S (.holds false E v.settled j)) → Comes M S E p .waits
+  /-- It waits where it generates no value and at most one arm can stand. -/
+  | waits {E p ws w} : ¬ p.Constrains → S (.gives E [p] .nothing) → S (.alts E [p] ws) → w ∈ ws →
+      (∀ v, v ∈ ws → v.IsArm → v ≠ w → ∀ j, j.WellFormed M.host → S (.holds false E v.settled j)) →
+      Comes M S E p .waits
   /-- It is absent where it comes to no member. -/
   | absent {E p} : S (.gives E [p] .absent) → Comes M S E p .absent
   /-- It is broken where no alternative can stand, as where there is none. -/

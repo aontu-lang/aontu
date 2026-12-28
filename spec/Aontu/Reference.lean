@@ -1,4 +1,4 @@
-import Aontu.Judgement
+import Aontu.Call
 
 /-!
 # References
@@ -25,6 +25,9 @@ The rules read both where the copy stands, and the reference reads the path wher
 -/
 
 namespace Aontu
+
+-- Lean refuses the judgement built on these rules where a rule binds a parameter of a premise.
+set_option inductive.autoPromoteIndices false
 
 /-! ## Names -/
 
@@ -173,6 +176,10 @@ inductive ReferenceRule (M : Setting) (S : Claim → Prop) : Claim → Prop
       S (.alts (⟨w, k⟩ :: E) (M.standing E w k) ws) → u ∈ ws → v ∈ ws → u ≠ v →
       S (.holds true (⟨w, k⟩ :: E) u.settled i) → S (.holds true (⟨w, k⟩ :: E) v.settled j) →
       ReferenceRule M S (.finds E w (k :: ks) .nothing)
+  /-- So does one into a place where nothing can stand. -/
+  | dead {E w k ks ws} : ks ≠ [] → w.Declares k → S (.alts (⟨w, k⟩ :: E) (M.standing E w k) ws) →
+      (∀ u, u ∈ ws → ∀ j, j.WellFormed M.host → S (.holds false (⟨w, k⟩ :: E) u.settled j)) →
+      ReferenceRule M S (.finds E w (k :: ks) .nothing)
   /-- Nothing is declared at the step, and nothing more can declare it. -/
   | nothing {E w k ks} : ¬ w.Declares k → ¬ w.Waits →
       ReferenceRule M S (.finds E w (k :: ks) .nothing)
@@ -205,12 +212,14 @@ inductive ReferenceRule (M : Setting) (S : Claim → Prop) : Claim → Prop
   | captureNot {E f r g v} : v.Written → (∀ a, v.Captures M.doc r a → ¬ a.Spellable) →
       ReferenceRule M S (.alts E [.term f r g (.call .path [v])] [])
   /-- Any other argument comes to a value first, read as one the entry document writes there. -/
-  | computed {E f r g v d ws} : ¬ v.Written → S (.gives E [.term f r g v] (.value d)) →
+  | computed {E f r g v d ws} : ¬ v.Written → Comes M S E (.term f r g v) (.value d) →
       S (.alts E [.term f [] g (.call .path [.lit d])] ws) →
       ReferenceRule M S (.alts E [.term f r g (.call .path [v])] ws)
-  /-- Until it has a value the call stays as written. -/
-  | computedWaits {E f r g v} : ¬ v.Written → S (.gives E [.term f r g v] .nothing) →
-      ReferenceRule M S (.alts E [.term f r g (.call .path [v])]
-        [.of (.term f r g (.call .path [v]))])
+  /-- Until it has a value the call stays as written. On an absent argument the call is absent, and
+  on any other it is refused. -/
+  | computedNot {E f r g v x ws} : ¬ v.Written → Comes M S E (.term f r g v) x →
+      (x, ws) ∈ [(.waits, [.of (.term f r g (.call .path [v]))]), (.absent, [.of .absent]),
+        (.choice, []), (.constraint, []), (.broken, [])] →
+      ReferenceRule M S (.alts E [.term f r g (.call .path [v])] ws)
 
 end Aontu

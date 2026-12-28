@@ -17,12 +17,9 @@ member at a key: `at`" and "Optional input: `maybe`". Examples of theirs, read b
 - `filter({x: 1 | 2}, 1)` keeps `x`, and `filter({x: *1 | 2}, 1)` drops it.
 - `match(integer, 1, "one", integer, "number", "unknown")` waits: data of `1` takes the first arm.
 
-As the text is read, `keyed` is a `match` (see the abstract syntax); `at(d, a, b)` is
-`at(at(d, a), b)`; and a relative path of one dot in the body of an `emit` template, outside any
-template within that body, reads the node, so `.pin` is `at(_, "pin")`. For these the reference
-alone speaks: `replace` and `esc`; a `key()` in a list that
-is spliced; an optional key in an `emit` pattern; a pattern written as a path, which it reads where
-the target stands; and a `match` that reads its own place, which gets no reading here.
+For these the reference alone speaks: `replace` and `esc`; a `key()` in a list that is spliced; an
+optional key in an `emit` pattern; a pattern written as a path, which it reads where the target
+stands; and a `match` that reads its own place, which gets no reading here.
 -/
 
 -- Lean refuses the judgement built on these rules where a rule binds a parameter of a premise.
@@ -49,10 +46,34 @@ inductive Hands (M : Setting) (S : Claim → Prop) : Env → List Part → List 
   /-- So are terms with no value. -/
   | valueless {E ps} : S (.gives E ps .nothing) → Hands M S E ps ps
 
+/-- `Only M S E p w`: `w` is the one alternative of `p` that is left, for every other refuses every
+datum. -/
+inductive Only (M : Setting) (S : Claim → Prop) : Env → Part → Alt → Prop
+  /-- Of what `p` reads as. -/
+  | mk {E p ws w} : S (.alts E [p] ws) → w ∈ ws →
+      (∀ u, u ∈ ws → u ≠ w → ∀ j, j.WellFormed M.host → S (.holds false E u.settled j)) →
+      Only M S E p w
+
 /-- `p` has been read: it waits for nothing, and is not absent. -/
 inductive Ready (M : Setting) (S : Claim → Prop) : Env → Part → Prop
   /-- No alternative of it waits or is absent. -/
   | mk {E p ws} : S (.alts E [p] ws) → (∀ w, w ∈ ws → ¬ w.Waits ∧ ¬ w.Absent) → Ready M S E p
+
+/-- The pattern `p` can be tried: it has been read, and something can stand there. -/
+inductive Viable (M : Setting) (S : Claim → Prop) : Env → Part → Prop
+  /-- A constraint can be, `nil` with it, which takes nothing. -/
+  | constraint {E p} : p.Constrains → Viable M S E p
+  /-- So can a term with an alternative that admits something. -/
+  | stands {E p ws w j} : Ready M S E p → S (.alts E [p] ws) → w ∈ ws →
+      S (.holds true E w.settled j) → Viable M S E p
+
+/-- The terms wait for a value, at the top or at a member. One in a template holds nothing up. -/
+inductive Pending (M : Setting) (S : Claim → Prop) : Env → List Part → Prop
+  /-- At the top. -/
+  | here {E ps ws w} : S (.alts E ps ws) → w ∈ ws → w.Waits → Pending M S E ps
+  /-- At a member, at any depth. -/
+  | member {E ps ws w k} : S (.alts E ps ws) → w ∈ ws → w.Declares k →
+      Pending M S (⟨w, k⟩ :: E) ((w.declared k).map (·.2)) → Pending M S E ps
 
 /-! ## Already satisfies -/
 
@@ -96,14 +117,18 @@ inductive Picks (M : Setting) (S : Claim → Prop) :
     Env → (Val → Part) → Val → Alt → List (Val × Val) → List Alt → Prop
   /-- With no arm left, the call is refused. -/
   | none {E c s w} : Picks M S E c s w [] []
-  /-- The first pattern that `s` already satisfies selects its result, and no other is read. -/
-  | here {E c s w p x as ws} : Shares M S E [c s] (c p) (some true) → S (.alts E [c x] ws) →
+  /-- The first pattern that `s` already satisfies selects its result, and no other is read. A list
+  in a pattern is its own length. -/
+  | here {E c s w p x as ws} : Shares M S E [c s] (.clear .whole (c p)) (some true) →
+      S (.alts E [c x] ws) →
       Picks M S E c s w ((p, x) :: as) ws
   /-- An arm that shares nothing with `s` is passed over. -/
-  | next {E c s w p x as ws} : Shares M S E [c s] (c p) (some false) → Picks M S E c s w as ws →
+  | next {E c s w p x as ws} : Shares M S E [c s] (.clear .whole (c p)) (some false) →
+      Picks M S E c s w as ws →
       Picks M S E c s w ((p, x) :: as) ws
   /-- At any other arm the data has to decide, and the call stays as written. -/
-  | waits {E c s w p x as} : Shares M S E [c s] (c p) none → Picks M S E c s w ((p, x) :: as) [w]
+  | waits {E c s w p x as} : Shares M S E [c s] (.clear .whole (c p)) none →
+      Picks M S E c s w ((p, x) :: as) [w]
 
 /-! ## `filter`, `each` and `emit` -/
 
@@ -149,7 +174,7 @@ inductive Table (D : Doc) : Part → Templates → Prop
   | one {f r g fs sp p xs whole} : ("match", false, p) ∈ fs →
       ("body", false, .list xs none whole) ∈ fs →
       Table D (.term f r g (.map fs sp))
-        [(fun ps => .term f r (ps :: g) p, fun ps => xs.map (.term f r (ps :: g)))]
+        [(fun ps => .clear .whole (.term f r (ps :: g) p), fun ps => xs.map (.term f r (ps :: g)))]
   /-- A list of tables is their templates in order. -/
   | list {f r g vs whole} {tss : List Templates} : tss.length = vs.length →
       (∀ (i : Nat) v ts, vs[i]? = some v → tss[i]? = some ts → Table D (.term f r g v) ts) →
@@ -187,20 +212,28 @@ def Val.Forgivable : Val → Prop
   | .call f _ => f ∈ [.at_, .type, .hide]
   | _ => False
 
-/-- `Missing M S E c v`: the one thing wrong with `v` is that a path at the top of it names
-nothing. -/
-inductive Missing (M : Setting) (S : Claim → Prop) :
-    Env → (Val → Part) → Val → Prop
+/-- `Fault M S E c v x`: `x` is what is wrong with `v`: nothing where it is `none`, a path at the
+top of it that names nothing where it is `some true`, and only something else where it is
+`some false`. -/
+inductive Fault (M : Setting) (S : Claim → Prop) :
+    Env → (Val → Part) → Val → Option Bool → Prop
+  /-- What reads as something has no fault. -/
+  | fine {E c v ws} : S (.alts E [c v] ws) → ws ≠ [] → Fault M S E c v none
   /-- A path that names nothing. -/
-  | path {E c p} : S (.alts E [c (.path p)] []) → Missing M S E c (.path p)
-  /-- An `at` that names nothing, where its data is not refused and its key is a key. -/
-  | at_ {E c d k ws x s} : S (.alts E [c (.call .at_ [d, k])] []) →
-      S (.alts E [c (.call .maybe [d])] ws) → ws ≠ [] →
-      Comes M S E (c k) (.value x) → x.SpellsKey s → Missing M S E c (.call .at_ [d, k])
-  /-- A side of a meet. -/
-  | meet {E c a b v} : v ∈ [a, b] → Missing M S E c v → Missing M S E c (.meet a b)
-  /-- The value under a mark. -/
-  | mark {E c h v} : h = .type ∨ h = .hide → Missing M S E c v → Missing M S E c (.call h [v])
+  | path {E c p} : S (.alts E [c (.path p)] []) → Fault M S E c (.path p) (some true)
+  /-- Any other term that is refused, but for the three below. -/
+  | refused {E c v} : ¬ v.Forgivable → S (.alts E [c v] []) → Fault M S E c v (some false)
+  /-- An `at` names nothing, unless its data is refused or its key is no key. -/
+  | at_ {E c d k ws x b} : S (.alts E [c (.call .at_ [d, k])] []) →
+      S (.alts E [c (.call .maybe [d])] ws) → Comes M S E (c k) x →
+      (b = true ↔ ws ≠ [] ∧ ∃ y s, x = .value y ∧ y.SpellsKey s) →
+      Fault M S E c (.call .at_ [d, k]) (some b)
+  /-- A meet has the fault of a side, and none of its sides' where they do not go together. -/
+  | meet {E c a b x y} : S (.alts E [c (.meet a b)] []) → Fault M S E c a x → Fault M S E c b y →
+      Fault M S E c (.meet a b) (some (x = some true ∨ y = some true))
+  /-- A mark has the fault of what it marks. -/
+  | mark {E c h v b} : h = .type ∨ h = .hide → Fault M S E c v (some b) →
+      Fault M S E c (.call h [v]) (some b)
 
 /-! ## The rules -/
 
@@ -216,31 +249,44 @@ inductive GeneratorRule (M : Setting) (S : Claim → Prop) : Claim → Prop
       (∀ u, u ∈ us → u.IsArm → Shares M S E u.parts c (x u)) → (b = true ↔ Unchanged us x) →
       GeneratorRule M S (.takes b E ps c)
   /-- The members of a source are those its output has, or would have if they had values. -/
-  | members {E p w ms} {o : String → Outcome} : S (.alts E [p] [w]) → ¬ w.Waits →
+  | members {E p w ms} {o : String → Outcome} : Only M S E p w → ¬ w.Waits →
       w.Ordered (ms.map Prod.fst) → (∀ k, w.Declares k → S (.leaves E w.settled k (o k))) →
       (∀ k, k ∈ ms.map Prod.fst ↔ w.Declares k ∧ o k ≠ .absent) →
       (∀ k qs, (k, qs) ∈ ms →
         Hands M S (⟨w.settled, k⟩ :: E) (M.standing E w.settled k) qs) →
       GeneratorRule M S (.members E p ms)
-  /-- A call on an argument that names nothing is refused, one on an absent argument is absent, and
-  one on an argument that waits stays as written. -/
+  /-- A call on an argument where nothing can stand is refused. -/
+  | broken {E f r g h as a} : h.Needs as a → Comes M S E (.term f r g a) .broken →
+      GeneratorRule M S (.alts E [.term f r g (.call h as)] [])
+  /-- One on an absent argument is absent, and one on an argument that waits stays as written. -/
   | unread {E f r g h as a us ws} : h.Needs as a → S (.alts E [.term f r g a] us) →
-      (us = [] ∧ ws = []) ∨ ((∃ u, us = [u] ∧ u.Absent) ∧ ws = [.of .absent]) ∨
+      ((∃ u, us = [u] ∧ u.Absent) ∧ ws = [.of .absent]) ∨
         ((∃ u, u ∈ us ∧ u.Waits) ∧ ws = [.of (.term f r g (.call h as))]) →
       GeneratorRule M S (.alts E [.term f r g (.call h as)] ws)
-  /-- A source that is no map or list is refused, a choice of them among these. -/
-  | noSource {E f r g h d as ws} : h ∈ [.each, .pack, .filter, .emit] →
-      S (.alts E [.term f r g d] ws) →
-      (∀ w, w ∈ ws → ¬ w.Waits ∧ (ws = [w] → ¬ w.HasMap ∧ ¬ w.HasList ∧ ¬ w.Absent)) →
+  /-- A source that is no map or list is refused. -/
+  | noSource {E f r g h d as w} : h ∈ [.each, .pack, .filter, .emit] →
+      Only M S E (.term f r g d) w → ¬ w.Waits → ¬ w.HasMap → ¬ w.HasList → ¬ w.Absent →
+      GeneratorRule M S (.alts E [.term f r g (.call h (d :: as))] [])
+  /-- So is a choice, of which two can stand. Nor does any key name a member of one. -/
+  | choice {E f r g h d as ws u v i j} : h ∈ [.each, .pack, .filter, .emit, .at_] →
+      S (.alts E [.term f r g d] ws) → (∀ w, w ∈ ws → ¬ w.Waits) →
+      (h = .at_ → ∀ k, k ∈ as → Ready M S E (.term f r g k)) → u ∈ ws → v ∈ ws → u ≠ v →
+      S (.holds true E u.settled i) → S (.holds true E v.settled j) →
       GeneratorRule M S (.alts E [.term f r g (.call h (d :: as))] [])
   /-- `match` tries its arms in order, once every pattern has been read. -/
   | match_ {E f r g as s arms ws} : Arms as s arms →
-      (∀ p x, (p, x) ∈ arms → Ready M S E (.term f r g p)) →
+      (∀ p x, (p, x) ∈ arms → Viable M S E (.term f r g p)) →
       Picks M S E (.term f r g) s (.of (.term f r g (.call .match_ as))) arms ws →
       GeneratorRule M S (.alts E [.term f r g (.call .match_ as)] ws)
+  /-- A pattern that waits holds the whole `match`, though an earlier arm would answer. -/
+  | pending {E f r g as s arms p x} : Arms as s arms → (p, x) ∈ arms →
+      Pending M S E [.term f r g p] →
+      GeneratorRule M S (.alts E [.term f r g (.call .match_ as)]
+        [.of (.term f r g (.call .match_ as))])
   /-- `filter(d, c)` is the members of `d` that already satisfy `c`, as `d` has them. -/
-  | filter {E f r g d c w ms ks p} : S (.alts E [.term f r g d] [w]) →
-      S (.members E (.term f r g d) ms) → Keeps M S E w (fun ps => .term f r (ps :: g) c) 0 ms ks →
+  | filter {E f r g d c w ms ks p} : Only M S E (.term f r g d) w →
+      S (.members E (.term f r g d) ms) →
+      Keeps M S E w (fun ps => .clear .whole (.term f r (ps :: g) c)) 0 ms ks →
       (w.HasMap ∧ p = .map (ks.map fun m => (m.1, false, .term f r (m.2 :: g) .hole)) none) ∨
         (w.HasList ∧ p = .list (ks.map fun m => .term f r (m.2 :: g) .hole) none false) →
       GeneratorRule M S (.alts E [.term f r g (.call .filter [d, c])] [.of p])
@@ -250,7 +296,7 @@ inductive GeneratorRule (M : Setting) (S : Claim → Prop) : Claim → Prop
         (ms.map fun m => .term f r (m.2 :: g) t) qs →
       GeneratorRule M S (.alts E [.term f r g (.call .each [d, t])] [.of (.list qs none false)])
   /-- `pack(d, t)` keys each instance by its member's own key, or in a list by the member. -/
-  | pack {E f r g d t k w ws} : S (.alts E [.term f r g d] [w]) →
+  | pack {E f r g d t k w ws} : Only M S E (.term f r g d) w →
       (w.HasMap ∧ k = .call .key [.lit (.num ⟨.integer, 0⟩)]) ∨ (w.HasList ∧ k = .hole) →
       S (.alts E [.term f r g (.call .pack [d, t, k])] ws) →
       GeneratorRule M S (.alts E [.term f r g (.call .pack [d, t])] ws)
@@ -280,20 +326,20 @@ inductive GeneratorRule (M : Setting) (S : Claim → Prop) : Claim → Prop
   | emitNone {E f r g d t ts ms m} : S (.members E (.term f r g d) ms) →
       Table M.doc (.term f r g t) ts → m ∈ ms → (∀ u, u ∈ ts → S (.takes false E m.2 (u.1 m.2))) →
       GeneratorRule M S (.alts E [.term f r g (.call .emit [d, t])] [])
+  /-- What is written as no table is refused. -/
+  | emitNot {E f r g d t} : Ready M S E (.term f r g d) →
+      (∀ ts, ¬ Table M.doc (.term f r g t) ts) →
+      GeneratorRule M S (.alts E [.term f r g (.call .emit [d, t])] [])
   /-- `at(d, k)` is a copy of the member of `d` that `k` names, as a path's is. -/
-  | at_ {E f r g d k w x s vs} {uss : List (List Alt)} : S (.alts E [.term f r g d] [w]) →
+  | at_ {E f r g d k w x s vs} {uss : List (List Alt)} : Only M S E (.term f r g d) w →
       ¬ w.Waits → Comes M S E (.term f r g k) (.value x) → w.Names x s →
       S (.finds E w.settled [s] (.stands vs)) → uss.length = vs.length →
       (∀ (i : Nat) v us, vs[i]? = some v → uss[i]? = some us → S (.alts E v.settled.parts us)) →
       GeneratorRule M S (.alts E [.term f r g (.call .at_ [d, k])]
         (List.zipWith (fun v us => us.map v.settled.copied) vs uss).flatten)
   /-- A key with no member under it names nothing. -/
-  | atNone {E f r g d k w x s} : S (.alts E [.term f r g d] [w]) → ¬ w.Absent →
+  | atNone {E f r g d k w x s} : Only M S E (.term f r g d) w → ¬ w.Absent →
       Comes M S E (.term f r g k) (.value x) → w.Names x s → S (.finds E w.settled [s] .nothing) →
-      GeneratorRule M S (.alts E [.term f r g (.call .at_ [d, k])] [])
-  /-- Nor does any key into a choice. -/
-  | atChoice {E f r g d k ws} : S (.alts E [.term f r g d] ws) →
-      (∀ w, w ∈ ws → ws ≠ [w] ∧ ¬ w.Waits) → Ready M S E (.term f r g k) →
       GeneratorRule M S (.alts E [.term f r g (.call .at_ [d, k])] [])
   /-- What is no string or integer is refused as a key. -/
   | atKeyNot {E f r g d k x} : Ready M S E (.term f r g d) → Ready M S E (.term f r g k) →
@@ -302,11 +348,10 @@ inductive GeneratorRule (M : Setting) (S : Claim → Prop) : Claim → Prop
   /-- `maybe(v)` is `v`, where that names something. -/
   | maybe {E f r g v ws} : S (.alts E [.term f r g v] ws) → ws ≠ [] →
       GeneratorRule M S (.alts E [.term f r g (.call .maybe [v])] ws)
-  /-- It is absence where all that is wrong with `v` is a path that names nothing. -/
-  | maybeAbsent {E f r g v} : Missing M S E (.term f r g) v →
-      GeneratorRule M S (.alts E [.term f r g (.call .maybe [v])] [.of .absent])
-  /-- A call that is refused, or an empty choice, is not forgiven. -/
-  | maybeNot {E f r g v} : ¬ v.Forgivable → S (.alts E [.term f r g v] []) →
-      GeneratorRule M S (.alts E [.term f r g (.call .maybe [v])] [])
+  /-- It is absence where a path in `v` names nothing, and is refused where `v` is for anything else,
+  as a call that is refused or an empty choice. -/
+  | maybeNot {E f r g v b} : Fault M S E (.term f r g) v (some b) →
+      GeneratorRule M S (.alts E [.term f r g (.call .maybe [v])]
+        (if b then [.of .absent] else []))
 
 end Aontu

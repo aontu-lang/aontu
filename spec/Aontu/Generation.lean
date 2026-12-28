@@ -159,6 +159,10 @@ inductive GenerationRule (M : Setting) (S : Claim → Prop) : Claim → Prop
       (∀ d, l.settled.HasLit d → (Atom.is d).Holds M.host (.addr a)) →
       (∀ q, q ∈ l.settled.parts → S (.tries true E q (.addr (h q)))) → p ∈ l.settled.parts →
       S (.tries false E p (.addr a)) → GenerationRule M S (.gives E ps .nothing)
+  /-- So does any other value that a part here refuses, where the alternative admits another. -/
+  | short {E ps bs l p i j} : ¬ Unmet M E ps → Chosen M S E ps bs → Settlement bs l →
+      S (.builds E l.settled (.value j)) → S (.holds true E l.settled i) → p ∈ l.settled.parts →
+      S (.tries false E p j) → GenerationRule M S (.gives E ps .nothing)
   -- What one alternative builds.
   /-- A literal is its own value. -/
   | lit {E w d} : w.HasLit d → GenerationRule M S (.builds E w (.value d))
@@ -173,7 +177,7 @@ inductive GenerationRule (M : Setting) (S : Claim → Prop) : Claim → Prop
       (∀ (i : Nat) x, xs[i]? = some x → S (.leaves E w (toString i) (.value x))) →
       GenerationRule M S (.builds E w (.value (.list xs)))
   /-- An absence builds an absence. -/
-  | gone {E w} : w.Absent → w.defaults = [] → GenerationRule M S (.builds E w .absent)
+  | absence {E w} : w.Absent → w.defaults = [] → GenerationRule M S (.builds E w .absent)
   /-- As a default it supplies no value. -/
   | defaulted {E w} : w.Absent → w.defaults ≠ [] → GenerationRule M S (.builds E w .nothing)
   /-- Kinds and constraints by themselves build nothing. -/
@@ -205,6 +209,9 @@ inductive GenerationRule (M : Setting) (S : Claim → Prop) : Claim → Prop
   /-- So is an optional one whose value is an empty container. -/
   | emptied {E w k x} : w.Declares k → ¬ w.Requires k → x.IsEmpty →
       S (.gives (⟨w, k⟩ :: E) (M.standing E w k) (.value x)) →
+      GenerationRule M S (.leaves E w k .absent)
+  /-- So is one whose place comes to an absence, as where the only arm left does. -/
+  | gone {E w k} : w.Declares k → S (.gives (⟨w, k⟩ :: E) (M.standing E w k) .absent) →
       GenerationRule M S (.leaves E w k .absent)
   /-- So is one that a written `nil` forbids. -/
   | forbidden {E w k} : w.Forbids k → ¬ w.Requires k → GenerationRule M S (.leaves E w k .absent)

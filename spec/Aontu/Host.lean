@@ -92,7 +92,8 @@ structure Host where
   file : String → String → Option String
   /-- `cited f ds d`: on the arguments `ds`, `f` answers `d`, as the section of the reference on
   `f` says. `Fn.Answers` lists the functions left to it: those that rewrite text ("Text",
-  "Encodings") and the components ("The components"). -/
+  "Encodings") and the components ("The components"). `cited .gen [o] d` is that the options `o` are
+  those of a type `d` is of ("Output options: `gen`"). -/
   cited : Fn → List Data → Data → Prop
 
 /-- The data a document can be met with or can generate. -/

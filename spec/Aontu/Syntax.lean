@@ -161,7 +161,8 @@ A term is what a text says once these are settled. No rule restates them.
   and anywhere else it is `pref`: `*1 | 2` is `.or [(1, 1), (0, 2)]`, and `*1` is `.pref 1 1`.
 - **Whole lists.** A list written at any depth in an arm of a `|`, in the value of a `*`, in a
   pattern of `match`, or in the condition of `filter` is `whole`, since each asks which value it is:
-  `[]` there is the empty list alone. Every other list written is open.
+  `[]` there is the empty list alone. Every other list written is open. The rules see to a list that
+  a name or a path brings there.
 - **The empty string.** A conjunction that writes `string` and `empty()` among its terms, in any
   order and with no parenthesis between them, reads the two as `anyString`.
 - **Keys.** A key a map writes twice is one field, whose value is the meet of the two; it is
@@ -169,7 +170,9 @@ A term is what a text says once these are settled. No rule restates them.
   `a: { b: 1 }`, and `[a: 1]` is `[{ a: 1 }]`.
 - **Operators.** `a + b` is the call `plus` and `-a` the call `neg`. A leading `+` is dropped.
 - **Placeholders.** `_` is `outer(0)`. `keyed(p, t, e)` means `match(key(0), p, t, e)`, with `any`
-  for an `e` left out.
+  for an `e` left out. `at(d, a, b)` is `at(at(d, a), b)`.
+- **Nodes.** A path of one dot in the body of an `emit` template, outside any template within that
+  body, reads the node: `.pin` is `at(_, "pin")`.
 - **Names.** `%n: v` is the field `n: v` and the declaration of `v` as `n`. `%n = v` before a value
   leaves the value where it stands. `{ %a %b }` as a value is `{ a: %a, b: %b }`.
 - **Loads.** A load with no key meets the map that holds it. The file a destructure takes names

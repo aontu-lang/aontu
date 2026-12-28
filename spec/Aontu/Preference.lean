@@ -1,4 +1,4 @@
-import Aontu.Judgement
+import Aontu.Call
 
 /-!
 # Preference
@@ -76,12 +76,14 @@ inductive Part.Lifts (M : Setting) (S : Claim → Prop) : Env → Alt → Part �
   | same {E w f r g v} : v = .any ∨ v = .nil → Lifts M S E w (.term f r g v) (.term f r g v)
   /-- A bound and an exclusion lift to the domain they compare in. -/
   | bound {E w f r g h a as d v} : h ∈ [.min, .max, .above, .beneath, .neq] →
-      S (.gives E [.term f r g a] (.value d)) → d.Domain v →
+      Comes M S E (.term f r g a) (.value d) → d.Domain v →
       Lifts M S E w (.term f r g (.call h (a :: as))) (.term f r g v)
-  /-- One whose argument comes to no value has no domain yet, and lifts to `any`. -/
-  | unbound {E w f r g h a as} : h ∈ [.min, .max, .above, .beneath, .neq] →
-      S (.gives E [.term f r g a] .nothing) →
-      Lifts M S E w (.term f r g (.call h (a :: as))) (.term f r g .any)
+  /-- One whose argument has no value has no domain yet, and lifts to `any`, but one that is refused
+  for its argument lifts to `nil`. -/
+  | unbound {E w f r g h a as x v} : h ∈ [.min, .max, .above, .beneath, .neq] →
+      Comes M S E (.term f r g a) x → (x, v) ∈ [(.waits, .any), (.constraint, .any),
+        (.absent, .any), (.choice, .nil), (.broken, .nil)] →
+      Lifts M S E w (.term f r g (.call h (a :: as))) (.term f r g v)
   /-- Any other constraint lifts by what it is on. -/
   | check {E w f r g h as v} : h.Constrains v →
       Lifts M S E w (.term f r g (.call h as)) (.term f r g v)
@@ -137,9 +139,9 @@ inductive Alt.Prefers : Alt → Alt → Prop
 
 /-- The rules of preference, where `S` holds of the claims already known. -/
 inductive PreferenceRule (M : Setting) (S : Claim → Prop) : Claim → Prop
-  /-- `*x` alone is `x`, a default, or the parent type of `x`. -/
-  | pref {E f r g n x us vs} : S (.alts E [.term f r g x] us) →
-      S (.alts E [.super (.term f r g x)] vs) →
+  /-- `*x` alone is `x`, a default, or the parent type of `x`. A list in `x` is its own length. -/
+  | pref {E f r g n x us vs} : S (.alts E [.clear .whole (.term f r g x)] us) →
+      S (.alts E [.super (.clear .whole (.term f r g x))] vs) →
       PreferenceRule M S (.alts E [.term f r g (.pref n x)]
         ((us.filter (!·.lifted)).map (Alt.ranked n (.term f r g x)) ++ vs.map Alt.lift))
   /-- A parent type is read alternative by alternative. That of a default is its value's, so the
