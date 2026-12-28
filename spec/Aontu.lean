@@ -32,5 +32,7 @@ import Aontu.Generator
 import Aontu.Generation
 -- The chapters joined into one judgement, and which form can read as what.
 import Aontu.Meaning
+-- When a document can be used, and what its places come to together.
+import Aontu.Document
 -- When one document is an instance of another, and what `subsume` may answer.
 import Aontu.Order
