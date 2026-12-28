@@ -351,7 +351,7 @@ class DisjunctVal extends JunctionVal {
       }
     }
 
-    // Only the defaults the rank rule picks fold: foldArms in spec/Aontu/Meet.lean.
+    // Only the defaults the rank rule picks fold.
     const lead = Math.min(...prefs.map((vI) => this.peg[vI].rank))
     const written = this.peg.slice()
     let first: number | undefined = undefined
@@ -458,7 +458,7 @@ function flatArms(v: any): Val[] {
 }
 
 
-// The arm preferring nothing, however deep its disjunctions go: `Val.unranked` in spec/Aontu/Meet.lean.
+// The arm preferring nothing, however deep its disjunctions go.
 function unranked(v: Val, ctx: AontuContext): Val {
   const arm: any = prefInnerPeg(v)
   return true === arm.isDisjunct ?
@@ -542,11 +542,11 @@ function eitherRead(ctx: AontuContext, kept: Val, a: Val, b: Val): Val {
 }
 
 
-// THE RANKED MEET (meetNodes in spec/Aontu/Meet.lean): where a default
-// meets another term, the side with the stronger rank goes outermost and
-// the other meets each of its arms, so a weaker default stands under a
-// stronger one (rulings 41 and 42), and two that lead with one rank meet
-// as nodeTie does (decision 43). An arm's rank counts its stars.
+// THE RANKED MEET: where a default meets another term, the side with the
+// stronger rank goes outermost and the other meets each of its arms, so a
+// weaker default stands under a stronger one (rulings 41 and 42), and where
+// two lead with one rank each side's defaults meet the other's (decision
+// 43). An arm's rank counts its stars.
 type Arm = [number, Val, Val[], boolean?]
 
 
@@ -599,7 +599,7 @@ function leadRank(v: Val): number | undefined {
 type Kind = 'par' | 'writ' | undefined
 
 
-// A parent type keeps its mark where it narrows, and gives way to an arm a document wrote (rideLeft in spec/Aontu/Meet.lean).
+// A parent type keeps its mark where it narrows, and gives way to an arm a document wrote.
 function meetArms(ctx: AontuContext, a: Val, b: Val, ka?: Kind, kb?: Kind): Arm[] {
   if (!nodeOf(a) && !nodeOf(b)) {
     const met = trialUnify(ctx, freshPeer(ctx, a), freshPeer(ctx, b))
@@ -640,7 +640,7 @@ function tieArms(ctx: AontuContext, r: number, a: Val, b: Val): Arm[] {
     ...at(a).flatMap((p) => ranked(ctx, a, k, spread(ctx, a, off(b), (y, ky) => meetArms(ctx, p[1], y, undefined, ky)), p[2])),
     ...at(b).flatMap((q) => ranked(ctx, a, k, spread(ctx, a, off(a), (x, kx) => meetArms(ctx, x, q[1], kx)), q[2])),
   ]
-  // Parent types on both sides meet in the parent type of the default the sides make (tieRest in spec/Aontu/Meet.lean).
+  // Parent types on both sides meet in the parent type of the default the sides make.
   const kind = (arms: Arm[]): Kind => arms.every((p) => true === p[3]) ? 'par' : 'writ'
   const rest = meetArms(ctx, armsVal(ctx, a, off(a)), armsVal(ctx, a, off(b)), kind(off(a)), kind(off(b)))
   return [...(live ? ranked(ctx, a, r, arms, []) : arms), ...rest]

@@ -30,8 +30,8 @@ func (p *PlaceVal) superior() Val { return p }
 // pref or optional subtree).
 func (p *PlaceVal) Gen(ctx *Ctx) (any, error) { return nil, nil }
 
-// A hole left unbound stands for any value, as the definition reads an
-// unused declaration's body: against TOP it waits, never done, so a call
+// A hole left unbound stands for any value, as in the body of a
+// declaration nothing uses: against TOP it waits, never done, so a call
 // holding it is never made around it.
 func (p *PlaceVal) Unify(peer Val, ctx *Ctx) Val {
 	if peer == nil || isTop(peer) {

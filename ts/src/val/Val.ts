@@ -181,7 +181,7 @@ abstract class Val {
   dataRead?: Val[]
   unplaced?: boolean
 
-  // A lone preference's parent type, where a meet leaves it beside the defaults (Val.parentOf in spec/Aontu/Syntax.lean).
+  // A lone preference's parent type, where a meet leaves it beside the defaults.
   parentType?: boolean
 
   // What this arm reads again came from its place's other terms, and nothing from its choice.

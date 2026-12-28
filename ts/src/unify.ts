@@ -204,8 +204,8 @@ const overOpen = (v: any, nils?: boolean): boolean =>
   holds(v, (n: any) => true === n.overKind && (true === nils || true !== n.isNil))
 
 
-// A disjunction a meet or a call leaves ranks its defaults as a written one does (foldArms in
-// spec/Aontu/Meet.lean), in a spread's template too (ruling 90). A copy is ranked.
+// A disjunction a meet or a call leaves ranks its defaults as a written one does,
+// in a spread's template too (ruling 90). A copy is ranked.
 function rankSettled(ctx: AontuContext, v: any, seen: Set<any>): void {
   if (seen.has(v)) {
     return

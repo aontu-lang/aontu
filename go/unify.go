@@ -138,8 +138,7 @@ func overOpen(v Val, nils bool) bool {
 }
 
 // A disjunction a meet or a call leaves ranks its defaults as a written one does, so its clash is
-// the same error (foldArms in spec/Aontu/Meet.lean), in a spread's template too, read with its
-// calls made (ruling 90). A copy is ranked: generation folds the tree's own.
+// the same error, in a spread's template too, read with its calls made (ruling 90). A copy is ranked: generation folds the tree's own.
 func rankSettled(ctx *Ctx, v Val, at []string, seen map[Val]bool) {
 	if seen[v] {
 		return

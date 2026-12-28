@@ -195,7 +195,7 @@ type base struct {
 	dataRead []Val
 	// unplaced: a key in a declaration's body, or a call over one, that waits for the use that places it.
 	unplaced bool
-	// parentType: a lone preference's parent type, where a meet leaves it beside the defaults (Val.parentOf in spec/Aontu/Syntax.lean).
+	// parentType: a lone preference's parent type, where a meet leaves it beside the defaults.
 	parentType bool
 	// fromPlace: what this arm reads again came from its place's other terms, and nothing from its choice.
 	fromPlace bool

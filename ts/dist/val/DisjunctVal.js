@@ -283,7 +283,7 @@ class DisjunctVal extends JunctionVal_1.JunctionVal {
                 prefs.push(vI);
             }
         }
-        // Only the defaults the rank rule picks fold: foldArms in spec/Aontu/Meet.lean.
+        // Only the defaults the rank rule picks fold.
         const lead = Math.min(...prefs.map((vI) => this.peg[vI].rank));
         const written = this.peg.slice();
         let first = undefined;
@@ -367,7 +367,7 @@ function flatArms(v) {
     arms.forEach((m) => m.fromPlace = v.fromPlace);
     return arms;
 }
-// The arm preferring nothing, however deep its disjunctions go: `Val.unranked` in spec/Aontu/Meet.lean.
+// The arm preferring nothing, however deep its disjunctions go.
 function unranked(v, ctx) {
     const arm = (0, PrefVal_1.prefInnerPeg)(v);
     return true === arm.isDisjunct ?
@@ -471,7 +471,7 @@ function leadRank(v) {
     const ranks = armsOf(v).map((p) => p[0]).filter((r) => 0 < r);
     return 0 === ranks.length ? undefined : Math.min(...ranks);
 }
-// A parent type keeps its mark where it narrows, and gives way to an arm a document wrote (rideLeft in spec/Aontu/Meet.lean).
+// A parent type keeps its mark where it narrows, and gives way to an arm a document wrote.
 function meetArms(ctx, a, b, ka, kb) {
     if (!nodeOf(a) && !nodeOf(b)) {
         const met = (0, FuncBaseVal_1.trialUnify)(ctx, (0, PrefVal_1.freshPeer)(ctx, a), (0, PrefVal_1.freshPeer)(ctx, b));
@@ -504,7 +504,7 @@ function tieArms(ctx, r, a, b) {
         ...at(a).flatMap((p) => ranked(ctx, a, k, spread(ctx, a, off(b), (y, ky) => meetArms(ctx, p[1], y, undefined, ky)), p[2])),
         ...at(b).flatMap((q) => ranked(ctx, a, k, spread(ctx, a, off(a), (x, kx) => meetArms(ctx, x, q[1], kx)), q[2])),
     ];
-    // Parent types on both sides meet in the parent type of the default the sides make (tieRest in spec/Aontu/Meet.lean).
+    // Parent types on both sides meet in the parent type of the default the sides make.
     const kind = (arms) => arms.every((p) => true === p[3]) ? 'par' : 'writ';
     const rest = meetArms(ctx, armsVal(ctx, a, off(a)), armsVal(ctx, a, off(b)), kind(off(a)), kind(off(b)));
     return [...(live ? ranked(ctx, a, r, arms, []) : arms), ...rest];
