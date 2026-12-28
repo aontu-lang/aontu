@@ -22,6 +22,12 @@ variable {M : Setting} {E : Env}
 @[aontu] theorem exists_also_same {α} {a : α} {P : α → Prop} : (∃ x, Also (a = x) (P x)) ↔ P a := by
   simp [Also]
 
+@[aontu] theorem forall_either {α} {P Q R : α → Prop} :
+    (∀ x, P x ∨ Q x → R x) ↔ (∀ x, P x → R x) ∧ ∀ x, Q x → R x := by
+  simp only [or_imp, forall_and]
+@[aontu] theorem exists_either {α} {P Q : α → Prop} : (∃ x, P x ∨ Q x) ↔ (∃ x, P x) ∨ ∃ x, Q x :=
+  exists_or
+
 /-! ## The place a path names -/
 
 /-- The steps spell keys that `P` holds of. -/
@@ -489,6 +495,9 @@ def Levelled (as : List Val) (P : Nat → Prop) : Prop := ∃ n, Level as n ∧ 
     show q = _
     have : ((q.num.toNat : Int) : Rat) = q.num := by rw [Int.toNat_of_nonneg c]
     exact (whole_eq b).trans this.symm
+
+@[aontu] theorem levelled_str {x P} : ¬ Levelled [.lit (.str x)] P := by rintro ⟨_, h, _⟩; cases h
+@[aontu] theorem levelled_bool {x P} : ¬ Levelled [.lit (.bool x)] P := by rintro ⟨_, h, _⟩; cases h
 
 @[aontu] theorem alts_key {as} : Means M (.alts E [.term f r g (.call .key as)] ws) ↔
     Levelled as (fun n => ws = [.of (.term f r g (.lit (.str ((E[n]?.map Frame.key).getD ""))))]) ∨

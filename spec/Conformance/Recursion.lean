@@ -62,6 +62,23 @@ variable {H : Host} {ds : List (String × Val)} {v : Val} {data : Option Data}
 def StandsToBy (M : Setting) (I : Env → List Part → Prop) (E : Env) (ps : List Part) (_ : Data) :
     Prop := StandsTo M I E ps
 
+/-- What `StandsTo.mk` asks, in the words the search reads. -/
+theorem parts_by {ps} (x : Data) (wf : x.WellFormed M.host) (alts : ∃ ws, Means M (.alts E ps ws))
+    (all : ∀ ws, When (Means M (.alts E ps ws)) (OnAll ws fun w => OnAll w.settled.keys fun k =>
+      When (w.settled.Declares k)
+        (StandsToBy M I (⟨w.settled, k⟩ :: E) (M.standing E w.settled k) (x.under k))))
+    (alive : ∀ ws, When (Means M (.alts E ps ws)) (OnSome ws fun w =>
+      ¬ Means M (.holds false E w.settled x) ∧ w.settled.templates = []))
+    (agree : Agree M E ps x) : (∃ ws, Means M (.alts E ps ws)) ∧
+      (∀ ws, Means M (.alts E ps ws) → ∀ w, w ∈ ws → ∀ k, w.settled.Declares k →
+        StandsTo M I (⟨w.settled, k⟩ :: E) (M.standing E w.settled k)) ∧
+      (∀ ws, Means M (.alts E ps ws) → ∃ w, w ∈ ws ∧ Alive M E w.settled) ∧ ¬ RankClash M E ps :=
+  ⟨alts, fun ws a w hw k h => all ws a w hw k (mem_keys h) h,
+    fun ws a => by
+      obtain ⟨w, hw, h, t⟩ := alive ws a
+      exact ⟨w, hw, ⟨x, wf, h⟩, .inl t⟩,
+    agree.noClash wf⟩
+
 theorem stand_to {ps} (x : Data) (wf : x.WellFormed M.host) (alts : ∃ ws, Means M (.alts E ps ws))
     (all : ∀ ws, When (Means M (.alts E ps ws)) (OnAll ws fun w => OnAll w.settled.keys fun k =>
       When (w.settled.Declares k)
@@ -69,16 +86,15 @@ theorem stand_to {ps} (x : Data) (wf : x.WellFormed M.host) (alts : ∃ ws, Mean
     (alive : ∀ ws, When (Means M (.alts E ps ws)) (OnSome ws fun w =>
       ¬ Means M (.holds false E w.settled x) ∧ w.settled.templates = []))
     (agree : Agree M E ps x) : StandsToBy M I E ps x :=
-  .mk alts (fun ws a w hw k h => all ws a w hw k (mem_keys h) h)
-    (fun ws a => by
-      obtain ⟨w, hw, h, t⟩ := alive ws a
-      exact ⟨w, hw, ⟨x, wf, h⟩, .inl t⟩)
-    (agree.noClash wf)
+  have ⟨a, b, c, d⟩ := parts_by x wf alts all alive agree
+  .mk a b c d
 
 macro_rules
-  | `(tactic| search) => `(tactic| first
-    | (refine StandsTo.known ?_; first | assumption | (constructor; done))
-    | (refine stand_to _ ?_ ?_ ?_ ?_ ?_ <;> aontu <;> search))
+  | `(tactic| seek_step) => `(tactic| (refine stand_to _ ?_ ?_ ?_ ?_ ?_))
+macro_rules
+  | `(tactic| seek) => `(tactic| (
+      refine StandsTo.known ?_
+      first | exact ⟨0, rfl⟩ | exact ⟨1, rfl⟩ | exact ⟨2, rfl⟩ | exact ⟨3, rfl⟩))
 
 /-- As `usable_named`, for a document whose places reach a family that is kept. -/
 theorem usable_kept (h : Plainly ds v) (s : Kept (one H ds v data) I) (x : Data)
@@ -113,9 +129,18 @@ theorem usable_kept (h : Plainly ds v) (s : Kept (one H ds v data) I) (x : Data)
 
 /-! ## One family: the uses of a recursive name -/
 
-/-- `p` is `q`, with what a use of a name clears cleared from it again and again. -/
-inductive Uses (q : Part) : Part → Prop
-  | one : Uses q q
-  | more {p} : Uses q p → Uses q (.clear .marks p)
+/-- `q`, with the marks that `n` uses of a name clear, one in another. -/
+def Part.used (q : Part) : Nat → Part
+  | 0 => q
+  | n + 1 => .clear .marks (q.used n)
+
+/-- The places that hold only the name `n`, used in the text of names. -/
+def UsesOf (n : String) (_ : Env) (ps : List Part) : Prop :=
+  ∃ i, ps = [(Part.term "" [] [] (.name n)).used i]
+
+/-- A name whose text refers to it is recursive. -/
+theorem recursive_name {n b ks} (d : (n, b) ∈ ds) (u : b.Under ks (.name n)) :
+    Target.Recursive (one H ds v data) (.name "" n) :=
+  .single ⟨"", [], b, ks, _, .name .entry rfl d, u, .name⟩
 
 end Aontu

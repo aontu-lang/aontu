@@ -399,23 +399,4 @@ theorem vet_plain {m j a} (p : Plainly ds v) (h : Plainly ds v → Vet H m (doc 
 theorem rejects_plain {m j} (p : Plainly ds v) (h : Plainly ds v → Rejects H m (doc ds v) j) :
     Rejects H m (doc ds v) j := h p
 
-/-- Have in hand that the document is `Plainly` written, by which the search shows that its references
-end. Goes before the tactic of a row that refers. -/
-macro "referring" : tactic => `(tactic| (
-  first
-  | refine outputs_plain ?_ fun written => ?_
-  | refine fails_plain ?_ fun written => ?_
-  | refine vet_plain ?_ fun written => ?_
-  | refine rejects_plain ?_ fun written => ?_
-  · plain))
-
-/-- As `row_outputs`, for a document that declares names: `x` has a member `%n` for the name `n`. -/
-macro "named_outputs" d:term:max "standing " x:term:max : tactic => `(tactic| (
-  referring
-  refine outputs ‹_› (usable_named ‹_› $x ?_ ?_) $d ?_ ?_
-  · search
-  · aontu <;> search
-  · search
-  · repeat (first | exact rfl | constructor)))
-
 end Aontu

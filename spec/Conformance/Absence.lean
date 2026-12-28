@@ -1,3 +1,4 @@
+import Conformance.Lists
 import Conformance.Names
 
 /-!
@@ -10,6 +11,8 @@ to leave its container without a value.
 namespace Aontu
 
 variable {M : Setting} {E : Env}
+
+attribute [aontu] Data.IsEmpty
 
 /-- The place settles on an alternative that `P` holds of. -/
 @[aontu] def SettlesOn (M : Setting) (E : Env) (ps : List Part) (P : Alt → Prop) : Prop :=
@@ -85,19 +88,100 @@ theorem nothing_two {ps} (met : ¬ Unmet M E ps) (h : ∃ ws, Also (Means M (.al
     exact (((rest w hw).resolve_left out.1).resolve_left out.2).resolve_left (weak u (.head _))
       |>.refuses j
 
-macro_rules
-  | `(tactic| search) => `(tactic| first
-    | (refine leaves_nothing ?_ ?_ ?_ <;> aontu <;> search)
-    | (refine builds_lacking ?_; aontu <;> search; done)
-    | (refine nothing_unmet ?_; aontu; done)
-    | (refine nothing_two ?_ ?_ <;> aontu <;> search; done)
-    | (refine nothing_by ?_ ?_ <;> aontu <;> search; done)
-    | (refine leaves_forbidden ?_ ?_ <;> aontu; done)
-    | (refine leaves_unfilled ?_ ?_ ?_ <;> aontu <;> search; done)
-    | (refine leaves_empty ?_ ?_ ?_ <;> aontu <;> search; done))
-
 /-- An alternative with no value of its own builds nothing: it is a kind or a constraint, or waits. -/
 @[aontu] theorem builds_nothing_untold {w : Alt} (h : w.Untold) :
     Means M (.builds E w .nothing) ↔ True := iff_true_intro (builds_untold h)
+
+/-! ## The steps of the search -/
+
+macro_rules
+  | `(tactic| seek_step) => `(tactic| first
+    | (refine leaves_nothing ?_ ?_ ?_)
+    | (refine nothing_unmet ?_; aontu; done)
+    | (refine nothing_two ?_ ?_ <;> aontu <;> seek; done)
+    | (refine nothing_by ?_ ?_)
+    | (refine builds_lacking ?_)
+    | (refine leaves_forbidden ?_ ?_ <;> aontu; done)
+    | (refine unfilled_by ?_ ?_ ?_ ?_ <;> aontu; done)
+    | (refine leaves_empty ?_ ?_ ?_ <;> aontu <;> seek; done)
+    | (refine leaves_unfilled ?_ ?_ ?_))
+
+/-- `row_valid`, by `seek`. -/
+macro "row_passes" z:term:max "standing " x:term:max y:term:max : tactic => `(tactic| (
+  refine vet_valid_root ?_ $x $y ?_ ?_ ?_ ?_ ?_ (z := $z)
+  · plain
+  · seek
+  · seek
+  · aontu
+  · first
+    | exact .inl rfl
+    | (refine .inr ?_; seek)
+  · first
+    | exact .inl rfl
+    | exact .inr (.inl rfl)
+    | (refine .inr (.inr ?_); aontu)))
+
+/-- `row_invalid`, by `seek`. -/
+macro "row_refuses" "standing " x:term:max : tactic => `(tactic| (
+  refine vet_invalid ?_ (usable_root ?_ $x ?_) (refuses ?_)
+  · plain
+  · plain
+  · seek
+  · seek))
+
+/-- `row_rejected`, by `seek`. -/
+macro "row_bars" : tactic => `(tactic| (
+  refine rejects ?_ (.inl (refuses ?_))
+  · plain
+  · seek))
+
+/-- `row_error`, by `seek`. -/
+macro "row_unusable" : tactic => `(tactic| (
+  refine vet_error ?_ (unusable ?_)
+  · plain
+  · seek))
+
+/-! ## The rows that refer -/
+
+/-- Have in hand that the document is `Plainly` written, by which the search shows that its references
+end. Goes before the tactic of a row that refers. -/
+macro "referring" : tactic => `(tactic| (
+  first
+  | refine outputs_plain ?_ fun written => ?_
+  | refine fails_plain ?_ fun written => ?_
+  | refine vet_plain ?_ fun written => ?_
+  | refine rejects_plain ?_ fun written => ?_
+  · plain))
+
+/-- As `row_outputs`, for a document that declares names: `x` has a member `%n` for the name `n`. -/
+macro "named_outputs" d:term:max "standing " x:term:max : tactic => `(tactic| (
+  referring
+  refine outputs ‹_› (usable_named ‹_› $x ?_ ?_) $d ?_ ?_
+  · seek
+  · aontu <;> seek
+  · seek
+  · repeat (first | exact rfl | constructor)))
+
+/-- As `row_valid`, for a document that declares names. -/
+macro "named_valid" z:term:max "standing " x:term:max y:term:max : tactic => `(tactic| (
+  referring
+  refine vet_valid ‹_› (usable_named ‹_› $x ?_ ?_) (usable_named ‹_› $y ?_ ?_) ?_ ?_
+  · seek
+  · aontu <;> seek
+  · seek
+  · aontu <;> seek
+  · aontu
+  · first
+    | exact .inl rfl
+    | (refine .inr ⟨⟨$z, ?_⟩, .inl rfl⟩; seek)
+    | (refine .inr ⟨⟨$z, ?_⟩, .inr ?_⟩; seek; aontu)))
+
+/-- As `row_invalid`, for a document that declares names. -/
+macro "named_invalid" "standing " x:term:max : tactic => `(tactic| (
+  referring
+  refine vet_invalid ‹_› (usable_named ‹_› $x ?_ ?_) (refuses ?_)
+  · seek
+  · aontu <;> seek
+  · seek))
 
 end Aontu
