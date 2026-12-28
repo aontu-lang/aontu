@@ -1,0 +1,135 @@
+[
+  {
+    "what": "a row's tags and the list cover every rule",
+    "rules": "# rule, module.\nA.one\tM\nA.two\tM\nB\tM\n",
+    "untagged": "# listed.\nB\n",
+    "rows": {
+      "a.tsv": "r1\tgen\ta: 1\t{}\trules:A.one,A.two\n"
+    },
+    "proved": {},
+    "wrong": [],
+    "tagged": 2
+  },
+  {
+    "what": "a mode with a second input is tagged one column later",
+    "rules": "# rule, module.\nA.one\tM\nA.two\tM\nB\tM\n",
+    "untagged": "# listed.\nB\n",
+    "rows": {
+      "a.tsv": "r1\tverdict\ta: 1\ta: 1\t{}\trules:A.one,A.two\n"
+    },
+    "proved": {},
+    "wrong": [],
+    "tagged": 2
+  },
+  {
+    "what": "a line tags the block of rows after it",
+    "rules": "# rule, module.\nA.one\tM\nA.two\tM\nB\tM\n",
+    "untagged": "# listed.\nB\n",
+    "rows": {
+      "a.tsv": "# A comment.\n#rules:A.one\n\nr1\tgen\ta: 1\t{}\n#rules:A.two\nr2\tgen\ta: 1\t{}\n"
+    },
+    "proved": {},
+    "wrong": [],
+    "tagged": 2
+  },
+  {
+    "what": "a block with no row",
+    "rules": "# rule, module.\nA.one\tM\nA.two\tM\nB\tM\n",
+    "untagged": "# listed.\nB\n",
+    "rows": {
+      "a.tsv": "r1\tgen\ta: 1\t{}\n#rules:A.one\n#rules:A.two\nr2\tgen\ta: 1\t{}\n",
+      "b.tsv": "#rules:A.one\n"
+    },
+    "proved": {},
+    "wrong": [
+      "a.tsv line 2 tags no row",
+      "b.tsv line 1 tags no row"
+    ],
+    "tagged": 2
+  },
+  {
+    "what": "a tag that names no rule",
+    "rules": "# rule, module.\nA.one\tM\nA.two\tM\nB\tM\n",
+    "untagged": "# listed.\nB\n",
+    "rows": {
+      "a.tsv": "r1\tgen\ta: 1\t{}\trules:A.one,A.three,A.two\n#rules:C\nr2\tgen\ta: 1\t{}\n"
+    },
+    "proved": {},
+    "wrong": [
+      "a.tsv:r1 is tagged A.three, which is no rule",
+      "a.tsv line 2 is tagged C, which is no rule"
+    ],
+    "tagged": 2
+  },
+  {
+    "what": "a tag out of order, or with a rule twice",
+    "rules": "# rule, module.\nA.one\tM\nA.two\tM\nB\tM\n",
+    "untagged": "# listed.\nB\n",
+    "rows": {
+      "a.tsv": "r1\tgen\ta: 1\t{}\trules:A.two,A.one\nr2\tgen\ta: 1\t{}\trules:A.one,A.one\n"
+    },
+    "proved": {},
+    "wrong": [
+      "a.tsv:r1 does not list its rules in order, each once",
+      "a.tsv:r2 does not list its rules in order, each once"
+    ],
+    "tagged": 2
+  },
+  {
+    "what": "a column that is no tag",
+    "rules": "# rule, module.\nA.one\tM\nA.two\tM\nB\tM\n",
+    "untagged": "# listed.\nB\n",
+    "rows": {
+      "a.tsv": "r1\tgen\ta: 1\t{}\trules:A.one,A.two\nr2\tgen\ta: 1\t{}\trule:B\nr3\tgen\ta: 1\t{}\trules:A.one\trules:B\n"
+    },
+    "proved": {},
+    "wrong": [
+      "a.tsv:r2 has a column that is no tag: rule:B",
+      "a.tsv:r3 has a column that is no tag: rules:B"
+    ],
+    "tagged": 2
+  },
+  {
+    "what": "a rule with no row and not listed",
+    "rules": "# rule, module.\nA.one\tM\nA.two\tM\nB\tM\n",
+    "untagged": "# listed.\n",
+    "rows": {
+      "a.tsv": "r1\tgen\ta: 1\t{}\trules:A.one,A.two\n"
+    },
+    "proved": {},
+    "wrong": [
+      "no row is tagged B, and spec/untagged.tsv does not list it"
+    ],
+    "tagged": 2
+  },
+  {
+    "what": "a listed rule that is tagged, and one that is none",
+    "rules": "# rule, module.\nA.one\tM\nA.two\tM\nB\tM\n",
+    "untagged": "A.one\nB\nC\n",
+    "rows": {
+      "a.tsv": "r1\tgen\ta: 1\t{}\trules:A.one,A.two\n"
+    },
+    "proved": {},
+    "wrong": [
+      "spec/untagged.tsv lists A.one, which is tagged",
+      "spec/untagged.tsv lists C, which is no rule"
+    ],
+    "tagged": 2
+  },
+  {
+    "what": "a proof that uses a rule its row is not tagged with",
+    "rules": "# rule, module.\nA.one\tM\nA.two\tM\nB\tM\n",
+    "untagged": "# listed.\nB\n",
+    "rows": {
+      "a.tsv": "r1\tgen\ta: 1\t{}\trules:A.one,A.two\n"
+    },
+    "proved": {
+      "X.tsv": "# file, row, rules.\na.tsv\tr1\tA.one,B\na.tsv\tr2\tA.one,B\na.tsv\tr3\t\n"
+    },
+    "wrong": [
+      "a.tsv:r1 is proved by B, and is not tagged so: run node ts/scripts/conformance.cjs tag",
+      "a.tsv:r2 is proved by A.one, B, and is not tagged so: run node ts/scripts/conformance.cjs tag"
+    ],
+    "tagged": 2
+  }
+]

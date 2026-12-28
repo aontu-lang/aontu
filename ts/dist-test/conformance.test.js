@@ -38,14 +38,25 @@ const node_test_1 = require("node:test");
 const Assert = __importStar(require("node:assert"));
 const Path = __importStar(require("node:path"));
 const conformance = require(Path.join(__dirname, '..', 'scripts', 'conformance.cjs'));
+const ruleTags = require(Path.join(__dirname, '..', 'scripts', 'rule-tags.cjs'));
+const ruleTagCases = require(Path.join(__dirname, '..', '..', 'test', 'rule-tags', 'cases.json'));
 (0, node_test_1.describe)('conformance', () => {
     (0, node_test_1.test)('every theorem says what its row says', () => {
         const { wrong, count } = conformance.checkRows();
         Assert.deepStrictEqual(wrong, []);
         Assert.ok(0 < count);
     });
-    (0, node_test_1.test)('every tag names a rule, and no rule loses its last tag', () => {
-        Assert.deepStrictEqual(conformance.checkTags().wrong, []);
+    (0, node_test_1.test)('every tag names a rule, and no rule loses its last tag', (t) => {
+        const { wrong, tagged, rules, without } = ruleTags.checkTags();
+        t.diagnostic(`${tagged} of ${rules} rules tagged; untagged: ${without.join(' ')}`);
+        Assert.deepStrictEqual(wrong, []);
+    });
+    (0, node_test_1.test)('the gate of the tags finds what both ports have to find', () => {
+        for (const { what, wrong, tagged, ...input } of ruleTagCases) {
+            const found = ruleTags.checkTags(input);
+            Assert.deepStrictEqual(found.wrong, wrong, what);
+            Assert.strictEqual(found.tagged, tagged, what);
+        }
     });
     (0, node_test_1.test)('a row that changes changes its theorem', () => {
         const row = conformance.loadRows('def-choice.tsv').get('d3');
@@ -65,8 +76,7 @@ const conformance = require(Path.join(__dirname, '..', 'scripts', 'conformance.c
     (0, node_test_1.test)('what the translation does not know is refused', () => {
         const row = conformance.loadRows('def-choice.tsv').get('d3');
         for (const change of [
-            { src: 'v: 1 v: $.a' },
-            { src: 'v: hide(1)' },
+            { src: 'v: @"none.aontu"' },
             { src: 'v: }' },
             { data: 'v: integer' },
             { data: 'v?: 1' },

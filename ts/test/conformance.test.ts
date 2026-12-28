@@ -6,6 +6,10 @@ import * as Path from 'node:path'
 
 const conformance = require(
   Path.join(__dirname, '..', 'scripts', 'conformance.cjs'))
+const ruleTags = require(
+  Path.join(__dirname, '..', 'scripts', 'rule-tags.cjs'))
+const ruleTagCases = require(
+  Path.join(__dirname, '..', '..', 'test', 'rule-tags', 'cases.json'))
 
 
 describe('conformance', () => {
@@ -17,8 +21,19 @@ describe('conformance', () => {
   })
 
 
-  test('every tag names a rule, and no rule loses its last tag', () => {
-    Assert.deepStrictEqual(conformance.checkTags().wrong, [])
+  test('every tag names a rule, and no rule loses its last tag', (t: any) => {
+    const { wrong, tagged, rules, without } = ruleTags.checkTags()
+    t.diagnostic(`${tagged} of ${rules} rules tagged; untagged: ${without.join(' ')}`)
+    Assert.deepStrictEqual(wrong, [])
+  })
+
+
+  test('the gate of the tags finds what both ports have to find', () => {
+    for (const { what, wrong, tagged, ...input } of ruleTagCases) {
+      const found = ruleTags.checkTags(input)
+      Assert.deepStrictEqual(found.wrong, wrong, what)
+      Assert.strictEqual(found.tagged, tagged, what)
+    }
   })
 
 
@@ -43,8 +58,7 @@ describe('conformance', () => {
   test('what the translation does not know is refused', () => {
     const row = conformance.loadRows('def-choice.tsv').get('d3')
     for (const change of [
-      { src: 'v: 1 v: $.a' },
-      { src: 'v: hide(1)' },
+      { src: 'v: @"none.aontu"' },
       { src: 'v: }' },
       { data: 'v: integer' },
       { data: 'v?: 1' },

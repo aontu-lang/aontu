@@ -18,16 +18,10 @@
 const Fs = require('node:fs')
 const Path = require('node:path')
 
-const ROOT = Path.join(__dirname, '..', '..')
-const SPEC = Path.join(ROOT, 'test', 'spec')
-const ROWS = Path.join(ROOT, 'spec', 'Conformance', 'Rows')
-const RULES = Path.join(ROOT, 'spec', 'rules.tsv')
-const UNTAGGED = Path.join(ROOT, 'spec', 'untagged.tsv')
+const { SPEC, ROWS, UNTAGGED, FIVE, TAG, read, cells: cellsOf, tagAt, tables,
+  tags, checkTags } = require('./rule-tags.cjs')
 
-const read = (file) => Fs.readFileSync(file, 'utf8').replaceAll('\r\n', '\n')
-const cells = (file) => read(file).split('\n')
-  .filter((line) => '' !== line && !line.startsWith('#'))
-  .map((line) => line.split('\t'))
+const cells = (file) => cellsOf(read(file))
 
 class Untranslated extends Error { }
 const refuse = (why) => { throw new Untranslated(why) }
@@ -35,19 +29,9 @@ const refuse = (why) => { throw new Untranslated(why) }
 
 // ------------------------------------------------------------ rows
 
-const FIVE = new Set(['vet', 'verdict', 'subsume', 'subsumption', 'query',
-  'why', 'patch', 'diff', 'agentsmd', 'fmt-template', 'fmt-template-lint',
-  'jsonschema-output', 'at', 'describe', 'define', 'members', 'refs',
-  'rename', 'actions'])
-
-const TAG = 'rules:'
-
 function unescape(s) {
   return s.replace(/\\([^])/g, (_, c) => 'n' === c ? '\n' : 't' === c ? '\t' : c)
 }
-
-// The place of the tag: after the columns the mode reads.
-const tagAt = (cell) => FIVE.has(cell[1]) ? 5 : 4
 
 function loadRows(file) {
   const rows = new Map()
@@ -448,52 +432,6 @@ function checkRows() {
   return { wrong, count: text.length }
 }
 
-// Every tag of every row.
-function tags() {
-  const found = []
-  for (const file of Fs.readdirSync(SPEC).filter((f) => f.endsWith('.tsv')).sort()) {
-    for (const cell of cells(Path.join(SPEC, file))) {
-      for (const extra of cell.slice(tagAt(cell)).filter((x) => x.startsWith(TAG))) {
-        found.push({ file, name: cell[0], rules: extra.slice(TAG.length).split(',') })
-      }
-    }
-  }
-  return found
-}
-
-function checkTags() {
-  const wrong = []
-  const rules = new Set(cells(RULES).map(([rule]) => rule))
-  const untagged = cells(UNTAGGED).map(([rule]) => rule)
-  const tagged = new Set()
-  const byRow = new Map()
-  for (const t of tags()) {
-    byRow.set(rowKey(t), t.rules)
-    for (const rule of t.rules) {
-      tagged.add(rule)
-      if (!rules.has(rule)) {
-        wrong.push(`${rowKey(t)} is tagged ${rule}, which is no rule`)
-      }
-    }
-  }
-  for (const rule of rules) {
-    if (!tagged.has(rule) && !untagged.includes(rule)) {
-      wrong.push(`no row is tagged ${rule}, and spec/untagged.tsv does not list it`)
-    }
-  }
-  for (const rule of untagged.filter((r) => tagged.has(r) || !rules.has(r))) {
-    wrong.push(`spec/untagged.tsv lists ${rule}, which is ${rules.has(rule) ? 'tagged' : 'no rule'}`)
-  }
-  for (const p of proved()) {
-    const lacks = p.rules.filter((r) => !(byRow.get(rowKey(p)) ?? []).includes(r))
-    if (0 < lacks.length) {
-      wrong.push(`${rowKey(p)} is proved by ${lacks.join(', ')}, and is not tagged so: ` +
-        'run node ts/scripts/conformance.cjs tag')
-    }
-  }
-  return { wrong, tagged: [...rules].filter((r) => tagged.has(r)).length, rules: rules.size }
-}
-
 // Tag each proved row with the rules its proof uses, beside any it has,
 // and take the rules that are tagged off the list of those that are not.
 function tag() {
@@ -514,7 +452,7 @@ function tag() {
     }).join('\n')
     Fs.writeFileSync(path, text)
   }
-  const tagged = new Set(tags().flatMap((t) => t.rules))
+  const tagged = new Set(tags(tables(SPEC)).found.flatMap((t) => t.rules))
   Fs.writeFileSync(UNTAGGED, read(UNTAGGED).split('\n')
     .filter((line) => !tagged.has(line)).join('\n'))
 }
