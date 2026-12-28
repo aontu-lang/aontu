@@ -37,9 +37,7 @@ Fn.Returns.waits
 ConjunctionRule.absent
 ConjunctionRule.admits
 ConjunctionRule.order
-ContainerRule.holds
 ContainerRule.litList
-ContainerRule.missing
 ReadsBack
 Addr.Opens
 NumText.Through
@@ -55,9 +53,7 @@ NumText.Reads.exactInteger
 NumText.Reads.exactWhole
 NumText.Reads.float
 NumText.Reads.integer
-RankClash
 Alt.Address
-Broken.clash
 Dead.template
 File.Holds
 Setting.Settles
@@ -68,7 +64,6 @@ Setting.Decides.take
 Setting.Nils.here
 Setting.Nils.member
 Setting.Starts.body
-Setting.Starts.root
 Setting.Takes.member
 Setting.Takes.start
 Setting.Writes.member
@@ -167,7 +162,6 @@ Means.preference
 Means.reference
 Means.seal
 Means.trial
-Setting.Admits
 Setting.Generates
 Carries
 Default

@@ -35,7 +35,7 @@
 e0	verdict	v: (min(5)) & (max(3))	v: 1	{"verdict":"error"}
 e1	verdict	v: (min(5)) & (max(3))	v: 1	{"verdict":"error","opts":{"noFill":true}}
 e2	verdict	v: (min(5)) & (max(3))	v: 1	{"verdict":"error","opts":{"partial":true}}
-e3	verdict	v: {"x": (1) & (2)}	v: {"x": 1}	{"verdict":"error"}
+e3	verdict	v: {"x": (1) & (2)}	v: {"x": 1}	{"verdict":"error"}	rules:Broken.dead,ConjunctionRule.atomNot,ConjunctionRule.lit,ConjunctionRule.plain,ContainerRule.map,ContainerRule.shapeNot,Dead.empty,Dead.member,Setting.Starts.root,Vet.error
 e4	verdict	v: {"x": (1) & (2)}	v: {"x": 1}	{"verdict":"error","opts":{"noFill":true}}
 e5	verdict	v: {"x": (1) & (2)}	v: {"x": 1}	{"verdict":"error","opts":{"partial":true}}
 e6	verdict	v: integer	v: "a"	{"verdict":"invalid"}
@@ -44,22 +44,22 @@ e8	verdict	v: integer	v: "a"	{"verdict":"invalid","opts":{"partial":true}}
 e9	verdict	v: integer	v: 1	{"verdict":"valid"}
 e10	verdict	v: integer	v: 1	{"verdict":"valid","opts":{"noFill":true}}
 e11	verdict	v: integer	v: 1	{"verdict":"valid","opts":{"partial":true}}
-e12	verdict	v: {"x": integer}	v: {}	{"verdict":"incomplete"}
+e12	verdict	v: {"x": integer}	v: {}	{"verdict":"incomplete"}	rules:ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.kind,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.litMap,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,Mode.Complete,Vet.incomplete
 e13	verdict	v: {"x": integer}	v: {}	{"verdict":"incomplete","opts":{"noFill":true}}
-e14	verdict	v: {"x": integer}	v: {}	{"verdict":"valid","opts":{"partial":true}}
+e14	verdict	v: {"x": integer}	v: {}	{"verdict":"valid","opts":{"partial":true}}	rules:ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.kind,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.litMap,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,Vet.valid
 e15	verdict	v: {"x": integer}	v: {"x": 1}	{"verdict":"valid"}
 e16	verdict	v: {"x": integer}	v: {"x": 1}	{"verdict":"valid","opts":{"noFill":true}}
 e17	verdict	v: {"x": integer}	v: {"x": 1}	{"verdict":"valid","opts":{"partial":true}}
 e18	verdict	v: {"x"?: *(1)}	v: {}	{"verdict":"valid"}
 e19	verdict	v: {"x"?: *(1)}	v: {}	{"verdict":"valid","opts":{"noFill":true}}
 e20	verdict	v: {"x"?: *(1)}	v: {}	{"verdict":"valid","opts":{"partial":true}}
-e21	verdict	v: {"x": *(1)}	v: {}	{"verdict":"valid"}
-e22	verdict	v: {"x": *(1)}	v: {}	{"verdict":"incomplete","opts":{"noFill":true}}
+e21	verdict	v: {"x": *(1)}	v: {}	{"verdict":"valid"}	rules:ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.clear,ConjunctionRule.kind,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.litMap,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.value,PreferenceRule.parent,PreferenceRule.pref,Vet.valid
+e22	verdict	v: {"x": *(1)}	v: {}	{"verdict":"incomplete","opts":{"noFill":true}}	rules:ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.clear,ConjunctionRule.kind,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.litMap,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,PreferenceRule.parent,PreferenceRule.pref,Vet.incomplete
 e23	verdict	v: {"x": *(1)}	v: {}	{"verdict":"valid","opts":{"partial":true}}
 e24	verdict	v: {"x": *(1)}	v: {"x": 2}	{"verdict":"valid"}
 e25	verdict	v: {"x": *(1)}	v: {"x": 2}	{"verdict":"valid","opts":{"noFill":true}}
 e26	verdict	v: {"x": *(1)}	v: {"x": 2}	{"verdict":"valid","opts":{"partial":true}}
-e27	verdict	v: {"x": *(1)}	v: {"x": "a"}	{"verdict":"invalid"}
+e27	verdict	v: {"x": *(1)}	v: {"x": "a"}	{"verdict":"invalid"}	rules:Broken.dead,ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.clear,ConjunctionRule.kind,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.litMap,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,Dead.empty,Dead.member,PreferenceRule.parent,PreferenceRule.pref,Vet.invalid
 e28	verdict	v: {"x": *(1)}	v: {"x": "a"}	{"verdict":"invalid","opts":{"noFill":true}}
 e29	verdict	v: {"x": *(1)}	v: {"x": "a"}	{"verdict":"invalid","opts":{"partial":true}}
 e30	verdict	v: ({"x": 1}) | ({"y": 2})	v: {"x": 1}	{"verdict":"incomplete"}
@@ -71,14 +71,14 @@ e35	verdict	v: ({"x": 1}) | ({"y": 2})	v: {"x": 1, "y": 2}	{"verdict":"valid","o
 e36	verdict	v: ({"x": 1}) | ({"y": 2})	v: {"z": 3}	{"verdict":"incomplete"}
 e37	verdict	v: ({"x": 1}) | ({"y": 2})	v: {"z": 3}	{"verdict":"incomplete","opts":{"noFill":true}}
 e38	verdict	v: ({"x": 1}) | ({"y": 2})	v: {"z": 3}	{"verdict":"valid","opts":{"partial":true}}
-e39	verdict	v: *(1) | *(2)	v: 1	{"verdict":"error"}
+e39	verdict	v: *(1) | *(2)	v: 1	{"verdict":"error"}	rules:Broken.clash,Broken.dead,ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.clear,ConjunctionRule.lit,ConjunctionRule.or,ConjunctionRule.plain,ContainerRule.map,ContainerRule.shapeNot,Dead.empty,Dead.member,RankClash,Vet.error
 e40	verdict	v: *(1) | *(2)	v: 1	{"verdict":"error","opts":{"noFill":true}}
 e41	verdict	v: *(1) | *(2)	v: 1	{"verdict":"error","opts":{"partial":true}}
-e42	verdict	v: (1) | (2)	v: 3	{"verdict":"invalid"}
+e42	verdict	v: (1) | (2)	v: 3	{"verdict":"invalid"}	rules:Broken.dead,ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.clear,ConjunctionRule.lit,ConjunctionRule.or,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.litMap,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,Dead.empty,Dead.member,Vet.invalid
 e43	verdict	v: (1) | (2)	v: 3	{"verdict":"invalid","opts":{"noFill":true}}
 e44	verdict	v: (1) | (2)	v: 3	{"verdict":"invalid","opts":{"partial":true}}
 e45	verdict	v: (1) | (2)	v: 1	{"verdict":"valid"}
-e46	verdict	v: (1) | (2)	v: 1	{"verdict":"valid","opts":{"noFill":true}}	rules:ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.clear,ConjunctionRule.lit,ConjunctionRule.or,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.litMap,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.value,Vet.valid
+e46	verdict	v: (1) | (2)	v: 1	{"verdict":"valid","opts":{"noFill":true}}	rules:ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.clear,ConjunctionRule.lit,ConjunctionRule.or,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.litMap,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.value,Mode.Complete,Setting.Admits,Vet.valid
 e47	verdict	v: (1) | (2)	v: 1	{"verdict":"valid","opts":{"partial":true}}
 e48	verdict	v: [&: integer]	v: [1, "a"]	{"verdict":"invalid"}
 e49	verdict	v: [&: integer]	v: [1, "a"]	{"verdict":"invalid","opts":{"noFill":true}}
@@ -86,10 +86,10 @@ e50	verdict	v: [&: integer]	v: [1, "a"]	{"verdict":"invalid","opts":{"partial":t
 e51	verdict	v: [&: integer]	v: []	{"verdict":"valid"}
 e52	verdict	v: [&: integer]	v: []	{"verdict":"valid","opts":{"noFill":true}}
 e53	verdict	v: [&: integer]	v: []	{"verdict":"valid","opts":{"partial":true}}
-e54	verdict	v: {"x"?: integer}	v: {}	{"verdict":"valid"}
+e54	verdict	v: {"x"?: integer}	v: {}	{"verdict":"valid"}	rules:ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.kind,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.litMap,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.stuck,GenerationRule.unfilled,GenerationRule.untold,GenerationRule.value,Vet.valid
 e55	verdict	v: {"x"?: integer}	v: {}	{"verdict":"valid","opts":{"noFill":true}}
 e56	verdict	v: {"x"?: integer}	v: {}	{"verdict":"valid","opts":{"partial":true}}
-e57	verdict	v: {"x"?: integer}	v: {"x": "a"}	{"verdict":"invalid"}
+e57	verdict	v: {"x"?: integer}	v: {"x": "a"}	{"verdict":"invalid"}	rules:Broken.dead,ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.kind,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.litMap,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,Dead.empty,Dead.member,Vet.invalid
 e58	verdict	v: {"x"?: integer}	v: {"x": "a"}	{"verdict":"invalid","opts":{"noFill":true}}
 e59	verdict	v: {"x"?: integer}	v: {"x": "a"}	{"verdict":"invalid","opts":{"partial":true}}
 e60	verdict	v: {"x": integer, "y": *(1)}	v: {}	{"verdict":"incomplete"}
@@ -98,13 +98,13 @@ e62	verdict	v: {"x": integer, "y": *(1)}	v: {}	{"verdict":"valid","opts":{"parti
 e63	verdict	v: any	v: {"a": [1]}	{"verdict":"valid"}
 e64	verdict	v: any	v: {"a": [1]}	{"verdict":"valid","opts":{"noFill":true}}
 e65	verdict	v: any	v: {"a": [1]}	{"verdict":"valid","opts":{"partial":true}}
-e66	verdict	v: string	v: ""	{"verdict":"invalid"}
+e66	verdict	v: string	v: ""	{"verdict":"invalid"}	rules:Broken.dead,ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.kind,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.litMap,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,Dead.empty,Dead.member,Vet.invalid
 e67	verdict	v: string	v: ""	{"verdict":"invalid","opts":{"noFill":true}}
 e68	verdict	v: string	v: ""	{"verdict":"invalid","opts":{"partial":true}}
-e69	verdict	v: *(1)	v: 2	{"verdict":"valid"}
+e69	verdict	v: *(1)	v: 2	{"verdict":"valid"}	rules:ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.clear,ConjunctionRule.kind,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.litMap,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.value,PreferenceRule.parent,PreferenceRule.pref,Vet.valid
 e70	verdict	v: *(1)	v: 2	{"verdict":"valid","opts":{"noFill":true}}
 e71	verdict	v: *(1)	v: 2	{"verdict":"valid","opts":{"partial":true}}
-e72	verdict	v: *(1)	v: 1.5	{"verdict":"invalid"}	rules:Broken.dead,ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.clear,ConjunctionRule.kind,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.litMap,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,Dead.empty,Dead.member,PreferenceRule.parent,PreferenceRule.pref,Vet.invalid
+e72	verdict	v: *(1)	v: 1.5	{"verdict":"invalid"}	rules:Broken.dead,ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.clear,ConjunctionRule.kind,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.litMap,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,Dead.empty,Dead.member,PreferenceRule.parent,PreferenceRule.pref,Setting.Refuses,Vet.invalid
 e73	verdict	v: *(1)	v: 1.5	{"verdict":"invalid","opts":{"noFill":true}}
 e74	verdict	v: *(1)	v: 1.5	{"verdict":"invalid","opts":{"partial":true}}
 e75	verdict	v: {"x": {"y": integer}}	v: {"x": {}}	{"verdict":"incomplete"}
@@ -127,20 +127,20 @@ e91	verdict	v: close([1])	v: [1, 2]	{"verdict":"invalid","opts":{"noFill":true}}
 e92	verdict	v: close([1])	v: [1, 2]	{"verdict":"invalid","opts":{"partial":true}}
 e93	verdict	v: {"x": 1}	v: {"x": 1, "y": 2}	{"verdict":"valid"}
 e94	verdict	v: {"x": 1}	v: {"x": 1, "y": 2}	{"verdict":"valid","opts":{"noFill":true}}
-e95	verdict	v: {"x": 1}	v: {"x": 1, "y": 2}	{"verdict":"valid","opts":{"partial":true}}
-e96	verdict	v: {"x": *(1) | (2)}	v: {}	{"verdict":"valid"}
+e95	verdict	v: {"x": 1}	v: {"x": 1, "y": 2}	{"verdict":"valid","opts":{"partial":true}}	rules:ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.litMap,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,Vet.valid
+e96	verdict	v: {"x": *(1) | (2)}	v: {}	{"verdict":"valid"}	rules:ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.clear,ConjunctionRule.lit,ConjunctionRule.or,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.litMap,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.value,Vet.valid
 e97	verdict	v: {"x": *(1) | (2)}	v: {}	{"verdict":"incomplete","opts":{"noFill":true}}
 e98	verdict	v: {"x": *(1) | (2)}	v: {}	{"verdict":"valid","opts":{"partial":true}}
-e99	verdict	v: {"x": (1) | (2)}	v: {}	{"verdict":"incomplete"}
+e99	verdict	v: {"x": (1) | (2)}	v: {}	{"verdict":"incomplete"}	rules:ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.clear,ConjunctionRule.lit,ConjunctionRule.or,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.litMap,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,Vet.incomplete
 e100	verdict	v: {"x": (1) | (2)}	v: {}	{"verdict":"incomplete","opts":{"noFill":true}}
 e101	verdict	v: {"x": (1) | (2)}	v: {}	{"verdict":"valid","opts":{"partial":true}}
-e102	verdict	v: {"x": *(1) | *(2)}	v: {}	{"verdict":"error"}
+e102	verdict	v: {"x": *(1) | *(2)}	v: {}	{"verdict":"error"}	rules:Broken.clash,Broken.dead,ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.clear,ConjunctionRule.lit,ConjunctionRule.or,ConjunctionRule.plain,ContainerRule.map,ContainerRule.shapeNot,Dead.empty,Dead.member,RankClash,Vet.error
 e103	verdict	v: {"x": *(1) | *(2)}	v: {}	{"verdict":"error","opts":{"noFill":true}}
 e104	verdict	v: {"x": *(1) | *(2)}	v: {}	{"verdict":"error","opts":{"partial":true}}
 e105	verdict	v: (integer) & (min(3))	v: 2	{"verdict":"invalid"}
 e106	verdict	v: (integer) & (min(3))	v: 2	{"verdict":"invalid","opts":{"noFill":true}}
 e107	verdict	v: (integer) & (min(3))	v: 2	{"verdict":"invalid","opts":{"partial":true}}
-e108	verdict	v: {"x": integer}	v: 1	{"verdict":"invalid"}
+e108	verdict	v: {"x": integer}	v: 1	{"verdict":"invalid"}	rules:Broken.dead,ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.kind,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.litMap,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,Dead.empty,Dead.member,Vet.invalid
 e109	verdict	v: {"x": integer}	v: 1	{"verdict":"invalid","opts":{"noFill":true}}
 e110	verdict	v: {"x": integer}	v: 1	{"verdict":"invalid","opts":{"partial":true}}
 e111	verdict	v: [1]	v: {"x": 1}	{"verdict":"invalid"}
@@ -152,7 +152,7 @@ e116	verdict	v: ({"x": *(1)}) | ({"y": *(2)})	v: {}	{"verdict":"valid","opts":{"
 e117	verdict	v: *(1) | *(integer)	v: 1	{"verdict":"valid"}
 e118	verdict	v: *(1) | *(integer)	v: 1	{"verdict":"valid","opts":{"noFill":true}}
 e119	verdict	v: *(1) | *(integer)	v: 1	{"verdict":"valid","opts":{"partial":true}}
-e120	verdict	v: *(1) | *(2) | (3)	v: 3	{"verdict":"error"}
+e120	verdict	v: *(1) | *(2) | (3)	v: 3	{"verdict":"error"}	rules:Broken.clash,Broken.dead,ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.clear,ConjunctionRule.lit,ConjunctionRule.or,ConjunctionRule.plain,ContainerRule.map,ContainerRule.shapeNot,Dead.empty,Dead.member,Vet.error
 e121	verdict	v: *(1) | *(2) | (3)	v: 3	{"verdict":"error","opts":{"noFill":true}}
 e122	verdict	v: *(1) | *(2) | (3)	v: 3	{"verdict":"error","opts":{"partial":true}}
 e123	verdict	v: *((1) | (2))	v: 1	{"verdict":"valid"}
@@ -170,10 +170,10 @@ e134	verdict	v: {"x": *(1) | *(1)}	v: {}	{"verdict":"valid","opts":{"partial":tr
 e135	verdict	v: ({"x"?: *(1)}) & ({"x"?: *(2)})	v: {}	{"verdict":"error"}
 e136	verdict	v: ({"x"?: *(1)}) & ({"x"?: *(2)})	v: {}	{"verdict":"error","opts":{"noFill":true}}
 e137	verdict	v: ({"x"?: *(1)}) & ({"x"?: *(2)})	v: {}	{"verdict":"error","opts":{"partial":true}}
-e138	verdict	v: (nil) | (1)	v: 1	{"verdict":"valid"}
+e138	verdict	v: (nil) | (1)	v: 1	{"verdict":"valid"}	rules:ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.clear,ConjunctionRule.lit,ConjunctionRule.nil,ConjunctionRule.or,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.litMap,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.value,Vet.valid
 e139	verdict	v: (nil) | (1)	v: 1	{"verdict":"valid","opts":{"noFill":true}}
 e140	verdict	v: (nil) | (1)	v: 1	{"verdict":"valid","opts":{"partial":true}}
-e141	verdict	v: (nil) | (1)	v: 2	{"verdict":"invalid"}
+e141	verdict	v: (nil) | (1)	v: 2	{"verdict":"invalid"}	rules:Broken.dead,ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.clear,ConjunctionRule.lit,ConjunctionRule.nil,ConjunctionRule.or,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.litMap,ContainerRule.map,ContainerRule.member,ContainerRule.missing,ContainerRule.shape,ContainerRule.shapeNot,Dead.empty,Vet.invalid
 e142	verdict	v: (nil) | (1)	v: 2	{"verdict":"invalid","opts":{"noFill":true}}
 e143	verdict	v: (nil) | (1)	v: 2	{"verdict":"invalid","opts":{"partial":true}}
 e144	verdict	v: {"a": *(1), "b": integer}	v: {}	{"verdict":"incomplete"}
@@ -188,16 +188,16 @@ e152	verdict	v: [*(1)]	v: []	{"verdict":"valid","opts":{"partial":true}}
 e153	verdict	v: [*(1)]	v: [2]	{"verdict":"valid"}
 e154	verdict	v: [*(1)]	v: [2]	{"verdict":"valid","opts":{"noFill":true}}
 e155	verdict	v: [*(1)]	v: [2]	{"verdict":"valid","opts":{"partial":true}}
-e156	verdict	v: "a"	v: "a"	{"verdict":"valid"}
+e156	verdict	v: "a"	v: "a"	{"verdict":"valid"}	rules:ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.litMap,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.value,Vet.valid
 e157	verdict	v: "a"	v: "a"	{"verdict":"valid","opts":{"noFill":true}}
 e158	verdict	v: "a"	v: "a"	{"verdict":"valid","opts":{"partial":true}}
 e159	verdict	v: "a"	v: "b"	{"verdict":"invalid"}
 e160	verdict	v: "a"	v: "b"	{"verdict":"invalid","opts":{"noFill":true}}
 e161	verdict	v: "a"	v: "b"	{"verdict":"invalid","opts":{"partial":true}}
-e162	verdict	v: null	v: null	{"verdict":"valid"}
+e162	verdict	v: null	v: null	{"verdict":"valid"}	rules:ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.litMap,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.value,Vet.valid
 e163	verdict	v: null	v: null	{"verdict":"valid","opts":{"noFill":true}}
 e164	verdict	v: null	v: null	{"verdict":"valid","opts":{"partial":true}}
-e165	verdict	v: true	v: false	{"verdict":"invalid"}
+e165	verdict	v: true	v: false	{"verdict":"invalid"}	rules:Broken.dead,ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.litMap,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,Dead.empty,Dead.member,Vet.invalid
 e166	verdict	v: true	v: false	{"verdict":"invalid","opts":{"noFill":true}}
 e167	verdict	v: true	v: false	{"verdict":"invalid","opts":{"partial":true}}
 e168	verdict	v: (close([1, 2])) & ([&: integer])	v: [1, 2, 3]	{"verdict":"invalid"}
@@ -794,13 +794,13 @@ ks83	verdict	v: {"x": ((path($.a)) & (len(5))) & (path($.b))}	v: {}	{"verdict":"
 ks84	verdict	v: {"x": (min(1)) & (path($.a))}	v: {}	{"verdict":"error"}
 ks85	verdict	v: {"x": (min(1)) & (path($.a))}	v: {}	{"verdict":"error","opts":{"noFill":true}}
 ks86	verdict	v: {"x": (min(1)) & (path($.a))}	v: {}	{"verdict":"error","opts":{"partial":true}}
-na0	verdict	v: *{"b": 1} | ({})	v: {}	{"verdict":"valid"}
+na0	verdict	v: *{"b": 1} | ({})	v: {}	{"verdict":"valid"}	rules:ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.clear,ConjunctionRule.lit,ConjunctionRule.none,ConjunctionRule.or,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.litMap,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.value,Vet.valid
 na1	verdict	v: *{"b": 1} | ({})	v: {}	{"verdict":"valid","opts":{"noFill":true}}
 na2	verdict	v: *{"b": 1} | ({})	v: {}	{"verdict":"valid","opts":{"partial":true}}
 na3	verdict	v: *{"b": 1, "c": 2} | ({})	v: {"c": 2}	{"verdict":"valid"}
 na4	verdict	v: *{"b": 1, "c": 2} | ({})	v: {"c": 2}	{"verdict":"valid","opts":{"noFill":true}}
 na5	verdict	v: *{"b": 1, "c": 2} | ({})	v: {"c": 2}	{"verdict":"valid","opts":{"partial":true}}
-na6	verdict	v: *(1) | (integer)	v: 2	{"verdict":"valid"}
+na6	verdict	v: *(1) | (integer)	v: 2	{"verdict":"valid"}	rules:ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.clear,ConjunctionRule.kind,ConjunctionRule.lit,ConjunctionRule.or,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.litMap,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.value,Vet.valid
 na7	verdict	v: *(1) | (integer)	v: 2	{"verdict":"valid","opts":{"noFill":true}}
 na8	verdict	v: *(1) | (integer)	v: 2	{"verdict":"valid","opts":{"partial":true}}
 na9	verdict	v: *{"b": 1, "c": 2} | (5)	v: {"c": 2}	{"verdict":"valid"}
@@ -830,13 +830,13 @@ na32	verdict	v: **{"b": 1} | *{"c": 1} | ({})	v: {}	{"verdict":"valid","opts":{"
 na33	verdict	v: *{"b": 1} | ({"b": integer})	v: {"b": 2}	{"verdict":"valid"}
 na34	verdict	v: *{"b": 1} | ({"b": integer})	v: {"b": 2}	{"verdict":"valid","opts":{"noFill":true}}
 na35	verdict	v: *{"b": 1} | ({"b": integer})	v: {"b": 2}	{"verdict":"valid","opts":{"partial":true}}
-na36	verdict	v: *{"b": 1} | ({})	v: {"b": 1}	{"verdict":"valid"}
+na36	verdict	v: *{"b": 1} | ({})	v: {"b": 1}	{"verdict":"valid"}	rules:ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.clear,ConjunctionRule.lit,ConjunctionRule.none,ConjunctionRule.or,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.litMap,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.value,Vet.valid
 na37	verdict	v: *{"b": 1} | ({})	v: {"b": 1}	{"verdict":"valid","opts":{"noFill":true}}
 na38	verdict	v: *{"b": 1} | ({})	v: {"b": 1}	{"verdict":"valid","opts":{"partial":true}}
 na39	verdict	v: ({"b": 1}) | ({})	v: {}	{"verdict":"incomplete"}
 na40	verdict	v: ({"b": 1}) | ({})	v: {}	{"verdict":"incomplete","opts":{"noFill":true}}
 na41	verdict	v: ({"b": 1}) | ({})	v: {}	{"verdict":"valid","opts":{"partial":true}}
-pa0	verdict	v: *{"b": 1} | ("z")	v: {"b": 2}	{"verdict":"invalid"}
+pa0	verdict	v: *{"b": 1} | ("z")	v: {"b": 2}	{"verdict":"invalid"}	rules:Broken.dead,ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.clear,ConjunctionRule.lit,ConjunctionRule.none,ConjunctionRule.or,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.litMap,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,Dead.empty,Dead.member,Vet.invalid
 pa1	verdict	v: *{"b": 1} | ("z")	v: {"b": 2}	{"verdict":"invalid","opts":{"noFill":true}}
 pa2	verdict	v: *{"b": 1} | ("z")	v: {"b": 2}	{"verdict":"invalid","opts":{"partial":true}}
 pa3	verdict	v: *(close([1])) | ("z")	v: [2]	{"verdict":"invalid"}
@@ -845,7 +845,7 @@ pa5	verdict	v: *(close([1])) | ("z")	v: [2]	{"verdict":"invalid","opts":{"partia
 pa6	verdict	v: *{"b": 1} | ({"c": 1})	v: {"b": 2}	{"verdict":"valid"}
 pa7	verdict	v: *{"b": 1} | ({"c": 1})	v: {"b": 2}	{"verdict":"incomplete","opts":{"noFill":true}}
 pa8	verdict	v: *{"b": 1} | ({"c": 1})	v: {"b": 2}	{"verdict":"valid","opts":{"partial":true}}
-pa9	verdict	v: *("q") | (5)	v: "r"	{"verdict":"invalid"}
+pa9	verdict	v: *("q") | (5)	v: "r"	{"verdict":"invalid"}	rules:Broken.dead,ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.clear,ConjunctionRule.lit,ConjunctionRule.or,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.litMap,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,Dead.empty,Dead.member,Vet.invalid
 pa10	verdict	v: *("q") | (5)	v: "r"	{"verdict":"invalid","opts":{"noFill":true}}
 pa11	verdict	v: *("q") | (5)	v: "r"	{"verdict":"invalid","opts":{"partial":true}}
 pa12	verdict	v: *{"b": 1} | ({"c": 1})	v: {"b": 1}	{"verdict":"valid"}
@@ -866,8 +866,8 @@ pa26	verdict	v: *{"b": 1}	v: {"b": 2}	{"verdict":"valid","opts":{"partial":true}
 rk0	verdict	v: {"x": (*(1)) & (*(integer))}	v: {}	{"verdict":"valid"}
 rk1	verdict	v: {"x": (*(1)) & (*(integer))}	v: {}	{"verdict":"incomplete","opts":{"noFill":true}}
 rk2	verdict	v: {"x": (*(1)) & (*(integer))}	v: {}	{"verdict":"valid","opts":{"partial":true}}
-rk3	verdict	v: {"x": *(1) | *(integer)}	v: {}	{"verdict":"valid"}
-rk4	verdict	v: {"x": *(1) | *(integer)}	v: {}	{"verdict":"incomplete","opts":{"noFill":true}}
+rk3	verdict	v: {"x": *(1) | *(integer)}	v: {}	{"verdict":"valid"}	rules:ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.clear,ConjunctionRule.kind,ConjunctionRule.lit,ConjunctionRule.or,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.holds,ContainerRule.litMap,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.value,Vet.valid
+rk4	verdict	v: {"x": *(1) | *(integer)}	v: {}	{"verdict":"incomplete","opts":{"noFill":true}}	rules:ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.clear,ConjunctionRule.kind,ConjunctionRule.lit,ConjunctionRule.or,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.holds,ContainerRule.litMap,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,Vet.incomplete
 rk5	verdict	v: {"x": *(1) | *(integer)}	v: {}	{"verdict":"valid","opts":{"partial":true}}
 rk6	verdict	v: {"x": *{"a": 1} | *{"b": 2}}	v: {}	{"verdict":"valid"}
 rk7	verdict	v: {"x": *{"a": 1} | *{"b": 2}}	v: {}	{"verdict":"incomplete","opts":{"noFill":true}}
@@ -881,7 +881,7 @@ rk14	verdict	v: {"x": (*(1)) & (*(7))}	v: {}	{"verdict":"error","opts":{"partial
 rk15	verdict	v: {"x": (*(1)) & (**(7))}	v: {}	{"verdict":"valid"}
 rk16	verdict	v: {"x": (*(1)) & (**(7))}	v: {}	{"verdict":"incomplete","opts":{"noFill":true}}
 rk17	verdict	v: {"x": (*(1)) & (**(7))}	v: {}	{"verdict":"valid","opts":{"partial":true}}
-rk18	verdict	v: {"x": (*(1)) & (**("s"))}	v: {}	{"verdict":"error"}
+rk18	verdict	v: {"x": (*(1)) & (**("s"))}	v: {}	{"verdict":"error"}	rules:Broken.dead,ConjunctionRule.atomNot,ConjunctionRule.clear,ConjunctionRule.kind,ConjunctionRule.lit,ConjunctionRule.plain,ContainerRule.map,ContainerRule.shapeNot,Dead.empty,Dead.member,PreferenceRule.parent,PreferenceRule.pref,Vet.error
 rk19	verdict	v: {"x": (*(1)) & (**("s"))}	v: {}	{"verdict":"error","opts":{"noFill":true}}
 rk20	verdict	v: {"x": (*(1)) & (**("s"))}	v: {}	{"verdict":"error","opts":{"partial":true}}
 rk21	verdict	v: {"x": (*(1)) & (**("s"))}	v: {"x": 2}	{"verdict":"error"}
@@ -923,7 +923,7 @@ rk56	verdict	v: {"x": (*{"b": 2}) & (*{"a": 1} | ({"c": 3}))}	v: {}	{"verdict":"
 rk57	verdict	v: {"x": (*{"a": 1} | ({"c": 3})) & (*{"b": 2} | ({"d": 4}))}	v: {}	{"verdict":"valid"}
 rk58	verdict	v: {"x": (*{"a": 1} | ({"c": 3})) & (*{"b": 2} | ({"d": 4}))}	v: {}	{"verdict":"incomplete","opts":{"noFill":true}}
 rk59	verdict	v: {"x": (*{"a": 1} | ({"c": 3})) & (*{"b": 2} | ({"d": 4}))}	v: {}	{"verdict":"valid","opts":{"partial":true}}
-rk60	verdict	v: {"x": (*(1) | (7)) & (*(7) | (1))}	v: {}	{"verdict":"error"}
+rk60	verdict	v: {"x": (*(1) | (7)) & (*(7) | (1))}	v: {}	{"verdict":"error"}	rules:Broken.clash,Broken.dead,ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.clear,ConjunctionRule.lit,ConjunctionRule.or,ConjunctionRule.plain,ContainerRule.map,ContainerRule.shapeNot,Dead.empty,Dead.member,Vet.error
 rk61	verdict	v: {"x": (*(1) | (7)) & (*(7) | (1))}	v: {}	{"verdict":"error","opts":{"noFill":true}}
 rk62	verdict	v: {"x": (*(1) | (7)) & (*(7) | (1))}	v: {}	{"verdict":"error","opts":{"partial":true}}
 rk63	verdict	v: {"x": (*(1) | (2)) & (*(7) | (1))}	v: {}	{"verdict":"valid"}
