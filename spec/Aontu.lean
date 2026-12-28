@@ -2,3 +2,5 @@
 import Aontu.Data
 -- The names of the functions, and what other standards supply.
 import Aontu.Host
+-- The terms, files and documents, and how many arguments each function takes.
+import Aontu.Syntax
