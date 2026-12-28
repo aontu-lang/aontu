@@ -518,6 +518,64 @@ def Levelled (as : List Val) (P : Nat → Prop) : Prop := ∃ n, Level as n ∧ 
     · exact .reference (.indexNot a b)
     · exact .reference (.levelNot (.inr rfl) fun n h => a ⟨n, h, trivial⟩)
 
+/-! ## Addresses -/
+
+/-- What `path` is given writes an address that can be spelled and that `P` holds of. -/
+def Captured (D : Doc) (r : Place) (v : Val) (P : Addr → Prop) : Prop :=
+  ∃ a, v.Captures D r a ∧ a.Spellable ∧ P a
+
+@[aontu] theorem captured_file {D ks P} : Captured D r (.path ⟨.file, ks⟩) P ↔
+    Spelt D ks fun qs => Also (Addr.Spellable ⟨0, r ++ qs⟩) (P ⟨0, r ++ qs⟩) := by
+  constructor
+  · rintro ⟨_, h, p⟩; cases h with | file h => exact ⟨_, h, p⟩
+  · rintro ⟨_, h, p⟩; exact ⟨_, .file h, p⟩
+@[aontu] theorem captured_global {D ks P} : Captured D r (.path ⟨.global, ks⟩) P ↔
+    Spelt D ks fun qs => Also (Addr.Spellable ⟨0, qs⟩) (P ⟨0, qs⟩) := by
+  constructor
+  · rintro ⟨_, h, p⟩; cases h with | global h => exact ⟨_, h, p⟩
+  · rintro ⟨_, h, p⟩; exact ⟨_, .global h, p⟩
+@[aontu] theorem captured_up {D n ks P} : Captured D r (.path ⟨.up n, ks⟩) P ↔
+    Spelt D ks fun qs => Also (Addr.Spellable ⟨n, qs⟩) (P ⟨n, qs⟩) := by
+  constructor
+  · rintro ⟨_, h, p⟩; cases h with | up h => exact ⟨_, h, p⟩
+  · rintro ⟨_, h, p⟩; exact ⟨_, .up h, p⟩
+
+@[aontu] theorem alts_capture {p} :
+    Means M (.alts E [.term f r g (.call .path [.path p])] ws) ↔
+      Captured M.doc r (.path p) (fun a => ws = [.of (.term f r g (.lit (.addr a)))]) ∨
+      Also (¬ Captured M.doc r (.path p) fun _ => True) (ws = []) := by
+  constructor
+  · intro h
+    others h
+    · exact .inl ⟨_, ‹_›, ‹_›, rfl⟩
+    · exact .inr ⟨by rintro ⟨a, h, s, _⟩; exact ‹∀ a, _ → ¬ _› a h s, rfl⟩
+    · exact absurd (show Val.Written (.path p) from trivial) ‹_›
+    · exact absurd (show Val.Written (.path p) from trivial) ‹_›
+  · rintro (⟨a, h, s, rfl⟩ | ⟨n, rfl⟩)
+    · exact .reference (.capture h s)
+    · exact .reference (.captureNot trivial fun a h s => n ⟨a, h, s, trivial⟩)
+
+@[aontu] theorem alts_pathKind : Means M (.alts E [.term f r g (.call .path [])] ws) ↔
+    ws = [.of (.term f r g (.kind .path))] := by
+  constructor
+  · intro h
+    others h
+  · rintro rfl; exact .reference .pathKind
+
+@[aontu] theorem alts_var {n} : Means M (.alts E [.term f r g (.var n)] ws) ↔
+    (∃ d, Also (M.doc.vars n = some d) (Means M (.alts E [.term f r g (.lit d)] ws))) ∨
+      Also (M.doc.vars n = none) (ws = []) := by
+  constructor
+  · intro h
+    others h
+    · exact .inl ⟨_, ‹_›, ‹_›⟩
+    · exact .inr ⟨‹_›, rfl⟩
+  · rintro (⟨d, a, b⟩ | ⟨a, rfl⟩)
+    · exact .reference (.var a b)
+    · exact .reference (.varNone a)
+
+attribute [aontu] Addr.Spellable
+
 end
 
 end Aontu
