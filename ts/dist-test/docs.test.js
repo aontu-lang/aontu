@@ -75,7 +75,6 @@ function allExecPages() {
         'tutorial-graph.md',
         'tutorial-package.md',
         'tutorial-generate.md',
-        'tutorial-definition.md',
         'unification.md',
         'reference-language.md',
         'reference-generation.md',
@@ -446,9 +445,8 @@ function runStep(file, dir, cache, step) {
             Assert.ok(floor(10) <= commands, `too few transcript commands: ${commands}`);
         }
     });
-    // A quote is checked for being the file's text and nothing more: the
-    // Lean it quotes is proved by `lake build`, which this suite does not
-    // run.
+    // A quote is checked for being the file's text and nothing more: this
+    // suite does not run the CUE it quotes.
     (0, node_test_1.test)('every-quote-is-a-run-of-its-files-lines', () => {
         let quotes = 0;
         for (const page of pages()) {
@@ -468,9 +466,9 @@ function runStep(file, dir, cache, step) {
                 quotes++;
             }
         }
-        // The quotes are in tutorial-definition.md, so only its shard can
-        // vouch that any were extracted.
-        if (undefined === narrowed() && execPages().includes('tutorial-definition.md')) {
+        // This page is made of quotes, so its shard can vouch that quotes
+        // are extracted.
+        if (undefined === narrowed() && execPages().includes('how-to/map-cue-comprehensions.md')) {
             Assert.ok(0 < quotes, 'no quotes extracted');
         }
     });
@@ -867,7 +865,6 @@ styleDescribe('docs-style', () => {
     const TUTORIAL_PAGES = [
         'docs/tutorial-config.md', 'docs/tutorial-graph.md',
         'docs/tutorial-package.md', 'docs/tutorial-generate.md',
-        'docs/tutorial-definition.md',
     ];
     (0, node_test_1.test)('we-appears-only-in-tutorials', () => {
         const hits = [];
