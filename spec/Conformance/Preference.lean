@@ -171,7 +171,6 @@ theorem lifts_alts {us vs} : LiftsAlts M E us vs ↔ vs.length = us.length ∧
     ∃ us, Also (Means M (.alts E [.clear .whole (.term f r g x)] us))
       (∃ vs, Also (Means M (.alts E [.super (.clear .whole (.term f r g x))] vs))
         (ws = (us.filter (!·.lifted)).map (Alt.ranked n (.term f r g x)) ++ vs.map Alt.lift)) := by
-  simp only [Also]
   constructor
   · intro h
     cases together h with

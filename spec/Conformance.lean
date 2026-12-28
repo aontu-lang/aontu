@@ -1,4 +1,15 @@
-import Conformance.Search
+import Conformance.Rows.Scalars
+import Conformance.Rows.Containers
+import Conformance.Rows.Defaults
+import Conformance.Rows.Generation
+import Conformance.Rows.References
+import Conformance.Rows.Seals
+import Conformance.Rows.Marks
+import Conformance.Rows.Trials
+import Conformance.Rows.Calls
+import Conformance.Rows.Generators
+import Conformance.Rows.Verdicts
+import Conformance.Rows.Links
 
 /-!
 # The conformance library

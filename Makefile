@@ -230,11 +230,15 @@ build-go:
 test-go:
 	cd go && go test -v ./...
 
-# THE SPECIFICATION (spec/): build the statements and check their proofs.
+# THE SPECIFICATION (spec/): build the statements, check their proofs and
+# those of the conformance library, and refuse a list of rules, or of
+# rows and the rules their proofs use, that is not what Lean says. A
+# stale list is written anew, so a second run passes.
 # Needs lean and lake from the release spec/lean-toolchain names on PATH;
 # in CI, spec.yml fetches that release by hash.
 spec:
 	cd spec && lake build --wfail
+	cd spec && lake env lean --run Conformance/Report.lean
 
 clean-go:
 	cd go && go clean

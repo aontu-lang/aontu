@@ -71,6 +71,27 @@ variable {H : Host}
     OnAll xs (fun x => x.WellFormed H) :=
   ⟨fun | .list a => a, .list⟩
 
+@[aontu] theorem forall_shape {β} {f : β → Data} {Q : β → Prop} {P : Data → Prop} :
+    (∀ j, (∀ b, j = f b → ¬ Q b) ∨ P j) ↔ ∀ b, ¬ Q b ∨ P (f b) := by
+  constructor
+  · intro h b
+    rcases h (f b) with h | h
+    · exact .inl (h b rfl)
+    · exact .inr h
+  · intro h j
+    by_cases e : ∃ b, j = f b ∧ Q b
+    · obtain ⟨b, rfl, q⟩ := e; exact .inr ((h b).resolve_left (· q))
+    · exact .inl fun b a q => e ⟨b, a, q⟩
+@[aontu] theorem forall_shape' {β} {f : β → Data} {Q : β → Prop} {P : Data → Prop} :
+    (∀ j, P j ∨ ∀ b, j = f b → ¬ Q b) ↔ ∀ b, P (f b) ∨ ¬ Q b := by
+  simp only [or_comm (a := P _), forall_shape]
+@[aontu] theorem forall_shape_all {β} {f : β → Data} {P : Data → Prop} :
+    (∀ j, (∀ b, ¬ j = f b) ∨ P j) ↔ ∀ b, P (f b) := by
+  simpa using forall_shape (f := f) (Q := fun _ => True) (P := P)
+@[aontu] theorem forall_shape_all' {β} {f : β → Data} {P : Data → Prop} :
+    (∀ j, P j ∨ ∀ b, ¬ j = f b) ↔ ∀ b, P (f b) := by
+  simpa using forall_shape' (f := f) (Q := fun _ => True) (P := P)
+
 theorem whole_eq {q : Rat} (h : q.den = 1) : q = (q.num : Rat) := by
   apply Rat.ext <;> simp [h]
 

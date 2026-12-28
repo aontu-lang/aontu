@@ -1,0 +1,15 @@
+# file, row, rules the proof uses. Written by `make spec`; do not edit.
+def-fragment.tsv	c11089	Broken.dead,ConjunctionRule.atomNot,ConjunctionRule.lit,ConjunctionRule.plain,ContainerRule.litMap,ContainerRule.map,ContainerRule.shapeNot,Dead.empty,Dead.member
+def-fragment.tsv	c13385	Broken.dead,ConjunctionRule.atomNot,ConjunctionRule.lit,ConjunctionRule.plain,ContainerRule.litMap,ContainerRule.map,ContainerRule.shapeNot,Dead.empty,Dead.member
+def-fragment.tsv	c2234	Broken.dead,ConjunctionRule.atomNot,ConjunctionRule.kind,ConjunctionRule.plain,ContainerRule.litMap,ContainerRule.map,ContainerRule.shapeNot,Dead.empty,Dead.member
+def-fragment.tsv	c2317	Broken.dead,ConjunctionRule.any,ConjunctionRule.atomNot,ConjunctionRule.kind,ConjunctionRule.plain,ContainerRule.litMap,ContainerRule.map,ContainerRule.shapeNot,Dead.empty,Dead.member
+def-fragment.tsv	c8228	Broken.dead,ConjunctionRule.atomNot,ConjunctionRule.lit,ConjunctionRule.plain,ContainerRule.litMap,ContainerRule.map,ContainerRule.shapeNot,Dead.empty,Dead.member
+def-fragment.tsv	c8931	Broken.dead,ConjunctionRule.atomNot,ConjunctionRule.lit,ConjunctionRule.plain,ContainerRule.litMap,ContainerRule.map,ContainerRule.shapeNot,Dead.empty,Dead.member
+map.tsv	astral-key-order-ascii-first	ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.value
+map.tsv	astral-key-order-vs-pua	ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.value
+map.tsv	brace	ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.value
+map.tsv	empty	ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.value
+map.tsv	key-proto-meets-optional	ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.kind,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.value
+map.tsv	nest	ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.value
+map.tsv	nest3	ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.value
+optional.tsv	keep-nested-fill	ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.kind,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.value

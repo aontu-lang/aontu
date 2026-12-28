@@ -161,12 +161,18 @@ macro "plain" : tactic => `(tactic| (
 alone, and the two together, do not refuse, with a member for each key that is declared; the search
 does not look for it. -/
 macro "row_valid" z:term:max "standing " x:term:max y:term:max : tactic => `(tactic| (
-  refine vet_valid_root ?_ $x $y ?_ ?_ ?_ (.inr ?_) (.inl rfl) (z := $z)
+  refine vet_valid_root ?_ $x $y ?_ ?_ ?_ ?_ ?_ (z := $z)
   · plain
   · search
   · search
   · aontu
-  · search))
+  · first
+    | exact .inl rfl
+    | (refine .inr ?_; search)
+  · first
+    | exact .inl rfl
+    | exact .inr (.inl rfl)
+    | (refine .inr (.inr ?_); aontu)))
 
 /-- Prove that data does not pass: beside it the schema is broken. -/
 macro "row_rejected" : tactic => `(tactic| (
@@ -180,6 +186,12 @@ macro "row_invalid" "standing " x:term:max : tactic => `(tactic| (
   · plain
   · plain
   · search
+  · search))
+
+/-- Prove that the verdict is `error`: the schema is broken, whatever the data. -/
+macro "row_error" : tactic => `(tactic| (
+  refine vet_error ?_ (unusable ?_)
+  · plain
   · search))
 
 /-- Prove that a document with no name declared outputs `d`, which is written out as the row says.

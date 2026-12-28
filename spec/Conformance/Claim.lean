@@ -49,6 +49,11 @@ def Fails (H : Host) (D : Doc) : Prop := ∀ d, ¬ Output H D d
 /-- The data does not pass, whichever of the other verdicts is given. -/
 def Rejects (H : Host) (m : Mode) (D : Doc) (j : Data) : Prop := ¬ Vet H m D j .valid
 
+/-- `vet` with `partial`. -/
+abbrev Mode.partly : Mode := { lenient := true }
+/-- `vet` with `noFill`. -/
+abbrev Mode.unfilled : Mode := { fill := false }
+
 /-! ## What is enough for each -/
 
 variable {H : Host} {ds : List (String × Val)} {v : Val} {j : Data} {m : Mode}
