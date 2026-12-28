@@ -7,13 +7,9 @@ import Aontu.Names
 import Aontu.Alias
 import Aontu.Order
 import Aontu.Subsume
-import Aontu.Graph
 import Aontu.Meet
 import Aontu.Output
-import Aontu.Written
 import Aontu.Annotation
-import Aontu.Quote
-import Aontu.Writing
 import Aontu.Read
 import Aontu.Verdict
 import Aontu.Check
