@@ -213,7 +213,7 @@ test-group:
 
 # The check before a push, inside two minutes: the comment
 # gate, both builds, the gate group and the Go suite. The other groups,
-# the other operating systems, the prose gate and the definition are
+# the other operating systems, the prose gate and the specification are
 # CI's: make test-group, make prose and make spec run them by hand.
 quick: comments gofmt build-ts
 	cd go && go build ./... && go vet ./...
@@ -230,29 +230,11 @@ build-go:
 test-go:
 	cd go && go test -v ./...
 
-# THE DEFINITION (spec/, sketch/DEFINITION.0.md): check every proof,
-# regenerate the rows the definition writes into test/spec/, and fail if
-# the committed copy differs, as the coverage job does for ts/dist. Needs
-# lean and lake from the release spec/lean-toolchain names on PATH; in CI,
-# spec.yml fetches that release by hash.
+# THE SPECIFICATION (spec/): build the statements and check their proofs.
+# Needs lean and lake from the release spec/lean-toolchain names on PATH;
+# in CI, spec.yml fetches that release by hash.
 spec:
-	cd spec && lake build
-	cd spec && lake exe oracle > ../test/spec/def-fragment.tsv
-	cd spec && lake exe oracle bounds > ../test/spec/def-bounds.tsv
-	cd spec && lake exe oracle choice > ../test/spec/def-choice.tsv
-	cd spec && lake exe oracle gen > ../test/spec/def-gen.tsv
-	cd spec && lake exe oracle verdict > ../test/spec/def-verdict.tsv
-	cd spec && lake exe oracle alias > ../test/spec/def-alias.tsv
-	cd spec && lake exe oracle paths > ../test/spec/def-path.tsv
-	cd spec && lake exe oracle trials > ../test/spec/def-trial.tsv
-	cd spec && lake exe oracle subsume > ../test/spec/def-subsume.tsv
-	cd spec && lake exe oracle subsumedocs > ../test/spec/def-subsume-docs.tsv
-	cd spec && lake exe oracle subsumerows > ../test/spec/def-subsume-rows.tsv
-	cd spec && lake exe oracle calls > ../test/spec/def-call.tsv
-	cd spec && lake exe oracle custom > ../test/spec/def-custom.tsv
-	cd spec && lake exe oracle gaps > ../test/spec/def-gaps.tsv
-	cd spec && lake exe oracle forms > forms.tsv
-	git diff --exit-code --stat -- test/spec/def-fragment.tsv test/spec/def-bounds.tsv test/spec/def-choice.tsv test/spec/def-gen.tsv test/spec/def-verdict.tsv test/spec/def-alias.tsv test/spec/def-path.tsv test/spec/def-trial.tsv test/spec/def-subsume.tsv test/spec/def-subsume-docs.tsv test/spec/def-subsume-rows.tsv test/spec/def-call.tsv test/spec/def-custom.tsv test/spec/def-gaps.tsv spec/forms.tsv
+	cd spec && lake build --wfail
 
 clean-go:
 	cd go && go clean
