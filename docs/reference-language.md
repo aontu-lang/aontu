@@ -7061,15 +7061,9 @@ a string, a JSON Schema keyword, a
 keyword the definition writes already, and a key the declarations gave
 several values.
 
-In the definition a reference reads a declaration's value without its
-identity, `Val.unident` in [`spec/Aontu/Names.lean`](../spec/Aontu/Names.lean),
-which takes off the `ident()` at the value's top or on a term of its
-top meet and keeps one inside it. An `ident()` anywhere else, in a
-schema, inside another `ident()` or deeper in a body, is out of its
-place, and `Decls.identMisplaced` in
-[`spec/Aontu/Verdict.lean`](../spec/Aontu/Verdict.lean) makes it an
-`error`, as both engines answer. It reads the text, so it holds a
-declaration that no reference reads to that place too.
+An `ident()` inside another `ident()`, or deeper in a declaration's body,
+is out of its place too, whether or not a reference reads the
+declaration.
 
 ## Output options: `gen`
 
@@ -7662,45 +7656,16 @@ the value it rides. That is exact between two values of one type, and
 it overstates an annotation alone: `subsume` answers `subsumes` for
 `gen({ significant:2 })` over a string, which the meet refuses.
 
-The definition holds a number's options in
-[`spec/Aontu/Written.lean`](../spec/Aontu/Written.lean). `Number.rounded`
-is the rounding: the decimal a number shows, `Number.digits`, rounded
-once by `roundHalfEven` in
-[`spec/Aontu/Arith.lean`](../spec/Aontu/Arith.lean) at the position
-`Number.dropOf` gives, in the number's own leaf. `Number.rounded_isSome`
-holds that only a float has a rounding its leaf does not hold, and
-`Number.rounded_places_of_whole` that `places` leaves a whole number as
-it is. `Number.written` is the string, and `fixedText` its plain form.
-Rows gs0 and gw0 on of
-[`test/spec/def-gen.tsv`](../test/spec/def-gen.tsv) hold both engines to
-them.
+A call reads each argument whole, so two records that disagree anywhere
+in one are an error, even at a member the call does not take.
 
-The annotation itself is a term of the definition, in
-[`spec/Aontu/Annotation.lean`](../spec/Aontu/Annotation.lean):
-`Val.annotation` is `any` carrying the record, `Shape.takes` holds the
-standard options of each type, and `Record.unify` unifies two records
-as maps. `Val.heldTo` holds a value to its record, and
-`admits_heldTo` proves that the result admits what the value admits,
-of the types that take the record. `Val.staged` in
-[`spec/Aontu/Verdict.lean`](../spec/Aontu/Verdict.lean) meets the
-records each value carries, then holds each value to its own. A call
-whose argument holds an annotation that conflicts is the schema's error
-(`Decls.argClashes`), since both engines read each argument whole, and
-`genOf` hands a written `nil` on unchanged. Rows an0 on of
-[`test/spec/def-path.tsv`](../test/spec/def-path.tsv) hold both engines
-to it.
-
-What a document writes is `outputW` in
-[`spec/Aontu/Writing.lean`](../spec/Aontu/Writing.lean): `writeWith`
-generates the staged form as `genWith` does, and `Data.writeBy` writes
-each value by the record it carries, every option in this section but
-`custom`. `Addr.resolveAt` resolves an address from the place the
-document writes it at, and `writeWith_plain` proves that a term with no
-annotation writes what it generates. Rows wa0 on of
+Rows gs0, gw0 and wa0 on of
 [`test/spec/def-gen.tsv`](../test/spec/def-gen.tsv) hold both engines to
-it. `custom` waits, and
+what an option writes, and rows an0 on of
+[`test/spec/def-path.tsv`](../test/spec/def-path.tsv) to what an
+annotation does in a meet.
 [`test/spec/annotation-gen.tsv`](../test/spec/annotation-gen.tsv) holds
-both engines to each other on it.
+them to `custom`.
 
 ## Closed values: `close` / `open`
 
@@ -7791,9 +7756,7 @@ b: size: small
 
 The same holds inside `open()` and inside a rider, `meta()` or
 `deprecate()`, and for `aontu vet`, where the data that settles the
-sibling settles the member that reads it. The definition reads a path
-through a seal and a rider as if neither were there (`Val.at` in
-[`spec/Aontu/Paths.lean`](../spec/Aontu/Paths.lean)), and rows q0 on of
+sibling settles the member that reads it. Rows q0 on of
 [`test/spec/def-path.tsv`](../test/spec/def-path.tsv) and
 `seal-member-reads-a-sibling` and `sealed-schema-over-its-data` on of
 [`test/spec/seal.tsv`](../test/spec/seal.tsv) hold both engines to it.
@@ -7889,15 +7852,11 @@ it open, and stops beneath where `open()` holds: with
 and admits one beside `y`. A path's copy of a sealed value takes the
 seal where the copy stands, its templates with it.
 
-The definition's reader seals every literal map and list `close()`
-holds, a template among them, and marks the seal on a term that arrives
-(`sealed`, a rider of
-[`spec/Aontu/Syntax.lean`](../spec/Aontu/Syntax.lean)), which
-`Val.arrived` in [`spec/Aontu/Alias.lean`](../spec/Aontu/Alias.lean)
-applies once the expansion reads the term. Rows ct0 on and sw0 on of
+Rows ct0 on and sw0 on of
 [`test/spec/def-path.tsv`](../test/spec/def-path.tsv), and
 `close-seals-a-list-template` on of
-[`test/spec/seal.tsv`](../test/spec/seal.tsv), hold both engines to it.
+[`test/spec/seal.tsv`](../test/spec/seal.tsv), hold both engines to
+this.
 
 On a list, closing fixes the LENGTH: the elements it has can still be
 narrowed (`close([1,number]) & [1,2]` is `[1,2]`), but no element can be
@@ -7948,7 +7907,17 @@ path brings (`open() & $.t`), as an included file does, one at a member
 that two maps declare (`{x: open()} & {x: close({y:1})}`), and one a
 spread's template reaches (`{m: close({y:1}), &: open()}`). Rows sx0 on of
 [`test/spec/def-alias.tsv`](../test/spec/def-alias.tsv) hold both
-engines and the definition to it.
+engines to it.
+
+Where separate statements write a bare `open()` and a bare `close()` at
+one place, both act, in whichever order they stand: `open()` lifts every
+seal the place's terms hold, at any depth, and `close()` then seals the
+place itself. With `a: open()`, `a: close()` and `a: {m: close({x: 1})}`,
+`vet` refuses a key beside `m` and admits one beside `x`.
+
+In a disjunction a directive reaches each arm, so
+`close() & ({x: 1} | {y: 2})` seals each with the keys that arm
+declares.
 
 A path beside a bare `close()` supplies its copy as one of the terms at
 the place. With `b: {x: 1}`, `a: close() & $.b` seals `a` with the keys
@@ -7960,9 +7929,12 @@ made it. Beside a `copy`, `super` or `pref` call it takes the keys the
 call's argument declares, so `a: close() & copy($.b)` seals `a` as
 `a: close() & $.b` does. A path that copies a place sealed either way
 copies it sealed: with `c: $.a`, `vet` refuses data that adds a key to
-`c`, and `c: open() & $.a` lifts the seal. This is ruling 98, and rows
-sv0 on of [`test/spec/def-path.tsv`](../test/spec/def-path.tsv) hold
-both engines and the definition to it.
+`c`, and `c: open() & $.a` lifts the seal. A directive written inside
+the call's argument acts where the call's value lands, so
+`copy(close() & {x: 1})` is sealed, although `copy` lifts the seal of
+`copy(close({x: 1}))`. Rows sv0 on of
+[`test/spec/def-path.tsv`](../test/spec/def-path.tsv) hold both engines
+to it.
 
 A bare `close()` seals what a call makes at the place the same way.
 Beside `each`, `pack`, `apply`, `maybe`, `filter`, `sort`, `pick`, `at`,
@@ -7984,7 +7956,7 @@ string} & match($.a.kind, "p", {p: 1}, {q: 2})` admits `{"kind": "p",
 `open(v)` around the call or its template, lifts the seal from the
 members and leaves the length. Rows sb0 and se0 on of
 [`test/spec/def-path.tsv`](../test/spec/def-path.tsv) hold both engines
-and the definition to it.
+to it.
 
 A bare `close()` seals its place at every depth, whatever made the
 value there. The seal reaches a call or a path beneath the sealed place
@@ -7995,64 +7967,19 @@ as it does for `a: close() & {m: [{x: 1}]}`. The same holds for `pack`,
 `meta` and `copy`, and for a path, two levels beneath, at an element,
 and in a spread's template. A member held open stays open: `open(v)`
 around the call, a bare `open()` beside it, a path to a value written
-`open(v)`, and a `copy` of either. This is ruling 128, and rows sk0 on of
+`open(v)`, and a `copy` of either. Rows sk0 on of
 [`test/spec/def-path.tsv`](../test/spec/def-path.tsv) hold both engines
-and the definition to it.
+to it.
 
 **A type is closed for its instances.** A copy of a `type()`-marked
 value taken by reference is an instance, and adds nothing at any depth,
 while the type's own statements still extend it. See [Marks: `type` and
 `hide`](#marks-type-and-hide).
 
-A seal is the `closed` flag of a map or list term in [`spec/Aontu/Syntax.lean`](../spec/Aontu/Syntax.lean): `admits_map_iff` and `admits_list_iff` in [`spec/Aontu/Meet.lean`](../spec/Aontu/Meet.lean) refuse a member no key or position declares, `meetKey` drops an optional key a seal does not declare and holds a required one to `nil`, and `map_le` and `list_le` in [`spec/Aontu/Subsume.lean`](../spec/Aontu/Subsume.lean) carry the seal into the order.
-
-The definition holds `open(v)` as the rider `Rider.opened` beside it:
-`expandF` in [`spec/Aontu/Alias.lean`](../spec/Aontu/Alias.lean) reads
-`v`, expanded, with every seal in it lifted (`Rider.reads`,
-`Val.unseal`), and the seal on a `type()` value's copy stops at a term
-held open (`restrictF`), at the copy's top and below it. A spread's
-template keeps a seal written in it, as both engines keep it on a member
-the data adds, and both engines lift it on a member the sealed map
-declares, which the definition doesn't.
-
-The definition holds a bare `open()` and a bare `close()` as directives
-on their place, the riders `Rider.lifts` and `Rider.seals` over `any`,
-which `Val.directed` in [`spec/Aontu/Alias.lean`](../spec/Aontu/Alias.lean)
-reads once the expansion has read a term's names, before any meet. The
-terms at a member are what each map at its parent declares for its key,
-wherever the document writes it. `open()` holds each of them open, every
-seal in it lifted, and then `close()` meets the place with the seal an
-instance takes (`closeSeal`), read through every term held open at its
-own level, so `close()` wins there and stops at a term held open beneath
-it. The places beneath a place come first, so an `open()` lifts the seal
-a `close()` beneath it makes, as `open(v)` does. A meet that writes a
-bare `open()` beside a `close` never reaches that reading: it is `nil`
-as the reader carries it, which `Val.readSeals` in
-[`spec/Aontu/Clash.lean`](../spec/Aontu/Clash.lean) states, with the
-operands it reads as `Val.operands`. A spread's template
-reaches every member, so a member's place holds the template beside the
-member's own terms, and the templates at a place stand together for the
-members no term declares. A disjunction's arm is a place of its own. A
-place whose terms
-hold a disjunction or a lone preference and a directive, at the place or
-beneath it, reads as one disjunction: each combination of the choices'
-arms, met with every other term at the place, is a place of its own.
-So a directive reaches every combination, and `close()` seals each
-with the keys that combination declares, while the seal on an instance
-still stops at a choice. A directive inside the argument of `copy`,
-`super` or `pref` acts where the call's value lands: the call's place
-reads the argument's shape, its maps and lists with their keys, so
-`copy(close() & {x: 1})` stays sealed although `copy` lifts every seal
-its argument writes.
-
-A seal reads a `copy`, `super` or `pref` call beside it as the call's
-argument (`Val.argOf`), and so does the seal on a definition's instance.
-Where a path no round has read yet stands at a place a bare `close()`
-seals, `Val.atPlace` leaves the directive on the term, since the keys
-aren't known yet. A path that copies the place carries it, and
-`Val.settle` applies it where the copy stands, as a seal on the value
-and no directive, so a bare `open()` beside the copy lifts it as it
-lifts any seal.
+`open(v)` lifts every seal in `v`, but a seal written in a spread's
+template is lifted only at the members `v` declares. In
+`open(close({x: {y: 1}, &: close({y: 1})}))` the member `x` takes a
+second key, and a member the data adds takes none beside `y`.
 
 ## Source loading `@"…"`
 
@@ -8327,37 +8254,17 @@ loads there must be a map. A file whose value is a scalar or a list is
 refused as [`map`](reference-errors.md#class-conflict), as `{b: 1} & 1`
 is. A text include and a bytes include are refused there the same way.
 
-In the definition, a document declares each source it can load as a
-term, under `@` and the source's name, which no document can write:
-aontu's own term for a source in the language, the term `Data.term`
-makes of data, or a string for text, so that the definition reads no
-file.
-`Decls.loaded` in [`spec/Aontu/Paths.lean`](../spec/Aontu/Paths.lean)
-reads each load in place before anything else reads the document. It
-reads the name with `loadPath`, from the directory of the source that
-writes the load, and reads the source's own loads in from there. A
-module import names the source the calling program supplies for the
-import as written, a pin with it, and a `/`, so that the module's own
-loads read from the module's path; which source the import names, and
-whether a pin or a lock agrees with it, the tools decide, as the next
-section describes. A source the document declares no term for, a module the
-tools can't resolve among them, an extension the table refuses, and a
-source the chain of loads already holds, a cycle, each leave the load
-unmade, which makes the document an `error` wherever the load stands,
-even in an arm a selection leaves out. The definition reads a source
-that declares a name whole wherever it lands (`Decls.readLoad`), as
-[Aliases](#aliases-) says: its names are its own under a key, in a list
-or in an arm as at the root, and a name whose body reads `$` reads the
-root of the landing each use stands in (`Decls.landedAt`). Such a body
-is also read once where its source lands, so a path in it that names
-nothing there is an error even when nothing uses the name
-(`Decls.landingChecks`). A destructure takes the names where it stands, so it loads anywhere. Rows
-from lf0 on of [`test/spec/def-path.tsv`](../test/spec/def-path.tsv)
-hold both engines to these, rows from lu0 and wf0 on to a load below
-the root, and rows from lm0 on to module imports. The definition doesn't
-yet read an extension `--text-ext` or a package's `text_ext` adds to
-those read as text, or one `--bytes-ext` or a package's `bytes_ext`
-names to be read as bytes.
+**A load that can't be made is an error wherever it stands**, even in an
+arm that a selection leaves out: a source that isn't found, an extension
+the table refuses, a module that doesn't resolve, or a source that loads
+itself, straight or through others (`multisource_cycle`). A name that a
+loaded file declares is read once where the file lands, so a path in its
+body that names nothing there is an error even when nothing uses the
+name. The rest of what a loaded file's names read is under
+[Aliases](#aliases-). Rows lf0 on of
+[`test/spec/def-path.tsv`](../test/spec/def-path.tsv) hold both engines
+to these, rows lu0 and wf0 on to a load below the root, and rows lm0 on
+to module imports.
 
 ### Bytes: `--bytes-ext`
 
@@ -8934,8 +8841,6 @@ up: `Project`, `CopyFiles`, `ListItems`, and the rest.
 [jostraca](https://github.com/jostraca/jostraca) is one such runtime,
 and reads the tree directly.
 
-The definition builds each node as `cmpOf` in [`spec/Aontu/Verdict.lean`](../spec/Aontu/Verdict.lean), from one table of the props each component admits and the components each holds, `Cmp.props` and `Cmp.kids`.
-
 `generate` / `Generate` produces a native value (JSON-compatible) and
 requires the model to be **fully concrete**:
 
@@ -8985,7 +8890,8 @@ the plain family neither is numeric kind. Between the exact leaves it
 *is* significant, as the `1000` / `1000.0` pair shows, which is why the
 shared suite pins those cases byte for byte rather than structurally.
 
-What evaluation singles out is `Output` in [`spec/Aontu/Output.lean`](../spec/Aontu/Output.lean), `Gen` of the normal form, with `output_admits`, that the output is an instance, and `output_unique`. The fourth generated fragment, [`test/spec/def-gen.tsv`](../test/spec/def-gen.tsv), holds both engines to it.
+Rows of [`test/spec/def-gen.tsv`](../test/spec/def-gen.tsv) hold both
+engines to what a model generates.
 
 ## Subsumption
 
@@ -9019,7 +8925,13 @@ Neither guess is safe: a gate that wrongly reports "compatible" ships
 the break, and one that wrongly reports "breaking" sends its reader
 after a failure that isn't there.
 
-The contract any `subsume` must meet is `SubsumeCorrect` in [`spec/Aontu/Order.lean`](../spec/Aontu/Order.lean): `subsumes` only where the order `⊑` holds, `does_not_subsume` only where it fails, and `undecided` anywhere. One contract per profile is `ProfileCorrect` in [`spec/Aontu/Profiles.lean`](../spec/Aontu/Profiles.lean), `DefaultsLe` for `defaults` and `GenLe` for `gen`. `DefaultsLe` counts only a default a term declares, as this page's effective default does, so a literal's own value is none, and `integer` over `1` holds under it, as `DefaultsLe.of_lit` proves. `GenLe` adds `MarksAgree`: the marks agree at every position both sides have, a container's spread among them, so `hide(integer)` and `integer` are below each other in the order and not under `gen`, as `hide_not_genLe` proves. The definition decides both profiles position by position: `defaultsLe_of_walk` and `genLe_of_walk` prove the profile's order where `leDecF` proves the order and the walk of `defaultsAt` or `marksAt` fails nowhere, and `not_defaultsLe_of_refutes` and `not_genLe_of_refutes` refute it at one position. The rows from f0 on and w0 on of [`test/spec/def-subsume.tsv`](../test/spec/def-subsume.tsv) hold both engines to them.
+A profile asks more than the order. `gen` asks that the `type` and `hide`
+marks agree at each position both sides have, so `hide(integer)` and
+`integer` subsume each other as sets of values and not under `gen`.
+`defaults` counts only a default that a side declares: a literal is not
+its own default, so `integer` subsumes `1` under it. Rows f0 on and w0 on
+of [`test/spec/def-subsume.tsv`](../test/spec/def-subsume.tsv) hold both
+engines to the two profiles.
 
 ### Profiles
 
@@ -9085,7 +8997,9 @@ in its own document, which the other document may define differently,
 so the walk compares the definitions instead
 ([Recursive positions](#recursive-positions)).
 
-These rows are theorems of `⊑` in [`spec/Aontu/Subsume.lean`](../spec/Aontu/Subsume.lean): the ends (`le_nil_iff`, `any_le_iff`), the kinds (`leaf_le_leaf_iff`, `number_not_le_leaf`), the literals (`lit_le_lit_iff`), disjunction (`or_le_iff`), preference (`pref_le_or`, `or_le_pref`) and the meet (`le_meet_iff`). `re_not_le_string` and `max_str_not_le_string` say that `string` covers no pattern that admits `""` and no upper bound, since each admits `""`, which `string` refuses.
+`string` subsumes no upper bound alone, as `max("m")` is, and no pattern
+alone that admits `""`, since each admits the empty string, which
+`string` refuses.
 
 ### Maps, lists, closedness, optionality, spreads
 
@@ -9127,8 +9041,6 @@ The `at` option anchors both documents at one path before comparing
 (the validation verb's `--at`); a path missing from either side is an
 `error` verdict.
 
-The rows for containers are `map_le`, `list_le` and `not_le_map_required` in [`spec/Aontu/Subsume.lean`](../spec/Aontu/Subsume.lean), the members' order carried to the root they are judged under by `admits_of_le`, and `map_le_spread` and `list_le_spread` for a spread on the general side, which holds every member of the specific side: its declared values, and the rest through a seal or its own spread.
-
 ### Recursive positions
 
 A [recursive position](#recursive-references-fixpoints) is the
@@ -9149,8 +9061,6 @@ Under `defaults` the walk compares the defaults inside an unfolding as
 it does anywhere else. It compares a recursion with no structure to
 unfold, as `a: $.a` has none, as residue: identical ones subsume, and
 any other pair is `undecided`.
-
-The definition states the order on documents as `LeD` in [`spec/Aontu/Profiles.lean`](../spec/Aontu/Profiles.lean), each side read under its own declarations as `vet` reads it, with `SubsumeCorrectD` the contract on an answer; a recursion and its unrolling are below each other, `alias_le_unroll` and `unroll_le_alias`, and two readings that read no name are ordered as under the empty environment, `leD_of_le`. Two recursions it compares through their names: `leCoD` assumes a pair of names while it compares their bodies, and `leCo_sound` proves its answer by induction on a value's weight, so it orders two recursions of one shape whatever their names are, through a spread as through a key.
 
 ### Default validity
 
@@ -9396,13 +9306,8 @@ a `0` is always the same token wherever it appears. Spell it as the
 class and `numeric-identifier`'s `"0"` branch is never reached, so
 `1.0.0` stops parsing while `1.2.3` still does.
 
-The definition leaves compiling a grammar and parsing a string to the
-host, as it leaves a pattern's matches. `abnfOf` and `parseOf` in
-[`spec/Aontu/Verdict.lean`](../spec/Aontu/Verdict.lean) make the two
-calls, and `Judge.grammar` in
-[`spec/Aontu/Admits.lean`](../spec/Aontu/Admits.lean) says what
-`parse(g)` admits: a string the grammar parses whole, and not the empty
-string.
+`parse(g)` admits a string that the grammar reads whole, and never the
+empty string.
 
 ### A grammar reads better in backticks
 
@@ -9698,8 +9603,6 @@ type's own order and imply the type: see
 [Scalar types](#scalar-types-semver-date-time-datetime-duration-uuid-uri-ipv4-ipv6-email-bytes). Mixing domains in one meet
 (`min(0) & min("a")`) is empty and yields nil.
 
-The definition's rules for the bounds are those of `Judge` in [`spec/Aontu/Admits.lean`](../spec/Aontu/Admits.lean), over the order of `Number` in [`spec/Aontu/Data.lean`](../spec/Aontu/Data.lean) and code-point order on strings; `mulof` reads the decimal a float shows; and the strict bounds sit under their closed ones, `above_le_min` and `beneath_le_max` in [`spec/Aontu/Order.lean`](../spec/Aontu/Order.lean).
-
 ### The meet
 
 `atom & atom` (same domain) is symbolic: decided at
@@ -9721,7 +9624,8 @@ Meets are commutative and idempotent by construction (normalisation,
 not term order, defines the result) so the lattice guarantee is
 preserved.
 
-The computed meet is `meet` in [`spec/Aontu/Meet.lean`](../spec/Aontu/Meet.lean), two atoms that share no value meeting in `nil` (`admits_residual`), and `admits_meet` is the guarantee: the term it computes admits a value exactly when both sides do, whatever the term order.
+The guarantee is that a meet admits a value exactly when both its sides
+do. Two atoms that share no value meet in nil.
 
 ### Emptiness
 
@@ -9748,8 +9652,6 @@ guessed where it is not:
 - A Band B atom is never declared empty: `must`, `nof`, `when` and
   `contains` are decided against data, where `nof(3, string, number)`
   refuses every value.
-
-In the definition a bound interval with nothing in it is `nil` at the meet, `emptyBounds` in [`spec/Aontu/Meet.lean`](../spec/Aontu/Meet.lean), and a trial schema is never empty there: `nof`, `must`, `when` and `contains` are rules of `Judge` decided against a datum, and `Vet` tries a container with its trials once it has its members.
 
 ### Subsumption
 
@@ -9815,8 +9717,6 @@ over the *normalised* residual, so two spellings of one constraint
 subsume each other in both directions. `min(0)&max(10)` and `max(10)&min(0)`
 normalise identically, and the canonical atom order below is what makes
 that true by construction rather than by a special case.
-
-The algebra's own table is theorems of `⊑` in [`spec/Aontu/Subsume.lean`](../spec/Aontu/Subsume.lean): an interval below one that contains it (`min_le_min_iff`, `max_le_max_iff`, `min_le_above_iff`, `max_le_beneath_iff`, `above_le_min_of_le`, `beneath_le_max_of_le`, and `min_str_le_min_iff` and `max_str_le_max_iff` for strings), a concrete number below the bounds that admit it (`lit_le_min_iff` and the rest), `neq_le_neq` and `len_le_len`, `mulof_le_mulof` for a divisor below one that divides it, and `integer_le_mulof`, `biginteger_le_mulof`, and `lit_num_le_mulof` for an integral side or a whole multiple below a divisor of one. `leDecF` decides them with its proof, and `not_le_of_witness` refutes with one instance.
 
 ### Endpoint tightening: lazy endpoints, eager emptiness
 
@@ -10028,7 +9928,13 @@ atom's own arithmetic: `len(min(5) & max(3))` is empty at composition
 time whatever map it meets, because the inner interval is empty on its
 own.
 
-`len(c)` is a rule of `Judge` in [`spec/Aontu/Admits.lean`](../spec/Aontu/Admits.lean), judging a string, a list or a map as `c` judges its size, an integer, and refusing a scalar, which has no size; `len_le_len` in [`spec/Aontu/Subsume.lean`](../spec/Aontu/Subsume.lean) carries the order of `c` to it where the general `c` is in `len`'s domain, so `len(1)` is below `len(number)` but not below `len(any)`, which admits no size, and a container literal longer than its size allows is a conflict of the schema, an `error`, as both engines answer. `meetClash` in [`spec/Aontu/Verdict.lean`](../spec/Aontu/Verdict.lean) reads the size with its lower ends dropped against the count of the members a container holds where the meet reads it, each one it requires a container or a value that generates, so an exclusion or a multiple the count breaks is a conflict too, as in `len(neq(2)) & {x: 1, y: 2}`, while `len(1) & [1, integer]` waits for its second member. `Val.staged` reads each such conflict as `nil` where it stands, so a clashing arm drops, and a container the data gives too long for its size is `invalid` at the meet whatever else is incomplete. Generation tries a literal shorter than its size, after the fills, and refuses it unless the data brings the members it lacks.
+**A count that already fails is a conflict where it stands.** `len`
+reads the members a container must hold, so `len(1) & [1, 2]` and
+`len(neq(2)) & {x: 1, y: 2}` are errors in the schema, an arm that holds
+one drops, and data that gives too many members is `invalid` whatever
+else is incomplete. `len(1) & [1, integer]` waits for its second member.
+A container with too few members is refused only at generation, since
+data may still bring the rest: `len(2) & [1]` takes `[1, 2]`.
 
 ### Sizing atoms fold last
 
@@ -10160,7 +10066,9 @@ needs the same key on the specific side (distinctness on `port` says
 nothing about distinctness on `name`) while a specific that adds a
 key still subsumes, because more distinctness is narrower.
 
-`unique()` and `unique(k)` are rules of `Judge` in [`spec/Aontu/Admits.lean`](../spec/Aontu/Admits.lean), comparing members, or the values under `k`, as values by `Data.Same` in [`spec/Aontu/Data.lean`](../spec/Aontu/Data.lean), and refusing a scalar, which has no members. Where the meet reads a container's members, two written alike are a conflict there (`Val.refusesAtMeet`), so `unique() & [1, 1]` is an `error` and `unique()` against the data `[1, 1]` is `invalid` whatever else is incomplete.
+Two members written alike are a conflict in the schema, so under `vet`
+`unique() & [1, 1]` is an `error`, and `unique()` against the data
+`[1, 1]` is `invalid` whatever else is incomplete.
 
 ### Cross-field bounds and residuation
 
@@ -10218,41 +10126,33 @@ gives. A bound that stands alone, `hi: min(.lo)`, one in a template or
 an arm, and a [`must`](#band-b-must) beside the map are judged with the
 data.
 
-The definition reads a bound over a term as the bound itself once each
-argument reads as a number or a string, by `bndOf` in
-[`spec/Aontu/Verdict.lean`](../spec/Aontu/Verdict.lean). An argument
-outside the bound's domain, a written `nil`, a boolean, `null`, a
-container, a kind, a bound, a pattern or a meet, or a number and a
-string together under `neq`, makes a bound that admits nothing, whatever
-form the argument takes, so data that meets it is `invalid`, and in a `filter`'s
-condition it refuses each member the condition tries. A kind the data
-fills reads as the value the data gives it, so
-`lo: number, t: min($.lo)` admits `{"lo": 2, "t": 3}`. Each argument
-reads by value, as an operand of `+` does: a default is its value, and
-so is any term whose arms all hold one value, so over `lo: *2`,
-`min($.lo)` is `min(2)`. A choice still to make, whose arms hold more
-than one value, is no argument at all, an error whatever the bound
-meets, as a size that holds one is, and so is an argument that never
-settles. A choice the meet or a dead arm
-settles to one arm is that arm, as in a size, so `min(1 | (1 & 2))` is
-`min(1)`, and so is `min(nil | 1)`, whose written `nil` holds no value. A `neq` over a sole list that isn't
-empty reads its elements as its arguments, `neq([1, 3])` as
-`neq(1, 3)`, so a choice among them is an error too. The atom that
-admits nothing meets `any` as itself and anything else as a
-contradiction, so `min(true) & integer` is an error. Rows from bd0 on of
+**What a bound takes as its argument.** An argument is read by value, as
+an operand of `+` is:
+
+- A default is its value, so over `lo: *2`, `min($.lo)` is `min(2)`. A
+  choice that a conflict or a `nil` arm leaves with one arm is that arm:
+  `min(1 | (1 & 2))` and `min(nil | 1)` are `min(1)`.
+- A choice still to make, as in `min(2 | 3)` or `min(*2 | integer)`, is
+  no argument. It is an error whatever the bound meets.
+- A path to a kind that the data fills reads the value the data gives, so
+  `lo: number, t: min($.lo)` takes `{"lo": 2, "t": 3}`.
+- `neq` over one list that isn't empty reads its elements as its
+  arguments: `neq([1, 3])` is `neq(1, 3)`.
+- A boolean, `null`, a container, a kind written in place, another
+  constraint, or a number beside a string under `neq` makes a bound that
+  admits nothing. Data that meets it is `invalid`, a `filter` condition
+  that holds it takes no member, and `min(true) & integer` is an error.
+
+A size, and the count of `nof` and of `contains`, read by value the same
+way: `len(*2)` is `len(2)`, and `len(*2 | integer)` is an error. `len`
+of a string, of `any` or of a Band B atom admits no size, and `mulof` of
+zero or of a negative number admits no number, each written in place or
+reached by a path.
+
+A bound in a generator's template or in a `filter` condition reads a
+relative path where its instance lands. Rows bd0 on and bg0 on of
 [`test/spec/def-path.tsv`](../test/spec/def-path.tsv) hold both engines
-to it. A bound in a generator's template or in a `filter`'s condition
-reads a relative path where its instance lands, and rows from bg0 on
-hold both engines to that. A size over a path, `len($.n)`, reads as
-the size of the count it names, since `len` takes a term. A size reads
-by value as a bound does, so `len(*2)` is `len(2)`, and
-`len(*2 | integer)` is an error, as are the counts of `nof` and
-`contains` that hold such a choice. One over a path to a string admits
-nothing, as `mulof` over a path to zero or a
-negative number does. `len(any)` and `len` over a trial admit no size
-either, written or through a path: `any` and a trial name no count,
-though each admits numbers (`Val.unsized` in
-[`spec/Aontu/Admits.lean`](../spec/Aontu/Admits.lean)).
+to this.
 
 ### Formats: `format`
 
@@ -10408,7 +10308,9 @@ A written `nil` in `c` is no conflict, and reads as it does anywhere:
 `must({b?: nil}, "m")` admits a value without `b` and refuses one that
 supplies it.
 
-`must(c, m)` asks what `nof(1, c)` asks: `judge_must_iff_nof` in [`spec/Aontu/Trial.lean`](../spec/Aontu/Trial.lean). A path in `c` into the value under trial, `$.v.name` in `v: must(…)`, reads in the definition the field the rest of the document holds there, by `Val.dropSelf` in [`spec/Aontu/Paths.lean`](../spec/Aontu/Paths.lean), and so does a relative path that reaches it, `.name` in the condition's `x`. Both engines read it the same way, as #895 and #917 asked. The reading makes a trial `nil` where an argument both engines read as they build it holds a conflict anywhere, its staged normal form not standing: `Decls.clashes` in [`spec/Aontu/Verdict.lean`](../spec/Aontu/Verdict.lean), held to both engines by rows `td0` on of [`test/spec/def-trial.tsv`](../test/spec/def-trial.tsv).
+Rows td0 on of
+[`test/spec/def-trial.tsv`](../test/spec/def-trial.tsv) hold both
+engines to it.
 
 ### Band B: `nof`
 
@@ -10452,7 +10354,9 @@ It is how the applicators of JSON Schema cross into aontu: `anyOf` is
 the exporter writes those counts back as those keywords, with `allOf`
 for a count of every branch.
 
-`nof(n, c₁, …)` counts the branches that admit the datum and judges the count as `n` judges it, a rule of `Judge` in [`spec/Aontu/Admits.lean`](../spec/Aontu/Admits.lean) that reads refusal as the second answer of the one relation, so `nof(0, c)` is the complement of `c`: `judge_nof_zero` in [`spec/Aontu/Trial.lean`](../spec/Aontu/Trial.lean). The eighth generated fragment, [`test/spec/def-trial.tsv`](../test/spec/def-trial.tsv), holds both engines to the trial schemas. A branch, an argument of `when`, and the condition of `contains` and of `filter` read as `nil` where they hold a conflict anywhere: `Decls.tried` in [`spec/Aontu/Verdict.lean`](../spec/Aontu/Verdict.lean), held to both engines by rows `tl0` on of the same fragment.
+`nof(0, c)` is the complement of `c`. Rows of
+[`test/spec/def-trial.tsv`](../test/spec/def-trial.tsv) hold both engines
+to the Band B atoms, rows tl0 on to an argument that holds a conflict.
 
 ### Band B: `when`
 
@@ -10480,9 +10384,14 @@ It is how the conditionals of JSON Schema cross into aontu: `if`, `then` and
 `when({k: any}, {a: any, b: any})`, and the exporter writes each shape
 back.
 
-`when(c, t, e)` holds the datum to the branch its condition picks, an `else` not written reading as `any`: `judge_when_iff` and `when_nil_refuses` in [`spec/Aontu/Trial.lean`](../spec/Aontu/Trial.lean).
-
-An argument that holds a call still waiting for an operand, `integer + 1`, makes `must`, `nof` or `when` wait with it. The atom neither admits nor refuses, so `nof(0, integer + 1) & 5` stays incomplete, where a branch that refused `5` would admit it, and `--partial` lets it pass. The count of `nof` holds it the same way. A call in a spread's template inside the argument holds nothing, and an argument that doesn't stand admits nothing, as before. The definition reads such an atom as the term that waits, `Val.waiting` and `waitOr` in [`spec/Aontu/Verdict.lean`](../spec/Aontu/Verdict.lean), where `Val.stalls` finds the call, and rows `wt0` on of [`test/spec/def-path.tsv`](../test/spec/def-path.tsv) hold both engines to it. `contains`, `rest` and `len` over such a call wait the same way in both engines, as do a starred branch, `nof(0, *(integer + 1))`, and a spread's template written as the call, `{&: integer + 1}`: ruling 91, #977. The definition reads them so too, by `waitOr`, with `Val.stalls` reading through a preference, and rows `wx0` on hold the definition and both engines to it.
+**An atom waits with its argument.** An argument that holds a call still
+waiting for an operand, `integer + 1`, makes `must`, `nof` or `when`
+wait. The atom neither admits nor refuses, so `nof(0, integer + 1) & 5`
+stays incomplete, and `--partial` lets it pass. A count that holds such a
+call waits the same way, and so do `contains`, `rest` and `len` over one,
+and a starred branch, `nof(0, *(integer + 1))`. Rows wt0 on and wx0 on of
+[`test/spec/def-path.tsv`](../test/spec/def-path.tsv) hold both engines
+to it.
 
 ### Band B: `contains`
 
@@ -10507,8 +10416,6 @@ count back as those keywords. `uniqueItems` is `unique()`, which
 compares members as aontu values: read through `vet --exact-numbers`,
 `1.0` in the data is `1`, so a list of both is refused as JSON Schema
 refuses it.
-
-`contains(c, n)` counts the members `c` admits and judges the count as `n` judges it: `judge_contains_empty` and `contains_refuses_scalar` in [`spec/Aontu/Trial.lean`](../spec/Aontu/Trial.lean). Where the meet reads a container's members, a count above `n`'s upper end is a conflict there (`Val.refusesAtMeet`), as `contains(number, max(1)) & [1, 2]` is.
 
 ### Band B: `rest`
 
@@ -10548,8 +10455,6 @@ a cover under its condition, and where no cover depends on the value
 writes the keyword as the guarded spread `additionalProperties` would
 be. The exporter writes `rest` back as an `allOf` member whose own
 keywords evaluate what its covers do.
-
-`rest(t, c₁, …)` holds each member no cover evaluates to `t`: `rest_admits_scalar` and `rest_nil_closes` in [`spec/Aontu/Trial.lean`](../spec/Aontu/Trial.lean).
 
 ### Errors
 
