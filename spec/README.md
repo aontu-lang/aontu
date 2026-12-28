@@ -129,13 +129,17 @@ These are intended and not proved: that a claim has one answer, and that
 ([`Order.lean`](Aontu/Order.lean) says where it is not). The examples
 prove no `Output` and no `Vet`, and the rows below do.
 
-## What holds it to the engines
+## How the engines are held to it
 
-The two engines are held to the rows of [`test/spec/`](../test/spec/),
-which both have to pass, and some of those rows are held to the
-specification. A *checked row* is a theorem of the conformance library,
+Both engines have to pass every row of [`test/spec/`](../test/spec/), about
+73,000 of them. Two things link those rows to the specification. Neither
+runs it.
+
+### What a checked row proves
+
+A *checked row* is also a theorem of the conformance library,
 [`Conformance/`](Conformance/), which says of the specification what the row
-says of an engine, and is proved:
+says of an engine:
 
 ```lean
 theorem «pref.tsv:default-str» :
@@ -143,37 +147,63 @@ theorem «pref.tsv:default-str» :
       (.map [("a", .str "green")]) := by ...
 ```
 
-- The proof is found by a search that reads the rules backwards, or is
-  written by hand. The search computes no answer: one it cannot find leaves
-  the row unchecked. Lean's kernel checks every proof.
-- `H` stands for any `Host`, so a checked row assumes nothing of what the
-  specification cites.
-- [`conformance.cjs`](../ts/scripts/conformance.cjs) writes the statement
-  from the row, and `ts/test/conformance.test.ts` refuses a theorem that no
-  longer says what its row does. That script and the parser it calls are
-  trusted: if one of them misreads a row, the theorem is of another
-  document. [`Claim.lean`](Conformance/Claim.lean) says what each kind of
-  row claims. An `err` row claims that nothing is output, and not which
-  error it is.
-- The specification does not import the library.
+Lean's kernel checks its proof, so the rules give this document the answer
+that both engines give it, whatever host `H` is. The proof is found by a
+search that reads the rules backwards, or is written by hand. The search
+computes no answer: one it cannot find leaves the row unchecked. The
+specification does not import the library.
 
-[`Conformance/Rows/`](Conformance/Rows/) lists the checked rows, which are a
-small part of the suite. The other rows bind the engines alone.
+280 rows are checked, from 52 files:
 
-Rows are also tagged with the rules they exercise
+| Statement | Rows | What it says |
+|---|---|---|
+| `Outputs` | 143 | the document outputs this value |
+| `Fails` | 71 | it outputs nothing |
+| `Vet` | 54 | `vet` gives this verdict on the data |
+| `Rejects` | 12 | `vet` doesn't answer `valid` |
+
+[`conformance.cjs`](../ts/scripts/conformance.cjs) writes the statement
+from the row, and `ts/test/conformance.test.ts` refuses a theorem that no
+longer says what its row does. That script and the parser it calls are
+trusted: if one of them misreads a row, the theorem is of another document.
+[`Claim.lean`](Conformance/Claim.lean) defines the statements.
+
+### What a tag asserts
+
+A tag names the rules that a row, or a block of rows, exercises
 ([rule tags](../docs/shared-spec.md#rule-tags)). [`rules.tsv`](rules.tsv)
-lists the rules, and [`untagged.tsv`](untagged.tsv) those that no row is
-tagged with. A checked row is tagged with the rules its proof uses, where
-the proof tells which those are. A block of rows about one family is tagged
-by hand, which proves nothing about it.
+lists the 504 rules, 449 of them tagged, and [`untagged.tsv`](untagged.tsv)
+lists the other 55. That list may only shrink. Both suites refuse a tag that
+names no rule, and an untagged rule that is not listed.
+
+A checked row is tagged with the rules its proof uses, where the proof
+tells which those are. Every other tag is a person's reading of the rows,
+and proves nothing.
+
+### What neither shows
+
+- **That an engine conforms.** An engine is held to the rows it runs, and
+  the rows that are not checked bind the engines alone.
+- **That every premise of a rule is tried.** A tagged rule has a row about
+  it, and may still be wrong in a case no row has.
+- **Which error a document is.** A checked `err` row says that nothing is
+  output, and an engine's code and message are outside the specification.
+
+### Where they disagree
 
 Where both engines and a rule disagree, a person has to say which has the
-defect.
+defect. The row stays unchecked until then. These are known:
 
-There are disagreements already. One is
-`x: each({web: {p: *80 | integer}}, _ & {p: 1})`, where both engines give
-`{"x": [{"p": 1}]}` and the rules hand the template a `p` that is fixed at
-`80`, and refuse it.
+| Document | Both engines | The specification |
+|---|---|---|
+| `x: each({web: {p: *80 \| integer}}, _ & {p: 1})` | `{"x": [{"p": 1}]}` | an error: the template gets a `p` fixed at `80` |
+| `a?: {x: 1, y: any}` | `{"a": {"x": 1}}` | `{}`: an optional map with a member that has no value is left out whole |
+| `type(1) & number`, and six like it, as a whole document | `null` | `1`, as the language reference says |
+| `dep: relate() & path(..a)` | an error, as the language reference says | `{"dep": "..a"}` |
+| `x: maybe(1 + $.zz)` | `{}` | an error: `maybe` forgives no `+` |
+| `y: $.x.a` beside `x: $.k + 1` and `k: integer`, under `vet` | an error, as the language reference says | incomplete: `y` waits with `x` |
+
+The last two come from reading the rules, and no proof backs them yet.
 
 ## Build and run
 
