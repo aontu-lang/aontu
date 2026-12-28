@@ -195,7 +195,7 @@ theorem mem_numbered {ds k} : (k, d) ∈ numbered ds ↔ ∃ i : Nat, k = toStri
   · rintro ⟨i, rfl, h⟩; exact ⟨_, i, h, rfl, rfl⟩
 
 /-- The alternative that a list of literals reads as. -/
-def Alt.listing (f : String) (r : Place) (g : List (List Part)) (ds : List Data) (whole : Bool) : Alt :=
+@[aontu] def Alt.listing (f : String) (r : Place) (g : List (List Part)) (ds : List Data) (whole : Bool) : Alt :=
   .of (.list (ds.map fun d => .term f r g (.lit d)) none whole)
 
 theorem holding_list {ds whole} (sent : M.sent = [])
@@ -241,7 +241,7 @@ theorem holding_list {ds whole} (sent : M.sent = [])
     obtain ⟨i, _, e⟩ := mem_numbered.1 m; exact h _ (List.mem_of_getElem? e)
 
 /-- The alternative that a map of literals reads as. -/
-def Alt.record (f : String) (r : Place) (g : List (List Part)) (fs : List (String × Data)) : Alt :=
+@[aontu] def Alt.record (f : String) (r : Place) (g : List (List Part)) (fs : List (String × Data)) : Alt :=
   .of (.map (fs.map fun x => (x.1, false, .term f r g (.lit x.2))) none)
 
 theorem holding_map {fs : List (String × Data)} (sent : M.sent = []) (n : (fs.map (·.1)).Nodup)
