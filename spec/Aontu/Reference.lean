@@ -70,8 +70,7 @@ inductive Val.Again : Val → Prop
   /-- A meet with a side that is read again. -/
   | meet {a b c} : c ∈ [a, b] → Again c → Again (.meet a b)
   /-- A call on values, or a mark, one of whose arguments is. -/
-  | arg {f as a} : f ∈ [.plus, .neg, .add, .sub, .mul, .upper, .lower, .type, .hide] → a ∈ as →
-      Again a → Again (.call f as)
+  | arg {f as a} : f.OnValues as ∨ f ∈ [.type, .hide] → a ∈ as → Again a → Again (.call f as)
 
 /-- The part is a term read again by each copy. -/
 def Part.Again : Part → Prop
