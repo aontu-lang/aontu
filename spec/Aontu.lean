@@ -1,3 +1,2 @@
-import Aontu.ScalarTypes
+-- Numbers, scalar-type names, addresses and data.
 import Aontu.Data
-import Aontu.Text
