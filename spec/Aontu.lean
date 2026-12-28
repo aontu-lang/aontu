@@ -8,3 +8,5 @@ import Aontu.Syntax
 import Aontu.Atom
 -- What the functions on values answer: arithmetic, folds, orders and texts.
 import Aontu.Answer
+-- The places, the ways terms read there, and the claims the chapters make of them.
+import Aontu.Judgement
