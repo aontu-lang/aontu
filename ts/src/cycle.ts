@@ -109,7 +109,8 @@ type By = (v: any, at: string[], use?: string) => number
 // A way to what stands at a place: the place it has come to, the arms it takes, and the way it comes `from`.
 type Way = { path: string[], took: Took[], from: number }
 
-type Name = { bodies: any[], holds: number, climbs: boolean, uses: Set<string> }
+// `kept` for a table an `emit` takes by name: evaluation leaves its body as written, to be read where it's used.
+type Name = { bodies: any[], holds: number, climbs: boolean, uses: Set<string>, kept: boolean }
 
 // `plain` is the graph with the choices not told apart, `ways` the arms in which something stands at a place, `stands`
 // whether anything does, `gone` whether it could be absent, `lacks` whether anything could, `deep` how far down a path
@@ -238,7 +239,7 @@ function readsMember(v: any): boolean {
 // `match`, so a cycle that has to is none (decision 158): where there is one, it's looked for again with the choices
 // told apart.
 function closed(ctx: any, root: any, open?: Open): Read | undefined {
-  const g = graph(root, open)
+  const g = graph(root, open, undefined, ctx._tableNames)
   if (0 === (holds(g, root) & REF)) {
     return undefined
   }
@@ -246,7 +247,7 @@ function closed(ctx: any, root: any, open?: Open): Read | undefined {
   if (undefined === found) {
     return undefined
   }
-  const told = { ...graph(root, open, teller(ctx)), plain: g }
+  const told = { ...graph(root, open, teller(ctx), ctx._tableNames), plain: g }
   const cycle = agreeing(starts(told), (path) => reads(told, path)) ?? (0 > told.left ? found : undefined)
   const at = cycle?.find((frame) => followed(frame).made) ?? cycle?.[0]
   return undefined === at ? undefined : followed(at)
@@ -423,11 +424,11 @@ function add(map: Map<string, string[][]>, id: string, path: string[]): void {
 }
 
 
-function graph(root: any, open?: Open, by?: By): Graph {
+function graph(root: any, open?: Open, by?: By, tables?: Set<string>): Graph {
   return {
-    root, open, by, names: namesOf(root), holds: new Map(), places: new Map(), reads: new Map(), ways: new Map(),
-    stands: new Map(), gone: new Map(), kept: new Map(), left: 100 * LIMIT, far: 100 * LIMIT, on: 0, low: Infinity,
-    loose: []
+    root, open, by, names: namesOf(root, tables), holds: new Map(), places: new Map(), reads: new Map(),
+    ways: new Map(), stands: new Map(), gone: new Map(), kept: new Map(), left: 100 * LIMIT, far: 100 * LIMIT, on: 0,
+    low: Infinity, loose: []
   }
 }
 
@@ -475,12 +476,13 @@ function idOf(path: string[]): string {
 
 // The names a document declares, with what their bodies hold, through the names they use too, and whether one holds a
 // relative path that leads out of it, which reads otherwise at each use.
-function namesOf(root: any): Map<string, Name> {
+function namesOf(root: any, tables?: Set<string>): Map<string, Name> {
   const names = new Map<string, Name>()
   const roots = (v: any): any[] => true === v.isMap ? [v] : true === v.isConjunct ? v.peg.flatMap(roots) : []
   for (const m of roots(root)) {
     for (const key of m.aliasKeys) {
-      const name = names.get(key) ?? { bodies: [], holds: 0, climbs: false, uses: new Set() }
+      const kept = true === tables?.has(key)
+      const name = names.get(key) ?? { bodies: [], holds: 0, climbs: false, uses: new Set(), kept }
       name.bodies.push(m.peg[key])
       names.set(key, name)
     }
@@ -738,7 +740,7 @@ function openNames(g: Graph, at: Place): void {
   const named = (t: Term): Name | undefined => true === t.v.isRef ? g.names.get(t.v.aliasKey) : undefined
   const due = terms.some((t, i) => {
     const name = named(t)
-    return undefined !== name && (name.climbs || picks(g, name, at.path) || 0 !== (name.holds & PATH) &&
+    return undefined !== name && (name.climbs || name.kept || picks(g, name, at.path) || 0 !== (name.holds & PATH) &&
       terms.some((o, j) => i !== j && (0 !== (name.holds & LANDS) || 0 !== (holds(g, o.v) & PATH))))
   })
   for (let i = 0; due && i < terms.length; i++) {
@@ -1086,7 +1088,7 @@ function starts(g: Graph): string[][] {
       const { v } = t
       const kids = written(g, v)
       for (const k of Object.keys(kids)) {
-        0 === holds(g, kids[k]) || steps.set(k, k)
+        0 === holds(g, kids[k]) || 0 === path.length && g.names.get(k)?.kept || steps.set(k, k)
       }
       for (const kid of landing(g, v)) {
         const bits = holds(g, kid)
@@ -1327,7 +1329,7 @@ function unguarded(g: Graph, t: Term, from: string[] | null, source: boolean, ad
     }
     const name = null === from ? undefined : g.names.get(v.aliasKey)
     const own = undefined !== name && picks(g, name, from as string[])
-    const opens = undefined !== name && (name.climbs || own) && 0 !== through(via, v.aliasKey) &&
+    const opens = undefined !== name && (name.climbs || name.kept || own) && 0 !== through(via, v.aliasKey) &&
       pays(g, 1 + ((via?.n ?? 0) >> 2))
     undefined === to || opens && own || add(v, to, took)
     if (opens) {

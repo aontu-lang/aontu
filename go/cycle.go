@@ -168,10 +168,12 @@ type cycleOpen struct {
 
 type cycleBy func(v Val, at []string, use string) int
 
+// `kept` for a table an `emit` takes by name: evaluation leaves its body as written, to be read where it's used.
 type cycleName struct {
 	bodies []Val
 	holds  int
 	climbs bool
+	kept   bool
 }
 
 // `plain` is the graph with the choices not told apart, `arms` those in which something stands at a place, `stood`
@@ -204,7 +206,7 @@ type cycleGraph struct {
 // a budget. A name is a path from the root, so one graph holds both, and a step into a member is the guard. An arm of a
 // choice that closes a cycle refuses the document (ruling 139).
 func aliasCycle(ctx *Ctx, root Val) *NilVal {
-	found := cycleClosed(root, nil)
+	found := cycleClosed(root, nil, ctx.tableNames)
 	if nil == found {
 		return nil
 	}
@@ -273,7 +275,7 @@ func resultCycle(ctx *Ctx, res Val) {
 		}
 		return filled[id]
 	}
-	if found := cycleClosed(res, &cycleOpen{match, members, hand, nil == ctx.ownroot}); nil != found {
+	if found := cycleClosed(res, &cycleOpen{match, members, hand, nil == ctx.ownroot}, ctx.tableNames); nil != found {
 		makeNilErr(ctx, "path_cycle", found.ref, nil).path = cycleAsWritten(found.at)
 	}
 }
@@ -335,8 +337,8 @@ func cycleReadsMember(v Val) bool {
 // The read a cycle is refused at, if any. No data takes more than one arm of a choice, or more than one result of a
 // `match`, so a cycle that has to is none (decision 158): where there is one, it's looked for again with the choices
 // told apart.
-func cycleClosed(root Val, open *cycleOpen) *cycleRead {
-	g := cycleGraphOf(root, open, nil)
+func cycleClosed(root Val, open *cycleOpen, tables map[string]bool) *cycleRead {
+	g := cycleGraphOf(root, open, nil, tables)
 	if 0 == g.holds(root)&cycleRef {
 		return nil
 	}
@@ -344,7 +346,7 @@ func cycleClosed(root Val, open *cycleOpen) *cycleRead {
 	if nil == cycle {
 		return nil
 	}
-	told := cycleGraphOf(root, open, cycleTeller())
+	told := cycleGraphOf(root, open, cycleTeller(), tables)
 	told.plain = g
 	if agreed := cycleAgreeing(told.starts(), told.reads); nil != agreed || 0 <= told.left {
 		cycle = agreed
@@ -584,8 +586,8 @@ func (s *cycleSearch) next(follow cycleFollow) []*cycleFrame {
 	return nil
 }
 
-func cycleGraphOf(root Val, open *cycleOpen, by cycleBy) *cycleGraph {
-	return &cycleGraph{root: root, open: open, by: by, names: cycleNames(root), held: map[Val]int{},
+func cycleGraphOf(root Val, open *cycleOpen, by cycleBy, tables map[string]bool) *cycleGraph {
+	return &cycleGraph{root: root, open: open, by: by, names: cycleNames(root, tables), held: map[Val]int{},
 		places: map[string]*cyclePlace{}, read: map[string][]cycleRead{}, arms: map[string][][]cycleTook{},
 		stood: map[string]bool{}, gone: map[string]bool{}, kept: map[*ListVal]*cycleKids{}, left: 100 * cycleLimit,
 		far: 100 * cycleLimit}
@@ -651,7 +653,7 @@ func cycleID(path []string) string {
 
 // The names a document declares, with what their bodies hold, through the names they use too, and whether one holds a
 // relative path that leads out of it, which reads otherwise at each use.
-func cycleNames(root Val) map[string]*cycleName {
+func cycleNames(root Val, tables map[string]bool) map[string]*cycleName {
 	names, users, todo := map[string]*cycleName{}, map[string][]string{}, []string{}
 	var declare func(Val)
 	declare = func(v Val) {
@@ -663,7 +665,7 @@ func cycleNames(root Val) map[string]*cycleName {
 		case *MapVal:
 			for _, key := range n.aliasKeys {
 				if nil == names[key] {
-					names[key] = &cycleName{}
+					names[key] = &cycleName{kept: tables[key]}
 					todo = append(todo, key)
 				}
 				names[key].bodies = append(names[key].bodies, n.peg[key])
@@ -1074,7 +1076,7 @@ func (g *cycleGraph) openNames(at *cyclePlace) {
 	due := false
 	for i, t := range at.terms {
 		_, name := g.named(t.v)
-		due = due || nil != name && (name.climbs || g.picks(name, at.path))
+		due = due || nil != name && (name.climbs || name.kept || g.picks(name, at.path))
 		for j, o := range at.terms {
 			due = due || nil != name && i != j && 0 != name.holds&cyclePath &&
 				(0 != name.holds&cycleLands || 0 != g.holds(o.v)&cyclePath)
@@ -1630,7 +1632,7 @@ func (g *cycleGraph) starts() [][]string {
 			case *MapVal, *ListVal:
 				kids := g.written(n)
 				for _, step := range kids.steps {
-					if 0 != g.holds(kids.at[step]) {
+					if name := g.names[step]; 0 != g.holds(kids.at[step]) && (0 < len(path) || nil == name || !name.kept) {
 						note(step, step)
 					}
 				}
@@ -2012,7 +2014,7 @@ func (g *cycleGraph) unguarded(t cycleTerm, from []string, source bool, add cycl
 			t.took = g.given(t.took)
 		}
 		own := nil != from && nil != name && g.picks(name, from)
-		opens := own || nil != from && nil != name && name.climbs
+		opens := own || nil != from && nil != name && (name.climbs || name.kept)
 		opens = opens && 0 != via.through(key) && g.pays(1+via.len()>>2)
 		if to := g.target(n, from); nil != to && !(opens && own) {
 			add(n, to, t.took)

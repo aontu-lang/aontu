@@ -122,7 +122,7 @@ function readsMember(v) {
 // `match`, so a cycle that has to is none (decision 158): where there is one, it's looked for again with the choices
 // told apart.
 function closed(ctx, root, open) {
-    const g = graph(root, open);
+    const g = graph(root, open, undefined, ctx._tableNames);
     if (0 === (holds(g, root) & REF)) {
         return undefined;
     }
@@ -130,7 +130,7 @@ function closed(ctx, root, open) {
     if (undefined === found) {
         return undefined;
     }
-    const told = { ...graph(root, open, teller(ctx)), plain: g };
+    const told = { ...graph(root, open, teller(ctx), ctx._tableNames), plain: g };
     const cycle = agreeing(starts(told), (path) => reads(told, path)) ?? (0 > told.left ? found : undefined);
     const at = cycle?.find((frame) => followed(frame).made) ?? cycle?.[0];
     return undefined === at ? undefined : followed(at);
@@ -287,11 +287,11 @@ function add(map, id, path) {
         at.push(path);
     }
 }
-function graph(root, open, by) {
+function graph(root, open, by, tables) {
     return {
-        root, open, by, names: namesOf(root), holds: new Map(), places: new Map(), reads: new Map(), ways: new Map(),
-        stands: new Map(), gone: new Map(), kept: new Map(), left: 100 * LIMIT, far: 100 * LIMIT, on: 0, low: Infinity,
-        loose: []
+        root, open, by, names: namesOf(root, tables), holds: new Map(), places: new Map(), reads: new Map(),
+        ways: new Map(), stands: new Map(), gone: new Map(), kept: new Map(), left: 100 * LIMIT, far: 100 * LIMIT, on: 0,
+        low: Infinity, loose: []
     };
 }
 // What is asked for on the way to itself isn't whole yet: `low` is the outermost such one, by how deep it's built.
@@ -327,12 +327,13 @@ function idOf(path) {
 }
 // The names a document declares, with what their bodies hold, through the names they use too, and whether one holds a
 // relative path that leads out of it, which reads otherwise at each use.
-function namesOf(root) {
+function namesOf(root, tables) {
     const names = new Map();
     const roots = (v) => true === v.isMap ? [v] : true === v.isConjunct ? v.peg.flatMap(roots) : [];
     for (const m of roots(root)) {
         for (const key of m.aliasKeys) {
-            const name = names.get(key) ?? { bodies: [], holds: 0, climbs: false, uses: new Set() };
+            const kept = true === tables?.has(key);
+            const name = names.get(key) ?? { bodies: [], holds: 0, climbs: false, uses: new Set(), kept };
             name.bodies.push(m.peg[key]);
             names.set(key, name);
         }
@@ -556,7 +557,7 @@ function openNames(g, at) {
     const named = (t) => true === t.v.isRef ? g.names.get(t.v.aliasKey) : undefined;
     const due = terms.some((t, i) => {
         const name = named(t);
-        return undefined !== name && (name.climbs || picks(g, name, at.path) || 0 !== (name.holds & PATH) &&
+        return undefined !== name && (name.climbs || name.kept || picks(g, name, at.path) || 0 !== (name.holds & PATH) &&
             terms.some((o, j) => i !== j && (0 !== (name.holds & LANDS) || 0 !== (holds(g, o.v) & PATH))));
     });
     for (let i = 0; due && i < terms.length; i++) {
@@ -857,7 +858,7 @@ function starts(g) {
             const { v } = t;
             const kids = written(g, v);
             for (const k of Object.keys(kids)) {
-                0 === holds(g, kids[k]) || steps.set(k, k);
+                0 === holds(g, kids[k]) || 0 === path.length && g.names.get(k)?.kept || steps.set(k, k);
             }
             for (const kid of landing(g, v)) {
                 const bits = holds(g, kid);
@@ -1066,7 +1067,7 @@ function unguarded(g, t, from, source, add) {
         }
         const name = null === from ? undefined : g.names.get(v.aliasKey);
         const own = undefined !== name && picks(g, name, from);
-        const opens = undefined !== name && (name.climbs || own) && 0 !== through(via, v.aliasKey) &&
+        const opens = undefined !== name && (name.climbs || name.kept || own) && 0 !== through(via, v.aliasKey) &&
             pays(g, 1 + ((via?.n ?? 0) >> 2));
         undefined === to || opens && own || add(v, to, took);
         if (opens) {

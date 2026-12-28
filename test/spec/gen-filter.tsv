@@ -189,3 +189,12 @@ filter-condition-in-a-bound-reads-a-sum	gens	x: filter([1, 2, 3], min($.q))\nq: 
 filter-condition-in-a-bound-reads-a-sum-written-first	gens	q: sum([1, 1])\nx: filter([1, 2, 3], min($.q))	{"q":2,"x":[2,3]}
 filter-condition-by-a-path-reads-a-sum	gens	x: filter([{v: 1}, 2], $.p)\np: {&: $.q}\nq: sum([0, 1])	{"p":{},"q":1,"x":[{"v":1}]}
 filter-condition-by-a-path-reads-a-sum-written-first	gens	q: sum([0, 1])\nx: filter([{v: 1}, 2], $.p)\np: {&: $.q}	{"p":{},"q":1,"x":[{"v":1}]}
+#
+# A FILTER IN WHAT ANOTHER CALL IS GIVEN waits for a call its condition
+# reads, wherever that call is declared, as one standing alone does (#1335).
+filter-in-what-sum-is-given-waits-for-a-call	gens	x: sum(filter([1, 2], $.v))\nv: sum([0, 1])	{"v":1,"x":1}
+filter-in-what-each-is-given-waits-for-a-call	gens	x: each(filter([1, 2], $.v), _)\nv: sum([0, 1])	{"v":1,"x":[1]}
+filter-in-what-filter-is-given-waits-for-a-call	gens	x: filter(filter([1, 2], $.v), any)\nv: sum([0, 1])	{"v":1,"x":[1]}
+filter-in-what-a-match-chooses-by-waits-for-a-call	gens	x: match(filter([1, 2], $.v), [1], "one", "none")\nv: sum([0, 1])	{"v":1,"x":"one"}
+filter-in-what-each-is-given-waits-for-a-call-behind-a-path	gens	v: {a: $.z}\nz: sum([0, 1])\nx: each(filter([{a: 1}], $.v), _)	{"v":{"a":1},"x":[{"a":1}],"z":1}
+filter-in-what-each-is-given-waits-for-a-call-twin	gens	x: filter([1, 2], $.v)\nv: sum([0, 1])	{"v":1,"x":[1]}

@@ -13302,6 +13302,886 @@ nm50	verdict	%T = {"match": any, "body": [{"lim": .k, "f": filter($.l, ..lim)}]}
 nm51	verdict	%T = {"match": any, "body": [{"lim": .k, "f": filter($.l, ..lim)}]}\n"l": [1, 2, 3], "x": emit([{"k": 1}, {"k": 3}], %T)	{"l": [1, 2, 3], "x": [{"lim": 1, "f": [1]}, {"lim": 3, "f": [1]}]}	{"verdict":"invalid"}
 nm52	verdict	%T = {"match": any, "body": [{"lim": .k, "f": filter($.l, ..lim)}]}\n"l": [1, 2, 3], "x": emit([{"k": 1}, {"k": 3}], %T)	{"l": [1, 2, 3], "x": [{"lim": 1, "f": [1]}, {"lim": 3, "f": [1]}]}	{"verdict":"invalid","opts":{"noFill":true}}
 nm53	verdict	%T = {"match": any, "body": [{"lim": .k, "f": filter($.l, ..lim)}]}\n"l": [1, 2, 3], "x": emit([{"k": 1}, {"k": 3}], %T)	{"l": [1, 2, 3], "x": [{"lim": 1, "f": [1]}, {"lim": 3, "f": [1]}]}	{"verdict":"invalid","opts":{"partial":true}}
+# A table an emit takes by name (ruling 144), in rows tt0 on, is read at the
+# nodes alone, as one written in the emit is: by what its body reads of the
+# node, by where the emit stands, in what another call is given, over nodes
+# the data give, and by the names it goes by. A body that doesn't stand is an
+# error where a node reads it, and one no emit takes where it's declared.
+tt0	verdict	%R = {"match": any, "body": [pack(.0, {"x": 1})]}\n"nodes": [[{"items": [1, 2]}]], "out": emit($.nodes, %R)	{}	{"verdict":"valid"}
+tt1	verdict	%R = {"match": any, "body": [pack(.0, {"x": 1})]}\n"nodes": [[{"items": [1, 2]}]], "out": emit($.nodes, %R)	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tt2	verdict	%R = {"match": any, "body": [pack(.0, {"x": 1})]}\n"nodes": [[{"items": [1, 2]}]], "out": emit($.nodes, %R)	{}	{"verdict":"valid","opts":{"partial":true}}
+tt3	verdict	%R = {"match": any, "body": [each(.0.items, 1)]}\n"nodes": [[{"items": [1, 2]}]], "out": emit($.nodes, %R)	{}	{"verdict":"valid"}
+tt4	verdict	%R = {"match": any, "body": [each(.0.items, 1)]}\n"nodes": [[{"items": [1, 2]}]], "out": emit($.nodes, %R)	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tt5	verdict	%R = {"match": any, "body": [each(.0.items, 1)]}\n"nodes": [[{"items": [1, 2]}]], "out": emit($.nodes, %R)	{}	{"verdict":"valid","opts":{"partial":true}}
+tt6	verdict	"nodes": [[{"items": [1, 2]}]], "out": emit($.nodes, {"match": any, "body": [each(.0.items, 1)]})	{}	{"verdict":"valid"}
+tt7	verdict	"nodes": [[{"items": [1, 2]}]], "out": emit($.nodes, {"match": any, "body": [each(.0.items, 1)]})	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tt8	verdict	"nodes": [[{"items": [1, 2]}]], "out": emit($.nodes, {"match": any, "body": [each(.0.items, 1)]})	{}	{"verdict":"valid","opts":{"partial":true}}
+tt9	verdict	%R = {"match": any, "body": [.0]}\n"nodes": [[1]], "out": emit($.nodes, %R)	{}	{"verdict":"valid"}
+tt10	verdict	%R = {"match": any, "body": [.0]}\n"nodes": [[1]], "out": emit($.nodes, %R)	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tt11	verdict	%R = {"match": any, "body": [.0]}\n"nodes": [[1]], "out": emit($.nodes, %R)	{}	{"verdict":"valid","opts":{"partial":true}}
+tt12	verdict	%R = {"match": any, "body": [each([1, 2], 1)]}\n"nodes": [[{"items": [1, 2]}]], "out": emit($.nodes, %R)	{}	{"verdict":"valid"}
+tt13	verdict	%R = {"match": any, "body": [each([1, 2], 1)]}\n"nodes": [[{"items": [1, 2]}]], "out": emit($.nodes, %R)	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tt14	verdict	%R = {"match": any, "body": [each([1, 2], 1)]}\n"nodes": [[{"items": [1, 2]}]], "out": emit($.nodes, %R)	{}	{"verdict":"valid","opts":{"partial":true}}
+tt15	verdict	"x": emit([[1, 5], [2, 6]], {"match": any, "body": [.0]})	{}	{"verdict":"valid"}
+tt16	verdict	"x": emit([[1, 5], [2, 6]], {"match": any, "body": [.0]})	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tt17	verdict	"x": emit([[1, 5], [2, 6]], {"match": any, "body": [.0]})	{}	{"verdict":"valid","opts":{"partial":true}}
+tt18	verdict	%R = {"match": any, "body": [.0]}\n"x": emit([[1, 5], [2, 6]], %R)	{}	{"verdict":"valid"}
+tt19	verdict	%R = {"match": any, "body": [.0]}\n"x": emit([[1, 5], [2, 6]], %R)	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tt20	verdict	%R = {"match": any, "body": [.0]}\n"x": emit([[1, 5], [2, 6]], %R)	{}	{"verdict":"valid","opts":{"partial":true}}
+tt21	verdict	%R = [{"match": any, "body": [.0]}]\n"x": emit([[1, 5], [2, 6]], %R)	{}	{"verdict":"valid"}
+tt22	verdict	%R = [{"match": any, "body": [.0]}]\n"x": emit([[1, 5], [2, 6]], %R)	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tt23	verdict	%R = [{"match": any, "body": [.0]}]\n"x": emit([[1, 5], [2, 6]], %R)	{}	{"verdict":"valid","opts":{"partial":true}}
+tt24	verdict	%R = emit(_, {"match": any, "body": [.0]})\n"x": emit([[1, 5], [2, 6]], %R)	{}	{"verdict":"valid"}
+tt25	verdict	%R = emit(_, {"match": any, "body": [.0]})\n"x": emit([[1, 5], [2, 6]], %R)	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tt26	verdict	%R = emit(_, {"match": any, "body": [.0]})\n"x": emit([[1, 5], [2, 6]], %R)	{}	{"verdict":"valid","opts":{"partial":true}}
+tt27	verdict	%R = {"match": any, "body": [.0]}\n"x": emit([[1, 5], [2, 6]], %R)	{"x": [1, 2]}	{"verdict":"valid"}
+tt28	verdict	%R = {"match": any, "body": [.0]}\n"x": emit([[1, 5], [2, 6]], %R)	{"x": [1, 2]}	{"verdict":"valid","opts":{"noFill":true}}
+tt29	verdict	%R = {"match": any, "body": [.0]}\n"x": emit([[1, 5], [2, 6]], %R)	{"x": [1, 2]}	{"verdict":"valid","opts":{"partial":true}}
+tt30	verdict	%R = {"match": any, "body": [.0]}\n"x": emit([[1, 5], [2, 6]], %R)	{"x": [2, 1]}	{"verdict":"invalid"}
+tt31	verdict	%R = {"match": any, "body": [.0]}\n"x": emit([[1, 5], [2, 6]], %R)	{"x": [2, 1]}	{"verdict":"invalid","opts":{"noFill":true}}
+tt32	verdict	%R = {"match": any, "body": [.0]}\n"x": emit([[1, 5], [2, 6]], %R)	{"x": [2, 1]}	{"verdict":"invalid","opts":{"partial":true}}
+tt33	verdict	"x": emit([[1, 5], [2, 6]], {"match": any, "body": [.1, .0]})	{}	{"verdict":"valid"}
+tt34	verdict	"x": emit([[1, 5], [2, 6]], {"match": any, "body": [.1, .0]})	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tt35	verdict	"x": emit([[1, 5], [2, 6]], {"match": any, "body": [.1, .0]})	{}	{"verdict":"valid","opts":{"partial":true}}
+tt36	verdict	%R = {"match": any, "body": [.1, .0]}\n"x": emit([[1, 5], [2, 6]], %R)	{}	{"verdict":"valid"}
+tt37	verdict	%R = {"match": any, "body": [.1, .0]}\n"x": emit([[1, 5], [2, 6]], %R)	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tt38	verdict	%R = {"match": any, "body": [.1, .0]}\n"x": emit([[1, 5], [2, 6]], %R)	{}	{"verdict":"valid","opts":{"partial":true}}
+tt39	verdict	%R = [{"match": any, "body": [.1, .0]}]\n"x": emit([[1, 5], [2, 6]], %R)	{}	{"verdict":"valid"}
+tt40	verdict	%R = [{"match": any, "body": [.1, .0]}]\n"x": emit([[1, 5], [2, 6]], %R)	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tt41	verdict	%R = [{"match": any, "body": [.1, .0]}]\n"x": emit([[1, 5], [2, 6]], %R)	{}	{"verdict":"valid","opts":{"partial":true}}
+tt42	verdict	%R = emit(_, {"match": any, "body": [.1, .0]})\n"x": emit([[1, 5], [2, 6]], %R)	{}	{"verdict":"valid"}
+tt43	verdict	%R = emit(_, {"match": any, "body": [.1, .0]})\n"x": emit([[1, 5], [2, 6]], %R)	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tt44	verdict	%R = emit(_, {"match": any, "body": [.1, .0]})\n"x": emit([[1, 5], [2, 6]], %R)	{}	{"verdict":"valid","opts":{"partial":true}}
+tt45	verdict	%R = {"match": any, "body": [.1, .0]}\n"x": emit([[1, 5], [2, 6]], %R)	{"x": [5, 1, 6, 2]}	{"verdict":"valid"}
+tt46	verdict	%R = {"match": any, "body": [.1, .0]}\n"x": emit([[1, 5], [2, 6]], %R)	{"x": [5, 1, 6, 2]}	{"verdict":"valid","opts":{"noFill":true}}
+tt47	verdict	%R = {"match": any, "body": [.1, .0]}\n"x": emit([[1, 5], [2, 6]], %R)	{"x": [5, 1, 6, 2]}	{"verdict":"valid","opts":{"partial":true}}
+tt48	verdict	%R = {"match": any, "body": [.1, .0]}\n"x": emit([[1, 5], [2, 6]], %R)	{"x": [2, 6, 1, 5]}	{"verdict":"invalid"}
+tt49	verdict	%R = {"match": any, "body": [.1, .0]}\n"x": emit([[1, 5], [2, 6]], %R)	{"x": [2, 6, 1, 5]}	{"verdict":"invalid","opts":{"noFill":true}}
+tt50	verdict	%R = {"match": any, "body": [.1, .0]}\n"x": emit([[1, 5], [2, 6]], %R)	{"x": [2, 6, 1, 5]}	{"verdict":"invalid","opts":{"partial":true}}
+tt51	verdict	"x": emit([[1, 5], [2, 6]], {"match": any, "body": [{"q": .1}]})	{}	{"verdict":"valid"}
+tt52	verdict	"x": emit([[1, 5], [2, 6]], {"match": any, "body": [{"q": .1}]})	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tt53	verdict	"x": emit([[1, 5], [2, 6]], {"match": any, "body": [{"q": .1}]})	{}	{"verdict":"valid","opts":{"partial":true}}
+tt54	verdict	%R = {"match": any, "body": [{"q": .1}]}\n"x": emit([[1, 5], [2, 6]], %R)	{}	{"verdict":"valid"}
+tt55	verdict	%R = {"match": any, "body": [{"q": .1}]}\n"x": emit([[1, 5], [2, 6]], %R)	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tt56	verdict	%R = {"match": any, "body": [{"q": .1}]}\n"x": emit([[1, 5], [2, 6]], %R)	{}	{"verdict":"valid","opts":{"partial":true}}
+tt57	verdict	%R = [{"match": any, "body": [{"q": .1}]}]\n"x": emit([[1, 5], [2, 6]], %R)	{}	{"verdict":"valid"}
+tt58	verdict	%R = [{"match": any, "body": [{"q": .1}]}]\n"x": emit([[1, 5], [2, 6]], %R)	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tt59	verdict	%R = [{"match": any, "body": [{"q": .1}]}]\n"x": emit([[1, 5], [2, 6]], %R)	{}	{"verdict":"valid","opts":{"partial":true}}
+tt60	verdict	%R = emit(_, {"match": any, "body": [{"q": .1}]})\n"x": emit([[1, 5], [2, 6]], %R)	{}	{"verdict":"valid"}
+tt61	verdict	%R = emit(_, {"match": any, "body": [{"q": .1}]})\n"x": emit([[1, 5], [2, 6]], %R)	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tt62	verdict	%R = emit(_, {"match": any, "body": [{"q": .1}]})\n"x": emit([[1, 5], [2, 6]], %R)	{}	{"verdict":"valid","opts":{"partial":true}}
+tt63	verdict	%R = {"match": any, "body": [{"q": .1}]}\n"x": emit([[1, 5], [2, 6]], %R)	{"x": [{"q": 5}, {"q": 6}]}	{"verdict":"valid"}
+tt64	verdict	%R = {"match": any, "body": [{"q": .1}]}\n"x": emit([[1, 5], [2, 6]], %R)	{"x": [{"q": 5}, {"q": 6}]}	{"verdict":"valid","opts":{"noFill":true}}
+tt65	verdict	%R = {"match": any, "body": [{"q": .1}]}\n"x": emit([[1, 5], [2, 6]], %R)	{"x": [{"q": 5}, {"q": 6}]}	{"verdict":"valid","opts":{"partial":true}}
+tt66	verdict	%R = {"match": any, "body": [{"q": .1}]}\n"x": emit([[1, 5], [2, 6]], %R)	{"x": [{"q": 6}, {"q": 5}]}	{"verdict":"invalid"}
+tt67	verdict	%R = {"match": any, "body": [{"q": .1}]}\n"x": emit([[1, 5], [2, 6]], %R)	{"x": [{"q": 6}, {"q": 5}]}	{"verdict":"invalid","opts":{"noFill":true}}
+tt68	verdict	%R = {"match": any, "body": [{"q": .1}]}\n"x": emit([[1, 5], [2, 6]], %R)	{"x": [{"q": 6}, {"q": 5}]}	{"verdict":"invalid","opts":{"partial":true}}
+tt69	verdict	"x": emit([[1, 5], [2, 6]], {"match": any, "body": [[.1]]})	{}	{"verdict":"valid"}
+tt70	verdict	"x": emit([[1, 5], [2, 6]], {"match": any, "body": [[.1]]})	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tt71	verdict	"x": emit([[1, 5], [2, 6]], {"match": any, "body": [[.1]]})	{}	{"verdict":"valid","opts":{"partial":true}}
+tt72	verdict	%R = {"match": any, "body": [[.1]]}\n"x": emit([[1, 5], [2, 6]], %R)	{}	{"verdict":"valid"}
+tt73	verdict	%R = {"match": any, "body": [[.1]]}\n"x": emit([[1, 5], [2, 6]], %R)	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tt74	verdict	%R = {"match": any, "body": [[.1]]}\n"x": emit([[1, 5], [2, 6]], %R)	{}	{"verdict":"valid","opts":{"partial":true}}
+tt75	verdict	%R = [{"match": any, "body": [[.1]]}]\n"x": emit([[1, 5], [2, 6]], %R)	{}	{"verdict":"valid"}
+tt76	verdict	%R = [{"match": any, "body": [[.1]]}]\n"x": emit([[1, 5], [2, 6]], %R)	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tt77	verdict	%R = [{"match": any, "body": [[.1]]}]\n"x": emit([[1, 5], [2, 6]], %R)	{}	{"verdict":"valid","opts":{"partial":true}}
+tt78	verdict	%R = emit(_, {"match": any, "body": [[.1]]})\n"x": emit([[1, 5], [2, 6]], %R)	{}	{"verdict":"valid"}
+tt79	verdict	%R = emit(_, {"match": any, "body": [[.1]]})\n"x": emit([[1, 5], [2, 6]], %R)	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tt80	verdict	%R = emit(_, {"match": any, "body": [[.1]]})\n"x": emit([[1, 5], [2, 6]], %R)	{}	{"verdict":"valid","opts":{"partial":true}}
+tt81	verdict	%R = {"match": any, "body": [[.1]]}\n"x": emit([[1, 5], [2, 6]], %R)	{"x": [5, 6]}	{"verdict":"valid"}
+tt82	verdict	%R = {"match": any, "body": [[.1]]}\n"x": emit([[1, 5], [2, 6]], %R)	{"x": [5, 6]}	{"verdict":"valid","opts":{"noFill":true}}
+tt83	verdict	%R = {"match": any, "body": [[.1]]}\n"x": emit([[1, 5], [2, 6]], %R)	{"x": [5, 6]}	{"verdict":"valid","opts":{"partial":true}}
+tt84	verdict	%R = {"match": any, "body": [[.1]]}\n"x": emit([[1, 5], [2, 6]], %R)	{"x": [6, 5]}	{"verdict":"invalid"}
+tt85	verdict	%R = {"match": any, "body": [[.1]]}\n"x": emit([[1, 5], [2, 6]], %R)	{"x": [6, 5]}	{"verdict":"invalid","opts":{"noFill":true}}
+tt86	verdict	%R = {"match": any, "body": [[.1]]}\n"x": emit([[1, 5], [2, 6]], %R)	{"x": [6, 5]}	{"verdict":"invalid","opts":{"partial":true}}
+tt87	verdict	"x": emit([[1, 5], [2, 6]], {"match": any, "body": [copy(.0)]})	{}	{"verdict":"valid"}
+tt88	verdict	"x": emit([[1, 5], [2, 6]], {"match": any, "body": [copy(.0)]})	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tt89	verdict	"x": emit([[1, 5], [2, 6]], {"match": any, "body": [copy(.0)]})	{}	{"verdict":"valid","opts":{"partial":true}}
+tt90	verdict	%R = {"match": any, "body": [copy(.0)]}\n"x": emit([[1, 5], [2, 6]], %R)	{}	{"verdict":"valid"}
+tt91	verdict	%R = {"match": any, "body": [copy(.0)]}\n"x": emit([[1, 5], [2, 6]], %R)	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tt92	verdict	%R = {"match": any, "body": [copy(.0)]}\n"x": emit([[1, 5], [2, 6]], %R)	{}	{"verdict":"valid","opts":{"partial":true}}
+tt93	verdict	%R = [{"match": any, "body": [copy(.0)]}]\n"x": emit([[1, 5], [2, 6]], %R)	{}	{"verdict":"valid"}
+tt94	verdict	%R = [{"match": any, "body": [copy(.0)]}]\n"x": emit([[1, 5], [2, 6]], %R)	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tt95	verdict	%R = [{"match": any, "body": [copy(.0)]}]\n"x": emit([[1, 5], [2, 6]], %R)	{}	{"verdict":"valid","opts":{"partial":true}}
+tt96	verdict	%R = emit(_, {"match": any, "body": [copy(.0)]})\n"x": emit([[1, 5], [2, 6]], %R)	{}	{"verdict":"valid"}
+tt97	verdict	%R = emit(_, {"match": any, "body": [copy(.0)]})\n"x": emit([[1, 5], [2, 6]], %R)	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tt98	verdict	%R = emit(_, {"match": any, "body": [copy(.0)]})\n"x": emit([[1, 5], [2, 6]], %R)	{}	{"verdict":"valid","opts":{"partial":true}}
+tt99	verdict	%R = {"match": any, "body": [copy(.0)]}\n"x": emit([[1, 5], [2, 6]], %R)	{"x": [1, 2]}	{"verdict":"valid"}
+tt100	verdict	%R = {"match": any, "body": [copy(.0)]}\n"x": emit([[1, 5], [2, 6]], %R)	{"x": [1, 2]}	{"verdict":"valid","opts":{"noFill":true}}
+tt101	verdict	%R = {"match": any, "body": [copy(.0)]}\n"x": emit([[1, 5], [2, 6]], %R)	{"x": [1, 2]}	{"verdict":"valid","opts":{"partial":true}}
+tt102	verdict	%R = {"match": any, "body": [copy(.0)]}\n"x": emit([[1, 5], [2, 6]], %R)	{"x": [2, 1]}	{"verdict":"invalid"}
+tt103	verdict	%R = {"match": any, "body": [copy(.0)]}\n"x": emit([[1, 5], [2, 6]], %R)	{"x": [2, 1]}	{"verdict":"invalid","opts":{"noFill":true}}
+tt104	verdict	%R = {"match": any, "body": [copy(.0)]}\n"x": emit([[1, 5], [2, 6]], %R)	{"x": [2, 1]}	{"verdict":"invalid","opts":{"partial":true}}
+tt105	verdict	"x": emit([[1, 5], [2, 6]], {"match": any, "body": [match(.0, 1, .1, 0)]})	{}	{"verdict":"valid"}
+tt106	verdict	"x": emit([[1, 5], [2, 6]], {"match": any, "body": [match(.0, 1, .1, 0)]})	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tt107	verdict	"x": emit([[1, 5], [2, 6]], {"match": any, "body": [match(.0, 1, .1, 0)]})	{}	{"verdict":"valid","opts":{"partial":true}}
+tt108	verdict	%R = {"match": any, "body": [match(.0, 1, .1, 0)]}\n"x": emit([[1, 5], [2, 6]], %R)	{}	{"verdict":"valid"}
+tt109	verdict	%R = {"match": any, "body": [match(.0, 1, .1, 0)]}\n"x": emit([[1, 5], [2, 6]], %R)	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tt110	verdict	%R = {"match": any, "body": [match(.0, 1, .1, 0)]}\n"x": emit([[1, 5], [2, 6]], %R)	{}	{"verdict":"valid","opts":{"partial":true}}
+tt111	verdict	%R = [{"match": any, "body": [match(.0, 1, .1, 0)]}]\n"x": emit([[1, 5], [2, 6]], %R)	{}	{"verdict":"valid"}
+tt112	verdict	%R = [{"match": any, "body": [match(.0, 1, .1, 0)]}]\n"x": emit([[1, 5], [2, 6]], %R)	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tt113	verdict	%R = [{"match": any, "body": [match(.0, 1, .1, 0)]}]\n"x": emit([[1, 5], [2, 6]], %R)	{}	{"verdict":"valid","opts":{"partial":true}}
+tt114	verdict	%R = emit(_, {"match": any, "body": [match(.0, 1, .1, 0)]})\n"x": emit([[1, 5], [2, 6]], %R)	{}	{"verdict":"valid"}
+tt115	verdict	%R = emit(_, {"match": any, "body": [match(.0, 1, .1, 0)]})\n"x": emit([[1, 5], [2, 6]], %R)	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tt116	verdict	%R = emit(_, {"match": any, "body": [match(.0, 1, .1, 0)]})\n"x": emit([[1, 5], [2, 6]], %R)	{}	{"verdict":"valid","opts":{"partial":true}}
+tt117	verdict	%R = {"match": any, "body": [match(.0, 1, .1, 0)]}\n"x": emit([[1, 5], [2, 6]], %R)	{"x": [5, 0]}	{"verdict":"valid"}
+tt118	verdict	%R = {"match": any, "body": [match(.0, 1, .1, 0)]}\n"x": emit([[1, 5], [2, 6]], %R)	{"x": [5, 0]}	{"verdict":"valid","opts":{"noFill":true}}
+tt119	verdict	%R = {"match": any, "body": [match(.0, 1, .1, 0)]}\n"x": emit([[1, 5], [2, 6]], %R)	{"x": [5, 0]}	{"verdict":"valid","opts":{"partial":true}}
+tt120	verdict	%R = {"match": any, "body": [match(.0, 1, .1, 0)]}\n"x": emit([[1, 5], [2, 6]], %R)	{"x": [0, 5]}	{"verdict":"invalid"}
+tt121	verdict	%R = {"match": any, "body": [match(.0, 1, .1, 0)]}\n"x": emit([[1, 5], [2, 6]], %R)	{"x": [0, 5]}	{"verdict":"invalid","opts":{"noFill":true}}
+tt122	verdict	%R = {"match": any, "body": [match(.0, 1, .1, 0)]}\n"x": emit([[1, 5], [2, 6]], %R)	{"x": [0, 5]}	{"verdict":"invalid","opts":{"partial":true}}
+tt123	verdict	"x": emit([[1, 5], [2, 6]], {"match": any, "body": [(.0) + (1)]})	{}	{"verdict":"valid"}
+tt124	verdict	"x": emit([[1, 5], [2, 6]], {"match": any, "body": [(.0) + (1)]})	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tt125	verdict	"x": emit([[1, 5], [2, 6]], {"match": any, "body": [(.0) + (1)]})	{}	{"verdict":"valid","opts":{"partial":true}}
+tt126	verdict	%R = {"match": any, "body": [(.0) + (1)]}\n"x": emit([[1, 5], [2, 6]], %R)	{}	{"verdict":"valid"}
+tt127	verdict	%R = {"match": any, "body": [(.0) + (1)]}\n"x": emit([[1, 5], [2, 6]], %R)	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tt128	verdict	%R = {"match": any, "body": [(.0) + (1)]}\n"x": emit([[1, 5], [2, 6]], %R)	{}	{"verdict":"valid","opts":{"partial":true}}
+tt129	verdict	%R = [{"match": any, "body": [(.0) + (1)]}]\n"x": emit([[1, 5], [2, 6]], %R)	{}	{"verdict":"valid"}
+tt130	verdict	%R = [{"match": any, "body": [(.0) + (1)]}]\n"x": emit([[1, 5], [2, 6]], %R)	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tt131	verdict	%R = [{"match": any, "body": [(.0) + (1)]}]\n"x": emit([[1, 5], [2, 6]], %R)	{}	{"verdict":"valid","opts":{"partial":true}}
+tt132	verdict	%R = emit(_, {"match": any, "body": [(.0) + (1)]})\n"x": emit([[1, 5], [2, 6]], %R)	{}	{"verdict":"valid"}
+tt133	verdict	%R = emit(_, {"match": any, "body": [(.0) + (1)]})\n"x": emit([[1, 5], [2, 6]], %R)	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tt134	verdict	%R = emit(_, {"match": any, "body": [(.0) + (1)]})\n"x": emit([[1, 5], [2, 6]], %R)	{}	{"verdict":"valid","opts":{"partial":true}}
+tt135	verdict	%R = {"match": any, "body": [(.0) + (1)]}\n"x": emit([[1, 5], [2, 6]], %R)	{"x": [2, 3]}	{"verdict":"valid"}
+tt136	verdict	%R = {"match": any, "body": [(.0) + (1)]}\n"x": emit([[1, 5], [2, 6]], %R)	{"x": [2, 3]}	{"verdict":"valid","opts":{"noFill":true}}
+tt137	verdict	%R = {"match": any, "body": [(.0) + (1)]}\n"x": emit([[1, 5], [2, 6]], %R)	{"x": [2, 3]}	{"verdict":"valid","opts":{"partial":true}}
+tt138	verdict	%R = {"match": any, "body": [(.0) + (1)]}\n"x": emit([[1, 5], [2, 6]], %R)	{"x": [3, 2]}	{"verdict":"invalid"}
+tt139	verdict	%R = {"match": any, "body": [(.0) + (1)]}\n"x": emit([[1, 5], [2, 6]], %R)	{"x": [3, 2]}	{"verdict":"invalid","opts":{"noFill":true}}
+tt140	verdict	%R = {"match": any, "body": [(.0) + (1)]}\n"x": emit([[1, 5], [2, 6]], %R)	{"x": [3, 2]}	{"verdict":"invalid","opts":{"partial":true}}
+tt141	verdict	"x": emit([[1, 5], [2, 6]], {"match": any, "body": [sum([.0, .1])]})	{}	{"verdict":"valid"}
+tt142	verdict	"x": emit([[1, 5], [2, 6]], {"match": any, "body": [sum([.0, .1])]})	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tt143	verdict	"x": emit([[1, 5], [2, 6]], {"match": any, "body": [sum([.0, .1])]})	{}	{"verdict":"valid","opts":{"partial":true}}
+tt144	verdict	%R = {"match": any, "body": [sum([.0, .1])]}\n"x": emit([[1, 5], [2, 6]], %R)	{}	{"verdict":"valid"}
+tt145	verdict	%R = {"match": any, "body": [sum([.0, .1])]}\n"x": emit([[1, 5], [2, 6]], %R)	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tt146	verdict	%R = {"match": any, "body": [sum([.0, .1])]}\n"x": emit([[1, 5], [2, 6]], %R)	{}	{"verdict":"valid","opts":{"partial":true}}
+tt147	verdict	%R = [{"match": any, "body": [sum([.0, .1])]}]\n"x": emit([[1, 5], [2, 6]], %R)	{}	{"verdict":"valid"}
+tt148	verdict	%R = [{"match": any, "body": [sum([.0, .1])]}]\n"x": emit([[1, 5], [2, 6]], %R)	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tt149	verdict	%R = [{"match": any, "body": [sum([.0, .1])]}]\n"x": emit([[1, 5], [2, 6]], %R)	{}	{"verdict":"valid","opts":{"partial":true}}
+tt150	verdict	%R = emit(_, {"match": any, "body": [sum([.0, .1])]})\n"x": emit([[1, 5], [2, 6]], %R)	{}	{"verdict":"valid"}
+tt151	verdict	%R = emit(_, {"match": any, "body": [sum([.0, .1])]})\n"x": emit([[1, 5], [2, 6]], %R)	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tt152	verdict	%R = emit(_, {"match": any, "body": [sum([.0, .1])]})\n"x": emit([[1, 5], [2, 6]], %R)	{}	{"verdict":"valid","opts":{"partial":true}}
+tt153	verdict	%R = {"match": any, "body": [sum([.0, .1])]}\n"x": emit([[1, 5], [2, 6]], %R)	{"x": [6, 8]}	{"verdict":"valid"}
+tt154	verdict	%R = {"match": any, "body": [sum([.0, .1])]}\n"x": emit([[1, 5], [2, 6]], %R)	{"x": [6, 8]}	{"verdict":"valid","opts":{"noFill":true}}
+tt155	verdict	%R = {"match": any, "body": [sum([.0, .1])]}\n"x": emit([[1, 5], [2, 6]], %R)	{"x": [6, 8]}	{"verdict":"valid","opts":{"partial":true}}
+tt156	verdict	%R = {"match": any, "body": [sum([.0, .1])]}\n"x": emit([[1, 5], [2, 6]], %R)	{"x": [8, 6]}	{"verdict":"invalid"}
+tt157	verdict	%R = {"match": any, "body": [sum([.0, .1])]}\n"x": emit([[1, 5], [2, 6]], %R)	{"x": [8, 6]}	{"verdict":"invalid","opts":{"noFill":true}}
+tt158	verdict	%R = {"match": any, "body": [sum([.0, .1])]}\n"x": emit([[1, 5], [2, 6]], %R)	{"x": [8, 6]}	{"verdict":"invalid","opts":{"partial":true}}
+tt159	verdict	"x": emit([[1, 5], [2, 6]], {"match": any, "body": [pack({"q": .1}, _)]})	{}	{"verdict":"valid"}
+tt160	verdict	"x": emit([[1, 5], [2, 6]], {"match": any, "body": [pack({"q": .1}, _)]})	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tt161	verdict	"x": emit([[1, 5], [2, 6]], {"match": any, "body": [pack({"q": .1}, _)]})	{}	{"verdict":"valid","opts":{"partial":true}}
+tt162	verdict	%R = {"match": any, "body": [pack({"q": .1}, _)]}\n"x": emit([[1, 5], [2, 6]], %R)	{}	{"verdict":"valid"}
+tt163	verdict	%R = {"match": any, "body": [pack({"q": .1}, _)]}\n"x": emit([[1, 5], [2, 6]], %R)	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tt164	verdict	%R = {"match": any, "body": [pack({"q": .1}, _)]}\n"x": emit([[1, 5], [2, 6]], %R)	{}	{"verdict":"valid","opts":{"partial":true}}
+tt165	verdict	%R = [{"match": any, "body": [pack({"q": .1}, _)]}]\n"x": emit([[1, 5], [2, 6]], %R)	{}	{"verdict":"valid"}
+tt166	verdict	%R = [{"match": any, "body": [pack({"q": .1}, _)]}]\n"x": emit([[1, 5], [2, 6]], %R)	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tt167	verdict	%R = [{"match": any, "body": [pack({"q": .1}, _)]}]\n"x": emit([[1, 5], [2, 6]], %R)	{}	{"verdict":"valid","opts":{"partial":true}}
+tt168	verdict	%R = emit(_, {"match": any, "body": [pack({"q": .1}, _)]})\n"x": emit([[1, 5], [2, 6]], %R)	{}	{"verdict":"valid"}
+tt169	verdict	%R = emit(_, {"match": any, "body": [pack({"q": .1}, _)]})\n"x": emit([[1, 5], [2, 6]], %R)	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tt170	verdict	%R = emit(_, {"match": any, "body": [pack({"q": .1}, _)]})\n"x": emit([[1, 5], [2, 6]], %R)	{}	{"verdict":"valid","opts":{"partial":true}}
+tt171	verdict	%R = {"match": any, "body": [pack({"q": .1}, _)]}\n"x": emit([[1, 5], [2, 6]], %R)	{"x": [{"q": 5}, {"q": 6}]}	{"verdict":"valid"}
+tt172	verdict	%R = {"match": any, "body": [pack({"q": .1}, _)]}\n"x": emit([[1, 5], [2, 6]], %R)	{"x": [{"q": 5}, {"q": 6}]}	{"verdict":"valid","opts":{"noFill":true}}
+tt173	verdict	%R = {"match": any, "body": [pack({"q": .1}, _)]}\n"x": emit([[1, 5], [2, 6]], %R)	{"x": [{"q": 5}, {"q": 6}]}	{"verdict":"valid","opts":{"partial":true}}
+tt174	verdict	%R = {"match": any, "body": [pack({"q": .1}, _)]}\n"x": emit([[1, 5], [2, 6]], %R)	{"x": [{"q": 6}, {"q": 5}]}	{"verdict":"invalid"}
+tt175	verdict	%R = {"match": any, "body": [pack({"q": .1}, _)]}\n"x": emit([[1, 5], [2, 6]], %R)	{"x": [{"q": 6}, {"q": 5}]}	{"verdict":"invalid","opts":{"noFill":true}}
+tt176	verdict	%R = {"match": any, "body": [pack({"q": .1}, _)]}\n"x": emit([[1, 5], [2, 6]], %R)	{"x": [{"q": 6}, {"q": 5}]}	{"verdict":"invalid","opts":{"partial":true}}
+tt177	verdict	"x": emit([[1, 5], [2, 6]], {"match": any, "body": [each([.1, .0], _)]})	{}	{"verdict":"valid"}
+tt178	verdict	"x": emit([[1, 5], [2, 6]], {"match": any, "body": [each([.1, .0], _)]})	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tt179	verdict	"x": emit([[1, 5], [2, 6]], {"match": any, "body": [each([.1, .0], _)]})	{}	{"verdict":"valid","opts":{"partial":true}}
+tt180	verdict	%R = {"match": any, "body": [each([.1, .0], _)]}\n"x": emit([[1, 5], [2, 6]], %R)	{}	{"verdict":"valid"}
+tt181	verdict	%R = {"match": any, "body": [each([.1, .0], _)]}\n"x": emit([[1, 5], [2, 6]], %R)	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tt182	verdict	%R = {"match": any, "body": [each([.1, .0], _)]}\n"x": emit([[1, 5], [2, 6]], %R)	{}	{"verdict":"valid","opts":{"partial":true}}
+tt183	verdict	%R = [{"match": any, "body": [each([.1, .0], _)]}]\n"x": emit([[1, 5], [2, 6]], %R)	{}	{"verdict":"valid"}
+tt184	verdict	%R = [{"match": any, "body": [each([.1, .0], _)]}]\n"x": emit([[1, 5], [2, 6]], %R)	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tt185	verdict	%R = [{"match": any, "body": [each([.1, .0], _)]}]\n"x": emit([[1, 5], [2, 6]], %R)	{}	{"verdict":"valid","opts":{"partial":true}}
+tt186	verdict	%R = emit(_, {"match": any, "body": [each([.1, .0], _)]})\n"x": emit([[1, 5], [2, 6]], %R)	{}	{"verdict":"valid"}
+tt187	verdict	%R = emit(_, {"match": any, "body": [each([.1, .0], _)]})\n"x": emit([[1, 5], [2, 6]], %R)	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tt188	verdict	%R = emit(_, {"match": any, "body": [each([.1, .0], _)]})\n"x": emit([[1, 5], [2, 6]], %R)	{}	{"verdict":"valid","opts":{"partial":true}}
+tt189	verdict	%R = {"match": any, "body": [each([.1, .0], _)]}\n"x": emit([[1, 5], [2, 6]], %R)	{"x": [5, 1, 6, 2]}	{"verdict":"valid"}
+tt190	verdict	%R = {"match": any, "body": [each([.1, .0], _)]}\n"x": emit([[1, 5], [2, 6]], %R)	{"x": [5, 1, 6, 2]}	{"verdict":"valid","opts":{"noFill":true}}
+tt191	verdict	%R = {"match": any, "body": [each([.1, .0], _)]}\n"x": emit([[1, 5], [2, 6]], %R)	{"x": [5, 1, 6, 2]}	{"verdict":"valid","opts":{"partial":true}}
+tt192	verdict	%R = {"match": any, "body": [each([.1, .0], _)]}\n"x": emit([[1, 5], [2, 6]], %R)	{"x": [2, 6, 1, 5]}	{"verdict":"invalid"}
+tt193	verdict	%R = {"match": any, "body": [each([.1, .0], _)]}\n"x": emit([[1, 5], [2, 6]], %R)	{"x": [2, 6, 1, 5]}	{"verdict":"invalid","opts":{"noFill":true}}
+tt194	verdict	%R = {"match": any, "body": [each([.1, .0], _)]}\n"x": emit([[1, 5], [2, 6]], %R)	{"x": [2, 6, 1, 5]}	{"verdict":"invalid","opts":{"partial":true}}
+tt195	verdict	"x": emit([[1, 5], [2, 6]], {"match": any, "body": [apply(.1, {"w": _})]})	{}	{"verdict":"valid"}
+tt196	verdict	"x": emit([[1, 5], [2, 6]], {"match": any, "body": [apply(.1, {"w": _})]})	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tt197	verdict	"x": emit([[1, 5], [2, 6]], {"match": any, "body": [apply(.1, {"w": _})]})	{}	{"verdict":"valid","opts":{"partial":true}}
+tt198	verdict	%R = {"match": any, "body": [apply(.1, {"w": _})]}\n"x": emit([[1, 5], [2, 6]], %R)	{}	{"verdict":"valid"}
+tt199	verdict	%R = {"match": any, "body": [apply(.1, {"w": _})]}\n"x": emit([[1, 5], [2, 6]], %R)	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tt200	verdict	%R = {"match": any, "body": [apply(.1, {"w": _})]}\n"x": emit([[1, 5], [2, 6]], %R)	{}	{"verdict":"valid","opts":{"partial":true}}
+tt201	verdict	%R = [{"match": any, "body": [apply(.1, {"w": _})]}]\n"x": emit([[1, 5], [2, 6]], %R)	{}	{"verdict":"valid"}
+tt202	verdict	%R = [{"match": any, "body": [apply(.1, {"w": _})]}]\n"x": emit([[1, 5], [2, 6]], %R)	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tt203	verdict	%R = [{"match": any, "body": [apply(.1, {"w": _})]}]\n"x": emit([[1, 5], [2, 6]], %R)	{}	{"verdict":"valid","opts":{"partial":true}}
+tt204	verdict	%R = emit(_, {"match": any, "body": [apply(.1, {"w": _})]})\n"x": emit([[1, 5], [2, 6]], %R)	{}	{"verdict":"valid"}
+tt205	verdict	%R = emit(_, {"match": any, "body": [apply(.1, {"w": _})]})\n"x": emit([[1, 5], [2, 6]], %R)	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tt206	verdict	%R = emit(_, {"match": any, "body": [apply(.1, {"w": _})]})\n"x": emit([[1, 5], [2, 6]], %R)	{}	{"verdict":"valid","opts":{"partial":true}}
+tt207	verdict	%R = {"match": any, "body": [apply(.1, {"w": _})]}\n"x": emit([[1, 5], [2, 6]], %R)	{"x": [{"w": 5}, {"w": 6}]}	{"verdict":"valid"}
+tt208	verdict	%R = {"match": any, "body": [apply(.1, {"w": _})]}\n"x": emit([[1, 5], [2, 6]], %R)	{"x": [{"w": 5}, {"w": 6}]}	{"verdict":"valid","opts":{"noFill":true}}
+tt209	verdict	%R = {"match": any, "body": [apply(.1, {"w": _})]}\n"x": emit([[1, 5], [2, 6]], %R)	{"x": [{"w": 5}, {"w": 6}]}	{"verdict":"valid","opts":{"partial":true}}
+tt210	verdict	%R = {"match": any, "body": [apply(.1, {"w": _})]}\n"x": emit([[1, 5], [2, 6]], %R)	{"x": [{"w": 6}, {"w": 5}]}	{"verdict":"invalid"}
+tt211	verdict	%R = {"match": any, "body": [apply(.1, {"w": _})]}\n"x": emit([[1, 5], [2, 6]], %R)	{"x": [{"w": 6}, {"w": 5}]}	{"verdict":"invalid","opts":{"noFill":true}}
+tt212	verdict	%R = {"match": any, "body": [apply(.1, {"w": _})]}\n"x": emit([[1, 5], [2, 6]], %R)	{"x": [{"w": 6}, {"w": 5}]}	{"verdict":"invalid","opts":{"partial":true}}
+tt213	verdict	"x": emit([[1, 5], [2, 6]], {"match": any, "body": [filter([.0, .1], min(2))]})	{}	{"verdict":"valid"}
+tt214	verdict	"x": emit([[1, 5], [2, 6]], {"match": any, "body": [filter([.0, .1], min(2))]})	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tt215	verdict	"x": emit([[1, 5], [2, 6]], {"match": any, "body": [filter([.0, .1], min(2))]})	{}	{"verdict":"valid","opts":{"partial":true}}
+tt216	verdict	%R = {"match": any, "body": [filter([.0, .1], min(2))]}\n"x": emit([[1, 5], [2, 6]], %R)	{}	{"verdict":"valid"}
+tt217	verdict	%R = {"match": any, "body": [filter([.0, .1], min(2))]}\n"x": emit([[1, 5], [2, 6]], %R)	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tt218	verdict	%R = {"match": any, "body": [filter([.0, .1], min(2))]}\n"x": emit([[1, 5], [2, 6]], %R)	{}	{"verdict":"valid","opts":{"partial":true}}
+tt219	verdict	%R = [{"match": any, "body": [filter([.0, .1], min(2))]}]\n"x": emit([[1, 5], [2, 6]], %R)	{}	{"verdict":"valid"}
+tt220	verdict	%R = [{"match": any, "body": [filter([.0, .1], min(2))]}]\n"x": emit([[1, 5], [2, 6]], %R)	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tt221	verdict	%R = [{"match": any, "body": [filter([.0, .1], min(2))]}]\n"x": emit([[1, 5], [2, 6]], %R)	{}	{"verdict":"valid","opts":{"partial":true}}
+tt222	verdict	%R = emit(_, {"match": any, "body": [filter([.0, .1], min(2))]})\n"x": emit([[1, 5], [2, 6]], %R)	{}	{"verdict":"valid"}
+tt223	verdict	%R = emit(_, {"match": any, "body": [filter([.0, .1], min(2))]})\n"x": emit([[1, 5], [2, 6]], %R)	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tt224	verdict	%R = emit(_, {"match": any, "body": [filter([.0, .1], min(2))]})\n"x": emit([[1, 5], [2, 6]], %R)	{}	{"verdict":"valid","opts":{"partial":true}}
+tt225	verdict	%R = {"match": any, "body": [filter([.0, .1], min(2))]}\n"x": emit([[1, 5], [2, 6]], %R)	{"x": [5, 2, 6]}	{"verdict":"valid"}
+tt226	verdict	%R = {"match": any, "body": [filter([.0, .1], min(2))]}\n"x": emit([[1, 5], [2, 6]], %R)	{"x": [5, 2, 6]}	{"verdict":"valid","opts":{"noFill":true}}
+tt227	verdict	%R = {"match": any, "body": [filter([.0, .1], min(2))]}\n"x": emit([[1, 5], [2, 6]], %R)	{"x": [5, 2, 6]}	{"verdict":"valid","opts":{"partial":true}}
+tt228	verdict	%R = {"match": any, "body": [filter([.0, .1], min(2))]}\n"x": emit([[1, 5], [2, 6]], %R)	{"x": [6, 2, 5]}	{"verdict":"invalid"}
+tt229	verdict	%R = {"match": any, "body": [filter([.0, .1], min(2))]}\n"x": emit([[1, 5], [2, 6]], %R)	{"x": [6, 2, 5]}	{"verdict":"invalid","opts":{"noFill":true}}
+tt230	verdict	%R = {"match": any, "body": [filter([.0, .1], min(2))]}\n"x": emit([[1, 5], [2, 6]], %R)	{"x": [6, 2, 5]}	{"verdict":"invalid","opts":{"partial":true}}
+tt231	verdict	"x": emit([[1, 5], [2, 6]], {"match": any, "body": [emit([.1], {"match": any, "body": [_]})]})	{}	{"verdict":"valid"}
+tt232	verdict	"x": emit([[1, 5], [2, 6]], {"match": any, "body": [emit([.1], {"match": any, "body": [_]})]})	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tt233	verdict	"x": emit([[1, 5], [2, 6]], {"match": any, "body": [emit([.1], {"match": any, "body": [_]})]})	{}	{"verdict":"valid","opts":{"partial":true}}
+tt234	verdict	%R = {"match": any, "body": [emit([.1], {"match": any, "body": [_]})]}\n"x": emit([[1, 5], [2, 6]], %R)	{}	{"verdict":"valid"}
+tt235	verdict	%R = {"match": any, "body": [emit([.1], {"match": any, "body": [_]})]}\n"x": emit([[1, 5], [2, 6]], %R)	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tt236	verdict	%R = {"match": any, "body": [emit([.1], {"match": any, "body": [_]})]}\n"x": emit([[1, 5], [2, 6]], %R)	{}	{"verdict":"valid","opts":{"partial":true}}
+tt237	verdict	%R = [{"match": any, "body": [emit([.1], {"match": any, "body": [_]})]}]\n"x": emit([[1, 5], [2, 6]], %R)	{}	{"verdict":"valid"}
+tt238	verdict	%R = [{"match": any, "body": [emit([.1], {"match": any, "body": [_]})]}]\n"x": emit([[1, 5], [2, 6]], %R)	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tt239	verdict	%R = [{"match": any, "body": [emit([.1], {"match": any, "body": [_]})]}]\n"x": emit([[1, 5], [2, 6]], %R)	{}	{"verdict":"valid","opts":{"partial":true}}
+tt240	verdict	%R = emit(_, {"match": any, "body": [emit([.1], {"match": any, "body": [_]})]})\n"x": emit([[1, 5], [2, 6]], %R)	{}	{"verdict":"valid"}
+tt241	verdict	%R = emit(_, {"match": any, "body": [emit([.1], {"match": any, "body": [_]})]})\n"x": emit([[1, 5], [2, 6]], %R)	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tt242	verdict	%R = emit(_, {"match": any, "body": [emit([.1], {"match": any, "body": [_]})]})\n"x": emit([[1, 5], [2, 6]], %R)	{}	{"verdict":"valid","opts":{"partial":true}}
+tt243	verdict	%R = {"match": any, "body": [emit([.1], {"match": any, "body": [_]})]}\n"x": emit([[1, 5], [2, 6]], %R)	{"x": [5, 6]}	{"verdict":"valid"}
+tt244	verdict	%R = {"match": any, "body": [emit([.1], {"match": any, "body": [_]})]}\n"x": emit([[1, 5], [2, 6]], %R)	{"x": [5, 6]}	{"verdict":"valid","opts":{"noFill":true}}
+tt245	verdict	%R = {"match": any, "body": [emit([.1], {"match": any, "body": [_]})]}\n"x": emit([[1, 5], [2, 6]], %R)	{"x": [5, 6]}	{"verdict":"valid","opts":{"partial":true}}
+tt246	verdict	%R = {"match": any, "body": [emit([.1], {"match": any, "body": [_]})]}\n"x": emit([[1, 5], [2, 6]], %R)	{"x": [6, 5]}	{"verdict":"invalid"}
+tt247	verdict	%R = {"match": any, "body": [emit([.1], {"match": any, "body": [_]})]}\n"x": emit([[1, 5], [2, 6]], %R)	{"x": [6, 5]}	{"verdict":"invalid","opts":{"noFill":true}}
+tt248	verdict	%R = {"match": any, "body": [emit([.1], {"match": any, "body": [_]})]}\n"x": emit([[1, 5], [2, 6]], %R)	{"x": [6, 5]}	{"verdict":"invalid","opts":{"partial":true}}
+tt249	verdict	%R = {"match": any, "body": [.0]}\n"x": {"o": emit([[1, 5], [2, 6]], %R)}	{}	{"verdict":"valid"}
+tt250	verdict	%R = {"match": any, "body": [.0]}\n"x": {"o": emit([[1, 5], [2, 6]], %R)}	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tt251	verdict	%R = {"match": any, "body": [.0]}\n"x": {"o": emit([[1, 5], [2, 6]], %R)}	{}	{"verdict":"valid","opts":{"partial":true}}
+tt252	verdict	%R = {"match": any, "body": [.0]}\n"x": ({"o": emit([[1, 5], [2, 6]], %R)}) | ({"z": 1})	{}	{"verdict":"incomplete"}
+tt253	verdict	%R = {"match": any, "body": [.0]}\n"x": ({"o": emit([[1, 5], [2, 6]], %R)}) | ({"z": 1})	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tt254	verdict	%R = {"match": any, "body": [.0]}\n"x": ({"o": emit([[1, 5], [2, 6]], %R)}) | ({"z": 1})	{}	{"verdict":"valid","opts":{"partial":true}}
+tt255	verdict	%R = {"match": any, "body": [.0]}\n"x": *(emit([[1, 5], [2, 6]], %R))	{}	{"verdict":"valid"}
+tt256	verdict	%R = {"match": any, "body": [.0]}\n"x": *(emit([[1, 5], [2, 6]], %R))	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tt257	verdict	%R = {"match": any, "body": [.0]}\n"x": *(emit([[1, 5], [2, 6]], %R))	{}	{"verdict":"valid","opts":{"partial":true}}
+tt258	verdict	%R = {"match": any, "body": [.0]}\n"k": integer, "x": match($.k, 1, emit([[1, 5], [2, 6]], %R), 1)	{}	{"verdict":"incomplete"}
+tt259	verdict	%R = {"match": any, "body": [.0]}\n"k": integer, "x": match($.k, 1, emit([[1, 5], [2, 6]], %R), 1)	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tt260	verdict	%R = {"match": any, "body": [.0]}\n"k": integer, "x": match($.k, 1, emit([[1, 5], [2, 6]], %R), 1)	{}	{"verdict":"valid","opts":{"partial":true}}
+tt261	verdict	%R = {"match": any, "body": [.0]}\n"x": copy(emit([[1, 5], [2, 6]], %R))	{}	{"verdict":"valid"}
+tt262	verdict	%R = {"match": any, "body": [.0]}\n"x": copy(emit([[1, 5], [2, 6]], %R))	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tt263	verdict	%R = {"match": any, "body": [.0]}\n"x": copy(emit([[1, 5], [2, 6]], %R))	{}	{"verdict":"valid","opts":{"partial":true}}
+tt264	verdict	%R = {"match": any, "body": [.0]}\n"x": {"q": {}, &: {"o": emit([[1, 5], [2, 6]], %R)}}	{}	{"verdict":"valid"}
+tt265	verdict	%R = {"match": any, "body": [.0]}\n"x": {"q": {}, &: {"o": emit([[1, 5], [2, 6]], %R)}}	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tt266	verdict	%R = {"match": any, "body": [.0]}\n"x": {"q": {}, &: {"o": emit([[1, 5], [2, 6]], %R)}}	{}	{"verdict":"valid","opts":{"partial":true}}
+tt267	verdict	%R = {"match": any, "body": [.0]}\n"x": pack({"q": 1}, {"o": emit([[1, 5], [2, 6]], %R)})	{}	{"verdict":"valid"}
+tt268	verdict	%R = {"match": any, "body": [.0]}\n"x": pack({"q": 1}, {"o": emit([[1, 5], [2, 6]], %R)})	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tt269	verdict	%R = {"match": any, "body": [.0]}\n"x": pack({"q": 1}, {"o": emit([[1, 5], [2, 6]], %R)})	{}	{"verdict":"valid","opts":{"partial":true}}
+tt270	verdict	%R = {"match": any, "body": [.0]}\n"x": pack({"q": emit([[1, 5], [2, 6]], %R)}, _)	{}	{"verdict":"valid"}
+tt271	verdict	%R = {"match": any, "body": [.0]}\n"x": pack({"q": emit([[1, 5], [2, 6]], %R)}, _)	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tt272	verdict	%R = {"match": any, "body": [.0]}\n"x": pack({"q": emit([[1, 5], [2, 6]], %R)}, _)	{}	{"verdict":"valid","opts":{"partial":true}}
+tt273	verdict	%R = {"match": any, "body": [.0]}\n"x": emit([[[1, 5], [2, 6]]], {"match": any, "body": [emit(_, %R)]})	{}	{"verdict":"valid"}
+tt274	verdict	%R = {"match": any, "body": [.0]}\n"x": emit([[[1, 5], [2, 6]]], {"match": any, "body": [emit(_, %R)]})	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tt275	verdict	%R = {"match": any, "body": [.0]}\n"x": emit([[[1, 5], [2, 6]]], {"match": any, "body": [emit(_, %R)]})	{}	{"verdict":"valid","opts":{"partial":true}}
+tt276	verdict	%R = {"match": any, "body": [.0]}\n%U = emit([[1, 5], [2, 6]], %R)\n"x": %U	{}	{"verdict":"valid"}
+tt277	verdict	%R = {"match": any, "body": [.0]}\n%U = emit([[1, 5], [2, 6]], %R)\n"x": %U	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tt278	verdict	%R = {"match": any, "body": [.0]}\n%U = emit([[1, 5], [2, 6]], %R)\n"x": %U	{}	{"verdict":"valid","opts":{"partial":true}}
+tt279	verdict	%R = {"match": any, "body": [.0]}\n%U = {"o": emit([[1, 5], [2, 6]], %R)}\n"x": %U	{}	{"verdict":"valid"}
+tt280	verdict	%R = {"match": any, "body": [.0]}\n%U = {"o": emit([[1, 5], [2, 6]], %R)}\n"x": %U	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tt281	verdict	%R = {"match": any, "body": [.0]}\n%U = {"o": emit([[1, 5], [2, 6]], %R)}\n"x": %U	{}	{"verdict":"valid","opts":{"partial":true}}
+tt282	verdict	%R = {"match": any, "body": [pack({"q": .0}, 1)]}\n"x": {"o": emit([[1, 5], [2, 6]], %R)}	{}	{"verdict":"valid"}
+tt283	verdict	%R = {"match": any, "body": [pack({"q": .0}, 1)]}\n"x": {"o": emit([[1, 5], [2, 6]], %R)}	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tt284	verdict	%R = {"match": any, "body": [pack({"q": .0}, 1)]}\n"x": {"o": emit([[1, 5], [2, 6]], %R)}	{}	{"verdict":"valid","opts":{"partial":true}}
+tt285	verdict	%R = {"match": any, "body": [pack({"q": .0}, 1)]}\n"x": ({"o": emit([[1, 5], [2, 6]], %R)}) | ({"z": 1})	{}	{"verdict":"incomplete"}
+tt286	verdict	%R = {"match": any, "body": [pack({"q": .0}, 1)]}\n"x": ({"o": emit([[1, 5], [2, 6]], %R)}) | ({"z": 1})	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tt287	verdict	%R = {"match": any, "body": [pack({"q": .0}, 1)]}\n"x": ({"o": emit([[1, 5], [2, 6]], %R)}) | ({"z": 1})	{}	{"verdict":"valid","opts":{"partial":true}}
+tt288	verdict	%R = {"match": any, "body": [pack({"q": .0}, 1)]}\n"x": *(emit([[1, 5], [2, 6]], %R))	{}	{"verdict":"valid"}
+tt289	verdict	%R = {"match": any, "body": [pack({"q": .0}, 1)]}\n"x": *(emit([[1, 5], [2, 6]], %R))	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tt290	verdict	%R = {"match": any, "body": [pack({"q": .0}, 1)]}\n"x": *(emit([[1, 5], [2, 6]], %R))	{}	{"verdict":"valid","opts":{"partial":true}}
+tt291	verdict	%R = {"match": any, "body": [pack({"q": .0}, 1)]}\n"k": integer, "x": match($.k, 1, emit([[1, 5], [2, 6]], %R), 1)	{}	{"verdict":"incomplete"}
+tt292	verdict	%R = {"match": any, "body": [pack({"q": .0}, 1)]}\n"k": integer, "x": match($.k, 1, emit([[1, 5], [2, 6]], %R), 1)	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tt293	verdict	%R = {"match": any, "body": [pack({"q": .0}, 1)]}\n"k": integer, "x": match($.k, 1, emit([[1, 5], [2, 6]], %R), 1)	{}	{"verdict":"valid","opts":{"partial":true}}
+tt294	verdict	%R = {"match": any, "body": [pack({"q": .0}, 1)]}\n"x": copy(emit([[1, 5], [2, 6]], %R))	{}	{"verdict":"valid"}
+tt295	verdict	%R = {"match": any, "body": [pack({"q": .0}, 1)]}\n"x": copy(emit([[1, 5], [2, 6]], %R))	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tt296	verdict	%R = {"match": any, "body": [pack({"q": .0}, 1)]}\n"x": copy(emit([[1, 5], [2, 6]], %R))	{}	{"verdict":"valid","opts":{"partial":true}}
+tt297	verdict	%R = {"match": any, "body": [pack({"q": .0}, 1)]}\n"x": {"q": {}, &: {"o": emit([[1, 5], [2, 6]], %R)}}	{}	{"verdict":"valid"}
+tt298	verdict	%R = {"match": any, "body": [pack({"q": .0}, 1)]}\n"x": {"q": {}, &: {"o": emit([[1, 5], [2, 6]], %R)}}	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tt299	verdict	%R = {"match": any, "body": [pack({"q": .0}, 1)]}\n"x": {"q": {}, &: {"o": emit([[1, 5], [2, 6]], %R)}}	{}	{"verdict":"valid","opts":{"partial":true}}
+tt300	verdict	%R = {"match": any, "body": [pack({"q": .0}, 1)]}\n"x": pack({"q": 1}, {"o": emit([[1, 5], [2, 6]], %R)})	{}	{"verdict":"valid"}
+tt301	verdict	%R = {"match": any, "body": [pack({"q": .0}, 1)]}\n"x": pack({"q": 1}, {"o": emit([[1, 5], [2, 6]], %R)})	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tt302	verdict	%R = {"match": any, "body": [pack({"q": .0}, 1)]}\n"x": pack({"q": 1}, {"o": emit([[1, 5], [2, 6]], %R)})	{}	{"verdict":"valid","opts":{"partial":true}}
+tt303	verdict	%R = {"match": any, "body": [pack({"q": .0}, 1)]}\n"x": pack({"q": emit([[1, 5], [2, 6]], %R)}, _)	{}	{"verdict":"valid"}
+tt304	verdict	%R = {"match": any, "body": [pack({"q": .0}, 1)]}\n"x": pack({"q": emit([[1, 5], [2, 6]], %R)}, _)	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tt305	verdict	%R = {"match": any, "body": [pack({"q": .0}, 1)]}\n"x": pack({"q": emit([[1, 5], [2, 6]], %R)}, _)	{}	{"verdict":"valid","opts":{"partial":true}}
+tt306	verdict	%R = {"match": any, "body": [pack({"q": .0}, 1)]}\n"x": emit([[[1, 5], [2, 6]]], {"match": any, "body": [emit(_, %R)]})	{}	{"verdict":"valid"}
+tt307	verdict	%R = {"match": any, "body": [pack({"q": .0}, 1)]}\n"x": emit([[[1, 5], [2, 6]]], {"match": any, "body": [emit(_, %R)]})	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tt308	verdict	%R = {"match": any, "body": [pack({"q": .0}, 1)]}\n"x": emit([[[1, 5], [2, 6]]], {"match": any, "body": [emit(_, %R)]})	{}	{"verdict":"valid","opts":{"partial":true}}
+tt309	verdict	%R = {"match": any, "body": [pack({"q": .0}, 1)]}\n%U = emit([[1, 5], [2, 6]], %R)\n"x": %U	{}	{"verdict":"valid"}
+tt310	verdict	%R = {"match": any, "body": [pack({"q": .0}, 1)]}\n%U = emit([[1, 5], [2, 6]], %R)\n"x": %U	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tt311	verdict	%R = {"match": any, "body": [pack({"q": .0}, 1)]}\n%U = emit([[1, 5], [2, 6]], %R)\n"x": %U	{}	{"verdict":"valid","opts":{"partial":true}}
+tt312	verdict	%R = {"match": any, "body": [pack({"q": .0}, 1)]}\n%U = {"o": emit([[1, 5], [2, 6]], %R)}\n"x": %U	{}	{"verdict":"valid"}
+tt313	verdict	%R = {"match": any, "body": [pack({"q": .0}, 1)]}\n%U = {"o": emit([[1, 5], [2, 6]], %R)}\n"x": %U	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tt314	verdict	%R = {"match": any, "body": [pack({"q": .0}, 1)]}\n%U = {"o": emit([[1, 5], [2, 6]], %R)}\n"x": %U	{}	{"verdict":"valid","opts":{"partial":true}}
+tt315	verdict	%R = {"match": any, "body": [sum([.0, 1])]}\n"x": {"o": emit([[1, 5], [2, 6]], %R)}	{}	{"verdict":"valid"}
+tt316	verdict	%R = {"match": any, "body": [sum([.0, 1])]}\n"x": {"o": emit([[1, 5], [2, 6]], %R)}	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tt317	verdict	%R = {"match": any, "body": [sum([.0, 1])]}\n"x": {"o": emit([[1, 5], [2, 6]], %R)}	{}	{"verdict":"valid","opts":{"partial":true}}
+tt318	verdict	%R = {"match": any, "body": [sum([.0, 1])]}\n"x": ({"o": emit([[1, 5], [2, 6]], %R)}) | ({"z": 1})	{}	{"verdict":"incomplete"}
+tt319	verdict	%R = {"match": any, "body": [sum([.0, 1])]}\n"x": ({"o": emit([[1, 5], [2, 6]], %R)}) | ({"z": 1})	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tt320	verdict	%R = {"match": any, "body": [sum([.0, 1])]}\n"x": ({"o": emit([[1, 5], [2, 6]], %R)}) | ({"z": 1})	{}	{"verdict":"valid","opts":{"partial":true}}
+tt321	verdict	%R = {"match": any, "body": [sum([.0, 1])]}\n"x": *(emit([[1, 5], [2, 6]], %R))	{}	{"verdict":"valid"}
+tt322	verdict	%R = {"match": any, "body": [sum([.0, 1])]}\n"x": *(emit([[1, 5], [2, 6]], %R))	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tt323	verdict	%R = {"match": any, "body": [sum([.0, 1])]}\n"x": *(emit([[1, 5], [2, 6]], %R))	{}	{"verdict":"valid","opts":{"partial":true}}
+tt324	verdict	%R = {"match": any, "body": [sum([.0, 1])]}\n"k": integer, "x": match($.k, 1, emit([[1, 5], [2, 6]], %R), 1)	{}	{"verdict":"incomplete"}
+tt325	verdict	%R = {"match": any, "body": [sum([.0, 1])]}\n"k": integer, "x": match($.k, 1, emit([[1, 5], [2, 6]], %R), 1)	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tt326	verdict	%R = {"match": any, "body": [sum([.0, 1])]}\n"k": integer, "x": match($.k, 1, emit([[1, 5], [2, 6]], %R), 1)	{}	{"verdict":"valid","opts":{"partial":true}}
+tt327	verdict	%R = {"match": any, "body": [sum([.0, 1])]}\n"x": copy(emit([[1, 5], [2, 6]], %R))	{}	{"verdict":"valid"}
+tt328	verdict	%R = {"match": any, "body": [sum([.0, 1])]}\n"x": copy(emit([[1, 5], [2, 6]], %R))	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tt329	verdict	%R = {"match": any, "body": [sum([.0, 1])]}\n"x": copy(emit([[1, 5], [2, 6]], %R))	{}	{"verdict":"valid","opts":{"partial":true}}
+tt330	verdict	%R = {"match": any, "body": [sum([.0, 1])]}\n"x": {"q": {}, &: {"o": emit([[1, 5], [2, 6]], %R)}}	{}	{"verdict":"valid"}
+tt331	verdict	%R = {"match": any, "body": [sum([.0, 1])]}\n"x": {"q": {}, &: {"o": emit([[1, 5], [2, 6]], %R)}}	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tt332	verdict	%R = {"match": any, "body": [sum([.0, 1])]}\n"x": {"q": {}, &: {"o": emit([[1, 5], [2, 6]], %R)}}	{}	{"verdict":"valid","opts":{"partial":true}}
+tt333	verdict	%R = {"match": any, "body": [sum([.0, 1])]}\n"x": pack({"q": 1}, {"o": emit([[1, 5], [2, 6]], %R)})	{}	{"verdict":"valid"}
+tt334	verdict	%R = {"match": any, "body": [sum([.0, 1])]}\n"x": pack({"q": 1}, {"o": emit([[1, 5], [2, 6]], %R)})	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tt335	verdict	%R = {"match": any, "body": [sum([.0, 1])]}\n"x": pack({"q": 1}, {"o": emit([[1, 5], [2, 6]], %R)})	{}	{"verdict":"valid","opts":{"partial":true}}
+tt336	verdict	%R = {"match": any, "body": [sum([.0, 1])]}\n"x": pack({"q": emit([[1, 5], [2, 6]], %R)}, _)	{}	{"verdict":"valid"}
+tt337	verdict	%R = {"match": any, "body": [sum([.0, 1])]}\n"x": pack({"q": emit([[1, 5], [2, 6]], %R)}, _)	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tt338	verdict	%R = {"match": any, "body": [sum([.0, 1])]}\n"x": pack({"q": emit([[1, 5], [2, 6]], %R)}, _)	{}	{"verdict":"valid","opts":{"partial":true}}
+tt339	verdict	%R = {"match": any, "body": [sum([.0, 1])]}\n"x": emit([[[1, 5], [2, 6]]], {"match": any, "body": [emit(_, %R)]})	{}	{"verdict":"valid"}
+tt340	verdict	%R = {"match": any, "body": [sum([.0, 1])]}\n"x": emit([[[1, 5], [2, 6]]], {"match": any, "body": [emit(_, %R)]})	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tt341	verdict	%R = {"match": any, "body": [sum([.0, 1])]}\n"x": emit([[[1, 5], [2, 6]]], {"match": any, "body": [emit(_, %R)]})	{}	{"verdict":"valid","opts":{"partial":true}}
+tt342	verdict	%R = {"match": any, "body": [sum([.0, 1])]}\n%U = emit([[1, 5], [2, 6]], %R)\n"x": %U	{}	{"verdict":"valid"}
+tt343	verdict	%R = {"match": any, "body": [sum([.0, 1])]}\n%U = emit([[1, 5], [2, 6]], %R)\n"x": %U	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tt344	verdict	%R = {"match": any, "body": [sum([.0, 1])]}\n%U = emit([[1, 5], [2, 6]], %R)\n"x": %U	{}	{"verdict":"valid","opts":{"partial":true}}
+tt345	verdict	%R = {"match": any, "body": [sum([.0, 1])]}\n%U = {"o": emit([[1, 5], [2, 6]], %R)}\n"x": %U	{}	{"verdict":"valid"}
+tt346	verdict	%R = {"match": any, "body": [sum([.0, 1])]}\n%U = {"o": emit([[1, 5], [2, 6]], %R)}\n"x": %U	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tt347	verdict	%R = {"match": any, "body": [sum([.0, 1])]}\n%U = {"o": emit([[1, 5], [2, 6]], %R)}\n"x": %U	{}	{"verdict":"valid","opts":{"partial":true}}
+tt348	verdict	%R = {"match": any, "body": [.0]}\n"k": integer, "x": match($.k, 1, emit([[1, 5], [2, 6]], %R), 1)	{"k": 1}	{"verdict":"valid"}
+tt349	verdict	%R = {"match": any, "body": [.0]}\n"k": integer, "x": match($.k, 1, emit([[1, 5], [2, 6]], %R), 1)	{"k": 1}	{"verdict":"incomplete","opts":{"noFill":true}}
+tt350	verdict	%R = {"match": any, "body": [.0]}\n"k": integer, "x": match($.k, 1, emit([[1, 5], [2, 6]], %R), 1)	{"k": 1}	{"verdict":"valid","opts":{"partial":true}}
+tt351	verdict	%R = {"match": any, "body": [.0]}\n"k": integer, "x": match($.k, 1, emit([[1, 5], [2, 6]], %R), 1)	{"k": 2}	{"verdict":"valid"}
+tt352	verdict	%R = {"match": any, "body": [.0]}\n"k": integer, "x": match($.k, 1, emit([[1, 5], [2, 6]], %R), 1)	{"k": 2}	{"verdict":"incomplete","opts":{"noFill":true}}
+tt353	verdict	%R = {"match": any, "body": [.0]}\n"k": integer, "x": match($.k, 1, emit([[1, 5], [2, 6]], %R), 1)	{"k": 2}	{"verdict":"valid","opts":{"partial":true}}
+tt354	verdict	%R = {"match": any, "body": [7]}\n"x": pack({"q": emit([[1, 5], [2, 6]], %R)}, _)	{}	{"verdict":"valid"}
+tt355	verdict	%R = {"match": any, "body": [7]}\n"x": pack({"q": emit([[1, 5], [2, 6]], %R)}, _)	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tt356	verdict	%R = {"match": any, "body": [7]}\n"x": pack({"q": emit([[1, 5], [2, 6]], %R)}, _)	{}	{"verdict":"valid","opts":{"partial":true}}
+tt357	verdict	%R = {"match": any, "body": [7]}\n"x": pack({"q": emit([[1, 5], [2, 6]], %R)}, _)	{"x": {"q": [7, 7]}}	{"verdict":"valid"}
+tt358	verdict	%R = {"match": any, "body": [7]}\n"x": pack({"q": emit([[1, 5], [2, 6]], %R)}, _)	{"x": {"q": [7, 7]}}	{"verdict":"valid","opts":{"noFill":true}}
+tt359	verdict	%R = {"match": any, "body": [7]}\n"x": pack({"q": emit([[1, 5], [2, 6]], %R)}, _)	{"x": {"q": [7, 7]}}	{"verdict":"valid","opts":{"partial":true}}
+tt360	verdict	%R = {"match": any, "body": [7]}\n"x": pack({"q": emit([[1, 5], [2, 6]], %R)}, _)	{"x": {"q": [7, 9]}}	{"verdict":"invalid"}
+tt361	verdict	%R = {"match": any, "body": [7]}\n"x": pack({"q": emit([[1, 5], [2, 6]], %R)}, _)	{"x": {"q": [7, 9]}}	{"verdict":"invalid","opts":{"noFill":true}}
+tt362	verdict	%R = {"match": any, "body": [7]}\n"x": pack({"q": emit([[1, 5], [2, 6]], %R)}, _)	{"x": {"q": [7, 9]}}	{"verdict":"invalid","opts":{"partial":true}}
+tt363	verdict	%R = {"match": any, "body": [7]}\n"x": each(emit([[1, 5], [2, 6]], %R), _)	{}	{"verdict":"valid"}
+tt364	verdict	%R = {"match": any, "body": [7]}\n"x": each(emit([[1, 5], [2, 6]], %R), _)	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tt365	verdict	%R = {"match": any, "body": [7]}\n"x": each(emit([[1, 5], [2, 6]], %R), _)	{}	{"verdict":"valid","opts":{"partial":true}}
+tt366	verdict	%R = {"match": any, "body": [7]}\n"x": each(emit([[1, 5], [2, 6]], %R), _)	{"x": [7, 7]}	{"verdict":"valid"}
+tt367	verdict	%R = {"match": any, "body": [7]}\n"x": each(emit([[1, 5], [2, 6]], %R), _)	{"x": [7, 7]}	{"verdict":"valid","opts":{"noFill":true}}
+tt368	verdict	%R = {"match": any, "body": [7]}\n"x": each(emit([[1, 5], [2, 6]], %R), _)	{"x": [7, 7]}	{"verdict":"valid","opts":{"partial":true}}
+tt369	verdict	%R = {"match": any, "body": [7]}\n"x": each(emit([[1, 5], [2, 6]], %R), _)	{"x": [7, 9]}	{"verdict":"invalid"}
+tt370	verdict	%R = {"match": any, "body": [7]}\n"x": each(emit([[1, 5], [2, 6]], %R), _)	{"x": [7, 9]}	{"verdict":"invalid","opts":{"noFill":true}}
+tt371	verdict	%R = {"match": any, "body": [7]}\n"x": each(emit([[1, 5], [2, 6]], %R), _)	{"x": [7, 9]}	{"verdict":"invalid","opts":{"partial":true}}
+tt372	verdict	%R = {"match": any, "body": [7]}\n"x": apply(emit([[1, 5], [2, 6]], %R), {"w": _})	{}	{"verdict":"valid"}
+tt373	verdict	%R = {"match": any, "body": [7]}\n"x": apply(emit([[1, 5], [2, 6]], %R), {"w": _})	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tt374	verdict	%R = {"match": any, "body": [7]}\n"x": apply(emit([[1, 5], [2, 6]], %R), {"w": _})	{}	{"verdict":"valid","opts":{"partial":true}}
+tt375	verdict	%R = {"match": any, "body": [7]}\n"x": apply(emit([[1, 5], [2, 6]], %R), {"w": _})	{"x": {"w": [7, 7]}}	{"verdict":"valid"}
+tt376	verdict	%R = {"match": any, "body": [7]}\n"x": apply(emit([[1, 5], [2, 6]], %R), {"w": _})	{"x": {"w": [7, 7]}}	{"verdict":"valid","opts":{"noFill":true}}
+tt377	verdict	%R = {"match": any, "body": [7]}\n"x": apply(emit([[1, 5], [2, 6]], %R), {"w": _})	{"x": {"w": [7, 7]}}	{"verdict":"valid","opts":{"partial":true}}
+tt378	verdict	%R = {"match": any, "body": [7]}\n"x": apply(emit([[1, 5], [2, 6]], %R), {"w": _})	{"x": {"w": [7, 9]}}	{"verdict":"invalid"}
+tt379	verdict	%R = {"match": any, "body": [7]}\n"x": apply(emit([[1, 5], [2, 6]], %R), {"w": _})	{"x": {"w": [7, 9]}}	{"verdict":"invalid","opts":{"noFill":true}}
+tt380	verdict	%R = {"match": any, "body": [7]}\n"x": apply(emit([[1, 5], [2, 6]], %R), {"w": _})	{"x": {"w": [7, 9]}}	{"verdict":"invalid","opts":{"partial":true}}
+tt381	verdict	%R = {"match": any, "body": [7]}\n"x": filter(emit([[1, 5], [2, 6]], %R), integer)	{}	{"verdict":"valid"}
+tt382	verdict	%R = {"match": any, "body": [7]}\n"x": filter(emit([[1, 5], [2, 6]], %R), integer)	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tt383	verdict	%R = {"match": any, "body": [7]}\n"x": filter(emit([[1, 5], [2, 6]], %R), integer)	{}	{"verdict":"valid","opts":{"partial":true}}
+tt384	verdict	%R = {"match": any, "body": [7]}\n"x": filter(emit([[1, 5], [2, 6]], %R), integer)	{"x": [7, 7]}	{"verdict":"valid"}
+tt385	verdict	%R = {"match": any, "body": [7]}\n"x": filter(emit([[1, 5], [2, 6]], %R), integer)	{"x": [7, 7]}	{"verdict":"valid","opts":{"noFill":true}}
+tt386	verdict	%R = {"match": any, "body": [7]}\n"x": filter(emit([[1, 5], [2, 6]], %R), integer)	{"x": [7, 7]}	{"verdict":"valid","opts":{"partial":true}}
+tt387	verdict	%R = {"match": any, "body": [7]}\n"x": filter(emit([[1, 5], [2, 6]], %R), integer)	{"x": [7, 9]}	{"verdict":"invalid"}
+tt388	verdict	%R = {"match": any, "body": [7]}\n"x": filter(emit([[1, 5], [2, 6]], %R), integer)	{"x": [7, 9]}	{"verdict":"invalid","opts":{"noFill":true}}
+tt389	verdict	%R = {"match": any, "body": [7]}\n"x": filter(emit([[1, 5], [2, 6]], %R), integer)	{"x": [7, 9]}	{"verdict":"invalid","opts":{"partial":true}}
+tt390	verdict	%R = {"match": any, "body": [7]}\n"x": emit(emit([[1, 5], [2, 6]], %R), {"match": any, "body": [_]})	{}	{"verdict":"valid"}
+tt391	verdict	%R = {"match": any, "body": [7]}\n"x": emit(emit([[1, 5], [2, 6]], %R), {"match": any, "body": [_]})	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tt392	verdict	%R = {"match": any, "body": [7]}\n"x": emit(emit([[1, 5], [2, 6]], %R), {"match": any, "body": [_]})	{}	{"verdict":"valid","opts":{"partial":true}}
+tt393	verdict	%R = {"match": any, "body": [7]}\n"x": emit(emit([[1, 5], [2, 6]], %R), {"match": any, "body": [_]})	{"x": [7, 7]}	{"verdict":"valid"}
+tt394	verdict	%R = {"match": any, "body": [7]}\n"x": emit(emit([[1, 5], [2, 6]], %R), {"match": any, "body": [_]})	{"x": [7, 7]}	{"verdict":"valid","opts":{"noFill":true}}
+tt395	verdict	%R = {"match": any, "body": [7]}\n"x": emit(emit([[1, 5], [2, 6]], %R), {"match": any, "body": [_]})	{"x": [7, 7]}	{"verdict":"valid","opts":{"partial":true}}
+tt396	verdict	%R = {"match": any, "body": [7]}\n"x": emit(emit([[1, 5], [2, 6]], %R), {"match": any, "body": [_]})	{"x": [7, 9]}	{"verdict":"invalid"}
+tt397	verdict	%R = {"match": any, "body": [7]}\n"x": emit(emit([[1, 5], [2, 6]], %R), {"match": any, "body": [_]})	{"x": [7, 9]}	{"verdict":"invalid","opts":{"noFill":true}}
+tt398	verdict	%R = {"match": any, "body": [7]}\n"x": emit(emit([[1, 5], [2, 6]], %R), {"match": any, "body": [_]})	{"x": [7, 9]}	{"verdict":"invalid","opts":{"partial":true}}
+tt399	verdict	%R = {"match": any, "body": [7]}\n"x": least(emit([[1, 5], [2, 6]], %R))	{}	{"verdict":"valid"}
+tt400	verdict	%R = {"match": any, "body": [7]}\n"x": least(emit([[1, 5], [2, 6]], %R))	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tt401	verdict	%R = {"match": any, "body": [7]}\n"x": least(emit([[1, 5], [2, 6]], %R))	{}	{"verdict":"valid","opts":{"partial":true}}
+tt402	verdict	%R = {"match": any, "body": [7]}\n"x": least(emit([[1, 5], [2, 6]], %R))	{"x": 7}	{"verdict":"valid"}
+tt403	verdict	%R = {"match": any, "body": [7]}\n"x": least(emit([[1, 5], [2, 6]], %R))	{"x": 7}	{"verdict":"valid","opts":{"noFill":true}}
+tt404	verdict	%R = {"match": any, "body": [7]}\n"x": least(emit([[1, 5], [2, 6]], %R))	{"x": 7}	{"verdict":"valid","opts":{"partial":true}}
+tt405	verdict	%R = {"match": any, "body": [7]}\n"x": least(emit([[1, 5], [2, 6]], %R))	{"x": 9}	{"verdict":"invalid"}
+tt406	verdict	%R = {"match": any, "body": [7]}\n"x": least(emit([[1, 5], [2, 6]], %R))	{"x": 9}	{"verdict":"invalid","opts":{"noFill":true}}
+tt407	verdict	%R = {"match": any, "body": [7]}\n"x": least(emit([[1, 5], [2, 6]], %R))	{"x": 9}	{"verdict":"invalid","opts":{"partial":true}}
+tt408	verdict	%R = {"match": any, "body": [7]}\n"x": greatest(emit([[1, 5], [2, 6]], %R))	{}	{"verdict":"valid"}
+tt409	verdict	%R = {"match": any, "body": [7]}\n"x": greatest(emit([[1, 5], [2, 6]], %R))	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tt410	verdict	%R = {"match": any, "body": [7]}\n"x": greatest(emit([[1, 5], [2, 6]], %R))	{}	{"verdict":"valid","opts":{"partial":true}}
+tt411	verdict	%R = {"match": any, "body": [7]}\n"x": greatest(emit([[1, 5], [2, 6]], %R))	{"x": 7}	{"verdict":"valid"}
+tt412	verdict	%R = {"match": any, "body": [7]}\n"x": greatest(emit([[1, 5], [2, 6]], %R))	{"x": 7}	{"verdict":"valid","opts":{"noFill":true}}
+tt413	verdict	%R = {"match": any, "body": [7]}\n"x": greatest(emit([[1, 5], [2, 6]], %R))	{"x": 7}	{"verdict":"valid","opts":{"partial":true}}
+tt414	verdict	%R = {"match": any, "body": [7]}\n"x": greatest(emit([[1, 5], [2, 6]], %R))	{"x": 9}	{"verdict":"invalid"}
+tt415	verdict	%R = {"match": any, "body": [7]}\n"x": greatest(emit([[1, 5], [2, 6]], %R))	{"x": 9}	{"verdict":"invalid","opts":{"noFill":true}}
+tt416	verdict	%R = {"match": any, "body": [7]}\n"x": greatest(emit([[1, 5], [2, 6]], %R))	{"x": 9}	{"verdict":"invalid","opts":{"partial":true}}
+tt417	verdict	%R = {"match": any, "body": [7]}\n"x": sort(emit([[1, 5], [2, 6]], %R))	{}	{"verdict":"valid"}
+tt418	verdict	%R = {"match": any, "body": [7]}\n"x": sort(emit([[1, 5], [2, 6]], %R))	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tt419	verdict	%R = {"match": any, "body": [7]}\n"x": sort(emit([[1, 5], [2, 6]], %R))	{}	{"verdict":"valid","opts":{"partial":true}}
+tt420	verdict	%R = {"match": any, "body": [7]}\n"x": sort(emit([[1, 5], [2, 6]], %R))	{"x": [7, 7]}	{"verdict":"valid"}
+tt421	verdict	%R = {"match": any, "body": [7]}\n"x": sort(emit([[1, 5], [2, 6]], %R))	{"x": [7, 7]}	{"verdict":"valid","opts":{"noFill":true}}
+tt422	verdict	%R = {"match": any, "body": [7]}\n"x": sort(emit([[1, 5], [2, 6]], %R))	{"x": [7, 7]}	{"verdict":"valid","opts":{"partial":true}}
+tt423	verdict	%R = {"match": any, "body": [7]}\n"x": sort(emit([[1, 5], [2, 6]], %R))	{"x": [7, 9]}	{"verdict":"invalid"}
+tt424	verdict	%R = {"match": any, "body": [7]}\n"x": sort(emit([[1, 5], [2, 6]], %R))	{"x": [7, 9]}	{"verdict":"invalid","opts":{"noFill":true}}
+tt425	verdict	%R = {"match": any, "body": [7]}\n"x": sort(emit([[1, 5], [2, 6]], %R))	{"x": [7, 9]}	{"verdict":"invalid","opts":{"partial":true}}
+tt426	verdict	%R = {"match": any, "body": [7]}\n"x": at(emit([[1, 5], [2, 6]], %R), 0)	{}	{"verdict":"valid"}
+tt427	verdict	%R = {"match": any, "body": [7]}\n"x": at(emit([[1, 5], [2, 6]], %R), 0)	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tt428	verdict	%R = {"match": any, "body": [7]}\n"x": at(emit([[1, 5], [2, 6]], %R), 0)	{}	{"verdict":"valid","opts":{"partial":true}}
+tt429	verdict	%R = {"match": any, "body": [7]}\n"x": at(emit([[1, 5], [2, 6]], %R), 0)	{"x": 7}	{"verdict":"valid"}
+tt430	verdict	%R = {"match": any, "body": [7]}\n"x": at(emit([[1, 5], [2, 6]], %R), 0)	{"x": 7}	{"verdict":"valid","opts":{"noFill":true}}
+tt431	verdict	%R = {"match": any, "body": [7]}\n"x": at(emit([[1, 5], [2, 6]], %R), 0)	{"x": 7}	{"verdict":"valid","opts":{"partial":true}}
+tt432	verdict	%R = {"match": any, "body": [7]}\n"x": at(emit([[1, 5], [2, 6]], %R), 0)	{"x": 9}	{"verdict":"invalid"}
+tt433	verdict	%R = {"match": any, "body": [7]}\n"x": at(emit([[1, 5], [2, 6]], %R), 0)	{"x": 9}	{"verdict":"invalid","opts":{"noFill":true}}
+tt434	verdict	%R = {"match": any, "body": [7]}\n"x": at(emit([[1, 5], [2, 6]], %R), 0)	{"x": 9}	{"verdict":"invalid","opts":{"partial":true}}
+tt435	verdict	%R = {"match": any, "body": [7]}\n"x": match(emit([[1, 5], [2, 6]], %R), 1, 3, 2)	{}	{"verdict":"valid"}
+tt436	verdict	%R = {"match": any, "body": [7]}\n"x": match(emit([[1, 5], [2, 6]], %R), 1, 3, 2)	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tt437	verdict	%R = {"match": any, "body": [7]}\n"x": match(emit([[1, 5], [2, 6]], %R), 1, 3, 2)	{}	{"verdict":"valid","opts":{"partial":true}}
+tt438	verdict	%R = {"match": any, "body": [7]}\n"x": match(emit([[1, 5], [2, 6]], %R), 1, 3, 2)	{"x": 2}	{"verdict":"valid"}
+tt439	verdict	%R = {"match": any, "body": [7]}\n"x": match(emit([[1, 5], [2, 6]], %R), 1, 3, 2)	{"x": 2}	{"verdict":"valid","opts":{"noFill":true}}
+tt440	verdict	%R = {"match": any, "body": [7]}\n"x": match(emit([[1, 5], [2, 6]], %R), 1, 3, 2)	{"x": 2}	{"verdict":"valid","opts":{"partial":true}}
+tt441	verdict	%R = {"match": any, "body": [7]}\n"x": match(emit([[1, 5], [2, 6]], %R), 1, 3, 2)	{"x": 3}	{"verdict":"invalid"}
+tt442	verdict	%R = {"match": any, "body": [7]}\n"x": match(emit([[1, 5], [2, 6]], %R), 1, 3, 2)	{"x": 3}	{"verdict":"invalid","opts":{"noFill":true}}
+tt443	verdict	%R = {"match": any, "body": [7]}\n"x": match(emit([[1, 5], [2, 6]], %R), 1, 3, 2)	{"x": 3}	{"verdict":"invalid","opts":{"partial":true}}
+tt444	verdict	%R = {"match": any, "body": [7]}\n"x": each(copy(emit([[1, 5], [2, 6]], %R)), _)	{}	{"verdict":"valid"}
+tt445	verdict	%R = {"match": any, "body": [7]}\n"x": each(copy(emit([[1, 5], [2, 6]], %R)), _)	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tt446	verdict	%R = {"match": any, "body": [7]}\n"x": each(copy(emit([[1, 5], [2, 6]], %R)), _)	{}	{"verdict":"valid","opts":{"partial":true}}
+tt447	verdict	%R = {"match": any, "body": [7]}\n"x": each(copy(emit([[1, 5], [2, 6]], %R)), _)	{"x": [7, 7]}	{"verdict":"valid"}
+tt448	verdict	%R = {"match": any, "body": [7]}\n"x": each(copy(emit([[1, 5], [2, 6]], %R)), _)	{"x": [7, 7]}	{"verdict":"valid","opts":{"noFill":true}}
+tt449	verdict	%R = {"match": any, "body": [7]}\n"x": each(copy(emit([[1, 5], [2, 6]], %R)), _)	{"x": [7, 7]}	{"verdict":"valid","opts":{"partial":true}}
+tt450	verdict	%R = {"match": any, "body": [7]}\n"x": each(copy(emit([[1, 5], [2, 6]], %R)), _)	{"x": [7, 9]}	{"verdict":"invalid"}
+tt451	verdict	%R = {"match": any, "body": [7]}\n"x": each(copy(emit([[1, 5], [2, 6]], %R)), _)	{"x": [7, 9]}	{"verdict":"invalid","opts":{"noFill":true}}
+tt452	verdict	%R = {"match": any, "body": [7]}\n"x": each(copy(emit([[1, 5], [2, 6]], %R)), _)	{"x": [7, 9]}	{"verdict":"invalid","opts":{"partial":true}}
+tt453	verdict	%R = {"match": any, "body": [7]}\n"x": pack({"q": each(emit([[1, 5], [2, 6]], %R), _)}, _)	{}	{"verdict":"valid"}
+tt454	verdict	%R = {"match": any, "body": [7]}\n"x": pack({"q": each(emit([[1, 5], [2, 6]], %R), _)}, _)	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tt455	verdict	%R = {"match": any, "body": [7]}\n"x": pack({"q": each(emit([[1, 5], [2, 6]], %R), _)}, _)	{}	{"verdict":"valid","opts":{"partial":true}}
+tt456	verdict	%R = {"match": any, "body": [7]}\n"x": pack({"q": each(emit([[1, 5], [2, 6]], %R), _)}, _)	{"x": {"q": [7, 7]}}	{"verdict":"valid"}
+tt457	verdict	%R = {"match": any, "body": [7]}\n"x": pack({"q": each(emit([[1, 5], [2, 6]], %R), _)}, _)	{"x": {"q": [7, 7]}}	{"verdict":"valid","opts":{"noFill":true}}
+tt458	verdict	%R = {"match": any, "body": [7]}\n"x": pack({"q": each(emit([[1, 5], [2, 6]], %R), _)}, _)	{"x": {"q": [7, 7]}}	{"verdict":"valid","opts":{"partial":true}}
+tt459	verdict	%R = {"match": any, "body": [7]}\n"x": pack({"q": each(emit([[1, 5], [2, 6]], %R), _)}, _)	{"x": {"q": [7, 9]}}	{"verdict":"invalid"}
+tt460	verdict	%R = {"match": any, "body": [7]}\n"x": pack({"q": each(emit([[1, 5], [2, 6]], %R), _)}, _)	{"x": {"q": [7, 9]}}	{"verdict":"invalid","opts":{"noFill":true}}
+tt461	verdict	%R = {"match": any, "body": [7]}\n"x": pack({"q": each(emit([[1, 5], [2, 6]], %R), _)}, _)	{"x": {"q": [7, 9]}}	{"verdict":"invalid","opts":{"partial":true}}
+tt462	verdict	%R = {"match": any, "body": [.0]}\n"x": pack({"q": emit([[1, 5], [2, 6]], %R)}, _)	{}	{"verdict":"valid"}
+tt463	verdict	%R = {"match": any, "body": [.0]}\n"x": pack({"q": emit([[1, 5], [2, 6]], %R)}, _)	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tt464	verdict	%R = {"match": any, "body": [.0]}\n"x": pack({"q": emit([[1, 5], [2, 6]], %R)}, _)	{}	{"verdict":"valid","opts":{"partial":true}}
+tt465	verdict	%R = {"match": any, "body": [.0]}\n"x": pack({"q": emit([[1, 5], [2, 6]], %R)}, _)	{"x": {"q": [1, 2]}}	{"verdict":"valid"}
+tt466	verdict	%R = {"match": any, "body": [.0]}\n"x": pack({"q": emit([[1, 5], [2, 6]], %R)}, _)	{"x": {"q": [1, 2]}}	{"verdict":"valid","opts":{"noFill":true}}
+tt467	verdict	%R = {"match": any, "body": [.0]}\n"x": pack({"q": emit([[1, 5], [2, 6]], %R)}, _)	{"x": {"q": [1, 2]}}	{"verdict":"valid","opts":{"partial":true}}
+tt468	verdict	%R = {"match": any, "body": [.0]}\n"x": pack({"q": emit([[1, 5], [2, 6]], %R)}, _)	{"x": {"q": [2, 9]}}	{"verdict":"invalid"}
+tt469	verdict	%R = {"match": any, "body": [.0]}\n"x": pack({"q": emit([[1, 5], [2, 6]], %R)}, _)	{"x": {"q": [2, 9]}}	{"verdict":"invalid","opts":{"noFill":true}}
+tt470	verdict	%R = {"match": any, "body": [.0]}\n"x": pack({"q": emit([[1, 5], [2, 6]], %R)}, _)	{"x": {"q": [2, 9]}}	{"verdict":"invalid","opts":{"partial":true}}
+tt471	verdict	%R = {"match": any, "body": [.0]}\n"x": each(emit([[1, 5], [2, 6]], %R), _)	{}	{"verdict":"valid"}
+tt472	verdict	%R = {"match": any, "body": [.0]}\n"x": each(emit([[1, 5], [2, 6]], %R), _)	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tt473	verdict	%R = {"match": any, "body": [.0]}\n"x": each(emit([[1, 5], [2, 6]], %R), _)	{}	{"verdict":"valid","opts":{"partial":true}}
+tt474	verdict	%R = {"match": any, "body": [.0]}\n"x": each(emit([[1, 5], [2, 6]], %R), _)	{"x": [1, 2]}	{"verdict":"valid"}
+tt475	verdict	%R = {"match": any, "body": [.0]}\n"x": each(emit([[1, 5], [2, 6]], %R), _)	{"x": [1, 2]}	{"verdict":"valid","opts":{"noFill":true}}
+tt476	verdict	%R = {"match": any, "body": [.0]}\n"x": each(emit([[1, 5], [2, 6]], %R), _)	{"x": [1, 2]}	{"verdict":"valid","opts":{"partial":true}}
+tt477	verdict	%R = {"match": any, "body": [.0]}\n"x": each(emit([[1, 5], [2, 6]], %R), _)	{"x": [2, 9]}	{"verdict":"invalid"}
+tt478	verdict	%R = {"match": any, "body": [.0]}\n"x": each(emit([[1, 5], [2, 6]], %R), _)	{"x": [2, 9]}	{"verdict":"invalid","opts":{"noFill":true}}
+tt479	verdict	%R = {"match": any, "body": [.0]}\n"x": each(emit([[1, 5], [2, 6]], %R), _)	{"x": [2, 9]}	{"verdict":"invalid","opts":{"partial":true}}
+tt480	verdict	%R = {"match": any, "body": [.0]}\n"x": apply(emit([[1, 5], [2, 6]], %R), {"w": _})	{}	{"verdict":"valid"}
+tt481	verdict	%R = {"match": any, "body": [.0]}\n"x": apply(emit([[1, 5], [2, 6]], %R), {"w": _})	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tt482	verdict	%R = {"match": any, "body": [.0]}\n"x": apply(emit([[1, 5], [2, 6]], %R), {"w": _})	{}	{"verdict":"valid","opts":{"partial":true}}
+tt483	verdict	%R = {"match": any, "body": [.0]}\n"x": apply(emit([[1, 5], [2, 6]], %R), {"w": _})	{"x": {"w": [1, 2]}}	{"verdict":"valid"}
+tt484	verdict	%R = {"match": any, "body": [.0]}\n"x": apply(emit([[1, 5], [2, 6]], %R), {"w": _})	{"x": {"w": [1, 2]}}	{"verdict":"valid","opts":{"noFill":true}}
+tt485	verdict	%R = {"match": any, "body": [.0]}\n"x": apply(emit([[1, 5], [2, 6]], %R), {"w": _})	{"x": {"w": [1, 2]}}	{"verdict":"valid","opts":{"partial":true}}
+tt486	verdict	%R = {"match": any, "body": [.0]}\n"x": apply(emit([[1, 5], [2, 6]], %R), {"w": _})	{"x": {"w": [2, 9]}}	{"verdict":"invalid"}
+tt487	verdict	%R = {"match": any, "body": [.0]}\n"x": apply(emit([[1, 5], [2, 6]], %R), {"w": _})	{"x": {"w": [2, 9]}}	{"verdict":"invalid","opts":{"noFill":true}}
+tt488	verdict	%R = {"match": any, "body": [.0]}\n"x": apply(emit([[1, 5], [2, 6]], %R), {"w": _})	{"x": {"w": [2, 9]}}	{"verdict":"invalid","opts":{"partial":true}}
+tt489	verdict	%R = {"match": any, "body": [.0]}\n"x": filter(emit([[1, 5], [2, 6]], %R), integer)	{}	{"verdict":"valid"}
+tt490	verdict	%R = {"match": any, "body": [.0]}\n"x": filter(emit([[1, 5], [2, 6]], %R), integer)	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tt491	verdict	%R = {"match": any, "body": [.0]}\n"x": filter(emit([[1, 5], [2, 6]], %R), integer)	{}	{"verdict":"valid","opts":{"partial":true}}
+tt492	verdict	%R = {"match": any, "body": [.0]}\n"x": filter(emit([[1, 5], [2, 6]], %R), integer)	{"x": [1, 2]}	{"verdict":"valid"}
+tt493	verdict	%R = {"match": any, "body": [.0]}\n"x": filter(emit([[1, 5], [2, 6]], %R), integer)	{"x": [1, 2]}	{"verdict":"valid","opts":{"noFill":true}}
+tt494	verdict	%R = {"match": any, "body": [.0]}\n"x": filter(emit([[1, 5], [2, 6]], %R), integer)	{"x": [1, 2]}	{"verdict":"valid","opts":{"partial":true}}
+tt495	verdict	%R = {"match": any, "body": [.0]}\n"x": filter(emit([[1, 5], [2, 6]], %R), integer)	{"x": [2, 9]}	{"verdict":"invalid"}
+tt496	verdict	%R = {"match": any, "body": [.0]}\n"x": filter(emit([[1, 5], [2, 6]], %R), integer)	{"x": [2, 9]}	{"verdict":"invalid","opts":{"noFill":true}}
+tt497	verdict	%R = {"match": any, "body": [.0]}\n"x": filter(emit([[1, 5], [2, 6]], %R), integer)	{"x": [2, 9]}	{"verdict":"invalid","opts":{"partial":true}}
+tt498	verdict	%R = {"match": any, "body": [.0]}\n"x": emit(emit([[1, 5], [2, 6]], %R), {"match": any, "body": [_]})	{}	{"verdict":"valid"}
+tt499	verdict	%R = {"match": any, "body": [.0]}\n"x": emit(emit([[1, 5], [2, 6]], %R), {"match": any, "body": [_]})	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tt500	verdict	%R = {"match": any, "body": [.0]}\n"x": emit(emit([[1, 5], [2, 6]], %R), {"match": any, "body": [_]})	{}	{"verdict":"valid","opts":{"partial":true}}
+tt501	verdict	%R = {"match": any, "body": [.0]}\n"x": emit(emit([[1, 5], [2, 6]], %R), {"match": any, "body": [_]})	{"x": [1, 2]}	{"verdict":"valid"}
+tt502	verdict	%R = {"match": any, "body": [.0]}\n"x": emit(emit([[1, 5], [2, 6]], %R), {"match": any, "body": [_]})	{"x": [1, 2]}	{"verdict":"valid","opts":{"noFill":true}}
+tt503	verdict	%R = {"match": any, "body": [.0]}\n"x": emit(emit([[1, 5], [2, 6]], %R), {"match": any, "body": [_]})	{"x": [1, 2]}	{"verdict":"valid","opts":{"partial":true}}
+tt504	verdict	%R = {"match": any, "body": [.0]}\n"x": emit(emit([[1, 5], [2, 6]], %R), {"match": any, "body": [_]})	{"x": [2, 9]}	{"verdict":"invalid"}
+tt505	verdict	%R = {"match": any, "body": [.0]}\n"x": emit(emit([[1, 5], [2, 6]], %R), {"match": any, "body": [_]})	{"x": [2, 9]}	{"verdict":"invalid","opts":{"noFill":true}}
+tt506	verdict	%R = {"match": any, "body": [.0]}\n"x": emit(emit([[1, 5], [2, 6]], %R), {"match": any, "body": [_]})	{"x": [2, 9]}	{"verdict":"invalid","opts":{"partial":true}}
+tt507	verdict	%R = {"match": any, "body": [.0]}\n"x": least(emit([[1, 5], [2, 6]], %R))	{}	{"verdict":"valid"}
+tt508	verdict	%R = {"match": any, "body": [.0]}\n"x": least(emit([[1, 5], [2, 6]], %R))	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tt509	verdict	%R = {"match": any, "body": [.0]}\n"x": least(emit([[1, 5], [2, 6]], %R))	{}	{"verdict":"valid","opts":{"partial":true}}
+tt510	verdict	%R = {"match": any, "body": [.0]}\n"x": least(emit([[1, 5], [2, 6]], %R))	{"x": 1}	{"verdict":"valid"}
+tt511	verdict	%R = {"match": any, "body": [.0]}\n"x": least(emit([[1, 5], [2, 6]], %R))	{"x": 1}	{"verdict":"valid","opts":{"noFill":true}}
+tt512	verdict	%R = {"match": any, "body": [.0]}\n"x": least(emit([[1, 5], [2, 6]], %R))	{"x": 1}	{"verdict":"valid","opts":{"partial":true}}
+tt513	verdict	%R = {"match": any, "body": [.0]}\n"x": least(emit([[1, 5], [2, 6]], %R))	{"x": 9}	{"verdict":"invalid"}
+tt514	verdict	%R = {"match": any, "body": [.0]}\n"x": least(emit([[1, 5], [2, 6]], %R))	{"x": 9}	{"verdict":"invalid","opts":{"noFill":true}}
+tt515	verdict	%R = {"match": any, "body": [.0]}\n"x": least(emit([[1, 5], [2, 6]], %R))	{"x": 9}	{"verdict":"invalid","opts":{"partial":true}}
+tt516	verdict	%R = {"match": any, "body": [.0]}\n"x": greatest(emit([[1, 5], [2, 6]], %R))	{}	{"verdict":"valid"}
+tt517	verdict	%R = {"match": any, "body": [.0]}\n"x": greatest(emit([[1, 5], [2, 6]], %R))	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tt518	verdict	%R = {"match": any, "body": [.0]}\n"x": greatest(emit([[1, 5], [2, 6]], %R))	{}	{"verdict":"valid","opts":{"partial":true}}
+tt519	verdict	%R = {"match": any, "body": [.0]}\n"x": greatest(emit([[1, 5], [2, 6]], %R))	{"x": 2}	{"verdict":"valid"}
+tt520	verdict	%R = {"match": any, "body": [.0]}\n"x": greatest(emit([[1, 5], [2, 6]], %R))	{"x": 2}	{"verdict":"valid","opts":{"noFill":true}}
+tt521	verdict	%R = {"match": any, "body": [.0]}\n"x": greatest(emit([[1, 5], [2, 6]], %R))	{"x": 2}	{"verdict":"valid","opts":{"partial":true}}
+tt522	verdict	%R = {"match": any, "body": [.0]}\n"x": greatest(emit([[1, 5], [2, 6]], %R))	{"x": 9}	{"verdict":"invalid"}
+tt523	verdict	%R = {"match": any, "body": [.0]}\n"x": greatest(emit([[1, 5], [2, 6]], %R))	{"x": 9}	{"verdict":"invalid","opts":{"noFill":true}}
+tt524	verdict	%R = {"match": any, "body": [.0]}\n"x": greatest(emit([[1, 5], [2, 6]], %R))	{"x": 9}	{"verdict":"invalid","opts":{"partial":true}}
+tt525	verdict	%R = {"match": any, "body": [.0]}\n"x": sort(emit([[1, 5], [2, 6]], %R))	{}	{"verdict":"valid"}
+tt526	verdict	%R = {"match": any, "body": [.0]}\n"x": sort(emit([[1, 5], [2, 6]], %R))	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tt527	verdict	%R = {"match": any, "body": [.0]}\n"x": sort(emit([[1, 5], [2, 6]], %R))	{}	{"verdict":"valid","opts":{"partial":true}}
+tt528	verdict	%R = {"match": any, "body": [.0]}\n"x": sort(emit([[1, 5], [2, 6]], %R))	{"x": [1, 2]}	{"verdict":"valid"}
+tt529	verdict	%R = {"match": any, "body": [.0]}\n"x": sort(emit([[1, 5], [2, 6]], %R))	{"x": [1, 2]}	{"verdict":"valid","opts":{"noFill":true}}
+tt530	verdict	%R = {"match": any, "body": [.0]}\n"x": sort(emit([[1, 5], [2, 6]], %R))	{"x": [1, 2]}	{"verdict":"valid","opts":{"partial":true}}
+tt531	verdict	%R = {"match": any, "body": [.0]}\n"x": sort(emit([[1, 5], [2, 6]], %R))	{"x": [2, 9]}	{"verdict":"invalid"}
+tt532	verdict	%R = {"match": any, "body": [.0]}\n"x": sort(emit([[1, 5], [2, 6]], %R))	{"x": [2, 9]}	{"verdict":"invalid","opts":{"noFill":true}}
+tt533	verdict	%R = {"match": any, "body": [.0]}\n"x": sort(emit([[1, 5], [2, 6]], %R))	{"x": [2, 9]}	{"verdict":"invalid","opts":{"partial":true}}
+tt534	verdict	%R = {"match": any, "body": [.0]}\n"x": at(emit([[1, 5], [2, 6]], %R), 0)	{}	{"verdict":"valid"}
+tt535	verdict	%R = {"match": any, "body": [.0]}\n"x": at(emit([[1, 5], [2, 6]], %R), 0)	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tt536	verdict	%R = {"match": any, "body": [.0]}\n"x": at(emit([[1, 5], [2, 6]], %R), 0)	{}	{"verdict":"valid","opts":{"partial":true}}
+tt537	verdict	%R = {"match": any, "body": [.0]}\n"x": at(emit([[1, 5], [2, 6]], %R), 0)	{"x": 1}	{"verdict":"valid"}
+tt538	verdict	%R = {"match": any, "body": [.0]}\n"x": at(emit([[1, 5], [2, 6]], %R), 0)	{"x": 1}	{"verdict":"valid","opts":{"noFill":true}}
+tt539	verdict	%R = {"match": any, "body": [.0]}\n"x": at(emit([[1, 5], [2, 6]], %R), 0)	{"x": 1}	{"verdict":"valid","opts":{"partial":true}}
+tt540	verdict	%R = {"match": any, "body": [.0]}\n"x": at(emit([[1, 5], [2, 6]], %R), 0)	{"x": 9}	{"verdict":"invalid"}
+tt541	verdict	%R = {"match": any, "body": [.0]}\n"x": at(emit([[1, 5], [2, 6]], %R), 0)	{"x": 9}	{"verdict":"invalid","opts":{"noFill":true}}
+tt542	verdict	%R = {"match": any, "body": [.0]}\n"x": at(emit([[1, 5], [2, 6]], %R), 0)	{"x": 9}	{"verdict":"invalid","opts":{"partial":true}}
+tt543	verdict	%R = {"match": any, "body": [.0]}\n"x": match(emit([[1, 5], [2, 6]], %R), 1, 3, 2)	{}	{"verdict":"valid"}
+tt544	verdict	%R = {"match": any, "body": [.0]}\n"x": match(emit([[1, 5], [2, 6]], %R), 1, 3, 2)	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tt545	verdict	%R = {"match": any, "body": [.0]}\n"x": match(emit([[1, 5], [2, 6]], %R), 1, 3, 2)	{}	{"verdict":"valid","opts":{"partial":true}}
+tt546	verdict	%R = {"match": any, "body": [.0]}\n"x": match(emit([[1, 5], [2, 6]], %R), 1, 3, 2)	{"x": 2}	{"verdict":"valid"}
+tt547	verdict	%R = {"match": any, "body": [.0]}\n"x": match(emit([[1, 5], [2, 6]], %R), 1, 3, 2)	{"x": 2}	{"verdict":"valid","opts":{"noFill":true}}
+tt548	verdict	%R = {"match": any, "body": [.0]}\n"x": match(emit([[1, 5], [2, 6]], %R), 1, 3, 2)	{"x": 2}	{"verdict":"valid","opts":{"partial":true}}
+tt549	verdict	%R = {"match": any, "body": [.0]}\n"x": match(emit([[1, 5], [2, 6]], %R), 1, 3, 2)	{"x": 3}	{"verdict":"invalid"}
+tt550	verdict	%R = {"match": any, "body": [.0]}\n"x": match(emit([[1, 5], [2, 6]], %R), 1, 3, 2)	{"x": 3}	{"verdict":"invalid","opts":{"noFill":true}}
+tt551	verdict	%R = {"match": any, "body": [.0]}\n"x": match(emit([[1, 5], [2, 6]], %R), 1, 3, 2)	{"x": 3}	{"verdict":"invalid","opts":{"partial":true}}
+tt552	verdict	%R = {"match": any, "body": [.0]}\n"x": each(copy(emit([[1, 5], [2, 6]], %R)), _)	{}	{"verdict":"valid"}
+tt553	verdict	%R = {"match": any, "body": [.0]}\n"x": each(copy(emit([[1, 5], [2, 6]], %R)), _)	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tt554	verdict	%R = {"match": any, "body": [.0]}\n"x": each(copy(emit([[1, 5], [2, 6]], %R)), _)	{}	{"verdict":"valid","opts":{"partial":true}}
+tt555	verdict	%R = {"match": any, "body": [.0]}\n"x": each(copy(emit([[1, 5], [2, 6]], %R)), _)	{"x": [1, 2]}	{"verdict":"valid"}
+tt556	verdict	%R = {"match": any, "body": [.0]}\n"x": each(copy(emit([[1, 5], [2, 6]], %R)), _)	{"x": [1, 2]}	{"verdict":"valid","opts":{"noFill":true}}
+tt557	verdict	%R = {"match": any, "body": [.0]}\n"x": each(copy(emit([[1, 5], [2, 6]], %R)), _)	{"x": [1, 2]}	{"verdict":"valid","opts":{"partial":true}}
+tt558	verdict	%R = {"match": any, "body": [.0]}\n"x": each(copy(emit([[1, 5], [2, 6]], %R)), _)	{"x": [2, 9]}	{"verdict":"invalid"}
+tt559	verdict	%R = {"match": any, "body": [.0]}\n"x": each(copy(emit([[1, 5], [2, 6]], %R)), _)	{"x": [2, 9]}	{"verdict":"invalid","opts":{"noFill":true}}
+tt560	verdict	%R = {"match": any, "body": [.0]}\n"x": each(copy(emit([[1, 5], [2, 6]], %R)), _)	{"x": [2, 9]}	{"verdict":"invalid","opts":{"partial":true}}
+tt561	verdict	%R = {"match": any, "body": [.0]}\n"x": pack({"q": each(emit([[1, 5], [2, 6]], %R), _)}, _)	{}	{"verdict":"valid"}
+tt562	verdict	%R = {"match": any, "body": [.0]}\n"x": pack({"q": each(emit([[1, 5], [2, 6]], %R), _)}, _)	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tt563	verdict	%R = {"match": any, "body": [.0]}\n"x": pack({"q": each(emit([[1, 5], [2, 6]], %R), _)}, _)	{}	{"verdict":"valid","opts":{"partial":true}}
+tt564	verdict	%R = {"match": any, "body": [.0]}\n"x": pack({"q": each(emit([[1, 5], [2, 6]], %R), _)}, _)	{"x": {"q": [1, 2]}}	{"verdict":"valid"}
+tt565	verdict	%R = {"match": any, "body": [.0]}\n"x": pack({"q": each(emit([[1, 5], [2, 6]], %R), _)}, _)	{"x": {"q": [1, 2]}}	{"verdict":"valid","opts":{"noFill":true}}
+tt566	verdict	%R = {"match": any, "body": [.0]}\n"x": pack({"q": each(emit([[1, 5], [2, 6]], %R), _)}, _)	{"x": {"q": [1, 2]}}	{"verdict":"valid","opts":{"partial":true}}
+tt567	verdict	%R = {"match": any, "body": [.0]}\n"x": pack({"q": each(emit([[1, 5], [2, 6]], %R), _)}, _)	{"x": {"q": [2, 9]}}	{"verdict":"invalid"}
+tt568	verdict	%R = {"match": any, "body": [.0]}\n"x": pack({"q": each(emit([[1, 5], [2, 6]], %R), _)}, _)	{"x": {"q": [2, 9]}}	{"verdict":"invalid","opts":{"noFill":true}}
+tt569	verdict	%R = {"match": any, "body": [.0]}\n"x": pack({"q": each(emit([[1, 5], [2, 6]], %R), _)}, _)	{"x": {"q": [2, 9]}}	{"verdict":"invalid","opts":{"partial":true}}
+tt570	verdict	%R = {"match": any, "body": [.1]}\n"s": [&: any], "x": emit($.s, %R)	{}	{"verdict":"valid"}
+tt571	verdict	%R = {"match": any, "body": [.1]}\n"s": [&: any], "x": emit($.s, %R)	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tt572	verdict	%R = {"match": any, "body": [.1]}\n"s": [&: any], "x": emit($.s, %R)	{}	{"verdict":"valid","opts":{"partial":true}}
+tt573	verdict	%R = {"match": any, "body": [.1]}\n"s": [&: any], "x": emit($.s, %R)	{"s": []}	{"verdict":"valid"}
+tt574	verdict	%R = {"match": any, "body": [.1]}\n"s": [&: any], "x": emit($.s, %R)	{"s": []}	{"verdict":"incomplete","opts":{"noFill":true}}
+tt575	verdict	%R = {"match": any, "body": [.1]}\n"s": [&: any], "x": emit($.s, %R)	{"s": []}	{"verdict":"valid","opts":{"partial":true}}
+tt576	verdict	%R = {"match": any, "body": [.1]}\n"s": [&: any], "x": emit($.s, %R)	{"s": [[1, 5]]}	{"verdict":"valid"}
+tt577	verdict	%R = {"match": any, "body": [.1]}\n"s": [&: any], "x": emit($.s, %R)	{"s": [[1, 5]]}	{"verdict":"incomplete","opts":{"noFill":true}}
+tt578	verdict	%R = {"match": any, "body": [.1]}\n"s": [&: any], "x": emit($.s, %R)	{"s": [[1, 5]]}	{"verdict":"valid","opts":{"partial":true}}
+tt579	verdict	%R = {"match": any, "body": [.1]}\n"s": [&: any], "x": emit($.s, %R)	{"s": [[1, 5]], "x": [5]}	{"verdict":"valid"}
+tt580	verdict	%R = {"match": any, "body": [.1]}\n"s": [&: any], "x": emit($.s, %R)	{"s": [[1, 5]], "x": [5]}	{"verdict":"valid","opts":{"noFill":true}}
+tt581	verdict	%R = {"match": any, "body": [.1]}\n"s": [&: any], "x": emit($.s, %R)	{"s": [[1, 5]], "x": [5]}	{"verdict":"valid","opts":{"partial":true}}
+tt582	verdict	%R = {"match": any, "body": [.1]}\n"s": [&: any], "x": emit($.s, %R)	{"s": [[1, 5]], "x": [1]}	{"verdict":"invalid"}
+tt583	verdict	%R = {"match": any, "body": [.1]}\n"s": [&: any], "x": emit($.s, %R)	{"s": [[1, 5]], "x": [1]}	{"verdict":"invalid","opts":{"noFill":true}}
+tt584	verdict	%R = {"match": any, "body": [.1]}\n"s": [&: any], "x": emit($.s, %R)	{"s": [[1, 5]], "x": [1]}	{"verdict":"invalid","opts":{"partial":true}}
+tt585	verdict	%R = {"match": any, "body": [.1]}\n"s": [&: any], "x": emit($.s, %R)	{"s": [1]}	{"verdict":"invalid"}
+tt586	verdict	%R = {"match": any, "body": [.1]}\n"s": [&: any], "x": emit($.s, %R)	{"s": [1]}	{"verdict":"invalid","opts":{"noFill":true}}
+tt587	verdict	%R = {"match": any, "body": [.1]}\n"s": [&: any], "x": emit($.s, %R)	{"s": [1]}	{"verdict":"invalid","opts":{"partial":true}}
+tt588	verdict	%R = [{"match": any, "body": [.1]}]\n"s": [&: any], "x": emit($.s, %R)	{}	{"verdict":"valid"}
+tt589	verdict	%R = [{"match": any, "body": [.1]}]\n"s": [&: any], "x": emit($.s, %R)	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tt590	verdict	%R = [{"match": any, "body": [.1]}]\n"s": [&: any], "x": emit($.s, %R)	{}	{"verdict":"valid","opts":{"partial":true}}
+tt591	verdict	%R = [{"match": any, "body": [.1]}]\n"s": [&: any], "x": emit($.s, %R)	{"s": []}	{"verdict":"valid"}
+tt592	verdict	%R = [{"match": any, "body": [.1]}]\n"s": [&: any], "x": emit($.s, %R)	{"s": []}	{"verdict":"incomplete","opts":{"noFill":true}}
+tt593	verdict	%R = [{"match": any, "body": [.1]}]\n"s": [&: any], "x": emit($.s, %R)	{"s": []}	{"verdict":"valid","opts":{"partial":true}}
+tt594	verdict	%R = [{"match": any, "body": [.1]}]\n"s": [&: any], "x": emit($.s, %R)	{"s": [[1, 5]]}	{"verdict":"valid"}
+tt595	verdict	%R = [{"match": any, "body": [.1]}]\n"s": [&: any], "x": emit($.s, %R)	{"s": [[1, 5]]}	{"verdict":"incomplete","opts":{"noFill":true}}
+tt596	verdict	%R = [{"match": any, "body": [.1]}]\n"s": [&: any], "x": emit($.s, %R)	{"s": [[1, 5]]}	{"verdict":"valid","opts":{"partial":true}}
+tt597	verdict	%R = [{"match": any, "body": [.1]}]\n"s": [&: any], "x": emit($.s, %R)	{"s": [[1, 5]], "x": [5]}	{"verdict":"valid"}
+tt598	verdict	%R = [{"match": any, "body": [.1]}]\n"s": [&: any], "x": emit($.s, %R)	{"s": [[1, 5]], "x": [5]}	{"verdict":"valid","opts":{"noFill":true}}
+tt599	verdict	%R = [{"match": any, "body": [.1]}]\n"s": [&: any], "x": emit($.s, %R)	{"s": [[1, 5]], "x": [5]}	{"verdict":"valid","opts":{"partial":true}}
+tt600	verdict	%R = [{"match": any, "body": [.1]}]\n"s": [&: any], "x": emit($.s, %R)	{"s": [[1, 5]], "x": [1]}	{"verdict":"invalid"}
+tt601	verdict	%R = [{"match": any, "body": [.1]}]\n"s": [&: any], "x": emit($.s, %R)	{"s": [[1, 5]], "x": [1]}	{"verdict":"invalid","opts":{"noFill":true}}
+tt602	verdict	%R = [{"match": any, "body": [.1]}]\n"s": [&: any], "x": emit($.s, %R)	{"s": [[1, 5]], "x": [1]}	{"verdict":"invalid","opts":{"partial":true}}
+tt603	verdict	%R = [{"match": any, "body": [.1]}]\n"s": [&: any], "x": emit($.s, %R)	{"s": [1]}	{"verdict":"invalid"}
+tt604	verdict	%R = [{"match": any, "body": [.1]}]\n"s": [&: any], "x": emit($.s, %R)	{"s": [1]}	{"verdict":"invalid","opts":{"noFill":true}}
+tt605	verdict	%R = [{"match": any, "body": [.1]}]\n"s": [&: any], "x": emit($.s, %R)	{"s": [1]}	{"verdict":"invalid","opts":{"partial":true}}
+tt606	verdict	%R = emit(_, {"match": any, "body": [.1]})\n"s": [&: any], "x": emit($.s, %R)	{}	{"verdict":"valid"}
+tt607	verdict	%R = emit(_, {"match": any, "body": [.1]})\n"s": [&: any], "x": emit($.s, %R)	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tt608	verdict	%R = emit(_, {"match": any, "body": [.1]})\n"s": [&: any], "x": emit($.s, %R)	{}	{"verdict":"valid","opts":{"partial":true}}
+tt609	verdict	%R = emit(_, {"match": any, "body": [.1]})\n"s": [&: any], "x": emit($.s, %R)	{"s": []}	{"verdict":"valid"}
+tt610	verdict	%R = emit(_, {"match": any, "body": [.1]})\n"s": [&: any], "x": emit($.s, %R)	{"s": []}	{"verdict":"incomplete","opts":{"noFill":true}}
+tt611	verdict	%R = emit(_, {"match": any, "body": [.1]})\n"s": [&: any], "x": emit($.s, %R)	{"s": []}	{"verdict":"valid","opts":{"partial":true}}
+tt612	verdict	%R = emit(_, {"match": any, "body": [.1]})\n"s": [&: any], "x": emit($.s, %R)	{"s": [[1, 5]]}	{"verdict":"valid"}
+tt613	verdict	%R = emit(_, {"match": any, "body": [.1]})\n"s": [&: any], "x": emit($.s, %R)	{"s": [[1, 5]]}	{"verdict":"incomplete","opts":{"noFill":true}}
+tt614	verdict	%R = emit(_, {"match": any, "body": [.1]})\n"s": [&: any], "x": emit($.s, %R)	{"s": [[1, 5]]}	{"verdict":"valid","opts":{"partial":true}}
+tt615	verdict	%R = emit(_, {"match": any, "body": [.1]})\n"s": [&: any], "x": emit($.s, %R)	{"s": [[1, 5]], "x": [5]}	{"verdict":"valid"}
+tt616	verdict	%R = emit(_, {"match": any, "body": [.1]})\n"s": [&: any], "x": emit($.s, %R)	{"s": [[1, 5]], "x": [5]}	{"verdict":"valid","opts":{"noFill":true}}
+tt617	verdict	%R = emit(_, {"match": any, "body": [.1]})\n"s": [&: any], "x": emit($.s, %R)	{"s": [[1, 5]], "x": [5]}	{"verdict":"valid","opts":{"partial":true}}
+tt618	verdict	%R = emit(_, {"match": any, "body": [.1]})\n"s": [&: any], "x": emit($.s, %R)	{"s": [[1, 5]], "x": [1]}	{"verdict":"invalid"}
+tt619	verdict	%R = emit(_, {"match": any, "body": [.1]})\n"s": [&: any], "x": emit($.s, %R)	{"s": [[1, 5]], "x": [1]}	{"verdict":"invalid","opts":{"noFill":true}}
+tt620	verdict	%R = emit(_, {"match": any, "body": [.1]})\n"s": [&: any], "x": emit($.s, %R)	{"s": [[1, 5]], "x": [1]}	{"verdict":"invalid","opts":{"partial":true}}
+tt621	verdict	%R = emit(_, {"match": any, "body": [.1]})\n"s": [&: any], "x": emit($.s, %R)	{"s": [1]}	{"verdict":"invalid"}
+tt622	verdict	%R = emit(_, {"match": any, "body": [.1]})\n"s": [&: any], "x": emit($.s, %R)	{"s": [1]}	{"verdict":"invalid","opts":{"noFill":true}}
+tt623	verdict	%R = emit(_, {"match": any, "body": [.1]})\n"s": [&: any], "x": emit($.s, %R)	{"s": [1]}	{"verdict":"invalid","opts":{"partial":true}}
+tt624	verdict	%R = %T\n%T = {"match": any, "body": [sum([.0, 1])]}\n"x": emit([[1, 5], [2, 6]], %R)	{}	{"verdict":"valid"}
+tt625	verdict	%R = %T\n%T = {"match": any, "body": [sum([.0, 1])]}\n"x": emit([[1, 5], [2, 6]], %R)	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tt626	verdict	%R = %T\n%T = {"match": any, "body": [sum([.0, 1])]}\n"x": emit([[1, 5], [2, 6]], %R)	{}	{"verdict":"valid","opts":{"partial":true}}
+tt627	verdict	%R = copy({"match": any, "body": [sum([.0, 1])]})\n"x": emit([[1, 5], [2, 6]], %R)	{}	{"verdict":"valid"}
+tt628	verdict	%R = copy({"match": any, "body": [sum([.0, 1])]})\n"x": emit([[1, 5], [2, 6]], %R)	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tt629	verdict	%R = copy({"match": any, "body": [sum([.0, 1])]})\n"x": emit([[1, 5], [2, 6]], %R)	{}	{"verdict":"valid","opts":{"partial":true}}
+tt630	verdict	%R = hide({"match": any, "body": [sum([.0, 1])]})\n"x": emit([[1, 5], [2, 6]], %R)	{}	{"verdict":"valid"}
+tt631	verdict	%R = hide({"match": any, "body": [sum([.0, 1])]})\n"x": emit([[1, 5], [2, 6]], %R)	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tt632	verdict	%R = hide({"match": any, "body": [sum([.0, 1])]})\n"x": emit([[1, 5], [2, 6]], %R)	{}	{"verdict":"valid","opts":{"partial":true}}
+tt633	verdict	%R = {"match": any, "body": [emit([.1], %T)]}\n%T = {"match": any, "body": [_]}\n"x": emit([[1, 5], [2, 6]], %R)	{"x": [5, 6]}	{"verdict":"valid"}
+tt634	verdict	%R = {"match": any, "body": [emit([.1], %T)]}\n%T = {"match": any, "body": [_]}\n"x": emit([[1, 5], [2, 6]], %R)	{"x": [5, 6]}	{"verdict":"valid","opts":{"noFill":true}}
+tt635	verdict	%R = {"match": any, "body": [emit([.1], %T)]}\n%T = {"match": any, "body": [_]}\n"x": emit([[1, 5], [2, 6]], %R)	{"x": [5, 6]}	{"verdict":"valid","opts":{"partial":true}}
+tt636	verdict	%R = {"match": any, "body": [emit([.1], %T)]}\n%T = {"match": any, "body": [_]}\n"x": emit([[1, 5], [2, 6]], %R)	{"x": [6, 5]}	{"verdict":"invalid"}
+tt637	verdict	%R = {"match": any, "body": [emit([.1], %T)]}\n%T = {"match": any, "body": [_]}\n"x": emit([[1, 5], [2, 6]], %R)	{"x": [6, 5]}	{"verdict":"invalid","opts":{"noFill":true}}
+tt638	verdict	%R = {"match": any, "body": [emit([.1], %T)]}\n%T = {"match": any, "body": [_]}\n"x": emit([[1, 5], [2, 6]], %R)	{"x": [6, 5]}	{"verdict":"invalid","opts":{"partial":true}}
+tt639	verdict	%R = {"match": any, "body": [.7]}\n"x": emit([[1, 5], [2, 6]], %R)	{}	{"verdict":"error"}
+tt640	verdict	%R = {"match": any, "body": [.7]}\n"x": emit([[1, 5], [2, 6]], %R)	{}	{"verdict":"error","opts":{"noFill":true}}
+tt641	verdict	%R = {"match": any, "body": [.7]}\n"x": emit([[1, 5], [2, 6]], %R)	{}	{"verdict":"error","opts":{"partial":true}}
+tt642	verdict	"x": emit([[1, 5], [2, 6]], {"match": any, "body": [.7]})	{}	{"verdict":"error"}
+tt643	verdict	"x": emit([[1, 5], [2, 6]], {"match": any, "body": [.7]})	{}	{"verdict":"error","opts":{"noFill":true}}
+tt644	verdict	"x": emit([[1, 5], [2, 6]], {"match": any, "body": [.7]})	{}	{"verdict":"error","opts":{"partial":true}}
+tt645	verdict	%R = {"match": any, "body": [.7]}\n"x": emit([], %R)	{}	{"verdict":"valid"}
+tt646	verdict	%R = {"match": any, "body": [.7]}\n"x": emit([], %R)	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tt647	verdict	%R = {"match": any, "body": [.7]}\n"x": emit([], %R)	{}	{"verdict":"valid","opts":{"partial":true}}
+tt648	verdict	%R = {"match": any, "body": [(.7) | (.1)]}\n"x": emit([[1, 5], [2, 6]], %R)	{}	{"verdict":"error"}
+tt649	verdict	%R = {"match": any, "body": [(.7) | (.1)]}\n"x": emit([[1, 5], [2, 6]], %R)	{}	{"verdict":"error","opts":{"noFill":true}}
+tt650	verdict	%R = {"match": any, "body": [(.7) | (.1)]}\n"x": emit([[1, 5], [2, 6]], %R)	{}	{"verdict":"error","opts":{"partial":true}}
+tt651	verdict	"x": emit([[1, 5], [2, 6]], {"match": any, "body": [(.7) | (.1)]})	{}	{"verdict":"error"}
+tt652	verdict	"x": emit([[1, 5], [2, 6]], {"match": any, "body": [(.7) | (.1)]})	{}	{"verdict":"error","opts":{"noFill":true}}
+tt653	verdict	"x": emit([[1, 5], [2, 6]], {"match": any, "body": [(.7) | (.1)]})	{}	{"verdict":"error","opts":{"partial":true}}
+tt654	verdict	%R = {"match": any, "body": [(.7) | (.1)]}\n"x": emit([], %R)	{}	{"verdict":"valid"}
+tt655	verdict	%R = {"match": any, "body": [(.7) | (.1)]}\n"x": emit([], %R)	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tt656	verdict	%R = {"match": any, "body": [(.7) | (.1)]}\n"x": emit([], %R)	{}	{"verdict":"valid","opts":{"partial":true}}
+tt657	verdict	%R = {"match": any, "body": [7]}\n"x": 1	{}	{"verdict":"valid"}
+tt658	verdict	%R = {"match": any, "body": [7]}\n"x": 1	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tt659	verdict	%R = {"match": any, "body": [7]}\n"x": 1	{}	{"verdict":"valid","opts":{"partial":true}}
+tt660	verdict	%R = {"match": any, "body": [(1) & (2)]}\n"x": 1	{}	{"verdict":"error"}
+tt661	verdict	%R = {"match": any, "body": [(1) & (2)]}\n"x": 1	{}	{"verdict":"error","opts":{"noFill":true}}
+tt662	verdict	%R = {"match": any, "body": [(1) & (2)]}\n"x": 1	{}	{"verdict":"error","opts":{"partial":true}}
+tt663	verdict	%R = {"match": any, "body": [(1) & (2)]}\n"x": emit([], %R)	{}	{"verdict":"valid"}
+tt664	verdict	%R = {"match": any, "body": [(1) & (2)]}\n"x": emit([], %R)	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tt665	verdict	%R = {"match": any, "body": [(1) & (2)]}\n"x": emit([], %R)	{}	{"verdict":"valid","opts":{"partial":true}}
+tt666	verdict	%R = {"match": any, "body": [(1) & (2)]}\n"x": emit([[1, 5], [2, 6]], %R)	{}	{"verdict":"error"}
+tt667	verdict	%R = {"match": any, "body": [(1) & (2)]}\n"x": emit([[1, 5], [2, 6]], %R)	{}	{"verdict":"error","opts":{"noFill":true}}
+tt668	verdict	%R = {"match": any, "body": [(1) & (2)]}\n"x": emit([[1, 5], [2, 6]], %R)	{}	{"verdict":"error","opts":{"partial":true}}
+tt669	verdict	"x": emit([], {"match": any, "body": [(1) & (2)]})	{}	{"verdict":"valid"}
+tt670	verdict	"x": emit([], {"match": any, "body": [(1) & (2)]})	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tt671	verdict	"x": emit([], {"match": any, "body": [(1) & (2)]})	{}	{"verdict":"valid","opts":{"partial":true}}
+tt672	verdict	"x": emit([[1, 5], [2, 6]], {"match": any, "body": [(1) & (2)]})	{}	{"verdict":"error"}
+tt673	verdict	"x": emit([[1, 5], [2, 6]], {"match": any, "body": [(1) & (2)]})	{}	{"verdict":"error","opts":{"noFill":true}}
+tt674	verdict	"x": emit([[1, 5], [2, 6]], {"match": any, "body": [(1) & (2)]})	{}	{"verdict":"error","opts":{"partial":true}}
+tt675	verdict	%R = {"match": any, "body": [.0]}\n"x": emit($.x, %R)	{}	{"verdict":"error"}
+tt676	verdict	%R = {"match": any, "body": [.0]}\n"x": emit($.x, %R)	{}	{"verdict":"error","opts":{"noFill":true}}
+tt677	verdict	%R = {"match": any, "body": [.0]}\n"x": emit($.x, %R)	{}	{"verdict":"error","opts":{"partial":true}}
+tt678	verdict	"x": emit($.x, {"match": any, "body": [.0]})	{}	{"verdict":"error"}
+tt679	verdict	"x": emit($.x, {"match": any, "body": [.0]})	{}	{"verdict":"error","opts":{"noFill":true}}
+tt680	verdict	"x": emit($.x, {"match": any, "body": [.0]})	{}	{"verdict":"error","opts":{"partial":true}}
+# A filter or an emit in what another call or a check reads, where a call declared after it
+# makes what its condition or its table reads (#1335), beside data: rows gk0 on.
+gk0	verdict	"x": each(filter([1, 2], $.v), _), "v": sum([0, 1])	{"x": [1]}	{"verdict":"valid"}
+gk1	verdict	"x": each(filter([1, 2], $.v), _), "v": sum([0, 1])	{"x": [1]}	{"verdict":"incomplete","opts":{"noFill":true}}
+gk2	verdict	"x": each(filter([1, 2], $.v), _), "v": sum([0, 1])	{"x": [1]}	{"verdict":"valid","opts":{"partial":true}}
+gk3	verdict	"x": each(filter([1, 2], $.v), _), "v": sum([0, 1])	{"x": [2]}	{"verdict":"invalid"}
+gk4	verdict	"x": each(filter([1, 2], $.v), _), "v": sum([0, 1])	{"x": [2]}	{"verdict":"invalid","opts":{"noFill":true}}
+gk5	verdict	"x": each(filter([1, 2], $.v), _), "v": sum([0, 1])	{"x": [2]}	{"verdict":"invalid","opts":{"partial":true}}
+gk6	verdict	"v": sum([0, 1]), "x": each(filter([1, 2], $.v), _)	{"x": [1]}	{"verdict":"valid"}
+gk7	verdict	"v": sum([0, 1]), "x": each(filter([1, 2], $.v), _)	{"x": [1]}	{"verdict":"incomplete","opts":{"noFill":true}}
+gk8	verdict	"v": sum([0, 1]), "x": each(filter([1, 2], $.v), _)	{"x": [1]}	{"verdict":"valid","opts":{"partial":true}}
+gk9	verdict	"v": sum([0, 1]), "x": each(filter([1, 2], $.v), _)	{"x": [2]}	{"verdict":"invalid"}
+gk10	verdict	"v": sum([0, 1]), "x": each(filter([1, 2], $.v), _)	{"x": [2]}	{"verdict":"invalid","opts":{"noFill":true}}
+gk11	verdict	"v": sum([0, 1]), "x": each(filter([1, 2], $.v), _)	{"x": [2]}	{"verdict":"invalid","opts":{"partial":true}}
+gk12	verdict	"x": each(filter([1, 2], $.v), _), "ns": [&: integer], "v": sum($.ns)	{"x": [1], "ns": [0, 1]}	{"verdict":"valid"}
+gk13	verdict	"x": each(filter([1, 2], $.v), _), "ns": [&: integer], "v": sum($.ns)	{"x": [1], "ns": [0, 1]}	{"verdict":"incomplete","opts":{"noFill":true}}
+gk14	verdict	"x": each(filter([1, 2], $.v), _), "ns": [&: integer], "v": sum($.ns)	{"x": [1], "ns": [0, 1]}	{"verdict":"valid","opts":{"partial":true}}
+gk15	verdict	"x": each(filter([1, 2], $.v), _), "ns": [&: integer], "v": sum($.ns)	{"x": [2], "ns": [0, 1]}	{"verdict":"invalid"}
+gk16	verdict	"x": each(filter([1, 2], $.v), _), "ns": [&: integer], "v": sum($.ns)	{"x": [2], "ns": [0, 1]}	{"verdict":"invalid","opts":{"noFill":true}}
+gk17	verdict	"x": each(filter([1, 2], $.v), _), "ns": [&: integer], "v": sum($.ns)	{"x": [2], "ns": [0, 1]}	{"verdict":"invalid","opts":{"partial":true}}
+gk18	verdict	"ns": [&: integer], "v": sum($.ns), "x": each(filter([1, 2], $.v), _)	{"x": [1], "ns": [0, 1]}	{"verdict":"valid"}
+gk19	verdict	"ns": [&: integer], "v": sum($.ns), "x": each(filter([1, 2], $.v), _)	{"x": [1], "ns": [0, 1]}	{"verdict":"incomplete","opts":{"noFill":true}}
+gk20	verdict	"ns": [&: integer], "v": sum($.ns), "x": each(filter([1, 2], $.v), _)	{"x": [1], "ns": [0, 1]}	{"verdict":"valid","opts":{"partial":true}}
+gk21	verdict	"ns": [&: integer], "v": sum($.ns), "x": each(filter([1, 2], $.v), _)	{"x": [2], "ns": [0, 1]}	{"verdict":"invalid"}
+gk22	verdict	"ns": [&: integer], "v": sum($.ns), "x": each(filter([1, 2], $.v), _)	{"x": [2], "ns": [0, 1]}	{"verdict":"invalid","opts":{"noFill":true}}
+gk23	verdict	"ns": [&: integer], "v": sum($.ns), "x": each(filter([1, 2], $.v), _)	{"x": [2], "ns": [0, 1]}	{"verdict":"invalid","opts":{"partial":true}}
+gk24	verdict	"x": each(emit([1, 2], [{"match": $.v, "body": ["a"]}, {"match": any, "body": ["b"]}]), _), "v": sum([0, 1])	{"x": ["a", "b"]}	{"verdict":"valid"}
+gk25	verdict	"x": each(emit([1, 2], [{"match": $.v, "body": ["a"]}, {"match": any, "body": ["b"]}]), _), "v": sum([0, 1])	{"x": ["a", "b"]}	{"verdict":"incomplete","opts":{"noFill":true}}
+gk26	verdict	"x": each(emit([1, 2], [{"match": $.v, "body": ["a"]}, {"match": any, "body": ["b"]}]), _), "v": sum([0, 1])	{"x": ["a", "b"]}	{"verdict":"valid","opts":{"partial":true}}
+gk27	verdict	"x": each(emit([1, 2], [{"match": $.v, "body": ["a"]}, {"match": any, "body": ["b"]}]), _), "v": sum([0, 1])	{"x": ["b", "b"]}	{"verdict":"invalid"}
+gk28	verdict	"x": each(emit([1, 2], [{"match": $.v, "body": ["a"]}, {"match": any, "body": ["b"]}]), _), "v": sum([0, 1])	{"x": ["b", "b"]}	{"verdict":"invalid","opts":{"noFill":true}}
+gk29	verdict	"x": each(emit([1, 2], [{"match": $.v, "body": ["a"]}, {"match": any, "body": ["b"]}]), _), "v": sum([0, 1])	{"x": ["b", "b"]}	{"verdict":"invalid","opts":{"partial":true}}
+gk30	verdict	"v": sum([0, 1]), "x": each(emit([1, 2], [{"match": $.v, "body": ["a"]}, {"match": any, "body": ["b"]}]), _)	{"x": ["a", "b"]}	{"verdict":"valid"}
+gk31	verdict	"v": sum([0, 1]), "x": each(emit([1, 2], [{"match": $.v, "body": ["a"]}, {"match": any, "body": ["b"]}]), _)	{"x": ["a", "b"]}	{"verdict":"incomplete","opts":{"noFill":true}}
+gk32	verdict	"v": sum([0, 1]), "x": each(emit([1, 2], [{"match": $.v, "body": ["a"]}, {"match": any, "body": ["b"]}]), _)	{"x": ["a", "b"]}	{"verdict":"valid","opts":{"partial":true}}
+gk33	verdict	"v": sum([0, 1]), "x": each(emit([1, 2], [{"match": $.v, "body": ["a"]}, {"match": any, "body": ["b"]}]), _)	{"x": ["b", "b"]}	{"verdict":"invalid"}
+gk34	verdict	"v": sum([0, 1]), "x": each(emit([1, 2], [{"match": $.v, "body": ["a"]}, {"match": any, "body": ["b"]}]), _)	{"x": ["b", "b"]}	{"verdict":"invalid","opts":{"noFill":true}}
+gk35	verdict	"v": sum([0, 1]), "x": each(emit([1, 2], [{"match": $.v, "body": ["a"]}, {"match": any, "body": ["b"]}]), _)	{"x": ["b", "b"]}	{"verdict":"invalid","opts":{"partial":true}}
+gk36	verdict	"x": each(emit([1, 2], [{"match": $.v, "body": ["a"]}, {"match": any, "body": ["b"]}]), _), "ns": [&: integer], "v": sum($.ns)	{"x": ["a", "b"], "ns": [0, 1]}	{"verdict":"valid"}
+gk37	verdict	"x": each(emit([1, 2], [{"match": $.v, "body": ["a"]}, {"match": any, "body": ["b"]}]), _), "ns": [&: integer], "v": sum($.ns)	{"x": ["a", "b"], "ns": [0, 1]}	{"verdict":"incomplete","opts":{"noFill":true}}
+gk38	verdict	"x": each(emit([1, 2], [{"match": $.v, "body": ["a"]}, {"match": any, "body": ["b"]}]), _), "ns": [&: integer], "v": sum($.ns)	{"x": ["a", "b"], "ns": [0, 1]}	{"verdict":"valid","opts":{"partial":true}}
+gk39	verdict	"x": each(emit([1, 2], [{"match": $.v, "body": ["a"]}, {"match": any, "body": ["b"]}]), _), "ns": [&: integer], "v": sum($.ns)	{"x": ["b", "b"], "ns": [0, 1]}	{"verdict":"invalid"}
+gk40	verdict	"x": each(emit([1, 2], [{"match": $.v, "body": ["a"]}, {"match": any, "body": ["b"]}]), _), "ns": [&: integer], "v": sum($.ns)	{"x": ["b", "b"], "ns": [0, 1]}	{"verdict":"invalid","opts":{"noFill":true}}
+gk41	verdict	"x": each(emit([1, 2], [{"match": $.v, "body": ["a"]}, {"match": any, "body": ["b"]}]), _), "ns": [&: integer], "v": sum($.ns)	{"x": ["b", "b"], "ns": [0, 1]}	{"verdict":"invalid","opts":{"partial":true}}
+gk42	verdict	"ns": [&: integer], "v": sum($.ns), "x": each(emit([1, 2], [{"match": $.v, "body": ["a"]}, {"match": any, "body": ["b"]}]), _)	{"x": ["a", "b"], "ns": [0, 1]}	{"verdict":"valid"}
+gk43	verdict	"ns": [&: integer], "v": sum($.ns), "x": each(emit([1, 2], [{"match": $.v, "body": ["a"]}, {"match": any, "body": ["b"]}]), _)	{"x": ["a", "b"], "ns": [0, 1]}	{"verdict":"incomplete","opts":{"noFill":true}}
+gk44	verdict	"ns": [&: integer], "v": sum($.ns), "x": each(emit([1, 2], [{"match": $.v, "body": ["a"]}, {"match": any, "body": ["b"]}]), _)	{"x": ["a", "b"], "ns": [0, 1]}	{"verdict":"valid","opts":{"partial":true}}
+gk45	verdict	"ns": [&: integer], "v": sum($.ns), "x": each(emit([1, 2], [{"match": $.v, "body": ["a"]}, {"match": any, "body": ["b"]}]), _)	{"x": ["b", "b"], "ns": [0, 1]}	{"verdict":"invalid"}
+gk46	verdict	"ns": [&: integer], "v": sum($.ns), "x": each(emit([1, 2], [{"match": $.v, "body": ["a"]}, {"match": any, "body": ["b"]}]), _)	{"x": ["b", "b"], "ns": [0, 1]}	{"verdict":"invalid","opts":{"noFill":true}}
+gk47	verdict	"ns": [&: integer], "v": sum($.ns), "x": each(emit([1, 2], [{"match": $.v, "body": ["a"]}, {"match": any, "body": ["b"]}]), _)	{"x": ["b", "b"], "ns": [0, 1]}	{"verdict":"invalid","opts":{"partial":true}}
+gk48	verdict	"x": sum(filter([1, 2], $.v)), "v": sum([0, 1])	{"x": 1}	{"verdict":"valid"}
+gk49	verdict	"x": sum(filter([1, 2], $.v)), "v": sum([0, 1])	{"x": 1}	{"verdict":"incomplete","opts":{"noFill":true}}
+gk50	verdict	"x": sum(filter([1, 2], $.v)), "v": sum([0, 1])	{"x": 1}	{"verdict":"valid","opts":{"partial":true}}
+gk51	verdict	"x": sum(filter([1, 2], $.v)), "v": sum([0, 1])	{"x": 0}	{"verdict":"invalid"}
+gk52	verdict	"x": sum(filter([1, 2], $.v)), "v": sum([0, 1])	{"x": 0}	{"verdict":"invalid","opts":{"noFill":true}}
+gk53	verdict	"x": sum(filter([1, 2], $.v)), "v": sum([0, 1])	{"x": 0}	{"verdict":"invalid","opts":{"partial":true}}
+gk54	verdict	"v": sum([0, 1]), "x": sum(filter([1, 2], $.v))	{"x": 1}	{"verdict":"valid"}
+gk55	verdict	"v": sum([0, 1]), "x": sum(filter([1, 2], $.v))	{"x": 1}	{"verdict":"incomplete","opts":{"noFill":true}}
+gk56	verdict	"v": sum([0, 1]), "x": sum(filter([1, 2], $.v))	{"x": 1}	{"verdict":"valid","opts":{"partial":true}}
+gk57	verdict	"v": sum([0, 1]), "x": sum(filter([1, 2], $.v))	{"x": 0}	{"verdict":"invalid"}
+gk58	verdict	"v": sum([0, 1]), "x": sum(filter([1, 2], $.v))	{"x": 0}	{"verdict":"invalid","opts":{"noFill":true}}
+gk59	verdict	"v": sum([0, 1]), "x": sum(filter([1, 2], $.v))	{"x": 0}	{"verdict":"invalid","opts":{"partial":true}}
+gk60	verdict	"x": sum(filter([1, 2], $.v)), "ns": [&: integer], "v": sum($.ns)	{"x": 1, "ns": [0, 1]}	{"verdict":"valid"}
+gk61	verdict	"x": sum(filter([1, 2], $.v)), "ns": [&: integer], "v": sum($.ns)	{"x": 1, "ns": [0, 1]}	{"verdict":"incomplete","opts":{"noFill":true}}
+gk62	verdict	"x": sum(filter([1, 2], $.v)), "ns": [&: integer], "v": sum($.ns)	{"x": 1, "ns": [0, 1]}	{"verdict":"valid","opts":{"partial":true}}
+gk63	verdict	"x": sum(filter([1, 2], $.v)), "ns": [&: integer], "v": sum($.ns)	{"x": 0, "ns": [0, 1]}	{"verdict":"invalid"}
+gk64	verdict	"x": sum(filter([1, 2], $.v)), "ns": [&: integer], "v": sum($.ns)	{"x": 0, "ns": [0, 1]}	{"verdict":"invalid","opts":{"noFill":true}}
+gk65	verdict	"x": sum(filter([1, 2], $.v)), "ns": [&: integer], "v": sum($.ns)	{"x": 0, "ns": [0, 1]}	{"verdict":"invalid","opts":{"partial":true}}
+gk66	verdict	"ns": [&: integer], "v": sum($.ns), "x": sum(filter([1, 2], $.v))	{"x": 1, "ns": [0, 1]}	{"verdict":"valid"}
+gk67	verdict	"ns": [&: integer], "v": sum($.ns), "x": sum(filter([1, 2], $.v))	{"x": 1, "ns": [0, 1]}	{"verdict":"incomplete","opts":{"noFill":true}}
+gk68	verdict	"ns": [&: integer], "v": sum($.ns), "x": sum(filter([1, 2], $.v))	{"x": 1, "ns": [0, 1]}	{"verdict":"valid","opts":{"partial":true}}
+gk69	verdict	"ns": [&: integer], "v": sum($.ns), "x": sum(filter([1, 2], $.v))	{"x": 0, "ns": [0, 1]}	{"verdict":"invalid"}
+gk70	verdict	"ns": [&: integer], "v": sum($.ns), "x": sum(filter([1, 2], $.v))	{"x": 0, "ns": [0, 1]}	{"verdict":"invalid","opts":{"noFill":true}}
+gk71	verdict	"ns": [&: integer], "v": sum($.ns), "x": sum(filter([1, 2], $.v))	{"x": 0, "ns": [0, 1]}	{"verdict":"invalid","opts":{"partial":true}}
+gk72	verdict	"x": (integer) & (neq(sum(filter([1, 2], $.v)))), "v": sum([0, 1])	{"x": 0}	{"verdict":"valid"}
+gk73	verdict	"x": (integer) & (neq(sum(filter([1, 2], $.v)))), "v": sum([0, 1])	{"x": 0}	{"verdict":"incomplete","opts":{"noFill":true}}
+gk74	verdict	"x": (integer) & (neq(sum(filter([1, 2], $.v)))), "v": sum([0, 1])	{"x": 0}	{"verdict":"valid","opts":{"partial":true}}
+gk75	verdict	"x": (integer) & (neq(sum(filter([1, 2], $.v)))), "v": sum([0, 1])	{"x": 1}	{"verdict":"invalid"}
+gk76	verdict	"x": (integer) & (neq(sum(filter([1, 2], $.v)))), "v": sum([0, 1])	{"x": 1}	{"verdict":"invalid","opts":{"noFill":true}}
+gk77	verdict	"x": (integer) & (neq(sum(filter([1, 2], $.v)))), "v": sum([0, 1])	{"x": 1}	{"verdict":"invalid","opts":{"partial":true}}
+gk78	verdict	"v": sum([0, 1]), "x": (integer) & (neq(sum(filter([1, 2], $.v))))	{"x": 0}	{"verdict":"valid"}
+gk79	verdict	"v": sum([0, 1]), "x": (integer) & (neq(sum(filter([1, 2], $.v))))	{"x": 0}	{"verdict":"incomplete","opts":{"noFill":true}}
+gk80	verdict	"v": sum([0, 1]), "x": (integer) & (neq(sum(filter([1, 2], $.v))))	{"x": 0}	{"verdict":"valid","opts":{"partial":true}}
+gk81	verdict	"v": sum([0, 1]), "x": (integer) & (neq(sum(filter([1, 2], $.v))))	{"x": 1}	{"verdict":"invalid"}
+gk82	verdict	"v": sum([0, 1]), "x": (integer) & (neq(sum(filter([1, 2], $.v))))	{"x": 1}	{"verdict":"invalid","opts":{"noFill":true}}
+gk83	verdict	"v": sum([0, 1]), "x": (integer) & (neq(sum(filter([1, 2], $.v))))	{"x": 1}	{"verdict":"invalid","opts":{"partial":true}}
+gk84	verdict	"x": (integer) & (neq(sum(filter([1, 2], $.v)))), "ns": [&: integer], "v": sum($.ns)	{"x": 0, "ns": [0, 1]}	{"verdict":"valid"}
+gk85	verdict	"x": (integer) & (neq(sum(filter([1, 2], $.v)))), "ns": [&: integer], "v": sum($.ns)	{"x": 0, "ns": [0, 1]}	{"verdict":"incomplete","opts":{"noFill":true}}
+gk86	verdict	"x": (integer) & (neq(sum(filter([1, 2], $.v)))), "ns": [&: integer], "v": sum($.ns)	{"x": 0, "ns": [0, 1]}	{"verdict":"valid","opts":{"partial":true}}
+gk87	verdict	"x": (integer) & (neq(sum(filter([1, 2], $.v)))), "ns": [&: integer], "v": sum($.ns)	{"x": 1, "ns": [0, 1]}	{"verdict":"invalid"}
+gk88	verdict	"x": (integer) & (neq(sum(filter([1, 2], $.v)))), "ns": [&: integer], "v": sum($.ns)	{"x": 1, "ns": [0, 1]}	{"verdict":"invalid","opts":{"noFill":true}}
+gk89	verdict	"x": (integer) & (neq(sum(filter([1, 2], $.v)))), "ns": [&: integer], "v": sum($.ns)	{"x": 1, "ns": [0, 1]}	{"verdict":"invalid","opts":{"partial":true}}
+gk90	verdict	"ns": [&: integer], "v": sum($.ns), "x": (integer) & (neq(sum(filter([1, 2], $.v))))	{"x": 0, "ns": [0, 1]}	{"verdict":"valid"}
+gk91	verdict	"ns": [&: integer], "v": sum($.ns), "x": (integer) & (neq(sum(filter([1, 2], $.v))))	{"x": 0, "ns": [0, 1]}	{"verdict":"incomplete","opts":{"noFill":true}}
+gk92	verdict	"ns": [&: integer], "v": sum($.ns), "x": (integer) & (neq(sum(filter([1, 2], $.v))))	{"x": 0, "ns": [0, 1]}	{"verdict":"valid","opts":{"partial":true}}
+gk93	verdict	"ns": [&: integer], "v": sum($.ns), "x": (integer) & (neq(sum(filter([1, 2], $.v))))	{"x": 1, "ns": [0, 1]}	{"verdict":"invalid"}
+gk94	verdict	"ns": [&: integer], "v": sum($.ns), "x": (integer) & (neq(sum(filter([1, 2], $.v))))	{"x": 1, "ns": [0, 1]}	{"verdict":"invalid","opts":{"noFill":true}}
+gk95	verdict	"ns": [&: integer], "v": sum($.ns), "x": (integer) & (neq(sum(filter([1, 2], $.v))))	{"x": 1, "ns": [0, 1]}	{"verdict":"invalid","opts":{"partial":true}}
+gk96	verdict	"x": ([&: integer]) & (len(sum(filter([1, 2], $.v)))), "v": sum([0, 1])	{"x": [3]}	{"verdict":"valid"}
+gk97	verdict	"x": ([&: integer]) & (len(sum(filter([1, 2], $.v)))), "v": sum([0, 1])	{"x": [3]}	{"verdict":"incomplete","opts":{"noFill":true}}
+gk98	verdict	"x": ([&: integer]) & (len(sum(filter([1, 2], $.v)))), "v": sum([0, 1])	{"x": [3]}	{"verdict":"valid","opts":{"partial":true}}
+gk99	verdict	"x": ([&: integer]) & (len(sum(filter([1, 2], $.v)))), "v": sum([0, 1])	{"x": [3, 4]}	{"verdict":"invalid"}
+gk100	verdict	"x": ([&: integer]) & (len(sum(filter([1, 2], $.v)))), "v": sum([0, 1])	{"x": [3, 4]}	{"verdict":"invalid","opts":{"noFill":true}}
+gk101	verdict	"x": ([&: integer]) & (len(sum(filter([1, 2], $.v)))), "v": sum([0, 1])	{"x": [3, 4]}	{"verdict":"invalid","opts":{"partial":true}}
+gk102	verdict	"v": sum([0, 1]), "x": ([&: integer]) & (len(sum(filter([1, 2], $.v))))	{"x": [3]}	{"verdict":"valid"}
+gk103	verdict	"v": sum([0, 1]), "x": ([&: integer]) & (len(sum(filter([1, 2], $.v))))	{"x": [3]}	{"verdict":"incomplete","opts":{"noFill":true}}
+gk104	verdict	"v": sum([0, 1]), "x": ([&: integer]) & (len(sum(filter([1, 2], $.v))))	{"x": [3]}	{"verdict":"valid","opts":{"partial":true}}
+gk105	verdict	"v": sum([0, 1]), "x": ([&: integer]) & (len(sum(filter([1, 2], $.v))))	{"x": [3, 4]}	{"verdict":"invalid"}
+gk106	verdict	"v": sum([0, 1]), "x": ([&: integer]) & (len(sum(filter([1, 2], $.v))))	{"x": [3, 4]}	{"verdict":"invalid","opts":{"noFill":true}}
+gk107	verdict	"v": sum([0, 1]), "x": ([&: integer]) & (len(sum(filter([1, 2], $.v))))	{"x": [3, 4]}	{"verdict":"invalid","opts":{"partial":true}}
+gk108	verdict	"x": ([&: integer]) & (len(sum(filter([1, 2], $.v)))), "ns": [&: integer], "v": sum($.ns)	{"x": [3], "ns": [0, 1]}	{"verdict":"valid"}
+gk109	verdict	"x": ([&: integer]) & (len(sum(filter([1, 2], $.v)))), "ns": [&: integer], "v": sum($.ns)	{"x": [3], "ns": [0, 1]}	{"verdict":"incomplete","opts":{"noFill":true}}
+gk110	verdict	"x": ([&: integer]) & (len(sum(filter([1, 2], $.v)))), "ns": [&: integer], "v": sum($.ns)	{"x": [3], "ns": [0, 1]}	{"verdict":"valid","opts":{"partial":true}}
+gk111	verdict	"x": ([&: integer]) & (len(sum(filter([1, 2], $.v)))), "ns": [&: integer], "v": sum($.ns)	{"x": [3, 4], "ns": [0, 1]}	{"verdict":"invalid"}
+gk112	verdict	"x": ([&: integer]) & (len(sum(filter([1, 2], $.v)))), "ns": [&: integer], "v": sum($.ns)	{"x": [3, 4], "ns": [0, 1]}	{"verdict":"invalid","opts":{"noFill":true}}
+gk113	verdict	"x": ([&: integer]) & (len(sum(filter([1, 2], $.v)))), "ns": [&: integer], "v": sum($.ns)	{"x": [3, 4], "ns": [0, 1]}	{"verdict":"invalid","opts":{"partial":true}}
+gk114	verdict	"ns": [&: integer], "v": sum($.ns), "x": ([&: integer]) & (len(sum(filter([1, 2], $.v))))	{"x": [3], "ns": [0, 1]}	{"verdict":"valid"}
+gk115	verdict	"ns": [&: integer], "v": sum($.ns), "x": ([&: integer]) & (len(sum(filter([1, 2], $.v))))	{"x": [3], "ns": [0, 1]}	{"verdict":"incomplete","opts":{"noFill":true}}
+gk116	verdict	"ns": [&: integer], "v": sum($.ns), "x": ([&: integer]) & (len(sum(filter([1, 2], $.v))))	{"x": [3], "ns": [0, 1]}	{"verdict":"valid","opts":{"partial":true}}
+gk117	verdict	"ns": [&: integer], "v": sum($.ns), "x": ([&: integer]) & (len(sum(filter([1, 2], $.v))))	{"x": [3, 4], "ns": [0, 1]}	{"verdict":"invalid"}
+gk118	verdict	"ns": [&: integer], "v": sum($.ns), "x": ([&: integer]) & (len(sum(filter([1, 2], $.v))))	{"x": [3, 4], "ns": [0, 1]}	{"verdict":"invalid","opts":{"noFill":true}}
+gk119	verdict	"ns": [&: integer], "v": sum($.ns), "x": ([&: integer]) & (len(sum(filter([1, 2], $.v))))	{"x": [3, 4], "ns": [0, 1]}	{"verdict":"invalid","opts":{"partial":true}}
+gk120	verdict	"x": ([&: integer]) & (nof(1, filter([1, 2], $.v))), "v": sum([0, 1])	{"x": [1]}	{"verdict":"valid"}
+gk121	verdict	"x": ([&: integer]) & (nof(1, filter([1, 2], $.v))), "v": sum([0, 1])	{"x": [1]}	{"verdict":"incomplete","opts":{"noFill":true}}
+gk122	verdict	"x": ([&: integer]) & (nof(1, filter([1, 2], $.v))), "v": sum([0, 1])	{"x": [1]}	{"verdict":"valid","opts":{"partial":true}}
+gk123	verdict	"x": ([&: integer]) & (nof(1, filter([1, 2], $.v))), "v": sum([0, 1])	{"x": [2]}	{"verdict":"invalid"}
+gk124	verdict	"x": ([&: integer]) & (nof(1, filter([1, 2], $.v))), "v": sum([0, 1])	{"x": [2]}	{"verdict":"invalid","opts":{"noFill":true}}
+gk125	verdict	"x": ([&: integer]) & (nof(1, filter([1, 2], $.v))), "v": sum([0, 1])	{"x": [2]}	{"verdict":"invalid","opts":{"partial":true}}
+gk126	verdict	"v": sum([0, 1]), "x": ([&: integer]) & (nof(1, filter([1, 2], $.v)))	{"x": [1]}	{"verdict":"valid"}
+gk127	verdict	"v": sum([0, 1]), "x": ([&: integer]) & (nof(1, filter([1, 2], $.v)))	{"x": [1]}	{"verdict":"incomplete","opts":{"noFill":true}}
+gk128	verdict	"v": sum([0, 1]), "x": ([&: integer]) & (nof(1, filter([1, 2], $.v)))	{"x": [1]}	{"verdict":"valid","opts":{"partial":true}}
+gk129	verdict	"v": sum([0, 1]), "x": ([&: integer]) & (nof(1, filter([1, 2], $.v)))	{"x": [2]}	{"verdict":"invalid"}
+gk130	verdict	"v": sum([0, 1]), "x": ([&: integer]) & (nof(1, filter([1, 2], $.v)))	{"x": [2]}	{"verdict":"invalid","opts":{"noFill":true}}
+gk131	verdict	"v": sum([0, 1]), "x": ([&: integer]) & (nof(1, filter([1, 2], $.v)))	{"x": [2]}	{"verdict":"invalid","opts":{"partial":true}}
+gk132	verdict	"x": ([&: integer]) & (nof(1, filter([1, 2], $.v))), "ns": [&: integer], "v": sum($.ns)	{"x": [1], "ns": [0, 1]}	{"verdict":"valid"}
+gk133	verdict	"x": ([&: integer]) & (nof(1, filter([1, 2], $.v))), "ns": [&: integer], "v": sum($.ns)	{"x": [1], "ns": [0, 1]}	{"verdict":"incomplete","opts":{"noFill":true}}
+gk134	verdict	"x": ([&: integer]) & (nof(1, filter([1, 2], $.v))), "ns": [&: integer], "v": sum($.ns)	{"x": [1], "ns": [0, 1]}	{"verdict":"valid","opts":{"partial":true}}
+gk135	verdict	"x": ([&: integer]) & (nof(1, filter([1, 2], $.v))), "ns": [&: integer], "v": sum($.ns)	{"x": [2], "ns": [0, 1]}	{"verdict":"invalid"}
+gk136	verdict	"x": ([&: integer]) & (nof(1, filter([1, 2], $.v))), "ns": [&: integer], "v": sum($.ns)	{"x": [2], "ns": [0, 1]}	{"verdict":"invalid","opts":{"noFill":true}}
+gk137	verdict	"x": ([&: integer]) & (nof(1, filter([1, 2], $.v))), "ns": [&: integer], "v": sum($.ns)	{"x": [2], "ns": [0, 1]}	{"verdict":"invalid","opts":{"partial":true}}
+gk138	verdict	"ns": [&: integer], "v": sum($.ns), "x": ([&: integer]) & (nof(1, filter([1, 2], $.v)))	{"x": [1], "ns": [0, 1]}	{"verdict":"valid"}
+gk139	verdict	"ns": [&: integer], "v": sum($.ns), "x": ([&: integer]) & (nof(1, filter([1, 2], $.v)))	{"x": [1], "ns": [0, 1]}	{"verdict":"incomplete","opts":{"noFill":true}}
+gk140	verdict	"ns": [&: integer], "v": sum($.ns), "x": ([&: integer]) & (nof(1, filter([1, 2], $.v)))	{"x": [1], "ns": [0, 1]}	{"verdict":"valid","opts":{"partial":true}}
+gk141	verdict	"ns": [&: integer], "v": sum($.ns), "x": ([&: integer]) & (nof(1, filter([1, 2], $.v)))	{"x": [2], "ns": [0, 1]}	{"verdict":"invalid"}
+gk142	verdict	"ns": [&: integer], "v": sum($.ns), "x": ([&: integer]) & (nof(1, filter([1, 2], $.v)))	{"x": [2], "ns": [0, 1]}	{"verdict":"invalid","opts":{"noFill":true}}
+gk143	verdict	"ns": [&: integer], "v": sum($.ns), "x": ([&: integer]) & (nof(1, filter([1, 2], $.v)))	{"x": [2], "ns": [0, 1]}	{"verdict":"invalid","opts":{"partial":true}}
+gk144	verdict	"x": ([&: integer]) & (must(filter([1, 2], $.v), "m")), "v": sum([0, 1])	{"x": [1]}	{"verdict":"valid"}
+gk145	verdict	"x": ([&: integer]) & (must(filter([1, 2], $.v), "m")), "v": sum([0, 1])	{"x": [1]}	{"verdict":"incomplete","opts":{"noFill":true}}
+gk146	verdict	"x": ([&: integer]) & (must(filter([1, 2], $.v), "m")), "v": sum([0, 1])	{"x": [1]}	{"verdict":"valid","opts":{"partial":true}}
+gk147	verdict	"x": ([&: integer]) & (must(filter([1, 2], $.v), "m")), "v": sum([0, 1])	{"x": [2]}	{"verdict":"invalid"}
+gk148	verdict	"x": ([&: integer]) & (must(filter([1, 2], $.v), "m")), "v": sum([0, 1])	{"x": [2]}	{"verdict":"invalid","opts":{"noFill":true}}
+gk149	verdict	"x": ([&: integer]) & (must(filter([1, 2], $.v), "m")), "v": sum([0, 1])	{"x": [2]}	{"verdict":"invalid","opts":{"partial":true}}
+gk150	verdict	"v": sum([0, 1]), "x": ([&: integer]) & (must(filter([1, 2], $.v), "m"))	{"x": [1]}	{"verdict":"valid"}
+gk151	verdict	"v": sum([0, 1]), "x": ([&: integer]) & (must(filter([1, 2], $.v), "m"))	{"x": [1]}	{"verdict":"incomplete","opts":{"noFill":true}}
+gk152	verdict	"v": sum([0, 1]), "x": ([&: integer]) & (must(filter([1, 2], $.v), "m"))	{"x": [1]}	{"verdict":"valid","opts":{"partial":true}}
+gk153	verdict	"v": sum([0, 1]), "x": ([&: integer]) & (must(filter([1, 2], $.v), "m"))	{"x": [2]}	{"verdict":"invalid"}
+gk154	verdict	"v": sum([0, 1]), "x": ([&: integer]) & (must(filter([1, 2], $.v), "m"))	{"x": [2]}	{"verdict":"invalid","opts":{"noFill":true}}
+gk155	verdict	"v": sum([0, 1]), "x": ([&: integer]) & (must(filter([1, 2], $.v), "m"))	{"x": [2]}	{"verdict":"invalid","opts":{"partial":true}}
+gk156	verdict	"x": ([&: integer]) & (must(filter([1, 2], $.v), "m")), "ns": [&: integer], "v": sum($.ns)	{"x": [1], "ns": [0, 1]}	{"verdict":"valid"}
+gk157	verdict	"x": ([&: integer]) & (must(filter([1, 2], $.v), "m")), "ns": [&: integer], "v": sum($.ns)	{"x": [1], "ns": [0, 1]}	{"verdict":"incomplete","opts":{"noFill":true}}
+gk158	verdict	"x": ([&: integer]) & (must(filter([1, 2], $.v), "m")), "ns": [&: integer], "v": sum($.ns)	{"x": [1], "ns": [0, 1]}	{"verdict":"valid","opts":{"partial":true}}
+gk159	verdict	"x": ([&: integer]) & (must(filter([1, 2], $.v), "m")), "ns": [&: integer], "v": sum($.ns)	{"x": [2], "ns": [0, 1]}	{"verdict":"invalid"}
+gk160	verdict	"x": ([&: integer]) & (must(filter([1, 2], $.v), "m")), "ns": [&: integer], "v": sum($.ns)	{"x": [2], "ns": [0, 1]}	{"verdict":"invalid","opts":{"noFill":true}}
+gk161	verdict	"x": ([&: integer]) & (must(filter([1, 2], $.v), "m")), "ns": [&: integer], "v": sum($.ns)	{"x": [2], "ns": [0, 1]}	{"verdict":"invalid","opts":{"partial":true}}
+gk162	verdict	"ns": [&: integer], "v": sum($.ns), "x": ([&: integer]) & (must(filter([1, 2], $.v), "m"))	{"x": [1], "ns": [0, 1]}	{"verdict":"valid"}
+gk163	verdict	"ns": [&: integer], "v": sum($.ns), "x": ([&: integer]) & (must(filter([1, 2], $.v), "m"))	{"x": [1], "ns": [0, 1]}	{"verdict":"incomplete","opts":{"noFill":true}}
+gk164	verdict	"ns": [&: integer], "v": sum($.ns), "x": ([&: integer]) & (must(filter([1, 2], $.v), "m"))	{"x": [1], "ns": [0, 1]}	{"verdict":"valid","opts":{"partial":true}}
+gk165	verdict	"ns": [&: integer], "v": sum($.ns), "x": ([&: integer]) & (must(filter([1, 2], $.v), "m"))	{"x": [2], "ns": [0, 1]}	{"verdict":"invalid"}
+gk166	verdict	"ns": [&: integer], "v": sum($.ns), "x": ([&: integer]) & (must(filter([1, 2], $.v), "m"))	{"x": [2], "ns": [0, 1]}	{"verdict":"invalid","opts":{"noFill":true}}
+gk167	verdict	"ns": [&: integer], "v": sum($.ns), "x": ([&: integer]) & (must(filter([1, 2], $.v), "m"))	{"x": [2], "ns": [0, 1]}	{"verdict":"invalid","opts":{"partial":true}}
+gk168	verdict	"x": ([&: [&: string]]) & (contains(emit([1, 2], [{"match": $.v, "body": ["a"]}, {"match": any, "body": ["b"]}]), 1)), "v": sum([0, 1])	{"x": [["a", "b"]]}	{"verdict":"valid"}
+gk169	verdict	"x": ([&: [&: string]]) & (contains(emit([1, 2], [{"match": $.v, "body": ["a"]}, {"match": any, "body": ["b"]}]), 1)), "v": sum([0, 1])	{"x": [["a", "b"]]}	{"verdict":"incomplete","opts":{"noFill":true}}
+gk170	verdict	"x": ([&: [&: string]]) & (contains(emit([1, 2], [{"match": $.v, "body": ["a"]}, {"match": any, "body": ["b"]}]), 1)), "v": sum([0, 1])	{"x": [["a", "b"]]}	{"verdict":"valid","opts":{"partial":true}}
+gk171	verdict	"x": ([&: [&: string]]) & (contains(emit([1, 2], [{"match": $.v, "body": ["a"]}, {"match": any, "body": ["b"]}]), 1)), "v": sum([0, 1])	{"x": [["b", "b"]]}	{"verdict":"invalid"}
+gk172	verdict	"x": ([&: [&: string]]) & (contains(emit([1, 2], [{"match": $.v, "body": ["a"]}, {"match": any, "body": ["b"]}]), 1)), "v": sum([0, 1])	{"x": [["b", "b"]]}	{"verdict":"invalid","opts":{"noFill":true}}
+gk173	verdict	"x": ([&: [&: string]]) & (contains(emit([1, 2], [{"match": $.v, "body": ["a"]}, {"match": any, "body": ["b"]}]), 1)), "v": sum([0, 1])	{"x": [["b", "b"]]}	{"verdict":"invalid","opts":{"partial":true}}
+gk174	verdict	"v": sum([0, 1]), "x": ([&: [&: string]]) & (contains(emit([1, 2], [{"match": $.v, "body": ["a"]}, {"match": any, "body": ["b"]}]), 1))	{"x": [["a", "b"]]}	{"verdict":"valid"}
+gk175	verdict	"v": sum([0, 1]), "x": ([&: [&: string]]) & (contains(emit([1, 2], [{"match": $.v, "body": ["a"]}, {"match": any, "body": ["b"]}]), 1))	{"x": [["a", "b"]]}	{"verdict":"incomplete","opts":{"noFill":true}}
+gk176	verdict	"v": sum([0, 1]), "x": ([&: [&: string]]) & (contains(emit([1, 2], [{"match": $.v, "body": ["a"]}, {"match": any, "body": ["b"]}]), 1))	{"x": [["a", "b"]]}	{"verdict":"valid","opts":{"partial":true}}
+gk177	verdict	"v": sum([0, 1]), "x": ([&: [&: string]]) & (contains(emit([1, 2], [{"match": $.v, "body": ["a"]}, {"match": any, "body": ["b"]}]), 1))	{"x": [["b", "b"]]}	{"verdict":"invalid"}
+gk178	verdict	"v": sum([0, 1]), "x": ([&: [&: string]]) & (contains(emit([1, 2], [{"match": $.v, "body": ["a"]}, {"match": any, "body": ["b"]}]), 1))	{"x": [["b", "b"]]}	{"verdict":"invalid","opts":{"noFill":true}}
+gk179	verdict	"v": sum([0, 1]), "x": ([&: [&: string]]) & (contains(emit([1, 2], [{"match": $.v, "body": ["a"]}, {"match": any, "body": ["b"]}]), 1))	{"x": [["b", "b"]]}	{"verdict":"invalid","opts":{"partial":true}}
+gk180	verdict	"x": ([&: [&: string]]) & (contains(emit([1, 2], [{"match": $.v, "body": ["a"]}, {"match": any, "body": ["b"]}]), 1)), "ns": [&: integer], "v": sum($.ns)	{"x": [["a", "b"]], "ns": [0, 1]}	{"verdict":"valid"}
+gk181	verdict	"x": ([&: [&: string]]) & (contains(emit([1, 2], [{"match": $.v, "body": ["a"]}, {"match": any, "body": ["b"]}]), 1)), "ns": [&: integer], "v": sum($.ns)	{"x": [["a", "b"]], "ns": [0, 1]}	{"verdict":"incomplete","opts":{"noFill":true}}
+gk182	verdict	"x": ([&: [&: string]]) & (contains(emit([1, 2], [{"match": $.v, "body": ["a"]}, {"match": any, "body": ["b"]}]), 1)), "ns": [&: integer], "v": sum($.ns)	{"x": [["a", "b"]], "ns": [0, 1]}	{"verdict":"valid","opts":{"partial":true}}
+gk183	verdict	"x": ([&: [&: string]]) & (contains(emit([1, 2], [{"match": $.v, "body": ["a"]}, {"match": any, "body": ["b"]}]), 1)), "ns": [&: integer], "v": sum($.ns)	{"x": [["b", "b"]], "ns": [0, 1]}	{"verdict":"invalid"}
+gk184	verdict	"x": ([&: [&: string]]) & (contains(emit([1, 2], [{"match": $.v, "body": ["a"]}, {"match": any, "body": ["b"]}]), 1)), "ns": [&: integer], "v": sum($.ns)	{"x": [["b", "b"]], "ns": [0, 1]}	{"verdict":"invalid","opts":{"noFill":true}}
+gk185	verdict	"x": ([&: [&: string]]) & (contains(emit([1, 2], [{"match": $.v, "body": ["a"]}, {"match": any, "body": ["b"]}]), 1)), "ns": [&: integer], "v": sum($.ns)	{"x": [["b", "b"]], "ns": [0, 1]}	{"verdict":"invalid","opts":{"partial":true}}
+gk186	verdict	"ns": [&: integer], "v": sum($.ns), "x": ([&: [&: string]]) & (contains(emit([1, 2], [{"match": $.v, "body": ["a"]}, {"match": any, "body": ["b"]}]), 1))	{"x": [["a", "b"]], "ns": [0, 1]}	{"verdict":"valid"}
+gk187	verdict	"ns": [&: integer], "v": sum($.ns), "x": ([&: [&: string]]) & (contains(emit([1, 2], [{"match": $.v, "body": ["a"]}, {"match": any, "body": ["b"]}]), 1))	{"x": [["a", "b"]], "ns": [0, 1]}	{"verdict":"incomplete","opts":{"noFill":true}}
+gk188	verdict	"ns": [&: integer], "v": sum($.ns), "x": ([&: [&: string]]) & (contains(emit([1, 2], [{"match": $.v, "body": ["a"]}, {"match": any, "body": ["b"]}]), 1))	{"x": [["a", "b"]], "ns": [0, 1]}	{"verdict":"valid","opts":{"partial":true}}
+gk189	verdict	"ns": [&: integer], "v": sum($.ns), "x": ([&: [&: string]]) & (contains(emit([1, 2], [{"match": $.v, "body": ["a"]}, {"match": any, "body": ["b"]}]), 1))	{"x": [["b", "b"]], "ns": [0, 1]}	{"verdict":"invalid"}
+gk190	verdict	"ns": [&: integer], "v": sum($.ns), "x": ([&: [&: string]]) & (contains(emit([1, 2], [{"match": $.v, "body": ["a"]}, {"match": any, "body": ["b"]}]), 1))	{"x": [["b", "b"]], "ns": [0, 1]}	{"verdict":"invalid","opts":{"noFill":true}}
+gk191	verdict	"ns": [&: integer], "v": sum($.ns), "x": ([&: [&: string]]) & (contains(emit([1, 2], [{"match": $.v, "body": ["a"]}, {"match": any, "body": ["b"]}]), 1))	{"x": [["b", "b"]], "ns": [0, 1]}	{"verdict":"invalid","opts":{"partial":true}}
 # A path from $ in a source reads the source's own root where it lands, and one
 # from $$ the entry document's root, in rows rp0 on: a source at the root, under
 # a key, two keys down and in a list; $$ in the entry document and in a source; a

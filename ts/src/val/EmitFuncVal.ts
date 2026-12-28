@@ -436,10 +436,12 @@ class EmitFuncVal extends FuncBaseVal {
 
 
   table(ctx: AontuContext): any {
-    // A name's table is read as written, as one written in place is.
+    // A name's table is read as written, as one written in place is, whoever reads what the emit makes.
     let table: any = this.peg[1]
     if (true === table?.isRef) {
-      table = table.find(ctx) ?? table
+      const own = ctx.clone({})
+      ;(own as any).argsnap = false
+      table = table.find(own) ?? table
     }
     // One that a rule of its own names is read again for the rule's node.
     return (true === table?.isRecurse ? table.level(ctx) : undefined) ?? table

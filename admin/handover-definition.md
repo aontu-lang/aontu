@@ -345,18 +345,18 @@ went otherwise than recommended. All five are built.
 
 Building rulings 122 to 134 left thirteen questions. Each was ruled on
 2026-12-10 as recommended, and each is in the plan's §7 as rulings 139
-to 151. Rulings 142 and 146 to 151 are built, ruling 146's list clause
-with 148; ruling 145 moves nothing, and rows hold it; the other five
-wait.
+to 151. Rulings 139, 140, 142, 144 and 146 to 151 are built, ruling
+146's list clause with 148; ruling 145 moves nothing, and rows hold it;
+the other two wait.
 
 | Question | Ruled | Who moves |
 |---|---|---|
-| #1228, a generator beneath its own place in one arm of a choice: `a: {t: {k: {}}} & (pack($.a.t, {x: 1}) \| {z: 1})` | the document is refused, as a cycle in any arm is | the definition |
-| #1229, a `match` or an `apply` over its own whole place: `a: {t: 1} & match($.a, {t: 1}, {y: 2})` | a cycle, as `pack` over its whole place is | the definition |
+| #1228, a generator beneath its own place in one arm of a choice: `a: {t: {k: {}}} & (pack($.a.t, {x: 1}) \| {z: 1})` | the document is refused, as a cycle in any arm is | the definition, and both engines, which missed such an arm below the top (#1255): built, as `Decls.cyclic` in the definition and the search place by place in `ts/src/cycle.ts` and `go/cycle.go`, with the rows from `ac0` on of `def-path.tsv` |
+| #1229, a `match` or an `apply` over its own whole place: `a: {t: 1} & match($.a, {t: 1}, {y: 2})` | a cycle, as `pack` over its whole place is | the definition, and both engines where the path is relative: built, with the rows from `oc0` on of `def-path.tsv` |
 | #1230, a generator's source that holds a member reading beneath its place: `a: {t: {y: 1}} & pack({k: $.a.t}, {x: 1})` | a cycle, as ruling 134 has a source beneath the place | the definition and both engines |
 | #1207, a path cycle that one result of a `match` the data decides closes | the schema's error, whatever the data | both engines: built, as `resultCycle`, which searches the settled tree for a path cycle as the static check does, with each `match` that still waits standing for its results, placed where it stands, with the rows from `wc0` on of `def-path.tsv` |
 | #1232, how the cycle checks read a `match` the schema settles | by the result it takes; a `keyed` in a generator's source stays as both engines read it | both engines |
-| #1233, a generator in a named `emit` table whose source reads the node | valid, as the same table written inline is | the definition, and both engines for a path into the node |
+| #1233, a generator in a named `emit` table whose source reads the node | valid, as the same table written inline is | the definition, and both engines for a path into the node: built, as `Decls.tabled` in the definition, which reads a table's name apart from the other names, and in both engines as a cycle search that leaves the table's own place alone, with the rows from `tt0` on of `def-path.tsv`; building it found #1334, a table written as a meet, a seal, or a copy |
 | #1205, a path below a spread's template at the place of a `match` the data decides | as it is: `incomplete`, and `invalid` once the data takes a result | none: kept, with rows `ux129` to `ux134` of `def-path.tsv` for the two shapes no row held |
 | #1195, a spread that is a bare path or a name, in a `match` result not taken | held to ruling 107; a list's bare spread read as a map's; an undeclared name refused wherever it's written | both engines: built, the list's bare spread with ruling 148, and the rest as `strictRefs` walking such a spread, `spreadWaits` reading one that waits again once the tree settles, `vet` refusing an undeclared name in the schema, and the static cycle check meeting such a spread with each member, with the rows from `bs0` and `bt0` on of `def-path.tsv`; a relative spread an `emit`'s body writes is the node's, which `markUnbound` marks, as `Val.nodePaths` has it; building it found #1251, where both engines read such a spread that names the piece's own member |
 | #1204, `+` over two maps: `x: {a: 1} + {d: 2}` | no sum, and a path into it is the schema's error | both engines, for the path: built, as `namesNothing` reading a step into a `+` still to be made as naming nothing, whatever its operands, as the definition's `Val.atW` does, with the rows from `ps0` and `pt0` on of `def-path.tsv`; building it found #1248, a `match` that overflows the TypeScript stack |

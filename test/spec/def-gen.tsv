@@ -657,6 +657,142 @@ ac4	gens	"n": (copy($.n.a)) | (3)	{"n":3}
 ac5	gens	"n": (($.n.a) & (3)) | (3)	{"n":3}
 ac6	gens	"n": ($.m.a) | ({"z": 1}), "m": $.n	{"m":{"z":1},"n":{"z":1}}
 ac7	gens	"x": filter([1], (..b) | (1)), "b": 1	{"b":1,"x":[1]}
+# What a filter or an emit writes in what another call reads, where a call declared after
+# it makes what its condition, its table, or its replacement reads (#1335), and the
+# marks of a table it reads by a path: rows gv0 on.
+gv0	gens	"x": each(filter([1, 2], $.v), _), "v": sum([0, 1])	{"v":1,"x":[1]}
+gv1	gens	"v": sum([0, 1]), "x": each(filter([1, 2], $.v), _)	{"v":1,"x":[1]}
+gv2	gens	"x": pack({"k": filter([1, 2], $.v)}, _), "v": sum([0, 1])	{"v":1,"x":{"k":[1]}}
+gv3	gens	"v": sum([0, 1]), "x": pack({"k": filter([1, 2], $.v)}, _)	{"v":1,"x":{"k":[1]}}
+gv4	gens	"x": each(filter([1, 2], $.v), _), "v": $.w, "w": sum([0, 1])	{"v":1,"w":1,"x":[1]}
+gv5	gens	"v": $.w, "w": sum([0, 1]), "x": each(filter([1, 2], $.v), _)	{"v":1,"w":1,"x":[1]}
+gv6	gens	"x": pack({"k": filter([1, 2], $.v)}, _), "v": $.w, "w": sum([0, 1])	{"v":1,"w":1,"x":{"k":[1]}}
+gv7	gens	"v": $.w, "w": sum([0, 1]), "x": pack({"k": filter([1, 2], $.v)}, _)	{"v":1,"w":1,"x":{"k":[1]}}
+gv8	gens	"x": each(filter([{"n": 1}, {"n": 2}], $.v), _), "v": {"n": sum([0, 1])}	{"v":{"n":1},"x":[{"n":1}]}
+gv9	gens	"v": {"n": sum([0, 1])}, "x": each(filter([{"n": 1}, {"n": 2}], $.v), _)	{"v":{"n":1},"x":[{"n":1}]}
+gv10	gens	"x": pack({"k": filter([{"n": 1}, {"n": 2}], $.v)}, _), "v": {"n": sum([0, 1])}	{"v":{"n":1},"x":{"k":[{"n":1}]}}
+gv11	gens	"v": {"n": sum([0, 1])}, "x": pack({"k": filter([{"n": 1}, {"n": 2}], $.v)}, _)	{"v":{"n":1},"x":{"k":[{"n":1}]}}
+gv12	gens	"x": each(filter([{"n": 1}, {"n": 2}], $.v), _), "v": {"n": $.w}, "w": sum([0, 1])	{"v":{"n":1},"w":1,"x":[{"n":1}]}
+gv13	gens	"v": {"n": $.w}, "w": sum([0, 1]), "x": each(filter([{"n": 1}, {"n": 2}], $.v), _)	{"v":{"n":1},"w":1,"x":[{"n":1}]}
+gv14	gens	"x": pack({"k": filter([{"n": 1}, {"n": 2}], $.v)}, _), "v": {"n": $.w}, "w": sum([0, 1])	{"v":{"n":1},"w":1,"x":{"k":[{"n":1}]}}
+gv15	gens	"v": {"n": $.w}, "w": sum([0, 1]), "x": pack({"k": filter([{"n": 1}, {"n": 2}], $.v)}, _)	{"v":{"n":1},"w":1,"x":{"k":[{"n":1}]}}
+gv16	gens	"x": each(filter([{"n": 1}, {"n": 2}], {"n": $.v}), _), "v": sum([0, 1])	{"v":1,"x":[{"n":1}]}
+gv17	gens	"v": sum([0, 1]), "x": each(filter([{"n": 1}, {"n": 2}], {"n": $.v}), _)	{"v":1,"x":[{"n":1}]}
+gv18	gens	"x": pack({"k": filter([{"n": 1}, {"n": 2}], {"n": $.v})}, _), "v": sum([0, 1])	{"v":1,"x":{"k":[{"n":1}]}}
+gv19	gens	"v": sum([0, 1]), "x": pack({"k": filter([{"n": 1}, {"n": 2}], {"n": $.v})}, _)	{"v":1,"x":{"k":[{"n":1}]}}
+gv20	gens	"x": each(filter([{"n": 1}, {"n": 2}], {"n": $.v}), _), "v": $.w, "w": sum([0, 1])	{"v":1,"w":1,"x":[{"n":1}]}
+gv21	gens	"v": $.w, "w": sum([0, 1]), "x": each(filter([{"n": 1}, {"n": 2}], {"n": $.v}), _)	{"v":1,"w":1,"x":[{"n":1}]}
+gv22	gens	"x": pack({"k": filter([{"n": 1}, {"n": 2}], {"n": $.v})}, _), "v": $.w, "w": sum([0, 1])	{"v":1,"w":1,"x":{"k":[{"n":1}]}}
+gv23	gens	"v": $.w, "w": sum([0, 1]), "x": pack({"k": filter([{"n": 1}, {"n": 2}], {"n": $.v})}, _)	{"v":1,"w":1,"x":{"k":[{"n":1}]}}
+gv24	gens	"x": each(filter(filter([1, 2], $.v), any), _), "v": sum([0, 1])	{"v":1,"x":[1]}
+gv25	gens	"v": sum([0, 1]), "x": each(filter(filter([1, 2], $.v), any), _)	{"v":1,"x":[1]}
+gv26	gens	"x": pack({"k": filter(filter([1, 2], $.v), any)}, _), "v": sum([0, 1])	{"v":1,"x":{"k":[1]}}
+gv27	gens	"v": sum([0, 1]), "x": pack({"k": filter(filter([1, 2], $.v), any)}, _)	{"v":1,"x":{"k":[1]}}
+gv28	gens	"x": each(filter(filter([1, 2], $.v), any), _), "v": $.w, "w": sum([0, 1])	{"v":1,"w":1,"x":[1]}
+gv29	gens	"v": $.w, "w": sum([0, 1]), "x": each(filter(filter([1, 2], $.v), any), _)	{"v":1,"w":1,"x":[1]}
+gv30	gens	"x": pack({"k": filter(filter([1, 2], $.v), any)}, _), "v": $.w, "w": sum([0, 1])	{"v":1,"w":1,"x":{"k":[1]}}
+gv31	gens	"v": $.w, "w": sum([0, 1]), "x": pack({"k": filter(filter([1, 2], $.v), any)}, _)	{"v":1,"w":1,"x":{"k":[1]}}
+gv32	gens	"x": each(emit([1, 2], [{"match": $.v, "body": ["a"]}, {"match": any, "body": ["b"]}]), _), "v": sum([0, 1])	{"v":1,"x":["a","b"]}
+gv33	gens	"v": sum([0, 1]), "x": each(emit([1, 2], [{"match": $.v, "body": ["a"]}, {"match": any, "body": ["b"]}]), _)	{"v":1,"x":["a","b"]}
+gv34	gens	"x": pack({"k": emit([1, 2], [{"match": $.v, "body": ["a"]}, {"match": any, "body": ["b"]}])}, _), "v": sum([0, 1])	{"v":1,"x":{"k":["a","b"]}}
+gv35	gens	"v": sum([0, 1]), "x": pack({"k": emit([1, 2], [{"match": $.v, "body": ["a"]}, {"match": any, "body": ["b"]}])}, _)	{"v":1,"x":{"k":["a","b"]}}
+gv36	gens	"x": each(emit([1, 2], [{"match": $.v, "body": ["a"]}, {"match": any, "body": ["b"]}]), _), "v": $.w, "w": sum([0, 1])	{"v":1,"w":1,"x":["a","b"]}
+gv37	gens	"v": $.w, "w": sum([0, 1]), "x": each(emit([1, 2], [{"match": $.v, "body": ["a"]}, {"match": any, "body": ["b"]}]), _)	{"v":1,"w":1,"x":["a","b"]}
+gv38	gens	"x": pack({"k": emit([1, 2], [{"match": $.v, "body": ["a"]}, {"match": any, "body": ["b"]}])}, _), "v": $.w, "w": sum([0, 1])	{"v":1,"w":1,"x":{"k":["a","b"]}}
+gv39	gens	"v": $.w, "w": sum([0, 1]), "x": pack({"k": emit([1, 2], [{"match": $.v, "body": ["a"]}, {"match": any, "body": ["b"]}])}, _)	{"v":1,"w":1,"x":{"k":["a","b"]}}
+gv40	gens	%R = [{"match": $.v, "body": ["a"]}, {"match": any, "body": ["b"]}]\n"x": each(emit([1, 2], %R), _), "v": sum([0, 1])	{"v":1,"x":["a","b"]}
+gv41	gens	%R = [{"match": $.v, "body": ["a"]}, {"match": any, "body": ["b"]}]\n"v": sum([0, 1]), "x": each(emit([1, 2], %R), _)	{"v":1,"x":["a","b"]}
+gv42	gens	%R = [{"match": $.v, "body": ["a"]}, {"match": any, "body": ["b"]}]\n"x": pack({"k": emit([1, 2], %R)}, _), "v": sum([0, 1])	{"v":1,"x":{"k":["a","b"]}}
+gv43	gens	%R = [{"match": $.v, "body": ["a"]}, {"match": any, "body": ["b"]}]\n"v": sum([0, 1]), "x": pack({"k": emit([1, 2], %R)}, _)	{"v":1,"x":{"k":["a","b"]}}
+gv44	gens	%R = [{"match": $.v, "body": ["a"]}, {"match": any, "body": ["b"]}]\n"x": each(emit([1, 2], %R), _), "v": $.w, "w": sum([0, 1])	{"v":1,"w":1,"x":["a","b"]}
+gv45	gens	%R = [{"match": $.v, "body": ["a"]}, {"match": any, "body": ["b"]}]\n"v": $.w, "w": sum([0, 1]), "x": each(emit([1, 2], %R), _)	{"v":1,"w":1,"x":["a","b"]}
+gv46	gens	%R = [{"match": $.v, "body": ["a"]}, {"match": any, "body": ["b"]}]\n"x": pack({"k": emit([1, 2], %R)}, _), "v": $.w, "w": sum([0, 1])	{"v":1,"w":1,"x":{"k":["a","b"]}}
+gv47	gens	%R = [{"match": $.v, "body": ["a"]}, {"match": any, "body": ["b"]}]\n"v": $.w, "w": sum([0, 1]), "x": pack({"k": emit([1, 2], %R)}, _)	{"v":1,"w":1,"x":{"k":["a","b"]}}
+gv48	gens	"x": each(emit([{"n": 1}, {"n": 2}], [{"match": $.v, "body": ["a"]}, {"match": any, "body": ["b"]}]), _), "v": {"n": sum([0, 1])}	{"v":{"n":1},"x":["a","b"]}
+gv49	gens	"v": {"n": sum([0, 1])}, "x": each(emit([{"n": 1}, {"n": 2}], [{"match": $.v, "body": ["a"]}, {"match": any, "body": ["b"]}]), _)	{"v":{"n":1},"x":["a","b"]}
+gv50	gens	"x": pack({"k": emit([{"n": 1}, {"n": 2}], [{"match": $.v, "body": ["a"]}, {"match": any, "body": ["b"]}])}, _), "v": {"n": sum([0, 1])}	{"v":{"n":1},"x":{"k":["a","b"]}}
+gv51	gens	"v": {"n": sum([0, 1])}, "x": pack({"k": emit([{"n": 1}, {"n": 2}], [{"match": $.v, "body": ["a"]}, {"match": any, "body": ["b"]}])}, _)	{"v":{"n":1},"x":{"k":["a","b"]}}
+gv52	gens	"x": each(emit([{"n": 1}, {"n": 2}], [{"match": $.v, "body": ["a"]}, {"match": any, "body": ["b"]}]), _), "v": {"n": $.w}, "w": sum([0, 1])	{"v":{"n":1},"w":1,"x":["a","b"]}
+gv53	gens	"v": {"n": $.w}, "w": sum([0, 1]), "x": each(emit([{"n": 1}, {"n": 2}], [{"match": $.v, "body": ["a"]}, {"match": any, "body": ["b"]}]), _)	{"v":{"n":1},"w":1,"x":["a","b"]}
+gv54	gens	"x": pack({"k": emit([{"n": 1}, {"n": 2}], [{"match": $.v, "body": ["a"]}, {"match": any, "body": ["b"]}])}, _), "v": {"n": $.w}, "w": sum([0, 1])	{"v":{"n":1},"w":1,"x":{"k":["a","b"]}}
+gv55	gens	"v": {"n": $.w}, "w": sum([0, 1]), "x": pack({"k": emit([{"n": 1}, {"n": 2}], [{"match": $.v, "body": ["a"]}, {"match": any, "body": ["b"]}])}, _)	{"v":{"n":1},"w":1,"x":{"k":["a","b"]}}
+gv56	gens	%R = [{"match": $.v, "body": ["a"]}, {"match": any, "body": ["b"]}]\n"x": each(emit([{"n": 1}, {"n": 2}], %R), _), "v": {"n": sum([0, 1])}	{"v":{"n":1},"x":["a","b"]}
+gv57	gens	%R = [{"match": $.v, "body": ["a"]}, {"match": any, "body": ["b"]}]\n"v": {"n": sum([0, 1])}, "x": each(emit([{"n": 1}, {"n": 2}], %R), _)	{"v":{"n":1},"x":["a","b"]}
+gv58	gens	%R = [{"match": $.v, "body": ["a"]}, {"match": any, "body": ["b"]}]\n"x": pack({"k": emit([{"n": 1}, {"n": 2}], %R)}, _), "v": {"n": sum([0, 1])}	{"v":{"n":1},"x":{"k":["a","b"]}}
+gv59	gens	%R = [{"match": $.v, "body": ["a"]}, {"match": any, "body": ["b"]}]\n"v": {"n": sum([0, 1])}, "x": pack({"k": emit([{"n": 1}, {"n": 2}], %R)}, _)	{"v":{"n":1},"x":{"k":["a","b"]}}
+gv60	gens	%R = [{"match": $.v, "body": ["a"]}, {"match": any, "body": ["b"]}]\n"x": each(emit([{"n": 1}, {"n": 2}], %R), _), "v": {"n": $.w}, "w": sum([0, 1])	{"v":{"n":1},"w":1,"x":["a","b"]}
+gv61	gens	%R = [{"match": $.v, "body": ["a"]}, {"match": any, "body": ["b"]}]\n"v": {"n": $.w}, "w": sum([0, 1]), "x": each(emit([{"n": 1}, {"n": 2}], %R), _)	{"v":{"n":1},"w":1,"x":["a","b"]}
+gv62	gens	%R = [{"match": $.v, "body": ["a"]}, {"match": any, "body": ["b"]}]\n"x": pack({"k": emit([{"n": 1}, {"n": 2}], %R)}, _), "v": {"n": $.w}, "w": sum([0, 1])	{"v":{"n":1},"w":1,"x":{"k":["a","b"]}}
+gv63	gens	%R = [{"match": $.v, "body": ["a"]}, {"match": any, "body": ["b"]}]\n"v": {"n": $.w}, "w": sum([0, 1]), "x": pack({"k": emit([{"n": 1}, {"n": 2}], %R)}, _)	{"v":{"n":1},"w":1,"x":{"k":["a","b"]}}
+gv64	gens	"x": each(emit([{"n": 1}, {"n": 2}], [{"match": {"n": $.v}, "body": ["a"]}, {"match": any, "body": ["b"]}]), _), "v": sum([0, 1])	{"v":1,"x":["a","b"]}
+gv65	gens	"v": sum([0, 1]), "x": each(emit([{"n": 1}, {"n": 2}], [{"match": {"n": $.v}, "body": ["a"]}, {"match": any, "body": ["b"]}]), _)	{"v":1,"x":["a","b"]}
+gv66	gens	"x": pack({"k": emit([{"n": 1}, {"n": 2}], [{"match": {"n": $.v}, "body": ["a"]}, {"match": any, "body": ["b"]}])}, _), "v": sum([0, 1])	{"v":1,"x":{"k":["a","b"]}}
+gv67	gens	"v": sum([0, 1]), "x": pack({"k": emit([{"n": 1}, {"n": 2}], [{"match": {"n": $.v}, "body": ["a"]}, {"match": any, "body": ["b"]}])}, _)	{"v":1,"x":{"k":["a","b"]}}
+gv68	gens	"x": each(emit([{"n": 1}, {"n": 2}], [{"match": {"n": $.v}, "body": ["a"]}, {"match": any, "body": ["b"]}]), _), "v": $.w, "w": sum([0, 1])	{"v":1,"w":1,"x":["a","b"]}
+gv69	gens	"v": $.w, "w": sum([0, 1]), "x": each(emit([{"n": 1}, {"n": 2}], [{"match": {"n": $.v}, "body": ["a"]}, {"match": any, "body": ["b"]}]), _)	{"v":1,"w":1,"x":["a","b"]}
+gv70	gens	"x": pack({"k": emit([{"n": 1}, {"n": 2}], [{"match": {"n": $.v}, "body": ["a"]}, {"match": any, "body": ["b"]}])}, _), "v": $.w, "w": sum([0, 1])	{"v":1,"w":1,"x":{"k":["a","b"]}}
+gv71	gens	"v": $.w, "w": sum([0, 1]), "x": pack({"k": emit([{"n": 1}, {"n": 2}], [{"match": {"n": $.v}, "body": ["a"]}, {"match": any, "body": ["b"]}])}, _)	{"v":1,"w":1,"x":{"k":["a","b"]}}
+gv72	gens	%R = [{"match": {"n": $.v}, "body": ["a"]}, {"match": any, "body": ["b"]}]\n"x": each(emit([{"n": 1}, {"n": 2}], %R), _), "v": sum([0, 1])	{"v":1,"x":["a","b"]}
+gv73	gens	%R = [{"match": {"n": $.v}, "body": ["a"]}, {"match": any, "body": ["b"]}]\n"v": sum([0, 1]), "x": each(emit([{"n": 1}, {"n": 2}], %R), _)	{"v":1,"x":["a","b"]}
+gv74	gens	%R = [{"match": {"n": $.v}, "body": ["a"]}, {"match": any, "body": ["b"]}]\n"x": pack({"k": emit([{"n": 1}, {"n": 2}], %R)}, _), "v": sum([0, 1])	{"v":1,"x":{"k":["a","b"]}}
+gv75	gens	%R = [{"match": {"n": $.v}, "body": ["a"]}, {"match": any, "body": ["b"]}]\n"v": sum([0, 1]), "x": pack({"k": emit([{"n": 1}, {"n": 2}], %R)}, _)	{"v":1,"x":{"k":["a","b"]}}
+gv76	gens	%R = [{"match": {"n": $.v}, "body": ["a"]}, {"match": any, "body": ["b"]}]\n"x": each(emit([{"n": 1}, {"n": 2}], %R), _), "v": $.w, "w": sum([0, 1])	{"v":1,"w":1,"x":["a","b"]}
+gv77	gens	%R = [{"match": {"n": $.v}, "body": ["a"]}, {"match": any, "body": ["b"]}]\n"v": $.w, "w": sum([0, 1]), "x": each(emit([{"n": 1}, {"n": 2}], %R), _)	{"v":1,"w":1,"x":["a","b"]}
+gv78	gens	%R = [{"match": {"n": $.v}, "body": ["a"]}, {"match": any, "body": ["b"]}]\n"x": pack({"k": emit([{"n": 1}, {"n": 2}], %R)}, _), "v": $.w, "w": sum([0, 1])	{"v":1,"w":1,"x":{"k":["a","b"]}}
+gv79	gens	%R = [{"match": {"n": $.v}, "body": ["a"]}, {"match": any, "body": ["b"]}]\n"v": $.w, "w": sum([0, 1]), "x": pack({"k": emit([{"n": 1}, {"n": 2}], %R)}, _)	{"v":1,"w":1,"x":{"k":["a","b"]}}
+gv80	gens	"x": each(emit([1], {"match": 1, "body": [$.v]}), _), "v": at([[1, 2]], 0)	{"v":[1,2],"x":[1,2]}
+gv81	gens	"v": at([[1, 2]], 0), "x": each(emit([1], {"match": 1, "body": [$.v]}), _)	{"v":[1,2],"x":[1,2]}
+gv82	gens	"x": pack({"k": emit([1], {"match": 1, "body": [$.v]})}, _), "v": at([[1, 2]], 0)	{"v":[1,2],"x":{"k":[1,2]}}
+gv83	gens	"v": at([[1, 2]], 0), "x": pack({"k": emit([1], {"match": 1, "body": [$.v]})}, _)	{"v":[1,2],"x":{"k":[1,2]}}
+gv84	gens	"x": each(emit([1], {"match": 1, "body": [$.v]}), _), "v": $.w, "w": at([[1, 2]], 0)	{"v":[1,2],"w":[1,2],"x":[1,2]}
+gv85	gens	"v": $.w, "w": at([[1, 2]], 0), "x": each(emit([1], {"match": 1, "body": [$.v]}), _)	{"v":[1,2],"w":[1,2],"x":[1,2]}
+gv86	gens	"x": pack({"k": emit([1], {"match": 1, "body": [$.v]})}, _), "v": $.w, "w": at([[1, 2]], 0)	{"v":[1,2],"w":[1,2],"x":{"k":[1,2]}}
+gv87	gens	"v": $.w, "w": at([[1, 2]], 0), "x": pack({"k": emit([1], {"match": 1, "body": [$.v]})}, _)	{"v":[1,2],"w":[1,2],"x":{"k":[1,2]}}
+gv88	gens	"x": each(emit([1], {"match": 1, "body": [$.v]}), _), "v": [$.w], "w": sum([0, 1])	{"v":[1],"w":1,"x":[1]}
+gv89	gens	"v": [$.w], "w": sum([0, 1]), "x": each(emit([1], {"match": 1, "body": [$.v]}), _)	{"v":[1],"w":1,"x":[1]}
+gv90	gens	"x": pack({"k": emit([1], {"match": 1, "body": [$.v]})}, _), "v": [$.w], "w": sum([0, 1])	{"v":[1],"w":1,"x":{"k":[1]}}
+gv91	gens	"v": [$.w], "w": sum([0, 1]), "x": pack({"k": emit([1], {"match": 1, "body": [$.v]})}, _)	{"v":[1],"w":1,"x":{"k":[1]}}
+gv92	gens	%R = {"match": 1, "body": [$.v]}\n"x": each(emit([1], %R), _), "v": at([[1, 2]], 0)	{"v":[1,2],"x":[1,2]}
+gv93	gens	%R = {"match": 1, "body": [$.v]}\n"v": at([[1, 2]], 0), "x": each(emit([1], %R), _)	{"v":[1,2],"x":[1,2]}
+gv94	gens	%R = {"match": 1, "body": [$.v]}\n"x": pack({"k": emit([1], %R)}, _), "v": at([[1, 2]], 0)	{"v":[1,2],"x":{"k":[1,2]}}
+gv95	gens	%R = {"match": 1, "body": [$.v]}\n"v": at([[1, 2]], 0), "x": pack({"k": emit([1], %R)}, _)	{"v":[1,2],"x":{"k":[1,2]}}
+gv96	gens	%R = {"match": 1, "body": [$.v]}\n"x": each(emit([1], %R), _), "v": $.w, "w": at([[1, 2]], 0)	{"v":[1,2],"w":[1,2],"x":[1,2]}
+gv97	gens	%R = {"match": 1, "body": [$.v]}\n"v": $.w, "w": at([[1, 2]], 0), "x": each(emit([1], %R), _)	{"v":[1,2],"w":[1,2],"x":[1,2]}
+gv98	gens	%R = {"match": 1, "body": [$.v]}\n"x": pack({"k": emit([1], %R)}, _), "v": $.w, "w": at([[1, 2]], 0)	{"v":[1,2],"w":[1,2],"x":{"k":[1,2]}}
+gv99	gens	%R = {"match": 1, "body": [$.v]}\n"v": $.w, "w": at([[1, 2]], 0), "x": pack({"k": emit([1], %R)}, _)	{"v":[1,2],"w":[1,2],"x":{"k":[1,2]}}
+gv100	gens	%R = {"match": 1, "body": [$.v]}\n"x": each(emit([1], %R), _), "v": [$.w], "w": sum([0, 1])	{"v":[1],"w":1,"x":[1]}
+gv101	gens	%R = {"match": 1, "body": [$.v]}\n"v": [$.w], "w": sum([0, 1]), "x": each(emit([1], %R), _)	{"v":[1],"w":1,"x":[1]}
+gv102	gens	%R = {"match": 1, "body": [$.v]}\n"x": pack({"k": emit([1], %R)}, _), "v": [$.w], "w": sum([0, 1])	{"v":[1],"w":1,"x":{"k":[1]}}
+gv103	gens	%R = {"match": 1, "body": [$.v]}\n"v": [$.w], "w": sum([0, 1]), "x": pack({"k": emit([1], %R)}, _)	{"v":[1],"w":1,"x":{"k":[1]}}
+gv104	gens	"x": each(emit([1], {"match": 1, "replace": {"a": $.v}, "body": ["a-b"]}), _), "v": join(["q"], "")	{"v":"q","x":["q-b"]}
+gv105	gens	"v": join(["q"], ""), "x": each(emit([1], {"match": 1, "replace": {"a": $.v}, "body": ["a-b"]}), _)	{"v":"q","x":["q-b"]}
+gv106	gens	"x": pack({"k": emit([1], {"match": 1, "replace": {"a": $.v}, "body": ["a-b"]})}, _), "v": join(["q"], "")	{"v":"q","x":{"k":["q-b"]}}
+gv107	gens	"v": join(["q"], ""), "x": pack({"k": emit([1], {"match": 1, "replace": {"a": $.v}, "body": ["a-b"]})}, _)	{"v":"q","x":{"k":["q-b"]}}
+gv108	gens	"x": each(emit([1], {"match": 1, "replace": {"a": $.v}, "body": ["a-b"]}), _), "v": $.w, "w": join(["q"], "")	{"v":"q","w":"q","x":["q-b"]}
+gv109	gens	"v": $.w, "w": join(["q"], ""), "x": each(emit([1], {"match": 1, "replace": {"a": $.v}, "body": ["a-b"]}), _)	{"v":"q","w":"q","x":["q-b"]}
+gv110	gens	"x": pack({"k": emit([1], {"match": 1, "replace": {"a": $.v}, "body": ["a-b"]})}, _), "v": $.w, "w": join(["q"], "")	{"v":"q","w":"q","x":{"k":["q-b"]}}
+gv111	gens	"v": $.w, "w": join(["q"], ""), "x": pack({"k": emit([1], {"match": 1, "replace": {"a": $.v}, "body": ["a-b"]})}, _)	{"v":"q","w":"q","x":{"k":["q-b"]}}
+gv112	gens	%R = {"match": 1, "replace": {"a": $.v}, "body": ["a-b"]}\n"x": each(emit([1], %R), _), "v": join(["q"], "")	{"v":"q","x":["q-b"]}
+gv113	gens	%R = {"match": 1, "replace": {"a": $.v}, "body": ["a-b"]}\n"v": join(["q"], ""), "x": each(emit([1], %R), _)	{"v":"q","x":["q-b"]}
+gv114	gens	%R = {"match": 1, "replace": {"a": $.v}, "body": ["a-b"]}\n"x": pack({"k": emit([1], %R)}, _), "v": join(["q"], "")	{"v":"q","x":{"k":["q-b"]}}
+gv115	gens	%R = {"match": 1, "replace": {"a": $.v}, "body": ["a-b"]}\n"v": join(["q"], ""), "x": pack({"k": emit([1], %R)}, _)	{"v":"q","x":{"k":["q-b"]}}
+gv116	gens	%R = {"match": 1, "replace": {"a": $.v}, "body": ["a-b"]}\n"x": each(emit([1], %R), _), "v": $.w, "w": join(["q"], "")	{"v":"q","w":"q","x":["q-b"]}
+gv117	gens	%R = {"match": 1, "replace": {"a": $.v}, "body": ["a-b"]}\n"v": $.w, "w": join(["q"], ""), "x": each(emit([1], %R), _)	{"v":"q","w":"q","x":["q-b"]}
+gv118	gens	%R = {"match": 1, "replace": {"a": $.v}, "body": ["a-b"]}\n"x": pack({"k": emit([1], %R)}, _), "v": $.w, "w": join(["q"], "")	{"v":"q","w":"q","x":{"k":["q-b"]}}
+gv119	gens	%R = {"match": 1, "replace": {"a": $.v}, "body": ["a-b"]}\n"v": $.w, "w": join(["q"], ""), "x": pack({"k": emit([1], %R)}, _)	{"v":"q","w":"q","x":{"k":["q-b"]}}
+gv120	gens	"x": sum(filter([1, 2], $.v)), "v": sum([0, 1])	{"v":1,"x":1}
+gv121	gens	"v": sum([0, 1]), "x": sum(filter([1, 2], $.v))	{"v":1,"x":1}
+gv122	gens	"x": sum(filter([1, 2], $.v)), "v": $.w, "w": sum([0, 1])	{"v":1,"w":1,"x":1}
+gv123	gens	"v": $.w, "w": sum([0, 1]), "x": sum(filter([1, 2], $.v))	{"v":1,"w":1,"x":1}
+gv124	gens	"x": emit([1], $.q), "q": {"match": 1, "body": [{"a": 1, "b": hide(2)}]}	{"q":{"body":[{"a":1}],"match":1},"x":[{"a":1,"b":2}]}
+gv125	gens	"x": each(emit([1], $.q), _), "q": {"match": 1, "body": [{"a": 1, "b": hide(2)}]}	{"q":{"body":[{"a":1}],"match":1},"x":[{"a":1,"b":2}]}
+gv126	gens	"x": pack({"k": emit([1], $.q)}, _), "q": {"match": 1, "body": [{"a": 1, "b": hide(2)}]}	{"q":{"body":[{"a":1}],"match":1},"x":{"k":[{"a":1,"b":2}]}}
+gv127	gens	"x": emit([1], $.q), "q": {"match": 1, "body": hide(["a"])}	{"q":{"match":1},"x":["a"]}
+gv128	gens	"x": each(emit([1], $.q), _), "q": {"match": 1, "body": hide(["a"])}	{"q":{"match":1},"x":["a"]}
+gv129	gens	"x": pack({"k": emit([1], $.q)}, _), "q": {"match": 1, "body": hide(["a"])}	{"q":{"match":1},"x":{"k":["a"]}}
+gv130	gens	"x": emit([{"n": 1}], $.q), "q": {"match": {"n": type(integer)}, "body": ["a"]}	{"q":{"body":["a"],"match":{}},"x":["a"]}
+gv131	gens	"x": each(emit([{"n": 1}], $.q), _), "q": {"match": {"n": type(integer)}, "body": ["a"]}	{"q":{"body":["a"],"match":{}},"x":["a"]}
+gv132	gens	"x": pack({"k": emit([{"n": 1}], $.q)}, _), "q": {"match": {"n": type(integer)}, "body": ["a"]}	{"q":{"body":["a"],"match":{}},"x":{"k":["a"]}}
 # A filter keeps a child each of whose values its condition admits, whatever
 # ranks the meet stacks on a preferred arm (ruling 51, #963), in rows fr0 on.
 fr0	gens	"x": filter({"a": *(1) | (2), "b": (2) | *(1), "c": 1}, *(1) | (2))	{"x":{"a":1,"b":1,"c":1}}

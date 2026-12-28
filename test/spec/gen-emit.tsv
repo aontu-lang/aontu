@@ -286,6 +286,32 @@ emit-map-table-recursive-twin	gens	%w = emit(_, {match: {n: string}, body: ['<' 
 emit-map-table-node-path-missing	errc	%T = {match: any, body: [.q]}\nx: emit([{k: 1}], %T)	emit_ref
 emit-map-table-node-path-missing-twin	errc	%T = emit(_, {match: any, body: [.q]})\nx: emit([{k: 1}], %T)	emit_ref
 emit-map-table-unused-reads-its-own-place	errc	%T = {match: any, body: [.k]}\nx: 1	no_path
+# AN EMIT IN WHAT ANOTHER CALL IS GIVEN finds a table by its name as any
+# other does, whether or not its body reads the node (ruling 144).
+emit-map-table-in-what-pack-is-given	gens	%R = {match: any, body: [.0]}\nx: pack({q: emit([[1, 5], [2, 6]], %R)}, _)	{"x":{"q":[1,2]}}
+emit-map-table-in-what-each-is-given	gens	%R = {match: any, body: [.0]}\nx: each(emit([[1, 5], [2, 6]], %R), _)	{"x":[1,2]}
+emit-map-table-in-what-apply-is-given	gens	%R = {match: any, body: [.0]}\nx: apply(emit([[1, 5], [2, 6]], %R), {w: _})	{"x":{"w":[1,2]}}
+emit-map-table-in-what-filter-is-given	gens	%R = {match: any, body: [.0]}\nx: filter(emit([[1, 5], [2, 6]], %R), min(2))	{"x":[2]}
+emit-map-table-in-what-sum-is-given	gens	%R = {match: any, body: [.0]}\nx: sum(emit([[1, 5], [2, 6]], %R))	{"x":3}
+emit-map-table-in-what-emit-is-given	gens	%R = {match: any, body: [.0]}\nx: emit(emit([[1, 5], [2, 6]], %R), {match: any, body: [_, _]})	{"x":[1,1,2,2]}
+emit-map-table-in-what-a-match-chooses-by	gens	%R = {match: any, body: [.0]}\nx: match(emit([[1, 5], [2, 6]], %R), [1, 2], "yes", "no")	{"x":"yes"}
+emit-map-table-of-a-constant-in-what-each-is-given	gens	%R = {match: any, body: [7]}\nx: each(emit([1, 2], %R), _)	{"x":[7,7]}
+emit-map-table-of-a-constant-in-what-each-is-given-twin	gens	%R = emit(_, {match: any, body: [7]})\nx: each(emit([1, 2], %R), _)	{"x":[7,7]}
+emit-list-table-in-what-each-is-given	gens	%R = [{match: 1, body: ["one"]}, {match: any, body: [_]}]\nx: each(emit([1, 2], %R), _)	{"x":["one",2]}
+emit-map-table-in-what-each-is-given-vet-right	vet	%R = {match: any, body: [.0]}\ns: [&: any]\nx: each(emit($.s, %R), _)	s: [[1, 5], [2]]\nx: [1, 2]	{"findings":[],"truncated":false,"verdict":"valid"}
+emit-map-table-in-what-each-is-given-vet-wrong	vet	%R = {match: any, body: [.0]}\ns: [&: any]\nx: each(emit($.s, %R), _)	s: [[1, 5], [2]]\nx: [1, 5]	{"findings":[{"class":"conflict","code":"scalar_value","path":"$.x.1","pointer":"/x/1","severity":"error","sites":[{"col":8,"file":"data","len":1,"role":"data","row":2,"src":"5","value":"5"},{"col":14,"file":"data","len":1,"role":"data","row":1,"src":"2","value":"2"}]}],"truncated":false,"verdict":"invalid"}
+# There it waits for a call its table or a replacement reads, wherever that
+# call is declared, and it reads a table by a path as one standing alone does
+# (#1335).
+emit-pattern-in-what-each-is-given-waits-for-a-call	gens	x: each(emit([1, 2], [{match: $.v, body: ["a"]}, {match: any, body: ["b"]}]), _)\nv: sum([0, 1])	{"v":1,"x":["a","b"]}
+emit-pattern-in-what-each-is-given-waits-for-a-call-twin	gens	x: emit([1, 2], [{match: $.v, body: ["a"]}, {match: any, body: ["b"]}])\nv: sum([0, 1])	{"v":1,"x":["a","b"]}
+emit-body-in-what-each-is-given-waits-for-a-call	gens	x: each(emit([1], {match: 1, body: [$.v]}), _)\nv: at([[1, 2]], 0)	{"v":[1,2],"x":[1,2]}
+emit-body-in-what-each-is-given-waits-for-a-call-behind-a-path	gens	v: [$.z]\nz: sum([0, 1])\nx: each(emit([1], {match: 1, body: [$.v]}), _)	{"v":[1],"x":[1],"z":1}
+emit-replacement-in-what-each-is-given-waits-for-a-call	gens	x: each(emit([1], {match: 1, replace: {a: $.v}, body: ["a-b"]}), _)\nv: join(["q"], "")	{"v":"q","x":["q-b"]}
+emit-table-read-by-a-path-in-what-each-is-given	gens	x: each(emit([1], $.q), _)\nq: {match: $.w, body: [{a: 1, b: hide(2)}]}\nw: sum([0, 1])	{"q":{"body":[{"a":1}],"match":1},"w":1,"x":[{"a":1,"b":2}]}
+emit-table-read-by-a-path-in-what-each-is-given-twin	gens	x: emit([1], $.q)\nq: {match: $.w, body: [{a: 1, b: hide(2)}]}\nw: sum([0, 1])	{"q":{"body":[{"a":1}],"match":1},"w":1,"x":[{"a":1,"b":2}]}
+emit-pattern-in-what-each-is-given-waits-for-a-call-vet-right	vet	x: each(emit([1, 2], [{match: $.v, body: ["a"]}, {match: any, body: ["b"]}]), _)\nns: [&: integer]\nv: sum($.ns)	ns: [0, 1]\nx: ["a", "b"]	{"findings":[],"truncated":false,"verdict":"valid"}
+emit-pattern-in-what-each-is-given-waits-for-a-call-vet-wrong	vet	x: each(emit([1, 2], [{match: $.v, body: ["a"]}, {match: any, body: ["b"]}]), _)\nns: [&: integer]\nv: sum($.ns)	ns: [0, 1]\nx: ["b", "b"]	{"findings":[{"class":"conflict","code":"scalar_value","path":"$.x.0","pointer":"/x/0","severity":"error","sites":[{"col":5,"file":"data","len":3,"role":"data","row":2,"src":"\\"b\\"","value":"\\"b\\""},{"col":43,"file":"schema","len":3,"role":"schema","row":1,"src":"\\"a\\"","value":"\\"a\\""}]}],"truncated":false,"verdict":"invalid"}
 # A MATCH IN A DECLARED TABLE waits on nothing where the declaration
 # stands: the table is read against each node it is instantiated for,
 # so only an instance's place holds a path in it to what it supplies.

@@ -6612,14 +6612,17 @@ key that reaches the body's own top or above waits. A
 waiting call is `nil` where it takes another count of arguments or an
 argument it reads as written doesn't stand, read against the bodies
 with each waiting part so read (`d0`). A name a source publishes is
-read where a destructure takes it, so not here. -/
+read where a destructure takes it, so not here, and nor is a table,
+which stands as written for the `emit` that reads it at its nodes
+(`Decls.tabled`, ruling 144). -/
 def Decls.bodyIll (ds : Decls) : Bool :=
   let ks : Decls := ds.map fun d => (d.1, d.2.keysIn [])
   let ws := ks.waitNames
   let w : String → Bool := fun n => ws.contains n
-  let d0 : Decls := ks.map fun d => (d.1, d.2.unplaced w fun _ => false)
-  let ill : Val → Bool := fun t => ((normaliseD d0 (d0.readU t)).staged d0).illFormed
-  let du : Decls := ks.map fun d => (d.1, d.2.unplaced w ill)
+  let read (ill : Val → Bool) : Decls :=
+    ks.map fun d => (d.1, if d.1.toList.take 2 == ['!', '!'] then d.2 else d.2.unplaced w ill)
+  let d0 : Decls := read fun _ => false
+  let du : Decls := read fun t => ((normaliseD d0 (d0.readU t)).staged d0).illFormed
   du.any fun d => d.1.toList.head? != some '!' &&
     (((normaliseD du (du.readU (.alias d.1))).staged du).illFormed || ((normaliseD du (du.readU d.2)).staged du).illFormed)
 

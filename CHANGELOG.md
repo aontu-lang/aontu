@@ -8,6 +8,88 @@ each change affects.
 
 ## Unreleased
 
+### A table an `emit` takes by name reads its nodes as one written there does
+
+Both engines and the definition (ruling 144: #1233). A name spells its
+value, so a table that a declaration names makes what the same table
+makes written in the `emit`. In both engines a body that read an element
+of its node was a cycle at the declaration's own place, and in what
+another call is given an `emit` found no table by its name, whatever the
+body:
+
+| Document | 0.77.1 | Now |
+|---|---|---|
+| `%R = {match: any, body: [.0]}`, `x: emit([[1, 5], [2, 6]], %R)` | `path_cycle` | `{"x": [1, 2]}` |
+| `%R = {match: any, body: [pack(.0, {x: 1})]}`, `x: emit([[{k: 1}]], %R)` | `path_cycle` | `{"x": [{"k": {"x": 1}}]}` |
+| `%w = {match: any, body: [.0, emit(.1, %w)]}`, `x: emit([[1, [[2, []], [3, []]]]], %w)` | `path_cycle` | `{"x": [1, 2, 3]}` |
+| `%R = {match: any, body: [7]}`, `x: each(emit([1, 2], %R), _)` | `emit_table` | `{"x": [7, 7]}` |
+| `%R = {match: any, body: [.k]}`, `x: sum(emit([{k: 1}, {k: 2}], %R))` | `emit_table` | `{"x": 3}` |
+
+The definition refused a body in which a call reads the node, such as
+`pack(.0, {x: 1})`, since it judged the body where the table is declared
+too. It reads one at its nodes alone now. So a body that doesn't stand,
+`[1 & 2]`, is an error where a node reads it, and none where no node
+does, as both engines had it.
+
+It gives no answer yet for a table that names itself, as the third does
+(#1074).
+
+A table that no `emit` takes is still judged where it's declared, and a
+use of its name as a value, `y: %R`, reads the body's paths where the
+use stands. Both engines read a table at its nodes alone where the
+declaration is a map, a list, or `emit(_, t)`. One written another way,
+such as a meet or a `copy()`, answers as it did, and so does one taken
+from a file that publishes it (#1334).
+
+Rows: `tt0` on in `test/spec/def-path.tsv`, those for a named table from
+`path-recursion-an-each-in-a-named-emit-table-reading-the-node` on in
+`test/spec/budget.tsv`, and `emit-map-table-in-what-*` in
+`test/spec/gen-emit.tsv`. The first of those in `test/spec/budget.tsv`
+was `path_cycle`.
+
+### A `filter` or an `emit` that another call reads waits for the calls it reads
+
+Both engines (#1335). A `filter` that stands alone waits for a call its
+condition reads, and an `emit` for one its table reads, wherever the
+document declares that call. In what another call is given neither did.
+It decided with what was there so far, so the answer turned on the order
+of the members, and it was often a wrong value with no error:
+
+| Document | `x` in 0.77.1 | Now |
+|---|---|---|
+| `x: sum(filter([1, 2], $.v))`, `v: sum([0, 1])` | `0` | `1` |
+| `x: each(filter([1, 2], $.v), _)`, `v: sum([0, 1])` | `[]` | `[1]` |
+| `x: each(emit([1, 2], [{match: $.v, body: ["a"]}, {match: any, body: ["b"]}]), _)`, `v: sum([0, 1])` | `["b", "b"]` | `["a", "b"]` |
+| `x: each(emit([1], {match: 1, body: [$.v]}), _)`, `v: at([[1, 2]], 0)` | `[[1, 2]]` | `[1, 2]` |
+| `x: each(emit([1], {match: 1, replace: {a: $.v}, body: ["a-b"]}), _)`, `v: join(["q"], "")` | `replace_value` | `["q-b"]` |
+
+Each of these was right with `v` declared before `x`. `aontu vet` judged
+data by the same reading: with `ns: [&: integer]` and `v: sum($.ns)`
+beside the third `x`, it accepted `{"ns": [0, 1], "x": ["b", "b"]}` and
+refused `["a", "b"]`.
+
+An `emit` in what another call is given also reads a table by a path as
+one standing alone does. With
+`q: {match: 1, body: [{a: 1, b: hide(2)}]}`,
+`x: each(emit([1], $.q), _)` is `[{"a": 1, "b": 2}]`, where it was
+`[{"a": 1}]`. A path written elsewhere in what a call reads still keeps
+its target's hidden members hidden, where the definition shows them
+(#1336).
+
+Such a call can need more passes than it did. Where a document ended at
+the `passes` budget with the `filter` standing alone, as with a chain of
+four sums that are each declared after the one that reads it, it ends
+there in another call too (`budget_passes`), where it was `[]`.
+
+A check that reads such a call is given it in the same way, so
+`x: 1 & neq(sum(filter([1, 2], $.v)))` with `v: sum([0, 1])` was
+accepted, and `0` in place of the `1` refused.
+
+Rows: `gk0` on in `test/spec/def-path.tsv`, `gv0` on in
+`test/spec/def-gen.tsv`, `filter-in-what-*` in
+`test/spec/gen-filter.tsv`, and `emit-*-in-what-each-is-given-*` in
+`test/spec/gen-emit.tsv`.
+
 ### A cycle in one arm of a choice is the schema's error, wherever it stands
 
 Both engines and the definition (ruling 139: #1228, #1255). No data

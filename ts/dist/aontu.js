@@ -198,6 +198,7 @@ class Aontu {
             // than in generate, because an editor unifies on each keystroke
             // and a document too big to evaluate must be turned away there
             // too.
+            ac._tableNames = (0, PlaceVal_1.tableNames)(pval);
             const over = (0, alias_1.aliasBudget)(ac, pval) ?? (0, PlaceVal_1.unboundHole)(ac, pval) ??
                 (0, cycle_1.aliasCycle)(ac, pval) ?? (0, PlaceVal_1.unknownCall)(pval);
             if (undefined !== over) {
@@ -205,7 +206,6 @@ class Aontu {
                 errs = [over];
             }
             else {
-                ac._tableNames = (0, PlaceVal_1.tableNames)(pval);
                 ac._refused = (0, walk_1.refusedIn)(pval);
                 let uni = new unify_1.Unify(pval, this.lang, ac, src);
                 errs = uni.err;

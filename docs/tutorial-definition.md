@@ -6112,8 +6112,12 @@ so `%T = when(upper(_), 1 & 2)` stands. A template's hole and `key(n)`
 are its member's (`Val.waits`), so the check reads
 `%T = each(["a"], upper(_) & (1 & 2))` whole, an `error`, and an
 `emit`'s table is its node's, so the check reads an `emit` over a
-selection written in place whole too. A name a
-source publishes is read where a destructure takes it, so not here:
+selection written in place whole too. It leaves a name that a source
+publishes to the destructure that takes it, and a table that an `emit`
+takes by name to the nodes, for which it stands as written
+(`Decls.tabled`, under a name that begins with `!!`). So
+`%R = {match: any, body: [1 & 2]}` is an `error` beside `x: 1`, and
+`valid` beside `x: emit([], %R)`, as both engines answer:
 
 <!-- test: quote spec/Aontu/Verdict.lean -->
 ```lean
@@ -6121,9 +6125,10 @@ def Decls.bodyIll (ds : Decls) : Bool :=
   let ks : Decls := ds.map fun d => (d.1, d.2.keysIn [])
   let ws := ks.waitNames
   let w : String → Bool := fun n => ws.contains n
-  let d0 : Decls := ks.map fun d => (d.1, d.2.unplaced w fun _ => false)
-  let ill : Val → Bool := fun t => ((normaliseD d0 (d0.readU t)).staged d0).illFormed
-  let du : Decls := ks.map fun d => (d.1, d.2.unplaced w ill)
+  let read (ill : Val → Bool) : Decls :=
+    ks.map fun d => (d.1, if d.1.toList.take 2 == ['!', '!'] then d.2 else d.2.unplaced w ill)
+  let d0 : Decls := read fun _ => false
+  let du : Decls := read fun t => ((normaliseD d0 (d0.readU t)).staged d0).illFormed
   du.any fun d => d.1.toList.head? != some '!' &&
     (((normaliseD du (du.readU (.alias d.1))).staged du).illFormed || ((normaliseD du (du.readU d.2)).staged du).illFormed)
 ```
@@ -13100,11 +13105,14 @@ def innerTable : Val → Val
 
 Only a table's place binds that hole: `%w` used anywhere else holds a
 hole nothing binds, an error, as both engines answer `hole_unbound`.
-Rows ew0 on hold tables written in place and en0 on named ones, and
-both engines answer every one as the definition does. A name for a
-template, `%r = {match: number, body: [key(0)]}`, reads its `key(0)`
-where each piece lands. A marked piece in a named table's body takes no
-position either, since the copy of a list leaves a marked element out.
+Rows ew0 on hold tables written in place and en0 on named ones, and both
+engines answer every one as the definition does. A name for a template,
+`%r = {match: number, body: [key(0)]}`, reads its `key(0)` where each
+piece lands. A path into the node reads the node too, such as the `.0`
+of `%r = {match: any, body: [pack(.0, {x: 1})]}`, since nothing reads
+the body at the table's declaration. Rows tt0 on hold a table by its
+name. A marked piece in a named table's body takes no position either,
+since the copy of a list leaves a marked element out.
 
 A named table may name itself, which is how a rule set walks a nested
 selection into nested output. The name is recursive, so the expansion

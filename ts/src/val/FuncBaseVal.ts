@@ -89,13 +89,15 @@ function trialUnify(ctx: AontuContext, a: Val, b: Val, whole?: boolean): Val | u
 
 
 // Whether `v`, or a path it reads where `at` is, waits for a call still to be made, but the one at `own` that asks or
-// one it feeds, so that a trial of `v` can't tell yet.
+// one it feeds: a trial of `v` can't tell yet. A path in what a call is given waits for what it reads to be done too.
 function awaitsCall(ctx: AontuContext, v: Val, own: string[], at: string[] = own): boolean {
   if (true === ctx.still || true === v.isScalar) {
     return false
   }
   const made = [JSON.stringify(own), ...((ctx as any).feeds ?? [])]
   const actx = ctx.clone({ path: at })
+  const snap = true === (ctx as any).argsnap
+  ;(actx as any).argsnap = false
   const inst = v.clone(actx, { dup: true })
   repathInstance(inst, at)
   let found = false
@@ -108,7 +110,7 @@ function awaitsCall(ctx: AontuContext, v: Val, own: string[], at: string[] = own
     if (undefined !== target && !asked.has(target)) {
       asked.add(target)
       const read = t.find(actx.clone({ path: t.path }))
-      found ||= t.stalled(made)
+      found ||= t.stalled(made) || snap && false === read?.done
       walkVals(read, visit, seen)
     }
     return !found

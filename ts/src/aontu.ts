@@ -196,6 +196,7 @@ class Aontu {
       // than in generate, because an editor unifies on each keystroke
       // and a document too big to evaluate must be turned away there
       // too.
+      ac._tableNames = tableNames(pval)
       const over = aliasBudget(ac as any, pval) ?? unboundHole(ac as any, pval) ??
         aliasCycle(ac as any, pval) ?? unknownCall(pval)
 
@@ -204,7 +205,6 @@ class Aontu {
         errs = [over]
       }
       else {
-        ac._tableNames = tableNames(pval)
         ac._refused = refusedIn(pval)
         let uni = new Unify(pval, this.lang, ac, src)
         errs = uni.err

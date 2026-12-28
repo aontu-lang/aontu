@@ -740,6 +740,7 @@ func unifyRoot(root Val, ctx *Ctx) Val {
 		return root
 	}
 	ctx.trialsOf()
+	ctx.tableNames = tableNames(root)
 	if over := aliasBudget(ctx, root); nil != over {
 		return over
 	}
@@ -752,7 +753,6 @@ func unifyRoot(root Val, ctx *Ctx) Val {
 	if call := unknownCall(ctx, root); nil != call {
 		return call
 	}
-	ctx.tableNames = tableNames(root)
 	ctx.refused = refusedIn(root)
 	if nil == ctx.snapmap {
 		ctx.snapmap = map[string]Val{}

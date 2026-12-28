@@ -1633,6 +1633,46 @@ place of the tree carrying what its source's bodies read there
 def Decls.unlandedIn (dl ds : Decls) : Decls :=
   ds.map fun d => (d.1, d.2.unlanded (dl.unlandedLoad (termSource d.1)))
 
+/-- The name a table's declaration is read under: `!!` and its name, so
+apart from a name a source publishes (`exportName`), and one no document
+can write. -/
+def tableName (n : String) : String := "!!" ++ n
+
+/-- The names a table stands for, in the terms `vs`, read through so many
+steps: a name, then its bodies, and what a meet, a choice, a default, a
+rider, a `copy` or an `emit(_, t)` holds. -/
+def Decls.tableNames (ds : Decls) : ℕ → List Val → List String → List String
+  | 0, _, ns => ns
+  | _, [], ns => ns
+  | k + 1, v :: vs, ns => match v with
+    | .alias a => if ns.contains a then ds.tableNames k vs ns else ds.tableNames k (ds.bodies a ++ vs) (a :: ns)
+    | .meet a b => ds.tableNames k (a :: b :: vs) ns
+    | .or arms => ds.tableNames k (arms.map (·.2) ++ vs) ns
+    | .pref _ w | .ride _ w _ | .call .copy [w] | .call .emit [_, w] => ds.tableNames k (w :: vs) ns
+    | _ => ds.tableNames k vs ns
+
+/-- The names a document reads as tables: those the table of an `emit`
+stands for (`Decls.tableNames`), in the schema or in a body. -/
+def Decls.tables (ds : Decls) (S : Val) : List String :=
+  (ds.map (·.1)).filter fun a =>
+    let takes : Val → Bool := Val.holds fun
+      | .call .emit [_, t] => (ds.tableNames (S.size + ds.bodiesSize + 1) [t] []).contains a
+      | _ => false
+    takes S || ds.any (takes ·.2)
+
+/-- A document with its tables (`Decls.tables`) declared and used under
+names of their own (`tableName`). A name spells its value, so a table an
+`emit` takes by name is read at the nodes alone, as one written in the
+`emit` is and as the table of `emit(_, t)` is (ruling 144), and its
+body, unlike any other declaration's, isn't judged where it's declared
+(`Decls.bodyIll`). -/
+def Decls.tabled (d : Decls × Val) : Decls × Val :=
+  let ts := d.1.tables d.2
+  if ts.isEmpty then d
+  else
+    let read (v : Val) : Val := v.mapNames fun n => if ts.contains n then some (.alias (tableName n)) else none
+    (d.1.map fun b => (if ts.contains b.1 then tableName b.1 else b.1, read b.2), read d.2)
+
 /-- A document with the sources it loads read in where it loads them, as
 both ports read a source in place: as deep as it declares sources, so
 that a chain of loads reads to its end and a cycle never does. Its
@@ -1647,14 +1687,16 @@ root reads `$` from its own root where it lands, anchored there in the
 schema (`Val.anchored`). Each body that reads its source's root is
 read once more where the source lands (`Decls.landingChecks`), and at
 each member or element a template or a call's argument puts it at
-(`Decls.unlandedIn`). -/
+(`Decls.unlandedIn`). Last, the tables an `emit` takes by name are read
+apart from what the other names declare (`Decls.tabled`). -/
 def Decls.loaded (ds : Decls) (S : Val) : Decls × Val :=
   let read := ds.readSources S
   let du := (ds ++ ds.takeBinds S).unlandedIn ds
   let dl := du ++ ds.takeBinds S
   let S' := S.unlanded ((ds ++ ds.takeBinds S).unlandedLoad "")
   let own (v : Val) : Val := (dl.rootNamesIn (dl.length + 1) v).rootAt none
-  ((du.filter fun d => !sourceName d.1 && (scopeOf d.1).all read.contains && !dl.readsRootAt d.1).map (fun d =>
+  Decls.tabled
+    ((du.filter fun d => !sourceName d.1 && (scopeOf d.1).all read.contains && !dl.readsRootAt d.1).map (fun d =>
       (d.1, dl.loadIn (ds.sourceCount + 1) (scopeOf d.1).toList ((scopeOf d.1).getD "") false (own d.2)))
       ++ ((ds.takeBinds S).filter fun d => !dl.readsRootAt d.1).map (fun d => (d.1, own d.2))
       ++ dl.landingChecks (ds.sourceCount + 1) [] "" [] S',
@@ -7339,12 +7381,33 @@ theorem Decls.unlandedTakes_checkableA {ds : Decls} {S : Val} (hb : ∀ d, d ∈
     rw [hn]
     exact .alias
 
+theorem Decls.tabled_bodies_checkableA {p : Decls × Val} (hb : ∀ d, d ∈ p.1 → d.2.CheckableA) :
+    ∀ d, d ∈ (Decls.tabled p).1 → d.2.CheckableA := by
+  intro d hd
+  simp only [Decls.tabled] at hd
+  split at hd
+  · exact hb d hd
+  · obtain ⟨b, hm, rfl⟩ := List.mem_map.mp hd
+    refine mapNames_checkableA (fun n w hw => ?_) (hb b hm)
+    split at hw
+    · cases hw; exact .alias
+    · exact nomatch hw
+
+theorem Decls.tabled_checkableA {p : Decls × Val} (hS : p.2.CheckableA) : (Decls.tabled p).2.CheckableA := by
+  simp only [Decls.tabled]
+  split
+  · exact hS
+  · refine mapNames_checkableA (fun n w hw => ?_) hS
+    split at hw
+    · cases hw; exact .alias
+    · exact nomatch hw
+
 theorem Decls.loaded_bodies_checkableA {ds : Decls} {S : Val} (hb : ∀ d, d ∈ ds → d.2.CheckableA) :
     ∀ d, d ∈ (ds.loaded S).1 → d.2.CheckableA := by
-  intro d hd
+  refine Decls.tabled_bodies_checkableA fun d hd => ?_
   have hl := Decls.unlandedTakes_checkableA (S := S) hb
   have hu := Decls.unlandedIn_checkableA (Decls.withTakes_checkableA (S := S) hb) hb
-  simp only [Decls.loaded, List.mem_append, List.mem_map, List.mem_filter] at hd
+  simp only [List.mem_append, List.mem_map, List.mem_filter] at hd
   rcases hd with (⟨d', ⟨hd', -⟩, rfl⟩ | ⟨d', ⟨hd', -⟩, rfl⟩) | hd
   · exact Decls.loadIn_checkableA hl _ _ _ _
       (rootAt_checkableA (Decls.rootNamesIn_checkableA hl _ (hu d' hd')) _)
@@ -7354,7 +7417,7 @@ theorem Decls.loaded_bodies_checkableA {ds : Decls} {S : Val} (hb : ∀ d, d ∈
 theorem Decls.loaded_checkableA {ds : Decls} {S : Val} (hb : ∀ d, d ∈ ds → d.2.CheckableA)
     (hS : S.CheckableA) : (ds.loaded S).2.CheckableA :=
   have hl := Decls.unlandedTakes_checkableA (S := S) hb
-  anchored_checkableA (Decls.loadIn_checkableA hl _ _ _ _
+  Decls.tabled_checkableA <| anchored_checkableA (Decls.loadIn_checkableA hl _ _ _ _
     (rootAt_checkableA (Decls.rootNamesIn_checkableA hl _
       (unlanded_checkableA (Decls.unlandedLoad_checkableA (Decls.withTakes_checkableA hb) _) hS)) _)) _
 

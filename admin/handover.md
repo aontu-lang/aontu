@@ -65,11 +65,10 @@ What is left, in the order to take it:
    Unreleased in the changelog. `package_invalid`, the one code these
    rulings add, says 0.77.2 in `test/spec/errcodes.tsv` and in the
    error reference, so a release under another number moves both.
-3. **The six issues the definition already rules.** They still ask for
-   a ruling in their titles, but are ruled in
-   `sketch/DEFINITION.0.md` and wait to be built: #1228, #1229 and
-   #1230 by its decisions 139 to 141, #1232 and #1233 by 143 and 144,
-   and #1246 by 157. The definition's own work takes those in turn.
+3. **The three issues the definition already rules** and that wait to be
+   built: #1230 and #1232 by decisions 141 and 143 of
+   `sketch/DEFINITION.0.md`, and #1246 by 157. The definition's own work
+   takes those in turn.
 4. **After a release of `@tabnas/expr` past 0.6.4**: raise the pins,
    which closes IS3 and the rest of C6, then the input and output tasks.
 5. **CG5**, with access to `aontu-lang/web`.
@@ -3577,7 +3576,10 @@ plan's progress note of its task, and is the maintainer's to change.
   `emit(_, t)` form's is, while a body that is a meet or a reference is
   still unified at its own place first; a copy of the name, `y: %T`,
   reads at `y`; and an unused map-written declaration with a node path
-  is still `no_path` at its own place.
+  is still `no_path` at its own place. Since decision 144 of the
+  definition was built (#1233), the cycle search leaves the place such
+  a body is declared at alone too, and #1334 asks what a table written
+  another way stands for.
 - **#474 and #756, as built:** a path value that holds a string
   constraint has no text until it generates, as the definition's meet
   has none, so `+` and `join` wait on it and an `emit` replacement

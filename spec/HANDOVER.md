@@ -50,8 +50,8 @@ ADR-105 in [`ADR.md`](../ADR.md).
   1,442 theorems, none resting on `sorry`. The oracle is `Oracle.lean`
   and 74 modules in `spec/Oracle/`, 19,061 lines.
 - **The thirteen rulings of 2026-12-10**, decisions 139 to 151: 142 and
-  145 to 151 are built and merged, 143 is begun, 139 and 140 are built
-  since, and 141 and 144 aren't started.
+  145 to 151 are built and merged, 143 is begun, 139, 140 and 144 are
+  built since, and 141 comes next.
 - **Two rulings of 2026-12-17**, decisions 157 and 158: 158 is built,
   and 157, which isn't started, comes next. #1246, yes: a relative path
   inside a list element that a mark leaves out,
@@ -144,6 +144,28 @@ What's left, each in an issue of its own:
   written positions after it (#1299): evaluation does at the top, and the
   search in an arm.
 
+## Ruling 144: built
+
+Ruling 144 (#1233): a name spells its value, so a table that an `emit`
+takes by name makes what the same table makes written in the `emit`. In
+the definition `Decls.tabled` reads each name a table stands for under a
+name of its own once the document is loaded, so nothing reads or judges
+its body where it's declared. In the engines the cycle search before
+evaluation starts at no such place, and an `emit` in what another call
+is given finds its table as any other does. Decision 144 in §7 of the
+design note has the details. The cases are in
+`spec/Oracle/NamedTables.lean`, rows `tt0` on of
+`test/spec/def-path.tsv`.
+
+What's left, each in an issue of its own:
+
+- A table written as a meet, a seal, a default, or a `copy()`: both
+  engines evaluate it where it's declared or refuse it, and the
+  definition refuses some (#1334, which needs a ruling).
+- A table that names itself,
+  `%w = {match: any, body: [.0, emit(.1, %w)]}`: the definition gives no
+  answer, and both engines stop where the nodes do (#1074).
+
 ## Ruling 143: begun, not pushed
 
 Ruling 143 (#1232): the cycle checks read a `match` the schema settles
@@ -210,7 +232,6 @@ drops, so no tree is left to search. The last two wait for the data.
 | Ruling | Issue | What moves |
 |---|---|---|
 | 141 | #1230 | the definition and both engines: a generator's source that reads beneath the generator's place anywhere, its members included, is a cycle; a condition in it is one since ruling 139's build |
-| 144 | #1233 | the definition: a named `emit` table is `valid` as the inline one is; both engines read a path into the node, in a named table, from the node |
 | 157 | #1246 | the definition, as above |
 
 ## Defects filed and open
