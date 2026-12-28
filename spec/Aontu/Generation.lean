@@ -195,12 +195,12 @@ inductive GenerationRule (M : Setting) (S : Claim → Prop) : Claim → Prop
   -- What becomes of a member.
   /-- A member is in the output with the value that its place comes to. An optional one whose value
   is an empty container is not. -/
-  | written {E w k vs x} : S (.alts (⟨w, k⟩ :: E) ((w.declared k).map (·.2)) vs) → ¬ LeftOut vs →
+  | written {E w k vs x} : S (.alts (⟨w, k⟩ :: E) (M.written E w k) vs) → ¬ LeftOut vs →
       w.Declares k → (w.Requires k ∨ ¬ x.IsEmpty) →
       S (.gives (⟨w, k⟩ :: E) (M.standing E w k) (.value x)) →
       GenerationRule M S (.leaves E w k (.value x))
   /-- A marked member and an absent one are left out, whatever else they wait for. -/
-  | leftOut {E w k vs} : S (.alts (⟨w, k⟩ :: E) ((w.declared k).map (·.2)) vs) → LeftOut vs →
+  | leftOut {E w k vs} : S (.alts (⟨w, k⟩ :: E) (M.written E w k) vs) → LeftOut vs →
       w.Declares k → GenerationRule M S (.leaves E w k .absent)
   /-- So is an optional one with no value. -/
   | unfilled {E w k} : w.Declares k → ¬ w.Requires k →
@@ -216,7 +216,7 @@ inductive GenerationRule (M : Setting) (S : Claim → Prop) : Claim → Prop
   /-- So is one that a written `nil` forbids. -/
   | forbidden {E w k} : w.Forbids k → ¬ w.Requires k → GenerationRule M S (.leaves E w k .absent)
   /-- A required member with no value leaves its container without one. -/
-  | lacking {E w k vs} : S (.alts (⟨w, k⟩ :: E) ((w.declared k).map (·.2)) vs) → ¬ LeftOut vs →
+  | lacking {E w k vs} : S (.alts (⟨w, k⟩ :: E) (M.written E w k) vs) → ¬ LeftOut vs →
       w.Requires k → S (.gives (⟨w, k⟩ :: E) (M.standing E w k) .nothing) →
       GenerationRule M S (.leaves E w k .nothing)
 

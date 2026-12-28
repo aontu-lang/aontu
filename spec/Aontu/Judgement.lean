@@ -252,19 +252,22 @@ inductive Path.Names (D : Doc) (root here : Place) : Path → Place → Prop
 /-- What a reference is written to: a name of a file, or a place. -/
 inductive Target | name (file n : String) | place (q : Place)
 
-/-- What a document is read against: the host, the data `vet` sets beside it, and the templates its
-links send, each with the place it lands. -/
+/-- What a document is read against: the host, the data `vet` sets beside it, and what its links and
+moves send, each with the place it lands. -/
 structure Setting where
   host : Host
   doc  : Doc
   data : Option Data := none
   sent : List (Place × Part) := []
 
-/-- What stands at the member `k` of `w`: what is declared there, the templates, what links send
-there, and the seals. -/
+/-- What is written at the member `k` of `w`: what is declared there, and what links and moves send. Its
+marks are the member's own. -/
+def Setting.written (M : Setting) (E : Env) (w : Alt) (k : String) : List Part :=
+  (w.declared k).map (·.2) ++ (M.sent.filter fun s => s.1 = Env.place E ++ [k]).map (·.2)
+
+/-- What stands at the member `k` of `w`: what is written there, the templates, and the seals. -/
 def Setting.standing (M : Setting) (E : Env) (w : Alt) (k : String) : List Part :=
-  (w.declared k).map (·.2) ++ w.templates.map (.clear .template) ++
-    (M.sent.filter fun s => s.1 = Env.place E ++ [k]).map (·.2) ++ w.parts.filterMap (Part.sealAt k)
+  M.written E w k ++ w.templates.map (.clear .template) ++ w.parts.filterMap (Part.sealAt k)
 
 /-- What stands at the root: the entry document, the data, and what links send there. -/
 def Setting.root (M : Setting) : List Part :=

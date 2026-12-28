@@ -68,10 +68,10 @@ inductive ContainerRule (M : Setting) (S : Claim → Prop) : Claim → Prop
   -- What an alternative admits.
   /-- An alternative admits a datum where each part does, the datum has every required key, and each
   of its members is admitted by all that stands at its key. A key whose value is marked or absent
-  may be missing; `vss k` is how what is declared at a missing key `k` reads. -/
+  may be missing; `vss k` is how what is written at a missing key `k` reads. -/
   | holds {E w j} {vss : String → List Alt} : (∀ p, p ∈ w.parts → S (.tries true E p j)) →
       (∀ k, w.Requires k → (∀ x, ¬ j.Member k x) →
-        S (.alts (⟨w, k⟩ :: E) ((w.declared k).map (·.2)) (vss k))) →
+        S (.alts (⟨w, k⟩ :: E) (M.written E w k) (vss k))) →
       (∀ k, w.Requires k → (∀ x, ¬ j.Member k x) → LeftOut (vss k)) →
       (∀ k x, j.Member k x → S (.judges true (⟨w, k⟩ :: E) (M.standing E w k) x)) →
       ContainerRule M S (.holds true E w j)
@@ -79,7 +79,7 @@ inductive ContainerRule (M : Setting) (S : Claim → Prop) : Claim → Prop
   | part {E w p j} : p ∈ w.parts → S (.tries false E p j) → ContainerRule M S (.holds false E w j)
   /-- It refuses a datum that lacks a required key, unless the key may be missing. -/
   | missing {E w k j vs} : w.Requires k → (∀ x, ¬ j.Member k x) →
-      S (.alts (⟨w, k⟩ :: E) ((w.declared k).map (·.2)) vs) → ¬ LeftOut vs →
+      S (.alts (⟨w, k⟩ :: E) (M.written E w k) vs) → ¬ LeftOut vs →
       ContainerRule M S (.holds false E w j)
   /-- It refuses a datum with a member that what stands at its key refuses. -/
   | member {E w k x j} : j.Member k x → S (.judges false (⟨w, k⟩ :: E) (M.standing E w k) x) →
