@@ -386,7 +386,7 @@ function statement(row) {
   if ('gen' === row.mode || 'gens' === row.mode) {
     const out = atom(json(row.expect))
     return { says: `Outputs H ${doc} ${out}`,
-      proof: `${of}_outputs ${over(tree, JSON.parse(row.expect), [], () => false)}` +
+      proof: `${of}_outputs ${over(tree, JSON.parse(row.expect), names, () => false)}` +
         ` standing ${over(tree, JSON.parse(row.expect), names)}` }
   }
   if ('err' === row.mode || 'errc' === row.mode) {
@@ -414,18 +414,20 @@ function statement(row) {
   return {
     says: `Vet H ${mode} ${doc} ${j} .${golden.verdict}`,
     proof: 'valid' === golden.verdict ?
-      `${of}_valid ${undefined === given || '.unfilled' === mode ? j : over(tree, given, [], filled)}` +
+      `${of}_valid ${undefined === given || '.unfilled' === mode ? j : over(tree, given, names, filled)}` +
       ` standing ${over(tree, undefined, names)} ${undefined === given ? j : over(tree, given, names)}` :
       'invalid' === golden.verdict ? `${of}_invalid standing ${over(tree, undefined, names)}` :
           'error' === golden.verdict ? 'row_error' : 'sorry',
   }
 }
 
+const always = () => true
+
 // A datum the schema may take, as a hint for the search: `given` where
 // that has a value, and one of its kind for every other key. It decides
 // nothing: a wrong one leaves the proof undone. With `keep` a key
 // that `given` lacks is there only where that holds of what is written.
-function over(tree, given, names = [], keep = () => true) {
+function over(tree, given, names = [], keep = always) {
   // What a name or a path from the root is written to stand for.
   const seen = []
   const told = (v) => {
@@ -466,7 +468,7 @@ function over(tree, given, names = [], keep = () => true) {
   }
   const at1 = (v, given) => (seen.length = 0, at(v, given))
   const out = at1(tree, given)
-  return atom(0 === names.length ? out : out.replace(/^\.map \[/, (m) => m + names.map(([k, v]) =>
+  return atom(0 === names.length || always !== keep ? out : out.replace(/^\.map \[/, (m) => m + names.map(([k, v]) =>
     '(' + leanString('%' + k) + ', ' + at1(v) + ')').join(', ') + ('.map []' === out ? '' : ', ')))
 }
 
