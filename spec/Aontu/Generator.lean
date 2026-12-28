@@ -111,59 +111,32 @@ def Arms (as : List Val) (s : Val) (arms : List (Val × Val)) : Prop :=
   ∃ bs : List (Val × Val), ∃ d : List Val, d.length ≤ 1 ∧ arms = bs ++ d.map (.any, ·) ∧
     as = s :: bs.flatMap (fun b => [b.1, b.2]) ++ d
 
-/-- `Picks M S E c s w arms ws`: with these arms left to try on `s`, in order, the `match` reads as
-`ws`. `c` makes an argument the term it is where the call stands, and `w` is the call as written. -/
-inductive Picks (M : Setting) (S : Claim → Prop) :
-    Env → (Val → Part) → Val → Alt → List (Val × Val) → List Alt → Prop
-  /-- With no arm left, the call is refused. -/
-  | none {E c s w} : Picks M S E c s w [] []
-  /-- The first pattern that `s` already satisfies selects its result, and no other is read. A list
-  in a pattern is its own length. -/
-  | here {E c s w p x as ws} : Shares M S E [c s] (.clear .whole (c p)) (some true) →
-      S (.alts E [c x] ws) →
-      Picks M S E c s w ((p, x) :: as) ws
-  /-- An arm that shares nothing with `s` is passed over. -/
-  | next {E c s w p x as ws} : Shares M S E [c s] (.clear .whole (c p)) (some false) →
-      Picks M S E c s w as ws →
-      Picks M S E c s w ((p, x) :: as) ws
-  /-- At any other arm the data has to decide, and the call stays as written. -/
-  | waits {E c s w p x as} : Shares M S E [c s] (.clear .whole (c p)) none →
-      Picks M S E c s w ((p, x) :: as) [w]
-
 /-! ## `filter`, `each` and `emit` -/
-
-/-- `Keeps M S E w c n ms ks`: of the members `ms` of `w`, `ks` satisfy the condition `c`, where `n`
-are kept already. A member is tried at the place it takes in the result, with nothing beside it. -/
-inductive Keeps (M : Setting) (S : Claim → Prop) : Env → Alt → (List Part → Part) →
-    Nat → List (String × List Part) → List (String × List Part) → Prop
-  /-- No member is left. -/
-  | nil {E w c n} : Keeps M S E w c n [] []
-  /-- A member that already satisfies `c` is kept, and any other is dropped. -/
-  | cons {E w c n k ps ms ks F b} : (w.HasMap ∧ F = ⟨.unit, k⟩) ∨
-        (w.HasList ∧ F = ⟨.of (.list [] none false), toString n⟩) →
-      S (.takes b (F :: E) ps (c ps)) → Keeps M S E w c (if b then n + 1 else n) ms ks →
-      Keeps M S E w c n ((k, ps) :: ms) (if b then (k, ps) :: ks else ks)
 
 /-- The position `n` of the list that the call `c` makes, while it is being made. -/
 def Frame.item (c : Part) (n : Nat) : Frame := ⟨{ parts := [.list [] none false, c] }, toString n⟩
 
-/-- `Lands M S E c flat n es qs`: the instances `es` make the items `qs` of the list a call makes,
-from position `n` on. `c` is the call as written, and where it is `flat` a list is spliced. -/
-inductive Lands (M : Setting) (S : Claim → Prop) :
-    Env → Part → Prop → Nat → List Part → List Part → Prop
-  /-- No instance is left. -/
-  | nil {E c flat n} : Lands M S E c flat n [] []
-  /-- An instance that is marked or absent holds no position. -/
-  | spared {E c flat n e es qs vs} : S (.alts (.item c n :: E) [e] vs) → LeftOut vs →
-      Lands M S E c flat n es qs → Lands M S E c flat n (e :: es) qs
+/-- `Makes M S E c flat n e qs`: the instance `e` makes the items `qs`, at position `n` of the list the
+call `c` makes. Where the call is `flat`, a list is spliced. -/
+inductive Makes (M : Setting) (S : Claim → Prop) :
+    Env → Part → Prop → Nat → Part → List Part → Prop
+  /-- One that is marked or absent makes none. -/
+  | spared {E c flat n e vs} : S (.alts (.item c n :: E) [e] vs) → LeftOut vs →
+      Makes M S E c flat n e []
   /-- Any other is an item. -/
-  | item {E c flat n e es qs vs} : S (.alts (.item c n :: E) [e] vs) → ¬ LeftOut vs →
-      (flat → ∀ v, vs = [v] → ¬ v.HasList) → Lands M S E c flat (n + 1) es qs →
-      Lands M S E c flat n (e :: es) (e :: qs)
-  /-- A list that is spliced gives its items. -/
-  | splice {E c flat n e es qs v xs sp whole} : flat → S (.alts (.item c n :: E) [e] [v]) →
-      ¬ LeftOut [v] → v.parts = [.list xs sp whole] → Lands M S E c flat (n + xs.length) es qs →
-      Lands M S E c flat n (e :: es) (xs ++ qs)
+  | item {E c flat n e vs} : S (.alts (.item c n :: E) [e] vs) → ¬ LeftOut vs →
+      (flat → ∀ v, vs = [v] → ¬ v.HasList) → Makes M S E c flat n e [e]
+  /-- A list that is spliced makes its items. -/
+  | splice {E c flat n e v xs sp whole} : flat → S (.alts (.item c n :: E) [e] [v]) →
+      ¬ LeftOut [v] → v.parts = [.list xs sp whole] → Makes M S E c flat n e xs
+
+/-- `Lists M S E c flat es qs`: the list the call `c` makes of the instances `es` has the items `qs`. -/
+inductive Lists (M : Setting) (S : Claim → Prop) :
+    Env → Part → Prop → List Part → List Part → Prop
+  /-- Each instance stands after the items of those before it. -/
+  | mk {E c flat es} {qss : List (List Part)} : qss.length = es.length →
+      (∀ (i : Nat) e qs, es[i]? = some e → qss[i]? = some qs →
+        Makes M S E c flat (qss.take i).flatten.length e qs) → Lists M S E c flat es qss.flatten
 
 /-- The templates of an `emit` table: each a pattern and the elements of a body, made for a node. -/
 abbrev Templates := List ((List Part → Part) × (List Part → List Part))
@@ -185,15 +158,11 @@ inductive Table (D : Doc) : Part → Templates → Prop
   /-- A name is the table its body is, so a table may name itself. -/
   | name {f r g n p ts} : Binds D f r n p → Table D p ts → Table D (.term f r g (.name n)) ts
 
-/-- `Bodies M S E ts ms es`: `es` are the elements, in order, of the bodies the nodes `ms` take. -/
-inductive Bodies (M : Setting) (S : Claim → Prop) :
-    Env → Templates → List (String × List Part) → List Part → Prop
-  /-- No node is left. -/
-  | nil {E ts} : Bodies M S E ts [] []
-  /-- A node takes the first template whose pattern it already satisfies. -/
-  | cons {E ts k ps ms es us t vs} : ts = us ++ t :: vs →
-      (∀ u, u ∈ us → S (.takes false E ps (u.1 ps))) → S (.takes true E ps (t.1 ps)) →
-      Bodies M S E ts ms es → Bodies M S E ts ((k, ps) :: ms) (t.2 ps ++ es)
+/-- `Fills M S E ts ps es`: the node `ps` fills the body `es` of a template among `ts`. -/
+inductive Fills (M : Setting) (S : Claim → Prop) : Env → Templates → List Part → List Part → Prop
+  /-- That of the first whose pattern it already satisfies. -/
+  | mk {E ps us t vs} : (∀ u, u ∈ us → S (.takes false E ps (u.1 ps))) →
+      S (.takes true E ps (t.1 ps)) → Fills M S E (us ++ t :: vs) ps (t.2 ps)
 
 /-! ## `at` and `maybe` -/
 
@@ -273,26 +242,45 @@ inductive GeneratorRule (M : Setting) (S : Claim → Prop) : Claim → Prop
       (h = .at_ → ∀ k, k ∈ as → Ready M S E (.term f r g k)) → u ∈ ws → v ∈ ws → u ≠ v →
       S (.holds true E u.settled i) → S (.holds true E v.settled j) →
       GeneratorRule M S (.alts E [.term f r g (.call h (d :: as))] [])
-  /-- `match` tries its arms in order, once every pattern has been read. -/
-  | match_ {E f r g as s arms ws} : Arms as s arms →
-      (∀ p x, (p, x) ∈ arms → Viable M S E (.term f r g p)) →
-      Picks M S E (.term f r g) s (.of (.term f r g (.call .match_ as))) arms ws →
-      GeneratorRule M S (.alts E [.term f r g (.call .match_ as)] ws)
+  /-- `match` is the result of the first arm whose pattern `s` already satisfies, once every pattern has
+  been read. A list in a pattern is its own length. -/
+  | match_ {E f r g as s us p x vs ws} : Arms as s (us ++ (p, x) :: vs) →
+      (∀ a, a ∈ us ++ (p, x) :: vs → Viable M S E (.term f r g a.1)) →
+      (∀ a, a ∈ us → Shares M S E [.term f r g s] (.clear .whole (.term f r g a.1)) (some false)) →
+      Shares M S E [.term f r g s] (.clear .whole (.term f r g p)) (some true) →
+      S (.alts E [.term f r g x] ws) → GeneratorRule M S (.alts E [.term f r g (.call .match_ as)] ws)
+  /-- Where the data has to decide an arm before any is satisfied, the call stays as written. -/
+  | matchOpen {E f r g as s us p x vs} : Arms as s (us ++ (p, x) :: vs) →
+      (∀ a, a ∈ us ++ (p, x) :: vs → Viable M S E (.term f r g a.1)) →
+      (∀ a, a ∈ us → Shares M S E [.term f r g s] (.clear .whole (.term f r g a.1)) (some false)) →
+      Shares M S E [.term f r g s] (.clear .whole (.term f r g p)) none →
+      GeneratorRule M S (.alts E [.term f r g (.call .match_ as)]
+        [.of (.term f r g (.call .match_ as))])
+  /-- With no arm to take, it is refused. -/
+  | matchNone {E f r g as s arms} : Arms as s arms →
+      (∀ a, a ∈ arms → Viable M S E (.term f r g a.1)) →
+      (∀ a, a ∈ arms → Shares M S E [.term f r g s] (.clear .whole (.term f r g a.1)) (some false)) →
+      GeneratorRule M S (.alts E [.term f r g (.call .match_ as)] [])
   /-- A pattern that waits holds the whole `match`, though an earlier arm would answer. -/
   | pending {E f r g as s arms p x} : Arms as s arms → (p, x) ∈ arms →
       Pending M S E [.term f r g p] →
       GeneratorRule M S (.alts E [.term f r g (.call .match_ as)]
         [.of (.term f r g (.call .match_ as))])
-  /-- `filter(d, c)` is the members of `d` that already satisfy `c`, as `d` has them. -/
-  | filter {E f r g d c w ms ks p} : Only M S E (.term f r g d) w →
+  /-- `filter(d, c)` is the members of `d` that already satisfy `c`, as `d` has them. Each is tried at the
+  place it takes in the result, with nothing beside it. -/
+  | filter {E f r g d c w ms p} {keep : String → Bool} : Only M S E (.term f r g d) w →
       S (.members E (.term f r g d) ms) →
-      Keeps M S E w (fun ps => .clear .whole (.term f r (ps :: g) c)) 0 ms ks →
-      (w.HasMap ∧ p = .map (ks.map fun m => (m.1, false, .term f r (m.2 :: g) .hole)) none) ∨
-        (w.HasList ∧ p = .list (ks.map fun m => .term f r (m.2 :: g) .hole) none false) →
+      (∀ (i : Nat) k ps F, ms[i]? = some (k, ps) → (w.HasMap ∧ F = ⟨.unit, k⟩) ∨ (w.HasList ∧
+          F = ⟨.of (.list [] none false), toString ((ms.take i).countP (keep ·.1))⟩) →
+        S (.takes (keep k) (F :: E) ps (.clear .whole (.term f r (ps :: g) c)))) →
+      (w.HasMap ∧ p = .map ((ms.filter (keep ·.1)).map
+          fun m => (m.1, false, .term f r (m.2 :: g) .hole)) none) ∨
+        (w.HasList ∧ p = .list ((ms.filter (keep ·.1)).map
+          fun m => .term f r (m.2 :: g) .hole) none false) →
       GeneratorRule M S (.alts E [.term f r g (.call .filter [d, c])] [.of p])
   /-- `each(d, t)` is the list of the instances of `t`, one for each member. -/
   | each {E f r g d t ms qs} : S (.members E (.term f r g d) ms) →
-      Lands M S E (.term f r g (.call .each [d, t])) False 0
+      Lists M S E (.term f r g (.call .each [d, t])) False
         (ms.map fun m => .term f r (m.2 :: g) t) qs →
       GeneratorRule M S (.alts E [.term f r g (.call .each [d, t])] [.of (.list qs none false)])
   /-- `pack(d, t)` keys each instance by its member's own key, or in a list by the member. -/
@@ -318,9 +306,10 @@ inductive GeneratorRule (M : Setting) (S : Claim → Prop) : Claim → Prop
       S (.alts E [.term f r (qs :: g) t] ws) →
       GeneratorRule M S (.alts E [.term f r g (.call .apply [v, t])] ws)
   /-- `emit(d, t)` is one list of what the bodies hold, a list in a body spliced. -/
-  | emit {E f r g d t ts ms es qs} : S (.members E (.term f r g d) ms) →
-      Table M.doc (.term f r g t) ts → Bodies M S E ts ms es →
-      Lands M S E (.term f r g (.call .emit [d, t])) True 0 es qs →
+  | emit {E f r g d t ts ms qs} {ess : List (List Part)} : S (.members E (.term f r g d) ms) →
+      Table M.doc (.term f r g t) ts → ess.length = ms.length →
+      (∀ (i : Nat) m es, ms[i]? = some m → ess[i]? = some es → Fills M S E ts m.2 es) →
+      Lists M S E (.term f r g (.call .emit [d, t])) True ess.flatten qs →
       GeneratorRule M S (.alts E [.term f r g (.call .emit [d, t])] [.of (.list qs none false)])
   /-- A node that satisfies no pattern is refused. -/
   | emitNone {E f r g d t ts ms m} : S (.members E (.term f r g d) ms) →
