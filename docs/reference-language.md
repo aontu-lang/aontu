@@ -5,6 +5,8 @@ structure, every value form and operator, evaluation order, the
 canonical form, and generation rules. Behaviour stated here is verified
 by the shared [`test/spec/*.tsv`](../test/spec/) suite and holds in both
 the TypeScript and Go implementations unless a difference is called out.
+The specification under [`spec/`](../spec/README.md) states these rules
+formally.
 
 For the public programming interface see the
 [API reference](reference-api.md). For the reasoning behind the model see
@@ -207,14 +209,8 @@ This ordering is why unification is order-independent and idempotent:
 Order independence is a rule of the whole document, and not of `&`
 alone. The members of a map, the statements at one path and the
 declarations of a document read alike in whatever order they are
-written. The definition states it in
-[`spec/Aontu/Reorder.lean`](../spec/Aontu/Reorder.lean): `Val.Reordered`
-relates two terms that are one value in two orders,
-`Val.Reordered.judge` proves that they admit and refuse the same data,
-and `OrderIndependent` is the contract every other reading of a document
-is held to.
-
-The definition states the order as `⊑` and the meet as its greatest lower bound in [`spec/Aontu/Order.lean`](../spec/Aontu/Order.lean), and `admits_meet` in [`spec/Aontu/Meet.lean`](../spec/Aontu/Meet.lean) is the guarantee on the computed meet: the term it computes admits a value exactly when both sides do.
+written, so two documents that differ only in that order admit and
+refuse the same data.
 
 ## Scalars
 
@@ -230,11 +226,10 @@ The definition states the order as `⊑` and the meet as its greatest lower boun
 | boolean     | `a:true`       | `true`    |
 | null        | `a:null`       | `null`    |
 
-Two scalars unify only if they are of the same kind *and* equal
-(`1 & 1` → `1`, `foo & foo` → `"foo"`); otherwise the result is a
-conflict (`1 & 2` → error, and so is `1 & 1.0`).
-
-In the definition a scalar literal admits exactly its own value, `admits_lit_iff` in [`spec/Aontu/Meet.lean`](../spec/Aontu/Meet.lean), and two literals of different values meet in `nil`.
+Two scalars unify only if they are of the same kind *and* equal (`1 & 1`
+→ `1`, `foo & foo` → `"foo"`); otherwise the result is a conflict
+(`1 & 2` → error, and so is `1 & 1.0`). So a scalar literal admits
+exactly its own value.
 
 ## Scalar kinds (types)
 
@@ -323,8 +318,6 @@ decides at generation, so the answer is the same whichever order the
 terms meet in. One consequence is that a refused `""` is not pruned from
 a disjunction: `string & "" | "z"` does not generate, where `"z"` alone
 would.
-
-The definition reads `string & empty()` as a term of its own, `anyString` in [`spec/Aontu/Syntax.lean`](../spec/Aontu/Syntax.lean), which admits every string where `string` refuses `""`: `no_meet_with_string_admits_empty` in [`spec/Aontu/Order.lean`](../spec/Aontu/Order.lean), and `re_not_le_string` in [`spec/Aontu/Subsume.lean`](../spec/Aontu/Subsume.lean), where the subsumption table overstates `string`.
 
 ### The type of constraints: `constraint`
 
@@ -454,8 +447,6 @@ Edge cases:
   float-kind literal `9223372036854775808` and stays float kind. Write
   it `-0d9223372036854775808` to hold it exactly, as a biginteger.
 
-The definition holds the four leaves as types in [`spec/Aontu/Data.lean`](../spec/Aontu/Data.lean): `Integer` with the proof that the leaf holds it, `Float` as its binary64 fields with the decimal it shows, `BigInteger` and `BigDecimal`, and `Number` as the four together.
-
 ### Exact or refused: lossy literals
 
 An integer literal is stored only if the double format holds it
@@ -556,15 +547,8 @@ approximated.
 `biginteger` has no scale and no coefficient bound: a whole number of
 ten thousand digits is an ordinary value.
 
-In the definition the budget is part of the type: `BigDecimal` in
-[`spec/Aontu/Data.lean`](../spec/Aontu/Data.lean) holds only the big
-decimals within it, so a big decimal past the budget is no value. A
-computed answer past the budget is none (`BigDecimal.normal` in
-[`spec/Aontu/Arith.lean`](../spec/Aontu/Arith.lean)), and so is a
-number the data writes that `--exact-numbers` reads past it
-(`NumText.readExact` in [`spec/Aontu/Read.lean`](../spec/Aontu/Read.lean)).
-A literal's check against its source as written, before normalisation,
-is its reader's, as the rest of the text is.
+A number in data that `--exact-numbers` reads as a `bigdecimal` is held
+to the same budget, and one past it is refused.
 
 ### Unification rules
 
@@ -589,8 +573,6 @@ No operator or function narrows a kind: see
 suffix and the `0d` marker are stated in
 [the four numeric leaves](#the-four-numeric-leaves) and
 [Canonical form](#canonical-form).
-
-The definition holds the kinds as rules of `Judge` in [`spec/Aontu/Admits.lean`](../spec/Aontu/Admits.lean), one per kind over the leaves of [`spec/Aontu/Data.lean`](../spec/Aontu/Data.lean), and two kinds meet by `Kind.meet` in [`spec/Aontu/Meet.lean`](../spec/Aontu/Meet.lean); the order between them is `leaf_le_leaf_iff` and `number_not_le_leaf` in [`spec/Aontu/Subsume.lean`](../spec/Aontu/Subsume.lean).
 
 ## Maps
 
@@ -619,7 +601,10 @@ a: e: 3
 Maps are **open** by default (extra keys may be unified in) until sealed
 with [`close`](#closed-values-close--open).
 
-The definition's rule for a map is `admits_map_iff` in [`spec/Aontu/Meet.lean`](../spec/Aontu/Meet.lean): each declared key holds its value, a key the data leaves out is optional, every member is held to the spread where there is one, and under a seal every member is a declared key.
+A map admits a map value where each declared key's value is admitted,
+every declared key the value leaves out is optional, every member
+satisfies the spread where there is one, and, under a seal, every member
+is a declared key.
 
 ## Lists
 
@@ -661,7 +646,9 @@ routes: [get:"/health" post:"/orders"]
 { "routes": [ { "get": "/health" }, { "post": "/orders" } ] }
 ```
 
-The definition's rule for a list is `admits_list_iff` in [`spec/Aontu/Meet.lean`](../spec/Aontu/Meet.lean): each position holds its item, every member is held to the spread where there is one, and a sealed list with no spread has exactly its positions. `resolveD` in [`spec/Aontu/Verdict.lean`](../spec/Aontu/Verdict.lean) drops a marked element and one that is absence as it reads the list.
+A list admits a list value where each position's element is admitted and
+every element satisfies the spread where there is one. A sealed list
+with no spread has exactly its positions.
 
 ## Container kinds: `map` and `list`
 
@@ -703,8 +690,6 @@ explicitly supplied empty map satisfies the kind), and subsume their
 containers (`map` subsumes `{a:1}`). Pinned by
 [`test/spec/containerkind.tsv`](../test/spec/containerkind.tsv).
 
-In the definition the words `map` and `list` are kinds, `mapKind` and `listKind` in [`spec/Aontu/Syntax.lean`](../spec/Aontu/Syntax.lean), each admitting by kind and never singled out. They admit what the open `{}` and `[]` admit, which are singled out as themselves: `map_le_mapKind` and `mapKind_le_open_map` in [`spec/Aontu/Subsume.lean`](../spec/Aontu/Subsume.lean), and the same for lists.
-
 ## Conjunction `&`
 
 `a & b` is the explicit unification of `a` and `b`: the same operation
@@ -723,10 +708,10 @@ c: { x:p:1 } & { x:q:2 }
 Two kinds meet to the narrower kind and stay a kind: `number & integer`
 canons as `integer` and does not generate on its own.
 
-Conjunction is commutative, associative, and idempotent. It **distributes
-over disjunction**: `x & (a|b)` tries `x` against each alternative.
-
-In the definition `a & b` admits what both admit, the `meet` rule of `Judge` in [`spec/Aontu/Admits.lean`](../spec/Aontu/Admits.lean), and the computed meet keeps that, `admits_meet` in [`spec/Aontu/Meet.lean`](../spec/Aontu/Meet.lean); with `admits_or_iff` the distribution follows, since `x & (a|b)` admits a value exactly when `x` does and one arm does.
+Conjunction is commutative, associative, and idempotent: `a & b` admits
+a value exactly where `a` and `b` both do. It **distributes over
+disjunction**: `x & (a|b)` tries `x` against each alternative, and
+admits a value exactly where `x` does and an alternative does.
 
 ## Disjunction `|`
 
@@ -789,7 +774,13 @@ then the children).
 An optional key whose value is an unresolved disjunction is dropped
 rather than reported, as every other unresolved optional is.
 
-The definition's rule is `admits_or_iff` in [`spec/Aontu/Meet.lean`](../spec/Aontu/Meet.lean): a disjunction admits what any arm admits, whatever the arms' ranks. What it generates is the rank rule of `Gen` in [`spec/Aontu/Output.lean`](../spec/Aontu/Output.lean), and a disjunction left unresolved generates nothing, which `output_admits` and `Vet` read alike. `Val.staged` in [`spec/Aontu/Verdict.lean`](../spec/Aontu/Verdict.lean) drops each arm that does not stand (`Val.illFormed`), read with the arms it stands for flattened in, so that a preference clash between them stays the disjunction's. Rows from da0 on of [`test/spec/def-call.tsv`](../test/spec/def-call.tsv) hold both engines to it.
+A disjunction admits a value where any alternative does, whatever the
+alternatives' ranks. A disjunction written as an alternative of another
+adds its alternatives to the outer one's, so a preference clash between
+them is an error of the whole, as in `(*1 | *2) | "z"`, and doesn't drop
+out. Rows from da0 on of
+[`test/spec/def-call.tsv`](../test/spec/def-call.tsv) hold both engines
+to it.
 
 ## Preference / default `*`
 
@@ -822,9 +813,8 @@ admits nothing, as nothing is both an integer and a string.
 The higher rank's default fills in under the lower rank's where the two
 agree, in either order: `*integer & **1` is `1`, and
 `*{a: 1} & **{b: 2}` is `{"a": 1, "b": 2}`. It comes back where a
-meet overrides the lower rank's default: `(*1 & **7) & neq(1)` is `7`. The
-ranks are layers, and the meet keeps every one (`meetNodes` in
-[`spec/Aontu/Meet.lean`](../spec/Aontu/Meet.lean)), so `*1 & **7` canons
+meet overrides the lower rank's default: `(*1 & **7) & neq(1)` is `7`.
+The ranks are layers, and the meet keeps every one, so `*1 & **7` canons
 as `*1|**7|integer`.
 A ranked preference meets its peers exactly as rank 1
 does: the **rank-uniform meet**: `a:**1.5 & float` is `1.5` just as
@@ -855,9 +845,7 @@ default: `super(integer)` is `number`, so `a:*integer & 7` narrows and
 is between the DEFAULTS, and the fix is to rank one of them (`**`).
 Compatible defaults fold into their meet: `a:*1` beside `a:*integer` is
 `*1`, and so is `a: *1 | *integer`, while `*{a: 1} | *{b: 2}` is
-`{"a": 1, "b": 2}`. The definition folds them where the meet makes a
-disjunction (`foldArms` in
-[`spec/Aontu/Meet.lean`](../spec/Aontu/Meet.lean)).
+`{"a": 1, "b": 2}`.
 
 The clash is the schema's error however the disjunction came about.
 `a: (*1 | 7) & (*7 | 1)` leaves `*1 | *7`, `a: pref(1 | 2)` makes
@@ -872,11 +860,8 @@ A spread's template follows the same rule where the document writes it.
 with `pref_rank_clash`: with no member, with one the data gives as `1`,
 and with one it gives as `3`. `x: [&: *1 | *2]`, `x: {&: {a: *1 | *2}}`
 and `x: {&: pref(1 | 2)}` answer the same. A default that reads its
-member makes no clash in the template alone, so
-`x: {&: *key(0) | *"a"}` stands. Ruling 90 set this, and the definition
-reads it by `Val.tmplClash` in
-[`spec/Aontu/Verdict.lean`](../spec/Aontu/Verdict.lean) and
-`Decls.unread` in [`spec/Aontu/Paths.lean`](../spec/Aontu/Paths.lean).
+member makes no clash in the template alone, so `x: {&: *key(0) | *"a"}`
+stands.
 
 **An arm that wasn't a default stays one**, whichever side of the meet
 holds it. In `(*1 | 2) & *integer` the defaults `1` and `integer` fold
@@ -995,11 +980,52 @@ spelling when you mean "a map whose `x` defaults to 1", and it is what
 `pref({x:1})` produces. Pinned by the `pref-struct-*` rows in
 [`test/spec/pref.tsv`](../test/spec/pref.tsv).
 
-In the definition `*x` alone is `x | super(x)`: `Val.pref` and `Val.super` in [`spec/Aontu/Syntax.lean`](../spec/Aontu/Syntax.lean), `admits_pref_iff` in [`spec/Aontu/Meet.lean`](../spec/Aontu/Meet.lean), and `pref_le_or` and `or_le_pref` in [`spec/Aontu/Subsume.lean`](../spec/Aontu/Subsume.lean). An arm `*x` of a disjunction is the arm `x` of rank one, read by position, with no parent type: `*{b: 1}` alone admits `{b: 2}`, and `*{b: 1} | "z"` refuses it, since neither arm does. The arm keeps no parent type where a meet or a dead arm leaves it the disjunction's only one, so `(*1 | string) & integer` refuses `2` as `*1 | string` does, and a meet admits nothing one of its sides refuses. A call still reads such an arm as its value, `((*1 | string) & integer) + 1` being `2`. That holds where the arm's value is a path: both engines refuse `(*$.a | "a") & 3` beside `a: 1` wherever `a` stands, since the disjunction waits for the arm's value before it meets another term. A link in the value `x` sends its template only where `x` stands, so in `*{k: 1, d?: relate({z: 1})} & {k: 2, d: path($.y)}` the preference stands as its parent type and `y` gains nothing, and with `k: 1` on both sides it stands as `x` and `y` gains `z: 1`. A link in an arm of a disjunction sends where the output takes the arm, which [Checked links](#checked-links-relatet) describes. The rank picks what `Gen` generates in [`spec/Aontu/Output.lean`](../spec/Aontu/Output.lean). The third generated fragment, [`test/spec/def-choice.tsv`](../test/spec/def-choice.tsv), holds both engines to it.
+`*x` alone is `x | super(x)`. An arm `*x` of a disjunction is the arm
+`x` of rank one, with no parent type: `*{b: 1}` alone admits `{b: 2}`,
+and `*{b: 1} | "z"` refuses it, since neither arm does. The arm keeps no
+parent type where a meet or a dead arm leaves it the disjunction's only
+one, so `(*1 | string) & integer` refuses `2` as `*1 | string` does, and
+a meet admits nothing one of its sides refuses. A call still reads such
+an arm as its value, `((*1 | string) & integer) + 1` being `2`. That
+holds where the arm's value is a path: both engines refuse
+`(*$.a | "a") & 3` beside `a: 1` wherever `a` stands, since the
+disjunction waits for the arm's value before it meets another term.
 
-A default that reaches a disjunction as an arm another way stands as that arm too, at its rank and with no parent type, as ruling 89 reads it. A `pref()` call, a name whose body is a default, a path to one, `copy`, `move`, a rider around one, a `match`'s result, and a meet that leaves the default standing all read so. `level: $.defaults.level | "debug"` beside `defaults: level: *"info"` admits `"info"` and `"debug"` and refuses any other string. A star written on such an arm adds to the default's rank, so `*(*1)` is `**1`. What a document writes stays: a path to `*1 | number` brings both arms, `*1 & (1 | 2 | 3)` is `*1 | 2 | 3`, and `*1 & min(2)`, whose default the bound refuses, leaves its parent type an arm like any other. Both engines read an arm that hasn't settled before the disjunction meets another term, so the answer never turns on when the arm settles. In the definition the meet marks a lone preference's parent type, `Val.parentOf` in [`spec/Aontu/Syntax.lean`](../spec/Aontu/Syntax.lean) and `rideLeft` in [`spec/Aontu/Meet.lean`](../spec/Aontu/Meet.lean). `Val.loneArms` reads the arms that prefer where every other arm carries the mark, and `Decls.armStands` in [`spec/Aontu/Verdict.lean`](../spec/Aontu/Verdict.lean) reads each arm of a disjunction so once the document's selections stand. Rows da0 on of [`test/spec/def-path.tsv`](../test/spec/def-path.tsv), the `vet-arm-*` rows of [`test/spec/vet.tsv`](../test/spec/vet.tsv) and the `arm-*` rows of [`test/spec/pref.tsv`](../test/spec/pref.tsv) hold both engines to it.
+A link in the value `x` sends its template only where `x` stands, so in
+`*{k: 1, d?: relate({z: 1})} & {k: 2, d: path($.y)}` the preference
+stands as its parent type and `y` gains nothing, and with `k: 1` on both
+sides it stands as `x` and `y` gains `z: 1`. A link in an arm of a
+disjunction sends where the output takes the arm, which [Checked
+links](#checked-links-relatet) describes. The rows of
+[`test/spec/def-choice.tsv`](../test/spec/def-choice.tsv) hold both
+engines to it.
 
-`pref(v)` is `Val.prefer` in [`spec/Aontu/Verdict.lean`](../spec/Aontu/Verdict.lean), read on the argument before its normal form, so a preference stays one. Each scalar literal becomes a preference of rank one, and each preference a rank weaker, so `pref(*1 | 2)` is `**1 | *2`, which generates `2`. A kind and a bound stay as written. Rows from pf0 on of [`test/spec/def-path.tsv`](../test/spec/def-path.tsv) hold both engines to it. Both engines answer `pref(1 | 2)` an `error`, as they answer `*1 | *2`.
+A default that reaches a disjunction as an arm another way stands as
+that arm too, at its rank and with no parent type. A `pref()` call, a
+name whose body is a default, a path to one, `copy`, `move`, a rider
+around one, a `match`'s result, and a meet that leaves the default
+standing all read so. `level: $.defaults.level | "debug"` beside
+`defaults: level: *"info"` admits `"info"` and `"debug"` and refuses any
+other string. A star written on such an arm adds to the default's rank,
+so `*(*1)` is `**1`. What a document writes stays: a path to
+`*1 | number` brings both arms, `*1 & (1 | 2 | 3)` is `*1 | 2 | 3`, and
+`*1 & min(2)`, whose default the bound refuses, leaves its parent type
+an arm like any other. Both engines read an arm that hasn't settled
+before the disjunction meets another term, so the answer never turns on
+when the arm settles. Rows da0 on of
+[`test/spec/def-path.tsv`](../test/spec/def-path.tsv), the `vet-arm-*`
+rows of [`test/spec/vet.tsv`](../test/spec/vet.tsv) and the `arm-*` rows
+of [`test/spec/pref.tsv`](../test/spec/pref.tsv) hold both engines to
+it.
+
+`pref(v)` reads its argument as written, before any meet, so a
+preference in it stays one. Each scalar literal becomes a preference of
+rank one, and each preference a rank weaker, so `pref(*1 | 2)` is
+`**1 | *2`, which generates `2`. A kind and a bound stay as written.
+Both engines answer `pref(1 | 2)` an `error`, as they answer `*1 | *2`.
+Rows from pf0 on of
+[`test/spec/def-path.tsv`](../test/spec/def-path.tsv) hold both engines
+to it.
 
 ## Optional keys `?`
 
@@ -1071,7 +1097,7 @@ still makes the document an error. A preference over a written `nil`,
 `nil | nil`, it makes the document an error, and an optional key doesn't
 spare it. An arm of a disjunction that holds one where the value must
 have a member refuses, so `{x: 1} | {x: nil}` admits `{"x": 1}` and
-generates it. The definition reads a written `nil` as `Val.void`.
+generates it.
 
 **An optional key never drops a refusal the parser made.** It drops a
 value that fails to resolve, and raises a parse refusal from anywhere
@@ -1081,8 +1107,6 @@ beneath it, the same one `vet` reports:
 x?: *b: 1                → [aontu/pref_implicit_bag] at $.x
 x?: {y: 1, z: *b: 1}     → [aontu/pref_implicit_bag] at $.x.z
 ```
-
-The definition reads an optional key in `admits_map_iff` in [`spec/Aontu/Meet.lean`](../spec/Aontu/Meet.lean): a key the data leaves out is admitted only where every declaration of it is optional, and two declarations of one key meet as `merge_exact` in [`spec/Aontu/Order.lean`](../spec/Aontu/Order.lean) says, optional only where both are. `genFields` in [`spec/Aontu/Output.lean`](../spec/Aontu/Output.lean) generates an optional key's member only where its value generates something other than an empty map or list.
 
 ## Spreads `&:`
 
@@ -1172,32 +1196,18 @@ whose `a` has no element. A template whose own terms conflict,
 stands. The same holds for one met with a template written alike but
 for the order of a map's members and a meet's terms, for one beside a
 bare `close()`, and for one a level down, as in
-`a: [&: [&: 1 & 2]] & [&: []]`. In the definition, `meetSpread` in
-[`spec/Aontu/Meet.lean`](../spec/Aontu/Meet.lean) marks the conflict
-the meet of two templates finds with the rider `failed`, `Val.metClash`
-in the same file reads the mark, `Val.illFormed` in
-[`spec/Aontu/Verdict.lean`](../spec/Aontu/Verdict.lean) takes it as
-the schema's error, and `keepsTmpl` leaves as written the two
-templates neither port meets.
+`a: [&: [&: 1 & 2]] & [&: []]`.
 
-A spread is the `spread` of a map or list term in [`spec/Aontu/Syntax.lean`](../spec/Aontu/Syntax.lean), and `admits_map_iff` and `admits_list_iff` in [`spec/Aontu/Meet.lean`](../spec/Aontu/Meet.lean) hold every member to it, the declared keys and positions included; the computed meet folds it into them by `foldSpread`.
-
-In the definition, `key(0)` in a spread is the term `key`, which the
-spread reads as the key of each member it holds, or as an element's
-position written as a string, `"0"` first: `Val.atKey` in
-[`spec/Aontu/Syntax.lean`](../spec/Aontu/Syntax.lean) writes the key in
-at the spread's own position, through `&`, the riders and the scrutinee
-of a `match`. So `&: match(key(0), p, any, nil)` admits the members
-whose keys `p` admits. Anywhere else, `key(n)` is the term `keyUp n`,
-which `resolveD` in [`spec/Aontu/Verdict.lean`](../spec/Aontu/Verdict.lean)
-reads at the position it stands at, by `keyUpAt` in
-[`spec/Aontu/Syntax.lean`](../spec/Aontu/Syntax.lean): a template at the
-position its instance lands at, and a `filter`'s condition where the
-member it tries lands. At a spread's own position `key(1)` reads the
-container's key. Deeper in a spread's template, `key(n)` reads at each
-member the spread holds, as a relative path there does:
-`Decls.membersRead` in [`spec/Aontu/Paths.lean`](../spec/Aontu/Paths.lean)
-places the template at each member before `resolveD` reads it.
+In a spread's template, `key(0)` at the template's own level is the key
+of each member the spread holds, or an element's position written as a
+string, `"0"` first, and `key(1)` is the container's key. Both read
+through `&` and in the scrutinee of a `match`, so
+`&: match(key(0), p, any, nil)` admits the members whose keys `p`
+admits. Deeper in the template, `key(n)` reads at each member the spread
+holds, as a relative path there does. Anywhere else, `key(n)` reads at
+the position it stands at: a generator's template at the position its
+instance lands at, and a `filter`'s condition where the member it tries
+lands.
 
 ## Key patterns: `keyed`
 
@@ -1280,9 +1290,8 @@ and `nil` beside it as `additionalProperties: false`, and reports a
 spread it cannot write under `keyed`
 ([`aontu jsonschema`](reference-api.md#aontu-jsonschema)).
 
-The rows are `test/spec/keyed.tsv`. The definition gives the meaning by
-`Val.keyedCall` in [`spec/Aontu/Syntax.lean`](../spec/Aontu/Syntax.lean),
-and rows `yk0` on of `test/spec/def-trial.tsv` are generated from it.
+The rows are those of `test/spec/keyed.tsv`, and rows `yk0` on of
+`test/spec/def-trial.tsv`.
 
 ## Generating children: `pack` and `each`
 
@@ -1370,7 +1379,8 @@ Neither can recurse. Both iterate a finite bag that already exists, so
 the number of children either can produce is fixed by the data:
 evaluation still terminates by construction.
 
-The definition reads `pack` in `resolveD`, in [`spec/Aontu/Verdict.lean`](../spec/Aontu/Verdict.lean): the template read once for each member `Val.keyedMembers` reads, under the member's key, into an open map, the instances of a list's repeated key met, as colliding children unify. A `key(n)` in the template reads the instance's position, as anywhere else. A third argument puts each instance under the string it reads by value for that member, read at the place the instance would take under the member's own key or index, which `Val.segMembers` gives.
+The map `pack` makes is open, so a sibling statement can add a key to
+it.
 
 ### A key for each child
 
@@ -1449,10 +1459,9 @@ a relative path in it doesn't name a field of the member. It reads from
 the place the member's child would take under its own key, as one in
 the template does, so `pack($.xs, _, .n)` reads the output being made,
 which waits on the call and never settles. An absolute path reads the
-document as anywhere. The definition places the key where each child
-lands (`plKey` in [`spec/Aontu/Paths.lean`](../spec/Aontu/Paths.lean)),
-and rows kw0 on of [`test/spec/def-path.tsv`](../test/spec/def-path.tsv)
-hold both engines to it.
+document as anywhere. Rows kw0 on of
+[`test/spec/def-path.tsv`](../test/spec/def-path.tsv) hold both engines
+to it.
 
 ### `each`, the order-preserving map
 
@@ -1489,8 +1498,6 @@ shows. Like `pack`, it waits for the model to settle and fires once; a
 `_` inside its template is its own to bind, never an enclosing
 generator's.
 
-The definition reads `each` in `resolveD`, in [`spec/Aontu/Verdict.lean`](../spec/Aontu/Verdict.lean): the template read once for each member of the data, in the order `Val.members` reads them, each hole in it standing for that member.
-
 ### `apply`, one instance
 
 `apply(v, f)` makes the one instance `each([v], f)` would: `f` with
@@ -1508,9 +1515,6 @@ next: apply($.point.x, _ + 1)
 ```json
 {"greeting": "HELLO", "next": 4, "point": {"x": 3, "y": 3}}
 ```
-
-The definition reads `apply` in `resolveD` as it reads `each`, with
-`f` read once, where the call stands.
 
 ### The `_ & …` idiom: construction and bound
 
@@ -1582,10 +1586,10 @@ one of its fields with `each($.lines, _ & _.amount)` asks for
 something that is both the whole record and one of its fields. Use
 [`pick`](#projecting-fields-pick) to project a field.
 
-The definition reads the idiom as it reads any template, each hole the
-member (`resolveD`), so `_ & t` is the member met with `t`, and rows
-from ib0 on of [`test/spec/def-path.tsv`](../test/spec/def-path.tsv)
-hold both engines to it.
+Each hole in a template is the member, so `_ & t` is the member met with
+`t`. Rows from ib0 on of
+[`test/spec/def-path.tsv`](../test/spec/def-path.tsv) hold both engines
+to it.
 
 ## Selecting: `filter` and `match`
 
@@ -1714,10 +1718,7 @@ empty list alone and `[integer]` a list of one:
 `match([1, 2], [], "hit", "miss")` is `"miss"`, and
 `filter([[1], [1, 2]], [integer])` is `[[1]]`. A spread makes the
 pattern any length, as `[&: integer]` is, and a map in a pattern stays
-open unless `close()` seals it. In the definition the reader carries
-this into the term, as it does for an arm, which is ruling 103:
-[`spec/Aontu/Syntax.lean`](../spec/Aontu/Syntax.lean) states the
-convention, and rows `pl0` on of
+open unless `close()` seals it. Rows `pl0` on of
 [`test/spec/def-path.tsv`](../test/spec/def-path.tsv) hold both engines
 to it.
 
@@ -1734,11 +1735,9 @@ z: filter([[1] [1 2]], %P)
 
 `y` is `"miss"` and `z` is `[[1]]`, and an arm `%P | string` refuses
 `[1, 2]`. Outside those places the name is the open list it was, so
-`w: %P` takes `[1, 2]`.
-This is ruling 114. The definition holds such a term to the lengths its
-normal form has, `Decls.ownLengths` in
-[`spec/Aontu/Verdict.lean`](../spec/Aontu/Verdict.lean), and rows `ol0`
-and `om0` on hold both engines to it.
+`w: %P` takes `[1, 2]`. Rows `ol0` and `om0` on of
+[`test/spec/def-path.tsv`](../test/spec/def-path.tsv) hold both engines
+to it.
 
 **A pattern written as a path reads its target where the target
 stands**, as the scrutinee does. A relative path and a `key()` in the
@@ -1756,12 +1755,8 @@ c: { w:2 d:match({ v:1 }, $.src.a, "one", "other") e:match(1, 1, $.src.a) }
 {"src": {"w": 1, "a": {"v": 1}}, "c": {"w": 2, "d": "one", "e": {"v": 2}}}
 ```
 
-The definition reads a pattern as a data position wherever the
-scrutinee is one, `drPairs` in
-[`spec/Aontu/Paths.lean`](../spec/Aontu/Paths.lean), which is ruling
-101, and rows `pp0` on of
-[`test/spec/def-path.tsv`](../test/spec/def-path.tsv) hold both engines
-to it.
+Rows `pp0` on of [`test/spec/def-path.tsv`](../test/spec/def-path.tsv)
+hold both engines to it.
 
 Both wait for the model to settle before they answer, for the reason
 `pack` and `each` do: a bag that is still being merged into is the
@@ -1788,7 +1783,7 @@ member does, so an arm whose path names nothing drops out:
 `x: match(1, 2, {a: .d | "z"}, {a: 1})` stands, and so does the same
 choice in the result taken, as `"z"`. Rows `uz0` on of
 [`test/spec/def-path.tsv`](../test/spec/def-path.tsv) hold both engines
-and the definition to it. Five kinds of path read as they do
+to it. Five kinds of path read as they do
 anywhere: one at the top of `maybe()`, one in a `filter`'s condition,
 a relative one in a generator's template, which each member reads, a
 relative one in the template of `relate`, which the link's target
@@ -1797,13 +1792,13 @@ A spread written as a path or a name reads at one place, beside the
 members, so it counts as a path there: `x: match(1, 2, {&: .b}, 3)` is
 `no_path`, and so is `[&: $.zz]` as the result not taken. Rows `bs0`
 on of [`test/spec/def-path.tsv`](../test/spec/def-path.tsv) hold both
-engines and the definition to it.
+engines to it.
 A result not taken makes no member, so nothing reads a relative path in
 a template there, a generator's or a spread's:
 `x: match(1, 2, each([1], {v: .b}), [{}])` stands, though `x.0` holds no
 `b`, and the same `each` as the result taken is `no_path`. Rows `us0`
 on of [`test/spec/def-path.tsv`](../test/spec/def-path.tsv) hold both
-engines and the definition to it.
+engines to it.
 A path into the place of a `match` whose scrutinee the schema leaves to
 the data names what the terms beside the `match` and its results supply
 there, and the data then holds it to what the result taken holds. One
@@ -1816,7 +1811,7 @@ Under a spread's template at that place a member supplies the rest of a
 path, whatever its steps, so `y: $.x.a.zz` waits beside
 `x: match($.k, 2, {&: {v: 1}, a: {}}, {b: 1})`. Rows `uu0` on of
 [`test/spec/def-path.tsv`](../test/spec/def-path.tsv) hold both engines
-and the definition to it.
+to it.
 `path(p)` captures the spelling of `p` and reads nothing there, so
 `x: match(1, 2, path($.zz), 1)` stands.
 `when` and `nof` read their arguments the same way, and an argument
@@ -1833,7 +1828,21 @@ accepts a document the arm it selects refuses. Inside a generator's
 template the hole is the source child, the scrutinee is a value by the
 time the match runs, and the form works as documented above.
 
-The definition makes the selections once a document is read: `selectArm` and `resolveD` in [`spec/Aontu/Verdict.lean`](../spec/Aontu/Verdict.lean), with `selectArm_first`, `selectArm_next` and `selectArm_default` for `match`, and `resolveD_filter_list` and `resolveD_filter_scalar` for `filter`. A `match` whose scrutinee reads the place it stands at, as `order: match($.order.status, "shipped", {trackingNo: string}, {})` does, reads in the definition what the rest of the document holds there, without its own arms, by `Val.dropSelf` in [`spec/Aontu/Paths.lean`](../spec/Aontu/Paths.lean), so the record's own `status` picks the arm. Where the rest of the document leaves the scrutinee open, `number` beside the `match`, the `match` waits for the data. Both engines read it the same way, as #818 asked, and rows `sr0` on of [`test/spec/def-path.tsv`](../test/spec/def-path.tsv) hold it. A pattern that reads the match's own place reads the field the same way, in both engines too, #919. The definition selects by what the scrutinee outputs, as `outputD` reads it, #922. A selection whose pattern holds a call that waits reads as the term that waits, `Val.waiting`, by `selectRead` in [`spec/Aontu/Verdict.lean`](../spec/Aontu/Verdict.lean), #432, rows `wt0` on. A scrutinee that generates nothing takes the arm `certainArm` finds, the first whose pattern it sits below as `leDecF` in [`spec/Aontu/Subsume.lean`](../spec/Aontu/Subsume.lean) decides the order, every arm before it sharing nothing with the scrutinee, and waits where there is no such arm, #938, rows `os0` and `ca0` on. A path copies its target without its marks, so a scrutinee read through one holds such a member unmarked, and waits while that member is open.
+**A scrutinee that reads the `match`'s own place reads the rest of the
+document there**, without the `match`'s own arms. In
+`order: match($.order.status, "shipped", {trackingNo: string}, {})` the
+record's own `status` picks the arm. Where the rest of the document
+leaves the scrutinee open, as `number` beside the `match` does, the
+`match` waits for the data. A pattern that reads the `match`'s own place
+reads it the same way. Rows `sr0` on of
+[`test/spec/def-path.tsv`](../test/spec/def-path.tsv) hold both engines
+to it.
+
+A path copies its target without its marks, so a scrutinee read through
+one holds a member its target marks as unmarked, and waits while that
+member is open. Rows `wt0`, `os0` and `ca0` on of
+[`test/spec/def-path.tsv`](../test/spec/def-path.tsv) hold both engines
+to the rules for a `match` that waits.
 
 ## The placeholder `_`
 
@@ -1875,11 +1884,10 @@ binds is a named `emit` table, as in `emit($.l, %t)` with
 [A named table](#a-named-table)). A name
 nothing uses holds its hole harmlessly.
 
-The definition reads the same rule (`Val.freeHole` and
-`Decls.holeNames` in [`spec/Aontu/Verdict.lean`](../spec/Aontu/Verdict.lean)),
-and rows from hv0 on of [`test/spec/def-call.tsv`](../test/spec/def-call.tsv)
-and from dp0 on of [`test/spec/def-path.tsv`](../test/spec/def-path.tsv)
-hold both engines to it.
+Rows from hv0 on of
+[`test/spec/def-call.tsv`](../test/spec/def-call.tsv) and from dp0 on of
+[`test/spec/def-path.tsv`](../test/spec/def-path.tsv) hold both engines
+to it.
 
 Inside a generator's template, `_` is the **source child** the
 generated one is being made from:
@@ -2071,30 +2079,20 @@ a member a `pack` or an `each` makes does, so in the body
 it, lands in the answer's list and in no member, so it reads what it
 reads alone, and its answer splices.
 
-The definition reads `emit` by `resolveD` and `emitPlan` in
-[`spec/Aontu/Verdict.lean`](../spec/Aontu/Verdict.lean), each body
-read for its node and each element where its piece lands
-(`emitElemsD`), and rows from et0 on and ek0 on of
-[`test/spec/def-call.tsv`](../test/spec/def-call.tsv) and from em0 on of
-[`test/spec/def-path.tsv`](../test/spec/def-path.tsv) hold both engines
-to it. A template's `match` takes a node where the meet of the two
-narrows nothing of the node (`emitTakes`), as both engines dispatch, so
-`{k: 1}` takes `{"k": 1}` and `{k: 1, j?: 2}` doesn't. A table written
-as an `emit` call reads as the table it holds (`Fn.tableArgs`), so a
-named table serves each `emit` that takes it. Rows from ew0 on and from
-en0 on hold both engines to it. A named table that names itself unfolds
-a level for each turn the expansion has left (`Decls.tableUnfold`), rows
-from er0 on. The expansion writes a template's `replace` map and `esc`
-convention into its body before any reading (`Val.replaced`), each key
-in a literal line read as its value's text, escaped, and rows from ep0
-on and from eq0 on hold both engines to it. A generator in a body reads the
-relative paths its template keeps where each instance lands in the
-answer (`Val.landedRels` in
-[`spec/Aontu/Paths.lean`](../spec/Aontu/Paths.lean)), and rows from eg0
-on and from eh0 on of `def-path.tsv` hold both engines to it. A `filter`
-in a member of a body reads that member, so
-`body: [{lim: 2, f: filter($.l, ..lim)}]` gives `f: [2]`, and rows from
-ef0 on hold both engines to it.
+Rows from et0 on and ek0 on of
+[`test/spec/def-call.tsv`](../test/spec/def-call.tsv) and from em0, eg0,
+eh0 and ef0 on of [`test/spec/def-path.tsv`](../test/spec/def-path.tsv)
+hold both engines to these readings.
+
+**A template takes a node where the meet of the two narrows nothing of
+the node**, so a `match` of `{k: 1}` takes `{"k": 1}`, and one of
+`{k: 1, j?: 2}` doesn't. A table written as an `emit` call reads as the
+table it holds, so a [named table](#a-named-table) serves each `emit`
+that takes it. A template's [`replace` map and `esc`
+convention](#replacing-text-in-a-body-replace-and-esc) apply to its body
+before anything reads the body. Rows from ew0, en0, er0, ep0 and eq0 on
+of [`test/spec/def-call.tsv`](../test/spec/def-call.tsv) hold both
+engines to it.
 
 ### A named table
 
