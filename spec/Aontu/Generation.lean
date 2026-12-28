@@ -123,11 +123,6 @@ def Data.IsEmpty (j : Data) : Prop := j = .map [] ∨ j = .list []
 /-- The alternative has the literal `d` among its parts. -/
 def Alt.HasLit (w : Alt) (d : Data) : Prop := ∃ f r g, Part.term f r g (.lit d) ∈ w.parts
 
-/-- What is declared at a key reads as `vs`, and the output leaves the member out: each way it reads
-is marked, or is an absence. An absence that is a default is a default with no value. -/
-def LeftOut (vs : List Alt) : Prop :=
-  vs ≠ [] ∧ ∀ v, v ∈ vs → v.Marked ∨ v.Absent ∧ v.defaults = []
-
 /-! ## The rules -/
 
 /-- The rules of generation, where `S` holds of the claims already known. -/

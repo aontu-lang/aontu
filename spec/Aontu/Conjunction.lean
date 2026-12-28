@@ -30,8 +30,9 @@ inductive ConjunctionRule (M : Setting) (S : Claim → Prop) : Claim → Prop
       ConjunctionRule M S (.alts E (p :: q :: ps) (Alt.meets us ws))
   /-- The order of the terms at a place decides nothing. -/
   | order {E ps qs ws} : ps.Perm qs → S (.alts E ps ws) → ConjunctionRule M S (.alts E qs ws)
-  /-- `a & b` is `a` and `b` at one place. -/
-  | meet {E f r g a b ws} : S (.alts E [.term f r g a, .term f r g b] ws) →
+  /-- `a & b` is `a` and `b` at one place, unless it holds a bare `open()` beside a `close`. -/
+  | meet {E f r g a b ws} : ¬ (Val.meet a b).SealClash →
+      S (.alts E [.term f r g a, .term f r g b] ws) →
       ConjunctionRule M S (.alts E [.term f r g (.meet a b)] ws)
   /-- `a | b` offers the alternatives of each arm. An arm that reads as none drops out. -/
   | or {E f r g arms} {uss : List (List Alt)} : uss.length = arms.length →

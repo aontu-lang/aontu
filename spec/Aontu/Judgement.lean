@@ -83,10 +83,17 @@ def Part.template : Part → Option Part
   | .map _ sp | .list _ sp _ => sp
   | _ => none
 
+/-- A template, where the container it is in is cleared. It keeps the seals written in it. -/
+def Clear.spread (c : Clear) (t : Part) : Part :=
+  match c with
+  | .seals => t
+  | .all => .clear .marks t
+  | c => .clear c t
+
 /-- A container with each member and its template cleared. Any other part is as it was. -/
 def Part.inside (c : Clear) : Part → Part
-  | .map fs sp => .map (fs.map fun f => (f.1, f.2.1, .clear c f.2.2)) (sp.map (.clear c))
-  | .list xs sp whole => .list (xs.map (.clear c)) (sp.map (.clear c)) whole
+  | .map fs sp => .map (fs.map fun f => (f.1, f.2.1, .clear c f.2.2)) (sp.map c.spread)
+  | .list xs sp whole => .list (xs.map (.clear c)) (sp.map c.spread) whole
   | p => p
 
 /-! ## Alternatives -/
@@ -143,16 +150,28 @@ def Alt.declared (w : Alt) (k : String) : List (Bool × Part) := w.parts.flatMap
 /-- The templates of the parts. -/
 def Alt.templates (w : Alt) : List Part := w.parts.filterMap Part.template
 
-/-- The seal that a seal lays on the member at `k`: closing reaches every level. -/
+/-- The seal that a seal lays on the member at `k`: closing reaches every level. Where the sealed
+container has a template, the member is held to what the template declares. -/
 def Part.sealAt (k : String) : Part → Option Part
-  | .within ps => some (.within
-      ((Alt.declared { parts := ps } k).map (·.2) ++ Alt.templates { parts := ps }))
+  | .within ps => some (.within (match Alt.templates { parts := ps } with
+      | [] => (Alt.declared { parts := ps } k).map (·.2)
+      | ts => ts))
   | _ => none
 
 /-- A bare `open()` drops every seal; then a bare `close()` lays one of all that stands here. -/
 def Alt.settled (w : Alt) : Alt :=
   let ps := if w.parts.any (·.isBare .open_) then w.parts.filter (!·.isSeal) else w.parts
   { w with parts := if ps.any (·.isBare .close) then ps ++ [.within ps] else ps }
+
+/-- A part, open at every depth. An opened seal bars nothing and stays for the sake of the templates
+within it: they keep the seal `close` gave them. -/
+def Part.opened : Part → Part
+  | .within ps => .within (.held :: (ps.filter (!·.isBare .close)).map (Part.inside .seals))
+  | p => p.inside .seals
+
+/-- `w`, open at every depth, and held open against a seal from above. -/
+def Alt.opened (w : Alt) : Alt :=
+  { w with parts := .held :: (w.settled.parts.filter (!·.isBare .close)).map Part.opened }
 
 /-- The alternative, cleared. The copy of a `type` is held to what the type declares. -/
 def Alt.cleared (c : Clear) (w : Alt) : Alt :=
@@ -161,13 +180,8 @@ def Alt.cleared (c : Clear) (w : Alt) : Alt :=
   | .template => { w with marks := [] }
   | .marks => ⟨w.parts.map (Part.inside .marks) ++
       (if .type ∈ w.marks then [.within w.parts] else []), w.defaults, [], w.lifted⟩
-  | .seals => ⟨unsealed.map (Part.inside .seals), w.defaults, w.marks, w.lifted⟩
+  | .seals => w.opened
   | .all => ⟨unsealed.map (Part.inside .all), w.defaults, [], w.lifted⟩
-
-/-- The copies of `ws`, where `uss` lists how the parts of each read again where the copy stands. -/
-def Alt.copies (ws : List Alt) (uss : List (List Alt)) : List Alt :=
-  (List.zipWith (fun w us => us.map fun u => Alt.cleared .marks { w with parts := u.parts })
-    ws uss).flatten
 
 /-- Something is declared at `k`. -/
 def Alt.Declares (w : Alt) (k : String) : Prop := w.declared k ≠ []
@@ -188,8 +202,10 @@ def Alt.Absent (w : Alt) : Prop := w.parts ≠ [] ∧ ∀ p, p ∈ w.parts → p
 /-- The alternative carries a mark. -/
 def Alt.Marked (w : Alt) : Prop := w.marks ≠ []
 
-/-- Read as `vs`, a member is no member of the output: marked, or absent. -/
-def Spared (vs : List Alt) : Prop := ∃ v, v ∈ vs ∧ (v.Marked ∨ v.Absent)
+/-- What is declared at a key reads as `vs`, and the output leaves the member out: each way it reads
+is marked, or is an absence. An absence that is a default is a default with no value. -/
+def LeftOut (vs : List Alt) : Prop :=
+  vs ≠ [] ∧ ∀ v, v ∈ vs → v.Marked ∨ v.Absent ∧ v.defaults = []
 
 /-- The alternative has a map among its parts. -/
 def Alt.HasMap (w : Alt) : Prop := ∃ fs sp, Part.map fs sp ∈ w.parts

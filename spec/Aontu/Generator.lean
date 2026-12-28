@@ -129,15 +129,15 @@ inductive Lands (M : Setting) (S : Claim → Prop) :
   /-- No instance is left. -/
   | nil {E c flat n} : Lands M S E c flat n [] []
   /-- An instance that is marked or absent holds no position. -/
-  | spared {E c flat n e es qs vs} : S (.alts (.item c n :: E) [e] vs) → Spared vs →
+  | spared {E c flat n e es qs vs} : S (.alts (.item c n :: E) [e] vs) → LeftOut vs →
       Lands M S E c flat n es qs → Lands M S E c flat n (e :: es) qs
   /-- Any other is an item. -/
-  | item {E c flat n e es qs vs} : S (.alts (.item c n :: E) [e] vs) → ¬ Spared vs →
+  | item {E c flat n e es qs vs} : S (.alts (.item c n :: E) [e] vs) → ¬ LeftOut vs →
       (flat → ∀ v, vs = [v] → ¬ v.HasList) → Lands M S E c flat (n + 1) es qs →
       Lands M S E c flat n (e :: es) (e :: qs)
   /-- A list that is spliced gives its items. -/
   | splice {E c flat n e es qs v xs sp whole} : flat → S (.alts (.item c n :: E) [e] [v]) →
-      ¬ Spared [v] → v.parts = [.list xs sp whole] → Lands M S E c flat (n + xs.length) es qs →
+      ¬ LeftOut [v] → v.parts = [.list xs sp whole] → Lands M S E c flat (n + xs.length) es qs →
       Lands M S E c flat n (e :: es) (xs ++ qs)
 
 /-- The templates of an `emit` table: each a pattern and the elements of a body, made for a node. -/

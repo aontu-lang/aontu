@@ -51,7 +51,7 @@ inductive ContainerRule (M : Setting) (S : Claim → Prop) : Claim → Prop
       (∀ (i : Nat) x, xs[i]? = some x →
         S (.alts (⟨.of (.list (xs.map (.term f r g)) (sp.map (.term f r g)) whole), toString i⟩ ::
           E) [.term f r g x] (vss i))) →
-      (∀ i, i < xs.length → (keep i = true ↔ ¬ Spared (vss i))) →
+      (∀ i, i < xs.length → (keep i = true ↔ ¬ LeftOut (vss i))) →
       ContainerRule M S (.alts E [.term f r g (.list xs sp whole)]
         [.of (.list (Part.kept f r g keep xs) (sp.map (.term f r g)) whole)])
   /-- A datum that is a map reads as the map that requires each of its members. -/
@@ -72,14 +72,14 @@ inductive ContainerRule (M : Setting) (S : Claim → Prop) : Claim → Prop
   | holds {E w j} {vss : String → List Alt} : (∀ p, p ∈ w.parts → S (.tries true E p j)) →
       (∀ k, w.Requires k → (∀ x, ¬ j.Member k x) →
         S (.alts (⟨w, k⟩ :: E) ((w.declared k).map (·.2)) (vss k))) →
-      (∀ k, w.Requires k → (∀ x, ¬ j.Member k x) → Spared (vss k)) →
+      (∀ k, w.Requires k → (∀ x, ¬ j.Member k x) → LeftOut (vss k)) →
       (∀ k x, j.Member k x → S (.judges true (⟨w, k⟩ :: E) (M.standing E w k) x)) →
       ContainerRule M S (.holds true E w j)
   /-- An alternative refuses what one of its parts refuses. -/
   | part {E w p j} : p ∈ w.parts → S (.tries false E p j) → ContainerRule M S (.holds false E w j)
   /-- It refuses a datum that lacks a required key, unless the key may be missing. -/
   | missing {E w k j vs} : w.Requires k → (∀ x, ¬ j.Member k x) →
-      S (.alts (⟨w, k⟩ :: E) ((w.declared k).map (·.2)) vs) → ¬ Spared vs →
+      S (.alts (⟨w, k⟩ :: E) ((w.declared k).map (·.2)) vs) → ¬ LeftOut vs →
       ContainerRule M S (.holds false E w j)
   /-- It refuses a datum with a member that what stands at its key refuses. -/
   | member {E w k x j} : j.Member k x → S (.judges false (⟨w, k⟩ :: E) (M.standing E w k) x) →

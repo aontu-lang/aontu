@@ -9,8 +9,8 @@ what `ps` declare there. So closing reaches every depth, and narrowing a declare
 
 `close(v)` seals what `v` reads as, and `open(v)` lifts every seal and leaves a mark, `held`, where
 a seal from above stops. With no argument they act on all that stands at their place, once that has
-been read: see `Alt.settled`. A copy of a `type` is sealed by `Alt.cleared`, and how a seal passes to
-the member at `k` is `Part.sealAt`. No rule here restates them.
+been read: see `Alt.settled`. What `open(v)` leaves is `Alt.opened`, a copy of a `type` is sealed by
+`Alt.cleared`, and how a seal passes to the member at `k` is `Part.sealAt`.
 
 Reference: docs/reference-language.md, "Closed values: `close` / `open`", and "Marks: `type` and
 `hide`" on the instances of a type. Examples of theirs, read by the rules below:
@@ -46,32 +46,6 @@ def Alt.sealed (w : Alt) : Alt :=
     | .held => false
     | p => !p.isBare .open_
   { w with parts := ps ++ [.within ps] }
-
-/-- A part, open at every depth. An opened seal bars nothing and stays for the sake of the templates
-within it: they keep the seal `close` gave them. -/
-def Part.opened : Part → Part
-  | .within ps => .within (.held :: (ps.filter (!·.isBare .close)).map (Part.inside .seals))
-  | p => p.inside .seals
-
-/-- `w`, open at every depth, and held open against a seal from above. -/
-def Alt.opened (w : Alt) : Alt :=
-  { w with parts := .held :: (w.settled.parts.filter (!·.isBare .close)).map Part.opened }
-
-/-! ## A meet that contradicts itself -/
-
-/-- `Operand v a`: `a` is one of the terms that the written meet `v` holds together. A meet in
-parentheses among them gives its own. -/
-inductive Val.Operand : Val → Val → Prop
-  /-- A term is an operand of itself. -/
-  | here {v} : Operand v v
-  /-- What is met on the left is an operand. -/
-  | left {a b v} : Operand a v → Operand (.meet a b) v
-  /-- So is what is met on the right. -/
-  | right {a b v} : Operand b v → Operand (.meet a b) v
-
-/-- One written meet holds a bare `open()` and a `close`, with an argument or without. -/
-def Val.SealClash (v : Val) : Prop :=
-  v.Operand (.call .open_ []) ∧ ∃ as, v.Operand (.call .close as)
 
 /-! ## The rules -/
 
