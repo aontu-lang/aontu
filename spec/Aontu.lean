@@ -6,3 +6,5 @@ import Aontu.Host
 import Aontu.Syntax
 -- The constraints on one datum, and what each holds of.
 import Aontu.Atom
+-- What the functions on values answer: arithmetic, folds, orders and texts.
+import Aontu.Answer
