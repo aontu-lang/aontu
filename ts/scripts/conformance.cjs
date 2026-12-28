@@ -248,6 +248,9 @@ const TERMS = {
   IndexFuncVal: call('index', ['staged']),
   PathFuncVal: call('path', ['prepared']),
   PathKindVal: (v) => (fields(v, ['peg']), '.kind .path'),
+  // The runners give some variables a value, which a theorem does not.
+  VarVal: (v) => (fields(v, ['peg']), 'nope' === v.peg.peg ? '.var ' + leanString(v.peg.peg) :
+    refuse('a variable with a value')),
   // A name is parsed as a path of the one key the parser gives it. The
   // dots before a relative path are the steps `.` but for the first.
   RefVal: (v) => {
@@ -272,14 +275,16 @@ const NAME = /^%(.+)@#\d+$/
 // written, and the map that holds them without them.
 function declared(tree) {
   const names = tree.aliasKeys ?? []
+  const bodies = []
   const decls = names.flatMap((key) => {
     const body = tree.peg[key]
     const all = 'ConjunctVal' === body.constructor.name && !body.infix ? body.peg : [body]
+    bodies.push([NAME.exec(key)[1], body])
     return all.map((x) => '(' + leanString(NAME.exec(key)[1]) + ', ' + term(x) + ')')
   })
   return [list(decls), 0 === names.length ? tree :
     Object.assign(Object.create(Object.getPrototypeOf(tree)), tree, { aliasKeys: [],
-      peg: Object.fromEntries(Object.entries(tree.peg).filter(([k]) => !names.includes(k))) })]
+      peg: Object.fromEntries(Object.entries(tree.peg).filter(([k]) => !names.includes(k))) }), bodies]
 }
 
 const patterned = (name, v, whole, isPattern) => {
@@ -371,12 +376,15 @@ function statement(row) {
   if (/__[A-Z]+__/.test(row.src + row.data)) {
     refuse('a value the runner fills in')
   }
-  const [decls, tree] = declared(parse(row.src))
+  const [decls, tree, names] = declared(parse(row.src))
   const doc = '(doc ' + decls + ' (' + term(tree) + '))'
   if ('gen' === row.mode || 'gens' === row.mode) {
     const out = atom(json(row.expect))
     return { says: `Outputs H ${doc} ${out}`,
-      proof: `row_outputs ${out} standing ${over(tree, out, JSON.parse(row.expect))}` }
+      proof: 0 === names.length ? `row_outputs ${over(tree, JSON.parse(row.expect), [], true)}` +
+        ` standing ${over(tree, JSON.parse(row.expect))}` :
+        `named_outputs ${over(tree, JSON.parse(row.expect), [], true)}` +
+        ` standing ${over(tree, JSON.parse(row.expect), names)}` }
   }
   if ('err' === row.mode || 'errc' === row.mode) {
     return { says: `Fails H ${doc}`, proof: 'row_fails' }
@@ -395,35 +403,45 @@ function statement(row) {
   return {
     says: `Vet H ${mode} ${doc} ${j} .${golden.verdict}`,
     proof: 'valid' === golden.verdict ?
-      `row_valid ${j} standing ${over(tree)} ${over(tree, j, data)}` :
+      `row_valid ${j} standing ${over(tree)} ${over(tree, JSON.parse(row.data))}` :
       'invalid' === golden.verdict ? `row_invalid standing ${over(tree)}` :
           'error' === golden.verdict ? 'row_error' : 'sorry',
   }
 }
 
-// A datum the schema may take, as a hint for the search. It decides
-// nothing: a wrong one leaves the proof undone.
-function over(tree, given, data) {
-  const at = (v) => {
+// A datum the schema may take, as a hint for the search: `given` where
+// that has a value, and one of its kind for every other key. It decides
+// nothing: a wrong one leaves the proof undone. With `exact` it is
+// `given` alone, its addresses told by the schema.
+function over(tree, given, names = [], exact = false) {
+  const at = (v, given) => {
     const name = v?.constructor?.name
+    const parts = 'ConjunctVal' === name ? v.peg : [v]
+    const maps = parts.filter((x) => x?.isMap)
+    if (0 < maps.length && (undefined === given || !Array.isArray(given) && 'object' === typeof given)) {
+      const keys = exact ? Object.keys(given) :
+        [...new Set([...maps.flatMap((x) => Object.keys(x.peg)), ...Object.keys(given ?? {})])]
+      return '.map ' + list(keys.map((k) => {
+        const under = maps.map((x) => x.peg[k]).filter((x) => null != x)
+        return '(' + leanString(k) + ', ' + at(under.find((x) => DATA[x.constructor.name]) ?? under[0], given?.[k]) + ')'
+      }))
+    }
+    if (undefined !== given) {
+      const up = /^(\$|\.+)(.*)$/.exec('PathFuncVal' === parts.at(-1)?.constructor.name ? given : '')
+      return null == up ? json(JSON.stringify(given)) : '.addr ⟨' + ('$' === up[1] ? 0 : up[1].length) +
+        ', ' + list(up[2].split('.').filter((x) => '' !== x).map(leanString)) + '⟩'
+    }
     return DATA[name] ? DATA[name](v) :
-      'MapVal' === name ? '.map ' + list(Object.keys(v.peg).map((k) =>
-        '(' + leanString(k) + ', ' + at(v.peg[k]) + ')')) :
-        'ListVal' === name ? '.list ' + list(Array.from(v.peg, at)) :
-          'ScalarKindVal' === name ? ({ String: '.str "a"', Boolean: '.bool true',
-            Float: 'float (1 / 2)', BigInteger: 'big 1', BigDecimal: 'dec 1' })[v.peg.name] ?? 'int 1' :
-            'ConjunctVal' === name ? at(v.peg.find((x) => DATA[x.constructor.name]) ?? v.peg[0]) :
-              'DisjunctVal' === name ? at(v.peg[0]) :
-                'PrefVal' === name ? at(v.peg) : 'int 1'
+      'ListVal' === name ? '.list ' + list(Array.from(v.peg, (x) => at(x))) :
+        'ScalarKindVal' === name ? ({ String: '.str "a"', Boolean: '.bool true',
+          Float: 'float (1 / 2)', BigInteger: 'big 1', BigDecimal: 'dec 1' })[v.peg.name] ?? 'int 1' :
+          'ConjunctVal' === name ? at(v.peg.find((x) => DATA[x.constructor.name]) ?? v.peg[0]) :
+            'DisjunctVal' === name ? at(v.peg[0]) :
+              'PrefVal' === name || 'PrefFuncVal' === name ? at([v.peg].flat()[0]) : 'int 1'
   }
-  const fields = data?.isMap ? data.peg : data
-  if (undefined === given || !tree.isMap || null == fields ||
-    Object.keys(tree.peg).every((k) => k in fields)) {
-    return given ?? atom(at(tree))
-  }
-  const own = given.slice('(.map ['.length, -2)
-  return '(.map ' + list([...('' === own ? [] : [own]), ...Object.keys(tree.peg)
-    .filter((k) => !(k in fields)).map((k) => '(' + leanString(k) + ', ' + at(tree.peg[k]) + ')')]) + ')'
+  const out = at(tree, given)
+  return atom(0 === names.length ? out : out.replace(/^\.map \[/, (m) => m + names.map(([k, v]) =>
+    '(' + leanString('%' + k) + ', ' + at(v) + ')').join(', ') + ('.map []' === out ? '' : ', ')))
 }
 
 function theorem(row) {

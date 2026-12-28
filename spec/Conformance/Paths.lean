@@ -574,7 +574,7 @@ def Captured (D : Doc) (r : Place) (v : Val) (P : Addr → Prop) : Prop :=
     · exact .reference (.var a b)
     · exact .reference (.varNone a)
 
-attribute [aontu] Addr.Spellable
+attribute [aontu] Addr.Spellable Addr.Opens
 
 end
 
