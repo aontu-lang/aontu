@@ -4,3 +4,5 @@ import Aontu.Data
 import Aontu.Host
 -- The terms, files and documents, and how many arguments each function takes.
 import Aontu.Syntax
+-- The constraints on one datum, and what each holds of.
+import Aontu.Atom
