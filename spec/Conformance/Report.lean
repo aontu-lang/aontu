@@ -1,3 +1,4 @@
+import Aontu
 import Conformance
 import Lean.Util.CollectAxioms
 
@@ -128,7 +129,7 @@ end Aontu.Report
 
 def main : IO UInt32 := do
   initSearchPath (← findSysroot)
-  let env ← importModules #[{ module := `Conformance }] {} (loadExts := true)
+  let env ← importModules #[{ module := `Conformance }, { module := `Aontu }] {} (loadExts := true)
   let (same, _) ← (Aontu.Report.report.run').toIO
     { fileName := "", fileMap := default, maxHeartbeats := 0 } { env }
   return if same then 0 else 1
