@@ -1,15 +1,5 @@
 name = "aontu-spec"
-defaultTargets = ["Aontu", "oracle"]
+defaultTargets = ["Aontu"]
 
 [[lean_lib]]
 name = "Aontu"
-
-# The oracle's printer and its cases, one module per area, which the
-# definition does not import.
-[[lean_lib]]
-name = "OracleParts"
-globs = ["Oracle.+"]
-
-[[lean_exe]]
-name = "oracle"
-root = "Oracle"
