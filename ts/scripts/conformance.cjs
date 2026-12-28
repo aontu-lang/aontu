@@ -377,17 +377,17 @@ function statement(row) {
     refuse('a value the runner fills in')
   }
   const [decls, tree, names] = declared(parse(row.src))
+  const of = 0 === names.length ? 'row' : 'named'
   const doc = '(doc ' + decls + ' (' + term(tree) + '))'
   if ('gen' === row.mode || 'gens' === row.mode) {
     const out = atom(json(row.expect))
     return { says: `Outputs H ${doc} ${out}`,
-      proof: 0 === names.length ? `row_outputs ${over(tree, JSON.parse(row.expect), [], true)}` +
-        ` standing ${over(tree, JSON.parse(row.expect))}` :
-        `named_outputs ${over(tree, JSON.parse(row.expect), [], true)}` +
+      proof: `${of}_outputs ${over(tree, JSON.parse(row.expect), [], () => false)}` +
         ` standing ${over(tree, JSON.parse(row.expect), names)}` }
   }
   if ('err' === row.mode || 'errc' === row.mode) {
-    return { says: `Fails H ${doc}`, proof: 'row_fails' }
+    return { says: `Fails H ${doc}`,
+      proof: /no_gen|required|unexpanded/.test(row.expect) ? 'row_nothing' : 'row_fails' }
   }
   if ('verdict' !== row.mode) {
     refuse('the mode ' + row.mode)
@@ -396,6 +396,13 @@ function statement(row) {
   const mode = MODES[JSON.stringify(golden.opts ?? {})] ?? refuse('these options')
   const data = parse(row.data)
   const j = atom(datum(data))
+  let given
+  try {
+    given = JSON.parse(row.data)
+  }
+  catch {
+    // The data may be written as aontu, which only the hint cannot read.
+  }
   if (Array.isArray(golden.verdict)) {
     return golden.verdict.includes('valid') ? refuse('an open verdict') :
       { says: `Rejects H ${mode} ${doc} ${j}`, proof: 'row_rejected' }
@@ -403,24 +410,38 @@ function statement(row) {
   return {
     says: `Vet H ${mode} ${doc} ${j} .${golden.verdict}`,
     proof: 'valid' === golden.verdict ?
-      `row_valid ${j} standing ${over(tree)} ${over(tree, JSON.parse(row.data))}` :
-      'invalid' === golden.verdict ? `row_invalid standing ${over(tree)}` :
+      `${of}_valid ${undefined === given || '.unfilled' === mode ? j : over(tree, given, [], filled)}` +
+      ` standing ${over(tree, undefined, names)} ${undefined === given ? j : over(tree, given, names)}` :
+      'invalid' === golden.verdict ? `${of}_invalid standing ${over(tree, undefined, names)}` :
           'error' === golden.verdict ? 'row_error' : 'sorry',
   }
 }
 
 // A datum the schema may take, as a hint for the search: `given` where
 // that has a value, and one of its kind for every other key. It decides
-// nothing: a wrong one leaves the proof undone. With `exact` it is
-// `given` alone, its addresses told by the schema.
-function over(tree, given, names = [], exact = false) {
-  const at = (v, given) => {
+// nothing: a wrong one leaves the proof undone. With `keep` a key
+// that `given` lacks is there only where that holds of what is written.
+function over(tree, given, names = [], keep = () => true) {
+  // What a name or a path from the root is written to stand for.
+  const seen = []
+  const told = (v) => {
+    if ('RefVal' !== v?.constructor.name || seen.includes(v)) {
+      return v
+    }
+    seen.push(v)
+    const name = NAME.exec(v.peg[0])
+    return told(null != name ? names.find(([k]) => k === name[1])?.[1] :
+      v.absolute ? v.peg.reduce((at, k) => told(at)?.peg?.[k], tree) : v) ?? v
+  }
+  const at = (written, given) => {
+    const v = told(written)
     const name = v?.constructor?.name
-    const parts = 'ConjunctVal' === name ? v.peg : [v]
+    const parts = ('ConjunctVal' === name ? v.peg : [v]).map(told)
     const maps = parts.filter((x) => x?.isMap)
     if (0 < maps.length && (undefined === given || !Array.isArray(given) && 'object' === typeof given)) {
-      const keys = exact ? Object.keys(given) :
-        [...new Set([...maps.flatMap((x) => Object.keys(x.peg)), ...Object.keys(given ?? {})])]
+      const written = maps.flatMap((x) => Object.keys(x.peg).filter((k) => k in (given ?? {}) ||
+        keep(x.peg[k], x.optionalKeys?.includes(k))))
+      const keys = [...new Set([...written, ...Object.keys(given ?? {})])]
       return '.map ' + list(keys.map((k) => {
         const under = maps.map((x) => x.peg[k]).filter((x) => null != x)
         return '(' + leanString(k) + ', ' + at(under.find((x) => DATA[x.constructor.name]) ?? under[0], given?.[k]) + ')'
@@ -439,10 +460,15 @@ function over(tree, given, names = [], exact = false) {
             'DisjunctVal' === name ? at(v.peg[0]) :
               'PrefVal' === name || 'PrefFuncVal' === name ? at([v.peg].flat()[0]) : 'int 1'
   }
-  const out = at(tree, given)
+  const at1 = (v, given) => (seen.length = 0, at(v, given))
+  const out = at1(tree, given)
   return atom(0 === names.length ? out : out.replace(/^\.map \[/, (m) => m + names.map(([k, v]) =>
-    '(' + leanString('%' + k) + ', ' + at(v) + ')').join(', ') + ('.map []' === out ? '' : ', ')))
+    '(' + leanString('%' + k) + ', ' + at1(v) + ')').join(', ') + ('.map []' === out ? '' : ', ')))
 }
+
+// What a schema fills in where the data has nothing.
+const filled = (v, optional) =>
+  !optional || null != DATA[v.constructor.name] || 'PrefVal' === v.constructor.name
 
 function theorem(row) {
   const { says, proof } = statement(row)
