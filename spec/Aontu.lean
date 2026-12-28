@@ -3,8 +3,3 @@ import Aontu.Data
 import Aontu.Text
 import Aontu.Syntax
 import Aontu.Admits
-import Aontu.Names
-import Aontu.Order
-import Aontu.Meet
-import Aontu.Output
-import Aontu.Check
