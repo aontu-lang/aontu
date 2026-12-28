@@ -4,12 +4,7 @@ import Aontu.Text
 import Aontu.Syntax
 import Aontu.Admits
 import Aontu.Names
-import Aontu.Alias
 import Aontu.Order
-import Aontu.Subsume
 import Aontu.Meet
 import Aontu.Output
-import Aontu.Annotation
-import Aontu.Read
-import Aontu.Verdict
 import Aontu.Check
