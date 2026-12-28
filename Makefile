@@ -237,7 +237,7 @@ test-go:
 # Needs lean and lake from the release spec/lean-toolchain names on PATH;
 # in CI, spec.yml fetches that release by hash.
 spec:
-	cd spec && lake build --wfail
+	cd spec && lake build --wfail Aontu Conformance
 	cd spec && lake env lean --run Conformance/Report.lean
 
 clean-go:
