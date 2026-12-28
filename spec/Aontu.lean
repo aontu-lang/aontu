@@ -2,14 +2,11 @@ import Aontu.ScalarTypes
 import Aontu.Data
 import Aontu.Text
 import Aontu.Syntax
-import Aontu.Clash
 import Aontu.Admits
 import Aontu.Names
 import Aontu.Alias
 import Aontu.Order
-import Aontu.Reorder
 import Aontu.Subsume
-import Aontu.Profiles
 import Aontu.Graph
 import Aontu.Meet
 import Aontu.Output
@@ -19,7 +16,4 @@ import Aontu.Quote
 import Aontu.Writing
 import Aontu.Read
 import Aontu.Verdict
-import Aontu.Trial
 import Aontu.Check
-import Aontu.Tour
-import Aontu.Axioms
