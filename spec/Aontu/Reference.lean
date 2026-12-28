@@ -22,6 +22,7 @@ Reference: docs/reference-language.md, "References and paths", "The root of a fi
 
 Not derived: a target that computes with both a `key()` and a relative path, as `key() + .s` does.
 The rules read both where the copy stands, and the reference reads the path where the target does.
+A name whose body uses it, as in `%T = type({n?: %T})`, takes a seal here and none there.
 -/
 
 namespace Aontu

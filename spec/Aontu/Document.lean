@@ -23,12 +23,13 @@ Examples of theirs, read by the declarations below:
 
 Not derived, where these rules answer otherwise than the reference: `n: $.n.a | 3`, whose first arm
 names nothing, and a cycle split over the results of two calls of `match` that choose alike, or closed
-by a spread in a result, which are cycles here; `*nil` and `nil | nil`, which are conflicts there; and
-an address that a constraint refuses, which waits there for a longer one.
+by a spread in a result, which are cycles here; `*nil` and `nil | nil`, which are conflicts there; an
+address that a constraint refuses, which waits there for a longer one; and a conflict in a marked item
+of a list, as in `[hide(1 & 2), 3]`, which is an error there and leaves with its item here.
 
-For these the reference alone speaks: a link's template that holds a `key()`, or a path that climbs
-past it; and a `move` in an arm that is no default, in an instance of a template, in the result of a
-`match`, with a mark around its path, or of an item of a list.
+For these the reference alone speaks: a link's template that holds a `key()`, a path that climbs past
+it, or the link itself; and a `move` in an arm that is no default, in an instance of a template, in
+the result of a `match`, with a mark around its path, or of an item of a list.
 -/
 
 namespace Aontu
