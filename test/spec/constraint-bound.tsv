@@ -70,8 +70,8 @@ bound-membership	gen	a:integer&min(0)&max(50) a:3	{"a":3}
 bound-cross-leaf-exact	gens	a:min(0) a:0d5	{"a":5}
 bound-cross-leaf-float	gen	a:above(1) a:1.5	{"a":1.5}
 bound-number-kind-member	gen	a:number&min(0) a:2.5	{"a":2.5}
-bound-exact-endpoint-member	gen	a:min(0d1.5) a:2	{"a":2}
-bound-reject-above-max	err	a:max(65535) a:99999	Cannot unify
+bound-exact-endpoint-member	gen	a:min(0d1.5) a:2	{"a":2}	rules:AtMost.num,Atom.Holds,Atom.Written.bound,CallRule.check,ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.value
+bound-reject-above-max	err	a:max(65535) a:99999	Cannot unify	rules:AtMost.num,Atom.Written.bound,Broken.dead,CallRule.check,ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.lit,ConjunctionRule.plain,ContainerRule.map,ContainerRule.shapeNot,Dead.empty,Dead.member,GenerationRule.lit,GenerationRule.value
 bound-narrowed-reject-leaf	err	a:integer&min(0) a:1.5	Cannot unify
 #
 # A preference among the admissible values: the disjunct form gives
@@ -82,21 +82,21 @@ bound-pref-disjunct	gens	a:*8080|min(1024)	{"a":8080}
 # Emptiness, decided eagerly at composition time where exact: empty
 # interval, integral gap under an integer/biginteger narrowing, point
 # deletion under a narrowed leaf, domain mixing.
-bound-empty-window	err	a:min(5)&max(3)	Cannot unify
-bound-integral-gap	err	a:integer&above(1)&below(2)	Cannot unify
+bound-empty-window	err	a:min(5)&max(3)	Cannot unify	rules:Broken.dead,CallRule.check,ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.lit,ConjunctionRule.plain,ContainerRule.map,ContainerRule.shapeNot,Dead.empty,Dead.member,GenerationRule.lit,GenerationRule.value
+bound-integral-gap	err	a:integer&above(1)&below(2)	Cannot unify	rules:ConjunctionRule.plain,ContainerRule.map,GenerationRule.lacking,GenerationRule.lacks,GenerationRule.stuck,GenerationRule.untold
 bound-integral-gap-big	err	a:biginteger&above(0d1)&below(0d2)	Cannot unify
-bound-domain-mix-empty	err	a:min(0)&min("a")	Cannot unify
+bound-domain-mix-empty	err	a:min(0)&min("a")	Cannot unify	rules:Broken.dead,CallRule.check,ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.lit,ConjunctionRule.plain,ContainerRule.map,ContainerRule.shapeNot,Dead.empty,Dead.member,GenerationRule.lit,GenerationRule.value
 bound-kind-string-empty	err	a:string&min(0)	Cannot unify
 #
 # neq excludes by scalar identity — leaf AND value (1 and 1.0 are
 # different scalars in the lattice, so neq(1) admits 1.0).
 neq-leaf-aware-int	err	a:neq(1) a:1	Cannot unify
-neq-leaf-aware-float-ok	gen	a:neq(1) a:1.0	{"a":1}
+neq-leaf-aware-float-ok	gen	a:neq(1) a:1.0	{"a":1}	rules:Atom.Written.neq,CallRule.check,ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,Data.Comparable.num,GenerationRule.lit,GenerationRule.value
 neq-point-not-empty	gen	a:min(3)&max(3)&neq(3) a:3.0	{"a":3}
 neq-point-empty-narrowed	err	a:integer&min(3)&max(3)&neq(3)	Cannot unify
 #
 # String bounds: lexical code-point order; the domain is implied.
-bound-string-lexical	gen	a:min("m") a:x	{"a":"x"}
+bound-string-lexical	gen	a:min("m") a:x	{"a":"x"}	rules:AtMost.text,CallRule.check,ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.value
 bound-string-reject	err	a:min("m") a:apple	Cannot unify
 #
 # The registered `constraint` code (class conflict, errcodes.tsv)

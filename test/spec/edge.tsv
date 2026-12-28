@@ -15,9 +15,9 @@ edge-tie-hi-open-wins	canon	a:max(2)&below(2)	{"a":below(2)}
 edge-tie-big-identical	canon	a:min(0d2)&min(0d2)	{"a":min(0d2)}
 edge-neg-integral-gap	errc	a:integer&above(-1.9)&below(-1.1)	constraint
 edge-neg-interval-lives	errc	a:integer&above(-2.5)&below(-1.5)	mapval_no_gen
-edge-neg-bound-member	gens	a:integer&min(-2.5) a:-2	{"a":-2}
+edge-neg-bound-member	gens	a:integer&min(-2.5) a:-2	{"a":-2}	rules:CallRule.check,ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.kind,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.value
 edge-cross-scale-window	canon	a:min(0.5)&max(0d0.75)	{"a":min(0.5)&max(0d0.75)}
-edge-constraint-nil	errc	a:min(0)&nil	literal_nil
+edge-constraint-nil	errc	a:min(0)&nil	literal_nil	rules:ConjunctionRule.nil,ConjunctionRule.plain,ContainerRule.map,GenerationRule.lacking,GenerationRule.lacks,GenerationRule.stuck,GenerationRule.untold
 # The peer SATISFIES the default's constraint, so the
 # default stands as the value that satisfied it -- the long form's
 # `(min(0)&5) | (number&5)` keeps the star on the arm that survived.
@@ -36,7 +36,7 @@ edge-pref-disjunct-meet	gens	a:*(1|2)&3	{"a":3}
 # DEFAULTS, not between the values they hold.
 edge-pref-pref-disjunct	errc	a:*1|*2	pref_rank_clash
 edge-disjunct-intersect	canon	a:(1|2)&(2|3)	{"a":2}
-edge-disjunct-empty	errc	a:(1|2)&3	empty
+edge-disjunct-empty	errc	a:(1|2)&3	empty	rules:Broken.dead,ConjunctionRule.atomNot,ConjunctionRule.clear,ConjunctionRule.lit,ConjunctionRule.or,ConjunctionRule.plain,ContainerRule.map,ContainerRule.shapeNot,Dead.empty,Dead.member
 #
 # References and variables: numeric segments, relative misses, $vars
 # of every bound kind, self-prefix cycles, path.
@@ -186,11 +186,11 @@ edge-closed-extra	errc	a:close({x:1})&{y:2}	closed
 edge-closed-twice	gens	a:close({x:1})&close({x:1})	{"a":{"x":1}}
 edge-opt-ref-miss	errc	a:{x?:$.zz9}	no_path
 edge-closed-disjoint	errc	a:close({x:1,y:2})&close({z:3})	closed
-edge-list-extend	gens	a:[1]&[1,2]	{"a":[1,2]}
+edge-list-extend	gens	a:[1]&[1,2]	{"a":[1,2]}	rules:Alt.HasList,ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.list,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,Data.Member.list,Data.WellFormed.list,GenerationRule.list,GenerationRule.lit,GenerationRule.value,GenerationRule.written
 edge-list-closed-longer	errc	a:[1,2]&close([1])	closed
 edge-list-spread-two	gens	a:[&:integer,1,2]	{"a":[1,2]}
 edge-list-spread-conflict	errc	a:[&:integer,1.5]	no_scalar_unify
-edge-list-pref-elem	gens	a:[*1|2]	{"a":[1]}
+edge-list-pref-elem	gens	a:[*1|2]	{"a":[1]}	rules:Alt.HasList,Alt.Stronger,Chosen.strongest,ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.clear,ConjunctionRule.lit,ConjunctionRule.or,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.list,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,Data.Member.list,Data.WellFormed.list,GenerationRule.list,GenerationRule.lit,GenerationRule.value,GenerationRule.written,Settlement,Strongest
 edge-disjunct-dup-scalar	gens	a:1|1	{"a":1}
 edge-pref-or-kind	canon	a:*3|integer	{"a":*3|integer}
 edge-disjunct-dup-pref	gens	a:(*1|2)|(*1|2)	{"a":1}

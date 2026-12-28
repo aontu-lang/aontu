@@ -23,7 +23,7 @@ exp-whole-integer	gen	x:1e3 & integer	{"x":1000}
 # kind, which is R1's claim here. Only the comparison had to move to the
 # bytes, for the same reason `gens` exists at all.
 pow53-integer	gens	x:9007199254740992 & integer	{"x":9007199254740992}
-exp-out-of-int64-err	err	x:1e21 & integer	Cannot unify scalar values
+exp-out-of-int64-err	err	x:1e21 & integer	Cannot unify scalar values	rules:Broken.dead,ConjunctionRule.atomNot,ConjunctionRule.kind,ConjunctionRule.lit,ConjunctionRule.plain,ContainerRule.map,ContainerRule.shapeNot,Dead.empty,Dead.member
 dec-out-of-int64-err	err	x:100000000000000000000 & integer	Cannot unify scalar values
 neg-int64-min-err	err	x:-9223372036854775808 & integer	Cannot unify scalar values
 #
@@ -68,15 +68,15 @@ float-trailing-dot-canon	canon	x:1.	{"x":1.0}
 # than its operands. integer+integer is integer; any number operand makes
 # the result a number; upper()/lower() preserve the argument's kind.
 int-add-canon	canon	x:1+2	{"x":3}
-int-add-unify-integer	gen	x:(1+2) & integer	{"x":3}
+int-add-unify-integer	gen	x:(1+2) & integer	{"x":3}	rules:Args.each,CallRule.value,Comes.value,Computes,ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.kind,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,Exact.ring,Fn.Answers.plus,Fn.OnValues,Fn.Returns.answers,GenerationRule.lit,GenerationRule.value,Leaf.Holds,Leaf.Mixes.same
 float-add-integral-canon	canon	x:1.5+1.5	{"x":3.0}
-float-add-unify-integer-err	err	x:(1.5+1.5) & integer	Cannot unify scalar values
+float-add-unify-integer-err	err	x:(1.5+1.5) & integer	Cannot unify scalar values	rules:Args.each,Broken.dead,CallRule.value,Comes.value,ConjunctionRule.atomNot,ConjunctionRule.kind,ConjunctionRule.lit,ConjunctionRule.plain,ContainerRule.map,ContainerRule.shapeNot,Dead.empty,Dead.member,Fn.Answers.plus,Fn.OnValues,Fn.Returns.answers,Leaf.Mixes.same,Nearest
 mixed-add-canon	canon	x:1+1.0	{"x":2.0}
 upper-int-canon	canon	x:upper(2)	{"x":2}
 upper-int-unify-integer	gen	x:upper(2) & integer	{"x":2}
 upper-num-canon	canon	x:upper(1.1)	{"x":2.0}
 lower-num-canon	canon	x:lower(1.9)	{"x":1.0}
-upper-num-unify-number	gen	x:upper(1.1) & number	{"x":2}
+upper-num-unify-number	gen	x:upper(1.1) & number	{"x":2}	rules:Args.each,CallRule.value,Comes.value,ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.kind,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,Fn.Answers.ceiling,Fn.OnValues,Fn.Returns.answers,GenerationRule.lit,GenerationRule.value,RoundsDown
 upper-num-unify-integer-err	err	x:upper(1.1) & integer	Cannot unify scalar values
 #
 # R6: super(x) is the lattice-superior of its argument -- the kind of a

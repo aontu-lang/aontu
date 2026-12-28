@@ -12,8 +12,8 @@ cue-s6	errc	id: 9007199254740993	lossy_integer_literal
 cue-s7	gens	id: 0d9007199254740993	{"id":9007199254740993}
 cue-s8	gens	a: 0.1 + 0.2	{"a":0.30000000000000004}
 cue-s9	gens	a: 0d0.1 + 0d0.2	{"a":0.3}
-cue-s10	gens	a: div(7, 2)\nb: mod(-7, 2)\nc: rem(-7, 2)	{"a":3,"b":1,"c":-1}
-cue-s11	gens	a: div(7.0, 2)	{"a":3.5}
+cue-s10	gens	a: div(7, 2)\nb: mod(-7, 2)\nc: rem(-7, 2)	{"a":3,"b":1,"c":-1}	rules:Args.each,CallRule.value,Comes.value,ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.lit,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,Exact.divWhole,Exact.mod,Exact.rem,Fn.Answers.arith,Fn.OnValues,Fn.Returns.answers,GenerationRule.lit,GenerationRule.value,Leaf.Mixes.same,RoundsDown,Truncates
+cue-s11	gens	a: div(7.0, 2)	{"a":3.5}	rules:Args.each,AsNear,CallRule.value,Comes.value,ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.lit,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,Exact.div,Fn.Answers.arith,Fn.OnValues,Fn.Returns.answers,GenerationRule.lit,GenerationRule.value,IsDouble,Leaf.Mixes.integer,Leaf.Mixes.swap,Nearest
 cue-s12	gens	a: mul(6, 7)	{"a":42}
 cue-s13	gens	a: 1 + 2.5	{"a":3.5}
 cue-s14	gens	a: "ab" + "cd"	{"a":"abcd"}

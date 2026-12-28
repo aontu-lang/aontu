@@ -8937,7 +8937,7 @@ c8927	verdict	v: ({"x"?: min(3)}) & (string & empty())	v: {"y": 1}	{"verdict":["
 c8928	verdict	v: ({"x"?: min(3)}) & (min(0))	v: null	{"verdict":["invalid","incomplete","error"]}
 c8929	verdict	v: ({"x"?: min(3)}) & (min(0))	v: true	{"verdict":["invalid","incomplete","error"]}
 c8930	verdict	v: ({"x"?: min(3)}) & (min(0))	v: 0	{"verdict":["invalid","incomplete","error"]}
-c8931	verdict	v: ({"x"?: min(3)}) & (min(0))	v: 3	{"verdict":["invalid","incomplete","error"]}	rules:Broken.dead,ConjunctionRule.atomNot,ConjunctionRule.lit,ConjunctionRule.plain,ContainerRule.litMap,ContainerRule.map,ContainerRule.shapeNot,Dead.empty,Dead.member
+c8931	verdict	v: ({"x"?: min(3)}) & (min(0))	v: 3	{"verdict":["invalid","incomplete","error"]}	rules:Broken.dead,CallRule.check,ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.lit,ConjunctionRule.plain,ContainerRule.litMap,ContainerRule.map,ContainerRule.shapeNot,Dead.empty,Dead.member,GenerationRule.lit,GenerationRule.value
 c8932	verdict	v: ({"x"?: min(3)}) & (min(0))	v: -1	{"verdict":["invalid","incomplete","error"]}
 c8933	verdict	v: ({"x"?: min(3)}) & (min(0))	v: ""	{"verdict":["invalid","incomplete","error"]}
 c8934	verdict	v: ({"x"?: min(3)}) & (min(0))	v: "a"	{"verdict":["invalid","incomplete","error"]}
@@ -11095,7 +11095,7 @@ c11085	verdict	v: (min(0)) & ({"x": string})	v: {"x": 0d3.5}	{"verdict":["invali
 c11086	verdict	v: (min(0)) & ({"x": string})	v: {"x": 0d9007199254740993}	{"verdict":["invalid","incomplete","error"]}
 c11087	verdict	v: (min(0)) & ({"x": string})	v: {"x": [1]}	{"verdict":["invalid","incomplete","error"]}
 c11088	verdict	v: (min(0)) & ({"x"?: string & empty()})	v: 0d1.5	{"verdict":["invalid","incomplete","error"]}
-c11089	verdict	v: (min(0)) & ({"x"?: string & empty()})	v: 0d3.5	{"verdict":["invalid","incomplete","error"]}	rules:Broken.dead,ConjunctionRule.atomNot,ConjunctionRule.lit,ConjunctionRule.plain,ContainerRule.litMap,ContainerRule.map,ContainerRule.shapeNot,Dead.empty,Dead.member
+c11089	verdict	v: (min(0)) & ({"x"?: string & empty()})	v: 0d3.5	{"verdict":["invalid","incomplete","error"]}	rules:Broken.dead,CallRule.check,ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.lit,ConjunctionRule.plain,ContainerRule.litMap,ContainerRule.map,ContainerRule.shapeNot,Dead.empty,Dead.member,GenerationRule.lit,GenerationRule.value
 c11090	verdict	v: (min(0)) & ({"x"?: string & empty()})	v: 0d9007199254740993	{"verdict":["invalid","incomplete","error"]}
 c11091	verdict	v: (min(0)) & ({"x"?: string & empty()})	v: [1]	{"verdict":["invalid","incomplete","error"]}
 c11092	verdict	v: (min(0)) & ({"x"?: string & empty()})	v: {"x": 0d1.5}	{"verdict":["invalid","incomplete","error"]}

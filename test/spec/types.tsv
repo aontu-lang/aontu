@@ -16,12 +16,12 @@
 # Every expectation below was probed in both engines.
 #
 # Columns: name<TAB>mode<TAB>src<TAB>expect
-any-admits	gens	a: any & 1	{"a":1}
+any-admits	gens	a: any & 1	{"a":1}	rules:ConjunctionRule.any,ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.value
 any-canon	canon	a: any	{"a":any}
-any-unmet	errc	a: any	mapval_no_gen
+any-unmet	errc	a: any	mapval_no_gen	rules:ConjunctionRule.plain,ContainerRule.map,GenerationRule.lacking,GenerationRule.lacks,GenerationRule.stuck,GenerationRule.untold
 top-is-a-string	gens	a: top	{"a":"top"}
 map-kind-admits-a-map	gens	a: map & {x:1}	{"a":{"x":1}}
-map-kind-refuses-a-list	errc	a: map & [1]	map
+map-kind-refuses-a-list	errc	a: map & [1]	map	rules:Broken.dead,ConjunctionRule.atomNot,ConjunctionRule.kind,ConjunctionRule.plain,ContainerRule.map,ContainerRule.shapeNot,Dead.empty,Dead.member
 map-kind-unmet	errc	a: map	mapval_no_gen
 map-kind-canon	canon	a: map	{"a":map}
 list-kind-admits-a-list	gens	a: list & [1]	{"a":[1]}
@@ -71,9 +71,9 @@ reference-carries-a-default-met-with-constraint	canon	t: *min(1) & constraint\nv
 # is the same whichever term meets "" first; the cost is that a refused
 # "" is not pruned from a disjunction. `empty()` only unifies with strings.
 string-admits-a-non-empty-string	gens	a: string & x	{"a":"x"}
-string-refuses-the-empty-string	errc	b: string & ""	string_empty
+string-refuses-the-empty-string	errc	b: string & ""	string_empty	rules:Broken.dead,ConjunctionRule.atomNot,ConjunctionRule.kind,ConjunctionRule.lit,ConjunctionRule.plain,ContainerRule.map,ContainerRule.shapeNot,Dead.empty,Dead.member
 string-empty-canon	canon	b: string & ""	{"b":string&""}
-empty-admits-the-empty-string	gens	c: string & empty() & ""	{"c":""}
+empty-admits-the-empty-string	gens	c: string & empty() & ""	{"c":""}	rules:ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.kind,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.value,Kind.Holds
 empty-admits-in-any-order	gens	c: "" & string & empty()	{"c":""}
 empty-admits-in-any-order-2	gens	c: "" & empty() & string	{"c":""}
 empty-alone-admits-the-empty-string	gens	c: empty() & ""	{"c":""}
@@ -204,7 +204,7 @@ any-at-the-root-does-not-generate	errc	any	no_gen
 hole-at-the-root-does-not-generate	errc	_	hole_unbound
 any-at-a-field-does-not-generate	errc	a: any	mapval_no_gen
 any-at-a-nested-field-does-not-generate	errc	a: b: any	mapval_no_gen
-any-in-a-list-does-not-generate	errc	a: [any]	listval_no_gen
+any-in-a-list-does-not-generate	errc	a: [any]	listval_no_gen	rules:ConjunctionRule.plain,ContainerRule.list,ContainerRule.map,GenerationRule.lacking,GenerationRule.lacks,GenerationRule.stuck,GenerationRule.untold
 type-instance-missing-key-is-required	errc	x: type({})\nx: {y: number}\na: $.x\na: {}	mapval_required
 type-instance-by-reference-missing-key-is-required	errc	x: type({})\nx: {y: number}\na: $.x	mapval_required
 untyped-peer-declared-key-is-spread-required	errc	x: {}\nx: {y: number}\na: $.x	mapval_spread_required

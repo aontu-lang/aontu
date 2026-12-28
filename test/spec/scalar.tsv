@@ -1,7 +1,7 @@
 # Shared aontu unit tests. Columns (tab-separated): name<TAB>mode<TAB>src<TAB>expect
 # mode: canon = unify(src).canon == expect ; gen = generate(src) deep-equals JSON(expect) ; err = generate(src) errors, message contains expect
 # Escapes in src/expect: \n -> newline, \t -> tab, \\ -> backslash. Lines starting with # and blank lines are ignored.
-int	gen	a:1	{"a":1}	rules:ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.value
+int	gen	a:1	{"a":1}	rules:Alt.HasLit,ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,Data.WellFormed.num,GenerationRule.lit,GenerationRule.value,Leaf.Holds,Output
 int-canon	canon	a:1	{"a":1}
 neg-int	gen	a:-5	{"a":-5}
 zero	gen	a:0	{"a":0}	rules:ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.value
@@ -11,7 +11,7 @@ str-bare	gen	a:hello	{"a":"hello"}
 str-quote	gen	a:"hi there"	{"a":"hi there"}
 bool-true	gen	a:true	{"a":true}
 bool-false	gen	a:false	{"a":false}
-null	gen	a:null	{"a":null}	rules:ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.value
+null	gen	a:null	{"a":null}	rules:ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,Data.Same.null,Data.WellFormed.null,GenerationRule.lit,GenerationRule.value
 kind-number	canon	a:number	{"a":number}
 kind-string	canon	a:string	{"a":string}
 kind-integer	canon	a:integer	{"a":integer}
