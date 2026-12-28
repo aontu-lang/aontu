@@ -26,7 +26,10 @@ ADR-105 in [`ADR.md`](../ADR.md).
 
 **What is where.**
 
-- `main` holds rulings 139, 140, 142, 145 to 151, and 158.
+- `main` holds rulings 139, 140, 142, 145 to 151, and 158. It also has
+  this page and the files it names in
+  [`sketch/rulings-in-flight/`](../sketch/rulings-in-flight/). The change
+  that lands a ruling deletes that ruling's files there.
 - **#1328 is in front of everything below.** It's another session's pull
   request, an open draft that builds rulings 162, 163, and 165 to 167 of
   the refinement plan. That work is stopped too. Its handover,
@@ -36,17 +39,16 @@ ADR-105 in [`ADR.md`](../ADR.md).
 - `claude/happy-sagan-unfzdd-land` is #1328 joined with `main`. One of
   the two defects there calls `a: len([$.a])` a path cycle, which 0.77.1
   doesn't.
-- **This page's branch**, `claude/beautiful-dijkstra-1kkrzo`, stands on
-  that landing branch at `67a0006af`, defects included, and adds two
-  commits: ruling 144, and this page with the files it names in
-  [`sketch/rulings-in-flight/`](../sketch/rulings-in-flight/). No pull
-  request is open for it.
+- **The branch of this work**, `claude/beautiful-dijkstra-1kkrzo`,
+  stands on that landing branch at `67a0006af`, defects included. It
+  adds ruling 144 as the commit `62d7a038a`, and this page with its
+  files. No pull request is open for it.
 
 **What to do, in this order.** Each step is a pull request of its own.
 
 | Step | Work | State |
 |---|---|---|
-| 1 | Ruling 144 (#1233), with the repair of #1335 | built in all three, a commit on this branch; waits for #1328 |
+| 1 | Ruling 144 (#1233), with the repair of #1335 | built in all three, as `62d7a038a` on the branch of this work; waits for #1328 |
 | 2 | Ruling 141 (#1230) | built in all three; a patch that applies on step 1 |
 | 3 | Ruling 143 (#1232) | begun; a patch on an older `main`, to build again on the new search |
 | 4 | Ruling 157 (#1246) | not started; the definition alone |
@@ -132,14 +134,16 @@ changelog.
 ## Ruling 144: built
 
 Ruling 144 (#1233): a name spells its value, so a table that an `emit`
-takes by name makes what the same table makes written in the `emit`. In
-the definition `Decls.tabled` reads each name a table stands for under a
-name of its own once the document is loaded, so nothing reads or judges
-its body where it's declared. In the engines the cycle search before
-evaluation starts at no such place, and an `emit` in what another call
-is given finds its table as any other does. Decision 144 in §7 of the
-design note has the details, and the changelog has the documents that
-move. Rows `tt0` on of `test/spec/def-path.tsv` hold it, from
+takes by name makes what the same table makes written in the `emit`. The
+build is the commit `62d7a038a`, and the rows, the decision's text, and
+the changelog entry named here are in it. In the definition
+`Decls.tabled` reads each name a table stands for under a name of its
+own once the document is loaded, so nothing reads or judges its body
+where it's declared. In the engines the cycle search before evaluation
+starts at no such place, and an `emit` in what another call is given
+finds its table as any other does. Decision 144 in §7 of the design note
+has the details, and the changelog has the documents that move. Rows
+`tt0` on of `test/spec/def-path.tsv` hold it, from
 `spec/Oracle/NamedTables.lean`.
 
 **#1335 goes with it**, since the ruling's own documents need it. A
@@ -328,7 +332,8 @@ the definition refuses and both engines leave waiting belong with it:
 
 What those left open, each in an issue: #1183, #1203, #1206, #1299,
 #1302, #1310, #1330, and #1331. Decisions 139, 142, and 158 say how each
-was built.
+was built. This page as it stood on 2026-12-23 has more on what they
+left: `git show 774abe38e:spec/HANDOVER.md`.
 
 ## Defects filed and open
 
@@ -396,9 +401,9 @@ one oracle module rebuilds that module alone. Run one build at a time:
 one proof needs 13.5 GB (#1214).
 `lake exe oracle paths > ../test/spec/def-path.tsv` regenerates the
 path rows in about six minutes, and [this folder's README](README.md)
-lists the rest. The `def-*.tsv` files are only ever generated: each
-case gives three rows, the default mode, `noFill`, and `partial`,
-numbered on within its prefix. The definition holds 29 modules in
+lists the rest. The `def-*.tsv` files are only ever generated: each case
+gives three rows, the default mode, `noFill`, and `partial`, numbered on
+within its prefix. With ruling 144 the definition holds 29 modules in
 `spec/Aontu/`, with 1,475 theorems, none resting on `sorry`, and its
 oracle prints 58,922 of the 78,537 rows in `test/spec/*.tsv`.
 
