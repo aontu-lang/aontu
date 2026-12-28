@@ -17,10 +17,10 @@ there. Examples of theirs, read by the declarations below:
 - `[*1 | number]` is not below `[number]` with `defaults`: at `0` the first has the default `1`, and
   the second has none. A literal is no default of itself, so `1` is below `integer`.
 
-A meet is what its two sides are at one place (`le_meet`, `Le.meet`), in any order (`Le.perm`). It
-is the greatest term below both, except where a bare `open()` stands, which lifts a seal the other
-side lays, and where one side refers to what the other writes: `b: $.a` alone admits nothing, and
-beside `a: 1` it admits `{a: 1, b: 1}`. That much is not proved here.
+A meet reads as its two sides do at one place, in any order, by the rules `meet` and `order` of
+conjunction. It is the greatest term below both, except where a bare `open()` stands, which lifts a
+seal the other side lays, and where one side refers to what the other writes: `b: $.a` alone admits
+nothing, and beside `a: 1` it admits `{a: 1, b: 1}`. That much is not proved here.
 -/
 
 namespace Aontu
@@ -37,45 +37,6 @@ theorem Le.refl {M E a} : Le M E a a := fun _ _ h => h
 /-- What is below a term is below all that the term is below. -/
 theorem Le.trans {M E a b c} (h : Le M E a b) (h' : Le M E b c) : Le M E a c :=
   fun j w k => h' j w (h j w k)
-
-/-- What terms admit, they admit by the way they read. With no alternative they admit nothing. -/
-theorem Le.reads {M E a b}
-    (h : ∀ ws, Means M (.alts E a ws) → ws = [] ∨ Means M (.alts E b ws)) : Le M E a b := by
-  intro j _ k
-  cases k with
-  | conjunction k => cases k with
-    | admits r m k => cases h _ r with
-      | inl e => subst e; cases m
-      | inr r => exact .conjunction (.admits r m k)
-  | _ k => nomatch k
-
-/-- The order of the terms at a place decides nothing. -/
-theorem Le.perm {M E a b} (h : a.Perm b) : Le M E a b :=
-  Le.reads fun _ k => .inr (.conjunction (.order h k))
-
-/-- Two terms at one place are below their meet, unless it holds a bare `open()` and a `close`. -/
-theorem le_meet {M E f r g a b} (h : ¬ (Val.meet a b).SealClash) :
-    Le M E [.term f r g a, .term f r g b] [.term f r g (.meet a b)] :=
-  Le.reads fun _ k => .inr (.conjunction (.meet h k))
-
-/-- A meet reads as its two sides do at one place, or as no alternative. -/
-theorem Means.meet {M E f r g a b ws} : ∀ {c}, Means M c →
-    c = .alts E [.term f r g (.meet a b)] ws →
-    ws = [] ∨ Means M (.alts E [.term f r g a, .term f r g b] ws)
-  | _, .conjunction k, h => match k with
-    | .order p k => k.meet (by cases h; rw [List.perm_singleton.mp p])
-    | .meet _ k => by cases h; exact .inr k
-    | .plain p => by cases h; exact p.elim
-    | .none | .more .. | .or .. | .clear .. | .admits .. | .refuses .. | .any | .nil | .absent
-    | .lit | .kind | .atom .. | .atomNot .. => nomatch h
-  | _, .seal k, h => by cases k <;> cases h; exact .inl rfl
-  | _, .container k, h | _, .preference k, h | _, .reference k, h | _, .mark k, h | _, .trial k, h
-  | _, .call k, h | _, .generator k, h | _, .generation k, h => by cases k <;> cases h
-
-/-- A meet is below its two sides at one place. With `le_meet`, it is what they are together. -/
-theorem Le.meet {M E f r g a b} :
-    Le M E [.term f r g (.meet a b)] [.term f r g a, .term f r g b] :=
-  Le.reads fun _ k => k.meet rfl
 
 /-! ## Two documents -/
 

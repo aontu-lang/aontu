@@ -140,19 +140,6 @@ def Addr.text (a : Addr) : String :=
 precisely or more. -/
 def Addr.Opens (a b : Addr) : Prop := a.up = b.up ∧ a.steps <+: b.steps
 
-/-- An address opens itself. -/
-theorem Addr.Opens.refl (a : Addr) : a.Opens a := ⟨rfl, List.prefix_refl _⟩
-
-/-- What opens an address opens all that address opens. -/
-theorem Addr.Opens.trans {a b c : Addr} (h₁ : a.Opens b) (h₂ : b.Opens c) : a.Opens c :=
-  ⟨h₁.1.trans h₂.1, h₁.2.trans h₂.2⟩
-
-/-- Of two addresses that open one address, one opens the other. -/
-theorem Addr.Opens.total {a b c : Addr} (ha : a.Opens c) (hb : b.Opens c) :
-    a.Opens b ∨ b.Opens a :=
-  (List.prefix_or_prefix_of_prefix ha.2 hb.2).imp
-    (⟨ha.1.trans hb.1.symm, ·⟩) (⟨hb.1.trans ha.1.symm, ·⟩)
-
 /-! ## Data -/
 
 /-- The data. A map is the set of its members, each key given once; the order they are listed in is
