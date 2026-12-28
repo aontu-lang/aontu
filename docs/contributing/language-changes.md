@@ -19,9 +19,9 @@ minor release, so a patch release never changes what a version means.
 
 ## What a change of meaning is
 
-A change of meaning changes what a form means, in the definition under
-`spec/`, or where the definition is silent in what both engines answer
-by design, so that a document a release accepted answers otherwise: a
+A change of meaning changes what a form means, in the specification
+under `spec/`, or where the specification is silent in what both engines
+answer by design, so that a document a release accepted answers otherwise: a
 value, a canon, a hash or a verdict moves, or a document that stood is
 refused.
 
@@ -31,20 +31,19 @@ These are not changes of meaning, and need no entry:
   a name that becomes a built-in changes no answer a document had.
 - **A new form.** A spelling no release accepted changes no answer
   either, for the same reason.
-- **What the definition leaves outside it**: an error code, a message,
+- **What the specification leaves outside it**: an error code, a message,
   a budget, the commands and the tools. A code has rules of its own:
   codes are appended, never renamed, and a class change is breaking.
-- **An engine brought to what the definition already says.** The form
-  meant that all along, so the fix is a defect fixed: the changelog
+- **An engine brought to what the specification already says.** The
+  form meant that all along, so the fix is a defect fixed: the changelog
   says which answers moved, and the table takes no entry.
 
 ## What a change of meaning lands with
 
 One change carries all of it, and none of it lands alone:
 
-- **The definition's diff.** The new meaning is stated in `spec/`, with
-  the theorems it adds or gives up, and so is the reading of an older
-  file through the entry.
+- **The specification's diff.** The new meaning is stated in `spec/`,
+  which says nothing of how an older file is translated.
 - **Its entry in the table of translations.** A rule from the old form
   to the new, under the minor release the new meaning starts at. Both
   engines apply the table in memory as they read a file that states an
@@ -74,7 +73,7 @@ with no entry would be code no test reaches (ADR-103), and
 `aontu upgrade` only restates the version. So the first change of
 meaning after 0.77 also brings:
 
-- the table's reading, in both engines and in the definition;
+- the table's reading, in both engines;
 - `aontu upgrade`'s rewriting of forms, beside its restating of the
   version;
 - a ruling on where canon and the hash are taken. The design takes

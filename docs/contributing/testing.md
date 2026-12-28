@@ -142,7 +142,7 @@ build-ts`, the comment gate, Go's whole suite) and ONE group of the
 TypeScript suite. `daily.yml`, the full run, runs nightly on `main` and
 on every push to `release`: the TypeScript and Go suites whole on three
 operating systems, the coverage gate, the use cases, the system, the
-definition (`spec.yml`; `make spec` runs it locally), the prose gate
+specification (`spec.yml`; `make spec` runs it locally), the prose gate
 (`docs.yml`), [the CUE corpus](#the-cue-corpus) and the release packages.
 What the sample misses, the daily finds, the next morning.
 

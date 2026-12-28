@@ -57,7 +57,7 @@ So, when writing or revising a document:
   prose of a page about something else. Cite it from the page if the
   page's argument needs it — as the rb-solar model notes still cite
   §88 — but the record lives where records live. A page that states a
-  divergence between the ports, or a gap in the definition, names the
+  divergence between the ports, or a gap in the specification, names the
   open issue that tracks it, so that a reader can follow it to its end.
 - **A task goes to an issue.** "Waiting to be applied", "the next step
   is", "someone should" — if it can be *done*, it is not documentation.
