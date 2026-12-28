@@ -50,20 +50,6 @@ A generator of an absent argument is absent. `keyed` is read as a `match`. These
 and the chapter on documents refuses them: `_` with no generator around it, a load with no file, a
 call with a wrong number of arguments, and a cycle.
 
-## What an alternative can come to
-
-| What stands there | Value | Nothing | Absent |
-|---|---|---|---|
-| a literal | itself | a call that waits beside it | |
-| a map, a list | its members' values | a required member has none, or a part refuses it | |
-| kinds and constraints alone | | always | |
-| a term that waits, a recursion nothing has met | | always | |
-| what `maybe` makes, alone | | as a default | always, but as a default |
-
-A place comes to what every way to settle comes to, and to nothing where the ways differ. One where
-nothing can stand comes to none of the three: it is broken. A member is written, left out where it
-is marked, absent, barred by a seal, or optional with no value, and leaves its container with
-nothing otherwise.
 -/
 
 namespace Aontu
