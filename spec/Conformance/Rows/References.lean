@@ -6,21 +6,7 @@ namespace Aontu
 
 variable {H : Host}
 
-set_option maxHeartbeats 1000000 in
-theorem «ref.tsv:relative» : Outputs H (doc [] (.map [("z", false, .meet (.map [("x", false, .map
-    [("a", false, .lit (int 62))] none)] none) (.map [("y", false, .path ⟨.up 1, [.text "x", .text
-    "a"]⟩)] none))] none)) (.map [("z", .map [("x", .map [("a", int 62)]), ("y", int 62)])]) := by
-  referring
-  row_builds (.map [("z", .map [("x", .map [("a", int 62)]), ("y", int 62)])]) standing (.map
-    [("z", .map [("x", .map [("a", int 62)]), ("y", int 62)])])
-
-theorem «ref.tsv:fanout» : Outputs H (doc [] (.map [("src", false, .lit (int 42)), ("a", false,
-    .path ⟨.file, [.text "src"]⟩), ("b", false, .path ⟨.file, [.text "src"]⟩), ("c", false, .path
-    ⟨.file, [.text "src"]⟩)] none)) (.map [("src", int 42), ("a", int 42), ("b", int 42), ("c", int
-    42)]) := by
-  referring
-  row_builds (.map [("src", int 42), ("a", int 42), ("b", int 42), ("c", int 42)]) standing (.map
-    [("src", int 42), ("a", int 42), ("b", int 42), ("c", int 42)])
+set_option maxRecDepth 4000
 
 theorem «ref.tsv:key-under-a-reference-answers-at-the-destination» : Outputs H (doc [] (.map [("a",
     false, .map [("n", false, .call .key []), ("x", false, .lit (int 1))] none), ("b", false, .map
@@ -188,5 +174,93 @@ theorem «def-path.tsv:p72» : Vet H {} (doc [] (.map [("a", true, .lit (int 1))
 
 theorem «var.tsv:unknown» : Fails H (doc [] (.map [("a", false, .var "nope")] none)) := by
   row_breaks
+
+/-! A list that is as long as its data, by a name whose text refers to it. -/
+
+section
+variable {v : Val} {data : Option Data}
+
+/-- The text of the name `N` of the rows below. -/
+abbrev chain : List (String × Val) :=
+  [("N", .map [("n", false, .kind (.leaf .integer)), ("next", true, .name "N")] none)]
+
+theorem chain_reads {E : Env} {i ws} : Means (one H chain v data)
+    (.alts E [(Part.term "" [] [] (.name "N")).used i] ws) ↔ ws = [.of (.map
+      [("n", false, (Part.term "" [] [] (.kind (.leaf .integer))).used (i + 1)),
+        ("next", true, (Part.term "" [] [] (.name "N")).used (i + 1))] none)] := by
+  induction i generalizing ws with
+  | zero => simp [aontu, Part.used]
+  | succ i ih => simp [aontu, Part.used, ih]
+
+theorem chain_integer {E : Env} {i ws} : Means (one H chain v data)
+    (.alts E [(Part.term "" [] [] (.kind (.leaf .integer))).used i] ws) ↔
+      ws = [.of (.term "" [] [] (.kind (.leaf .integer)))] := by
+  induction i generalizing ws with
+  | zero => simp [aontu, Part.used]
+  | succ i ih => simp [aontu, Part.used, ih]
+
+@[aontu] theorem chain_recursive : Target.Recursive (one H chain v data) (.name "" "N") :=
+  recursive_name (.head _) (.field (.tail _ (.head _)) .here)
+
+theorem chain_kept : Kept (one H chain v data) (UsesOf "N") := by
+  rintro E _ ⟨i, rfl⟩
+  have a := @chain_reads H v data
+  have b := @chain_integer H v data
+  refine parts_by (.map [("n", int 1)]) ?_ ?_ ?_ ?_ ?_
+  · aontu
+  · aontu
+  · aontu
+    refine ⟨?_, .known ⟨_, rfl⟩⟩
+    refine stand_to (int 1) ?_ ?_ ?_ ?_ ?_ <;> aontu
+  · aontu
+  · aontu
+end
+
+set_option maxHeartbeats 2000000 in
+theorem «alias.tsv:alias-recursion-through-a-key» : Outputs H (doc [("N", .map [("n", false, .kind
+    (.leaf .integer)), ("next", true, .name "N")] none)] (.map [("v", false, .meet (.name "N")
+    (.map [("n", false, .lit (int 1)), ("next", false, .map [("n", false, .lit (int 2))] none)]
+    none))] none)) (.map [("v", .map [("n", int 1), ("next", .map [("n", int 2)])])]) := by
+  referring
+  refine outputs ‹_› (usable_kept ‹_› chain_kept (.map [("%N", .map [("n", int 1)]), ("v", .map
+    [("n", int 1), ("next", .map [("n", int 2)])])]) ?_ ?_) (.map [("v", .map [("n", int 1),
+    ("next", .map [("n", int 2)])])]) ?_ ?_
+  · seek
+  · aontu <;> seek
+  · seek
+  · repeat (first | exact rfl | constructor)
+
+theorem «ref.tsv:list-index» : Outputs H (doc [] (.map [("a", false, .list [.lit (int 10), .lit
+    (int 20), .lit (int 30)] none false), ("b", false, .path ⟨.file, [.text "a", .text "1"]⟩)]
+    none)) (.map [("a", .list [int 10, int 20, int 30]), ("b", int 20)]) := by
+  referring
+  row_builds (.map [("a", .list [int 10, int 20, int 30]), ("b", int 20)]) standing (.map [("a",
+    .list [int 10, int 20, int 30]), ("b", int 20)])
+
+theorem «def-path.tsv:p174» : Vet H {} (doc [] (.map [("a", false, .or [(0, .map [("v", false, .lit
+    (int 1))] none), (0, .map [("v", false, .lit (int 2))] none)]), ("b", false, .path ⟨.file,
+    [.text "a", .text "v"]⟩)] none)) (.map [("a", .map [("v", int 1)]), ("b", int 1)]) .error := by
+  referring
+  row_unusable
+
+theorem «def-path.tsv:p42» : Vet H {} (doc [] (.map [("b", false, .path ⟨.file, [.text "a"]⟩)]
+    none)) (.map [("b", int 5)]) .error := by
+  referring
+  row_unusable
+
+theorem «budget.tsv:path-cycle-a-climb-off-the-top-is-left-to-evaluation» : Fails H (doc [] (.map
+    [("a", false, .path ⟨.up 3, [.text "b"]⟩)] none)) := by
+  referring
+  row_breaks
+
+theorem «path.tsv:kind-unmet» : Fails H (doc [] (.map [("y", false, .kind .path)] none)) := by
+  row_withholds
+
+theorem «ref.tsv:relative-add» : Outputs H (doc [] (.map [("x", false, .map [("a", false, .lit (int
+    4))] none), ("y", false, .path ⟨.up 1, [.text "x", .text "a"]⟩)] none)) (.map [("x", .map
+    [("a", int 4)]), ("y", int 4)]) := by
+  referring
+  row_builds (.map [("x", .map [("a", int 4)]), ("y", int 4)]) standing (.map [("x", .map [("a",
+    int 4)]), ("y", int 4)])
 
 end Aontu

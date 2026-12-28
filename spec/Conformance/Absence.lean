@@ -92,6 +92,44 @@ theorem nothing_two {ps} (met : ¬ Unmet M E ps) (h : ∃ ws, Also (Means M (.al
 @[aontu] theorem builds_nothing_untold {w : Alt} (h : w.Untold) :
     Means M (.builds E w .nothing) ↔ True := iff_true_intro (builds_untold h)
 
+/-! ## Paths into lists, and into a choice still open -/
+
+/-- A datum that a literal or a kind admits. It decides nothing: each use proves what it needs. -/
+@[aontu] def Part.shown : Part → Data
+  | .term _ _ _ (.lit d) => d
+  | .term _ _ _ (.kind .string) => .str "a"
+  | .clear _ p => p.shown
+  | _ => int 1
+
+/-- As `shown`, for a map or a list of such parts. -/
+@[aontu] def Part.sample : Part → Data
+  | .map fs _ => .map (fs.map fun x => (x.1, x.2.2.shown))
+  | .list ps _ _ => .list (ps.map shown)
+  | p => p.shown
+
+@[aontu] theorem lives_items {ps ds ms l} (wf : (Part.list ps none false).sample.WellFormed M.host)
+    (h : ¬ Means M (.holds false E ⟨[.list ps none false], ds, ms, l⟩
+      (Part.list ps none false).sample)) : Lives M E ⟨[.list ps none false], ds, ms, l⟩ :=
+  ⟨_, wf, h⟩
+
+/-- A path into a choice of two that can both stand finds nothing. -/
+@[aontu] theorem onward_two {ks P} {p q : Part} (ne : p ≠ q) (wp : p.sample.WellFormed M.host)
+    (wq : q.sample.WellFormed M.host) (a : Means M (.holds true E (Alt.of p).settled p.sample))
+    (b : Means M (.holds true E (Alt.of q).settled q.sample))
+    (c : ¬ Means M (.holds false E (Alt.of p).settled p.sample))
+    (d : ¬ Means M (.holds false E (Alt.of q).settled q.sample)) :
+    Onward M E ks P [⟨[p], [], [], false⟩, ⟨[q], [], [], false⟩] ↔ P .nothing := by
+  change Onward M E ks P [.of p, .of q] ↔ _
+  have ne' : Alt.of p ≠ Alt.of q := fun e => ne (by simpa [Alt.of] using e)
+  constructor
+  · rintro (⟨u, hu, o, _⟩ | ⟨h, _⟩)
+    · obtain rfl | rfl : u = .of p ∨ u = .of q := by simpa using hu
+      · exact (d (o _ (.tail _ (.head _)) ne'.symm _ wq)).elim
+      · exact (c (o _ (.head _) ne' _ wp)).elim
+    · exact h
+  · intro h
+    exact .inr ⟨h, .inr ⟨_, _, _, _, .head _, .tail _ (.head _), ne', a, b⟩⟩
+
 /-! ## The steps of the search -/
 
 macro_rules

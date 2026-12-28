@@ -1,3 +1,4 @@
+import Conformance.Verdict
 import Conformance.Recursion
 
 /-! Rows of `|` and `*`. -/
@@ -130,5 +131,13 @@ theorem «path.tsv:super-lifts-to-kind» : Outputs H (doc [] (.map [("a", false,
 theorem «def-choice.tsv:d750» : Rejects H {} (doc [] (.map [("v", false, .map [("x", true, .or [(0,
     .call .min [.lit (int 0)]), (0, .kind .string)])] none)] none)) (.map [("v", int 0)]) := by
   row_bars
+
+theorem «pref.tsv:pref-kind-disjunct» : Outputs H (doc [] (.map [("x", false, .call .pref [.or [(0,
+    .kind .boolean), (0, .lit (int 11))]])] none)) (.map [("x", int 11)]) := by
+  row_builds (.map [("x", int 11)]) standing (.map [("x", int 11)])
+
+theorem «disjunct.tsv:disjunct-scalar-unresolved» : Fails H (doc [] (.map [("x", false, .or [(0,
+    .lit (int 1)), (0, .lit (int 2))])] none)) := by
+  row_nothing
 
 end Aontu
