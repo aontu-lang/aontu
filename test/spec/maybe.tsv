@@ -40,7 +40,7 @@
 #rules:Fault.path,GenerationRule.absence,GeneratorRule.maybe,GeneratorRule.maybeNot,GeneratorRule.unread
 maybe-present	canon	a:1\nb:maybe($.a)	{"a":1,"b":1}
 maybe-missing-canon	canon	b:maybe($.gone)	{"b":maybe()}
-maybe-missing-gen	gens	a:1\nb:maybe($.gone)	{"a":1}
+maybe-missing-gen	gens	a:1\nb:maybe($.gone)	{"a":1}	rules:Alt.Absent,ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,Fault.path,GenerationRule.leftOut,GenerationRule.lit,GenerationRule.value,GeneratorRule.maybeNot,LeftOut
 maybe-literal	canon	b:maybe(1)	{"b":1}
 maybe-deep-miss	canon	a:1\nb:maybe($.a.deep.miss)	{"a":1,"b":maybe()}
 maybe-forward-reference	gens	b:maybe($.x)\nx:1	{"b":1,"x":1}
@@ -60,7 +60,7 @@ maybe-emit-absent	gens	a:1\nb:emit(maybe($.gone), {match:integer body:[x]})	{"a"
 maybe-upper-absent	gens	a:1\nb:upper(maybe($.gone))	{"a":1}
 maybe-split-absent	gens	a:1\nb:split(maybe($.gone), "-")	{"a":1}
 maybe-optional-key	gens	a:1\nb?:maybe($.gone)	{"a":1}
-maybe-keeps-conflict	errc	b:maybe(1 & 2)	scalar_value
+maybe-keeps-conflict	errc	b:maybe(1 & 2)	scalar_value	rules:Broken.dead,ConjunctionRule.atomNot,ConjunctionRule.lit,ConjunctionRule.plain,ContainerRule.map,ContainerRule.shapeNot,Dead.empty,Dead.member,GeneratorRule.maybe
 maybe-keeps-nested-conflict	errc	a:{x:1}\nb:maybe($.a) & {x:2}	scalar_value
 maybe-under-hide	gens	a:1\nb:hide(maybe($.gone))	{"a":1}
 maybe-in-each-template	gens	d:{p:1}\nb:each($.d, {v:_ n:maybe($.gone)})	{"b":[{"v":1}],"d":{"p":1}}

@@ -11,12 +11,12 @@
 # have met the child into it; `each` writes the template and nothing
 # else, which is what makes it a construction rather than a bound.
 #rules:GeneratorRule.each,GeneratorRule.members,Hands.value,Lists.mk,Makes.item
-each-list	gens	o:each([a,b],{n:_})\n	{"o":[{"n":"a"},{"n":"b"}]}
+each-list	gens	o:each([a,b],{n:_})\n	{"o":[{"n":"a"},{"n":"b"}]}	rules:ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.value,GeneratorRule.each,GeneratorRule.members,Hands.value,Lists.mk,Makes.item,Only.mk,ReferenceRule.outer
 each-replaces-not-meets	gens	o:each([{a:1}],{b:2})\n	{"o":[{"b":2}]}
 each-meets-with-the-hole-by-contrast	gens	o:each([{a:1}],_ & {b:2})\n	{"o":[{"a":1,"b":2}]}
 each-hole-in-call	gens	o:each([a,b],upper(_))\n	{"o":["A","B"]}
 each-hole-in-expression	gens	o:each([1,2],_+1)\n	{"o":[2,3]}
-each-template-alone	gens	o:each([a,b],x)\n	{"o":["x","x"]}
+each-template-alone	gens	o:each([a,b],x)\n	{"o":["x","x"]}	rules:ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.value,GeneratorRule.each,GeneratorRule.members,Hands.value,Lists.mk,Makes.item,Only.mk
 each-hole-twice	gens	o:each([a],{x:_,y:_})\n	{"o":[{"x":"a","y":"a"}]}
 # ORDER IS THE DATA'S, through the one helper every bag reader reads
 # its members with: source order for a list, sorted-key order for a map. This is
@@ -26,13 +26,13 @@ each-map-sorted	gens	o:each({b:2,a:1},_+1)\n	{"o":[2,3]}
 each-list-order-kept	gens	o:each([c,a,b],{n:_})\n	{"o":[{"n":"c"},{"n":"a"},{"n":"b"}]}
 each-pack-resorts-by-contrast	gens	o:pick(pack([c,a,b],{n:_}),n)\n	{"o":["a","b","c"]}
 each-empty-list	gens	o:each([],{v:_})\n	{"o":[]}
-each-empty-map	gens	o:each({},{v:_})\n	{"o":[]}
+each-empty-map	gens	o:each({},{v:_})\n	{"o":[]}	rules:ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.value,GeneratorRule.each,GeneratorRule.members,Lists.mk,Only.mk
 # THE MEMBERS ARE WHAT GENERATION WOULD EMIT (RENDER P2): a hidden
 # child and an unfilled optional are skipped.
 each-skips-hidden	gens	l:[a,hide(b)]\no:each($.l,{v:_})\n	{"l":["a"],"o":[{"v":"a"}]}
 each-skips-unfilled-optional	gens	m:{a:1,b?:integer}\no:each($.m,{v:_})\n	{"m":{"a":1},"o":[{"v":1}]}
 # key() AT THE ELEMENT is its index, as it is for pack()'s children.
-each-key-is-index	gens	o:each([a,b],{k:key()})\n	{"o":[{"k":"0"},{"k":"1"}]}
+each-key-is-index	gens	o:each([a,b],{k:key()})\n	{"o":[{"k":"0"},{"k":"1"}]}	rules:ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.lit,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.value,GeneratorRule.each,GeneratorRule.members,Hands.value,Lists.mk,Makes.item,Only.mk
 # NESTING: a hole belongs to its nearest enclosing generator
 # (boundArgStart). An outer each, pack or emit must not capture the
 # form's `_`, and a form must not capture theirs -- BUGS.md §34's
@@ -49,7 +49,7 @@ each-chain	gens	o:join(each(split("a-b-c","-"),upper(_)),"")\n	{"o":"ABC"}
 # STAGED: until the data settles the call stands, and canons as itself.
 each-unfired-canon	canon	n:[1+true]\no:each($.n,{v:_})\n	{"n":[1+true],"o":each($.n,{"v":_})}
 # each_data: the data is not a bag.
-each-data-scalar	errc	o:each(1,_)\n	each_data
+each-data-scalar	errc	o:each(1,_)\n	each_data	rules:Broken.dead,ConjunctionRule.plain,ContainerRule.map,ContainerRule.shapeNot,Dead.empty,Dead.member,GeneratorRule.noSource,Only.mk
 each-data-string	errc	o:each(x,{v:_})\n	each_data
 
 # ==== THE BOUND SPELLING: each(d, _ & t) ====
@@ -90,7 +90,7 @@ each-bound-list-kind	gens	p:[1,2]\no:each($.p,_ & integer)\n	{"o":[1,2],"p":[1,2
 each-bound-map-kind	gens	m:{a:1,b:2}\no:each($.m,_ & integer)\n	{"m":{"a":1,"b":2},"o":[1,2]}
 each-bound-map-template	gens	m:{a:{v:1},b:{v:2}}\no:each($.m,_ & {v:integer})\n	{"m":{"a":{"v":1},"b":{"v":2}},"o":[{"v":1},{"v":2}]}
 each-bound-pref-template	gens	o:each([1,2],_ & (*3|integer))\n	{"o":[1,2]}
-each-bound-constraint-template	gens	o:each([5,7],_ & min(3))\n	{"o":[5,7]}
+each-bound-constraint-template	gens	o:each([5,7],_ & min(3))\n	{"o":[5,7]}	rules:CallRule.check,ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.value,GeneratorRule.each,GeneratorRule.members,Hands.value,Lists.mk,Makes.item,Only.mk,ReferenceRule.outer
 each-bound-meets-not-replaces	gens	o:each([{a:1}],_ & {b:2})\n	{"o":[{"a":1,"b":2}]}
 each-bound-empty-list	gens	o:each([],_)\n	{"o":[]}
 each-bound-empty-map	gens	o:each({},_)\n	{"o":[]}

@@ -1,13 +1,13 @@
 # close()/open() — closed maps and lists. Columns: name<TAB>mode<TAB>src<TAB>expect
-close-map	gen	close({x:1})	{"x":1}
-close-match	gen	close({x:1}) & {x:1}	{"x":1}
-close-narrow	gen	close({x:1}) & {x:number}	{"x":1}
-close-scalar	gen	close(42)	42
-close-list	gen	close([1,2])	[1,2]
+close-map	gen	close({x:1})	{"x":1}	rules:ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.value,SealRule.close,SealRule.closeChoice,SealRule.within,SealRule.withinChoice
+close-match	gen	close({x:1}) & {x:1}	{"x":1}	rules:ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.lit,ConjunctionRule.more,ConjunctionRule.order,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.value,SealRule.close,SealRule.closeChoice,SealRule.within,SealRule.withinChoice
+close-narrow	gen	close({x:1}) & {x:number}	{"x":1}	rules:ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.kind,ConjunctionRule.lit,ConjunctionRule.more,ConjunctionRule.order,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.value,SealRule.close,SealRule.closeChoice,SealRule.within,SealRule.withinChoice
+close-scalar	gen	close(42)	42	rules:ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.lit,ConjunctionRule.plain,GenerationRule.lit,GenerationRule.value,SealRule.close,SealRule.closeChoice,SealRule.within,SealRule.withinChoice
+close-list	gen	close([1,2])	[1,2]	rules:ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.value,SealRule.close,SealRule.closeChoice,SealRule.within,SealRule.withinChoice
 close-path	gen	x:{a:1} y:close($.x)	{"x":{"a":1},"y":{"a":1}}
-open-reopen	gen	open(close({x:1})) & {y:2}	{"x":1,"y":2}
+open-reopen	gen	open(close({x:1})) & {y:2}	{"x":1,"y":2}	rules:ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.clear,ConjunctionRule.lit,ConjunctionRule.none,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.value,SealRule.close,SealRule.closeChoice,SealRule.held,SealRule.open_,SealRule.within,SealRule.withinChoice
 close-extra	err	close({x:1}) & {y:2}	closed
-close-list-extra	err	close([1,2]) & [3,4,5]	closed
+close-list-extra	err	close([1,2]) & [3,4,5]	closed	rules:Broken.dead,ConjunctionRule.more,ConjunctionRule.order,ConjunctionRule.plain,ContainerRule.shapeNot,Dead.empty,Dead.member,SealRule.close,SealRule.closeChoice
 # An optional key a closed map does not declare is dropped: no
 # instance can hold it. A required one is still refused,
 # and two closed maps each hold the other to its own keys.
@@ -24,7 +24,7 @@ close-both-refuse-a-required-key-either-order	errc	a: close({ b?:2 }) & close({ 
 close-drops-an-optional-key-at-depth	gens	a: close({ x:{ b:1 } }) & { x?:{ a?:2 } }	{"a":{"x":{"b":1}}}
 close-list-element-drops-an-optional-key	gens	a: close([{ b:1 }]) & [&: { a?: number }]	{"a":[{"b":1}]}
 close-type-instance-drops-an-optional-key	gens	T: type({ b:number })\nx: $.T & { a?: string } & { b:1 }	{"x":{"b":1}}
-close-a-dropped-key-keeps-its-own-conflict	errc	a: close({ b:1 }) & { a?: 1 & 2 }	scalar_value
+close-a-dropped-key-keeps-its-own-conflict	errc	a: close({ b:1 }) & { a?: 1 & 2 }	scalar_value	rules:Broken.dead,ConjunctionRule.atomNot,ConjunctionRule.lit,ConjunctionRule.none,ConjunctionRule.plain,ContainerRule.map,ContainerRule.shapeNot,Dead.empty,Dead.member,SealRule.close,SealRule.closeChoice
 
 # An `any` has a place, as every written value does.
 close-names-an-any-it-refuses	err	x: close({k: 1}) & {m: any}	at path $.x.m

@@ -26,7 +26,7 @@ emit-map-selection	gens	s:{b:{k:2},a:{k:1}}\no:emit($.s,{match:{k:integer},body:
 # AN EMPTY SELECTION EMITS NOTHING, and that is the whole conditional
 # mechanism -- it is why no `when` directive exists. A dispatch over a
 # filter that selects nothing is the conditional written as data.
-emit-empty-selection	gens	o:emit([],{match:{},body:[x]})\n	{"o":[]}
+emit-empty-selection	gens	o:emit([],{match:{},body:[x]})\n	{"o":[]}	rules:ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.value,GeneratorRule.emit,GeneratorRule.members,Lists.mk
 emit-empty-map-selection	gens	o:emit({},{match:{},body:[x]})\n	{"o":[]}
 emit-of-filter	gens	s:[{k:1,src:s3},{k:2,src:sqs}]\no:emit(filter($.s,{src:s3}),{match:{k:integer},body:[.k]})\n	{"o":[1],"s":[{"k":1,"src":"s3"},{"k":2,"src":"sqs"}]}
 emit-of-filter-none	gens	s:[{k:2,src:sqs}]\no:emit(filter($.s,{src:s3}),{match:{k:integer},body:[.k]})\n	{"o":[],"s":[{"k":2,"src":"sqs"}]}
@@ -75,10 +75,10 @@ emit-recursive	gens	t:[{n:a,c:[{n:b,c:[]},{n:c,c:[]}]}]\n%w = emit(_,{match:{n:s
 # would claim every node by accident, one with no body would claim a
 # node and emit nothing -- and a body is a list even when it holds one
 # piece, which is what lets bodies splice.
-emit-data-integer	errc	o:emit(1,{match:{},body:[x]})\n	emit_data
+emit-data-integer	errc	o:emit(1,{match:{},body:[x]})\n	emit_data	rules:Broken.dead,ConjunctionRule.plain,ContainerRule.map,ContainerRule.shapeNot,Dead.empty,Dead.member,GeneratorRule.noSource,Only.mk
 emit-data-string	errc	o:emit('s',{match:{},body:[x]})\n	emit_data
 emit-table-scalar	errc	o:emit([{k:1}],integer)\n	emit_table
-emit-template-not-map	errc	o:emit([{k:1}],[integer])\n	emit_template
+emit-template-not-map	errc	o:emit([{k:1}],[integer])\n	emit_template	rules:Broken.dead,ContainerRule.map,ContainerRule.shapeNot,Dead.empty,Dead.member,GeneratorRule.emitNot,Ready.mk
 emit-template-no-match	errc	o:emit([{k:1}],{body:[x]})\n	emit_template
 emit-template-in-list-no-match	errc	o:emit([{k:1}],[{body:[x]}])\n	emit_template
 emit-template-no-body	errc	o:emit([{k:1}],{match:{k:1}})\n	emit_template
@@ -123,7 +123,7 @@ emit-body-conjunct	gens	s:[{p:x}]\no:emit($.s,{match:{p:string},body:[.p & strin
 emit-body-disjunct	errc	s:[{p:x}]\no:emit($.s,{match:{p:string},body:[.p | y]})\n	disjunct_no_gen
 # A NODE NEED NOT BE A RECORD. Anything with a pattern that admits it
 # dispatches; a scalar node simply has no field for a reference to name.
-emit-scalar-nodes	gens	o:emit([1,2],{match:integer,body:[n]})\n	{"o":["n","n"]}
+emit-scalar-nodes	gens	o:emit([1,2],{match:integer,body:[n]})\n	{"o":["n","n"]}	rules:ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.clear,ConjunctionRule.kind,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,Fills.mk,GenerationRule.lit,GenerationRule.value,GeneratorRule.emit,GeneratorRule.members,GeneratorRule.takes,Lists.mk,Table.one
 emit-ref-scalar-node	errc	o:emit([1],{match:integer,body:[.a]})\n	emit_ref
 emit-ref-list-index	gens	s:[{l:[a,b]}]\no:emit($.s,{match:{l:list},body:[.l.1]})\n	{"o":["b"],"s":[{"l":["a","b"]}]}
 emit-ref-list-index-past-end	errc	s:[{l:[a]}]\no:emit($.s,{match:{l:list},body:[.l.9]})\n	emit_ref

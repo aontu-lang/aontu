@@ -56,11 +56,6 @@ theorem «seal.tsv:type-instance-is-closed» : Fails H (doc [] (.map [("T", fals
     [("y", false, .lit (int 2))] none))] none)) := by
   row_breaks
 
-theorem «seal.tsv:closed-spread-refuses-an-undeclared-key» : Fails H (doc [] (.map [("a", false,
-    .meet (.call .close [.map [("x", false, .lit (int 1))] (some (.kind (.leaf .integer)))]) (.map
-    [("y", false, .lit (int 2))] none))] none)) := by
-  row_breaks
-
 theorem «seal.tsv:seal-over-a-contains» : Fails H (doc [] (.map [("v", false, .meet (.call .close
     [.meet (.list [.kind (.leaf .integer)] none false) (.call .contains [.lit (int 1)])]) (.list
     [.lit (int 1), .lit (int 2)] none false))] none)) := by

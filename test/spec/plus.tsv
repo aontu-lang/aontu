@@ -1,9 +1,9 @@
 # Plus operator (+) and parenthesised grouping. Columns: name<TAB>mode<TAB>src<TAB>expect
 #rules:Fn.Answers.plus,Fn.Answers.plusText
-int-add	gen	x:1+2	{"x":3}
+int-add	gen	x:1+2	{"x":3}	rules:ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.lit,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.value
 int-add3	gen	x:1+2+3	{"x":6}
 num-add	gen	x:1.5+2	{"x":3.5}
-str-concat	gen	x:a+b	{"x":"ab"}
+str-concat	gen	x:a+b	{"x":"ab"}	rules:CallRule.value,ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.value
 str-concat3	gen	x:a+b+c	{"x":"abc"}
 group	gen	x:(1)	{"x":1}
 group-add	gen	x:(1+2)	{"x":3}

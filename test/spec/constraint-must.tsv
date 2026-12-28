@@ -12,7 +12,7 @@
 
 #rules:TrialRule.must
 must-basic	gen	a:must("gold"|"silver","tier must be a support tier name") a:gold	{"a":"gold"}
-must-reject-code	errc	a:must("gold"|"silver","tier must be a support tier name") a:lead	must
+must-reject-code	errc	a:must("gold"|"silver","tier must be a support tier name") a:lead	must	rules:Broken.dead,ConjunctionRule.atomNot,ConjunctionRule.clear,ConjunctionRule.lit,ConjunctionRule.or,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shapeNot,Dead.empty,Dead.member,TrialRule.must
 must-reject-message	err	a:must("gold"|"silver","tier must be a support tier name") a:lead	tier must be a support tier name
 must-residual-canon	canon	a:integer&must(min(3),"too small")	{"a":integer&must(min(3),"too small")}
 must-evaluate-only	gen	a:must(min(3),"too small") a:9	{"a":9}
@@ -50,7 +50,7 @@ must-holds-nil	errc	a:must([-x],"m")	invalid-arg
 must-holds-nil-map	errc	a:must({k:[-x]},"m")	invalid-arg
 must-holds-nil-disjunct	errc	a:must([-x]|1,"m")	invalid-arg
 must-holds-nil-nested	errc	a:must([[-x]],"m")	invalid-arg
-must-container-arg	gen	a:must({k:1},"m") a:{k:1}	{"a":{"k":1}}
+must-container-arg	gen	a:must({k:1},"m") a:{k:1}	{"a":{"k":1}}	rules:ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.litMap,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.value,TrialRule.must
 must-container-arg-reject	err	a:must({k:1},"shape must match") a:{k:2}	shape must match
 must-list-arg	gen	a:must([1,2],"m") a:[1,2]	{"a":[1,2]}
 must-holds-nil-deep	errc	a:must({k:{j:[-x]}},"m")	invalid-arg
@@ -83,10 +83,10 @@ must-hide-arg	gen	b:1 a:must(hide($.b),"m") a:1	{"a":1,"b":1}
 # `must`, at the meet.
 must-trial-refuses-a-member-the-meet-adds	errc	a:must({x:1},"m") a:{}	must
 must-trial-reports-its-message-on-an-added-member	err	a:must({x:1},"has x") a:{}	has x
-must-trial-optional-member-passes	gen	a:must({x?:number},"m") a:{}	{"a":{}}
+must-trial-optional-member-passes	gen	a:must({x?:number},"m") a:{}	{"a":{}}	rules:ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.litMap,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.value,TrialRule.must
 must-trial-default-is-not-supplied	errc	a:must({x:*1|number},"m") a:{}	must
 must-trial-conflict-still-refuses	errc	a:must({x:1},"m") a:{x:2}	must
-must-and-nof-one-admit-alike	gen	a:must({x:number},"m") a:{x:1} b:nof(1,{x:number}) b:{x:1}	{"a":{"x":1},"b":{"x":1}}
+must-and-nof-one-admit-alike	gen	a:must({x:number},"m") a:{x:1} b:nof(1,{x:number}) b:{x:1}	{"a":{"x":1},"b":{"x":1}}	rules:ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.kind,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.litMap,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.value,TrialRule.must
 must-and-nof-one-refuse-alike-must	errc	a:must({x:number},"m") a:{}	must
 must-and-nof-one-refuse-alike-nof	errc	a:nof(1,{x:number}) a:{}	nof
 # A container is tried at generation, and one that does not generate is

@@ -43,8 +43,8 @@ at-list-index-text-leading-zero	errc	xs: [a, b, c]\nx: at($.xs, "01")	no_path
 at-list-index-text-negative	errc	xs: [a, b, c]\nx: at($.xs, "-1")	no_path
 at-list-index-text-negative-maybe	gen	xs: [a, b, c]\nx: maybe(at($.xs, "-1"))\ny: at($.xs, -1)	{"xs":["a","b","c"],"y":"c"}
 at-list-name	errc	xs: [a, b, c]\nx: at($.xs, a)	no_path
-at-literal-map	gen	x: at({a: 2, b: 3}, b)	{"x":3}
-at-literal-list	gen	x: at([1, 2], 1)	{"x":2}
+at-literal-map	gen	x: at({a: 2, b: 3}, b)	{"x":3}	rules:Alt.Names,ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,Data.SpellsKey.str,GenerationRule.lit,GenerationRule.value,GeneratorRule.at_,Only.mk
+at-literal-list	gen	x: at([1, 2], 1)	{"x":2}	rules:Alt.Names,ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,Data.SpellsKey.integer,GenerationRule.lit,GenerationRule.value,GeneratorRule.at_,Only.mk
 at-agrees-with-path	gen	m: {a: {b: [5, 6]}}\nx: at($.m, a, b, 1)\ny: $.m.a.b.1	{"m":{"a":{"b":[5,6]}},"x":6,"y":6}
 # A negative position counts from the end of a list, which a path step
 # does not: at(xs, -1) is the last member (ruling 4).
@@ -103,11 +103,11 @@ at-marked-typed-bag	errc	T: type({a: {b: 1}})\nx: at($.T, a) & {c: 2}	closed
 # A step that names nothing is refused as a path's is, and under maybe
 # it is absence (ruling 2).
 at-miss	errc	m: {a: 1}\nx: at($.m, b)	no_path
-at-miss-scalar	errc	x: at(1, a)	no_path
+at-miss-scalar	errc	x: at(1, a)	no_path	rules:Broken.dead,ConjunctionRule.atom,ConjunctionRule.lit,ConjunctionRule.plain,ContainerRule.map,ContainerRule.shapeNot,Dead.empty,Dead.member,GenerationRule.lit,GenerationRule.value,GeneratorRule.atNone,Only.mk,ReferenceRule.nothing
 at-miss-text	errc	x: at("abc", 0)	no_path
 at-miss-prototype-name	errc	m: {a: 1}\nx: at($.m, constructor)	no_path
 at-miss-empty-key	errc	m: {a: 1}\nx: at($.m, "")	no_path
-at-miss-data	errc	x: at($.gone, a)	no_path
+at-miss-data	errc	x: at($.gone, a)	no_path	rules:Broken.dead,Comes.broken,ContainerRule.map,ContainerRule.shapeNot,Dead.empty,Dead.member,Fn.Needs,GeneratorRule.broken
 at-maybe-miss	gen	m: {a: 1}\nx: maybe(at($.m, b))\ny: 1	{"m":{"a":1},"y":1}
 at-maybe-hit	gen	m: {a: 1}\nx: maybe(at($.m, a))	{"m":{"a":1},"x":1}
 at-maybe-nested-miss	gen	m: {a: {b: 1}}\nx: maybe(at($.m, a, c))	{"m":{"a":{"b":1}}}
@@ -136,8 +136,8 @@ at-maybe-data-call-miss	errc	m: {a: {b: 1}}\nx: maybe(at(upper($.gone), a))	no_p
 at-maybe-missing-data-deeper	gen	m: {a: {b: 1}}\nx: maybe(at(at($.gone, a), b))\ny: 1	{"m":{"a":{"b":1}},"y":1}
 # A key is a string or an integer; any other is refused as the
 # signature declares, and a call needs one key at least.
-at-key-boolean	errc	m: {a: 1}\nx: at($.m, true)	func_arg
-at-key-float	errc	xs: [1, 2]\nx: at($.xs, 1.5)	func_arg
+at-key-boolean	errc	m: {a: 1}\nx: at($.m, true)	func_arg	rules:Broken.dead,ConjunctionRule.atom,ConjunctionRule.lit,ConjunctionRule.plain,ContainerRule.map,ContainerRule.shapeNot,Dead.empty,Dead.member,GenerationRule.lit,GenerationRule.value,GeneratorRule.atKeyNot,Ready.mk
+at-key-float	errc	xs: [1, 2]\nx: at($.xs, 1.5)	func_arg	rules:Broken.dead,ConjunctionRule.atom,ConjunctionRule.lit,ConjunctionRule.plain,ContainerRule.map,ContainerRule.shapeNot,Dead.empty,Dead.member,GenerationRule.lit,GenerationRule.value,GeneratorRule.atKeyNot,Ready.mk
 at-key-null	errc	m: {a: 1}\nx: at($.m, null)	func_arg
 at-key-list	errc	m: {a: 1}\nx: at($.m, [a])	func_arg
 at-key-map	errc	m: {a: 1}\nx: at($.m, {a: 1})	func_arg

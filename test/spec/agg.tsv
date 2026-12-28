@@ -71,9 +71,9 @@ agg-greatest-exact-compare	canon	x:greatest([0d9007199254740993,9007199254740992
 agg-least-exact-compare	canon	x:least([0d9007199254740993,9007199254740992])	{"x":9007199254740992}
 
 # The refusals.
-agg-least-empty	errc	x:least([])	aggregate_empty
+agg-least-empty	errc	x:least([])	aggregate_empty	rules:Broken.dead,ContainerRule.map,ContainerRule.shapeNot,Dead.empty,Dead.member
 agg-greatest-empty	errc	x:greatest([])	aggregate_empty
-agg-sum-not-a-bag	errc	x:sum(3)	aggregate_data
+agg-sum-not-a-bag	errc	x:sum(3)	aggregate_data	rules:Broken.dead,ContainerRule.map,ContainerRule.shapeNot,Dead.empty,Dead.member
 agg-least-not-a-bag	errc	x:least("a")	aggregate_data
 agg-sum-string-member	errc	x:sum(["a"])	invalid-arg
 # A container member reaches the fold's kind check (the signature

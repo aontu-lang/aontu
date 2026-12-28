@@ -1,1 +1,9 @@
 # file, row, rules the proof uses. Written by `make spec`; do not edit.
+agg.tsv	agg-least-empty	Broken.dead,ContainerRule.map,ContainerRule.shapeNot,Dead.empty,Dead.member
+agg.tsv	agg-sum-not-a-bag	Broken.dead,ContainerRule.map,ContainerRule.shapeNot,Dead.empty,Dead.member
+func.tsv	key-basic	ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.lit,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.value
+gen-join.tsv	join-empty-list	ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.value
+gen-join.tsv	join-list-sep	ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.value
+marks.tsv	top-plus	ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.lit,GenerationRule.lit,GenerationRule.value
+plus.tsv	int-add	ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.lit,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.value
+plus.tsv	str-concat	CallRule.value,ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.value

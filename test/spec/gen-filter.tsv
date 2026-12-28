@@ -20,11 +20,11 @@ filter-list-kind	gens	l:[1,2,3,x]\nd:filter($.l,integer)\n	{"d":[1,2,3],"l":[1,2
 filter-list-kind-canon	canon	l:[1,2,3,x]\nd:filter($.l,integer)\n	{"d":[1,2,3],"l":[1,2,3,"x"]}
 filter-list-order-closes-up	gens	l:[1,x,2]\nd:filter($.l,integer)\n	{"d":[1,2],"l":[1,"x",2]}
 filter-map-keys-kept	gens	m:{a:1,b:x,c:2}\nd:filter($.m,integer)\n	{"d":{"a":1,"c":2},"m":{"a":1,"b":"x","c":2}}
-filter-atom-condition	gens	d:filter([1,2,3],min(2))\n	{"d":[2,3]}
+filter-atom-condition	gens	d:filter([1,2,3],min(2))\n	{"d":[2,3]}	rules:CallRule.check,ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.clear,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.value,GeneratorRule.filter,GeneratorRule.members,GeneratorRule.takes,Hands.value,Only.mk,ReferenceRule.outer
 filter-nested-condition	gens	m:{a:{x:1},b:{x:2}}\nd:filter($.m,{x:min(2)})\n	{"d":{"b":{"x":2}},"m":{"a":{"x":1},"b":{"x":2}}}
 filter-empty-list	gens	d:filter([],integer)\n	{"d":[]}
-filter-empty-map	gens	d:filter({},integer)\n	{"d":{}}
-filter-keeps-nothing	gens	d:filter([1,2],string)\n	{"d":[]}
+filter-empty-map	gens	d:filter({},integer)\n	{"d":{}}	rules:ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.value,GeneratorRule.filter,GeneratorRule.members,Only.mk
+filter-keeps-nothing	gens	d:filter([1,2],string)\n	{"d":[]}	rules:ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.clear,ConjunctionRule.kind,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.value,GeneratorRule.filter,GeneratorRule.members,GeneratorRule.takes,Hands.value,Only.mk
 filter-then-pack	gens	p:{x:{k:1},y:{k:2}}\nq:filter($.p,{k:1})\nr:pack(each($.n,_),{})\nn:[m]\n	{"n":["m"],"p":{"x":{"k":1},"y":{"k":2}},"q":{"x":{"k":1}},"r":{"m":{}}}
 filter-data-integer	errc	d:filter(1,integer)\n	filter_data
 filter-data-string	errc	d:filter("s",string)\n	filter_data

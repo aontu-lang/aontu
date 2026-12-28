@@ -19,17 +19,17 @@ when-canon-a-conflicting-branch-is-nil	canon	a: when(1 & 2, string)	{"a":when(ni
 when-canon-beside-nof	canon	a: nof(1, string, number) & when(string, "a")	{"a":nof(1,number,string)&when(string,"a")}
 # The trial: the condition picks the branch that must admit the value.
 when-the-condition-holds	gens	a: when(string, "a") & "a"	{"a":"a"}
-when-no-else-passes	gens	a: when(string, "a") & 5	{"a":5}
+when-no-else-passes	gens	a: when(string, "a") & 5	{"a":5}	rules:ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.kind,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.value
 when-else-admits	gens	a: when(string, "a", min(0)) & 5	{"a":5}
 when-a-boolean	gens	a: when(boolean, true, null) & true	{"a":true}
 when-null-takes-else	gens	a: when(boolean, true, null) & null	{"a":null}
-when-any-always-holds	gens	a: when(any, number) & 5	{"a":5}
+when-any-always-holds	gens	a: when(any, number) & 5	{"a":5}	rules:ConjunctionRule.any,ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.kind,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.value
 when-a-nil-condition-takes-else	gens	a: when(nil, string, number) & 5	{"a":5}
 when-a-conflicting-condition-takes-else	gens	a: when(1 & 2, string, number) & 5	{"a":5}
 when-a-present-key-holds	gens	a: when({k: any}, {n: any}) & {k: 1, n: 2}	{"a":{"k":1,"n":2}}
 when-an-absent-key-passes	gens	a: when({k: any}, {n: any}) & {x: 1}	{"a":{"x":1}}
 when-a-null-member-is-present	gens	a: when({k: any}, {n: any}) & {k: null, n: null}	{"a":{"k":null,"n":null}}
-when-a-dependent-schema	gens	a: when({k: any}, {n: number}) & {k: 1, n: 2}	{"a":{"k":1,"n":2}}
+when-a-dependent-schema	gens	a: when({k: any}, {n: number}) & {k: 1, n: 2}	{"a":{"k":1,"n":2}}	rules:ConjunctionRule.any,ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.kind,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.litMap,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.value
 when-a-filled-default-is-not-the-condition	gens	a: when({x: *1 | number}, string) & {}	{"a":{}}
 when-an-optional-member-in-the-condition	gens	a: when({x?: number}, {x?: max(5)}) & {x: 3}	{"a":{"x":3}}
 when-over-a-list	gens	a: when([&: number], len(max(2))) & [1, 2]	{"a":[1,2]}
@@ -40,7 +40,7 @@ when-beside-nof	gens	a: nof(1, string, number) & when(string, "a") & "a"	{"a":"a
 when-a-guarded-spread-condition	gens	a: when([&: match(key(0), "0", "x", any)], len(1)) & ["x"]	{"a":["x"]}
 # Refusals: the branch the condition picks does not admit the value.
 when-then-refuses	errc	a: when(string, "a") & "b"	when
-when-else-refuses	errc	a: when(string, "a", min(0)) & -1	when
+when-else-refuses	errc	a: when(string, "a", min(0)) & -1	when	rules:Broken.dead,CallRule.check,ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.kind,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shapeNot,Dead.empty,Dead.member,GenerationRule.lit,GenerationRule.value
 when-a-nil-then-refuses	errc	a: when(string, nil) & "s"	when
 when-a-nil-else-refuses	errc	a: when(string, any, nil) & 5	when
 when-a-missing-key-refuses	errc	a: when({k: any}, {n: any}) & {k: 1}	when

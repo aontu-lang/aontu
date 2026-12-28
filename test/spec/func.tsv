@@ -10,10 +10,10 @@ lower-expr	gen	x:lower(1.1)+2	{"x":3}
 upper-deep	gen	x:{y:upper(b)}	{"x":{"y":"B"}}
 upper-path	gen	x:foo y:upper($.x)	{"x":"foo","y":"FOO"}
 lower-list	gen	x:[lower(A),lower(B)]	{"x":["a","b"]}
-copy-scalar	gen	x:copy(1)	{"x":1}
-copy-map	gen	x:copy({a:1,b:2})	{"x":{"a":1,"b":2}}
+copy-scalar	gen	x:copy(1)	{"x":1}	rules:ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.clear,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.value,MarkRule.copy
+copy-map	gen	x:copy({a:1,b:2})	{"x":{"a":1,"b":2}}	rules:ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.clear,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.value,MarkRule.copy
 copy-path	gen	x:{a:1,b:2} y:copy($.x)	{"x":{"a":1,"b":2},"y":{"a":1,"b":2}}
-key-basic	gen	a:b:c:key()	{"a":{"b":{"c":"b"}}}
+key-basic	gen	a:b:c:key()	{"a":{"b":{"c":"b"}}}	rules:ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.lit,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.value
 key-one	gen	a:b:key()	{"a":{"b":"a"}}
 key-arg0	gen	a:b:c:key(0)	{"a":{"b":{"c":"c"}}}
 key-arg2	gen	a:b:c:key(2)	{"a":{"b":{"c":"a"}}}
@@ -29,7 +29,7 @@ move-top	gen	m:{x?:any,y:Y} n:move($.m)	{"n":{"y":"Y"}}
 move-closed	gen	m:close({x?:number,y:Y}) n:move($.m)	{"n":{"y":"Y"}}
 unknown-func	err	x:foo(1)	This function name is not recognized.
 move-pref-canon	canon	m:{x?:number,y:Y} n:move($.m)	{"m":{"x"?:number,"y":"Y"},"n":{"x"?:number,"y":*"Y"}}
-hide-list-elem	gen	l:[1,hide(2),3]	{"l":[1,3]}
+hide-list-elem	gen	l:[1,hide(2),3]	{"l":[1,3]}	rules:ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.value,MarkRule.hide
 hide-list-elem-canon	canon	l:[1,hide(2),3]	{"l":[1,3]}
 copy-raw-func	gen	y:copy(open(Zed))	{"y":"Zed"}
 copy-stuck-expr-canon	canon	x:copy(2+{a:1})	{"x":2+{"a":1}}

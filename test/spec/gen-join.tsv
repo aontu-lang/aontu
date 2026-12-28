@@ -21,7 +21,7 @@
 
 # ---- the shape ----
 #rules:Data.Text.bool,Data.Text.num,Data.Text.spelled,Fn.Answers.join,Fn.Default.join
-join-list-sep	gens	o:join([a,b,c],"-")\n	{"o":"a-b-c"}
+join-list-sep	gens	o:join([a,b,c],"-")\n	{"o":"a-b-c"}	rules:ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.value
 join-single	gens	o:join([x],",")\n	{"o":"x"}
 join-multichar-sep	gens	o:join([a,b],", ")\n	{"o":"a, b"}
 join-newline-sep	gens	o:join([a,b],"\\n")\n	{"o":"a\\nb"}
@@ -36,7 +36,7 @@ join-empty-no-sep	gens	o:join([])\n	{"o":""}
 # THE EMPTY BAG IS "", concatenation's identity -- the exact parallel of
 # `sum([]) == 0`, and the opposite of `least([])`, which refuses because
 # comparison has no identity to answer with.
-join-empty-list	gens	o:join([],",")\n	{"o":""}
+join-empty-list	gens	o:join([],",")\n	{"o":""}	rules:ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.value
 
 # The design's stated acceptance case.
 join-acceptance-numbers	gens	o:join([8080,443],"-")\n	{"o":"8080-443"}
