@@ -315,7 +315,7 @@ d308	verdict	v: *(integer)	v: null	{"verdict":["invalid","incomplete","error"]}
 d309	verdict	v: *(integer)	v: true	{"verdict":["invalid","incomplete","error"]}
 d310	verdict	v: *(integer)	v: 0	{"verdict":"valid"}
 d311	verdict	v: *(integer)	v: 1	{"verdict":"valid"}
-d312	verdict	v: *(integer)	v: 2	{"verdict":"valid"}
+d312	verdict	v: *(integer)	v: 2	{"verdict":"valid"}	rules:ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.clear,ConjunctionRule.kind,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.litMap,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.value,PreferenceRule.parent,PreferenceRule.pref,Vet.valid
 d313	verdict	v: *(integer)	v: 3	{"verdict":"valid"}
 d314	verdict	v: *(integer)	v: 1.0	{"verdict":"valid"}
 d315	verdict	v: *(integer)	v: 1.5	{"verdict":"valid"}
@@ -331,7 +331,7 @@ d324	verdict	v: *(integer)	v: {}	{"verdict":["invalid","incomplete","error"]}
 d325	verdict	v: *(integer)	v: {"x": 1}	{"verdict":["invalid","incomplete","error"]}
 d326	verdict	v: *(integer)	v: {"x": 3}	{"verdict":["invalid","incomplete","error"]}
 d327	verdict	v: *(integer)	v: {"x": "a"}	{"verdict":["invalid","incomplete","error"]}
-d328	verdict	v: *(integer)	v: {"y": 1}	{"verdict":["invalid","incomplete","error"]}
+d328	verdict	v: *(integer)	v: {"y": 1}	{"verdict":["invalid","incomplete","error"]}	rules:Broken.dead,ConjunctionRule.atomNot,ConjunctionRule.clear,ConjunctionRule.kind,ConjunctionRule.plain,ContainerRule.litMap,ContainerRule.map,ContainerRule.shapeNot,Dead.empty,Dead.member,PreferenceRule.parent,PreferenceRule.pref
 d329	verdict	v: *(integer)	v: {"x": 1, "y": 2}	{"verdict":["invalid","incomplete","error"]}
 d330	verdict	v: *("a")	v: null	{"verdict":["invalid","incomplete","error"]}
 d331	verdict	v: *("a")	v: true	{"verdict":["invalid","incomplete","error"]}
@@ -665,7 +665,7 @@ d658	verdict	v: {"x"?: *(1) | (integer)}	v: {"y": 1}	{"verdict":"valid"}
 d659	verdict	v: {"x"?: *(1) | (integer)}	v: {"x": 1, "y": 2}	{"verdict":"valid"}
 d660	verdict	v: {"x"?: ((1) | (2)) | (3)}	v: null	{"verdict":["invalid","incomplete","error"]}
 d661	verdict	v: {"x"?: ((1) | (2)) | (3)}	v: true	{"verdict":["invalid","incomplete","error"]}
-d662	verdict	v: {"x"?: ((1) | (2)) | (3)}	v: 0	{"verdict":["invalid","incomplete","error"]}
+d662	verdict	v: {"x"?: ((1) | (2)) | (3)}	v: 0	{"verdict":["invalid","incomplete","error"]}	rules:Broken.dead,ConjunctionRule.atomNot,ConjunctionRule.lit,ConjunctionRule.plain,ContainerRule.litMap,ContainerRule.map,ContainerRule.shapeNot,Dead.empty,Dead.member
 d663	verdict	v: {"x"?: ((1) | (2)) | (3)}	v: 1	{"verdict":["invalid","incomplete","error"]}
 d664	verdict	v: {"x"?: ((1) | (2)) | (3)}	v: 2	{"verdict":["invalid","incomplete","error"]}
 d665	verdict	v: {"x"?: ((1) | (2)) | (3)}	v: 3	{"verdict":["invalid","incomplete","error"]}
@@ -716,7 +716,7 @@ d709	verdict	v: {"x"?: (nil) | (1)}	v: 3	{"verdict":["invalid","incomplete","err
 d710	verdict	v: {"x"?: (nil) | (1)}	v: 1.0	{"verdict":["invalid","incomplete","error"]}
 d711	verdict	v: {"x"?: (nil) | (1)}	v: 1.5	{"verdict":["invalid","incomplete","error"]}
 d712	verdict	v: {"x"?: (nil) | (1)}	v: 0d1	{"verdict":["invalid","incomplete","error"]}
-d713	verdict	v: {"x"?: (nil) | (1)}	v: ""	{"verdict":["invalid","incomplete","error"]}
+d713	verdict	v: {"x"?: (nil) | (1)}	v: ""	{"verdict":["invalid","incomplete","error"]}	rules:Broken.dead,ConjunctionRule.atomNot,ConjunctionRule.lit,ConjunctionRule.plain,ContainerRule.litMap,ContainerRule.map,ContainerRule.shapeNot,Dead.empty,Dead.member
 d714	verdict	v: {"x"?: (nil) | (1)}	v: "a"	{"verdict":["invalid","incomplete","error"]}
 d715	verdict	v: {"x"?: (nil) | (1)}	v: []	{"verdict":["invalid","incomplete","error"]}
 d716	verdict	v: {"x"?: (nil) | (1)}	v: [1]	{"verdict":["invalid","incomplete","error"]}
@@ -737,7 +737,7 @@ d730	verdict	v: {"x"?: (any) | (1)}	v: 2	{"verdict":["invalid","incomplete","err
 d731	verdict	v: {"x"?: (any) | (1)}	v: 3	{"verdict":["invalid","incomplete","error"]}
 d732	verdict	v: {"x"?: (any) | (1)}	v: 1.0	{"verdict":["invalid","incomplete","error"]}
 d733	verdict	v: {"x"?: (any) | (1)}	v: 1.5	{"verdict":["invalid","incomplete","error"]}
-d734	verdict	v: {"x"?: (any) | (1)}	v: 0d1	{"verdict":["invalid","incomplete","error"]}
+d734	verdict	v: {"x"?: (any) | (1)}	v: 0d1	{"verdict":["invalid","incomplete","error"]}	rules:Broken.dead,ConjunctionRule.atomNot,ConjunctionRule.lit,ConjunctionRule.plain,ContainerRule.litMap,ContainerRule.map,ContainerRule.shapeNot,Dead.empty,Dead.member
 d735	verdict	v: {"x"?: (any) | (1)}	v: ""	{"verdict":["invalid","incomplete","error"]}
 d736	verdict	v: {"x"?: (any) | (1)}	v: "a"	{"verdict":["invalid","incomplete","error"]}
 d737	verdict	v: {"x"?: (any) | (1)}	v: []	{"verdict":["invalid","incomplete","error"]}
@@ -756,7 +756,7 @@ d749	verdict	v: {"x"?: (min(0)) | (string)}	v: true	{"verdict":["invalid","incom
 d750	verdict	v: {"x"?: (min(0)) | (string)}	v: 0	{"verdict":["invalid","incomplete","error"]}
 d751	verdict	v: {"x"?: (min(0)) | (string)}	v: 1	{"verdict":["invalid","incomplete","error"]}
 d752	verdict	v: {"x"?: (min(0)) | (string)}	v: 2	{"verdict":["invalid","incomplete","error"]}
-d753	verdict	v: {"x"?: (min(0)) | (string)}	v: 3	{"verdict":["invalid","incomplete","error"]}
+d753	verdict	v: {"x"?: (min(0)) | (string)}	v: 3	{"verdict":["invalid","incomplete","error"]}	rules:Broken.dead,ConjunctionRule.atomNot,ConjunctionRule.lit,ConjunctionRule.plain,ContainerRule.litMap,ContainerRule.map,ContainerRule.shapeNot,Dead.empty,Dead.member
 d754	verdict	v: {"x"?: (min(0)) | (string)}	v: 1.0	{"verdict":["invalid","incomplete","error"]}
 d755	verdict	v: {"x"?: (min(0)) | (string)}	v: 1.5	{"verdict":["invalid","incomplete","error"]}
 d756	verdict	v: {"x"?: (min(0)) | (string)}	v: 0d1	{"verdict":["invalid","incomplete","error"]}

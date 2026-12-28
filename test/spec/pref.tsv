@@ -3,9 +3,9 @@
 gen	gen	a:*1|number	{"a":1}
 canon	canon	a:*1|number	{"a":*1|number}
 alone	gen	a:*5	{"a":5}
-default-str	gen	a:*green|string	{"a":"green"}
+default-str	gen	a:*green|string	{"a":"green"}	rules:ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.clear,ConjunctionRule.kind,ConjunctionRule.lit,ConjunctionRule.or,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.value
 override	gen	a:*1|number\na:2	{"a":2}
-deep	gen	a:b:c:*1|number	{"a":{"b":{"c":1}}}
+deep	gen	a:b:c:*1|number	{"a":{"b":{"c":1}}}	rules:ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.clear,ConjunctionRule.kind,ConjunctionRule.lit,ConjunctionRule.or,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.value
 deep-override	gen	a:b:c:*1|number\na:b:c:2	{"a":{"b":{"c":2}}}
 pref-disjunct-fold	gen	a:*{x:1} | *{y:2}	{"a":{"x":1,"y":2}}
 pref-disjunct-fold-canon	canon	a:*{x:1} | *{y:2}	{"a":*{"x":1,"y":2}|{"x":1}|{"y":2}}
@@ -87,9 +87,9 @@ pref-kind-disjunct	gen	x:pref(boolean|11)	{"x":11}
 #
 # The last two rows are the ones that must NOT move. A gate that rejects
 # everything would pass all the error rows above and break the language.
-pref-kind-gate-spread-map-err	err	a:{&:*1, b:{}}	Cannot unify value
+pref-kind-gate-spread-map-err	err	a:{&:*1, b:{}}	Cannot unify value	rules:Broken.dead,ConjunctionRule.atomNot,ConjunctionRule.clear,ConjunctionRule.kind,ConjunctionRule.lit,ConjunctionRule.plain,ContainerRule.map,ContainerRule.shapeNot,Dead.empty,Dead.member,PreferenceRule.parent,PreferenceRule.pref
 pref-kind-gate-spread-string-err	err	a:{&:*1, b:"s"}	Cannot unify value
-pref-kind-gate-spread-bool-err	err	a:{&:*1, b:true}	Cannot unify value
+pref-kind-gate-spread-bool-err	err	a:{&:*1, b:true}	Cannot unify value	rules:Broken.dead,ConjunctionRule.atomNot,ConjunctionRule.clear,ConjunctionRule.kind,ConjunctionRule.lit,ConjunctionRule.plain,ContainerRule.map,ContainerRule.shapeNot,Dead.empty,Dead.member,PreferenceRule.parent,PreferenceRule.pref
 pref-kind-gate-spread-list-err	err	a:{&:*1, b:[]}	Cannot unify value
 pref-kind-gate-ref-clone-err	err	x:*1 y:$.x&{}	Cannot unify value
 pref-kind-gate-copy-clone-err	err	x:*1 y:copy($.x)&"s"	Cannot unify value
@@ -462,7 +462,7 @@ pref-canon-choice-outside	canon	x: *1|2	{"x":*1|2}
 pref-hash-choice	hash	x: *(1|2)	aon1-ise4o60b0Q_HkYbixsKSEDNq4piihRXJ2A4Lou7ktjs
 pref-hash-choice-outside	hash	x: *1|2	aon1-ArPNHkz-zQgE6DnQhyw3uBnTtwUXjBxPHYcVRYqNPHA
 pref-choice-no-gen	errc	x: *(1|2)	disjunct_no_gen
-pref-choice-outside-gen	gen	x: *1|2	{"x":1}
+pref-choice-outside-gen	gen	x: *1|2	{"x":1}	rules:ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.clear,ConjunctionRule.lit,ConjunctionRule.or,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.value
 pref-canon-choice-reparses	errc	{"x":*(1|2)}	disjunct_no_gen
 pref-canon-meet	canon	x: *(string & len(3))	{"x":*(string&len(integer&min(3)&max(3)))}
 pref-canon-meet-outside	canon	x: (*string) & len(3)	{"x":*string&len(integer&min(3)&max(3))}
@@ -502,7 +502,7 @@ pref-twin-of-a-choice-met	gens	x: (*(*1 | 2) | *(*1 | 2)) & 2	{"x":2}
 pref-twin-of-a-choice-over-a-kind	gens	x: (*(*1 | integer) | *(*1 | integer)) & 5	{"x":5}
 pref-twin-of-a-choice-beside-a-scalar	gens	x: *1 | *(*true | 1)	{"x":1}
 pref-twin-of-a-choice-beside-a-scalar-first	gens	x: *(*true | 1) | *1	{"x":1}
-pref-twin-of-a-choice-met-at-another-arm	gens	x: (*(*1 | 2) | *2 | 3) & 3	{"x":3}
+pref-twin-of-a-choice-met-at-another-arm	gens	x: (*(*1 | 2) | *2 | 3) & 3	{"x":3}	rules:ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.clear,ConjunctionRule.lit,ConjunctionRule.or,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.value
 pref-twin-of-a-plain-choice	gens	x: *(1 | 2) | *2	{"x":2}
 pref-twin-of-a-map-choice-met	gens	x: (*{a: 1} | *(*{a: 1} | {a: 2})) & {a: 2}	{"x":{"a":2}}
 

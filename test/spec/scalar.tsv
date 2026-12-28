@@ -1,17 +1,17 @@
 # Shared aontu unit tests. Columns (tab-separated): name<TAB>mode<TAB>src<TAB>expect
 # mode: canon = unify(src).canon == expect ; gen = generate(src) deep-equals JSON(expect) ; err = generate(src) errors, message contains expect
 # Escapes in src/expect: \n -> newline, \t -> tab, \\ -> backslash. Lines starting with # and blank lines are ignored.
-int	gen	a:1	{"a":1}
+int	gen	a:1	{"a":1}	rules:ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.value
 int-canon	canon	a:1	{"a":1}
 neg-int	gen	a:-5	{"a":-5}
-zero	gen	a:0	{"a":0}
+zero	gen	a:0	{"a":0}	rules:ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.value
 num	gen	a:1.5	{"a":1.5}
 num-neg	gen	a:-2.5	{"a":-2.5}
 str-bare	gen	a:hello	{"a":"hello"}
 str-quote	gen	a:"hi there"	{"a":"hi there"}
 bool-true	gen	a:true	{"a":true}
 bool-false	gen	a:false	{"a":false}
-null	gen	a:null	{"a":null}
+null	gen	a:null	{"a":null}	rules:ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.value
 kind-number	canon	a:number	{"a":number}
 kind-string	canon	a:string	{"a":string}
 kind-integer	canon	a:integer	{"a":integer}
@@ -58,9 +58,9 @@ hex-huge-canon	canon	a:0x10000000000000000000000000000000	{"a":2.126764793255865
 # the engine as the seven characters \u{d83d}.
 surrogate-literal	gen	x:"😀"	{"x":"😀"}
 surrogate-braced-whole	gen	x:"\\u{1F600}"	{"x":"😀"}
-surrogate-4hex-pair	gen	x:"\\ud83d\\ude00"	{"x":"😀"}
-surrogate-braced-pair	gen	x:"\\u{d83d}\\u{de00}"	{"x":"😀"}
-surrogate-mixed-4hex-braced	gen	x:"\\ud83d\\u{de00}"	{"x":"😀"}
+surrogate-4hex-pair	gen	x:"\\ud83d\\ude00"	{"x":"😀"}	rules:ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.value
+surrogate-braced-pair	gen	x:"\\u{d83d}\\u{de00}"	{"x":"😀"}	rules:ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.value
+surrogate-mixed-4hex-braced	gen	x:"\\ud83d\\u{de00}"	{"x":"😀"}	rules:ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.value
 surrogate-mixed-braced-4hex	gen	x:"\\u{d83d}\\ude00"	{"x":"😀"}
 # Escaped and literal spellings must UNIFY -- the value, not the source,
 # is what unification sees. This pair errored in Go before the fix.
@@ -68,7 +68,7 @@ surrogate-escaped-unifies-literal	gen	x:"\\u{d83d}\\u{de00}"\nx:"😀"	{"x":"�
 # In every position, not just a bare value.
 surrogate-map-key	gen	"\\u{d83d}\\u{de00}":1	{"😀":1}
 surrogate-list-element	gen	x:["\\u{d83d}\\u{de00}"]	{"x":["😀"]}
-surrogate-nested-map-leaf	gen	a:{b:"\\u{d83d}\\u{de00}"}	{"a":{"b":"😀"}}
+surrogate-nested-map-leaf	gen	a:{b:"\\u{d83d}\\u{de00}"}	{"a":{"b":"😀"}}	rules:ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.value
 # Bare/unquoted text processes no escapes -- and, since 0.58.0, cannot
 # hold a backslash at all: the bare-text rule refuses it (op-chars.tsv),
 # so the lone-surrogate question never arises outside a string. This

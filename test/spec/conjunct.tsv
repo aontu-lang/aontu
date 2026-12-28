@@ -2,14 +2,14 @@
 # Columns: name<TAB>mode<TAB>src<TAB>expect ; mode: canon|gen|err ; escapes: \n \t \\
 scalar-kind	gen	a:1 & integer	{"a":1}
 scalar-kind-canon	canon	a:1 & integer	{"a":1}
-num-int	gen	a:number & 2	{"a":2}
+num-int	gen	a:number & 2	{"a":2}	rules:ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.kind,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.value
 kind-narrow	canon	a:number & integer	{"a":integer}
-str-kind	gen	a:hello & string	{"a":"hello"}
-bool-kind	gen	a:true & boolean	{"a":true}
-equal-int	gen	a:1 & 1	{"a":1}
-equal-str	gen	a:foo & foo	{"a":"foo"}
-map-merge	gen	a:{x:1} & {y:2}	{"a":{"x":1,"y":2}}
+str-kind	gen	a:hello & string	{"a":"hello"}	rules:ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.kind,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.value
+bool-kind	gen	a:true & boolean	{"a":true}	rules:ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.kind,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.value
+equal-int	gen	a:1 & 1	{"a":1}	rules:ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.value
+equal-str	gen	a:foo & foo	{"a":"foo"}	rules:ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.value
+map-merge	gen	a:{x:1} & {y:2}	{"a":{"x":1,"y":2}}	rules:ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.value
 map-merge-canon	canon	a:{x:1} & {y:2}	{"a":{"x":1,"y":2}}
-map-deep-merge	gen	a:{x:{p:1}} & {x:{q:2}}	{"a":{"x":{"p":1,"q":2}}}
+map-deep-merge	gen	a:{x:{p:1}} & {x:{q:2}}	{"a":{"x":{"p":1,"q":2}}}	rules:ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.value
 kind-commute	gen	a:integer & 1	{"a":1}
-int-float-conflict	err	x:1 & 1.0	Literal scalar values of different kinds cannot unify.
+int-float-conflict	err	x:1 & 1.0	Literal scalar values of different kinds cannot unify.	rules:Broken.dead,ConjunctionRule.atomNot,ConjunctionRule.lit,ConjunctionRule.plain,ContainerRule.map,ContainerRule.shapeNot,Dead.empty,Dead.member

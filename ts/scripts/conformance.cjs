@@ -1,0 +1,519 @@
+/* Copyright (c) 2026 Richard Rodger, MIT License */
+
+// The conformance library, spec/Conformance, states shared rows as Lean
+// theorems about the specification. This script writes the statement a
+// row makes, and so is TRUSTED: a theorem says what its row says only as
+// far as the translation here is right. It holds the parser of ts/ to
+// read a row, and a table from each node of the parsed tree to a term of
+// spec/Aontu/Syntax.lean. A node, or a field of one, that the table does
+// not name is refused, so what it does not know is left out, not guessed.
+//
+//   node scripts/conformance.cjs            check every theorem and tag
+//   node scripts/conformance.cjs tag        write the tags proofs give
+//   node scripts/conformance.cjs row F ID.. print the theorem of a row
+//   node scripts/conformance.cjs rows F     print every one it can state
+//
+// The proof printed with a statement is a guess at one, and not trusted.
+
+const Fs = require('node:fs')
+const Path = require('node:path')
+
+const ROOT = Path.join(__dirname, '..', '..')
+const SPEC = Path.join(ROOT, 'test', 'spec')
+const ROWS = Path.join(ROOT, 'spec', 'Conformance', 'Rows')
+const RULES = Path.join(ROOT, 'spec', 'rules.tsv')
+const UNTAGGED = Path.join(ROOT, 'spec', 'untagged.tsv')
+
+const read = (file) => Fs.readFileSync(file, 'utf8').replaceAll('\r\n', '\n')
+const cells = (file) => read(file).split('\n')
+  .filter((line) => '' !== line && !line.startsWith('#'))
+  .map((line) => line.split('\t'))
+
+class Untranslated extends Error { }
+const refuse = (why) => { throw new Untranslated(why) }
+
+
+// ------------------------------------------------------------ rows
+
+const FIVE = new Set(['vet', 'verdict', 'subsume', 'subsumption', 'query',
+  'why', 'patch', 'diff', 'agentsmd', 'fmt-template', 'fmt-template-lint',
+  'jsonschema-output', 'at', 'describe', 'define', 'members', 'refs',
+  'rename', 'actions'])
+
+const TAG = 'rules:'
+
+function unescape(s) {
+  return s.replace(/\\([^])/g, (_, c) => 'n' === c ? '\n' : 't' === c ? '\t' : c)
+}
+
+// The place of the tag: after the columns the mode reads.
+const tagAt = (cell) => FIVE.has(cell[1]) ? 5 : 4
+
+function loadRows(file) {
+  const rows = new Map()
+  for (const cell of cells(Path.join(SPEC, file))) {
+    if (rows.has(cell[0])) {
+      rows.set(cell[0], { file, name: cell[0], twice: true })
+      continue
+    }
+    const five = FIVE.has(cell[1])
+    rows.set(cell[0], {
+      file, name: cell[0], mode: cell[1], src: unescape(cell[2] ?? ''),
+      data: five ? unescape(cell[3] ?? '') : undefined,
+      expect: unescape(cell[five ? 4 : 3] ?? ''),
+    })
+  }
+  return rows
+}
+
+
+// ------------------------------------------------------------ Lean text
+
+// A run of spaces, and what ends a statement, are written so that a
+// statement can be compared with its white space folded.
+const leanString = (s) => '"' + Array.from(s).map((c) =>
+  '"' === c ? '\\"' : '\\' === c ? '\\\\' : '\n' === c ? '\\n' :
+    '\t' === c ? '\\t' : c < ' ' || '\x7f' === c ?
+      '\\x' + c.codePointAt(0).toString(16).padStart(2, '0') : c)
+  .join('').replaceAll('  ', ' \\x20').replaceAll(':=', ':\\x3d') + '"'
+
+const list = (xs) => '[' + xs.join(', ') + ']'
+const atom = (s) => /^[\w."]+$/.test(s) || s.startsWith('[') ? s : '(' + s + ')'
+const option = (s) => null == s ? 'none' : '(some ' + atom(s) + ')'
+
+// `n / d` in lowest terms, as a `Rat` is written.
+function rational(n, d = 1n) {
+  const gcd = (a, b) => 0n === b ? (a < 0n ? -a : a) : gcd(b, a % b)
+  const g = gcd(n, d)
+  const top = String(n / g)
+  return d === g ? (n < 0n ? '(' + top + ')' : top) : '(' + top + ' / ' + d / g + ')'
+}
+
+function doubleParts(x) {
+  let d = 1n
+  while (!Number.isInteger(x)) {
+    x *= 2
+    d *= 2n
+  }
+  return [BigInt(x), d]
+}
+
+const LEAF = { Integer: 'integer', Float: 'float', BigInteger: 'biginteger',
+  BigDecimal: 'bigdecimal' }
+
+
+// ------------------------------------------------------------ terms
+
+// What every node may carry and says nothing of the term.
+const SAYS_NOTHING = new Set(['id', 'path', 'dc', 'err', 'explain', 'kind',
+  '_site', 'rxc', 'fdepth', 'written', 'infix', 'uh', 'mark', 'cjo', 'src'])
+
+// The fields a node holds beside `is…` flags, but for those above.
+function fields(v, allowed) {
+  for (const key of Object.keys(v)) {
+    const x = v[key]
+    if (null == x || false === x || '' === x || SAYS_NOTHING.has(key) ||
+      /^is[A-Z]/.test(key) || allowed.includes(key) ||
+      (Array.isArray(x) && 0 === x.length)) {
+      continue
+    }
+    refuse(v.constructor.name + '.' + key)
+  }
+  const mark = v.mark
+  if (null != mark && (mark.type || mark.hide)) {
+    refuse('mark')
+  }
+}
+
+const KINDS = { String: 'string', Number: 'number', Boolean: 'boolean', Path: 'path' }
+
+const scalar = (v, allowed = []) => (fields(v, ['peg', ...allowed]), v.peg)
+const small = (n) => Number.isSafeInteger(n) ? BigInt(n) : refuse('an unsafe integer')
+
+const DATA = {
+  IntegerVal: (v) => 'int ' + rational(small(scalar(v))),
+  NumberVal: (v) => 'float ' + rational(...doubleParts(scalar(v))),
+  BigIntegerVal: (v) => 'big ' + rational(scalar(v)),
+  BigDecimalVal: (v) => {
+    const { unscaled, scale } = scalar(v)
+    return 'dec ' + (0 <= scale ? rational(unscaled, 10n ** BigInt(scale)) :
+      rational(unscaled * 10n ** BigInt(-scale)))
+  },
+  StringVal: (v) => '.str ' + leanString(scalar(v)),
+  BooleanVal: (v) => '.bool ' + scalar(v),
+  NullVal: (v) => (scalar(v), '.null'),
+}
+
+// A call, whose arguments the parser keeps as they are written. `known`
+// are the fields it works out from them.
+const call = (name, known = []) => (v, whole) => {
+  fields(v, ['peg', ...known])
+  return '.call .' + name + ' ' + list(v.peg.map((x) => term(x, whole)))
+}
+
+// `whole` is whether the term stands in an arm of a `|` or in a default,
+// where a list is its own length ("What the reading settles").
+const TERMS = {
+  TopVal: (v) => (fields(v, []), '.any'),
+  NilVal: (v) => (fields(v, ['why', 'nil', 'msg']),
+    'literal_nil' === v.why ? '.nil' : refuse('does not parse')),
+  ScalarKindVal: (v) => {
+    fields(v, ['peg', 'folded', 'emptyOk'])
+    const name = v.peg.name
+    if (v.emptyOk) {
+      return 'String' === name ? '.kind .anyString' : refuse('emptyOk')
+    }
+    return '.kind ' + (LEAF[name] ? '(.leaf .' + LEAF[name] + ')' :
+      KINDS[name] ? '.' + KINDS[name] : refuse('the kind ' + name))
+  },
+  MapKindVal: (v) => (fields(v, []), '.kind .map'),
+  ListKindVal: (v) => (fields(v, []), '.kind .list'),
+  MapVal: (v, whole) => {
+    fields(v, ['peg', 'spread', 'optionalKeys'])
+    return '.map ' + list(Object.keys(v.peg).map((k) => '(' + leanString(k) + ', ' +
+      v.optionalKeys.includes(k) + ', ' + term(v.peg[k], whole) + ')')) + ' ' +
+      option(spread(v, whole))
+  },
+  ListVal: (v, whole) => {
+    fields(v, ['peg', 'spread'])
+    return '.list ' + list(Array.from(v.peg, (x) => term(x, whole))) + ' ' +
+      option(spread(v, whole)) + ' ' + whole
+  },
+  ConjunctVal: (v, whole) => {
+    fields(v, ['peg', 'written'])
+    return v.peg.map((x) => term(x, whole))
+      .reduce((a, b) => '.meet ' + atom(a) + ' ' + atom(b))
+  },
+  DisjunctVal: (v) => {
+    fields(v, ['peg'])
+    return '.or ' + list(v.peg.map((x) => 'PrefVal' === x.constructor.name ?
+      '(' + rank(x) + ', ' + term(pegOf(x), true) + ')' :
+      '(0, ' + term(x, true) + ')'))
+  },
+  MinConstraintVal: call('min', ['domain', 'lo', 'sites']),
+  MaxConstraintVal: call('max', ['domain', 'hi', 'sites']),
+  AboveConstraintVal: call('above', ['domain', 'lo', 'sites']),
+  BelowConstraintVal: call('beneath', ['domain', 'hi', 'sites']),
+  PrefVal: (v) => '.pref ' + rank(v) + ' ' + atom(term(pegOf(v), true)),
+}
+
+const pegOf = (v) => (fields(v, ['peg', 'rank', 'gate']), v.peg)
+
+// `**x` is parsed as a default of a default, and its rank is of both.
+const rank = (v) => 'PrefVal' === v.peg.constructor.name ? v.rank - v.peg.rank : 1 + v.rank
+
+function spread(v, whole) {
+  const keys = Object.keys(v.spread ?? {}).filter((k) => null != v.spread[k])
+  if (keys.some((k) => 'cj' !== k) || Array.isArray(v.spread?.cj)) {
+    refuse('this spread')
+  }
+  return 0 === keys.length ? undefined : term(v.spread.cj, whole)
+}
+
+function term(v, whole = false) {
+  const name = v?.constructor?.name
+  return DATA[name] ? '.lit ' + atom(DATA[name](v)) :
+    TERMS[name] ? TERMS[name](v, whole) : refuse(name ?? String(v))
+}
+
+// The datum a data document writes: literals, maps and lists alone.
+function datum(v) {
+  const name = v?.constructor?.name
+  if (DATA[name]) {
+    return DATA[name](v)
+  }
+  if (null != v.spread && null != spread(v, false)) {
+    refuse('data with a spread')
+  }
+  if ('MapVal' === name) {
+    fields(v, ['peg', 'spread'])
+    return '.map ' + list(Object.keys(v.peg).map((k) =>
+      '(' + leanString(k) + ', ' + datum(v.peg[k]) + ')'))
+  }
+  if ('ListVal' === name) {
+    fields(v, ['peg', 'spread'])
+    return '.list ' + list(Array.from(v.peg, datum))
+  }
+  return refuse('data with ' + name)
+}
+
+// The JSON a row expects. A number is one its text and its double agree on.
+function json(text) {
+  const walk = (x) => null === x ? '.null' :
+    'string' === typeof x ? '.str ' + leanString(x) :
+      'boolean' === typeof x ? '.bool ' + x :
+        Array.isArray(x) ? '.list ' + list(x.map(walk)) :
+          'number' !== typeof x ? '.map ' + list(Object.entries(x).map(([k, y]) =>
+            '(' + leanString(k) + ', ' + walk(y) + ')')) :
+            Number.isInteger(x) ? 'int ' + rational(small(x)) : fraction(x)
+  const fraction = (x) => {
+    const [n, d] = doubleParts(x)
+    const places = (/^-?\d+\.(\d+)$/.exec(String(x)) ?? refuse('a power'))[1].length
+    const said = BigInt(String(x).replace('.', ''))
+    return said * d === n * 10n ** BigInt(places) ? 'float ' + rational(n, d) :
+      refuse('a rounded number')
+  }
+  return walk(JSON.parse(text))
+}
+
+
+// ------------------------------------------------------------ statements
+
+let engine
+const parse = (src) => {
+  const { Aontu } = require('../dist/aontu')
+  engine = engine ?? new Aontu()
+  return engine.parse(src, { collect: true })
+}
+
+const MODES = { '{}': '{}', '{"partial":true}': '.partly', '{"noFill":true}': '.unfilled' }
+
+// What a row says of the specification, and a guess at a proof.
+function statement(row) {
+  if (row.twice) {
+    refuse('two rows of this name')
+  }
+  if (/__[A-Z]+__/.test(row.src + row.data)) {
+    refuse('a value the runner fills in')
+  }
+  const tree = parse(row.src)
+  const doc = '(doc [] (' + term(tree) + '))'
+  if ('gen' === row.mode || 'gens' === row.mode) {
+    const out = atom(json(row.expect))
+    return { says: `Outputs H ${doc} ${out}`,
+      proof: `row_outputs ${out} standing ${over(tree, out, JSON.parse(row.expect))}` }
+  }
+  if ('err' === row.mode || 'errc' === row.mode) {
+    return { says: `Fails H ${doc}`, proof: 'row_fails' }
+  }
+  if ('verdict' !== row.mode) {
+    refuse('the mode ' + row.mode)
+  }
+  const golden = JSON.parse(row.expect)
+  const mode = MODES[JSON.stringify(golden.opts ?? {})] ?? refuse('these options')
+  const data = parse(row.data)
+  const j = atom(datum(data))
+  if (Array.isArray(golden.verdict)) {
+    return golden.verdict.includes('valid') ? refuse('an open verdict') :
+      { says: `Rejects H ${mode} ${doc} ${j}`, proof: 'row_rejected' }
+  }
+  return {
+    says: `Vet H ${mode} ${doc} ${j} .${golden.verdict}`,
+    proof: 'valid' === golden.verdict ?
+      `row_valid ${j} standing ${over(tree)} ${over(tree, j, data)}` :
+      'invalid' === golden.verdict ? `row_invalid standing ${over(tree)}` :
+          'error' === golden.verdict ? 'row_error' : 'sorry',
+  }
+}
+
+// A datum the schema may take, as a hint for the search. It decides
+// nothing: a wrong one leaves the proof undone.
+function over(tree, given, data) {
+  const at = (v) => {
+    const name = v?.constructor?.name
+    return DATA[name] ? DATA[name](v) :
+      'MapVal' === name ? '.map ' + list(Object.keys(v.peg).map((k) =>
+        '(' + leanString(k) + ', ' + at(v.peg[k]) + ')')) :
+        'ListVal' === name ? '.list ' + list(Array.from(v.peg, at)) :
+          'ScalarKindVal' === name ? ({ String: '.str "a"', Boolean: '.bool true',
+            Float: 'float (1 / 2)', BigInteger: 'big 1', BigDecimal: 'dec 1' })[v.peg.name] ?? 'int 1' :
+            'ConjunctVal' === name ? at(v.peg.find((x) => DATA[x.constructor.name]) ?? v.peg[0]) :
+              'DisjunctVal' === name ? at(v.peg[0]) :
+                'PrefVal' === name ? at(v.peg) : 'int 1'
+  }
+  const fields = data?.isMap ? data.peg : data
+  if (undefined === given || !tree.isMap || null == fields ||
+    Object.keys(tree.peg).every((k) => k in fields)) {
+    return given ?? atom(at(tree))
+  }
+  const own = given.slice('(.map ['.length, -2)
+  return '(.map ' + list([...('' === own ? [] : [own]), ...Object.keys(tree.peg)
+    .filter((k) => !(k in fields)).map((k) => '(' + leanString(k) + ', ' + at(tree.peg[k]) + ')')]) + ')'
+}
+
+function theorem(row) {
+  const { says, proof } = statement(row)
+  return `theorem «${row.file}:${row.name}» : ${says} := by\n  ${proof}\n`
+}
+
+
+// ------------------------------------------------------------ the gate
+
+const fold = (s) => s.replace(/\s+/g, ' ').trim()
+
+// Each theorem that names a row, as the text of the library states it.
+function stated() {
+  const found = []
+  for (const name of Fs.readdirSync(ROWS).filter((f) => f.endsWith('.lean')).sort()) {
+    const text = read(Path.join(ROWS, name))
+    for (const m of text.matchAll(/^theorem «([^»:]+\.tsv):([^»]+)»\s*:([^]*?):=/gm)) {
+      found.push({ module: name.replace(/\.lean$/, ''), file: m[1], name: m[2], says: fold(m[3]) })
+    }
+  }
+  return found
+}
+
+// What Lean itself says each module proves, and by which rules.
+function proved() {
+  const found = []
+  for (const name of Fs.readdirSync(ROWS).filter((f) => f.endsWith('.tsv')).sort()) {
+    for (const [file, row, rules] of cells(Path.join(ROWS, name))) {
+      found.push({ module: name.replace(/\.tsv$/, ''), file, name: row,
+        rules: '' === (rules ?? '') ? [] : rules.split(',') })
+    }
+  }
+  return found
+}
+
+const rowKey = (x) => x.file + ':' + x.name
+
+function checkRows() {
+  const wrong = []
+  const files = new Map()
+  const rowsOf = (file) => {
+    if (!files.has(file)) {
+      files.set(file, Fs.existsSync(Path.join(SPEC, file)) ? loadRows(file) : new Map())
+    }
+    return files.get(file)
+  }
+  const text = stated()
+  for (const t of text) {
+    const row = rowsOf(t.file).get(t.name)
+    if (undefined === row) {
+      wrong.push(`${t.module}: ${rowKey(t)} is no row`)
+      continue
+    }
+    try {
+      const { says } = statement(row)
+      if (fold(says) !== t.says) {
+        wrong.push(`${t.module}: ${rowKey(t)} says\n  ${fold(says)}\nand its theorem\n  ${t.says}`)
+      }
+    }
+    catch (e) {
+      if (!(e instanceof Untranslated)) {
+        throw e
+      }
+      wrong.push(`${t.module}: ${rowKey(t)} is not translated: ${e.message}`)
+    }
+  }
+  const inText = text.map((t) => t.module + ' ' + rowKey(t)).sort()
+  const inLean = proved().map((t) => t.module + ' ' + rowKey(t)).sort()
+  for (const x of inText.filter((k) => !inLean.includes(k))) {
+    wrong.push(`${x} is stated, and Lean does not list it: run make spec`)
+  }
+  for (const x of inLean.filter((k) => !inText.includes(k))) {
+    wrong.push(`${x} is listed, and no theorem states it: run make spec`)
+  }
+  const once = text.map(rowKey)
+  for (const x of once.filter((k, i) => i !== once.indexOf(k))) {
+    wrong.push(`${x} is stated twice`)
+  }
+  return { wrong, count: text.length }
+}
+
+// Every tag of every row.
+function tags() {
+  const found = []
+  for (const file of Fs.readdirSync(SPEC).filter((f) => f.endsWith('.tsv')).sort()) {
+    for (const cell of cells(Path.join(SPEC, file))) {
+      for (const extra of cell.slice(tagAt(cell)).filter((x) => x.startsWith(TAG))) {
+        found.push({ file, name: cell[0], rules: extra.slice(TAG.length).split(',') })
+      }
+    }
+  }
+  return found
+}
+
+function checkTags() {
+  const wrong = []
+  const rules = new Set(cells(RULES).map(([rule]) => rule))
+  const untagged = cells(UNTAGGED).map(([rule]) => rule)
+  const tagged = new Set()
+  const byRow = new Map()
+  for (const t of tags()) {
+    byRow.set(rowKey(t), t.rules)
+    for (const rule of t.rules) {
+      tagged.add(rule)
+      if (!rules.has(rule)) {
+        wrong.push(`${rowKey(t)} is tagged ${rule}, which is no rule`)
+      }
+    }
+  }
+  for (const rule of rules) {
+    if (!tagged.has(rule) && !untagged.includes(rule)) {
+      wrong.push(`no row is tagged ${rule}, and spec/untagged.tsv does not list it`)
+    }
+  }
+  for (const rule of untagged.filter((r) => tagged.has(r) || !rules.has(r))) {
+    wrong.push(`spec/untagged.tsv lists ${rule}, which is ${rules.has(rule) ? 'tagged' : 'no rule'}`)
+  }
+  for (const p of proved()) {
+    const lacks = p.rules.filter((r) => !(byRow.get(rowKey(p)) ?? []).includes(r))
+    if (0 < lacks.length) {
+      wrong.push(`${rowKey(p)} is proved by ${lacks.join(', ')}, and is not tagged so: ` +
+        'run node ts/scripts/conformance.cjs tag')
+    }
+  }
+  return { wrong, tagged: [...rules].filter((r) => tagged.has(r)).length, rules: rules.size }
+}
+
+// Tag each proved row with the rules its proof uses, beside any it has,
+// and take the rules that are tagged off the list of those that are not.
+function tag() {
+  const wanted = new Map(proved().map((p) => [rowKey(p), p.rules]))
+  for (const file of new Set(proved().map((p) => p.file))) {
+    const path = Path.join(SPEC, file)
+    const text = read(path).split('\n').map((line) => {
+      const cell = line.split('\t')
+      const rules = line.startsWith('#') ? undefined : wanted.get(file + ':' + cell[0])
+      if (undefined === rules || 0 === rules.length) {
+        return line
+      }
+      const at = tagAt(cell)
+      const has = cell.slice(at).filter((x) => x.startsWith(TAG))
+        .flatMap((x) => x.slice(TAG.length).split(','))
+      const all = [...new Set([...has, ...rules])].sort()
+      return [...cell.slice(0, at), TAG + all.join(',')].join('\t')
+    }).join('\n')
+    Fs.writeFileSync(path, text)
+  }
+  const tagged = new Set(tags().flatMap((t) => t.rules))
+  Fs.writeFileSync(UNTAGGED, read(UNTAGGED).split('\n')
+    .filter((line) => !tagged.has(line)).join('\n'))
+}
+
+
+function main([command, file, ...names]) {
+  if (undefined === command) {
+    const rows = checkRows()
+    const seen = checkTags()
+    const wrong = [...rows.wrong, ...seen.wrong]
+    wrong.forEach((w) => console.error(w))
+    console.log(`conformance: ${rows.count} rows checked, ` +
+      `${seen.tagged} of ${seen.rules} rules tagged`)
+    process.exitCode = 0 < wrong.length ? 1 : 0
+  }
+  else if ('tag' === command) {
+    tag()
+  }
+  else {
+    const rows = loadRows(file)
+    for (const name of 'rows' === command ? rows.keys() : names) {
+      try {
+        console.log(theorem(rows.get(name) ?? refuse('no such row')))
+      }
+      catch (e) {
+        if (!(e instanceof Untranslated)) {
+          throw e
+        }
+        console.error(`${file}:${name}: ${e.message}`)
+      }
+    }
+  }
+}
+
+if (require.main === module) {
+  main(process.argv.slice(2))
+}
+
+module.exports = { checkRows, checkTags, statement, loadRows, Untranslated }

@@ -31,7 +31,7 @@ defaults-override-list-element	gens	a:*[1]\na:[2]	{"a":[2]}
 # -- the codes of the gate's own inner meet, naming a meet the author
 # never wrote.
 defaults-refuse-other-leaf	errc	a:*1\na:1.5	empty
-defaults-refuse-other-shape	errc	a:*1\na:{x:2}	empty
+defaults-refuse-other-shape	errc	a:*1\na:{x:2}	empty	rules:Broken.dead,ConjunctionRule.atomNot,ConjunctionRule.clear,ConjunctionRule.kind,ConjunctionRule.lit,ConjunctionRule.plain,ContainerRule.map,ContainerRule.shapeNot,Dead.empty,Dead.member,PreferenceRule.parent,PreferenceRule.pref
 
 # --- R2: two defaults of equal rank that cannot agree refuse AS
 # defaults, in every spelling. Compatible ones still fold, and
@@ -134,7 +134,7 @@ defaults-promoted-default-holds-both-gates	errc	a: x: *0 & max(5)\na: x: **1 & m
 defaults-neither-default-stands	canon	a: x: *2 & max(7)\na: x: **10 & min(5)	{"a":{"x":integer&min(5)&max(7)}}
 defaults-neither-default-stands-reversed	canon	a: x: **10 & min(5)\na: x: *2 & max(7)	{"a":{"x":integer&min(5)&max(7)}}
 defaults-ranks-of-another-kind-refuse	errc	a:**1\na:*"a"	empty
-defaults-equal-ranks-of-another-kind-refuse	errc	a:*1\na:*"a"	empty
+defaults-equal-ranks-of-another-kind-refuse	errc	a:*1\na:*"a"	empty	rules:Broken.dead,ConjunctionRule.atomNot,ConjunctionRule.clear,ConjunctionRule.kind,ConjunctionRule.lit,ConjunctionRule.plain,ContainerRule.map,ContainerRule.shapeNot,Dead.empty,Dead.member,PreferenceRule.parent,PreferenceRule.pref
 # Map and list defaults keep the rank arbitration they had: the lower
 # rank stands, from either side, and one rank's disagreeing pair clashes.
 defaults-container-ranks-stronger-first	gens	a: x: *{p:1}\na: x: **{p:1}	{"a":{"x":{"p":1}}}
