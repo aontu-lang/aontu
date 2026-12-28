@@ -1,31 +1,88 @@
 # Handover: the rulings in flight
 
-Where the work on the definition and its rulings stands on 2026-12-23,
-for the session that takes it on. It's a snapshot. The design note,
+Where the work on the definition and its rulings stands on 2026-12-28,
+when the maintainer stopped it, for the session that takes it on. Two
+rulings are built and not merged, one is begun, and two pieces are still
+to start or to finish. It's a snapshot. The design note,
 [`sketch/DEFINITION.0.md`](../sketch/DEFINITION.0.md), with its
 decisions in §7, [this folder's README](README.md),
 [`CHANGELOG.md`](../CHANGELOG.md), and the merged pull requests stay
 current, and this note doesn't. The handover before it,
-[`admin/handover-definition.md`](../admin/handover-definition.md),
-holds the state on 2026-12-03 and what was learned up to then.
+[`admin/handover-definition.md`](../admin/handover-definition.md), holds
+the state on 2026-12-03 and what was learned up to then. The language
+refinement plan is another session's work, with a handover of its own,
+[`admin/handover.md`](../admin/handover.md).
+
+`spec/` is a specification, not a third implementation. It says in Lean
+what each document means, proves things about that meaning, and prints
+the rows that both engines have to pass. What people run is the
+TypeScript and the Go engine.
 
 Read first: [`AGENTS.md`](../AGENTS.md),
 [`DEV-PROCESS.md`](../DEV-PROCESS.md), and ADR-102, ADR-103, and
 ADR-105 in [`ADR.md`](../ADR.md).
+
+## Start here
+
+**What is where.**
+
+- `main` holds rulings 139, 140, 142, 145 to 151, and 158. It also has
+  this page and the files it names in
+  [`sketch/rulings-in-flight/`](../sketch/rulings-in-flight/). The change
+  that lands a ruling deletes that ruling's files there.
+- **#1328 is in front of everything below.** It's another session's pull
+  request, an open draft that builds rulings 162, 163, and 165 to 167 of
+  the refinement plan. That work is stopped too. Its handover,
+  `admin/handover-rulings-162-169.md` on `main`, names two defects to
+  mend before #1328 can land. Leave its branches, which all start
+  `claude/happy-sagan-unfzdd`, to whoever takes that work on.
+- `claude/happy-sagan-unfzdd-land` is #1328 joined with `main`. One of
+  the two defects there calls `a: len([$.a])` a path cycle, which 0.77.1
+  doesn't.
+- **The branch of this work**, `claude/beautiful-dijkstra-1kkrzo`,
+  stands on that landing branch at `67a0006af`, defects included. It
+  adds ruling 144 as the commit `62d7a038a`, and this page with its
+  files. No pull request is open for it.
+
+**What to do, in this order.** Each step is a pull request of its own.
+
+| Step | Work | State |
+|---|---|---|
+| 1 | Ruling 144 (#1233), with the repair of #1335 | built in all three, as `62d7a038a` on the branch of this work; waits for #1328 |
+| 2 | Ruling 141 (#1230) | built in all three; a patch that applies on step 1 |
+| 3 | Ruling 143 (#1232) | begun; a patch on an older `main`, to build again on the new search |
+| 4 | Ruling 157 (#1246) | not started; the definition alone |
+| 5 | #1303, paths spelled alike | begun in TypeScript; waits for ruling 168 of the refinement plan |
+
+Ruling 144 goes before 141 because ruling 141 alone refuses documents
+with a named `emit` table that 0.77.1 answers. Whether the two go before
+#1328 is for the maintainer to say. As they stand they need its branch.
+
+**Ask the maintainer** [the four questions below](#four-questions-for-the-maintainer)
+in one go. They want open questions put to them, not left on a page.
+
+**Ruling 141 also repairs `main`.** #1329, ruling 139's build, left two
+faults there that 0.77.1 doesn't have. A generator's source behind more
+than seven choices that double the ways to it can be refused as a cycle
+that isn't one. And a call that takes a *name* whose body steps out of
+it was read at the name's use, where evaluation reads the name's own
+place, so `x: {y: $.x.a, a: match(%c, 1, 5, 6)}` beside `y: 1` and
+`%c = .y & integer` is refused, and some cycles 0.77.1 reports are left
+waiting. So don't release `main` without step 2, or say so in the
+changelog.
 
 ## How the maintainer wants the work done
 
 - **Scope: the definition and both engines.** On 2026-12-16 the
   maintainer asked whether the work builds a specification or an
   implementation, and chose to keep both, with proofs as current
-  practice has them. On 2026-12-17 they confirmed it: fix the open pull
-  request and carry on with the engines.
+  practice has them. On 2026-12-17 they confirmed it.
 - **A ruling for each difference no decision settles.** Where the
   definition and the engines part, file an issue that shows the rows in
   all three, asks one question, and recommends an answer, then put the
   question to the maintainer with the recommended answer first. Each
-  answer becomes a decision in §7 of the design note, numbered on from
-  the last, and the issue's rows follow the ruling.
+  answer becomes a decision in §7 of the design note, and the issue's
+  rows follow the ruling.
 - **One pull request for each ruling**, from `main`, one open at a
   time. Its body names the ruling, the issue it closes, and the work
   item: delivery `lean-0`, task `ruling-N`.
@@ -39,112 +96,138 @@ ADR-105 in [`ADR.md`](../ADR.md).
   against the definition and both engines. Fix a real one in a new
   commit with generated rows. Answer the rest on their threads with the
   three answers, file what they show, and resolve the threads.
+- **Two numberings.** A *decision* is a number of the design note's §7,
+  and a *ruling* of the refinement plan is a number of
+  [its plan](../sketch/LANG-REFINEMENT-PLAN.0.md): rulings 151 to 169
+  there aren't decisions 151 to 164 here. Rulings 139 to 151, 157, and
+  158 on this page are decisions of the design note. Decision 164 is the
+  last on the landing branch, and the plan's rulings 164, 168, and 169
+  bring more, so take the next number from `main` when you need one. In
+  `admin/handover.md`, findings 366 to 399 are free for this work.
 
-## Where it stands
+## Four questions for the maintainer
 
-- `main` holds the code and the definition with rulings 142 and 158.
-- **Rows.** About 51,000 of the 66,400 rows in `test/spec/*.tsv`
-  (77 %) are the oracle's, in the `def-*.tsv` files, and both engines
-  answer every one as the definition does.
-- **The definition.** 29 modules in `spec/Aontu/`, 43,178 lines and
-  1,442 theorems, none resting on `sorry`. The oracle is `Oracle.lean`
-  and 74 modules in `spec/Oracle/`, 19,061 lines.
-- **The thirteen rulings of 2026-12-10**, decisions 139 to 151: 142 and
-  145 to 151 are built and merged, 143 is begun, 139 and 140 are built
-  since, and 141 and 144 aren't started.
-- **Two rulings of 2026-12-17**, decisions 157 and 158: 158 is built,
-  and 157, which isn't started, comes next. #1246, yes: a relative path
-  inside a list element that a mark leaves out,
-  `a: [hide({k: 1, m: .k})]`, reads the element it's written in, as a
-  map's marked member does. The definition moves: it places the
-  element's paths where the element stands, not at an index the list
-  doesn't hold. Both engines stand.
+1. **#1302: is a template that's a path back to its own call a cycle?**
+   `a: each([1], $.a)` is `path_cycle` in both engines and waits in the
+   definition, and `contains()` and `rest()` wait in all three.
+   Recommended: a cycle, as it is under every other check.
+2. **#1334: what can an `emit`'s table be?** For
+   `%R = close({match: any, body: [B]})`, a meet, a `copy()`, or a table
+   a file publishes, both engines read the body where it's declared, and
+   the definition refuses some. Either a table reads at its nodes
+   however it's spelled, as the reference has it (recommended), or a
+   table is a map, a list, `emit(_, T)`, or a name for one of these, and
+   anything else is `emit_table`. The published table is the case people
+   meet: a file can't share a table that reads its node.
+3. **#1336: does a path written inside what a call reads show its
+   target's hidden members?** An element, a template, a condition, or a
+   result there keeps them hidden in both engines and shows them in the
+   definition. Recommended: the definition's reading.
+4. **Not filed yet: is a named source that reads its own member a
+   cycle?** `a: pack(%c, {v: 1})` with `%c = {k: .t, t: 1}` is answered
+   in all three. The same source written in the call is a cycle by
+   ruling 141, since `.t` then reads what the `pack` makes. Decision 59
+   (#738) would have every use of a name read as if written there.
+   Recommended: keep today's answer. A name's body reads its own members
+   first.
 
-## Ruling 142: built, in #1254
+## Ruling 144: built
 
-Ruling 142 (#1207): a path cycle that any result of a `match` the data
-decides closes is the schema's error. Once the tree settles,
-`resultCycle` in `ts/src/cycle.ts` and `go/cycle.go` walks it with a
-`match` that's still waiting standing for its results and for what it
-chooses by, and with one the schema settles standing for the result it
-takes, wherever another's result holds it. The cases are in
-`spec/Oracle/ResultCycles.lean`, rows `wc0` to `wc362` of
-`test/spec/def-path.tsv`. The definition moved for one reading: a
-`match` with a pattern that is a path not read yet waits for it
-(`selectRead`).
+Ruling 144 (#1233): a name spells its value, so a table that an `emit`
+takes by name makes what the same table makes written in the `emit`. The
+build is the commit `62d7a038a`, and the rows, the decision's text, and
+the changelog entry named here are in it. In the definition
+`Decls.tabled` reads each name a table stands for under a name of its
+own once the document is loaded, so nothing reads or judges its body
+where it's declared. In the engines the cycle search before evaluation
+starts at no such place, and an `emit` in what another call is given
+finds its table as any other does. Decision 144 in §7 of the design note
+has the details, and the changelog has the documents that move. Rows
+`tt0` on of `test/spec/def-path.tsv` hold it, from
+`spec/Oracle/NamedTables.lean`.
 
-Ruling 139's build has since settled the cycles that one side missed.
-What's left:
+**#1335 goes with it**, since the ruling's own documents need it. A
+`filter` or an `emit` that another call reads decided before a call
+declared after it had made what it reads, so
+`x: sum(filter([1, 2], $.v))` with `v: sum([0, 1])` was `0`. It's `1`
+now, whatever the order. `awaitsCall` in `ts/src/val/FuncBaseVal.ts` and
+`go/generate.go` is the whole of the change. Rows `gk0` on of
+`def-path.tsv` and `gv0` on of `def-gen.tsv` hold it, from
+`spec/Oracle/GivenCalls.lean`.
 
-- The definition refuses a `match` inside a result that reads beneath
-  its own place, `x: match($.k, 2, {b: integer} & match($.x.b, 1, {c: 1},
-  {c: 2}), {c: 3})`, which both engines answer as decision 63 rules:
-  `Val.dropSelf` doesn't look inside a selection's results (#1183).
+**Checked:** the whole shared spec and every Go test pass, with the unit
+files of what changed, the documentation gates, and `make quick`. The
+definition builds with every proof, and of its 15 generated files
+`def-path.tsv` and `def-gen.tsv` alone change, by rows added. The two
+engines give one verdict on each of 20,399 stored and random documents,
+the one the landing branch gives.
 
-## Ruling 158: built
+**Not checked:** coverage of the new branches (ADR-103), which the daily
+run measures, and the other parts of that run. Start it on the branch
+before the merge.
+[`pull-144.md`](../sketch/rulings-in-flight/pull-144.md) is the text for
+its pull request.
 
-Ruling 158 (#1256): a path cycle has to close within one result of a
-waiting `match`, since no data takes two. Decision 158 in §7 of the
-design note says what counts as one `match`, and how each reads its
-results apart. The cases are in `spec/Oracle/ResultsApart.lean`, rows
-`ra0` to `ra167` of `test/spec/def-path.tsv`, and the engines' own, on
-generators and on the limit both stop at, are in `test/spec/budget.tsv`.
+**What's left, each in an issue of its own:** the spellings of #1334, a
+table that names itself, for which the definition gives no answer
+(#1074), and the hidden members of #1336.
 
-What's left, each in an issue of its own:
+## Ruling 141: built, to land on ruling 144
 
-- The definition refuses a generator over a waiting `match` whether or
-  not a result closes a cycle, since no call over one reads yet (#1203).
-- `ra` has no case of a name whose body chooses by its own member,
-  `%c = {k: integer, a: match(.k, 2, .b, 1), b: match(.k, 2, 1, .a)}`.
-  The definition takes about a minute over it in Lean's interpreter.
+Ruling 141 (#1230): a generator waits for the whole of its source, so a
+source with a member that reads at or beneath the generator's place is a
+cycle, as a source that is such a path is. In the definition
+`Decls.needsWhole` adds that to what `Decls.needs` says a place needs.
+In the engines a second search does, `needs` in `ts/src/cycle.ts` and
+`go/cycle.go`, once the first finds nothing. The decision's text in the
+patch says what was left to the build.
 
-## Ruling 139: built
+[`ruling-141.patch`](../sketch/rulings-in-flight/ruling-141.patch) is
+the whole change against the commit of ruling 144, with its generated
+rows and its texts, but not `ts/dist`:
 
-Ruling 139 (#1228): a cycle in any arm of a choice is the schema's
-error. The definition dropped a failing arm with a generator beneath its
-own place, and both engines missed a cycle in an arm below the top
-(#1255), so all three moved. All three now ask for the cycles of the
-document as it's written: which places it writes, what each needs before
-it's known, and which arms lead there. In the definition that is
-`Decls.cyclic`, which `Decls.unread` asks before the rounds, and
-`Decls.cyclicD` for a member only the data writes. In the engines it's
-`closed` in `ts/src/cycle.ts` and `cycleClosed` in `go/cycle.go`, before
-evaluation and once the tree settles. Decision 139 in §7 of the design
-note says what was left to the build. The cases are in
-`spec/Oracle/ArmCycles.lean`, rows `ac0` on of
-`test/spec/def-path.tsv` and of `test/spec/def-gen.tsv`.
+```sh
+git apply --3way sketch/rulings-in-flight/ruling-141.patch
+(cd ts && npx tsc --build src test --force)
+```
 
-What's left, each in an issue of its own:
+[`pull-141.md`](../sketch/rulings-in-flight/pull-141.md) is the text for
+its pull request.
 
-- `d: $.d.y`, where nothing stands beneath `d`, is the definition's
-  `error` and a lost path in both engines (#1310).
-- A template that is a path back to its own call, `each([1], $.a)` at
-  `a`, is a cycle in both engines and none in the definition (#1302,
-  which needs a ruling).
-- The definition gives no answer for a cycle beside a `match` that
-  stands at one of its places (#1206), since its rounds don't finish.
-- A `match` in a generator's template, where the source waits or the
-  `match` chooses by a member beside it in a result that isn't taken:
-  the definition refuses a cycle through it, and both engines leave it to
-  the data (#1232). `x: match($.k, 2, pack({q: 1}, {c: 1, b: match((.c),
-  1, $.y, 1)}), {z: 1})` beside `k: integer` and `y: maybe($.x.q.b)` is
-  an `error` there, and in both engines `invalid` once `k` is 2.
-- A member that a waiting `match` could hide or leave absent, in a
-  generator's source or beside a spread: the definition refuses a cycle
-  at it, and both engines leave it to the data (#1232). In an arm, and
-  in a result that isn't taken, they also leave open the members of a
-  source whose spread holds a mark, and those of two lists that meet
-  where an element could leave one.
-- Both engines make a generator's member for an absent one of a map, and a
-  spread's template lands on one that a path leaves absent (#1330). A
-  template that reads its own place is a cycle there in both, in an arm
-  as at the top, and none in the definition.
-- Where a meet leaves a hidden value of an element that was a choice or a
-  default, both engines drop the element, and still find a cycle at the
-  written positions after it (#1299): evaluation does at the top, and the
-  search in an arm.
+**The join with ruling 144 is in the patch.** The names an `emit`'s
+table stands for have no start in the second search either, and aren't
+read whole. `tableNames` returns a map for that, with `true` only for a
+name whose body evaluation leaves as written.
 
-## Ruling 143: begun, not pushed
+**Checked with ruling 144 joined:** the whole shared spec passes in
+TypeScript, both engines build, the definition builds with every proof
+and prints exactly the rows the patch gives `def-path.tsv`, and `go vet`
+and the comment gate are clean. On its own, ruling 141 passed the shared
+spec in both engines and every TypeScript unit file, with each new line
+of `ts/src/cycle.ts` covered.
+
+**Not checked with it joined:** the Go tests, TypeScript's unit files,
+and the documentation gates.
+
+**What's left, each in an issue of its own:**
+
+- A name that a call reads as data, `pack(%c, 1)`. Below the top the
+  definition reads what leads out of it at the use, and both engines at
+  the name's own place, so they part on which neighbour closes a cycle
+  (#738).
+- A `match` in a source that chooses by a member the settled tree
+  doesn't hold yet, and one in the condition of a `filter` in a source:
+  the definition refuses a cycle through it, and both engines leave it
+  to the data (#1232).
+- A fold over a member that reads the fold's own place, `a: sum($.c)`
+  beside `c: {k: $.a}`, waits in both engines whatever the data, and is
+  an `error` in the definition (#1332). The second search could start
+  from a fold's argument too.
+- A relative path in a template inside a call's argument,
+  `maybe(pack({q: 1}, {w: .j, j: 2}))`: nothing in the definition reads
+  it, so the document is an `error`, and both engines make it (#1333).
+
+## Ruling 143: begun
 
 Ruling 143 (#1232): the cycle checks read a `match` the schema settles
 by the result it takes, so `a: match(0, 1, $.a, 2)` is `valid`, and
@@ -152,43 +235,39 @@ by the result it takes, so `a: match(0, 1, $.a, 2)` is `valid`, and
 schema's error once evaluation takes its result. A `keyed` in a
 generator's source stays as both engines read it.
 
-The work began on #1254's first commit, `e1880fdf`, and wasn't pushed.
-Its diff is the appendix. Rulings 139, 142 and 158 have since rewritten
-the walk it touches, so apply it by hand. The late search,
-`resultCycle`, already runs over every path left in a settled tree, so
-the second document is an `error` in all three. What's left to take from
-the diff:
+[`ruling-143.patch`](../sketch/rulings-in-flight/ruling-143.patch) is a
+whole build of it in all three against `2f9c5fc61`, a `main` before
+#1329 wrote the search again. So the engines' half has to be built again
+by hand, and the definition's should apply with little change.
+[`ResultTaken.lean`](../sketch/rulings-in-flight/ResultTaken.lean) holds
+its 60 cases for `spec/Oracle/`, and
+[`pull-143.md`](../sketch/rulings-in-flight/pull-143.md) the start of
+its pull request. What the patch does:
 
-- `ts/src/cycle.ts` and `go/cycle.go`: before evaluation the search
+- **The search before evaluation** (`ts/src/cycle.ts`, `go/cycle.go`)
   reads a `match` by what it chooses by alone, its subject and its
-  patterns, and leaves its results to the late search. It leaves them
-  already where anything but the document's own maps, lists, and meets
-  leads there, what a generator reads of its source aside: `RESULT` and
-  `GIVEN` (`cycleResult` and `cycleGiven` in Go) mark the two sides of a
-  choice no cycle can take both of. Once every result is left to the
-  late search, both marks go.
-- The same two files: what's left of a recursion (`RecurseVal`) reads
-  the path it came from. The definition refuses
-  `x: pack(each([1], "s"), {k: $.x.s.k})`, and both engines answer
-  `incomplete` with `recursion_unexpanded`.
-- `ts/src/val/RefVal.ts` and `go/ref.go`: a path that names its own
-  whole place counts as degenerate except while a call's arguments are
-  read (`argsnap`), and the chase for a reference cycle follows what a
-  `match` chooses by alone.
+  patterns, and leaves its results to the search of the settled tree,
+  `resultCycle`, which then runs on every settled tree. The marks that
+  keep apart what a source gives and what a result gives (`RESULT` and
+  `GIVEN`) go.
+- **What's left of a recursion** (`RecurseVal`) reads the place it
+  names. The definition refuses `x: pack(each([1], "s"), {k: $.x.s.k})`,
+  and both engines answer `incomplete` with `recursion_unexpanded`.
+- **A path that names its own whole place** is a cycle where it's read
+  (`namesOwn` in `RefVal.ts` and `ref.go`), in a trial too, so a choice,
+  a `maybe()`, or a check that tries it can't drop it.
+- **The definition moves back.** Decision 158's build declares each
+  result apart before it knows which one the schema settles the `match`
+  on. `Decls.withPathsFrom` now makes the settled calls first, and tells
+  results apart only where what's left still holds a cycle.
 
-What the ruling has to move, with the answers since ruling 139's build:
+What the ruling has to move:
 
 | Schema | The ruling | The definition | Both engines |
 |---|---|---|---|
 | `a: match(0, 1, $.a, 2)` | `valid`, `incomplete`, `valid` | as the ruling | `error` |
 | `b: match(0, 1, $.c, 2)`, `c: $.b` | `valid`, `incomplete`, `valid` | as the ruling | `error` |
 | `k: 0`, `x: match($.k, 1, $.x, 2)` | `valid`, `incomplete`, `valid` | `error` | `error` |
-
-The definition answers the third wrongly since ruling 158's build, which
-declares each result apart before it knows which one the schema settles
-the `match` on. Its repair belongs to this ruling: `Decls.withPathsFrom`
-tells results apart only where the declarations left after the settled
-calls are made still hold a cycle.
 
 Cycles through a result the data or the schema does take, which the
 definition refuses and both engines still miss, or report as the data's:
@@ -205,40 +284,77 @@ The first is a recursion the settled tree still holds, which the late
 search doesn't read. The second stands in an arm that another conflict
 drops, so no tree is left to search. The last two wait for the data.
 
-## The other rulings to build
+Two more shapes belong to it: a `match` in a spread's template that
+chooses by a member beside it (finding 353 of `admin/handover.md`), and
+a `match` in the condition of a `filter`, or in a generator's source,
+that chooses by what the settled tree doesn't hold.
 
-| Ruling | Issue | What moves |
-|---|---|---|
-| 141 | #1230 | the definition and both engines: a generator's source that reads beneath the generator's place anywhere, its members included, is a cycle; a condition in it is one since ruling 139's build |
-| 144 | #1233 | the definition: a named `emit` table is `valid` as the inline one is; both engines read a path into the node, in a named table, from the node |
-| 157 | #1246 | the definition, as above |
+## Ruling 157: not started
+
+Ruling 157 (#1246): a relative path inside a list element that a mark
+leaves out, `a: [hide({k: 1, m: .k})]`, reads the element it's written
+in, as a map's marked member does. The definition moves: it places the
+element's paths where the element stands, not at an index the list
+doesn't hold. Both engines stand.
+
+## #1303: two paths spelled alike
+
+Two relative paths, or two uses of a name, that are spelled alike but
+name different places are taken for one. So
+`x: {a: .b, b: {c: $.b}}` with `b: 1` is `recursion_unexpanded` in both
+engines, and a name used below the top, `%c = .y & integer` with
+`r: {x: %c, y: 1}` and `y: $.r.x`, can be a cycle that isn't one.
+
+[`same-spelling.patch`](../sketch/rulings-in-flight/same-spelling.patch)
+is a first form in TypeScript, on the landing branch or `main`. It
+follows a path by the place it names and a name by each use of it
+(`waysBack` in `RecurseVal.ts`, `detectRefCycle` in `RefVal.ts`). It has
+no Go twin, no rows, and no tests. Build it after ruling 168 of the
+refinement plan (#1304), which decides how each level of a recursion
+reads its path, and which wins for `..n` recursions. Two documents that
+the definition refuses and both engines leave waiting belong with it:
+
+- `x: {n: {v: integer, k?: $.x.z}, z: .n, a: .z}` with
+  `{"x": {"n": {"v": 3}, "a": {"v": 1, "k": {"v": 2}}}}`
+- `x: {n: {v: integer, k?: $.x.z}, z: .n}` with
+  `{"x": {"n": {"v": 3, "k": {"v": 2}}}}`
+
+## What merged since 2026-12-23
+
+| Pull request | What it built |
+|---|---|
+| #1280 | decision 158: a path cycle closes within one result of a waiting `match` (#1256) |
+| #1286, #1287 | a relative path that spells its own place (#1283), and defaults read where they stand (#1184, #1138, #981) |
+| #1305 | a path beside a choice reads the arm the data takes (#1288, #982, #1097) |
+| #1313, #1321, #1325 | a path in an arm, a default, or an argument that leads back; how a default reads its value (#348); a named type over the whole document (#1324) |
+| #1323 | ruling 140, a call whose argument names its own place (#1229, #1282) |
+| #1329 | ruling 139, a cycle in any arm of a choice (#1228, #1255, #1269, #1272, #1273, #1322) |
+
+What those left open, each in an issue: #1183, #1203, #1206, #1299,
+#1302, #1310, #1330, and #1331. Decisions 139, 142, and 158 say how each
+was built. This page as it stood on 2026-12-23 has more on what they
+left: `git show 774abe38e:spec/HANDOVER.md`.
 
 ## Defects filed and open
 
-- **#1245:** a copy of a marked member still waiting on a call is
-  `valid` in the definition once the copy's meet settles the call, and
-  `incomplete` in both engines.
-- **#1248:** TypeScript overflows the stack reading a `match` over a
-  path whose result is a one-step path with another argument after it,
-  inside the pinned `@tabnas/expr`, where Go answers. Keep that shape
-  out of rows until it's fixed.
-- **#1251:** an `emit` body's spread that names the piece's own member
-  is an `error` in the definition and `incomplete` in both engines.
-- **#1271:** both engines leave a `match` waiting inside
-  `deprecate(…)`, `close(…)`, `open(…)` or a mark where the data has
-  settled it.
-- **#1274:** the definition is `incomplete` on `hide(…)` or `type(…)`
-  around a whole document.
-- **#1275 is ruled, and not built:** a cycle a spread closes in one
-  result of a waiting `match` is the data's error in all three, where
-  the same member written out is the schema's. Ruling 165 of
-  `sketch/LANG-REFINEMENT-PLAN.0.md` makes it the schema's in all three.
-  In the definition a spread in a result is `Standing.waits`, and in the
-  engines the search after evaluation (`landing` in `ts/src/cycle.ts`,
-  `go/cycle.go`) reads no spread of a map.
-- **#1277:** a `match` whose pattern waits for the data takes its
-  default in the definition, where both engines wait.
-- **To file:** the last two rows of ruling 143's table.
+- **In the definition:** #1251 (an `emit` body's spread that names the
+  piece's own member), #1274 (`hide(…)` or `type(…)` around a whole
+  document), #1277 (a `match` whose pattern waits takes its default),
+  #1285 (four shapes read otherwise than in the engines), #1290 (a
+  default's parent type beside a choice with a path in it), #1194,
+  #1203, #1206, #1333, and #1074.
+- **In both engines:** #1245 (a copy of a marked member that waits on a
+  call), #1271 (a `match` inside `deprecate(…)`, `close(…)`, `open(…)`,
+  or a mark), #1284 (a relative path to nothing in a call's source),
+  #1196, #1198, #1202, #1143, #1310, #1330, #1331, and #1332.
+- **Between the engines:** #1248, TypeScript's stack on a `match` over a
+  one-step path. Write `match((.c), …)` in rows until it's mended.
+- **To file:** the list in
+  [`findings.md`](../sketch/rulings-in-flight/findings.md).
+
+A document that keeps an engine from finishing, or crashes it, never
+goes into an issue, a row, a commit, or a page like this one.
+[`SECURITY.md`](../SECURITY.md) says where it goes.
 
 ## How the work goes
 
@@ -249,34 +365,47 @@ whole shared spec, and the unit files it touches:
 ```sh
 cd go && go test -run 'TestSpec$/^def-path\.tsv:' -count=1 .
 cd ts && AONTU_SPEC_SHARES=1 node --test --test-name-pattern='(^|[ :])def-path\.tsv:' dist-test/spec.test.js
-cd ts && AONTU_SPEC_SHARES=1 node --experimental-test-coverage --test-coverage-exclude='dist-test/**' --test dist-test/spec.test.js
-cd go && go test -count=1 -coverprofile=go.cover .
-cd ts && node --test dist-test/vet.test.js dist-test/func.test.js dist-test/cli.test.js
+cd ts/dist-test && ls spec.test.js spec-share-*.test.js | xargs -P 3 -n 1 node --test
+cd go && go test -count=1 .
+cd ts && node --test dist-test/vet.test.js dist-test/func.test.js dist-test/veteval.test.js
 ```
 
-`AONTU_SPEC_SHARES=1` makes `spec.test.js` run every row, not its
-sixth. No line, branch, or block a change adds may go uncovered
-(ADR-103), and `ts/test/covcheck.test.ts` holds each
-`/* node:coverage ignore next N */` count to the end of the list it
-covers, so raise `N` when that list grows. Rebuild `ts/dist` and
-`ts/dist-test` and commit them with the source.
+`spec.test.js` and its five share files run a sixth of the rows each,
+and `AONTU_SPEC_SHARES=1` makes one file run them all. The whole shared
+spec takes three to six minutes on four cores when both engines run at
+once. Rebuild `ts/dist` and `ts/dist-test` and commit them with the
+source, and run `node ts/scripts/coverage-counts.cjs` once the rows are
+final.
+
+**Coverage** is the daily run's (ADR-103). No line, branch, or block a
+change adds may go uncovered, so start the daily workflow on the branch
+before the merge, and read its coverage and definition jobs:
+
+```sh
+gh api -X POST repos/aontu-lang/aontu/actions/workflows/daily.yml/dispatches -f ref=BRANCH
+```
+
+`ts/test/covcheck.test.ts` holds each `/* node:coverage ignore next N */`
+count to the end of the list it covers, so raise `N` when that list
+grows.
 
 **The prose gate**, for a page it covers:
 `vale --minAlertLevel=error $(node ts/scripts/gated-docs.cjs)` reports
 no error, and `node ts/scripts/vale-counts.cjs` reports the counts as
-recorded in `STYLE-GUIDE.md`, 6,095 alerts across 99 files on
-2026-12-23. It takes five to nine minutes. A new checkout needs `vale sync` first, since
-`.vale/styles/Google/` isn't committed. This page, `CHANGELOG.md`, and
-`sketch/` aren't gated.
+`STYLE-GUIDE.md` records them. It takes five to nine minutes. A new
+checkout needs `vale sync` first, since `.vale/styles/Google/` isn't
+committed. This page, `CHANGELOG.md`, and `sketch/` aren't gated.
 
 **The definition.** `cd spec && lake build` builds it, and a change to
 one oracle module rebuilds that module alone. Run one build at a time:
 one proof needs 13.5 GB (#1214).
 `lake exe oracle paths > ../test/spec/def-path.tsv` regenerates the
 path rows in about six minutes, and [this folder's README](README.md)
-lists the rest. The `def-*.tsv` files are only ever generated: each
-case gives three rows, the default mode, `noFill`, and `partial`,
-numbered on within its prefix.
+lists the rest. The `def-*.tsv` files are only ever generated: each case
+gives three rows, the default mode, `noFill`, and `partial`, numbered on
+within its prefix. With ruling 144 the definition holds 29 modules in
+`spec/Aontu/`, with 1,475 theorems, none resting on `sorry`, and its
+oracle prints 58,922 of the 78,537 rows in `test/spec/*.tsv`.
 
 **Asking the definition.** A Lean file run from `spec/` with
 `lake env lean FILE` prints any document's verdicts in the three modes,
@@ -299,7 +428,8 @@ def t1 : Val := m [("k", .integer), ("x", .select (p ["k"]) [(int 2, m [("a", .s
 **Asking the engines.** `aontu vet FILE DATA`, then with `--no-fill`
 and with `--partial`, and with `--format json` for the codes:
 `node ts/bin/aontu.js` for TypeScript, and a build of `go/cmd/aontu`
-for Go.
+for Go. Ask 0.77.1 too (`npm install aontu@0.77.1` in a folder of its
+own), since the changelog says what a release gave.
 
 **GitHub from these sessions** is REST alone, through `gh api`. Review
 threads are at `repos/aontu-lang/aontu/pulls/N/ccr/review_threads`, a
@@ -308,231 +438,29 @@ reply is a `POST` to `pulls/N/comments/ID/replies`, a merge is a `PUT`
 to `pulls/N/merge` with the head's SHA, and checks are at
 `commits/SHA/check-runs`.
 
-## Appendix: ruling 143's begun work
+## What was learned
 
-The diff against `e1880fdf`, in the TypeScript and Go sources alone.
-Rebuild `ts/dist` after applying it.
-
-<details>
-<summary>The diff</summary>
-
-```diff
-diff --git a/ts/src/cycle.ts b/ts/src/cycle.ts
-index 7e014682..4a0715ca 100644
---- a/ts/src/cycle.ts
-+++ b/ts/src/cycle.ts
-@@ -74,7 +74,7 @@ function resultCycle(ctx: any, res: Val): void {
-   const starts: string[][] = []
-   const roots = rootMaps(res)
-   positions(roots, [], starts, open)
--  const found = 0 === opened.size ? undefined : cycleIn(roots, starts, open)
-+  const found = cycleIn(roots, starts, open)
-   if (undefined !== found) {
-     makeNilErr(ctx, 'path_cycle', found.ref).path = found.path
-   }
-@@ -159,7 +159,7 @@ function edges(g: Graph, path: string[]): [any, string[]][] {
-   const out = [...reads(g, path)]
-   for (const term of termsAt(g.roots, path, g.open)) {
-     for (const source of sources(term, [])) {
--      for (const [ref, to] of refsOf(source, true)) {
-+      for (const [ref, to] of refsOf(source)) {
-         if (beneathFrom(g, path, to)) {
-           out.push([ref, path])
-         }
-@@ -174,16 +174,16 @@ function reads(g: Graph, path: string[]): [any, string[]][] {
-   const id = path.join('\u0000')
-   let out = g.reads.get(id)
-   if (undefined === out) {
--    out = termsAt(g.roots, path, g.open).flatMap((v: any) => refsOf(v, false))
-+    out = termsAt(g.roots, path, g.open).flatMap((v: any) => refsOf(v))
-     g.reads.set(id, out)
-   }
-   return out
- }
- 
- 
--function refsOf(v: any, source: boolean): [any, string[]][] {
-+function refsOf(v: any): [any, string[]][] {
-   const out: [any, string[]][] = []
--  for (const [ref, at] of unguarded(v, true, [], source)) {
-+  for (const [ref, at] of unguarded(v, true, [])) {
-     const to = target(ref, at)
-     if (undefined !== to) {
-       out.push([ref, to])
-@@ -289,7 +289,7 @@ function unwrap(v: any, open?: Open): any[] {
- // with whether a relative one still stands where it is written. Only a
- // trial's count and branches are read, so `contains` keeps its member
- // term and `rest` all but a cover's `if`, as the definition reads them.
--function unguarded(v: any, placed: boolean, out: [any, boolean][], source: boolean): [any, boolean][] {
-+function unguarded(v: any, placed: boolean, out: [any, boolean][]): [any, boolean][] {
-   if (true !== v?.isVal || true === v.isMap || true === v.isList) {
-     return out
-   }
-@@ -298,21 +298,21 @@ function unguarded(v: any, placed: boolean, out: [any, boolean][], source: boole
-     return out
-   }
-   const kids: any[] = true === v.isConstraint ? trialArgs(v) :
--    true === v.isFunc ? callArgs(v, source) :
-+    true === v.isFunc ? callArgs(v) :
-       Array.isArray(v.peg) ? v.peg : [v.peg]
-   const inner = placed && true !== v.isConstraint && true !== v.isFunc
-   for (const k of kids) {
--    unguarded(k, inner, out, source)
-+    unguarded(k, inner, out)
-   }
-   return out
- }
- 
- 
--// Which result a `match` in a source takes is evaluation's to say, so
--// there the check reads its subject alone.
--function callArgs(v: any, source: boolean): any[] {
-+// Which result a `match` takes is evaluation's to say, so the check reads
-+// its subject alone, and the result where it lands once the tree settles.
-+function callArgs(v: any): any[] {
-   const name = v.funcname()
--  return 'path' === name ? [] : source && 'match' === name ? v.peg.slice(0, 1) : v.peg
-+  return 'path' === name ? [] : 'match' === name ? v.peg.slice(0, 1) : v.peg
- }
- 
- 
-diff --git a/ts/src/val/RefVal.ts b/ts/src/val/RefVal.ts
-index 87d2fd2f..becd9827 100644
---- a/ts/src/val/RefVal.ts
-+++ b/ts/src/val/RefVal.ts
-@@ -572,7 +572,7 @@ class RefVal extends FeatureVal {
-     let pI = 0
- 
-     if (isprefixpath) {
--      let degenerate = 0 === this.path.length
-+      let degenerate = 0 === this.path.length || (pegged.length === this.path.length && true !== (ctx as any).argsnap)
-       let target: string[] = []
-       for (let i = 0; i < pegged.length && !degenerate; i++) {
-         if ('string' !== typeof pegged[i] || '' === pegged[i]) {
-@@ -907,7 +907,7 @@ class RefVal extends FeatureVal {
-         found = chase(node, ancestors)
-       }
-       else if (node.isFunc && Array.isArray(node.peg)) {
--        for (const arg of node.peg) {
-+        for (const arg of 'match' === node.funcname() ? node.peg.slice(0, 1) : node.peg) {
-           if (null != arg && arg.isRef && chase(arg, ancestors)) {
-             found = true
-             break
-diff --git a/go/cycle.go b/go/cycle.go
-index 634fe8ca..358eb362 100644
---- a/go/cycle.go
-+++ b/go/cycle.go
-@@ -84,11 +84,9 @@ func resultCycle(ctx *Ctx, res Val) {
- 	}
- 	roots := cycleRootMaps(res)
- 	starts := cyclePositions(cycleRootTerms(roots), nil, nil, open)
--	if 0 < len(opened) {
--		if found := cycleIn(roots, starts, open); nil != found {
--			n := makeNilErr(ctx, "path_cycle", found.ref, nil)
--			n.path = found.path
--		}
-+	if found := cycleIn(roots, starts, open); nil != found {
-+		n := makeNilErr(ctx, "path_cycle", found.ref, nil)
-+		n.path = found.path
- 	}
- }
- 
-@@ -171,7 +169,7 @@ func (g *cycleGraph) edges(path []string) []cycleEdge {
- 	out := append([]cycleEdge{}, g.read(path)...)
- 	for _, term := range cycleTermsAt(g.roots, path, g.open) {
- 		for _, source := range cycleSources(term, nil) {
--			for _, e := range cycleRefsOf(source, true) {
-+			for _, e := range cycleRefsOf(source) {
- 				if g.beneathFrom(path, e.to) {
- 					out = append(out, cycleEdge{e.ref, path})
- 				}
-@@ -187,16 +185,16 @@ func (g *cycleGraph) read(path []string) []cycleEdge {
- 	if !ok {
- 		out = []cycleEdge{}
- 		for _, term := range cycleTermsAt(g.roots, path, g.open) {
--			out = append(out, cycleRefsOf(term, false)...)
-+			out = append(out, cycleRefsOf(term)...)
- 		}
- 		g.reads[id] = out
- 	}
- 	return out
- }
- 
--func cycleRefsOf(v Val, source bool) []cycleEdge {
-+func cycleRefsOf(v Val) []cycleEdge {
- 	out := []cycleEdge{}
--	for _, u := range cycleUnguarded(v, true, source, nil) {
-+	for _, u := range cycleUnguarded(v, true, nil) {
- 		if to, ok := cycleTarget(u.ref, u.placed); ok {
- 			out = append(out, cycleEdge{u.ref, to})
- 		}
-@@ -356,7 +354,7 @@ type cycleRef struct {
- // with whether a relative one still stands where it is written. Only a
- // trial's count and branches are read, so `contains` keeps its member
- // term and `rest` all but a cover's `if`, as the definition reads them.
--func cycleUnguarded(v Val, placed, source bool, out []cycleRef) []cycleRef {
-+func cycleUnguarded(v Val, placed bool, out []cycleRef) []cycleRef {
- 	var kids []Val
- 	switch n := v.(type) {
- 	case *RefVal:
-@@ -364,25 +362,25 @@ func cycleUnguarded(v Val, placed, source bool, out []cycleRef) []cycleRef {
- 	case *ConstraintVal:
- 		kids, placed = cycleTrialArgs(n), false
- 	case *FuncVal:
--		kids, placed = cycleCallArgs(n, source), false
-+		kids, placed = cycleCallArgs(n), false
- 	default:
- 		kids = cycleJoined(v)
- 	}
- 	for _, k := range kids {
- 		if nil != k {
--			out = cycleUnguarded(k, placed, source, out)
-+			out = cycleUnguarded(k, placed, out)
- 		}
- 	}
- 	return out
- }
- 
--// Which result a `match` in a source takes is evaluation's to say, so
--// there the check reads its subject alone.
--func cycleCallArgs(f *FuncVal, source bool) []Val {
-+// Which result a `match` takes is evaluation's to say, so the check reads
-+// its subject alone, and the result where it lands once the tree settles.
-+func cycleCallArgs(f *FuncVal) []Val {
- 	switch {
- 	case "path" == f.name:
- 		return nil
--	case source && "match" == f.name:
-+	case "match" == f.name:
- 		return f.peg[:min(1, len(f.peg))]
- 	}
- 	return f.peg
-diff --git a/go/ref.go b/go/ref.go
-index ea09bcbb..ab09adc8 100644
---- a/go/ref.go
-+++ b/go/ref.go
-@@ -717,7 +717,7 @@ func (rv *RefVal) find(ctx *Ctx, snap bool) Val {
- 	}
- 	pegged := rv.pegged()
- 	if isPrefixPath(pegged, rv.path) && !rv.heldSelf(ctx) {
--		degenerate := 0 == len(rv.path)
-+		degenerate := 0 == len(rv.path) || (len(pegged) == len(rv.path) && !ctx.argsnap)
- 		target := make([]string, 0, len(pegged))
- 		for _, p := range pegged {
- 			seg, ok := p.(string)
-@@ -978,7 +978,11 @@ func (rv *RefVal) chaseRefCycle(ctx *Ctx, ancestors map[string]bool) bool {
- 	case *RefVal:
- 		return n.chaseRefCycle(ctx, ancestors)
- 	case *FuncVal:
--		for _, arg := range n.peg {
-+		args := n.peg
-+		if "match" == n.name {
-+			args = args[:min(1, len(args))]
-+		}
-+		for _, arg := range args {
- 			if aref, ok := arg.(*RefVal); ok && aref.chaseRefCycle(ctx, ancestors) { //coverage:ignore the alias-cycle rule refuses a cycle of paths before evaluation
- 				return true
- 			}
-```
-
-</details>
+- **Read a name where evaluation reads it.** The search for cycles read
+  a name that a call takes as data at its use, and evaluation reads it
+  at the name's own place. That made false cycles and missed real ones.
+- **A limit that turns a search's answer into "yes" makes false
+  cycles.** Past a limit, leave the way out and let evaluation find the
+  cycle, and keep the limit a flat number. One taken from the document's
+  own longest path moved answers when an unrelated member was added.
+- **Ask whether an answer turns on the order of the members.** Swapping
+  two members found #1335, which rows written in one order never would.
+- **Compare with the last release, not with `main`.** Both faults named
+  under [Start here](#start-here) were on `main` and not in 0.77.1.
+- **Two rulings can each be right and wrong together.** Ruling 141 alone
+  refused named tables, since it read the whole of a table's body where
+  it's declared. Ask each ruling's documents of the joined build.
+- **A generated row proves the definition, not the ruling.** For each
+  new family also ask the engines and 0.77.1, and read the ones that
+  part by hand.
+- **A test file can fail and exit 0.** `veteval.test.js` reads every
+  `vet` row as it loads, and a row it can't parse ends the file with no
+  failure counted and exit code 0. Look for `not ok` lines, and for the
+  number of tests that ran. In a `vet` row's expectation each `\"` is
+  written `\\"`.
+- **A failed `tsc` leaves the old `ts/dist`**, which then passes. Read
+  the compiler's output, not the tests alone.
