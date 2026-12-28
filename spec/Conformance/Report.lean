@@ -48,11 +48,24 @@ partial def choice (env : Environment) (e : Expr) : Bool :=
       | some (.defnInfo d) => !d.type.getUsedConstants.contains c && choice env d.value
       | _ => false
 
+/-- `e` only says of things that they do not hold, itself or as a definition of this library. -/
+partial def denies (env : Environment) (e : Expr) : Bool :=
+  match e with
+  | .forallE _ _ b _ | .lam _ _ b _ | .mdata _ b => b.isConstOf ``False || denies env b
+  | _ => match e.getAppFn with
+    | .const ``Not _ | .const ``Rejects _ | .const ``Fails _ => true
+    | .const ``And _ => e.getAppArgs.all (denies env)
+    | .const c _ => (`Conformance).isPrefixOf (home env c) &&
+        match env.find? c with
+        | some (.defnInfo d) => denies env d.value
+        | _ => false
+    | _ => false
+
 /-- What of a proof tells which rules hold: all of it, but where it proves an equivalence, which reads
 rules backwards, only the direction that applies them, and nothing where that offers a choice, or where
 it proves that something does not hold. -/
 partial def telling (env : Environment) (type value : Expr) : Option Expr := do
-  if [``Not, ``Rejects, ``Fails].any type.getForallBody.isAppOf || type.getForallBody.isConstOf ``False then none
+  if type.getForallBody.isConstOf ``False || denies env type.getForallBody then none
   let some (_, said) := type.getForallBody.app2? ``Iff | return value
   if choice env said then none
   else
