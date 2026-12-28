@@ -11,6 +11,11 @@ what waits on whom, and what was learned building it. It is a snapshot:
 the plan's progress notes, [`CHANGELOG.md`](../CHANGELOG.md) and the
 merged pull requests stay current, and this note does not.
 
+**A newer note comes before this one:**
+[`handover-rulings-162-169.md`](handover-rulings-162-169.md), of
+2026-12-28. The build of rulings 162 to 169 stopped there, and it says
+where each branch stands and what to do first.
+
 ## Start here: what is left
 
 0.77.1 is released, on npm and as the tags `v0.77.1` and `go/v0.77.1`,
