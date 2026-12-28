@@ -37,6 +37,7 @@
 #   not absence: a reference that has not resolved YET is not a
 #   reference to nothing, and `maybe` fires only once the model has
 #   settled -- the staging every constructor in the language uses.
+#rules:Fault.path,GenerationRule.absence,GeneratorRule.maybe,GeneratorRule.maybeNot,GeneratorRule.unread
 maybe-present	canon	a:1\nb:maybe($.a)	{"a":1,"b":1}
 maybe-missing-canon	canon	b:maybe($.gone)	{"b":maybe()}
 maybe-missing-gen	gens	a:1\nb:maybe($.gone)	{"a":1}

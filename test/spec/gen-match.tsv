@@ -14,6 +14,7 @@
 # match maps a value to another value, and under `v & r` every arm
 # whose result is not already a `v` would be a contradiction — the
 # design's own example among them (see the register, G8.2 departures).
+#rules:Arms,GeneratorRule.matchNone,GeneratorRule.matchOpen,GeneratorRule.match_,Ranges.every,Ranges.value,Shares.part,Shares.whole
 match-first-arm	gens	t:small\nz:match($.t,small,{cpu:1},large,{cpu:8},{cpu:2})\n	{"t":"small","z":{"cpu":1}}
 match-second-arm	gens	t:large\nz:match($.t,small,{cpu:1},large,{cpu:8},{cpu:2})\n	{"t":"large","z":{"cpu":8}}
 match-default	gens	t:mid\nz:match($.t,small,{cpu:1},large,{cpu:8},{cpu:2})\n	{"t":"mid","z":{"cpu":2}}

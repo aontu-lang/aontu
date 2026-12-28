@@ -18,6 +18,7 @@
 # Reaching that state takes data that never settles (`1+true` below is
 # the stuck operation budget.tsv uses), because a generator whose data
 # settles fires.
+#rules:GeneratorRule.noSource,GeneratorRule.pack,GeneratorRule.packKeyNot
 pack-list	gens	n:[a,b,c]\nd:pack($.n,{x:1})\n	{"d":{"a":{"x":1},"b":{"x":1},"c":{"x":1}},"n":["a","b","c"]}
 pack-list-canon	canon	n:[a,b]\nd:pack($.n,{x:1})\n	{"d":{"a":{"x":1},"b":{"x":1}},"n":["a","b"]}
 pack-map	gens	m:{b:1,a:2}\nd:pack($.m,{x:1})\n	{"d":{"a":{"x":1},"b":{"x":1}},"m":{"a":2,"b":1}}

@@ -15,6 +15,7 @@
 # same question `match` and `filter` ask, answered the same way. A
 # table of one may be written as the template map itself, told apart
 # by kind.
+#rules:Fills.mk,GeneratorRule.emit,GeneratorRule.emitNone,GeneratorRule.emitNot,Makes.splice,Table.call,Table.list,Table.name,Table.one
 emit-dispatch	gens	s:[{k:sqs,p:'a:1'},{k:http,u:'/x'}]\no:emit($.s,[{match:{k:sqs},body:['L:'+.p]},{match:{k:http},body:['S:'+.u]}])\n	{"o":["L:a:1","S:/x"],"s":[{"k":"sqs","p":"a:1"},{"k":"http","u":"/x"}]}
 emit-first-match-wins	gens	s:[{k:sqs}]\no:emit($.s,[{match:{},body:[first]},{match:{k:sqs},body:[second]}])\n	{"o":["first"],"s":[{"k":"sqs"}]}
 emit-table-one-map	gens	s:[{k:sqs}]\no:emit($.s,{match:{k:sqs},body:[one]})\n	{"o":["one"],"s":[{"k":"sqs"}]}

@@ -12,6 +12,7 @@
 # `key(0)` is the key `k` answered. Children whose keys collide unify.
 #
 # The plan's two idioms: a map keyed by a field, and by two joined.
+#rules:GeneratorRule.packKey,GeneratorRule.packKeyNot
 pack-key-field	gen	xs: [{ns: a, name: web, port: 80}, {ns: b, name: db, port: 5432}]\nbyname: pack($.xs, _, at(_, name))	{"byname":{"db":{"name":"db","ns":"b","port":5432},"web":{"name":"web","ns":"a","port":80}},"xs":[{"name":"web","ns":"a","port":80},{"name":"db","ns":"b","port":5432}]}
 pack-key-field-canon	canon	xs: [{name: web, port: 80}, {name: db, port: 5432}]\nbyname: pack($.xs, _, at(_, name))	{"byname":{"db":{"name":"db","port":5432},"web":{"name":"web","port":80}},"xs":[{"name":"web","port":80},{"name":"db","port":5432}]}
 pack-key-two-fields	gen	xs: [{ns: a, name: web, port: 80}, {ns: b, name: db, port: 5432}]\nports: pack($.xs, at(_, port), at(_, ns) + "/" + at(_, name))	{"ports":{"a/web":80,"b/db":5432},"xs":[{"name":"web","ns":"a","port":80},{"name":"db","ns":"b","port":5432}]}

@@ -34,6 +34,7 @@
 #
 #   THE MEMBERS ARE GENERATION'S. A hidden child and an unfilled
 #   optional are not members, the rule every bag reader follows.
+#rules:Fn.Answers.sort,Fn.Default.sortDirection,Fn.Default.sortKey,OneMeasure,Ordered
 sort-numbers	canon	x:sort([3,1,2])	{"x":[1,2,3]}
 sort-text	canon	x:sort([c,a,b])	{"x":["a","b","c"]}
 sort-map-members	canon	x:sort({b:2,c:3,a:1})	{"x":[1,2,3]}

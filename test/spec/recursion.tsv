@@ -15,6 +15,7 @@
 # Every expectation was obtained by the parity probe (AGENTS.md).
 #
 # --- The linked list (BUGS.md §52 regime 1, inverted) ----------------
+#rules:GenerationRule.unmet,Target.Recursive,Unmet
 list-depth-0	gens	Node: hide({v: integer, next?: $.Node})\nt: $.Node & {v: 1}	{"t":{"v":1}}
 list-depth-1	gens	Node: hide({v: integer, next?: $.Node})\nt: $.Node & {v: 1, next: {v: 2}}	{"t":{"next":{"v":2},"v":1}}
 list-depth-2	gens	Node: hide({v: integer, next?: $.Node})\nt: $.Node & {v: 1, next: {v: 2, next: {v: 3}}}	{"t":{"next":{"next":{"v":3},"v":2},"v":1}}

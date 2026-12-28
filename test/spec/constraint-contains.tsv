@@ -9,6 +9,7 @@
 # agreed answer.
 #
 # Canon: a count of at least one is not written; the atom once, sorted.
+#rules:TrialRule.contains,TrialRule.containsNone,TrialRule.containsOne
 contains-canon-the-default-count	canon	a: contains(number)	{"a":contains(number)}
 contains-canon-at-least-one-is-the-default	canon	a: contains(number, min(1))	{"a":contains(number)}
 contains-canon-a-point-count	canon	a: contains(number, 2)	{"a":contains(number,2)}

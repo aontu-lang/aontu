@@ -24,6 +24,7 @@
 # as JSON.
 #
 # Every expectation was obtained by the parity probe (AGENTS.md).
+#rules:MarkRule.graph,Setting.Declares.acyclic,Setting.Declares.inverse,Setting.Edge,Setting.GraphHolds
 no-relations-declared	relation	a: {dependsOn: relate() & [path($.b)]}\nb: {}	{"verdict":"pass","findings":[]}
 relation-declared-nothing-asked	relation	a: {dependsOn: relate() & [path($.b)]}\nb: {}\nc: {}	{"verdict":"pass","findings":[]}
 

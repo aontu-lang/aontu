@@ -1,5 +1,6 @@
 # Variables ($name) resolved from the runner-provided vars: foo=11, bar="hello", flag=true, obj={x:1}.
 # Columns: name<TAB>mode<TAB>src<TAB>expect ; mode: canon|gen|err
+#rules:ReferenceRule.var
 int	gen	a:$foo	{"a":11}
 str	gen	a:$bar	{"a":"hello"}
 bool	gen	a:$flag	{"a":true}

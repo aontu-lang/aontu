@@ -10,6 +10,7 @@
 # THE ELEMENT IS THE TEMPLATE, with `_` the source child. `each` would
 # have met the child into it; `each` writes the template and nothing
 # else, which is what makes it a construction rather than a bound.
+#rules:GeneratorRule.each,GeneratorRule.members,Hands.value,Lists.mk,Makes.item
 each-list	gens	o:each([a,b],{n:_})\n	{"o":[{"n":"a"},{"n":"b"}]}
 each-replaces-not-meets	gens	o:each([{a:1}],{b:2})\n	{"o":[{"b":2}]}
 each-meets-with-the-hole-by-contrast	gens	o:each([{a:1}],_ & {b:2})\n	{"o":[{"a":1,"b":2}]}

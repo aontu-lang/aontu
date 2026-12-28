@@ -8,6 +8,7 @@
 # engines' agreed answer.
 #
 # Canon: the arguments as written; the atom once, atoms canon-sorted.
+#rules:TrialRule.whenElse,TrialRule.whenPass,TrialRule.whenThen
 when-canon-a-then	canon	a: when(string, "a")	{"a":when(string,"a")}
 when-canon-an-else	canon	a: when(string, "a", min(0))	{"a":when(string,"a",min(0))}
 when-canon-one-atom-once	canon	a: when(string, "a") & when(string, "a")	{"a":when(string,"a")}

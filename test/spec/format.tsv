@@ -11,6 +11,7 @@
 # Every expectation is both engines' agreed answer.
 #
 # Canon: formats sorted by their argument and written once, after `re`.
+#rules:Atom.Written.format
 format-canon-a-name	canon	a: format("date")	{"a":format("date")}
 format-canon-a-grammar	canon	a: format("v = 1*DIGIT")	{"a":format("v = 1*DIGIT")}
 format-canon-sorted-and-once	canon	a: format("uuid") & format("date") & format("uuid")	{"a":format("date")&format("uuid")}

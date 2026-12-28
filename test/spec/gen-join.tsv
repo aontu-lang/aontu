@@ -20,6 +20,7 @@
 # a map -- `each`'s order and `pick`'s, and for the same reason.
 
 # ---- the shape ----
+#rules:Data.Text.bool,Data.Text.num,Data.Text.spelled,Fn.Answers.join,Fn.Default.join
 join-list-sep	gens	o:join([a,b,c],"-")\n	{"o":"a-b-c"}
 join-single	gens	o:join([x],",")\n	{"o":"x"}
 join-multichar-sep	gens	o:join([a,b],", ")\n	{"o":"a, b"}

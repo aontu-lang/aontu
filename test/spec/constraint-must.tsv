@@ -10,6 +10,7 @@
 # byte-identical output.
 # Columns: name<TAB>mode<TAB>src<TAB>expect ; modes: canon|gen|err|errc
 
+#rules:TrialRule.must
 must-basic	gen	a:must("gold"|"silver","tier must be a support tier name") a:gold	{"a":"gold"}
 must-reject-code	errc	a:must("gold"|"silver","tier must be a support tier name") a:lead	must
 must-reject-message	err	a:must("gold"|"silver","tier must be a support tier name") a:lead	tier must be a support tier name

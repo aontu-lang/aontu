@@ -14,6 +14,7 @@
 # Columns: name<TAB>mode<TAB>src<TAB>expect
 
 # --- maps and lists: descend, carry shape, lift the spread ---
+#rules:Alt.Lifts.parts,Data.Domain,Data.Parent,Part.Lifts.bound,Part.Lifts.check,Part.Lifts.constrained,Part.Lifts.kind,Part.Lifts.leaf,Part.Lifts.list,Part.Lifts.map,Part.Lifts.scalar,Part.Lifts.seal,PreferenceRule.super
 super-map-canon	canon	x:super({a:1,b?:c})	{"x":{"a":integer,"b"?:string}}
 super-map-spread-canon	canon	x:super({&:integer,a:1})	{"x":{&:number,"a":integer}}
 super-map-empty-canon	canon	x:super({})	{"x":{}}

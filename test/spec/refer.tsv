@@ -21,6 +21,7 @@
 # written.
 #
 # Columns: name<TAB>mode<TAB>src<TAB>expect
+#rules:Addr.Leads,Data.Links.addr,Linked.done,Linked.send,MarkRule.relate,Setting.Link,Setting.Sends.link
 link-not-embedding	gens	a: {port:8080}\nb: relate() & path($.a)	{"a":{"port":8080},"b":"$.a"}
 link-vs-plain-ref	gens	a: {port:8080}\nb: $.a	{"a":{"port":8080},"b":{"port":8080}}
 link-inside-a-node	gens	a: {ports: {http: 80}}\nb: relate() & path($.a.ports.http)	{"a":{"ports":{"http":80}},"b":"$.a.ports.http"}

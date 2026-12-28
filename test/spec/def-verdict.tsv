@@ -31,6 +31,7 @@
 # (exactNumbers) its exact value, within the exactness budget, and otherwise
 # the double nearest it, a whole number no double holds and one beyond the
 # double's range refused, so the data is invalid.
+#rules:Mode.Complete,Setting.Refuses,Vet.error,Vet.incomplete
 e0	verdict	v: (min(5)) & (max(3))	v: 1	{"verdict":"error"}
 e1	verdict	v: (min(5)) & (max(3))	v: 1	{"verdict":"error","opts":{"noFill":true}}
 e2	verdict	v: (min(5)) & (max(3))	v: 1	{"verdict":"error","opts":{"partial":true}}

@@ -23,6 +23,7 @@
 # a check on that claim as on the feature.
 #
 # Every expectation was obtained by running BOTH engines and diffing.
+#rules:Binds.own,Binds.taken,Declares,ReferenceRule.name,ReferenceRule.nameNone
 alias-basic	gens	%foo = 1\na: %foo	{"a":1}
 # ORDER INDEPENDENCE, for exactly the reason paths have it: the
 # reference stays unresolved and the fixpoint settles it over passes,

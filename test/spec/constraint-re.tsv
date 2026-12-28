@@ -7,6 +7,7 @@
 # re(p) admits a string matching p. Matching is UNANCHORED -- a match
 # anywhere in the string admits it -- so anchor with ^ and $ to mean the
 # whole string.
+#rules:Atom.Written.re,Data.Spells.str
 re-match	gen	a:re("^[a-z]+$") a:hello	{"a":"hello"}
 re-match-gens	gens	a:re("^[a-z]+$") a:hello	{"a":"hello"}
 re-unanchored	gen	a:re("el") a:hello	{"a":"hello"}

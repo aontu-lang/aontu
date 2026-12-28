@@ -7,6 +7,7 @@
 # integral gap applies. Every expectation is both engines' agreed answer.
 #
 # --- canon: the residual -----------------------------------------------
+#rules:Atom.Written.mulof
 mulof-canon	canon	a: mulof(2)	{"a":mulof(2)}
 mulof-canon-divisors-sort	canon	a: mulof(3) & mulof(2)	{"a":mulof(2)&mulof(3)}
 mulof-canon-one-value-once	canon	a: mulof(2) & mulof(2.0) & mulof(0d2)	{"a":mulof(2)}

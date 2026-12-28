@@ -7,6 +7,7 @@
 # len(c) constrains the SIZE: a string's length in code points, a list's
 # element count, a map's entry count. Its argument is any integer-domain
 # constraint, so the count atom reuses the numeric algebra recursively.
+#rules:Atom.Written.unique,Data.Size.list,Data.Size.map,Data.Size.str,TrialRule.len
 length-exact-list	gen	a:len(3) a:[1,2,3]	{"a":[1,2,3]}
 length-exact-list-gens	gens	a:len(3) a:[1,2,3]	{"a":[1,2,3]}
 length-window-list	gen	a:len(min(2)&max(5)) a:[1,2,3]	{"a":[1,2,3]}

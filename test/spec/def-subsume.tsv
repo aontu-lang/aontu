@@ -18,6 +18,7 @@
 # its extensions, path every path value, and string none. String bounds under
 # string and string & empty() follow in rows ks0 on: each is above a bound that
 # no path's spelling reaches, string where the bound refuses "" too.
+#rules:Le,Profile.Agrees,Setting.DefaultsAgree,Setting.Le,Subsumption.Permitted.subsumes,Subsumption.Permitted.undecided
 s0	subsumption	v: any	v: any	{"verdict":["subsumes","undecided"],"opts":{"profile":"values"}}
 s1	subsumption	v: any	v: nil	{"verdict":["subsumes","undecided"],"opts":{"profile":"values"}}
 s2	subsumption	v: any	v: integer	{"verdict":["subsumes","undecided"],"opts":{"profile":"values"}}

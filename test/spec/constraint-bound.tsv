@@ -14,6 +14,7 @@
 # leaf the author wrote (lazy endpoints); same-point endpoints keep
 # the tower-lowest spelling; at the same point an OPEN bound is the
 # tighter one.
+#rules:AtMost.num,Atom.Written.bound,Atom.Written.neq,Atom.Written.neqList,Data.Comparable.num
 bound-min-basic	canon	a:integer&min(0)	{"a":integer&min(0)}
 bound-order-independence	canon	a:min(0)&max(10)	{"a":min(0)&max(10)}
 bound-order-independence-rev	canon	a:max(10)&min(0)	{"a":min(0)&max(10)}

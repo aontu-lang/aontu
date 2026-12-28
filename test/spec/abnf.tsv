@@ -18,6 +18,7 @@
 #
 # Every expectation was obtained by running BOTH engines and requiring
 # agreement.
+#rules:Atom.Written.grammar,Fn.Answers.parse
 abnf-answers-the-grammar-source	gens	G: abnf("v = 1*d\\nd = %x30-39\\n")	{"G":"v = 1*d\\nd = %x30-39\\n"}
 parse-answers-the-ast	gens	G: abnf("v = 1*d\\nd = %x30-39\\n")\na: parse($.G, "12")	{"G":"v = 1*d\\nd = %x30-39\\n","a":{"kids":[{"kids":[],"rule":"d","src":"1"},{"kids":[],"rule":"d","src":"2"}],"rule":"v","src":"12"}}
 parse-single-leaf	gens	G: abnf("v = 1*d\\nd = %x30-39\\n")\na: parse($.G, "7")	{"G":"v = 1*d\\nd = %x30-39\\n","a":{"kids":[{"kids":[],"rule":"d","src":"7"}],"rule":"v","src":"7"}}

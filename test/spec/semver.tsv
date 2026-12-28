@@ -24,6 +24,7 @@
 # query and subsume: name<TAB>mode<TAB>src<TAB>second<TAB>expect
 
 # --- The call --------------------------------------------------------
+#rules:CallRule.kind,Fn.Answers.typed
 call	gens	v: semver("1.2.3")	{"v":"1.2.3"}
 call-canon	canon	v: semver("1.2.3")	{"v":semver("1.2.3")}
 call-prerelease-and-build	gens	v: semver("1.0.0-alpha.1+exp.sha.5114f85")	{"v":"1.0.0-alpha.1+exp.sha.5114f85"}

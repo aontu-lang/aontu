@@ -1,4 +1,5 @@
 # Marks (type/hide functions) and top-level expressions. Columns: name<TAB>mode<TAB>src<TAB>expect
+#rules:MarkRule.copy,MarkRule.hide,MarkRule.type
 type-num	gens	type(1) & number	null
 type-num2	gens	number & type(42)	null
 type-str	gens	type(hello) & string	null

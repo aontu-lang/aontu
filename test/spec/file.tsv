@@ -1,5 +1,6 @@
 # File/source resolution (@"file"). __FIXTURES__ is replaced by the abs test/spec/files dir.
 # Columns: name<TAB>mode<TAB>src<TAB>expect ; mode: canon|gen|err
+#rules:File.Formed,ReferenceRule.load,Setting.Uses.entry,Setting.Uses.load
 load-top	gen	@"__FIXTURES__/foo.aontu"	{"f":11}
 load-nested	gen	a:@"__FIXTURES__/foo.aontu"	{"a":{"f":11}}
 # Colon-chain (nested-path) key whose value is a bare @"file" import.

@@ -31,6 +31,7 @@
 # Columns: name<TAB>mode<TAB>src<TAB>expect
 
 # --- Capture ---------------------------------------------------------
+#rules:Data.Size.addr,ReferenceRule.capture,ReferenceRule.captureNot,ReferenceRule.computed,ReferenceRule.pathKind,Val.Captures.file
 capture-absolute	gens	a:{b:1} d: path($.a.b)	{"a":{"b":1},"d":"$.a.b"}
 capture-relative	gens	x: {auth:{p:1}, dep: path(.auth)}	{"x":{"auth":{"p":1},"dep":".auth"}}
 capture-parent-step	gens	x: {auth:{}, b:{dep: path(..auth)}}	{"x":{"auth":{},"b":{"dep":"..auth"}}}

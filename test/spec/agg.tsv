@@ -48,6 +48,7 @@
 # `sum($.a)`). That is pre-existing frame prose -- `upper($.a)` diverges
 # the same way and predates this family -- and no row pins it.
 
+#rules:Data.Bag.list,Data.Bag.map,Data.Projects,FirstOf,Fn.Answers.extreme,Fn.Answers.pick,Fn.Answers.sum,OneMeasure,Sums.cons,Sums.nil
 agg-sum-list	canon	x:sum([1,2,3])	{"x":6}
 agg-sum-empty	canon	x:sum([])	{"x":0}
 agg-sum-map	canon	x:sum({a:1,b:2,c:3})	{"x":6}

@@ -1,4 +1,5 @@
 # References ($.a.b absolute paths). Columns: name<TAB>mode<TAB>src<TAB>expect ; mode: canon|gen|err
+#rules:Path.Names.file,Path.Names.up,ReferenceRule.key,ReferenceRule.path,Step.Spells.nil,Step.Spells.text
 basic	gen	a:1 b:$.a	{"a":1,"b":1}
 basic-canon	canon	a:1 b:$.a	{"a":1,"b":1}
 fanout	gen	src:42\na:$.src\nb:$.src\nc:$.src	{"src":42,"a":42,"b":42,"c":42}

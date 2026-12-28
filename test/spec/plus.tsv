@@ -1,4 +1,5 @@
 # Plus operator (+) and parenthesised grouping. Columns: name<TAB>mode<TAB>src<TAB>expect
+#rules:Fn.Answers.plus,Fn.Answers.plusText
 int-add	gen	x:1+2	{"x":3}
 int-add3	gen	x:1+2+3	{"x":6}
 num-add	gen	x:1.5+2	{"x":3.5}

@@ -1,3 +1,4 @@
 # Spread cases salvaged from the perf0 branch (spread-move.tsv).
 # Columns: name<TAB>mode<TAB>src<TAB>expect ; mode: gen
+#rules:MarkRule.move,Setting.Sends.move
 spread-move-1	gen	x:{&:{y:1,k:key()}} x:a:z:2 x:c:move($.x.a)	{"x":{"c":{"z":2,"y":1,"k":"c"}}}

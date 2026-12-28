@@ -10,6 +10,7 @@
 #
 # Canon renders the call back reparseably and outermost, after
 # deprecate(); each record holds every key's next value.
+#rules:MarkRule.record,MarkRule.recordNot
 meta-canon-one-record	canon	a: meta(number, {title: "n"})	{"a":meta(number,{"title":"n"})}
 meta-canon-keys-sort	canon	a: meta(1, {title: "t", description: "d", comment: "c"})	{"a":meta(1,{"comment":"c","description":"d","title":"t"})}
 meta-canon-an-empty-record-is-the-value	canon	a: meta(1, {})	{"a":1}

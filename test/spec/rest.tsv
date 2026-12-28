@@ -9,6 +9,7 @@
 # Every expectation is both engines' agreed answer.
 #
 # Canon: covers sorted by canon and written once; a conflicting trial is nil.
+#rules:Cover.Evaluates,Cover.Reads.key,Cover.Reads.member,Cover.Reads.whole,TrialRule.rest
 rest-canon-closes	canon	a: rest(nil)	{"a":rest(nil)}
 rest-canon-covers-sort	canon	a: rest(nil, {keys: "b"}, {keys: "a"})	{"a":rest(nil,{"keys":"a"},{"keys":"b"})}
 rest-canon-one-cover-once	canon	a: rest(nil, {keys: "a"}, {keys: "a"})	{"a":rest(nil,{"keys":"a"})}

@@ -4,6 +4,7 @@
 # sketch/LANG-REFINEMENT-PLAN.0.md, rulings 1 to 4). Each expectation is
 # what both engines answer. Columns: name<TAB>mode<TAB>src<TAB>expect.
 # A field of each member, keys kept.
+#rules:Alt.FromEnd,Alt.Names,Data.SpellsKey.integer,Data.SpellsKey.str,Fault.at_,GeneratorRule.atKeyNot,GeneratorRule.atNone,GeneratorRule.at_
 at-field-keys-kept	gen	svc: {a: {port: 1, cfg: {x: 1}}, b: {port: 2, cfg: {x: 2}}}\nports: pack($.svc, at(_, port))\ncfgs: pack($.svc, at(_, cfg))	{"cfgs":{"a":{"x":1},"b":{"x":2}},"ports":{"a":1,"b":2},"svc":{"a":{"cfg":{"x":1},"port":1},"b":{"cfg":{"x":2},"port":2}}}
 at-field-of-list-members	gen	xs: [{name: web}, {name: db}]\nout: each($.xs, {n: at(_, name)})	{"out":[{"n":"web"},{"n":"db"}],"xs":[{"name":"web"},{"name":"db"}]}
 at-field-bare-template	gen	xs: [{name: web}, {name: db}]\nout: each($.xs, at(_, name))	{"out":["web","db"],"xs":[{"name":"web"},{"name":"db"}]}

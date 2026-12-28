@@ -6,6 +6,7 @@
 # the top of the path, are refused as index_not_position; an up that is
 # not an integer is refused as func_arg. Each expectation is what both
 # engines answer. Columns: name<TAB>mode<TAB>src<TAB>expect.
+#rules:Level,ReferenceRule.index,ReferenceRule.indexNot,ReferenceRule.levelNot
 index-own-position	gen	x: [a, b, index(0)]	{"x":["a","b",2]}
 index-default-is-the-parent	gen	x: [{p: index()}, {p: index()}]	{"x":[{"p":0},{"p":1}]}
 index-one-is-the-default	gen	x: [{p: index(1)}, {p: index(1)}]	{"x":[{"p":0},{"p":1}]}

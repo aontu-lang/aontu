@@ -9,6 +9,7 @@
 # values" and "Types are closed").
 #
 # Columns: name<TAB>mode<TAB>source<TAB>expect
+#rules:Alt.Bars,Alt.Held,SealRule.bare,SealRule.clash,SealRule.close,SealRule.held,SealRule.open_,SealRule.within,SealRule.withinNot,Val.SealClash
 close-reaches-nested-map	errc	a: close({x: {y: 1}})\na: {x: {z: 2}}	closed
 close-reaches-nested-list	errc	a: close({x: [1]})\na: {x: [1, 2]}	closed
 close-narrows-nested	gens	a: close({x: {y: integer}})\na: {x: {y: 2}}	{"a":{"x":{"y":2}}}

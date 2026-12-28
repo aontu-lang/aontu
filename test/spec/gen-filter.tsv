@@ -13,6 +13,7 @@
 # The condition is an ordinary value, so the constraint atoms compose
 # with it for free — `min(2)`, `{x:min(2)}` — and a failing child is an
 # ANSWER (dropped, silently), never an error.
+#rules:GeneratorRule.filter,GeneratorRule.noSource
 filter-map-already-satisfies	gens	s:{a:{debug:true,p:1},b:{p:2}}\nd:filter($.s,{debug:true})\n	{"d":{"a":{"debug":true,"p":1}},"s":{"a":{"debug":true,"p":1},"b":{"p":2}}}
 filter-map-canon	canon	s:{a:{debug:true,p:1},b:{p:2}}\nd:filter($.s,{debug:true})\n	{"d":{"a":{"debug":true,"p":1}},"s":{"a":{"debug":true,"p":1},"b":{"p":2}}}
 filter-list-kind	gens	l:[1,2,3,x]\nd:filter($.l,integer)\n	{"d":[1,2,3],"l":[1,2,3,"x"]}
