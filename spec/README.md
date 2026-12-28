@@ -85,7 +85,7 @@ In reading order, as [`Aontu.lean`](Aontu.lean) lists them:
 | [`Document`](Aontu/Document.lean) | when a document can be used, its links and declared relations, and its output |
 | [`Order`](Aontu/Order.lean) | when one document is an instance of another, and what `subsume` may answer |
 | [`Vet`](Aontu/Vet.lean) | the verdict on data, and what an implementation may answer |
-| [`Examples`](Aontu/Examples.lean) | ten documents, each with a proof of what the rules derive |
+| [`Examples`](Aontu/Examples.lean) | eight documents, each with a proof of what the rules derive |
 
 ## What it cites
 

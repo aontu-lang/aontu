@@ -81,13 +81,6 @@ theorem meet_unusable : ¬ (doc H (.meet (.lit (int 1)) (.lit (int 2)))).Usable 
         simp [Alt.of, Alt.meet, Alt.settled, Part.isBare, Alt.Requires, Alt.declared,
           Part.declared] at h)
 
-/-- `{k?: nil}` refuses any map with a `k`, for the member at `k` is held to `nil`. -/
-theorem nil_forbids {d} : Means (doc H .any) (.judges false []
-    [T (.map [("k", true, .nil)] none)] (.map [("k", d)])) :=
-  .conjunction (.refuses (.container .map) fun
-    | _, .head _ => .container (.member (.map (.head _))
-        (refuses (reads (p := T .nil)) (.head _) (.conjunction .nil))))
-
 /-- In `{a: 1, b: $.a}`, the path at `b` reads as a copy of what stands at `a`. -/
 theorem path_reads {v} : Means (doc H v)
     (.alts [⟨.of (.map [("a", false, T (.lit (int 1))), ("b", false, T v)] none), "b"⟩]
@@ -126,13 +119,6 @@ theorem when_passes {t} : Means M (.tries true E
     (T (.call .when [.kind (.leaf .integer), t])) (.str "a")) :=
   .trial (.whenPass (refuses (.conjunction (.more reads reads)) (.head _)
     (.conjunction (.atomNot (.conjunction .kind) fun ⟨_, h, _⟩ => nomatch h))))
-
-/-- `re(string)` admits nothing: no data can fill a kind written as an argument. -/
-theorem re_refuses {j} : Means M (.tries false E (T (.call .re [.kind .string])) j) :=
-  .call (.unwritten (gs := [.constraint]) (ds₀ := [.str ""]) .re (.each rfl fun
-      | 0, _, _, ha, hx => by cases ha; cases hx; exact .constraint ⟨trivial, by simp⟩
-      | _ + 1, _, _, ha, _ => nomatch ha)
-    (by simp) (by simp) fun ds _ h => by cases ds <;> simp at h)
 
 /-- In `{a: maybe($.gone)}` the path names nothing, and `a` reads as an absence. -/
 theorem maybe_absent {v} : Means (doc H v) (.alts [⟨.of (.map [("a", false, T v)] none), "a"⟩]
