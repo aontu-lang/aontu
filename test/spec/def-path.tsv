@@ -1564,7 +1564,7 @@ mb56	verdict	"b": maybe(($.gone) | (1))	{}	{"verdict":"valid","opts":{"partial":
 mb57	verdict	"b": maybe(($.gone) | (1))	{"b": 2}	{"verdict":"invalid"}
 mb58	verdict	"b": maybe(($.gone) | (1))	{"b": 2}	{"verdict":"invalid","opts":{"noFill":true}}
 mb59	verdict	"b": maybe(($.gone) | (1))	{"b": 2}	{"verdict":"invalid","opts":{"partial":true}}
-mb60	verdict	"b": maybe((1) & (2))	{}	{"verdict":"error"}
+mb60	verdict	"b": maybe((1) & (2))	{}	{"verdict":"error"}	rules:Fault.fine,Fault.meet,Val.Forgivable
 mb61	verdict	"b": maybe((1) & (2))	{}	{"verdict":"error","opts":{"noFill":true}}
 mb62	verdict	"b": maybe((1) & (2))	{}	{"verdict":"error","opts":{"partial":true}}
 mb63	verdict	"b": maybe($.x.y), "x": {"y"?: 1}	{}	{"verdict":"valid"}
@@ -1600,7 +1600,7 @@ mb92	verdict	"b": add(1, maybe($.gone))	{}	{"verdict":"valid","opts":{"partial":
 mb93	verdict	"b": each(maybe($.gone), {"t": _})	{}	{"verdict":"valid"}
 mb94	verdict	"b": each(maybe($.gone), {"t": _})	{}	{"verdict":"valid","opts":{"noFill":true}}
 mb95	verdict	"b": each(maybe($.gone), {"t": _})	{}	{"verdict":"valid","opts":{"partial":true}}
-mb96	verdict	"b": (maybe($.gone)) | (1)	{}	{"verdict":"incomplete"}
+mb96	verdict	"b": (maybe($.gone)) | (1)	{}	{"verdict":"incomplete"}	rules:GenerationRule.mixed
 mb97	verdict	"b": (maybe($.gone)) | (1)	{}	{"verdict":"incomplete","opts":{"noFill":true}}
 mb98	verdict	"b": (maybe($.gone)) | (1)	{}	{"verdict":"valid","opts":{"partial":true}}
 mb99	verdict	"b": (maybe($.gone)) | (1)	{"b": 1}	{"verdict":"valid"}
@@ -2290,7 +2290,7 @@ bt17	verdict	"k": integer, "x": emit([1], {"match": any, "body": [match($.k, 1, 
 # A cycle any result of a `match` the data decides closes is the schema's
 # error, whatever the data takes (ruling 142), in rows wc0 on; a `match` the
 # schema settles, one a result holds among them, stands for the result it takes.
-wc0	verdict	"k": integer, "x": match($.k, 2, {"a": $.y}, {"a": 1}), "y": $.x.a	{}	{"verdict":"error"}
+wc0	verdict	"k": integer, "x": match($.k, 2, {"a": $.y}, {"a": 1}), "y": $.x.a	{}	{"verdict":"error"}	rules:Setting.Decides.none,Setting.Decides.take
 wc1	verdict	"k": integer, "x": match($.k, 2, {"a": $.y}, {"a": 1}), "y": $.x.a	{}	{"verdict":"error","opts":{"noFill":true}}
 wc2	verdict	"k": integer, "x": match($.k, 2, {"a": $.y}, {"a": 1}), "y": $.x.a	{}	{"verdict":"error","opts":{"partial":true}}
 wc3	verdict	"k": integer, "x": match($.k, 2, {"a": $.y}, {"b": 1}), "y": $.x.a	{"k": 1}	{"verdict":"error"}
@@ -8366,7 +8366,7 @@ nl74	verdict	"x"?: (nil) & (len(any))	{"x": 1}	{"verdict":"invalid","opts":{"par
 nl75	verdict	"x"?: (len(any)) & (nil)	{}	{"verdict":"valid"}
 nl76	verdict	"x"?: (len(any)) & (nil)	{}	{"verdict":"valid","opts":{"noFill":true}}
 nl77	verdict	"x"?: (len(any)) & (nil)	{}	{"verdict":"valid","opts":{"partial":true}}
-nl78	verdict	"x": (nil) & (len(any))	{}	{"verdict":"invalid"}
+nl78	verdict	"x": (nil) & (len(any))	{}	{"verdict":"invalid"}	rules:Setting.Nils.here,Setting.Nils.member
 nl79	verdict	"x": (nil) & (len(any))	{}	{"verdict":"invalid","opts":{"noFill":true}}
 nl80	verdict	"x": (nil) & (len(any))	{}	{"verdict":"invalid","opts":{"partial":true}}
 nl81	verdict	"x"?: (type(nil)) & (len(any))	{}	{"verdict":"valid"}
@@ -9134,7 +9134,7 @@ bd155	verdict	"x": [[1]], "t": neq($.x)	{"t": 2}	{"verdict":"invalid","opts":{"p
 bd156	verdict	"x": [], "t": neq($.x)	{"t": 2}	{"verdict":"invalid"}
 bd157	verdict	"x": [], "t": neq($.x)	{"t": 2}	{"verdict":"invalid","opts":{"noFill":true}}
 bd158	verdict	"x": [], "t": neq($.x)	{"t": 2}	{"verdict":"invalid","opts":{"partial":true}}
-bd159	verdict	"t": len(any)	{"t": [1]}	{"verdict":"invalid"}
+bd159	verdict	"t": len(any)	{"t": [1]}	{"verdict":"invalid"}	rules:Counts.uncountable,Part.Uncountable
 bd160	verdict	"t": len(any)	{"t": [1]}	{"verdict":"invalid","opts":{"noFill":true}}
 bd161	verdict	"t": len(any)	{"t": [1]}	{"verdict":"invalid","opts":{"partial":true}}
 bd162	verdict	"n": any, "t": len($.n)	{"t": [1]}	{"verdict":"invalid"}
@@ -18618,7 +18618,7 @@ uu38	verdict	"k": integer, "x": match($.k, 2, {"a": $.zz}, {"a": 1})	{}	{"verdic
 uu39	verdict	"k": integer, "x": match($.k, 2, {"a": $.zz}, {"a": 1})	{"k": 2}	{"verdict":"error"}
 uu40	verdict	"k": integer, "x": match($.k, 2, {"a": $.zz}, {"a": 1})	{"k": 2}	{"verdict":"error","opts":{"noFill":true}}
 uu41	verdict	"k": integer, "x": match($.k, 2, {"a": $.zz}, {"a": 1})	{"k": 2}	{"verdict":"error","opts":{"partial":true}}
-uu42	verdict	"k": integer, "x": match($.k, 2, {"a": 5}, {"a": 1}), "y": $.x.a	{}	{"verdict":"incomplete"}
+uu42	verdict	"k": integer, "x": match($.k, 2, {"a": 5}, {"a": 1}), "y": $.x.a	{}	{"verdict":"incomplete"}	rules:ReferenceRule.pathWaits,ReferenceRule.waits
 uu43	verdict	"k": integer, "x": match($.k, 2, {"a": 5}, {"a": 1}), "y": $.x.a	{}	{"verdict":"incomplete","opts":{"noFill":true}}
 uu44	verdict	"k": integer, "x": match($.k, 2, {"a": 5}, {"a": 1}), "y": $.x.a	{}	{"verdict":"valid","opts":{"partial":true}}
 uu45	verdict	"k": integer, "x": match($.k, 2, {"a": 5}, {"a": 1}), "y": $.x.a	{"k": 1}	{"verdict":"valid"}

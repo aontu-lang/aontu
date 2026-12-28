@@ -262,7 +262,7 @@ re-noncapturing-groups-nest-deeper-refused	errc	a:re("(?:(?:(?:(?:(?:(?:(?:(?:(?
 #
 # Argument shape. Arity is a parse-time check (all eighteen built-ins);
 # a non-string argument is the atom's own invalid-arg.
-re-invalid-arg	errc	a:re(1)&"x"	invalid-arg
+re-invalid-arg	errc	a:re(1)&"x"	invalid-arg	rules:CallRule.unwritten
 re-arity	errc	a:re("a","b")&"x"	func_arity
 re-invalid-atom-residual	errc	a:re("(?=x)y")	mapval_no_gen
 #

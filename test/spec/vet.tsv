@@ -1598,7 +1598,7 @@ vet-copied-default-over-a-sibling-under-partial	verdict	x: {&: {lo: integer, hi:
 vet-copied-default-over-a-sibling-no-data	verdict	x: {&: {lo: integer, hi: *(.lo + 10) | integer}}	{"x":{"p":{}}}	{"verdict":"incomplete"}
 vet-copied-default-over-a-sibling-no-data-under-partial	verdict	x: {&: {lo: integer, hi: *(.lo + 10) | integer}}	{"x":{"p":{}}}	{"verdict":"valid","opts":{"partial":true}}
 vet-copied-default-over-a-siblings-default	verdict	x: {&: {lo: *1 | integer, hi: *(.lo + 10) | integer}}	{"x":{"p":{}}}	{"verdict":"incomplete"}
-vet-default-over-a-sum-no-operand	verdict	k: {n: integer}\nb: *($.k.n + 1) | integer	{}	{"verdict":"incomplete"}
+vet-default-over-a-sum-no-operand	verdict	k: {n: integer}\nb: *($.k.n + 1) | integer	{}	{"verdict":"incomplete"}	rules:Comes.waits,Fn.Returns.waits
 vet-default-over-a-sum-no-operand-with-no-fill	verdict	k: {n: integer}\nb: *($.k.n + 1) | integer	{}	{"verdict":"incomplete","opts":{"noFill":true}}
 vet-default-over-a-sum-no-operand-under-partial	verdict	k: {n: integer}\nb: *($.k.n + 1) | integer	{}	{"verdict":"valid","opts":{"partial":true}}
 vet-default-over-a-sum-with-its-operand	verdict	k: {n: integer}\nb: *($.k.n + 1) | integer	{"k":{"n":1}}	{"verdict":"valid"}

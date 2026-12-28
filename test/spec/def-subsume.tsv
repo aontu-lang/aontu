@@ -138,7 +138,7 @@ s115	subsumption	v: integer	v: any	{"verdict":["does_not_subsume","undecided"],"
 s116	subsumption	v: integer	v: nil	{"verdict":["subsumes","undecided"],"opts":{"profile":"values"}}
 s117	subsumption	v: integer	v: integer	{"verdict":["subsumes","undecided"],"opts":{"profile":"values"}}
 s118	subsumption	v: integer	v: (number) & (mulof(1))	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}
-s119	subsumption	v: integer	v: string	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}
+s119	subsumption	v: integer	v: string	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}	rules:Subsumption.Permitted.witness
 s120	subsumption	v: integer	v: string & empty()	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}
 s121	subsumption	v: integer	v: min(0)	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}
 s122	subsumption	v: integer	v: min(3)	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}

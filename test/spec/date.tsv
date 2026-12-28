@@ -115,7 +115,7 @@ bound-date-refuses-number	errc	v: 2 & min(date("2026-01-01"))	constraint
 neq-excludes	errc	v: date("2026-01-01") & neq(date("2026-01-01"))	constraint
 neq-admits	gens	v: date("2026-01-02") & neq(date("2026-01-01"))	{"v":"2026-01-02"}
 sort	gens	v: sort([date("2026-01-01"), date("2024-02-29"), date("2025-12-31"), date("2024-03-01")])	{"v":["2024-02-29","2024-03-01","2025-12-31","2026-01-01"]}
-sort-desc	gens	v: sort([date("2025-12-31"), date("2026-01-01")], "", desc)	{"v":["2026-01-01","2025-12-31"]}
+sort-desc	gens	v: sort([date("2025-12-31"), date("2026-01-01")], "", desc)	{"v":["2026-01-01","2025-12-31"]}	rules:AtMost.typed
 sort-mixed-refused	errc	v: sort([date("2026-01-01"), datetime("2026-01-01T00:00:00Z")])	sort_domain
 least-greatest	gens	low: least([date("2026-01-01"), date("2025-12-31")]), top: greatest([date("2024-02-29"), date("2024-02-28")])	{"low":"2025-12-31","top":"2024-02-29"}
 greatest-mixed-refused	errc	top: greatest([date("2026-01-01"), "2026-01-02"])	invalid-arg
@@ -124,7 +124,7 @@ greatest-map-refused	errc	top: greatest([date("2026-01-01"), {a: 1}])	invalid-ar
 # --- Generation --------------------------------------------------------
 gen-json	gens	v: [date("2026-01-01"), date("0001-01-01")]	{"v":["2026-01-01","0001-01-01"]}
 gen-join	gens	v: join([date("2026-01-01"), date("2026-01-02")], "/")	{"v":"2026-01-01/2026-01-02"}
-gen-plus	gens	v: "on " + date("2026-01-01")	{"v":"on 2026-01-01"}
+gen-plus	gens	v: "on " + date("2026-01-01")	{"v":"on 2026-01-01"}	rules:Data.Text.typed,Data.Textual
 gen-yaml-body	gens	o: emit([{v: date("2026-01-01")}], {match: {v: date}, replace: {V: .v}, body: ["on: V"]})	{"o":["on: 2026-01-01"]}
 
 # --- Canon, format, vet, export ----------------------------------------

@@ -153,13 +153,13 @@ x95	verdict	v: mul(2, 1.5)	v: 3	{"verdict":"invalid","opts":{"partial":true}}
 x96	verdict	v: mul(100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000.0, 100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000.0)	v: 1	{"verdict":"error"}
 x97	verdict	v: mul(100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000.0, 100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000.0)	v: 1	{"verdict":"error","opts":{"noFill":true}}
 x98	verdict	v: mul(100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000.0, 100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000.0)	v: 1	{"verdict":"error","opts":{"partial":true}}
-x99	verdict	v: -(3)	v: -3	{"verdict":"valid"}
+x99	verdict	v: -(3)	v: -3	{"verdict":"valid"}	rules:Fn.Answers.neg
 x100	verdict	v: -(3)	v: -3	{"verdict":"valid","opts":{"noFill":true}}
 x101	verdict	v: -(3)	v: -3	{"verdict":"valid","opts":{"partial":true}}
 x102	verdict	v: -(1.5)	v: -1.5	{"verdict":"valid"}
 x103	verdict	v: -(1.5)	v: -1.5	{"verdict":"valid","opts":{"noFill":true}}
 x104	verdict	v: -(1.5)	v: -1.5	{"verdict":"valid","opts":{"partial":true}}
-x105	verdict	v: -(integer)	v: 1	{"verdict":"error"}
+x105	verdict	v: -(integer)	v: 1	{"verdict":"error"}	rules:Comes.constraint,Fn.Returns.valueless,Part.Constrains
 x106	verdict	v: -(integer)	v: 1	{"verdict":"error","opts":{"noFill":true}}
 x107	verdict	v: -(integer)	v: 1	{"verdict":"error","opts":{"partial":true}}
 x108	verdict	v: add((1) & (integer), 1)	v: 2	{"verdict":"valid"}
@@ -1335,7 +1335,7 @@ x1277	verdict	v: super((1) | ("a"))	v: true	{"verdict":"invalid","opts":{"partia
 x1278	verdict	v: super((integer) & (min(3)))	v: 1	{"verdict":"valid"}
 x1279	verdict	v: super((integer) & (min(3)))	v: 1	{"verdict":"valid","opts":{"noFill":true}}
 x1280	verdict	v: super((integer) & (min(3)))	v: 1	{"verdict":"valid","opts":{"partial":true}}
-x1281	verdict	v: super((integer) & (min(3)))	v: 1.5	{"verdict":"invalid"}
+x1281	verdict	v: super((integer) & (min(3)))	v: 1.5	{"verdict":"invalid"}	rules:Alt.Constrained
 x1282	verdict	v: super((integer) & (min(3)))	v: 1.5	{"verdict":"invalid","opts":{"noFill":true}}
 x1283	verdict	v: super((integer) & (min(3)))	v: 1.5	{"verdict":"invalid","opts":{"partial":true}}
 x1284	verdict	v: super(*(1) | (2.5))	v: 1.5	{"verdict":"valid"}
@@ -1371,7 +1371,7 @@ x1313	verdict	v: super(super(1))	v: 1.5	{"verdict":"valid","opts":{"partial":tru
 x1314	verdict	v: super(add(1, 2))	v: 7	{"verdict":"valid"}
 x1315	verdict	v: super(add(1, 2))	v: 7	{"verdict":"valid","opts":{"noFill":true}}
 x1316	verdict	v: super(add(1, 2))	v: 7	{"verdict":"valid","opts":{"partial":true}}
-x1317	verdict	v: super(any)	v: 1	{"verdict":"valid"}
+x1317	verdict	v: super(any)	v: 1	{"verdict":"valid"}	rules:Part.Lifts.same
 x1318	verdict	v: super(any)	v: 1	{"verdict":"valid","opts":{"noFill":true}}
 x1319	verdict	v: super(any)	v: 1	{"verdict":"valid","opts":{"partial":true}}
 x1320	verdict	v: super(0d1.5)	v: 0d2.5	{"verdict":"valid"}
@@ -3218,7 +3218,7 @@ k74	verdict	v: {"x": path({"a": 1})}	v: {}	{"verdict":"error","opts":{"partial":
 k75	verdict	v: {"x": path(*("a"))}	v: {}	{"verdict":"error"}
 k76	verdict	v: {"x": path(*("a"))}	v: {}	{"verdict":"error","opts":{"noFill":true}}
 k77	verdict	v: {"x": path(*("a"))}	v: {}	{"verdict":"error","opts":{"partial":true}}
-k78	verdict	v: {"x": path(string)}	v: {}	{"verdict":"error"}
+k78	verdict	v: {"x": path(string)}	v: {}	{"verdict":"error"}	rules:ReferenceRule.computedNot
 k79	verdict	v: {"x": path(string)}	v: {}	{"verdict":"error","opts":{"noFill":true}}
 k80	verdict	v: {"x": path(string)}	v: {}	{"verdict":"error","opts":{"partial":true}}
 k81	verdict	v: {"x": (path("$.a")) & ("$.a")}	v: {}	{"verdict":"error"}

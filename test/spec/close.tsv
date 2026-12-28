@@ -11,7 +11,7 @@ close-list-extra	err	close([1,2]) & [3,4,5]	closed	rules:Broken.dead,Conjunction
 # An optional key a closed map does not declare is dropped: no
 # instance can hold it. A required one is still refused,
 # and two closed maps each hold the other to its own keys.
-close-drops-an-optional-key	gens	a: close({ b:1 }) & { a?: number }	{"a":{"b":1}}
+close-drops-an-optional-key	gens	a: close({ b:1 }) & { a?: number }	{"a":{"b":1}}	rules:SealRule.barred
 close-drops-an-optional-key-either-side	gens	a: { a?: number } & close({ b:1 })	{"a":{"b":1}}
 close-drops-an-optional-key-canon	canon	a: close({ b:1 }) & { a?: number }	{"a":{"b":1}}
 close-keeps-an-optional-key-it-declares	canon	a: close({ a?: number, b:1 }) & { a?: 1 }	{"a":{"a"?:1,"b":1}}

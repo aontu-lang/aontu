@@ -75,7 +75,7 @@ b68	verdict	v: min("b")	v: 0d1	{"verdict":["invalid","incomplete","error"]}
 b69	verdict	v: min("b")	v: 0d1.5	{"verdict":["invalid","incomplete","error"]}
 b70	verdict	v: min("b")	v: ""	{"verdict":["invalid","incomplete","error"]}
 b71	verdict	v: min("b")	v: "a"	{"verdict":["invalid","incomplete","error"]}
-b72	verdict	v: min("b")	v: "b"	{"verdict":"valid"}
+b72	verdict	v: min("b")	v: "b"	{"verdict":"valid"}	rules:Vet.Permitted.exact
 b73	verdict	v: min("b")	v: "ba"	{"verdict":"valid"}
 b74	verdict	v: min("b")	v: "c"	{"verdict":"valid"}
 b75	verdict	v: min("b")	v: "ab"	{"verdict":["invalid","incomplete","error"]}
@@ -285,7 +285,7 @@ b278	verdict	v: neq("a")	v: 0d1	{"verdict":["invalid","incomplete","error"]}
 b279	verdict	v: neq("a")	v: 0d1.5	{"verdict":["invalid","incomplete","error"]}
 b280	verdict	v: neq("a")	v: ""	{"verdict":"valid"}
 b281	verdict	v: neq("a")	v: "a"	{"verdict":["invalid","incomplete","error"]}
-b282	verdict	v: neq("a")	v: "b"	{"verdict":"valid"}
+b282	verdict	v: neq("a")	v: "b"	{"verdict":"valid"}	rules:Data.Comparable.text
 b283	verdict	v: neq("a")	v: "ba"	{"verdict":"valid"}
 b284	verdict	v: neq("a")	v: "c"	{"verdict":"valid"}
 b285	verdict	v: neq("a")	v: "ab"	{"verdict":"valid"}

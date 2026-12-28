@@ -22,7 +22,7 @@ each-hole-twice	gens	o:each([a],{x:_,y:_})\n	{"o":[{"x":"a","y":"a"}]}
 # its members with: source order for a list, sorted-key order for a map. This is
 # the reason each() exists: pick(pack(d, {f: t}), f) maps too, and
 # re-sorts to code-point order on the way.
-each-map-sorted	gens	o:each({b:2,a:1},_+1)\n	{"o":[2,3]}
+each-map-sorted	gens	o:each({b:2,a:1},_+1)\n	{"o":[2,3]}	rules:Alt.Ordered
 each-list-order-kept	gens	o:each([c,a,b],{n:_})\n	{"o":[{"n":"c"},{"n":"a"},{"n":"b"}]}
 each-pack-resorts-by-contrast	gens	o:pick(pack([c,a,b],{n:_}),n)\n	{"o":["a","b","c"]}
 each-empty-list	gens	o:each([],{v:_})\n	{"o":[]}

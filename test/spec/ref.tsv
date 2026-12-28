@@ -567,7 +567,7 @@ list-path-in-a-check-of-its-own-place	errc	x: [{k: min($.x.0.k)}] & [{k: 5}]	pat
 list-path-in-a-default	gens	x: [*{a: 1, b: .a} | map]	{"x":[{"a":1,"b":1}]}
 list-path-in-a-default-of-a-list	gens	x: [{a: *[1, $.x.0.a.0] | list}]	{"x":[{"a":[1,1]}]}
 list-path-in-a-default-the-data-meets	gens	x: [{p: *{a: 1, b: .a} | map}] & [{p: {b: 1}}]	{"x":[{"p":{"a":1,"b":1}}]}
-list-path-to-its-own-element	errc	x: [[..0], 1]	recursion_unexpanded
+list-path-to-its-own-element	errc	x: [[..0], 1]	recursion_unexpanded	rules:Val.Under.item
 
 # A path by position reads the element written there. One that is absent keeps its position; one its own mark leaves out has none.
 position-past-an-absent-element	gens	x: [maybe($.z), 5, 7]\ny: $.x.1	{"x":[5,7],"y":5}

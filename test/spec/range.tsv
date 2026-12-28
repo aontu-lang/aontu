@@ -7,7 +7,7 @@
 # cut short; the boundary rows are in budget.tsv. Each expectation is
 # what both engines answer. Columns: name<TAB>mode<TAB>src<TAB>expect.
 #rules:Data.Whole,Fn.Answers.range
-range-three	gen	x: range(3)	{"x":[0,1,2]}
+range-three	gen	x: range(3)	{"x":[0,1,2]}	rules:ContainerRule.litList
 range-one	gen	x: range(1)	{"x":[0]}
 range-zero-is-empty	gen	x: range(0)	{"x":[]}
 range-minus-zero-is-empty	gen	x: range(-0)	{"x":[]}

@@ -2,7 +2,7 @@
 upper-str	gen	x:upper(abc)	{"x":"ABC"}
 lower-str	gen	x:lower(ABC)	{"x":"abc"}
 upper-num	gen	x:upper(1.1)	{"x":2}
-lower-num	gen	x:lower(1.9)	{"x":1}
+lower-num	gen	x:lower(1.9)	{"x":1}	rules:Fn.Answers.floor
 lower-neg	gen	x:lower(-1.1)	{"x":-2}
 upper-neg	gen	x:upper(-1.9)	{"x":-1}
 upper-expr	gen	x:upper(a)+b	{"x":"Ab"}
@@ -131,7 +131,7 @@ lower-full-medial-sigma	gens	x:lower("ΑΣΑ")	{"x":"ασα"}
 lower-full-sigma-pair	gens	x:lower("ΣΣ")	{"x":"σς"}
 lower-full-dotted-capital-i	gens	x:lower("İ")	{"x":"i̇"}
 # Locale independence: `i` uppercases to `I`, NOT the Turkish dotted `İ`.
-upper-locale-independent-i	gens	x:upper("i")	{"x":"I"}
+upper-locale-independent-i	gens	x:upper("i")	{"x":"I"}	rules:Fn.Answers.default,Fn.Default.len,Fn.Default.start
 lower-locale-independent-i	gens	x:lower("I")	{"x":"i"}
 # ASCII and already-cased strings are unchanged, and both ports already
 # agreed here -- these are the controls.
@@ -141,7 +141,7 @@ upper-digits-punct-unchanged	gens	x:upper("a1!")	{"x":"A1!"}
 # path with a string argument reads ADDRESS TEXT (issue #38): text with no anchor is RELATIVE, the address the raw
 # spelling captures -- `path("b")` is the capture `path(.b)`, position-
 # independent data, not the value at b.
-path-scalar-name	gens	a:path("b") b:2	{"a":".b","b":2}
+path-scalar-name	gens	a:path("b") b:2	{"a":".b","b":2}	rules:Addr.SpeltBy,Val.Captures.upText
 path-scalar-nested	gens	a:{q:path("b")} b:5	{"a":{"q":".b"},"b":5}
 # The wrap happens ONCE, before the arguments are driven. Without that
 # guard a ref argument -- already resolved to its target by the time the
@@ -228,7 +228,7 @@ func-call-on-group-empty	errc	a:(1)()	unknown_function
 # name is declared.
 call-unknown-in-filter	errc	xs:["abc","ab"] old:filter($.xs,length(3))	unknown_function
 call-unknown-in-filter-msg	err	xs:["abc","ab"] old:filter($.xs,length(3))	Cannot resolve value at path $.old
-call-arity-in-filter	errc	xs:[{a:1}] big:filter($.xs,{a:above()})	func_arity
+call-arity-in-filter	errc	xs:[{a:1}] big:filter($.xs,{a:above()})	func_arity	rules:Val.Child.arg
 call-unknown-in-match	errc	m:match(1,nosuch(1),"yes","no")	unknown_function
 call-unknown-in-nof	errc	ok:nof(1,nosuch(1),integer)&1	unknown_function
 call-unknown-in-when	errc	ok:when(nosuch(1),string)&1	unknown_function
@@ -304,7 +304,7 @@ call-root-residue-bag	errc	a:upper($.zz)	no_path
 # are CODE POINTS, so one index is one rune in either port. See
 # ts/src/val/caserange.ts and caseSpan/caseRange in go/func.go.
 # Every expectation below was obtained by running BOTH engines.
-case-range-head	gen	a:upper("foo",0,1)	{"a":"Foo"}
+case-range-head	gen	a:upper("foo",0,1)	{"a":"Foo"}	rules:Fn.Answers.case,InRun,Splits
 case-range-to-end	gen	a:lower("FOO",1,-1)	{"a":"Foo"}
 case-range-start-only	gen	a:upper("foo",1)	{"a":"fOO"}
 case-range-len	gen	a:lower("FOOBAR",0,3)	{"a":"fooBAR"}
@@ -354,7 +354,7 @@ case-range-pref-index	gen	a:upper("foo",*1)	{"a":"fOO"}
 case-range-pref-length	gen	a:lower("FOO",0,*1)	{"a":"fOO"}
 # A choice whose arms differ is no one value, and a default of another
 # kind is refused as its value is.
-case-pref-choice-text	errc	a:upper(*"foo"|string)	invalid-arg
+case-pref-choice-text	errc	a:upper(*"foo"|string)	invalid-arg	rules:Alt.IsArm,Comes.choice,Fn.Returns.valueless
 case-pref-not-text	errc	a:upper(*true)	invalid-arg
 # EVERY WAY AN ARGUMENT CAN FAIL TO BE AN INDEX. A choice, or a default
 # of another kind, reaches the call with nothing for the signature gate

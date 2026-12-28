@@ -6,7 +6,7 @@
 cue-s1	gens	a: 1 & 1	{"a":1}
 cue-s2	errc	a: 1 & 2	scalar_value
 cue-s3	errc	a: 1 & 1.0	scalar_kind
-cue-s4	gens	a: number & integer & 3	{"a":3}
+cue-s4	gens	a: number & integer & 3	{"a":3}	rules:NumText.Reads.integer
 cue-s5	errc	a: string & ""	string_empty
 cue-s6	errc	id: 9007199254740993	lossy_integer_literal
 cue-s7	gens	id: 0d9007199254740993	{"id":9007199254740993}

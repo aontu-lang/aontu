@@ -89,7 +89,7 @@ required-wins-nested-include	canon	q:@"__FIXTURES__/optional_xy.aontu" q:{x:1}	{
 # forbidden, a key another declaration requires can't be met, and an
 # absent key passes.
 optional-nil-refuses-a-value	errc	a:{k?:nil} a:{k:1}	literal_nil
-optional-nil-passes-absent	gens	a:{k?:nil,z:1} a:{}	{"a":{"z":1}}
+optional-nil-passes-absent	gens	a:{k?:nil,z:1} a:{}	{"a":{"z":1}}	rules:Alt.Forbids,GenerationRule.forbidden
 optional-nil-meets-a-kind	gens	a:{k?:nil}&{k?:integer} a:{}	{"a":{}}
 optional-value-meets-a-nil	gens	a:{k?:1} a:{k?:nil}	{"a":{}}
 optional-nil-meets-a-disjunction-it-forbids	gens	a:{k?:nil}&{k?:"x"|"y"} a:{}	{"a":{}}

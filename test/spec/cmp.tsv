@@ -8,7 +8,7 @@
 # Every expectation was taken from the canonical port and is held to
 # the Go port by this file.
 cmp-content-string	gens	x: content("a")	{"x":{"children":[],"cmp":"Content","props":{"src":"a"}}}
-cmp-line-string	gens	x: line("a")	{"x":{"children":[],"cmp":"Line","props":{"src":"a"}}}
+cmp-line-string	gens	x: line("a")	{"x":{"children":[],"cmp":"Line","props":{"src":"a"}}}	rules:CallRule.component,Fn.isComponent
 cmp-folder-string	gens	x: folder("src")	{"x":{"children":[],"cmp":"Folder","props":{"name":"src"}}}
 cmp-copyfiles-string	gens	x: copyfiles("assets")	{"x":{"children":[],"cmp":"CopyFiles","props":{"from":"assets"}}}
 cmp-map-spec	gens	x: file({name: "a.ts", mode: 420})	{"x":{"children":[],"cmp":"File","props":{"mode":420,"name":"a.ts"}}}

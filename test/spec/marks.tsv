@@ -175,7 +175,7 @@ move-keeps-a-default-written-in-it	gens	x: move({a: *{b: 1} | {b: integer}})	{"x
 # A call in a copy leaves out what its arguments hide, as it does outside a copy.
 copy-of-a-sum-over-a-hidden-element	gens	x: copy({a: sum([1, hide(2)])})	{"x":{"a":1}}
 copy-of-a-join-over-a-hidden-element	gens	x: copy({a: join([hide("a"), "b"], "-")})	{"x":{"a":"b"}}
-copy-of-an-each-that-hides-what-it-makes	gens	x: copy({a: each([1, 2], hide(_))})	{"x":{"a":[]}}
+copy-of-an-each-that-hides-what-it-makes	gens	x: copy({a: each([1, 2], hide(_))})	{"x":{"a":[]}}	rules:Makes.spared
 copy-of-a-match-that-makes-a-hidden-value	gens	x: copy({a: match(1, 1, hide(2), 3)})	{"x":{"a":2}}
 copy-of-a-literal-with-a-hidden-element	gens	x: copy({a: [hide(1), 2]})	{"x":{"a":[2]}}
 

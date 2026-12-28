@@ -260,7 +260,7 @@ l53	verdict	v: (len(max(1))) & ({"x": 1, "y"?: []})	v: {"x": 1}	{"verdict":"vali
 l54	verdict	v: (len(max(1))) & ({"x": 1, "y"?: {"z": 1}})	v: {"x": 1}	{"verdict":"error"}
 l55	verdict	v: (len(max(1))) & ({"x": 1, "y"?: {"z": 1}})	v: {"x": 1}	{"verdict":"error","opts":{"noFill":true}}
 l56	verdict	v: (len(max(1))) & ({"x": 1, "y"?: {"z": 1}})	v: {"x": 1}	{"verdict":"error","opts":{"partial":true}}
-l57	verdict	v: len((1) | (3))	v: [1]	{"verdict":"error"}
+l57	verdict	v: len((1) | (3))	v: [1]	{"verdict":"error"}	rules:Counts.unmade
 l58	verdict	v: len((1) | (3))	v: [1]	{"verdict":"error","opts":{"noFill":true}}
 l59	verdict	v: len((1) | (3))	v: [1]	{"verdict":"error","opts":{"partial":true}}
 l60	verdict	v: len((1) | (3))	v: [1, 2]	{"verdict":"error"}
@@ -970,7 +970,7 @@ fd30	verdict	v: (*(1)) & (2)	v: 2	{"verdict":"valid"}
 fd31	verdict	v: (*(1)) & (2)	v: 2	{"verdict":"valid","opts":{"noFill":true}}
 fd32	verdict	v: (*(1)) & (2)	v: 2	{"verdict":"valid","opts":{"partial":true}}
 n0	verdict	v: number	v: 1e2	{"verdict":"valid"}
-n1	verdict	v: number	v: 1e2	{"verdict":"valid","opts":{"exactNumbers":true}}
+n1	verdict	v: number	v: 1e2	{"verdict":"valid","opts":{"exactNumbers":true}}	rules:NumText.Reads.exactInteger
 n2	verdict	v: number	v: 1e-5000	{"verdict":"valid"}
 n3	verdict	v: number	v: 1e-5000	{"verdict":"invalid","opts":{"exactNumbers":true}}
 n4	verdict	v: number	v: 1.0	{"verdict":"valid"}
@@ -984,7 +984,7 @@ n11	verdict	v: number	v: 9007199254740992	{"verdict":"valid","opts":{"exactNumbe
 n12	verdict	v: number	v: 1e400	{"verdict":"invalid"}
 n13	verdict	v: number	v: 1e400	{"verdict":"valid","opts":{"exactNumbers":true}}
 n14	verdict	v: number	v: 0.1	{"verdict":"valid"}
-n15	verdict	v: number	v: 0.1	{"verdict":"valid","opts":{"exactNumbers":true}}
+n15	verdict	v: number	v: 0.1	{"verdict":"valid","opts":{"exactNumbers":true}}	rules:NumText.Reads.exactFraction
 n16	verdict	v: number	v: 20e-1	{"verdict":"valid"}
 n17	verdict	v: number	v: 20e-1	{"verdict":"valid","opts":{"exactNumbers":true}}
 n18	verdict	v: number	v: -0	{"verdict":"valid"}
@@ -1074,7 +1074,7 @@ n101	verdict	v: float	v: -0.0	{"verdict":"invalid","opts":{"exactNumbers":true}}
 n102	verdict	v: float	v: -9223372036854775808	{"verdict":"valid"}
 n103	verdict	v: float	v: -9223372036854775808	{"verdict":"invalid","opts":{"exactNumbers":true}}
 n104	verdict	v: float	v: 9223372036854775807	{"verdict":"invalid"}
-n105	verdict	v: float	v: 9223372036854775807	{"verdict":"invalid","opts":{"exactNumbers":true}}
+n105	verdict	v: float	v: 9223372036854775807	{"verdict":"invalid","opts":{"exactNumbers":true}}	rules:NumText.Reads.exactWhole
 n106	verdict	v: float	v: 1e300	{"verdict":"invalid"}
 n107	verdict	v: float	v: 1e300	{"verdict":"invalid","opts":{"exactNumbers":true}}
 n108	verdict	v: float	v: 1e-4096	{"verdict":"invalid"}

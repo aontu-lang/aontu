@@ -76,7 +76,7 @@ string-empty-canon	canon	b: string & ""	{"b":string&""}
 empty-admits-the-empty-string	gens	c: string & empty() & ""	{"c":""}	rules:ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.kind,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.value,Kind.Holds
 empty-admits-in-any-order	gens	c: "" & string & empty()	{"c":""}
 empty-admits-in-any-order-2	gens	c: "" & empty() & string	{"c":""}
-empty-alone-admits-the-empty-string	gens	c: empty() & ""	{"c":""}
+empty-alone-admits-the-empty-string	gens	c: empty() & ""	{"c":""}	rules:Atom.Written.empty
 empty-refuses-a-number	errc	c: empty() & 1	empty_domain
 empty-refuses-a-number-kind	errc	c: integer & empty()	empty_domain
 empty-refuses-a-number-constraint	errc	c: min(1) & empty()	empty_domain
@@ -185,7 +185,7 @@ empty-ok-string-value-then-plain	gens	a: "" & empty()\na: ""	{"a":""}
 plain-empty-string-then-empty-ok	gens	a: ""\na: "" & empty()	{"a":""}
 open-canon	canon	a: open()	{"a":open()}
 close-meets-any	canon	a: close() & any	{"a":close()}
-close-meets-open	errc	a: close() & open()	seal_clash
+close-meets-open	errc	a: close() & open()	seal_clash	rules:Val.Operand.here,Val.Operand.left,Val.Operand.right
 open-meets-close	errc	a: open() & close()	seal_clash
 open-meets-open	canon	a: open() & open()	{"a":open()}
 close-meets-close	canon	a: close() & close()	{"a":close()}
