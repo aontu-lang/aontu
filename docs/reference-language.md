@@ -2235,12 +2235,10 @@ That is why `$.a.1.0` is the two segments `1` and `0` (how a nested list
 index is written (`a:[[1,2],[3,4]] b:$.a.1.0` → `b:3`)) rather than a
 key spelled `1.0`.
 
-The definition reads each segment as text, by the container it meets:
-`Val.atW` in [`spec/Aontu/Paths.lean`](../spec/Aontu/Paths.lean). A map
-reads the key the text spells, and a list the index it spells in
-canonical decimal, `0` or digits that don't begin with `0`. So
-`$.a."1"` indexes a list as `$.a.1` does, and `$.a.01` reaches a map's
-key `01` and no list index.
+A segment reads by the container it meets. A map reads the key the text
+spells, and a list the index it spells in canonical decimal, `0` or
+digits that don't begin with `0`. So `$.a."1"` indexes a list as `$.a.1`
+does, and `$.a.01` reaches a map's key `01` and no list index.
 
 References compose with unification and each other: cross-references,
 chains, and a referenced map met with extra keys:
@@ -2431,29 +2429,13 @@ with `src: {w: 1, a: {v: ..w}}` and `c: {w: 2, d: each($.src.a, _)}`,
 `d: $.src.a` is `{v: 2}`, and a `key()` there reads the target's key.
 A `match`'s result is a copy, as any path reference is.
 
-The definition reads a use of a name, and a path reference's copy, where
-it stands, in the schema and in a body at its own place alike, from a
-copy of the body or of what the document writes at the target, placed
-there, by `Decls.copies` in
-[`spec/Aontu/Paths.lean`](../spec/Aontu/Paths.lean). It copies a place
-that reads its own place beneath its top (`Val.underTop`,
-`Decls.relTarget`), and reads the value of one that reads it at its top
-alone, where that place stands. Rows tp0 on of
-[`test/spec/def-path.tsv`](../test/spec/def-path.tsv) hold both
-engines to it. A call's data
-argument it leaves out of the copies (`Fn.readsData`), so a relative
-path in its target reads there, and so does a `key()`. It reads a body's
-own place in the normal form of the name's bodies, round by round as it
-reads the schema's own tree, by `Decls.bodyRoots`, so a path there that
-reads through another path reads what both engines read. The place holds
-the templates its own links meet there (`Decls.ownLinked`), so `z: .m.k`
-beside `n: relate({k: 1}) & path(.m)` reads `1`, as in both engines,
-at the name's own place and at a use of it. A
-link whose target another link's template makes there is an `error` in
-the definition, which
-[#664](https://github.com/aontu-lang/aontu/issues/664) tracks. Only a
-path a body writes reads that place, so the schema's `$."%T".x` names
-nothing, beside a body's own `.x` or not, as in both engines.
+A body's own place holds the templates its own links meet there, so
+`z: .m.k` beside `n: relate({k: 1}) & path(.m)` reads `1`, at the name's
+own place and at a use of it. Only a path a body writes reads that
+place, so the schema's `$."%T".x` names nothing, beside a body's own
+`.x` or not. Rows tp0 on of
+[`test/spec/def-path.tsv`](../test/spec/def-path.tsv) hold both engines
+to how a copy reads its paths.
 
 A spread's template reads its paths at each member the spread holds, the
 member's own place: in `hosts: {&: {url: .name}}`, each member's `url`
@@ -2470,13 +2452,13 @@ member. A spread that's itself a relative path, `&: ..x`, reads at each
 member too, so a path reference's copy reads it from where the copy
 stands, and it reads where it's written as well, so one that names
 nothing there is an `error` with no member at all, a list's as a map's.
-The definition reads a spread so by `Decls.membersRead` in
-[`spec/Aontu/Paths.lean`](../spec/Aontu/Paths.lean), at each member
-wherever the spread lands, at each place a path reference copies it to,
-at each use of a name whose body holds it and at the body's own place,
-and at each member a link's template makes among them. A generator's
-template reads its relative paths at each member of the generator's
-output in the same way: in
+A template reads so at each member wherever the spread lands: at each
+place a path reference copies it to, at each use of a name whose body
+holds it, at the body's own place, and at each member a link's template
+makes there.
+
+A generator's template reads its relative paths at each member of the
+generator's output in the same way: in
 `each($.names, {name: _, url: "https://" + .name})` each instance's
 `url` reads that instance's own `name`. An instance of a template is
 where its paths stand, so a path in a template to a place that reads its
@@ -2488,37 +2470,36 @@ document an error, as the plain copy `d: {x: $.src.a}` does where
 nothing beside it holds one. The template of a `pack` and of a spread
 reads the same way, and a path in a template to a `key()` reads the
 instance's key: over `src: {a: {n: key()}}`, `each([1], {v: $.src.a.n})`
-gives `[{v: "0"}]`. The definition writes out in each template what such
-a use copies, by `Val.inlined` and `Decls.tmplCopy` in
-[`spec/Aontu/Paths.lean`](../spec/Aontu/Paths.lean), so each instance
-reads it where it stands, and rows ti0 and tk0 on of
+gives `[{v: "0"}]`. Rows ti0 and tk0 on of
 [`test/spec/def-path.tsv`](../test/spec/def-path.tsv) hold both engines
-to it. A `filter`'s condition stands where the member it tries lands, a
-step no written path names, so a relative path that climbs out of the
-member names the same place for every member: in
+to it.
+
+A `filter`'s condition stands where the member it tries lands, a step no
+written path names, so a relative path that climbs out of the member
+names the same place for every member: in
 `a: {lim: 2, l: [1, 2, 3], f: filter(.l, ..lim)}` the condition reads
 `a`'s `lim`, and `f` is `[2]`. A path that stays inside the member names
 nothing. A condition that copies a place reads as the place's terms
 written there, so a relative path in the copy reads the same two ways.
 Both engines try the condition on each member, so a condition that names
 nothing, a path, an alias or a variable, refuses each member rather than
-making the document an error. The definition places a condition so in
-`Val.placed`, and `Val.forgive` exempts it from the references that must
-name something. A template in a selection's result reads its member's
-place where the selection stands, since the result the selection takes
-stands there: in
+making the document an error.
+
+A template in a selection's result reads its member's place where the
+selection stands, since the result the selection takes stands there: in
 `hosts: match($.kind, "web", {&: {url: .name}}, "db", null)` each host's
 `url` reads its own `name` when `kind` is `"web"`. So does a template in
 the body of a name a result uses, and in a name whose body is a
-selection, where the document uses the name. The definition reads a
-result so by `Decls.armsRead`. A path written in a disjunction's arm, a
-template's among them, reads in the document where the disjunction holds
-that arm: in `hosts: {a: {name: "x", url: .name}} | null`, `url` reads
-the arm's own `name`. A path in the body of a name an arm uses reads the
-same, and so does one in a name whose body is the disjunction, where the
-document uses the name and at its own place. An arm whose path names
-nothing there drops out, as a dead arm does, and so does one whose path
-names a member the data kills, so that over `name: "y"` an arm
+selection, where the document uses the name.
+
+A path written in a disjunction's arm, a template's among them, reads in
+the document where the disjunction holds that arm: in
+`hosts: {a: {name: "x", url: .name}} | null`, `url` reads the arm's own
+`name`. A path in the body of a name an arm uses reads the same, and so
+does one in a name whose body is the disjunction, where the document
+uses the name and at its own place. An arm whose path names nothing
+there drops out, as a dead arm does, and so does one whose path names a
+member the data kills, so that over `name: "y"` an arm
 `{a: {name: string, url: string}}` beside that one takes the data. A
 path from outside into an arm names nothing, unless the meet leaves the
 disjunction one arm: in `x: (%T | null) & %T` with `%T = {a: 1, b: .a}`,
@@ -2532,53 +2513,57 @@ supplying it, so `x: {a: 1, b: .d} | "z"` is `"z"`. A path into a
 disjunction or a lone preference the arm holds waits for that choice. A
 path reads its member as the terms the arm meets narrow it, so
 `x: ({a: integer, b: .a} | null) & {a: 1}` is `{"x": {"a": 1, "b": 1}}`,
-and over `{a: 1, b: 2}` the arm refuses the data. The definition reads
-each arm so by `Decls.armChosen`. A path inside a lone preference `*x`
-reads the same, where the preference holds its value, and the parent
-arm, which takes what overrides the default, is the parent type of what
-the value reads as on its own: in `x: *{a: 1, b: .a}` the default is
-`{a: 1, b: 1}` and the parent arm is `{a: integer, b: integer}`, so
-`{a: 2, b: 3}` passes and `{a: 2, b: "s"}` doesn't. Both engines read a
-lone preference so, and a template inside it the same: in
-`x: *{&: {name: "a", url: .name}}` the parent arm holds each member's
-`url` to `string`, the parent type of the `name` it reads. A preference
-waits for a path to a place outside its value before a peer meets it, so
-`y: 1` beside `x: *{a: 1, b: $.y}` refuses `{a: 2, b: "s"}` under `vet`
-as it does when evaluated. A path into its own place that only a term
-beside it answers reads there, so `x: (*{a: 1, b: .c}) & {c: 2}` is
-`{a: 1, b: 2, c: 2}`. The definition reads a lone preference so by
-`Decls.nodeChosen`. A disjunction met with another at one place reads as
-one disjunction of the meets of their arms, as the meet makes them: in
+and over `{a: 1, b: 2}` the arm refuses the data.
+
+A path inside a lone preference `*x` reads the same, where the
+preference holds its value, and the parent arm, which takes what
+overrides the default, is the parent type of what the value reads as on
+its own: in `x: *{a: 1, b: .a}` the default is `{a: 1, b: 1}` and the
+parent arm is `{a: integer, b: integer}`, so `{a: 2, b: 3}` passes and
+`{a: 2, b: "s"}` doesn't. Both engines read a lone preference so, and a
+template inside it the same: in `x: *{&: {name: "a", url: .name}}` the
+parent arm holds each member's `url` to `string`, the parent type of the
+`name` it reads. A preference waits for a path to a place outside its
+value before a peer meets it, so `y: 1` beside `x: *{a: 1, b: $.y}`
+refuses `{a: 2, b: "s"}` under `vet` as it does when evaluated. A path
+into its own place that only a term beside it answers reads there, so
+`x: (*{a: 1, b: .c}) & {c: 2}` is `{a: 1, b: 2, c: 2}`.
+
+A disjunction met with another at one place reads as one disjunction of
+the meets of their arms, as the meet makes them: in
 `x: ({b: .a} | null) & ({a: 1} | {a: 2})`, `b` reads `1` in one arm and
-`2` in another, so `{a: 2, b: 2}` passes and `{a: 2, b: 1}` doesn't. The
-definition reads a disjunction or a lone preference inside an arm first,
-and the arm that holds it holds what it reads as: in
+`2` in another, so `{a: 2, b: 2}` passes and `{a: 2, b: 1}` doesn't. A
+disjunction or a lone preference inside an arm reads first, and the arm
+that holds it holds what it reads as: in
 `x: {a: 1, b: {c: 1, d: .c} | null} | null`, `b`'s first arm reads `d`
 as its own `c`, so over `x: {a: 1, b: null}` the outer arm takes the
 data, and a path in the outer arm reads into the inner disjunction as a
 path from outside reads any disjunction. The parent arm of a lone
 preference lifts its value as read before any data, a disjunction inside
 it read so too: in `x: *({a: 1, b: .a} | null)`, the parent arm is
-`{a: integer, b: integer} | null`. Lone preferences met at one place
-read as one disjunction as well, each as its value or its parent arm, so
-a path in one's value reads what another prefers, or its parent type
-where the other's parent arm holds: in `x: *{a: 1, b: .c} & *{c: 2}`,
-`{a: 1, b: 2, c: 2}` and `{a: 5, b: 7, c: 7}` pass and
-`{a: 5, b: "s", c: 7}` doesn't. Both engines read such a meet so. A path
-in a lone preference's value that names nothing there is the schema's
-error whatever the data, as outside a preference: `x: *{a: 1, b: .d}` is
-`no_path`, and so is `x: *{a: 1, b: .d} & *{c: 2}`, where no value at
-`x` holds a `d`. A step into a nested preference names nothing too,
-`x: *{a: *{c: 1}, b: .a.c}`, since no path reads a member of a lone
-preference. A term met beside the preference can still supply
-the member, so `x: *{a: 1, b: .d} & {d: 5}` reads `b` as `5`, and as an
-arm the preference fails alone: `x: *{a: 1, b: .d} | "z"` is `"z"`.
-Both engines read the path once the schema has settled, when nothing
-more can supply the member, and read a path a check holds the same
-way: `x: *{a: 1, b: when(.d, 1, 2)}` is `no_path`. Under `maybe` such a
-path reads as absence, inside a lone preference as outside one, and an
-arm the preference holds fails on it: `x: *{a: 1, b: *.d | 5}` is
-`{a: 1, b: 5}`. The definition reads the meet so by `Val.meetOrs`.
+`{a: integer, b: integer} | null`.
+
+Lone preferences met at one place read as one disjunction as well, each
+as its value or its parent arm, so a path in one's value reads what
+another prefers, or its parent type where the other's parent arm holds:
+in `x: *{a: 1, b: .c} & *{c: 2}`, `{a: 1, b: 2, c: 2}` and
+`{a: 5, b: 7, c: 7}` pass and `{a: 5, b: "s", c: 7}` doesn't. Both
+engines read such a meet so.
+
+A path in a lone preference's value that names nothing there is the
+schema's error whatever the data, as outside a preference:
+`x: *{a: 1, b: .d}` is `no_path`, and so is
+`x: *{a: 1, b: .d} & *{c: 2}`, where no value at `x` holds a `d`. A step
+into a nested preference names nothing too, `x: *{a: *{c: 1}, b: .a.c}`,
+since no path reads a member of a lone preference. A term met beside the
+preference can still supply the member, so `x: *{a: 1, b: .d} & {d: 5}`
+reads `b` as `5`, and as an arm the preference fails alone:
+`x: *{a: 1, b: .d} | "z"` is `"z"`. Both engines read the path once the
+schema has settled, when nothing more can supply the member, and read a
+path a check holds the same way: `x: *{a: 1, b: when(.d, 1, 2)}` is
+`no_path`. Under `maybe` such a path reads as absence, inside a lone
+preference as outside one, and an arm the preference holds fails on it:
+`x: *{a: 1, b: *.d | 5}` is `{a: 1, b: 5}`.
 
 ### Recursive references (fixpoints)
 
@@ -2790,8 +2775,6 @@ For the recipe form see
 live version, with its checks, is
 [use-cases/13-recursive-schema](../use-cases/13-recursive-schema/).
 
-The definition reads a recursive name as the least fixpoint, a residual that expands against the data as far as the data goes: `expand` and `meetD` in [`spec/Aontu/Alias.lean`](../spec/Aontu/Alias.lean), under the alias-cycle rule `Guarded` in [`spec/Aontu/Names.lean`](../spec/Aontu/Names.lean), which refuses a name that reaches itself with no key and no element between. `Decls.cyclic` in [`spec/Aontu/Paths.lean`](../spec/Aontu/Paths.lean) refuses a cycle that any arm holds, through what stands at each place. A use of a recursive name whose body reads its own place is a copy placed where it stands, at each level the data or the document reaches, as `Decls.reachesAt` in [`spec/Aontu/Paths.lean`](../spec/Aontu/Paths.lean) reads it.
-
 ## Variables `$name`
 
 `$name` (a bare name with no leading dot) is never resolved from the
@@ -2811,15 +2794,10 @@ anything but a name or a path (`${b: 1}`, `$1`) is refused where it is
 written, with `[aontu/var_name]`; a `$` that ends a line takes the
 next line as its operand, which is the usual way this arises.
 
-The definition reads a variable as a name that the calling program
-declares. `Val.var` in [`spec/Aontu/Names.lean`](../spec/Aontu/Names.lean)
-is the alias `$name`, which no document can write, and `Decls.withVars`,
-in the same module, sets the program's bindings beside the document's
-declarations. A binding is any value the program builds, a kind as
-well as data. A variable as a path's segment names the text of the
-scalar it's bound to, by `Decls.bindSeg` in [`spec/Aontu/Paths.lean`](../spec/Aontu/Paths.lean),
-and any other binding, such as a kind, `null`, a map or a disjunction,
-names none.
+A binding is any value the program builds, a kind as well as data. A
+variable as a path's segment, as in `$.a.$bar`, names the text of the
+scalar it's bound to. Any other binding, such as a kind, `null`, a map
+or a disjunction, names none.
 
 ## Aliases `%`
 
@@ -2928,19 +2906,12 @@ services: pack([web api], %row)
               "web": {"name": "web", "tag": "svc-web"}}}
 ```
 
-The definition reads a body with each key that reaches the body's own
-top, or climbs past it, as any string (`Val.unplaced` in
-[`spec/Aontu/Verdict.lean`](../spec/Aontu/Verdict.lean)), and a use
-with each key placed. Rows from `key-in-a-body-fits-its-use` on of
+A key that reads a step inside the body is that step's text whether or
+not anything uses the name, so an unused `%T = {a: key(0) & "b"}` is an
+error, and so is `%T = {a: key(0), b: .a & "q"}`. Rows from
+`key-in-a-body-fits-its-use` on of
 [`test/spec/gen-key.tsv`](../test/spec/gen-key.tsv) hold both engines to
-it. A key that reads a step inside the body is that step's text at
-every use, so the definition reads it as that text whether or not
-anything uses the body (`Val.keysIn`, ruling 88): an unused
-`%T = {a: key(0) & "b"}` is an error in the definition, as in both
-engines. A key inside the body that a relative path reads, as in
-`%T = {a: key(0), b: .a & "q"}`, the definition still reads as any
-string where the path lands, and both engines refuse that body, which
-[#942](https://github.com/aontu-lang/aontu/issues/942) tracks.
+it.
 
 **An alias is not a path segment.** `$.%foo` is refused, at any depth:
 the alias namespace and the path namespace are disjoint, and an alias
@@ -3080,12 +3051,10 @@ was written rather than where it lands, so a spread template written in
 one file still names its own file's declaration when it is instantiated
 against another file's data.
 
-The definition reads each name a file declares, and each name the file
-uses, under a name of that file's own, by `Decls.ofSource` in
-[`spec/Aontu/Paths.lean`](../spec/Aontu/Paths.lean), and rows from ls0
-on of [`test/spec/def-path.tsv`](../test/spec/def-path.tsv) hold both
-engines to it. A name a file declares reads its loads from that file's
-directory, and a file the document never loads adds no names.
+A name a file declares reads its loads from that file's directory, and a
+file the document never loads adds no names. Rows from ls0 on of
+[`test/spec/def-path.tsv`](../test/spec/def-path.tsv) hold both engines
+to it.
 
 A name crosses where both files say so, and nowhere else: the declaring
 file publishes it with [`export`](#publishing-a-name-export), and the
@@ -3145,7 +3114,7 @@ table: { &: %row a: { kind:user id:1 } b: { kind:user id:2 } }
              "b": { "kind": "user", "id": 2 } } }
 ```
 
-An alias is a declaration of `Decls` in [`spec/Aontu/Names.lean`](../spec/Aontu/Names.lean), and a document reads under its declarations by `Decls.readR` in [`spec/Aontu/Verdict.lean`](../spec/Aontu/Verdict.lean); a name with no declaration refuses every value, which `Vet` reports as an `error`.
+A name with no declaration makes the document an error.
 
 ### What a finding says about a name
 
@@ -3192,11 +3161,11 @@ defaults: { %kind %limit }
 
 The sigil is what makes the sugar unambiguous, so `{ a, b }` stays the
 parse error it has always been, and a set may still separate its names
-with commas. The definition reads the set as the map it stands for, and
-rows from sh0 on of [`test/spec/def-alias.tsv`](../test/spec/def-alias.tsv)
-hold both engines to reading it so. Canon expands the shorthand, so a document written short and the
-same document written long are one `aon1-` digest, which is what makes
-this sugar rather than a second way to say something else.
+with commas. Rows from sh0 on of
+[`test/spec/def-alias.tsv`](../test/spec/def-alias.tsv) hold both
+engines to it. Canon expands the shorthand, so a document written short
+and the same document written long are one `aon1-` digest, which is what
+makes this sugar rather than a second way to say something else.
 
 A rename needs no shorthand, because `a: %b` already spells it.
 
@@ -3284,11 +3253,9 @@ name is the case it answers, and nothing else does.
 **A destructure takes only from a load.** Over anything else, a map
 written in place, a number or a name, it has no file behind it to
 publish a name, so both engines refuse it with `import_not_exported`
-too. The definition reads it as a call the reading can't make, which no
-verdict lets stand (`Val.illFormed` in
-[`spec/Aontu/Verdict.lean`](../spec/Aontu/Verdict.lean)), and rows from
-ds0 on of [`test/spec/def-alias.tsv`](../test/spec/def-alias.tsv) hold
-both engines to it.
+too. Rows from ds0 on of
+[`test/spec/def-alias.tsv`](../test/spec/def-alias.tsv) hold both
+engines to it.
 
 **A destructure can't stand as a list element.** Written as one,
 `a: [{ %uint8 } = @"./types.aontu"]`, it stands below the root, and
@@ -3369,13 +3336,9 @@ out of the argument's reach. That include fails with `conjunct`.
 file renames what it takes, so `export({ %a: %b })` is refused with
 `export_arg`.
 
-The definition reads each name a file publishes, by `Decls.ofSource`,
-and each name a destructure takes, by `Decls.takeBinds`, both in
-[`spec/Aontu/Paths.lean`](../spec/Aontu/Paths.lean). A name that a
-destructure asks for and its file doesn't publish makes the document an
-error there too (`Decls.takesLeft`), as does one that a body asks for,
-even where nothing uses the body. Rows from lx0 on, and from lb0 on for
-a destructure in a body, of
+A destructure in a name's body that asks for a name its file doesn't
+publish makes the document an error too, even where nothing uses the
+body. Rows from lx0 on, and from lb0 on for a destructure in a body, of
 [`test/spec/def-path.tsv`](../test/spec/def-path.tsv) hold both engines
 to these readings.
 
@@ -3680,7 +3643,24 @@ Unary `-` negates a numeric operand exactly. It binds tighter than
 `+`, `&` and `|` (`-1 & integer` is `(-1) & integer`) and, like `+`,
 never narrows the kind and never yields `-0`.
 
-The definition holds `+` as the call `plus`, which `callTerm` and `plusOf` in [`spec/Aontu/Verdict.lean`](../spec/Aontu/Verdict.lean) make from the operands' normal forms. Each operand reads through its riders first, then by value, `Val.oneValue`: a term whose arms all hold one value is that value, whatever their ranks and whoever wrote them, and the parent type a lone preference stands for is no arm. Rulings 99 and 113 say so. A lone `*x` then reads as `x`, whatever a meet has narrowed its parent type to, and so does the one preferred arm a meet leaves of a choice: `((*1 | string) & integer) + 1` is `2`. Several defaults of one value read the same way, met or written: `(*1 & *1) + 1`, `(*1 & **1) + 1` and `(*1 | 1) + 1` are each `2`. Arms that differ are a choice still, so `(*1 | integer) + 1` waits, and so does `(**2 & *1) + 1`. A choice the meet or a dead arm settles to one arm reads as that arm, `Decls.argArm`, as it does for every call that reads a value. Two numbers add by `add`'s rules, `Number.binary` in [`spec/Aontu/Arith.lean`](../spec/Aontu/Arith.lean), and a sum no leaf holds is `nil`, an error. A string beside a scalar joins the two texts, a number written as `Number.text` writes it, and an address is the text that spells it, `Val.plusOperand`, so `path($.a) + "/n"` is `"$.a/n"`, where an address met with a string constraint is a meet, which has none, so `(path($.a) & len(3)) + "/n"` waits, as in both engines. Two lists concatenate, `plusOf_lists` and `plusOf_nil_list`, and a list beside a scalar is no sum, `plusOf_list_lit`. Any other pair of operands leaves the `+` waiting: it generates nothing and refuses nothing, so `vet` reads the document as incomplete, and a literal meets it as a pair, `Val.callAt` in [`spec/Aontu/Syntax.lean`](../spec/Aontu/Syntax.lean). A path reads no step into a `+` that waits, `Val.atW` in [`spec/Aontu/Paths.lean`](../spec/Aontu/Paths.lean), so one that tries names nothing, but past a `match` that waits, where a call may supply any step, `Val.suppliesU`. A sum of an absence waits on `maybe`, which the definition lacks.
+**An operand reads by its value.** A term whose arms all hold one value
+is that value, whatever their ranks, and the parent type a lone
+preference stands for is no arm. A lone `*x` then reads as `x`, whatever
+a meet has narrowed its parent type to, and so does the one preferred
+arm a meet leaves of a choice: `((*1 | string) & integer) + 1` is `2`.
+Several defaults of one value read the same way, met or written:
+`(*1 & *1) + 1`, `(*1 & **1) + 1` and `(*1 | 1) + 1` are each `2`. Arms
+that differ are a choice still, so `(*1 | integer) + 1` waits, and so
+does `(**2 & *1) + 1`. Every call that reads a value reads its argument
+so.
+
+An address beside a string is the text that spells it, so with `a: 1`,
+`path($.a) + "/n"` is `"$.a/n"`. An address met with a string constraint
+has no text yet, so `(path($.a) & len(3)) + "/n"` waits.
+
+A pair of operands that makes no sum, such as two maps, leaves the `+`
+waiting: it generates nothing and refuses nothing, so `vet` reads the
+document as `incomplete`.
 
 ## Functions
 
@@ -3797,15 +3777,14 @@ Example: `content("export const N = 1\n")`
 
 ### `copy(v: any) : any`
 
-Deep copy of a value or referenced node. It clears the `type` and
-`hide` marks and any seal, at every depth, in a choice and a default
-too, of any argument, a literal's as a reference's, so the copy is
-visible and open. What `open()` holds stays held in the copy, and a seal
-written in a spread's template still closes each member that the
-template reaches. A call in
-the argument reads its own arguments as it does outside a copy, and what
-it makes is copied. The definition holds it (`callTerm` in
-`spec/Aontu/Verdict.lean`), rows cp0 on of `test/spec/def-path.tsv`.
+Deep copy of a value or referenced node. It clears the `type` and `hide`
+marks and any seal, at every depth, in a choice and a default too, of
+any argument, a literal's as a reference's, so the copy is visible and
+open. What `open()` holds stays held in the copy, and a seal written in
+a spread's template still closes each member that the template reaches.
+A call in the argument reads its own arguments as it does outside a
+copy, and what it makes is copied. Rows cp0 on of
+`test/spec/def-path.tsv` hold both engines to it.
 
 Example: `copy({a:1,b:2})`→`{a:1,b:2}`; `copy($.x)`
 
@@ -3997,15 +3976,11 @@ Example: at `a:b:c`: `key()`→`"b"`, `key(0)`→`"c"`, `key(2)`→`"a"`, `key(2
 
 A position in a list is a key written in digits, so `key(0)` is `"1"` for `y` in `[x y]`, and [`index`](#a-position-as-an-integer-index) reads it as an integer.
 
-The definition reads `key(n)` by `keyUpAt` in [`spec/Aontu/Syntax.lean`](../spec/Aontu/Syntax.lean), at the position `resolveD` carries.
-
 ### `keyed(trial p: any, t: any, e?: any) : any`
 
 A short form of the guarded spread: `keyed(p, t, e)` means `match(key(0), p, t, e)`, and `e` is `any` where it is left out. As a spread it holds each member whose key `p` admits to `t`, and every other member to `e`. The canonical form and the hash write the call as `keyed`, with `e` left out where it is `any`, so `keyed(p, t)` and the `match` it means are two canonical forms with two hashes, and `subsume` answers `undecided` for one against the other, since it compares a spread that reads its key by its text. A seal is unchanged: a closed map still refuses a key that only the pattern admits. See [key patterns](#key-patterns-keyed).
 
 Example: `{ &: keyed(re("^env_"), string), env_name: prod }` holds `env_name` to `string`; with `nil` as `e` the map takes no other key
-
-The definition gives its meaning by `Val.keyedCall` in [`spec/Aontu/Syntax.lean`](../spec/Aontu/Syntax.lean).
 
 ### `least(d: map|list) : number|semver|date|time|datetime|duration|uuid|uri|ipv4|ipv6|email|bytes`
 
@@ -4125,7 +4100,7 @@ is named: `camel`, `dot`, `kebab`, `pascal`, `path`, `snake`,
 
 Example: `nom("planet_body", pascal)` → `"PlanetBody"`
 
-The definition computes `nom` as `nomOf` in [`spec/Aontu/Verdict.lean`](../spec/Aontu/Verdict.lean), and the words of a name and their spellings as `nameWords` and `NameStyle.write` in [`spec/Aontu/Text.lean`](../spec/Aontu/Text.lean). Their case changes the letters `a` to `z` and `A` to `Z` alone.
+A style changes the case of the letters `a` to `z` and `A` to `Z` alone.
 
 ### `open(m?: any) : any`
 
@@ -4275,7 +4250,10 @@ Map the characters of `s` from one set to another. A range expands
 
 Example: `translate("a-b-c", "-", "_")` → `"a_b_c"`
 
-The definition computes `translate` as `translateOf` in [`spec/Aontu/Verdict.lean`](../spec/Aontu/Verdict.lean). `expandSet` reads each set, where a range that descends is an error, and `translateChar` writes each code point by its last naming in `from`. A range counts every code point it crosses, the surrogates too, and a surrogate in `to` writes `U+FFFD` in both engines, since no string holds one.
+A range that descends is an error, and a character `from` names twice
+takes its last naming. A range counts every code point it crosses, the
+surrogates too, and a surrogate in `to` writes `U+FFFD`, since no string
+holds one.
 
 ### `type(t: any) : any`
 
@@ -4380,7 +4358,8 @@ spelling of a lift that is itself recursive) which generation
 refuses like any unresolved call, and `super(null)` answers the null
 kind, which canon prints as `null`, the same spelling as the value.
 
-The definition answers `super` with `Val.super` in [`spec/Aontu/Syntax.lean`](../spec/Aontu/Syntax.lean), which `callTerm` in [`spec/Aontu/Verdict.lean`](../spec/Aontu/Verdict.lean) applies to the argument before its normal form. A preference therefore lifts to its value's parent at any depth, so `super({a: *1})` is `{a: integer}`.
+`super` reads its argument as written, so a preference lifts to its
+value's parent at any depth: `super({a: *1})` is `{a: integer}`.
 
 ### Rounding numbers
 
@@ -4401,8 +4380,13 @@ x:upper(0d1.1) & biginteger → error   (rounding does not change the leaf)
 A bigdecimal result is still a bigdecimal, so it keeps the one decimal
 place its leaf always renders, even when the value is whole.
 
-The definition computes `upper` and `lower` as `caseOf` in [`spec/Aontu/Verdict.lean`](../spec/Aontu/Verdict.lean). A number with no range rounds up or down in its own leaf, exactly, by `Number.round` in [`spec/Aontu/Arith.lean`](../spec/Aontu/Arith.lean). A string converts the run of code points `caseSpan` selects as a whole and keeps the rest as it stands. The case conversion itself belongs to `Host` in [`spec/Aontu/Admits.lean`](../spec/Aontu/Admits.lean), which the definition leaves to the engines as it leaves patterns and formats. Both engines apply Unicode's default case conversion, and the version of their tables can differ. Each argument reads through its riders first, then by value, as an operand of `+` does, `Val.operand`: a default is its value, and so is any term whose arms all hold one value. A range argument is an `integer`, or a `biginteger` that 64 bits hold. The TypeScript engine refuses a `biginteger` index from 2^53 on, which [#439](https://github.com/aontu-lang/aontu/issues/439) tracks.
-
+On a string, `upper()` and `lower()` convert the run of code points that
+`start` and `len` select as a whole, and keep the rest as it stands:
+`upper("abcd", 1, 2)` is `"aBCd"`. Both engines apply Unicode's default
+case conversion, and the version of their tables can differ. An argument
+reads by its value, as an operand of [`+`](#the--operator-and-grouping)
+does. A range argument is an `integer`, or a `biginteger` that 64 bits
+hold.
 ### Composing calls
 
 Functions compose with operators, references, list elements, and the
