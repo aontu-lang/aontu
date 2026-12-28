@@ -92,9 +92,10 @@ end
 
 /-! ## Where the bodies stand -/
 
-theorem under_plain {a b : Val} {ks} (u : a.Under ks b) (p : a.Plain) : b.Plain := by
-  induction u with
-  | here => exact p
+theorem under_plain {a b : Val} {ks n} (u : a.Under ks b) (p : Val.Plain (· ∉ Fn.loud) a n) :
+    ∃ n, Val.Plain (· ∉ Fn.loud) b n := by
+  induction u generalizing n with
+  | here => exact ⟨_, p⟩
   | field m _ ih => cases p with | map a b => exact ih (a _ m)
   | item m _ ih => cases p with | list a b => exact ih (a _ (List.mem_of_getElem? m))
   | spread _ ih => cases p with | map a b => exact ih (b _ rfl)
@@ -107,7 +108,9 @@ theorem under_plain {a b : Val} {ks} (u : a.Under ks b) (p : a.Plain) : b.Plain 
     rcases m with rfl | rfl
     · exact ih a
     · exact ih b
-  | arg _ _ m _ ih => cases p with | call _ a => exact ih (a _ m)
+  | arg _ _ m _ ih =>
+    obtain ⟨_, q⟩ := p.arg m
+    exact ih q
 
 /-- The one file lands at the top. -/
 theorem lands_one (h : Plainly ds v) {f r} (l : (one H ds v data).Lands f r) : f = "" ∧ r = [] := by
@@ -115,7 +118,8 @@ theorem lands_one (h : Plainly ds v) {f r} (l : (one H ds v data).Lands f r) : f
   | entry => exact ⟨rfl, rfl⟩
   | load _ a u _ _ =>
     cases a
-    cases under_plain u h.1
+    obtain ⟨_, p⟩ := under_plain u h.1
+    cases p
 
 /-- A document with names can be used where its root and the body of each name stand. The datum offered
 for the body of `n` is what `x` has at `%n`. -/

@@ -12,33 +12,47 @@ left to show of its places.
 
 namespace Aontu
 
-/-- The file is written plainly: each call has the arguments it takes, and is of a function that `A`
-allows, and none is `ident` or `outer`. Nothing is loaded. -/
-inductive Val.Plain (A : Fn → Prop := (· ∉ Fn.loud)) : Val → Prop
-  | lit {d} : Plain A (.lit d)
-  | kind {k} : Plain A (.kind k)
-  | any : Plain A .any
-  | nil : Plain A .nil
-  | map {fs sp} : (∀ x, x ∈ fs → Plain A x.2.2) → (∀ t, sp = some t → Plain A t) → Plain A (.map fs sp)
-  | list {xs sp whole} : (∀ x, x ∈ xs → Plain A x) → (∀ t, sp = some t → Plain A t) →
-      Plain A (.list xs sp whole)
-  | or {as} : (∀ a, a ∈ as → Plain A a.2) → Plain A (.or as)
-  | pref {n v} : Plain A v → Plain A (.pref n v)
-  | meet {a b} : Plain A a → Plain A b → Plain A (.meet a b)
-  | name {n} : Plain A (.name n)
-  | var {n} : Plain A (.var n)
-  | path {p} : Plain A (.path p)
-  | call {f as} : A f ∧ f ≠ .ident ∧ f ≠ .outer ∧ f.Count as.length →
-      (∀ a, a ∈ as → Plain A a) → Plain A (.call f as)
+/-- The file is written plainly, within `n` generators: each call has the arguments it takes, and is of
+a function that `A` allows, and none is `ident`. A hole is `_`, with a generator to bind it. Nothing
+is loaded. -/
+inductive Val.Plain (A : Fn → Prop := (· ∉ Fn.loud)) : Val → (n : Nat := 0) → Prop
+  | lit {d n} : Plain A (.lit d) n
+  | kind {k n} : Plain A (.kind k) n
+  | any {n} : Plain A .any n
+  | nil {n} : Plain A .nil n
+  | map {fs sp n} : (∀ x, x ∈ fs → Plain A x.2.2 n) → (∀ t, sp = some t → Plain A t n) →
+      Plain A (.map fs sp) n
+  | list {xs sp whole n} : (∀ x, x ∈ xs → Plain A x n) → (∀ t, sp = some t → Plain A t n) →
+      Plain A (.list xs sp whole) n
+  | or {as n} : (∀ a, a ∈ as → Plain A a.2 n) → Plain A (.or as) n
+  | pref {m v n} : Plain A v n → Plain A (.pref m v) n
+  | meet {a b n} : Plain A a n → Plain A b n → Plain A (.meet a b) n
+  | name {m n} : Plain A (.name m) n
+  | var {m n} : Plain A (.var m) n
+  | path {p n} : Plain A (.path p) n
+  | call {f as n} : A f ∧ f ≠ .ident ∧ f ≠ .outer ∧ f.Count as.length →
+      (∀ a, a ∈ as.zipIdx → Plain A a.1 (n + f.binds a.2)) → Plain A (.call f as) n
+  | hole {n} : A .outer → 0 < n → Plain A (.call .outer [.lit (.num ⟨.integer, 0⟩)]) n
 
 variable {A : Fn → Prop}
 
-theorem Val.Plain.quiet {v : Val} (h : Val.Plain A v) : v.Quiet A := by
+theorem Val.Plain.arg {f as n a} (h : Val.Plain A (.call f as) n) (m : a ∈ as) :
+    ∃ n, Val.Plain A a n := by
+  obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem m
+  cases h with
+  | call _ k => exact ⟨_, k (_, i) (List.mk_mem_zipIdx_iff_getElem?.2 (List.getElem?_eq_getElem hi))⟩
+  | hole => rw [List.mem_singleton.1 m]; exact ⟨n, .lit⟩
+
+theorem Val.Plain.quiet {v : Val} {n} (h : Val.Plain A v n) : v.Quiet A := by
   induction h with
-  | call a _ ih => exact .call a.1 ih
+  | call a _ ih =>
+    refine .call a.1 fun a h => ?_
+    obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem h
+    exact ih (_, i) (List.mk_mem_zipIdx_iff_getElem?.2 (List.getElem?_eq_getElem hi))
+  | hole a _ => exact .call a fun a h => by rw [List.mem_singleton.1 h]; exact .lit
   | _ => constructor <;> assumption
 
-theorem Val.Plain.child {v n u} (h : Val.Plain A v) (c : v.Child n u) : Val.Plain A u := by
+theorem Val.Plain.child {v m n u} (h : Val.Plain A v m) (c : v.Child n u) : Val.Plain A u (m + n) := by
   cases c <;> cases h
   case field h k _ => exact k _ h
   case spread k => exact k _ rfl
@@ -49,12 +63,17 @@ theorem Val.Plain.child {v n u} (h : Val.Plain A v) (c : v.Child n u) : Val.Plai
   case meet h a b =>
     simp only [List.mem_cons, List.not_mem_nil, or_false] at h
     rcases h with rfl | rfl <;> assumption
-  case arg h k _ => exact k _ (List.mem_of_getElem? h)
+  case arg.call =>
+    rename_i at_ _ k
+    exact k (_, _) (List.mk_mem_zipIdx_iff_getElem?.2 at_)
+  case arg.hole =>
+    have at_ := List.mem_of_getElem? ‹[_][_]? = some _›
+    rw [List.mem_singleton.1 at_]; exact .lit
 
-theorem Val.Plain.within {v n u} (h : Val.Plain A v) (c : v.Within n u) : Val.Plain A u := by
-  induction c with
+theorem Val.Plain.within {v m n u} (h : Val.Plain A v m) (c : v.Within n u) : Val.Plain A u (m + n) := by
+  induction c generalizing m with
   | here => exact h
-  | child a _ ih => exact ih (h.child a)
+  | child a _ ih => rw [← Nat.add_assoc]; exact ih (h.child a)
 
 /-- The document of one file, whose value is `v`, with the names `ds` declared. -/
 abbrev doc (ds : List (String × Val)) (v : Val) : Doc :=
@@ -84,9 +103,13 @@ theorem Plainly.formed (h : Plainly ds v A) {M : Setting} (d : M.doc = doc ds v)
     · exact h.2 _ h'
   constructor
   · intro u n g as a b
-    cases (held a).within b with | call k _ => exact k.2.2.2
-  · rintro ⟨n, as, a, _⟩
-    cases h.1.within a with | call k _ => exact k.2.2.1 rfl
+    cases (held a).within b with
+    | call k _ => exact k.2.2.2
+    | hole => exact Nat.le_refl _
+  · rintro ⟨n, as, a, b⟩
+    cases h.1.within a with
+    | call k _ => exact k.2.2.1 rfl
+    | hole _ c => have := b 0 ⟨.inl rfl, by simp⟩; omega
   · intro u n t a b
     cases (held a).within b
   · intro _ _ _ a; simp at a

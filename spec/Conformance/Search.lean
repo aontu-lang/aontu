@@ -155,6 +155,7 @@ macro "plain" : tactic => `(tactic| (
           | exact rfl
           | exact Nat.le_of_ble_eq_true rfl
           | exact ⟨Nat.le_of_ble_eq_true rfl, Nat.le_of_ble_eq_true rfl⟩⟩
+    | exact .hole (by decide) (Nat.le_of_ble_eq_true rfl)
     | constructor))
 
 /-- Prove that data passes a schema with no name declared. `standing x, y` gives data that the schema
