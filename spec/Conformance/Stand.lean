@@ -5,37 +5,40 @@ import Conformance.Generation
 # When a document stands
 
 `Usable` asks that nothing a document writes is broken, on a cycle or badly formed. These theorems
-give what is enough for a document of one file that writes no loud call, no `_`, no `ident` and no
-load, which is a `Plain` one. `Stands` is what is left to show of its places.
+give what is enough for a document of one file that writes no `match`, no `_`, no `ident` and no load,
+which is a `Plain` one. It is `Plainly` written where it writes no loud call at all. `Stands` is what is
+left to show of its places.
 -/
 
 namespace Aontu
 
-/-- The file is written plainly: each call has the arguments it takes, and none is loud, `ident` or
-`outer`. Nothing is loaded. -/
-inductive Val.Plain : Val → Prop
-  | lit {d} : Plain (.lit d)
-  | kind {k} : Plain (.kind k)
-  | any : Plain .any
-  | nil : Plain .nil
-  | map {fs sp} : (∀ x, x ∈ fs → Plain x.2.2) → (∀ t, sp = some t → Plain t) → Plain (.map fs sp)
-  | list {xs sp whole} : (∀ x, x ∈ xs → Plain x) → (∀ t, sp = some t → Plain t) →
-      Plain (.list xs sp whole)
-  | or {as} : (∀ a, a ∈ as → Plain a.2) → Plain (.or as)
-  | pref {n v} : Plain v → Plain (.pref n v)
-  | meet {a b} : Plain a → Plain b → Plain (.meet a b)
-  | name {n} : Plain (.name n)
-  | var {n} : Plain (.var n)
-  | path {p} : Plain (.path p)
-  | call {f as} : f ∉ Fn.loud ∧ f ≠ .ident ∧ f ≠ .outer ∧ f.Count as.length →
-      (∀ a, a ∈ as → Plain a) → Plain (.call f as)
+/-- The file is written plainly: each call has the arguments it takes, and is of a function that `A`
+allows, and none is `ident` or `outer`. Nothing is loaded. -/
+inductive Val.Plain (A : Fn → Prop := (· ∉ Fn.loud)) : Val → Prop
+  | lit {d} : Plain A (.lit d)
+  | kind {k} : Plain A (.kind k)
+  | any : Plain A .any
+  | nil : Plain A .nil
+  | map {fs sp} : (∀ x, x ∈ fs → Plain A x.2.2) → (∀ t, sp = some t → Plain A t) → Plain A (.map fs sp)
+  | list {xs sp whole} : (∀ x, x ∈ xs → Plain A x) → (∀ t, sp = some t → Plain A t) →
+      Plain A (.list xs sp whole)
+  | or {as} : (∀ a, a ∈ as → Plain A a.2) → Plain A (.or as)
+  | pref {n v} : Plain A v → Plain A (.pref n v)
+  | meet {a b} : Plain A a → Plain A b → Plain A (.meet a b)
+  | name {n} : Plain A (.name n)
+  | var {n} : Plain A (.var n)
+  | path {p} : Plain A (.path p)
+  | call {f as} : A f ∧ f ≠ .ident ∧ f ≠ .outer ∧ f.Count as.length →
+      (∀ a, a ∈ as → Plain A a) → Plain A (.call f as)
 
-theorem Val.Plain.quiet {v : Val} (h : v.Plain) : v.Quiet := by
+variable {A : Fn → Prop}
+
+theorem Val.Plain.quiet {v : Val} (h : Val.Plain A v) : v.Quiet A := by
   induction h with
   | call a _ ih => exact .call a.1 ih
   | _ => constructor <;> assumption
 
-theorem Val.Plain.child {v n u} (h : Val.Plain v) (c : v.Child n u) : u.Plain := by
+theorem Val.Plain.child {v n u} (h : Val.Plain A v) (c : v.Child n u) : Val.Plain A u := by
   cases c <;> cases h
   case field h k _ => exact k _ h
   case spread k => exact k _ rfl
@@ -48,7 +51,7 @@ theorem Val.Plain.child {v n u} (h : Val.Plain v) (c : v.Child n u) : u.Plain :=
     rcases h with rfl | rfl <;> assumption
   case arg h k _ => exact k _ (List.mem_of_getElem? h)
 
-theorem Val.Plain.within {v n u} (h : Val.Plain v) (c : v.Within n u) : u.Plain := by
+theorem Val.Plain.within {v n u} (h : Val.Plain A v) (c : v.Within n u) : Val.Plain A u := by
   induction c with
   | here => exact h
   | child a _ ih => exact ih (h.child a)
@@ -64,17 +67,18 @@ abbrev one (H : Host) (ds : List (String × Val)) (v : Val) (data : Option Data 
 variable {H : Host} {ds : List (String × Val)} {v : Val} {data : Option Data}
 
 /-- The document is written plainly throughout. -/
-def Plainly (ds : List (String × Val)) (v : Val) : Prop := v.Plain ∧ ∀ d, d ∈ ds → d.2.Plain
+def Plainly (ds : List (String × Val)) (v : Val) (A : Fn → Prop := (· ∉ Fn.loud)) : Prop :=
+  v.Plain A ∧ ∀ d, d ∈ ds → d.2.Plain A
 
-theorem Plainly.quiet (h : Plainly ds v) : (one H ds v data).Quiet where
+theorem Plainly.quiet (h : Plainly ds v A) : (one H ds v data).Quiet A where
   body _ _ e := by cases e; exact h.1.quiet
   decls _ _ e n u m := by cases e; exact (h.2 _ m).quiet
-  sent := rfl
+  sent := nofun
 
-theorem Plainly.formed (h : Plainly ds v) {f F} (e : (one H ds v data).doc.files f = some F) :
-    F.Formed (one H ds v data) f := by
-  cases e
-  have held {u} : File.Holds { decls := ds, body := v } u → u.Plain := by
+theorem Plainly.formed (h : Plainly ds v A) {M : Setting} (d : M.doc = doc ds v) {f F}
+    (e : M.doc.files f = some F) : F.Formed M f := by
+  rw [d] at e; cases e
+  have held {u} : File.Holds { decls := ds, body := v } u → u.Plain A := by
     rintro (rfl | ⟨n, h'⟩)
     · exact h.1
     · exact h.2 _ h'
@@ -88,7 +92,7 @@ theorem Plainly.formed (h : Plainly ds v) {f F} (e : (one H ds v data).doc.files
   · intro _ _ _ a; simp at a
   · refine ⟨fun n as a => ?_, fun k u w m x n as a b _ c d => ?_⟩
     · cases h.1.within a with | call k _ => exact k.2.1 rfl
-    · have op : ∀ {a b : Val}, a.Operand b → a.Plain → b.Plain := by
+    · have op : ∀ {a b : Val}, a.Operand b → a.Plain A → b.Plain A := by
         intro a b o p
         induction o with
         | here => exact p
@@ -201,7 +205,7 @@ theorem usable (h : Plainly ds v) (s : ∀ E ps, (one H ds v data).Starts E ps �
     Stands (one H ds v data) E ps) : (one H ds v data).Usable where
   entry := ⟨_, rfl⟩
   formed f F u := by
-    refine h.formed ?_
+    refine h.formed rfl ?_
     cases u with
     | entry e => exact e
     | load _ _ _ _ e => exact e

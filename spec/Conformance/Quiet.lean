@@ -17,54 +17,65 @@ namespace Aontu
 /-- The functions that send, declare a graph, or leave a choice of result. -/
 def Fn.loud : List Fn := [.relate, .move, .acyclic, .inverse, .match_]
 
-/-- No loud call is written in the term. -/
-inductive Val.Quiet : Val → Prop
-  | lit {d} : Quiet (.lit d)
-  | kind {k} : Quiet (.kind k)
-  | any : Quiet .any
-  | nil : Quiet .nil
-  | map {fs sp} : (∀ x, x ∈ fs → Quiet x.2.2) → (∀ t, sp = some t → Quiet t) → Quiet (.map fs sp)
-  | list {xs sp whole} : (∀ x, x ∈ xs → Quiet x) → (∀ t, sp = some t → Quiet t) →
-      Quiet (.list xs sp whole)
-  | or {as} : (∀ a, a ∈ as → Quiet a.2) → Quiet (.or as)
-  | pref {n v} : Quiet v → Quiet (.pref n v)
-  | meet {a b} : Quiet a → Quiet b → Quiet (.meet a b)
-  | name {n} : Quiet (.name n)
-  | var {n} : Quiet (.var n)
-  | path {p} : Quiet (.path p)
-  | load {t} : Quiet (.load t)
-  | call {f as} : f ∉ Fn.loud → (∀ a, a ∈ as → Quiet a) → Quiet (.call f as)
+/-- `A` allows every function whose calls a rule can write of itself, and not `match`. -/
+class Soft (A : Fn → Prop) : Prop where
+  made : ∀ f, f ∉ Fn.loud → A f
+  match_ : ¬ A .match_
 
-/-- Nor in what a part was read from. -/
-inductive Part.Quiet : Part → Prop
-  | term {f r g v} : v.Quiet → (∀ ps, ps ∈ g → ∀ p, p ∈ ps → Quiet p) → Quiet (.term f r g v)
-  | map {fs sp} : (∀ x, x ∈ fs → Quiet x.2.2) → (∀ t, sp = some t → Quiet t) → Quiet (.map fs sp)
-  | list {xs sp whole} : (∀ x, x ∈ xs → Quiet x) → (∀ t, sp = some t → Quiet t) →
-      Quiet (.list xs sp whole)
-  | super {p} : Quiet p → Quiet (.super p)
-  | clear {c p} : Quiet p → Quiet (.clear c p)
-  | within {ps} : (∀ p, p ∈ ps → Quiet p) → Quiet (.within ps)
-  | held : Quiet .held
-  | absent : Quiet .absent
+instance : Soft (· ∉ Fn.loud) := ⟨fun _ h => h, by simp [Fn.loud]⟩
 
-def Quiets (ps : List Part) : Prop := ∀ p, p ∈ ps → p.Quiet
-def Alt.Quiet (w : Alt) : Prop := Quiets w.parts ∧ ∀ d, d ∈ w.defaults → d.2.Quiet
-def QuietAlts (ws : List Alt) : Prop := ∀ w, w ∈ ws → w.Quiet
-def Env.Quiet (E : Env) : Prop := ∀ F, F ∈ E → F.alt.Quiet
+/-- Every call written in the term is of a function that `A` allows. -/
+inductive Val.Quiet (A : Fn → Prop) : Val → Prop
+  | lit {d} : Quiet A (.lit d)
+  | kind {k} : Quiet A (.kind k)
+  | any : Quiet A .any
+  | nil : Quiet A .nil
+  | map {fs sp} : (∀ x, x ∈ fs → Quiet A x.2.2) → (∀ t, sp = some t → Quiet A t) → Quiet A (.map fs sp)
+  | list {xs sp whole} : (∀ x, x ∈ xs → Quiet A x) → (∀ t, sp = some t → Quiet A t) →
+      Quiet A (.list xs sp whole)
+  | or {as} : (∀ a, a ∈ as → Quiet A a.2) → Quiet A (.or as)
+  | pref {n v} : Quiet A v → Quiet A (.pref n v)
+  | meet {a b} : Quiet A a → Quiet A b → Quiet A (.meet a b)
+  | name {n} : Quiet A (.name n)
+  | var {n} : Quiet A (.var n)
+  | path {p} : Quiet A (.path p)
+  | load {t} : Quiet A (.load t)
+  | call {f as} : A f → (∀ a, a ∈ as → Quiet A a) → Quiet A (.call f as)
 
-structure Setting.Quiet (M : Setting) : Prop where
-  body : ∀ f F, M.doc.files f = some F → F.body.Quiet
-  decls : ∀ f F, M.doc.files f = some F → ∀ n v, (n, v) ∈ F.decls → v.Quiet
-  sent : M.sent = []
+/-- So is every call in what a part was read from. -/
+inductive Part.Quiet (A : Fn → Prop) : Part → Prop
+  | term {f r g v} : v.Quiet A → (∀ ps, ps ∈ g → ∀ p, p ∈ ps → Quiet A p) → Quiet A (.term f r g v)
+  | map {fs sp} : (∀ x, x ∈ fs → Quiet A x.2.2) → (∀ t, sp = some t → Quiet A t) → Quiet A (.map fs sp)
+  | list {xs sp whole} : (∀ x, x ∈ xs → Quiet A x) → (∀ t, sp = some t → Quiet A t) →
+      Quiet A (.list xs sp whole)
+  | super {p} : Quiet A p → Quiet A (.super p)
+  | clear {c p} : Quiet A p → Quiet A (.clear c p)
+  | within {ps} : (∀ p, p ∈ ps → Quiet A p) → Quiet A (.within ps)
+  | held : Quiet A .held
+  | absent : Quiet A .absent
 
-variable {M : Setting} {E : Env}
+def Quiets (A : Fn → Prop) (ps : List Part) : Prop := ∀ p, p ∈ ps → p.Quiet A
+def Alt.Quiet (A : Fn → Prop) (w : Alt) : Prop := Quiets A w.parts ∧ ∀ d, d ∈ w.defaults → d.2.Quiet A
+def QuietAlts (A : Fn → Prop) (ws : List Alt) : Prop := ∀ w, w ∈ ws → w.Quiet A
+def Env.Quiet (A : Fn → Prop) (E : Env) : Prop := ∀ F, F ∈ E → F.alt.Quiet A
+
+/-- So are the calls of each file, and of what is sent. -/
+structure Setting.Quiet (A : Fn → Prop) (M : Setting) : Prop where
+  body : ∀ f F, M.doc.files f = some F → F.body.Quiet A
+  decls : ∀ f F, M.doc.files f = some F → ∀ n v, (n, v) ∈ F.decls → v.Quiet A
+  sent : ∀ s, s ∈ M.sent → s.2.Quiet A
+
+variable {M : Setting} {E : Env} {A : Fn → Prop} [Soft A]
+
+-- Which theorems need `Soft` is not worth a section each.
+set_option linter.unusedSectionVars false
 
 attribute [local grind] Quiets Alt.Quiet QuietAlts Env.Quiet
 attribute [local grind =] Alt.meets Alt.meet
 attribute [local grind] Part.Quiet Val.Quiet
 @[local grind =] theorem mem_nil {α} {a : α} : a ∈ ([] : List α) ↔ False := by simp
 
-theorem quiet_declared {w : Alt} (h : w.Quiet) (k) : ∀ x, x ∈ w.declared k → x.2.Quiet := by
+theorem quiet_declared {w : Alt} (h : w.Quiet A) (k) : ∀ x, x ∈ w.declared k → x.2.Quiet A := by
   intro x hx
   simp only [Alt.declared, List.mem_flatMap] at hx
   obtain ⟨p, hp, hx⟩ := hx
@@ -74,27 +85,30 @@ theorem quiet_declared {w : Alt} (h : w.Quiet) (k) : ∀ x, x ∈ w.declared k �
   · obtain ⟨i, a, h, rfl⟩ := hx
     grind [List.mem_zipIdx]
 
-theorem quiet_templates {w : Alt} (h : w.Quiet) : Quiets w.templates := by
+theorem quiet_templates {w : Alt} (h : w.Quiet A) : Quiets A w.templates := by
   intro x hx
   simp only [Alt.templates, List.mem_filterMap] at hx
   obtain ⟨p, hp, hx⟩ := hx
   have q := h.1 p hp
   cases q <;> simp [Part.template] at hx <;> grind
 
-theorem quiet_sealAt {p : Part} (h : p.Quiet) {k q} (e : p.sealAt k = some q) : q.Quiet := by
+theorem quiet_sealAt {p : Part} (h : p.Quiet A) {k q} (e : p.sealAt k = some q) : q.Quiet A := by
   cases h <;> simp [Part.sealAt] at e
   subst e
-  have : ({ parts := _ } : Alt).Quiet := ⟨‹_›, by simp⟩
+  have : ({ parts := _ } : Alt).Quiet A := ⟨‹_›, by simp⟩
   refine .within ?_
   split
   · intro p hp; simp at hp; have := quiet_declared this k; grind
   · exact fun p hp => quiet_templates this p hp
 
-theorem quiet_written (m : M.Quiet) {w : Alt} (h : w.Quiet) (k) : Quiets (M.written E w k) := by
-  simp only [Setting.written, m.sent]
-  intro x hx; have := quiet_declared h k; grind
+theorem quiet_written (m : M.Quiet A) {w : Alt} (h : w.Quiet A) (k) : Quiets A (M.written E w k) := by
+  intro x hx
+  simp only [Setting.written, List.mem_append, List.mem_map, List.mem_filter] at hx
+  rcases hx with ⟨y, hy, rfl⟩ | ⟨y, ⟨hy, _⟩, rfl⟩
+  · exact quiet_declared h k y hy
+  · exact m.sent y hy
 
-theorem quiet_standing (m : M.Quiet) {w : Alt} (h : w.Quiet) (k) : Quiets (M.standing E w k) := by
+theorem quiet_standing (m : M.Quiet A) {w : Alt} (h : w.Quiet A) (k) : Quiets A (M.standing E w k) := by
   intro x hx
   simp only [Setting.standing, List.mem_append, List.mem_map, List.mem_filterMap] at hx
   rcases hx with (hx | ⟨t, ht, rfl⟩) | ⟨p, hp, hx⟩
@@ -102,8 +116,8 @@ theorem quiet_standing (m : M.Quiet) {w : Alt} (h : w.Quiet) (k) : Quiets (M.sta
   · exact .clear (quiet_templates h t ht)
   · exact quiet_sealAt (h.1 p hp) hx
 
-theorem quiet_settled {w : Alt} (h : w.Quiet) : w.settled.Quiet := by
-  have add : ∀ ps, Quiets ps → Quiets (if ps.any (·.isBare .close) then ps ++ [.within ps] else ps) := by
+theorem quiet_settled {w : Alt} (h : w.Quiet A) : w.settled.Quiet A := by
+  have add : ∀ ps, Quiets A ps → Quiets A (if ps.any (·.isBare .close) then ps ++ [.within ps] else ps) := by
     intro ps q p hp
     split at hp
     · rcases List.mem_append.1 hp with hp | hp
@@ -115,7 +129,7 @@ theorem quiet_settled {w : Alt} (h : w.Quiet) : w.settled.Quiet := by
   · exact h.1 p (List.mem_filter.1 hp).1
   · exact h.1 p hp
 
-theorem quiet_inside {c} {p : Part} (h : p.Quiet) : (p.inside c).Quiet := by
+theorem quiet_inside {c} {p : Part} (h : p.Quiet A) : (p.inside c).Quiet A := by
   cases h <;> simp only [Part.inside]
   · exact .term ‹_› ‹_›
   · refine .map (by grind) ?_
@@ -124,7 +138,7 @@ theorem quiet_inside {c} {p : Part} (h : p.Quiet) : (p.inside c).Quiet := by
     intro t ht; simp at ht; obtain ⟨a, h, rfl⟩ := ht; cases c <;> simp [Clear.spread] <;> grind
   all_goals grind
 
-theorem quiet_opened {p : Part} (h : p.Quiet) : p.opened.Quiet := by
+theorem quiet_opened {p : Part} (h : p.Quiet A) : p.opened.Quiet A := by
   have i := @quiet_inside
   cases h
   case term h h' => exact i (c := .seals) (.term h h')
@@ -141,32 +155,32 @@ theorem quiet_opened {p : Part} (h : p.Quiet) : p.opened.Quiet := by
     · exact .held
     · exact i (c := .seals) (h q hq)
 
-theorem quiet_cleared {c} {w : Alt} (h : w.Quiet) : (w.cleared c).Quiet := by
+theorem quiet_cleared {c} {w : Alt} (h : w.Quiet A) : (w.cleared c).Quiet A := by
   have i := @quiet_inside
   have o := @quiet_opened
   have s := quiet_settled h
   cases c <;> simp only [Alt.cleared, Alt.opened] <;> grind
 
-theorem quiet_meet {u v : Alt} (h : u.Quiet) (k : v.Quiet) : (u.meet v).Quiet := by
+theorem quiet_meet {u v : Alt} (h : u.Quiet A) (k : v.Quiet A) : (u.meet v).Quiet A := by
   grind
-theorem quiet_lits {f r g} {d : Data} (h : ∀ ps, ps ∈ g → Quiets ps) : (Part.term f r g (.lit d)).Quiet :=
+theorem quiet_lits {f r g} {d : Data} (h : ∀ ps, ps ∈ g → Quiets A ps) : (Part.term f r g (.lit d)).Quiet A :=
   .term .lit h
 
 attribute [local grind ←] quiet_settled quiet_inside quiet_opened quiet_cleared quiet_meet
 attribute [local grind →] quiet_declared quiet_templates
-grind_pattern quiet_written => M.Quiet, M.written E w k
-grind_pattern quiet_standing => M.Quiet, M.standing E w k
+grind_pattern quiet_written => M.Quiet A, M.written E w k
+grind_pattern quiet_standing => M.Quiet A, M.standing E w k
 attribute [local grind =] Alt.of Alt.unit Alt.lift Alt.mark Alt.copied
 
-theorem quiet_term {f r g v} : Quiets [.term f r g v] ↔ v.Quiet ∧ ∀ ps, ps ∈ g → Quiets ps := by
+theorem quiet_term {f r g v} : Quiets A [.term f r g v] ↔ v.Quiet A ∧ ∀ ps, ps ∈ g → Quiets A ps := by
   constructor
   · intro h; cases h _ (.head _) with | term a b => exact ⟨a, b⟩
   · rintro ⟨a, b⟩ p hp; rw [List.mem_singleton.1 hp]; exact .term a b
 
-theorem quiet_one {p} : QuietAlts [Alt.of p] ↔ p.Quiet := by
+theorem quiet_one {p} : QuietAlts A [Alt.of p] ↔ p.Quiet A := by
   simp [QuietAlts, Alt.Quiet, Quiets, Alt.of]
 
-theorem quiet_ranked {n p u} (h : p.Quiet) (k : u.Quiet) : (Alt.ranked n p u).Quiet := by
+theorem quiet_ranked {n p u} (h : p.Quiet A) (k : u.Quiet A) : (Alt.ranked n p u).Quiet A := by
   refine ⟨k.1, fun d hd => ?_⟩
   simp only [Alt.ranked] at hd
   split at hd
@@ -174,7 +188,7 @@ theorem quiet_ranked {n p u} (h : p.Quiet) (k : u.Quiet) : (Alt.ranked n p u).Qu
   · rw [List.mem_singleton.1 hd]; exact h
   · obtain ⟨e, he, rfl⟩ := List.mem_map.1 hd; exact k.2 e he
 
-theorem quiet_sealed {w : Alt} (h : w.Quiet) : w.sealed.Quiet := by
+theorem quiet_sealed {w : Alt} (h : w.Quiet A) : w.sealed.Quiet A := by
   have s := (quiet_settled h).1
   refine ⟨fun p hp => ?_, h.2⟩
   simp only [Alt.sealed, List.mem_append, List.mem_singleton] at hp
@@ -184,14 +198,14 @@ theorem quiet_sealed {w : Alt} (h : w.Quiet) : w.sealed.Quiet := by
 
 
 /-- What a claim answers is quiet where what it asks of is. -/
-def Claim.Quiet : Claim → Prop
-  | .alts E ps ws => E.Quiet → Quiets ps → QuietAlts ws
-  | .finds E w _ (.stands ws) => E.Quiet → w.Quiet → QuietAlts ws
-  | .members E p ms => E.Quiet → p.Quiet → ∀ m, m ∈ ms → Quiets m.2
+def Claim.Quiet (A : Fn → Prop) : Claim → Prop
+  | .alts E ps ws => E.Quiet A → Quiets A ps → QuietAlts A ws
+  | .finds E w _ (.stands ws) => E.Quiet A → w.Quiet A → QuietAlts A ws
+  | .members E p ms => E.Quiet A → p.Quiet A → ∀ m, m ∈ ms → Quiets A m.2
   | _ => True
 
 
-theorem quiet_domain {d : Data} {v} (h : d.Domain v) : v.Quiet := by
+theorem quiet_domain {d : Data} {v} (h : d.Domain v) : v.Quiet A := by
   cases d with
   | list xs =>
     cases xs with
@@ -199,7 +213,7 @@ theorem quiet_domain {d : Data} {v} (h : d.Domain v) : v.Quiet := by
     | cons d ds => rw [Data.Domain] at h; exact quiet_domain h
   | _ => simp only [Data.Domain] at h; subst h; constructor
 
-theorem quiet_lift {S w p q} (h : Part.Lifts M S E w p q) (k : p.Quiet) : q.Quiet := by
+theorem quiet_lift {S w p q} (h : Part.Lifts M S E w p q) (k : p.Quiet A) : q.Quiet A := by
   cases h
   case scalar f r g d v h =>
     refine .term ?_ (by cases k; assumption)
@@ -226,20 +240,20 @@ theorem quiet_lift {S w p q} (h : Part.Lifts M S E w p q) (k : p.Quiet) : q.Quie
     · intro t ht; obtain ⟨u, hu, rfl⟩ := Option.map_eq_some_iff.1 ht; exact .super (b u hu)
   all_goals grind
 
-theorem quiet_lifts {S w v} (h : Alt.Lifts M S E w v) (k : w.Quiet) : v.Quiet := by
+theorem quiet_lifts {S w v} (h : Alt.Lifts M S E w v) (k : w.Quiet A) : v.Quiet A := by
   cases h with | parts len h =>
   refine ⟨fun q hq => ?_, by simp⟩
   obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.1 hq
   exact quiet_lift (h i _ _ (List.getElem?_eq_getElem (len ▸ hi)) (List.getElem?_eq_getElem hi))
     (k.1 _ (List.getElem_mem _))
 
-theorem quiet_preferred {p : Part} (h : p.Quiet) : p.preferred.Quiet := by
+theorem quiet_preferred {p : Part} (h : p.Quiet A) : p.preferred.Quiet A := by
   induction h with
-  | term a b => exact .term (.call (by simp [Fn.loud]) (by simpa using a)) b
+  | term a b => exact .term (.call (Soft.made _ (by simp [Fn.loud])) (by simpa using a)) b
   | clear _ h => exact .clear h
   | _ => simp only [Part.preferred]; constructor <;> assumption
 
-theorem quiet_prefers {u v} (h : Alt.Prefers u v) (k : u.Quiet) : v.Quiet := by
+theorem quiet_prefers {u v} (h : Alt.Prefers u v) (k : u.Quiet A) : v.Quiet A := by
   cases h with
   | scalar a b => exact ⟨k.1, fun d hd => by rw [List.mem_singleton.1 hd]; exact k.1 _ b.1⟩
   | weaker _ => exact ⟨k.1, fun d hd => by obtain ⟨e, he, rfl⟩ := List.mem_map.1 hd; exact k.2 e he⟩
@@ -253,19 +267,19 @@ theorem quiet_prefers {u v} (h : Alt.Prefers u v) (k : u.Quiet) : v.Quiet := by
     · exact .list (by grind) ‹_›
     all_goals constructor <;> assumption
 
-theorem quiet_binds (m : M.Quiet) {f r n p} (h : Binds M.doc f r n p) : p.Quiet := by
+theorem quiet_binds (m : M.Quiet A) {f r n p} (h : Binds M.doc f r n p) : p.Quiet A := by
   cases h with
   | own a b => exact .term (m.decls _ _ a _ _ b) (by simp)
   | taken _ _ _ a _ b => exact .term (m.decls _ _ a _ _ b) (by simp)
 
-theorem quiet_hole : Val.hole.Quiet :=
-  .call (by simp [Fn.loud]) (by intro a h; rw [List.mem_singleton.1 h]; exact .lit)
+theorem quiet_hole : Val.hole.Quiet A :=
+  .call (Soft.made _ (by simp [Fn.loud])) (by intro a h; rw [List.mem_singleton.1 h]; exact .lit)
 
 /-- Every body of a template is quiet once it is given quiet nodes. -/
-def Templates.Quiet (ts : Templates) : Prop := ∀ t, t ∈ ts → ∀ ps, Quiets ps → Quiets (t.2 ps)
+def Templates.Quiet (A : Fn → Prop) (ts : Templates) : Prop := ∀ t, t ∈ ts → ∀ ps, Quiets A ps → Quiets A (t.2 ps)
 
-theorem quiet_table (m : M.Quiet) {p ts} (h : Table M.doc p ts) (k : p.Quiet) :
-    Templates.Quiet ts := by
+theorem quiet_table (m : M.Quiet A) {p ts} (h : Table M.doc p ts) (k : p.Quiet A) :
+    Templates.Quiet A ts := by
   induction h with
   | one a b =>
     cases k with | term k g =>
@@ -289,38 +303,38 @@ theorem quiet_table (m : M.Quiet) {p ts} (h : Table M.doc p ts) (k : p.Quiet) :
   | name b _ ih => exact ih (quiet_binds m b)
 
 
-theorem quiet_of_term {f r g v} (h : (Part.term f r g v).Quiet) : v.Quiet ∧ ∀ ps, ps ∈ g → Quiets ps := by
+theorem quiet_of_term {f r g v} (h : (Part.term f r g v).Quiet A) : v.Quiet A ∧ ∀ ps, ps ∈ g → Quiets A ps := by
   cases h with | term a b => exact ⟨a, b⟩
 
-theorem quiet_arg {f as a} (h : (Val.call f as).Quiet) (k : a ∈ as) : a.Quiet := by
+theorem quiet_arg {f as a} (h : (Val.call f as).Quiet A) (k : a ∈ as) : a.Quiet A := by
   cases h with | call _ h => exact h a k
 
-theorem quiet_loud {f as} (h : (Val.call f as).Quiet) : f ∉ Fn.loud := by
+theorem quiet_loud {f as} (h : (Val.call f as).Quiet A) : A f := by
   cases h with | call h _ => exact h
 
-theorem quiet_data {f r d} : (Part.term f r [] (.lit d)).Quiet := .term .lit (by simp)
+theorem quiet_data {f r d} : (Part.term f r [] (.lit d)).Quiet A := .term .lit (by simp)
 
-theorem quiet_hands {S E ps qs} (h : Hands M S E ps qs) (k : Quiets ps) : Quiets qs := by
+theorem quiet_hands {S E ps qs} (h : Hands M S E ps qs) (k : Quiets A ps) : Quiets A qs := by
   cases h with
   | value _ _ _ => intro p hp; rw [List.mem_singleton.1 hp]; exact quiet_data
   | _ => exact k
 
 /-- One hypothesis of the induction, used. -/
-abbrev Known (M : Setting) (c : Claim) : Prop := Means M c ∧ c.Quiet
+abbrev Known (A : Fn → Prop) (M : Setting) (c : Claim) : Prop := Means M c ∧ c.Quiet A
 
-theorem quiet_env {E : Env} {w k} (h : E.Quiet) (hw : w.Quiet) : Env.Quiet (⟨w, k⟩ :: E) := by
+theorem quiet_env {E : Env} {w k} (h : E.Quiet A) (hw : w.Quiet A) : Env.Quiet A (⟨w, k⟩ :: E) := by
   intro F hF
   rcases List.mem_cons.1 hF with rfl | hF
   · exact hw
   · exact h F hF
 
-theorem quiet_makes {E c flat n e qs} (h : Makes M (Known M) E c flat n e qs) (hE : E.Quiet)
-    (hc : c.Quiet) (he : e.Quiet) : Quiets qs := by
+theorem quiet_makes {E c flat n e qs} (h : Makes M (Known A M) E c flat n e qs) (hE : E.Quiet A)
+    (hc : c.Quiet A) (he : e.Quiet A) : Quiets A qs := by
   cases h with
   | spared _ _ => simp [Quiets]
   | item _ _ _ => intro p hp; rw [List.mem_singleton.1 hp]; exact he
   | splice _ a _ v =>
-    have fr : Env.Quiet (Frame.item c n :: E) := by
+    have fr : Env.Quiet A (Frame.item c n :: E) := by
       refine quiet_env hE ⟨fun p hp => ?_, by simp⟩
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hp
       rcases hp with rfl | rfl
@@ -329,8 +343,8 @@ theorem quiet_makes {E c flat n e qs} (h : Makes M (Known M) E c flat n e qs) (h
     have := (a.2 fr (by simpa [Quiets] using he) _ (.head _)).1 _ (by rw [v]; exact .head _)
     cases this with | list h _ => exact h
 
-theorem quiet_lists {E c flat es qs} (h : Lists M (Known M) E c flat es qs) (hE : E.Quiet)
-    (hc : c.Quiet) (he : Quiets es) : Quiets qs := by
+theorem quiet_lists {E c flat es qs} (h : Lists M (Known A M) E c flat es qs) (hE : E.Quiet A)
+    (hc : c.Quiet A) (he : Quiets A es) : Quiets A qs := by
   cases h with | mk len h =>
   intro p hp
   obtain ⟨qs, hqs, hp⟩ := List.mem_flatten.1 hp
@@ -338,13 +352,13 @@ theorem quiet_lists {E c flat es qs} (h : Lists M (Known M) E c flat es qs) (hE 
   exact quiet_makes (h i _ _ (List.getElem?_eq_getElem (len ▸ hi)) (List.getElem?_eq_getElem hi)) hE hc
     (he _ (List.getElem_mem _)) p hp
 
-theorem quiet_map {f : Alt → Alt} {ws} (h : QuietAlts ws) (k : ∀ w, w.Quiet → (f w).Quiet) :
-    QuietAlts (ws.map f) := by
+theorem quiet_map {f : Alt → Alt} {ws} (h : QuietAlts A ws) (k : ∀ w, w.Quiet A → (f w).Quiet A) :
+    QuietAlts A (ws.map f) := by
   intro w hw; obtain ⟨u, hu, rfl⟩ := List.mem_map.1 hw; exact k u (h u hu)
 
 theorem quiet_copies {ws : List Alt} {uss : List (List Alt)} (h : ∀ (i : Nat) v us, ws[i]? = some v → uss[i]? = some us →
-    v.Quiet → QuietAlts us) (k : QuietAlts ws) :
-    QuietAlts (List.zipWith (fun v us => us.map v.settled.copied) ws uss).flatten := by
+    v.Quiet A → QuietAlts A us) (k : QuietAlts A ws) :
+    QuietAlts A (List.zipWith (fun v us => us.map v.settled.copied) ws uss).flatten := by
   intro w hw
   obtain ⟨vs, hvs, hw⟩ := List.mem_flatten.1 hw
   obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.1 hvs
@@ -357,13 +371,13 @@ theorem quiet_copies {ws : List Alt} {uss : List (List Alt)} (h : ∀ (i : Nat) 
     simp only [Alt.meet, List.mem_append] at hd
     exact hd.elim ((quiet_settled hv).2 d) (this.2 d)⟩
 
-theorem quiet_nearest {E q E' w ks} (h : Env.Nearest E q E' w ks) (hE : E.Quiet) :
-    E'.Quiet ∧ w.Quiet := by
+theorem quiet_nearest {E q E' w ks} (h : Env.Nearest E q E' w ks) (hE : E.Quiet A) :
+    E'.Quiet A ∧ w.Quiet A := by
   induction h with
   | here => exact ⟨fun F hF => hE F (.tail _ hF), hE _ (.head _)⟩
   | out _ _ ih => exact ih fun F hF => hE F (.tail _ hF)
 
-theorem quiet_means (m : M.Quiet) {c} (h : Means M c) : c.Quiet := by
+theorem quiet_means (m : M.Quiet A) {c} (h : Means M c) : c.Quiet A := by
   refine Means.least (fun c q r => ?_) h
   clear q h
   cases r with
@@ -373,6 +387,11 @@ theorem quiet_means (m : M.Quiet) {c} (h : Means M c) : c.Quiet := by
     cases r <;> try trivial
     all_goals (first | (simp only [Claim.Quiet] at *; intro hE hp
                         grind [quiet_term, quiet_one, quiet_ranked, quiet_sealed]) | skip)
+    case clear a =>
+      intro hE hp
+      have q := hp _ (.head _)
+      cases q with | clear q =>
+      exact quiet_map (a.2 hE (by simpa [Quiets] using q)) fun _ => quiet_cleared
     case or f r g arms uss len h =>
       intro hE hp w hw
       have ⟨hv, hg⟩ := quiet_term.1 hp
@@ -413,7 +432,7 @@ theorem quiet_means (m : M.Quiet) {c} (h : Means M c) : c.Quiet := by
       intro hE hp
       have ⟨hv, hg⟩ := quiet_term.1 hp
       cases hv with | pref hv =>
-      have q : (Part.term f r g x).Quiet := .term hv hg
+      have q : (Part.term f r g x).Quiet A := .term hv hg
       intro w hw
       rcases List.mem_append.1 hw with hw | hw
       · obtain ⟨u, hu, rfl⟩ := List.mem_map.1 hw
@@ -422,14 +441,14 @@ theorem quiet_means (m : M.Quiet) {c} (h : Means M c) : c.Quiet := by
         exact b.2 hE (by simpa [Quiets] using .super (.clear q)) u hu
     case parent p us vs a len h =>
       intro hE hp w hw
-      have hp : p.Quiet := by cases hp _ (.head _); assumption
+      have hp : p.Quiet A := by cases hp _ (.head _); assumption
       obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.1 hw
       refine quiet_lifts (h i _ _ (List.getElem?_eq_getElem (len ▸ hi)) (List.getElem?_eq_getElem hi)) ?_
       exact a.2 hE (by simpa [Quiets] using hp) _ (List.mem_filter.1 (List.getElem_mem _)).1
     case lone f r g x u v p vs a _ _ pr b =>
       intro hE hp w hw
       have ⟨hv, hg⟩ := quiet_term.1 hp
-      have q : (Part.term f r g x).Quiet := .term (quiet_arg hv (.head _)) hg
+      have q : (Part.term f r g x).Quiet A := .term (quiet_arg hv (.head _)) hg
       rcases List.mem_cons.1 hw with rfl | hw
       · exact quiet_prefers pr (a.2 hE (by simpa [Quiets] using q) _ (.head _))
       · obtain ⟨u, hu, rfl⟩ := List.mem_map.1 hw
@@ -458,9 +477,10 @@ theorem quiet_means (m : M.Quiet) {c} (h : Means M c) : c.Quiet := by
     case step E w k ks ws v r _ _ a hv _ b =>
       cases r <;> try trivial
       intro hE hw
-      have fr : Env.Quiet (⟨w, k⟩ :: E) := quiet_env hE hw
+      have fr : Env.Quiet A (⟨w, k⟩ :: E) := quiet_env hE hw
       exact b.2 fr (quiet_settled (a.2 fr (quiet_standing m hw k) v hv))
-    case computedNot f r g v x ws _ _ h =>
+    all_goals
+      rename_i h
       intro hE hp
       have hp := hp _ (.head _)
       simp only [List.mem_cons, Prod.mk.injEq, List.not_mem_nil, or_false] at h
@@ -489,7 +509,7 @@ theorem quiet_means (m : M.Quiet) {c} (h : Means M c) : c.Quiet := by
                         grind [quiet_term, quiet_one, quiet_ranked, quiet_sealed]) | skip)
     case component a b c d =>
       intro hE hp
-      exact d.2 hE (quiet_term.2 ⟨.call (by simp [Fn.loud]) (by simpa using .lit), (quiet_term.1 hp).2⟩)
+      exact d.2 hE (quiet_term.2 ⟨.call (Soft.made _ (by simp [Fn.loud])) (by simpa using .lit), (quiet_term.1 hp).2⟩)
   | generator r =>
     cases r <;> try trivial
     all_goals (first | (simp only [Claim.Quiet] at *; intro hE hp
@@ -501,12 +521,12 @@ theorem quiet_means (m : M.Quiet) {c} (h : Means M c) : c.Quiet := by
       exact quiet_hands (h x.1 x.2 hx) (quiet_standing m hw _)
     case match_ =>
       intro hE hp
-      exact absurd (by simp [Fn.loud]) (quiet_loud (quiet_term.1 hp).1)
+      exact (Soft.match_ (quiet_loud (quiet_term.1 hp).1)).elim
     case filter f r g d c w ms p keep a b _ h =>
       intro hE hp
       have ⟨hv, hg⟩ := quiet_term.1 hp
       have k := b.2 hE (.term (quiet_arg hv (.head _)) hg)
-      have q : ∀ x, x ∈ ms → (Part.term f r (x.2 :: g) .hole).Quiet := fun x hx =>
+      have q : ∀ x, x ∈ ms → (Part.term f r (x.2 :: g) .hole).Quiet A := fun x hx =>
         .term quiet_hole fun ps hps => by
           rcases List.mem_cons.1 hps with rfl | hps
           · exact k x hx
@@ -530,13 +550,13 @@ theorem quiet_means (m : M.Quiet) {c} (h : Means M c) : c.Quiet := by
     case pack f r g d t k w ws _ h a =>
       intro hE hp
       have ⟨hv, hg⟩ := quiet_term.1 hp
-      refine a.2 hE (quiet_term.2 ⟨.call (by simp [Fn.loud]) fun x hx => ?_, hg⟩)
+      refine a.2 hE (quiet_term.2 ⟨.call (Soft.made _ (by simp [Fn.loud])) fun x hx => ?_, hg⟩)
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
       rcases hx with rfl | rfl | rfl
       · exact quiet_arg hv (.head _)
       · exact quiet_arg hv (.tail _ (.head _))
       · rcases h with ⟨_, rfl⟩ | ⟨_, rfl⟩
-        · exact .call (by simp [Fn.loud]) (by simpa using .lit)
+        · exact .call (Soft.made _ (by simp [Fn.loud])) (by simpa using .lit)
         · exact quiet_hole
     case packKey f r g d t k ms ss a len _ =>
       intro hE hp
@@ -580,15 +600,15 @@ theorem quiet_means (m : M.Quiet) {c} (h : Means M c) : c.Quiet := by
 
 /-! ## What a quiet document sends and leaves open -/
 
-theorem quiet_root (m : M.Quiet) : Quiets M.root := by
+theorem quiet_root (m : M.Quiet A) : Quiets A M.root := by
   intro p hp
-  simp only [Setting.root, m.sent, List.filter_nil, List.map_nil, List.append_nil, List.mem_append,
-    List.mem_map, Option.mem_toList] at hp
-  rcases hp with ⟨F, hF, rfl⟩ | ⟨d, _, rfl⟩
+  simp only [Setting.root, List.mem_append, List.mem_map, List.mem_filter, Option.mem_toList] at hp
+  rcases hp with (⟨F, hF, rfl⟩ | ⟨d, _, rfl⟩) | ⟨s, ⟨hs, _⟩, rfl⟩
   · exact .term (m.body _ _ hF) (by simp)
   · exact quiet_data
+  · exact m.sent s hs
 
-theorem quiet_starts (m : M.Quiet) {E ps} (h : M.Starts E ps) : E.Quiet ∧ Quiets ps := by
+theorem quiet_starts (m : M.Quiet A) {E ps} (h : M.Starts E ps) : E.Quiet A ∧ Quiets A ps := by
   cases h with
   | root => exact ⟨by simp [Env.Quiet], quiet_root m⟩
   | body _ a b _ c d =>
@@ -596,21 +616,21 @@ theorem quiet_starts (m : M.Quiet) {E ps} (h : M.Starts E ps) : E.Quiet ∧ Quie
     exact ⟨quiet_env (by simp [Env.Quiet]) hw, by
       intro p hp; rw [List.mem_singleton.1 hp]; exact .term (m.decls _ _ a _ _ b) (by simp)⟩
 
-theorem quiet_joined {cs : List Alt} (h : QuietAlts cs) : (Alt.join cs).Quiet := by
+theorem quiet_joined {cs : List Alt} (h : QuietAlts A cs) : (Alt.join cs).Quiet A := by
   induction cs with
   | nil => exact ⟨by simp [Quiets, Alt.join, Alt.unit], by simp [Alt.join, Alt.unit]⟩
   | cons c cs ih =>
     exact quiet_meet (h c (.head _)) (ih fun w hw => h w (.tail _ hw))
 
-theorem quiet_chosen (m : M.Quiet) {E ps bs l} (hE : E.Quiet) (hp : Quiets ps)
-    (h : Chosen M (Means M) E ps bs) (s : Settlement bs l) : l.Quiet := by
+theorem quiet_chosen (m : M.Quiet A) {E ps bs l} (hE : E.Quiet A) (hp : Quiets A ps)
+    (h : Chosen M (Means M) E ps bs) (s : Settlement bs l) : l.Quiet A := by
   cases h with | strongest a b _ =>
   obtain ⟨cs, sub, _, _, rfl⟩ := s
   exact quiet_joined fun c hc => quiet_means m a hE hp c (b.2.1 c (sub c hc))
 
-theorem quiet_takes (m : M.Quiet) {E ps w} (h : M.Takes E ps w) :
-    E.Quiet ∧ Quiets ps ∧ w.Quiet := by
-  have settle {E ps w} (hE : E.Quiet) (hp : Quiets ps) (h : M.Settles E ps w) : w.Quiet := by
+theorem quiet_takes (m : M.Quiet A) {E ps w} (h : M.Takes E ps w) :
+    E.Quiet A ∧ Quiets A ps ∧ w.Quiet A := by
+  have settle {E ps w} (hE : E.Quiet A) (hp : Quiets A ps) (h : M.Settles E ps w) : w.Quiet A := by
     obtain ⟨_, _, bs, k, c, s, rfl⟩ := h
     exact quiet_settled (quiet_chosen m hE hp c s)
   induction h with
@@ -620,9 +640,9 @@ theorem quiet_takes (m : M.Quiet) {E ps w} (h : M.Takes E ps w) :
     exact ⟨quiet_env hE hw, quiet_standing m hw _,
       settle (quiet_env hE hw) (quiet_standing m hw _) b⟩
 
-theorem quiet_moves {v p} (h : Val.Moves v p) : ¬ v.Quiet := by
+theorem quiet_moves {v p} (h : Val.Moves v p) : ¬ v.Quiet (· ∉ Fn.loud) := by
   induction h with
-  | path => intro q; exact quiet_loud q (by simp [Fn.loud])
+  | path => intro q; exact absurd (by simp [Fn.loud]) (quiet_loud q)
   | meet h _ ih =>
     intro q; cases q with | meet a b =>
     simp only [List.mem_cons, List.not_mem_nil, or_false] at h
@@ -634,12 +654,12 @@ theorem quiet_moves {v p} (h : Val.Moves v p) : ¬ v.Quiet := by
     exact ih (quiet_arg q (h.elim (·.2) List.mem_of_mem_head?))
 
 /-- No link is taken, -/
-theorem no_link (m : M.Quiet) {E ts q} : ¬ M.Link E ts q := by
+theorem no_link (m : M.Quiet (· ∉ Fn.loud)) {E ts q} : ¬ M.Link E ts q := by
   rintro ⟨ps, w, f, r, g, as, _, _, _, t, h, _⟩
-  exact quiet_loud (quiet_of_term ((quiet_takes m t).2.2.1 _ h)).1 (by simp [Fn.loud])
+  exact absurd (by simp [Fn.loud]) (quiet_loud (quiet_of_term ((quiet_takes m t).2.2.1 _ h)).1)
 
 /-- nothing is sent, -/
-theorem no_sends (m : M.Quiet) {s} : ¬ M.Sends s := by
+theorem no_sends (m : M.Quiet (· ∉ Fn.loud)) {s} : ¬ M.Sends s := by
   rintro (⟨h, _⟩ | ⟨t, h, mv, _⟩)
   · exact no_link m h
   · have ⟨_, hp, hw⟩ := quiet_takes m t
@@ -648,12 +668,12 @@ theorem no_sends (m : M.Quiet) {s} : ¬ M.Sends s := by
     · exact quiet_moves mv (quiet_of_term (hw.2 _ h)).1
 
 /-- and no relation is declared. -/
-theorem no_declares (m : M.Quiet) {k x} : ¬ M.Declares k x := by
+theorem no_declares (m : M.Quiet (· ∉ Fn.loud)) {k x} : ¬ M.Declares k x := by
   rintro (⟨t, h⟩ | ⟨t, h, _⟩) <;>
-    exact quiet_loud (quiet_of_term ((quiet_takes m t).2.2.1 _ h)).1 (by simp [Fn.loud])
+    exact absurd (by simp [Fn.loud]) (quiet_loud (quiet_of_term ((quiet_takes m t).2.2.1 _ h)).1)
 
 /-- So such a document is read as it stands, -/
-theorem linked_iff (m : M.Quiet) {M'} : Linked M M' ↔ M' = M := by
+theorem linked_iff (m : M.Quiet (· ∉ Fn.loud)) {M'} : Linked M M' ↔ M' = M := by
   constructor
   · rintro (_ | ⟨h, _⟩)
     · rfl
@@ -661,12 +681,12 @@ theorem linked_iff (m : M.Quiet) {M'} : Linked M M' ↔ M' = M := by
   · rintro rfl; exact .done fun _ h => (no_sends m h).elim
 
 /-- its graph is as declared, -/
-theorem graphHolds (m : M.Quiet) : M.GraphHolds :=
+theorem graphHolds (m : M.Quiet (· ∉ Fn.loud)) : M.GraphHolds :=
   ⟨fun _ h => (no_declares m h).elim, fun _ _ h => (no_declares m h).elim⟩
 
 /-- and no `match` of it waits. -/
-theorem decides_iff (m : M.Quiet) {M'} : M.Decides M' ↔ M' = M := by
-  have writes : ∀ {E ps}, M.Writes E ps → E.Quiet ∧ Quiets ps := by
+theorem decides_iff (m : M.Quiet A) {M'} : M.Decides M' ↔ M' = M := by
+  have writes : ∀ {E ps}, M.Writes E ps → E.Quiet A ∧ Quiets A ps := by
     intro E ps h
     induction h with
     | start a => exact quiet_starts m a
@@ -679,7 +699,7 @@ theorem decides_iff (m : M.Quiet) {M'} : M.Decides M' ↔ M' = M := by
     | none => rfl
     | take a b c d =>
       have ⟨hE, hp⟩ := writes a
-      exact (quiet_loud (quiet_of_term ((quiet_means m b hE hp _ c).1 _ d)).1 (by simp [Fn.loud])).elim
+      exact (Soft.match_ (quiet_loud (quiet_of_term ((quiet_means m b hE hp _ c).1 _ d)).1)).elim
   · rintro rfl; exact .none
 
 end Aontu
