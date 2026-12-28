@@ -1,0 +1,988 @@
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index 05b54d6a8..a1a0e2ec7 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -8,6 +8,34 @@ each change affects.
+ 
+ ## Unreleased
+ 
++### A cycle through a `match` is read in the result it takes
++
++Ruling 143 (#1232). Both engines and the definition. The path-cycle
++checks read a `match` the schema settles by the result it takes. On
++`main` both engines read every result, so one that's never taken could
++refuse the document. In a generator's source they read what the `match`
++chooses by and nothing more, so a cycle in the result it does take went
++unnamed. "Before" is `main`, where both engines agree:
++
++| Document | 0.76.3 | Before | Now |
++|---|---|---|---|
++| `w: {x: match(0, 1, $.w.x, 2)}` | `x: 2` | `path_cycle` | `x: 2` |
++| `q: {k: 0}`, `w: {x: match($.q.k, 1, $.w.y, 2), y: $.w.x}` | `path_cycle` | `path_cycle` | `x: 2`, `y: 2` |
++| `q: {k: *1 \| integer}`, `w: {x: match($.q.k, 1, 2, $.w.x)}` | `x: 2` | `path_cycle` | `x: 2` |
++| `a: {t: {k: {}}} & pack(match(1, 1, $.a.t, {k: {}}), {x: 1})` | `mapval_no_gen` | `mapval_no_gen` | `path_cycle` |
++| `x: $.y`, `y: {b: $.x.b}` | `recursion_unexpanded` | `recursion_unexpanded` | `path_cycle` |
++
++Where the data moves what such a `match` chooses by, a default in the
++third document, the cycle is the data's, and `vet` answers `invalid`. A
++row of `test/spec/budget.tsv` changes from `error` to `invalid` for the
++same reason: `path-cycle-filters-that-choose-by-their-own-members`.
++
++The definition read these so when the ruling was made, but the change
++that read a `match`'s results apart (decision 158, unreleased) then had
++it refuse a `match` that chooses by a path for a cycle in any result. It
++reads the result again, and `rt0` on in `test/spec/def-path.tsv` hold it
++and both engines to that.
++
+ ### A path beside a choice or a default reads the arm the data takes
+ 
+ #1288, #982, and #1097. Both engines. A member met with a disjunction or
+diff --git a/docs/reference-language.md b/docs/reference-language.md
+index 17fbb6293..d5b297e3e 100644
+--- a/docs/reference-language.md
++++ b/docs/reference-language.md
+@@ -2673,7 +2673,13 @@ too: `x: match($.y, 2, {a: 1}, {a: 2})` beside `y: $.x.a` is a cycle,
+ since each waits for the other. A `match` the schema settles stands
+ for the result it takes, so where the schema writes `k: 1` the same
+ members are `valid`, and a key between the path and the member,
+-`y: {w: $.x.a}`, closes no cycle. A spread in a result lands on its
++`y: {w: $.x.a}`, closes no cycle. A path back to the `match` itself
++reads the same way: beside `q: {k: 0}`, `x: match($.q.k, 0, 2, $.x)` is
++2, and beside `q: {k: 1}` it's a `path_cycle`. The data can still move
++what a settled `match` chooses by: it can replace a default, and it can
++add to a list. With `q: {k: *0|integer}` the same `x` is `valid`, and
++against `{"q": {"k": 1}}` the cycle is the data's, so `vet` answers
++`invalid`. A spread in a result lands on its
+ members only when the data takes that result, so a cycle through one,
+ `{q: {}, &: {b: $.y}}` beside `y: $.x.q.b`, is `invalid` for the data
+ that takes it. The rule holds for a whole document written as a list, or
+@@ -2704,9 +2710,11 @@ what the generator makes. The engine refuses it before evaluation, as
+ `a: {t: {k: {}}} & pack($.a.t, {x: 1})`, and the same through a name,
+ `b: $.a.t` beside `pack($.b, {x: 1})`, or by a relative path,
+ `pack(.a.t, {x: 1})`. The engine refuses a choice in the source where
+-any of its arms lies beneath the place, and reads a `match` in the
+-source by its subject alone, since which result the `match` takes is
+-evaluation's to say. A source beside the place is no cycle,
++any of its arms lies beneath the place. It reads a `match` in the source
++by the result the `match` takes, which evaluation finds, so
++`pack(match($.q.k, 0, {k: {}}, $.a.t), {x: 1})` there is a `path_cycle`
++beside `q: {k: 1}`, and none beside `q: {k: 0}`. A source beside the
++place is no cycle,
+ `a: {t: {k: {}}, out: pack($.a.t, {x: 1})}`, and nor is a template that
+ reads beneath the place, or a `match` subject, since `match` makes no
+ members.
+diff --git a/docs/tutorial-definition.md b/docs/tutorial-definition.md
+index 441e206a1..e9d32b353 100644
+--- a/docs/tutorial-definition.md
++++ b/docs/tutorial-definition.md
+@@ -3346,14 +3346,25 @@ def Decls.ofPaths (ds : Decls) (roots : List Val) (ps : List (List Seg)) (bs : L
+ /-- The document with its paths read as names from roots: each path is
+ declared as the term at it in the first root it names something in, or
+ of the places `bs` for a path a body writes, and the bodies and the
+-schema refer to the names, the results of each choice the document makes
+-read apart (`Decls.apart`). -/
++schema refer to the names. Where the document makes a choice and a name
++then refers to itself with no key between, a selection the schema settles
++reads as the result it takes (ruling 143, `Decls.callsMade`), and the
++results of each choice left to the data are read apart (`Decls.apart`). -/
+ def Decls.withPathsFrom (ds : Decls) (S : Val) (roots : List Val) (bs : List Val := []) : Decls × Val :=
+-  Decls.apart (ds.choices S) (ds.map (fun d => (d.1, d.2.named)) ++ ds.ofPaths roots (ds.docPaths S) bs [S], S.named)
++  let d : Decls := ds.map (fun d => (d.1, d.2.named)) ++ ds.ofPaths roots (ds.docPaths S) bs [S]
++  let cs := ds.choices S
++  if cs.isEmpty || d.guardedB then (d, S.named) else Decls.apart cs (d.callsMade, S.named)
+ ```
+ 
+-The last step reads the results of a selection apart. No data takes two
+-of them, so a cycle that needs two is no cycle: in
++The last step matters where a choice puts a name on a cycle. It first
++makes the calls and the selections in each such name's body, with step
++8's `Decls.callsMade`, so a selection the schema settles reads as the
++result it takes. In `x: match($.q.k, 0, 2, $.x)` beside `q: {k: 0}`,
++the name for `x` stands for 2 and no longer reaches itself, as Ruling
++143 has it. Rows `rt0` on of `test/spec/def-path.tsv` hold that.
++
++The step then reads the results of each other selection apart. No data
++takes two of them, so a cycle that needs two is no cycle: in
+ `x: match($.k, 2, {a: $.x.b, b: 1}, {a: 1, b: $.x.a})` beside
+ `k: integer`, `a` reads `b` only where the data takes the first result,
+ and `b` reads `a` only where it doesn't. Each selection carries a label
+diff --git a/go/constraint.go b/go/constraint.go
+index 0e4808eb1..a2bf1b8f3 100644
+--- a/go/constraint.go
++++ b/go/constraint.go
+@@ -969,7 +969,7 @@ func (c *ConstraintVal) settle(peer Val, ctx *Ctx) Val {
+ 			next = coverArg(ctx, arg, c.path)
+ 		} else if ("nof" == c.pending.atom && 0 < i) || "when" == c.pending.atom || "rest" == c.pending.atom ||
+ 			("contains" == c.pending.atom && 0 == i) {
+-			next = trialArg(ctx, arg)
++			next = trialArg(ctx, arg, "nof" != c.pending.atom && "when" != c.pending.atom)
+ 		} else if DONE != arg.Dc() {
+ 			// A condition reading the must's own place waits for the peer, then reads it fresh.
+ 			own := "must" == c.pending.atom && 0 == i && readsPlace(arg, c.path)
+@@ -2164,7 +2164,7 @@ func pendingNof(p *constraintPending) (constraintNof, bool) {
+ func coverArg(ctx *Ctx, arg Val, path []string) Val {
+ 	m, ok := arg.(*MapVal)
+ 	if !ok {
+-		return trialArg(ctx, arg)
++		return trialArg(ctx, arg, true)
+ 	}
+ 	if DONE == m.Dc() {
+ 		return m
+@@ -2179,7 +2179,7 @@ func coverArg(ctx *Ctx, arg Val, path []string) Val {
+ 			at = instanceClone(at, nil)
+ 			setPaths(at, path)
+ 		}
+-		out.peg[k] = trialArg(ctx, at)
++		out.peg[k] = trialArg(ctx, at, "if" != k)
+ 		done = done && DONE == out.peg[k].Dc()
+ 	}
+ 	if done {
+@@ -2190,12 +2190,12 @@ func coverArg(ctx *Ctx, arg Val, path []string) Val {
+ 
+ // trialArg settles a trial schema apart from the document: one that
+ // conflicts admits nothing, while any other failure is the document's.
+-func trialArg(ctx *Ctx, arg Val) Val {
++func trialArg(ctx *Ctx, arg Val, member bool) Val {
+ 	if DONE == arg.Dc() && !starWaits(arg) {
+ 		return arg
+ 	}
+ 	tctx := trialCtx(ctx)
+-	tctx.untaken, tctx.checkArg = ctx.untaken, true
++	tctx.untaken, tctx.checkArg, tctx.memberArg = ctx.untaken, true, ctx.memberArg || member
+ 	next := arg.Unify(top(), tctx)
+ 	conflicts := 0 < len(tctx.err)
+ 	for _, e := range tctx.err {
+diff --git a/go/ctx.go b/go/ctx.go
+index fd234e11f..3cd01657d 100644
+--- a/go/ctx.go
++++ b/go/ctx.go
+@@ -40,6 +40,7 @@ type Ctx struct {
+ 	untaken   map[string]untakenRef
+ 	trialRun  bool
+ 	checkArg  bool
++	memberArg bool
+ 	slot      []string
+ 
+ 	toward *towardData
+diff --git a/go/cycle.go b/go/cycle.go
+index e5a16a608..068089ddb 100644
+--- a/go/cycle.go
++++ b/go/cycle.go
+@@ -39,7 +39,7 @@ type cycleTerm struct {
+ }
+ 
+ type cycleEdge struct {
+-	ref  *RefVal
++	ref  Val
+ 	to   []string
+ 	took []cycleTook
+ }
+@@ -91,7 +91,7 @@ type cycleGraph struct {
+ // evaluation instead of by a budget. A name is a path from the root, so
+ // one graph holds both, and a step into a member is the guard.
+ func aliasCycle(ctx *Ctx, root Val) *NilVal {
+-	starts := cyclePositions([]Val{root}, nil, nil, nil)
++	starts := cyclePositions(root, nil, nil, true, nil)
+ 	ref, path := cycleClosed(cycleGraphOf(root, starts, nil, nil), starts)
+ 	if nil == ref {
+ 		return nil
+@@ -106,7 +106,6 @@ func aliasCycle(ctx *Ctx, root Val) *NilVal {
+ // schema settles, wherever another's result holds it, stands for the result it takes.
+ func resultCycle(ctx *Ctx, res Val) {
+ 	opened := map[Val]*cycleOpened{}
+-	waits := false
+ 	open := func(v Val) *cycleOpened {
+ 		if !selects(v) {
+ 			return nil
+@@ -117,7 +116,6 @@ func resultCycle(ctx *Ctx, res Val) {
+ 			out = &cycleOpened{own: matchReadsOwn(f)}
+ 			taken, settled := matchSettledOn(ctx, f)
+ 			if out.own || !settled {
+-				waits = true
+ 				choice, results := matchParts(f.peg)
+ 				for _, r := range results {
+ 					out.results = append(out.results, instanceClone(r, f.path))
+@@ -130,18 +128,15 @@ func resultCycle(ctx *Ctx, res Val) {
+ 		}
+ 		return out
+ 	}
+-	starts := cyclePositions([]Val{res}, nil, nil, open)
+-	g := cycleGraphOf(res, starts, open, nil)
+-	if waits {
+-		if ref, path := cycleClosed(g, starts); nil != ref {
+-			makeNilErr(ctx, "path_cycle", ref, nil).path = path
+-		}
++	starts := cyclePositions(res, nil, nil, false, open)
++	if ref, path := cycleClosed(cycleGraphOf(res, starts, open, nil), starts); nil != ref {
++		makeNilErr(ctx, "path_cycle", ref, nil).path = path
+ 	}
+ }
+ 
+ // The read a cycle is refused at, if any. No data takes a choice both ways, so a cycle that has to is none (decision
+ // 158): where there is one, it's looked for again with the choices told apart.
+-func cycleClosed(g *cycleGraph, starts [][]string) (*RefVal, []string) {
++func cycleClosed(g *cycleGraph, starts [][]string) (Val, []string) {
+ 	cycle := (&cycleSearch{from: starts, state: map[string]int{}}).next(g.edges)
+ 	if nil == cycle {
+ 		return nil, nil
+@@ -421,7 +416,7 @@ func (g *cycleGraph) makes(path []string) []cycleEdge {
+ 	if !ok {
+ 		for _, term := range (&cycleWalk{g: g}).termsAt(path, nil) {
+ 			for _, source := range cycleSources(term.v, nil) {
+-				out = g.unguarded(cycleTerm{v: source}, true, true, out)
++				out = g.unguarded(cycleTerm{v: source}, true, out)
+ 			}
+ 		}
+ 		out = slices.DeleteFunc(out, func(e cycleEdge) bool { return !g.beneathFrom(path, e.to) })
+@@ -437,7 +432,7 @@ func (g *cycleGraph) read(path []string) []cycleEdge {
+ 		w := &cycleWalk{g: g, open: g.open, seen: map[*RefVal]map[string]bool{}}
+ 		terms := w.termsAt(path, nil)
+ 		for _, term := range append(terms, w.passed...) {
+-			out = g.unguarded(term, true, false, out)
++			out = g.unguarded(term, true, out)
+ 		}
+ 		g.reads[id] = out
+ 	}
+@@ -657,56 +652,48 @@ func cycleTake(took []cycleTook, by, at int, v Val) []cycleTerm {
+ // The places a term reads with no key and no element between, where `placed` says a relative path in it still stands
+ // where it is written. Only a trial's count and branches are read, so `contains` keeps its member term and `rest` all
+ // but a cover's `if`, as the definition reads them.
+-func (g *cycleGraph) unguarded(t cycleTerm, placed, source bool, out []cycleEdge) []cycleEdge {
+-	var kids, choice []Val
++func (g *cycleGraph) unguarded(t cycleTerm, placed bool, out []cycleEdge) []cycleEdge {
++	var kids []Val
+ 	call := true
+-	f, _ := t.v.(*FuncVal)
+ 	switch n := t.v.(type) {
+ 	case *RefVal:
+ 		if to, ok := cycleTarget(n, placed); ok {
+ 			out = append(out, cycleEdge{n, to, t.took})
+ 		}
+ 		return out
++	case *RecurseVal:
++		return append(out, cycleEdge{n, n.names, t.took})
+ 	case *ConstraintVal:
+ 		kids = cycleTrialArgs(n)
+ 	case *FuncVal:
+ 		if opened := (&cycleWalk{open: g.open}).opens(n); nil != opened {
+ 			for _, c := range opened.choice {
+-				out = g.unguarded(cycleTerm{c, t.took}, placed && !opened.own, source, out)
++				out = g.unguarded(cycleTerm{c, t.took}, placed && !opened.own, out)
+ 			}
+ 			for _, r := range g.taken(n, t.took, opened) {
+-				out = g.unguarded(r, placed, source, out)
++				out = g.unguarded(r, placed, out)
+ 			}
+ 			return out
+ 		}
+-		kids = cycleCallArgs(n, source)
+-		if "match" == n.name {
+-			choice, _ = matchParts(n.peg)
+-		}
++		kids = cycleCallArgs(n)
+ 	default:
+ 		kids, call = cycleJoined(t.v), false
+ 	}
+ 	for i, k := range kids {
+ 		if nil != k {
+-			terms := []cycleTerm{{k, t.took}}
+-			if nil != g.by && nil != f && "match" == f.name && !slices.Contains(choice, k) {
+-				terms = cycleTake(t.took, g.by(f), i, k)
+-			}
+ 			here := placed && (!call || (nil != g.open && !landsElsewhere(t.v, i)))
+-			for _, term := range terms {
+-				out = g.unguarded(term, here, source, out)
+-			}
++			out = g.unguarded(cycleTerm{k, t.took}, here, out)
+ 		}
+ 	}
+ 	return out
+ }
+ 
+-// Which result a `match` in a source takes is evaluation's to say, so there the check reads its subject alone.
+-func cycleCallArgs(f *FuncVal, source bool) []Val {
+-	switch {
+-	case "path" == f.name:
++// Which result a `match` takes is evaluation's to say, so before it a check reads its subject alone (ruling 143).
++func cycleCallArgs(f *FuncVal) []Val {
++	switch f.name {
++	case "path":
+ 		return nil
+-	case source && "match" == f.name:
++	case "match":
+ 		return f.peg[:min(1, len(f.peg))]
+ 	}
+ 	return f.peg
+@@ -754,24 +741,26 @@ func cycleTrialArgs(c *ConstraintVal) []Val {
+ 	return out
+ }
+ 
+-// Every place the document writes, in the order it writes them.
+-func cyclePositions(terms []Val, path []string, out [][]string, open cycleOpen) [][]string {
++// The places the document writes, in order: every one if `live`, else those at or beneath more than plain data.
++func cyclePositions(v Val, path []string, out [][]string, live bool, open cycleOpen) [][]string {
++	switch v.(type) {
++	case *MapVal, *ListVal, *ScalarVal:
++	default:
++		live = true
++	}
++	if live && 0 < len(path) {
++		out = append(out, path)
++	}
+ 	w := &cycleWalk{g: &cycleGraph{}, open: open}
+-	for _, t := range terms {
+-		for _, u := range w.unwrap(cycleTerm{v: t}) {
+-			switch n := u.v.(type) {
+-			case *MapVal:
+-				for _, k := range n.keys {
+-					at := append(cp(path), k)
+-					out = append(out, at)
+-					out = cyclePositions([]Val{n.peg[k]}, at, out, open)
+-				}
+-			case *ListVal:
+-				for i, e := range n.peg {
+-					at := append(cp(path), strconv.Itoa(i))
+-					out = append(out, at)
+-					out = cyclePositions([]Val{e}, at, out, open)
+-				}
++	for _, u := range w.unwrap(cycleTerm{v: v}) {
++		switch n := u.v.(type) {
++		case *MapVal:
++			for _, k := range n.keys {
++				out = cyclePositions(n.peg[k], append(cp(path), k), out, live, open)
++			}
++		case *ListVal:
++			for i, e := range n.peg {
++				out = cyclePositions(e, append(cp(path), strconv.Itoa(i)), out, live, open)
+ 			}
+ 		}
+ 	}
+diff --git a/go/disjunct.go b/go/disjunct.go
+index 0649bcc5b..bbb9a54cd 100644
+--- a/go/disjunct.go
++++ b/go/disjunct.go
+@@ -97,6 +97,7 @@ func (d *DisjunctVal) Unify(peer Val, ctx *Ctx) Val {
+ 		return out
+ 	}
+ 	oval := make([]Val, len(d.peg))
++	var cycle *NilVal
+ 	for i, m := range d.peg {
+ 		// Try the member against peer in isolation: a failed trial
+ 		// must not pollute the real error list, so swap in a throwaway
+@@ -113,6 +114,11 @@ func (d *DisjunctVal) Unify(peer Val, ctx *Ctx) Val {
+ 		// An arm's path into its own place that names nothing fails the arm, once all has settled.
+ 		failed := len(ctx.err) > 0 || r.Nil() || holdsUnmetNil(r) ||
+ 			(ctx.freeze && nil != strayIn(ctx, r, d.path))
++		for _, e := range ctx.err {
++			if nil == cycle && "path_cycle" == e.why {
++				cycle = e
++			}
++		}
+ 		ctx.err = saved
+ 		ctx.trial = savedTrial
+ 		ctx.untaken = savedUntaken
+@@ -134,6 +140,12 @@ func (d *DisjunctVal) Unify(peer Val, ctx *Ctx) Val {
+ 		}
+ 	}
+ 
++	// A cycle in an arm is the whole choice's error (ruling 139).
++	if nil != cycle {
++		ctx.adderr(cycle)
++		return cycle
++	}
++
+ 	// An arm `*x` is the arm `x` of rank one, with no parent type: a peer
+ 	// its own value refuses kills it.
+ 	wait, waits := false, false
+diff --git a/go/maybe.go b/go/maybe.go
+index ebaebba45..b25495177 100644
+--- a/go/maybe.go
++++ b/go/maybe.go
+@@ -51,7 +51,7 @@ func forgive(ctx *Ctx, f *FuncVal, base []string, arg Val) Val {
+ 
+ 	n, failed := out.(*NilVal)
+ 	r, waits := out.(*RefVal)
+-	if failed && "reference" == codeClass(n.why) ||
++	if failed && "reference" == codeClass(n.why) && "path_cycle" != n.why ||
+ 		waits && ctx.freeze && strayHeld(ctx, r.plainRefPath()) {
+ 		a := newAbsent()
+ 		a.path = cp(base)
+diff --git a/go/recurse.go b/go/recurse.go
+index 35cb0301d..7ec4d6d04 100644
+--- a/go/recurse.go
++++ b/go/recurse.go
+@@ -9,15 +9,16 @@ import (
+ 
+ type RecurseVal struct {
+ 	base
+-	// The target path, absolute from the root, as the reference spelled it.
++	// The path as the reference spelled it, which expands from the root, and the place it names.
+ 	target []string
++	names  []string
+ 	// Expansion depth so far along this chain, charged against the
+ 	// depth budget (the T-1 backstop).
+ 	xc int
+ }
+ 
+ func newRecurse(target []string, xc int) *RecurseVal {
+-	r := &RecurseVal{target: target, xc: xc}
++	r := &RecurseVal{target: target, names: target, xc: xc}
+ 	r.site.sp = unsited
+ 	// A settled residual: a type() body carrying one must settle, and
+ 	// an unmet recursion is its own value until data arrives.
+diff --git a/go/ref.go b/go/ref.go
+index 3a1025060..a854f0bb1 100644
+--- a/go/ref.go
++++ b/go/ref.go
+@@ -729,6 +729,16 @@ func (rv *RefVal) heldSelf(ctx *Ctx) bool {
+ 	return rv.absolute && len(parts) == len(rv.peg) && 0 < heldFrom(ctx, parts)
+ }
+ 
++// Whether it names its own whole place, where no `match` or check holds a value and it's no argument or member.
++func (rv *RefVal) namesOwn(ctx *Ctx) bool {
++	to := rv.plainRefPath()
++	if 0 == len(rv.path) || ctx.argsnap || ctx.memberArg || !slices.Equal(to, rv.path) {
++		return false
++	}
++	held, ok := armHeldAt(ctx, to, heldFrom(ctx, to))
++	return !ok || !held.own
++}
++
+ // A path of a template's file read at no member: it reads where a name's use stands.
+ func memberShort(v Val) bool {
+ 	rv, ok := v.(*RefVal)
+@@ -739,6 +749,9 @@ func (rv *RefVal) find(ctx *Ctx, snap bool) Val {
+ 	if memberShort(rv) {
+ 		return nil
+ 	}
++	if rv.namesOwn(ctx) {
++		return makeNilErr(ctx, "path_cycle", rv, nil)
++	}
+ 	pegged := rv.pegged()
+ 	rooted := rv.absolute || rv.filed || 0 == len(rv.path)
+ 	if rooted && isPrefixPath(pegged, rv.path) && !rv.heldSelf(ctx) {
+@@ -877,6 +890,7 @@ func (rv *RefVal) find(ctx *Ctx, snap bool) Val {
+ 		}
+ 		if alls && reachesRecurse(node, target, 0, ctx.root, map[string]bool{}, rv.template) {
+ 			rec := newRecurse(target, rv.rxc)
++			rec.names = refpath
+ 			rec.site.sp, rec.site.spu, rec.site.url = rv.site.sp, rv.site.spu, rv.site.url
+ 			// The source excerpt travels too, so reports frame the `$`
+ 			// exactly as TS's residual site does.
+diff --git a/go/unify.go b/go/unify.go
+index 8c4a9e317..4a979b2ef 100644
+--- a/go/unify.go
++++ b/go/unify.go
+@@ -725,8 +725,10 @@ func unifyRoot(root Val, ctx *Ctx) Val {
+ 
+ 	// A path in a match result not taken names something in the settled tree (ruling 107), and so does
+ 	// one that waits on a match the schema leaves to the data, or stands in it (ruling 124), or on a `+` (ruling 147).
+-	if nil != ctx.untaken && DONE != res.Dc() {
+-		heldToMatch(ctx, res)
++	if nil != ctx.untaken {
++		if DONE != res.Dc() {
++			heldToMatch(ctx, res)
++		}
+ 		resultCycle(ctx, res)
+ 	}
+ 	held := make([]string, 0, len(ctx.untaken))
+diff --git a/sketch/DEFINITION.0.md b/sketch/DEFINITION.0.md
+index c5700f82a..fc38ef29f 100644
+--- a/sketch/DEFINITION.0.md
++++ b/sketch/DEFINITION.0.md
+@@ -5122,7 +5122,20 @@ until the phase that encodes it lands.
+    engines move: the first is `valid`, and the second the schema's error
+    once evaluation takes its result. A `keyed` in a generator's source
+    stays as both engines read it, since the definition can't place
+-   `key()` there.
++   `key()` there. **Built 2026-12-24** in both engines. The checks before
++   evaluation read a `match` by its subject alone (`callArgs` in
++   `ts/src/cycle.ts`, `cycleCallArgs` in `go/cycle.go`), and
++   `resultCycle` searches every settled tree, whether a `match` waits in
++   it or not. A path that names its own whole place is `path_cycle` where
++   it's read (`namesOwn` in `ts/src/val/RefVal.ts` and `go/ref.go`), in a
++   trial too, so a choice, a `maybe` or a check that tries it can't drop
++   it. What the data can still move, a default, an open list or a kind a
++   pattern reads, settles a `match` until the data moves it, so a cycle in
++   the other result is the data's. The definition moves back: decision
++   158's build had it read a `match` that chooses by a path by every
++   result, against this ruling, and `Decls.withPathsFrom` now makes the
++   selections the schema settles before it looks for a cycle. Rows `rt0`
++   on of `test/spec/def-path.tsv` hold it.
+ 
+ 144. **A generator in a named `emit` table whose source reads the
+    node.** Raised by #1233 while answering the review of ruling 134.
+diff --git a/spec/Aontu/Paths.lean b/spec/Aontu/Paths.lean
+index 4c9598b55..72bec6197 100644
+--- a/spec/Aontu/Paths.lean
++++ b/spec/Aontu/Paths.lean
+@@ -1993,13 +1993,28 @@ def Decls.apart : List (Data × ℕ) → Decls × Val → Decls × Val
+     if d.1.guardedB || !Decls.guardedB (d.1.filter fun b => (b.2.choicesF b.2.size).isEmpty) then d
+     else Decls.apart cs (Decls.apartAt d cs.length c)
+ 
++/-- A document's declarations with each recursive name's body, and each
++copy of one placed where a use stands (`isCopyOf`), read where no place
++is yet (`Decls.readU`), its calls and its selections made, so that each
++unfolding of the name, at a meet or by the checker, holds them made, as
++both ports make them wherever the body stands. One that waits on a
++reference, a hole or what the data writes stays as written. -/
++def Decls.callsMade (ds : Decls) : Decls :=
++  ds.map fun d =>
++    if ds.recursiveB d.1 || ds.any (fun e => isCopyOf e.1 d.1 && ds.recursiveB e.1) then (d.1, ds.readU d.2)
++    else d
++
+ /-- The document with its paths read as names from roots: each path is
+ declared as the term at it in the first root it names something in, or
+ of the places `bs` for a path a body writes, and the bodies and the
+-schema refer to the names, the results of each choice the document makes
+-read apart (`Decls.apart`). -/
++schema refer to the names. Where the document makes a choice and a name
++then refers to itself with no key between, a selection the schema settles
++reads as the result it takes (ruling 143, `Decls.callsMade`), and the
++results of each choice left to the data are read apart (`Decls.apart`). -/
+ def Decls.withPathsFrom (ds : Decls) (S : Val) (roots : List Val) (bs : List Val := []) : Decls × Val :=
+-  Decls.apart (ds.choices S) (ds.map (fun d => (d.1, d.2.named)) ++ ds.ofPaths roots (ds.docPaths S) bs [S], S.named)
++  let d : Decls := ds.map (fun d => (d.1, d.2.named)) ++ ds.ofPaths roots (ds.docPaths S) bs [S]
++  let cs := ds.choices S
++  if cs.isEmpty || d.guardedB then (d, S.named) else Decls.apart cs (d.callsMade, S.named)
+ 
+ /-! ## What a link names and sends -/
+ 
+@@ -2365,17 +2380,6 @@ def Decls.rounds (ds : Decls) (S : Val) (r : Decls → Val → Val) : ℕ → Li
+     let d := ds.withPathsFrom S rs.1 rs.2
+     (rs.1 ++ [r d.1 d.2], rs.2 ++ d.1.bodyRoots ds.placedNames)
+ 
+-/-- A document's declarations with each recursive name's body, and each
+-copy of one placed where a use stands (`isCopyOf`), read where no place
+-is yet (`Decls.readU`), its calls and its selections made, so that each
+-unfolding of the name, at a meet or by the checker, holds them made, as
+-both ports make them wherever the body stands. One that waits on a
+-reference, a hole or what the data writes stays as written. -/
+-def Decls.callsMade (ds : Decls) : Decls :=
+-  ds.map fun d =>
+-    if ds.recursiveB d.1 || ds.any (fun e => isCopyOf e.1 d.1 && ds.recursiveB e.1) then (d.1, ds.readU d.2)
+-    else d
+-
+ /-- The schema's own tree, with the bodies' own places: the normal form
+ of the schema as read, before any data, its calls made (`Decls.readU`),
+ each recursive name's body with its calls made too (`Decls.callsMade`),
+@@ -7686,14 +7690,32 @@ theorem Decls.apart_checkableA : ∀ (cs : List (Data × ℕ)) {d : Decls × Val
+     · exact h
+     · exact Decls.apart_checkableA cs (Decls.apartAt_checkableA _ _ h)
+ 
++/-- A document's declarations with each recursive name's calls made are
++terms the checker can read. -/
++theorem Decls.callsMade_checkableA {ds : Decls} (hb : ∀ d, d ∈ ds → d.2.CheckableA) :
++    ∀ d, d ∈ ds.callsMade → d.2.CheckableA := by
++  intro d hd
++  simp only [Decls.callsMade, List.mem_map] at hd
++  obtain ⟨d', hd', rfl⟩ := hd
++  split
++  · exact readU_checkableA hb (hb d' hd')
++  · exact hb d' hd'
++
+ theorem Decls.withPathsFrom_checkableA {ds : Decls} {S : Val} {roots bs : List Val}
+     (hb : ∀ d, d ∈ ds → d.2.CheckableA) (hS : S.CheckableA) (hr : ∀ root, root ∈ roots → root.CheckableA)
+     (hbs : ∀ root, root ∈ bs → root.CheckableA) : Decls.ReadableDoc (ds.withPathsFrom S roots bs) := by
+-  refine Decls.apart_checkableA _ ⟨fun d hd => ?_, named_checkableA hS⟩
+-  simp only [List.mem_append, List.mem_map] at hd
+-  rcases hd with ⟨d', hd', rfl⟩ | hd
+-  · exact named_checkableA (hb d' hd')
+-  · exact Decls.ofPaths_checkableA hb hr hbs _ d hd
++  have hd : ∀ d, d ∈ ds.map (fun d => (d.1, d.2.named)) ++ ds.ofPaths roots (ds.docPaths S) bs [S] →
++      d.2.CheckableA := by
++    intro d hd
++    simp only [List.mem_append, List.mem_map] at hd
++    rcases hd with ⟨d', hd', rfl⟩ | hd
++    · exact named_checkableA (hb d' hd')
++    · exact Decls.ofPaths_checkableA hb hr hbs _ d hd
++  unfold Decls.withPathsFrom
++  dsimp only
++  split
++  · exact ⟨hd, named_checkableA hS⟩
++  · exact Decls.apart_checkableA _ ⟨Decls.callsMade_checkableA hd, named_checkableA hS⟩
+ 
+ /-! ## Reading the links keeps a term checkable -/
+ 
+@@ -7978,17 +8000,6 @@ theorem Decls.bodyRoots_checkableA {ds : Decls} (hb : ∀ d, d ∈ ds → d.2.Ch
+   obtain ⟨n, -, rfl⟩ := h
+   exact Decls.ownPlace_checkableA hb n
+ 
+-/-- A document's declarations with each recursive name's calls made are
+-terms the checker can read. -/
+-theorem Decls.callsMade_checkableA {ds : Decls} (hb : ∀ d, d ∈ ds → d.2.CheckableA) :
+-    ∀ d, d ∈ ds.callsMade → d.2.CheckableA := by
+-  intro d hd
+-  simp only [Decls.callsMade, List.mem_map] at hd
+-  obtain ⟨d', hd', rfl⟩ := hd
+-  split
+-  · exact readU_checkableA hb (hb d' hd')
+-  · exact hb d' hd'
+-
+ theorem mem_selfDropFields {here : List Seg} :
+     ∀ {fs : List (String × Bool × Val)} {k : String} {o : Bool} {w : Val},
+     (k, o, w) ∈ selfDropFields here fs → ∃ v, (k, o, v) ∈ fs ∧ w = v.dropSelf (here ++ [.key k])
+diff --git a/test/spec/budget.tsv b/test/spec/budget.tsv
+index d0e29bc7d..dd0c08692 100644
+--- a/test/spec/budget.tsv
++++ b/test/spec/budget.tsv
+@@ -112,7 +112,7 @@ path-cycle-a-match-in-a-source-reading-its-output-in-one-result	verdict	k: integ
+ path-recursion-templates-that-choose-by-one-member	verdict	k: {n: integer}\nl: match($.k.n, 2, [1], [2])\nq: {a: each($.l, match($.k.n, 2, $.q.b, 1)), b: each($.l, match($.k.n, 2, 1, $.q.a))}	{"k": {"n": 2}}	{"verdict":"valid"}
+ path-cycle-templates-that-choose-by-their-own-members	verdict	k: {n: integer}\nl: match($.k.n, 2, [1], [2])\no: match($.k.n, 2, [2], [1])\nq: {a: each($.l, match(_, 2, $.q.b, 1)), b: each($.o, match(_, 2, 1, $.q.a))}	{"k": {"n": 2}}	{"verdict":"error"}
+ path-recursion-an-address-a-string-or-a-path-spells	verdict	k: path()\nq: {a: match($.k, path("$.q.c"), $.q.b, 1), b: match($.k, path($.q.c), 1, $.q.a)}	{}	{"verdict":"incomplete"}
+-path-cycle-filters-that-choose-by-their-own-members	verdict	v: integer\nq: {v: integer, a: match(filter([1, 2], ..v), close([2]), $.q.b, 1), b: match(filter([1, 2], $.v), close([2]), 1, $.q.a)}	{"v": 1, "q": {"v": 2}}	{"verdict":"error"}
++path-cycle-filters-that-choose-by-their-own-members	verdict	v: integer\nq: {v: integer, a: match(filter([1, 2], ..v), close([2]), $.q.b, 1), b: match(filter([1, 2], $.v), close([2]), 1, $.q.a)}	{"v": 1, "q": {"v": 2}}	{"verdict":"invalid"}
+ path-cycle-in-one-result-sited-there	err	k: integer\nx: match($.k, 2, {a: $.x.b, b: 1}, 3, {a: $.x.b, b: $.x.a}, {a: 1, b: $.x.a})	<no-file>:2:43
+ # The search tells results apart up to a limit, the same in both ports:
+ # a walk to one place follows 1000 paths, and a knot of places that lead
+diff --git a/ts/src/cycle.ts b/ts/src/cycle.ts
+index 4901518f0..de70a6249 100644
+--- a/ts/src/cycle.ts
++++ b/ts/src/cycle.ts
+@@ -73,7 +73,7 @@ type Walk = { passed: Term[], seen: Map<any, Set<string>>, count: number }
+ // one graph holds both, and a step into a member is the guard.
+ function aliasCycle(ctx: any, root: Val): Val | undefined {
+   const starts: string[][] = []
+-  positions([root], [], starts)
++  positions(root, [], starts, true)
+   const found = closed(ctx, graph(root, starts), starts)
+   if (undefined !== found) {
+     const nil: any = makeNilErr(ctx, 'path_cycle', found.ref)
+@@ -89,7 +89,6 @@ function aliasCycle(ctx: any, root: Val): Val | undefined {
+ // schema settles, wherever another's result holds it, stands for the result it takes.
+ function resultCycle(ctx: any, res: Val): void {
+   const opened = new Map<any, Opened>()
+-  let waits = false
+   const open: Open = (v: any) => {
+     if (true !== v.isMatchFunc || true === v.done) {
+       return undefined
+@@ -98,7 +97,6 @@ function resultCycle(ctx: any, res: Val): void {
+     if (undefined === out) {
+       const own = v.readsOwn()
+       const taken: any = own ? undefined : v.settledOn(ctx)
+-      waits ||= undefined === taken
+       out = undefined !== taken ? { results: taken.isNil ? [] : [taken], choice: [], own } :
+         { results: v.results(ctx), choice: v.choice(), own }
+       opened.set(v, out)
+@@ -106,9 +104,8 @@ function resultCycle(ctx: any, res: Val): void {
+     return out
+   }
+   const starts: string[][] = []
+-  positions([res], [], starts, open)
+-  const g = graph(res, starts, open)
+-  const found = waits ? closed(ctx, g, starts) : undefined
++  positions(res, [], starts, false, open)
++  const found = closed(ctx, graph(res, starts, open), starts)
+   if (undefined !== found) {
+     makeNilErr(ctx, 'path_cycle', found.ref).path = found.path
+   }
+@@ -335,7 +332,7 @@ function made(g: Graph, path: string[]): Read[] {
+   let out = g.made.get(id)
+   if (undefined === out) {
+     out = termsAt(g, path).flatMap((term) => sources(term.v, []))
+-      .flatMap((v) => unguarded(g, { v, took: [] }, undefined, true, []))
++      .flatMap((v) => unguarded(g, { v, took: [] }, undefined, []))
+       .filter((read) => beneathFrom(g, path, read.to))
+     g.made.set(id, out)
+   }
+@@ -349,7 +346,7 @@ function reads(g: Graph, path: string[]): Read[] {
+   if (undefined === out) {
+     const walk: Walk = { passed: [], seen: new Map(), count: 0 }
+     out = termsAt(g, path, undefined === g.open ? undefined : walk).concat(walk.passed)
+-      .flatMap((term) => unguarded(g, term, undefined, false, []))
++      .flatMap((term) => unguarded(g, term, undefined, []))
+     g.reads.set(id, out)
+   }
+   return out
+@@ -487,40 +484,38 @@ type From = string[] | null | undefined
+ 
+ // The places a term reads with no key and no element between. Only a trial's count and branches are read, so
+ // `contains` keeps its member term and `rest` all but a cover's `if`, as the definition reads them.
+-function unguarded(g: Graph, term: Term, from: From, source: boolean, out: Read[]): Read[] {
++function unguarded(g: Graph, term: Term, from: From, out: Read[]): Read[] {
+   const { v, took } = term
+   if (true !== v?.isVal || true === v.isMap || true === v.isList) {
+     return out
+   }
+-  if (true === v.isRef) {
+-    const to = target(v, from)
++  if (true === v.isRef || true === v.isRecurse) {
++    const to = true === v.isRef ? target(v, from) : v.names
+     return undefined === to ? out : (out.push({ ref: v, to, took }), out)
+   }
+   const opened = g.open?.(v)
+   if (undefined !== opened) {
+-    opened.choice.forEach((c: any) => unguarded(g, { v: c, took }, opened.own ? null : from, source, out))
+-    taken(term, opened, g.by).forEach((r) => unguarded(g, r, from, source, out))
++    opened.choice.forEach((c: any) => unguarded(g, { v: c, took }, opened.own ? null : from, out))
++    taken(term, opened, g.by).forEach((r) => unguarded(g, r, from, out))
+     return out
+   }
+   const kids: any[] = true === v.isConstraint ? trialArgs(v) :
+-    true === v.isFunc ? callArgs(v, source) :
++    true === v.isFunc ? callArgs(v) :
+       Array.isArray(v.peg) ? v.peg : [v.peg]
+   const call = true === v.isConstraint || true === v.isFunc
+-  const asked: any[] = undefined !== g.by && true === v.isMatchFunc ? v.choice() : kids
+-  kids.forEach((k: any, i: number) => {
++  kids.forEach((v: any, i: number) => {
+     const at = !call ? from :
+-      undefined === g.open || landsElsewhere(v, i) ? null : true === v.isConstraint ? from ?? v.path : from
+-    const terms = asked.includes(k) ? [{ v: k, took }] : take(took, (g.by as By)(v), i, k)
+-    terms.forEach((t) => unguarded(g, t, at, source, out))
++      undefined === g.open || landsElsewhere(term.v, i) ? null : true === term.v.isConstraint ? from ?? term.v.path : from
++    unguarded(g, { v, took }, at, out)
+   })
+   return out
+ }
+ 
+ 
+-// Which result a `match` in a source takes is evaluation's to say, so there the check reads its subject alone.
+-function callArgs(v: any, source: boolean): any[] {
++// Which result a `match` takes is evaluation's to say, so before it a check reads its subject alone (ruling 143).
++function callArgs(v: any): any[] {
+   const name = v.funcname()
+-  return 'path' === name ? [] : source && 'match' === name ? v.peg.slice(0, 1) : v.peg
++  return 'path' === name ? [] : 'match' === name ? v.peg.slice(0, 1) : v.peg
+ }
+ 
+ 
+@@ -536,20 +531,20 @@ function trialArgs(v: any): any[] {
+ }
+ 
+ 
+-// Every place the document writes, in the order it writes them.
+-function positions(terms: any[], path: string[], out: string[][], open?: Open): void {
+-  for (const { v } of terms.flatMap((t: any) => unwrap({ v: t, took: [] }, open))) {
+-    if (true === v.isMap) {
+-      for (const k of Object.keys(v.peg)) {
+-        out.push([...path, k])
+-        positions([v.peg[k]], [...path, k], out, open)
++// The places the document writes, in order: every one if `live`, else those at or beneath more than plain data.
++function positions(v: any, path: string[], out: string[][], live: boolean, open?: Open): void {
++  live ||= true !== v.isMap && true !== v.isList && true !== v.isScalar
++  if (live && 0 < path.length) {
++    out.push(path)
++  }
++  for (const { v: bag } of unwrap({ v, took: [] }, open)) {
++    if (true === bag.isMap) {
++      for (const k of Object.keys(bag.peg)) {
++        positions(bag.peg[k], [...path, k], out, live, open)
+       }
+     }
+-    else if (true === v.isList) {
+-      v.peg.forEach((e: any, i: number) => {
+-        out.push([...path, '' + i])
+-        positions([e], [...path, '' + i], out, open)
+-      })
++    else if (true === bag.isList) {
++      bag.peg.forEach((e: any, i: number) => positions(e, [...path, '' + i], out, live, open))
+     }
+   }
+ } /* node:coverage ignore next 6 */
+diff --git a/ts/src/unify.ts b/ts/src/unify.ts
+index 8f6b6d8dc..e688954c5 100644
+--- a/ts/src/unify.ts
++++ b/ts/src/unify.ts
+@@ -786,8 +786,8 @@ class Unify {
+       const untaken: Map<string, any> = (uctx as any).untaken
+       if (DONE !== res.dc) {
+         heldToMatch(uctx, res)
+-        resultCycle(uctx, res)
+       }
++      resultCycle(uctx, res)
+       for (const k of [...untaken.keys()].sort(cmpCodePoint)) {
+         const u = untaken.get(k)
+         if (undefined === u.to || namesNothing(res, u.to, uctx)) {
+diff --git a/ts/src/val/ConstraintVal.ts b/ts/src/val/ConstraintVal.ts
+index 68024396d..5503fae5c 100644
+--- a/ts/src/val/ConstraintVal.ts
++++ b/ts/src/val/ConstraintVal.ts
+@@ -931,7 +931,7 @@ class ConstraintVal extends FeatureVal {
+       }
+       else if (('nof' === pend.atom && 0 < i) || 'when' === pend.atom || 'rest' === pend.atom ||
+         ('contains' === pend.atom && 0 === i)) {
+-        next = trialArg(ctx, arg, this.path)
++        next = trialArg(ctx, arg, this.path, 'nof' !== pend.atom && 'when' !== pend.atom)
+       }
+       else if (true !== arg?.done) {
+         // A condition reading the must's own place waits for the peer, then reads it fresh.
+@@ -1841,7 +1841,7 @@ function nofCanon(n: NofAtom): string {
+ 
+ // A trial schema settles apart from the document: one that conflicts
+ // admits nothing, while any other failure is the document's own.
+-function trialArg(ctx: AontuContext, arg: any, path: string[]): any {
++function trialArg(ctx: AontuContext, arg: any, path: string[], member: boolean): any {
+   if (true === arg?.done && !starWaits(arg)) {
+     return arg
+   }
+@@ -1849,6 +1849,9 @@ function trialArg(ctx: AontuContext, arg: any, path: string[]): any {
+   repathInstance(at, path)
+   const tctx = ctx.clone({ err: [], collect: true })
+   ;(tctx as any).checkArg = true
++  if (member) {
++    ;(tctx as any).memberArg = true
++  }
+   const next = withDepth(tctx, at, top(), () => at.unify(top(), tctx))
+   const conflict = (e: any) =>
+     '|:trial-nil' === e.why || 'conflict' === codeClass(e.why)
+@@ -1865,11 +1868,11 @@ function trialArg(ctx: AontuContext, arg: any, path: string[]): any {
+ // A cover record's trials settle at the atom's path; it is never a value.
+ function coverArg(ctx: AontuContext, rec: any, path: string[]): any {
+   if (true !== rec?.isMap || true === rec.done) {
+-    return true === rec?.isMap ? rec : trialArg(ctx, rec, path)
++    return true === rec?.isMap ? rec : trialArg(ctx, rec, path, true)
+   }
+   const out: any = rec.clone(ctx)
+   for (const k of Object.keys(out.peg)) {
+-    out.peg[k] = trialArg(ctx, out.peg[k], path)
++    out.peg[k] = trialArg(ctx, out.peg[k], path, 'if' !== k)
+   }
+   out.dc = Object.values(out.peg).every((v: any) => DONE === v.dc) ? DONE : 0
+   return out
+diff --git a/ts/src/val/DisjunctVal.ts b/ts/src/val/DisjunctVal.ts
+index c3c6e06e9..369d6c514 100644
+--- a/ts/src/val/DisjunctVal.ts
++++ b/ts/src/val/DisjunctVal.ts
+@@ -31,7 +31,7 @@ import {
+   top
+ } from './top'
+ 
+-import { TRIAL_NIL } from '../val/NilVal'
++import { NilVal, TRIAL_NIL } from '../val/NilVal'
+ import { PrefVal, freshPeer, prefInnerPeg, strayIn } from '../val/PrefVal'
+ import { trialUnify } from '../val/FuncBaseVal'
+ import { armAdmits } from '../val/admission'
+@@ -141,6 +141,7 @@ class DisjunctVal extends JunctionVal {
+     ; (ctx as any).untaken = undefined
+     let gate: number[] | undefined = undefined
+     let waits: boolean | undefined = undefined
++    let cycle: NilVal | undefined = undefined
+     try {
+       for (let vI = 0; vI < this.peg.length; vI++) {
+         const v = this.peg[vI]
+@@ -152,6 +153,7 @@ class DisjunctVal extends JunctionVal {
+           .holdArm(this.path, prefInnerPeg(v), member)
+         actx.cc = peer.isTop ? actx.cc : undefined
+         oval[vI] = unite(actx, v, freshPeer(ctx, member), 'dj-peer')
++        cycle = cycle ?? trialErr.find((e: any) => 'path_cycle' === e.why)
+ 
+         // An arm's path into its own place that names nothing fails the arm, once all has settled.
+         if (0 < trialErr.length || holdsUnmetNil(oval[vI]) ||
+@@ -215,6 +217,13 @@ class DisjunctVal extends JunctionVal {
+       }
+     }
+ 
++    // A cycle in an arm is the whole choice's error (ruling 139).
++    if (undefined !== cycle) {
++      ctx.adderr(cycle)
++      explainClose(te, cycle)
++      return cycle
++    }
++
+     // Remove duplicates, and normalize
+     if (1 < oval.length) {
+       for (let vI = 0; vI < oval.length; vI++) {
+diff --git a/ts/src/val/MaybeFuncVal.ts b/ts/src/val/MaybeFuncVal.ts
+index 628d0f3ca..c2fbbb44a 100644
+--- a/ts/src/val/MaybeFuncVal.ts
++++ b/ts/src/val/MaybeFuncVal.ts
+@@ -80,8 +80,8 @@ class MaybeFuncVal extends FuncBaseVal {
+       return this.place(new AbsentVal({}, ctx))
+     }
+ 
+-    // ONLY a missing referent: a conflict inside the argument stays an error.
+-    if (out.isNil && 'reference' === (out as any).class) {
++    // ONLY a missing referent: a conflict inside the argument, or a cycle, stays an error.
++    if (out.isNil && 'reference' === (out as any).class && 'path_cycle' !== (out as any).why) {
+       return this.place(new AbsentVal({}, ctx))
+     }
+ 
+diff --git a/ts/src/val/RecurseVal.ts b/ts/src/val/RecurseVal.ts
+index 89addaff7..1095a2b44 100644
+--- a/ts/src/val/RecurseVal.ts
++++ b/ts/src/val/RecurseVal.ts
+@@ -32,8 +32,9 @@ class RecurseVal extends FeatureVal {
+   // wants to see the assembled concrete structure it expands against.
+   cjo = 47000
+ 
+-  // The target path, absolute from the root, as the reference spelled it.
++  // The path as the reference spelled it, which expands from the root, and the place it names.
+   target: string[]
++  names: string[]
+   // Expansion depth so far along this chain, charged against the
+   // depth budget (the T-1 backstop).
+   xc: number
+@@ -41,6 +42,7 @@ class RecurseVal extends FeatureVal {
+   constructor(spec: ValSpec, ctx?: AontuContext) {
+     super(spec, ctx)
+     this.target = (spec as any).target ?? []
++    this.names = (spec as any).names ?? this.target
+     this.xc = (spec as any).xc ?? 0
+     // A settled residual: a type() body carrying one must settle, and
+     // an unmet recursion is its own value until data arrives.
+@@ -50,6 +52,7 @@ class RecurseVal extends FeatureVal {
+   clone(ctx: AontuContext, spec?: ValSpec): Val {
+     const out: any = super.clone(ctx, spec)
+     out.target = this.target
++    out.names = this.names
+     out.xc = this.xc
+     return out
+   }
+diff --git a/ts/src/val/RefVal.ts b/ts/src/val/RefVal.ts
+index 37930935b..ea551d625 100644
+--- a/ts/src/val/RefVal.ts
++++ b/ts/src/val/RefVal.ts
+@@ -34,6 +34,7 @@ import {
+ 
+ import { StringVal } from './StringVal'
+ import { IntegerVal } from './IntegerVal'
++import { NilVal } from './NilVal'
+ import { NumberVal } from './NumberVal'
+ import { ConjunctVal } from './ConjunctVal'
+ import { trialUnify, WRAPPERS } from './FuncBaseVal'
+@@ -563,6 +564,10 @@ class RefVal extends FeatureVal {
+     if (memberShort(this)) {
+       return undefined
+     }
++    // A real error even in a trial, so that no choice drops the arm that holds it.
++    if (this.namesOwn(ctx)) {
++      return NilVal.make(ctx, 'path_cycle', this)
++    }
+ 
+     // Check if self.path starts with the peg of a path from a root (cycle detection).
+     // Element-by-element comparison avoids string join+startsWith allocations.
+@@ -786,8 +791,7 @@ class RefVal extends FeatureVal {
+         this.waits = this.waits && null == node
+ 
+         if (undefined !== ctx.reads && null != node) {
+-          // The root's own address is `$`, as the coverage walk spells
+-          // it: a dot with nothing after it would match no path there.
++          // The root's own address is `$`, as the coverage walk spells it: a dot alone would match no path there.
+           // An alias is addressed by the NAME its source spells.
+           const aname = this.aliasName
+           const addr = undefined === aname ?
+@@ -816,7 +820,7 @@ class RefVal extends FeatureVal {
+         }
+         else if (null != out && !snap && containsRecurseOf(out, this.peg as any, 0, ctx.root, new Set(), this.template)) {
+           const rec: any = new RecurseVal(
+-            { target: [...this.peg], xc: this.rxc } as any, ctx)
++            { target: [...this.peg], names: refpath, xc: this.rxc } as any, ctx)
+           rec.site = this.site
+           rec.path = [...this.path]
+           out = rec
+@@ -943,6 +947,14 @@ class RefVal extends FeatureVal {
+   }
+ 
+ 
++  // Whether it names its own whole place, where no `match` or check holds a value and it's no argument or member.
++  private namesOwn(ctx: any): boolean {
++    const to = true === ctx.argsnap || true === ctx.memberArg ? undefined : this.plainRefPath()
++    return 0 < this.path.length && to?.length === this.path.length &&
++      to.every((step, i) => step === this.path[i]) && true !== heldAt(ctx, to, heldFrom(ctx, to, 0))?.[2]
++  }
++
++
+   // The resolved absolute path of a reference whose segments are all
+   // plain strings; undefined when the ref has variable segments (no
+   // cycle proof is attempted for those). Mirrors find's refpath
