@@ -234,7 +234,7 @@ plus the `spread*.tsv` family: **26 files, 263 cases**, one spread topic per fil
 (see [the shared spec](shared-spec.md#the-divergence-ledger)), and
 `signature.tsv` is the built-in signature declaration the `sig`
 generator reads, not a row file, so both count zero. The `def-*.tsv`
-files hold the rows `make spec` writes from the definition in `spec/`.
+files are large systematic families of cases, edited like any other row.
 
 `edge.tsv` is the coverage drive's own file: parity edges found by
 reading uncovered engine code and probing candidate sources through both

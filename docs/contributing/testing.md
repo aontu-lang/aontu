@@ -186,6 +186,9 @@ it. The coverage gate's single share runs without the watch.
 A behaviour is only "shared" once it passes in **both** — only add rows
 that both implementations satisfy.
 
+The `def-*.tsv` files are ordinary rows too. Nothing generates them, so
+an edit to one takes its answer from the parity probe like any other.
+
 ## The parity probe
 
 **An expected value in a shared spec row must be obtained by running
