@@ -178,6 +178,68 @@ const TERMS = {
   MaxConstraintVal: call('max', ['domain', 'hi', 'sites']),
   AboveConstraintVal: call('above', ['domain', 'lo', 'sites']),
   BelowConstraintVal: call('beneath', ['domain', 'hi', 'sites']),
+  LenConstraintVal: call('len', ['count', 'sites', 'pending']),
+  MustConstraintVal: call('must', ['musts', 'sites', 'spread', 'pending']),
+  NofConstraintVal: call('nof', ['nofs', 'sites', 'spread', 'pending']),
+  WhenConstraintVal: call('when', ['whens', 'sites', 'spread', 'pending']),
+  ContainsConstraintVal: call('contains', ['contains', 'sites', 'spread', 'pending']),
+  RestConstraintVal: call('rest', ['rests', 'sites', 'pending']),
+  CloseFuncVal: call('close'),
+  OpenFuncVal: call('open_'),
+  HideFuncVal: call('hide'),
+  TypeFuncVal: call('type'),
+  CopyFuncVal: call('copy'),
+  MetaFuncVal: call('meta_'),
+  DeprecateFuncVal: call('deprecate'),
+  PlusOpVal: call('plus'),
+  UpperFuncVal: call('upper'),
+  LowerFuncVal: call('lower'),
+  AddFuncVal: call('add', ['op']),
+  SubFuncVal: call('sub', ['op']),
+  MulFuncVal: call('mul', ['op']),
+  DivFuncVal: call('div', ['op']),
+  ModFuncVal: call('mod', ['op']),
+  RemFuncVal: call('rem', ['op']),
+  SumFuncVal: call('sum', ['folds', 'staged', 'op']),
+  LeastFuncVal: call('least', ['folds', 'staged', 'op']),
+  GreatestFuncVal: call('greatest', ['folds', 'staged', 'op']),
+  PickFuncVal: call('pick', ['folds', 'staged']),
+  SortFuncVal: call('sort', ['folds', 'staged']),
+  JoinFuncVal: call('join', ['folds', 'staged']),
+  RangeFuncVal: call('range', ['folds', 'staged']),
+  KeyFuncVal: call('key', ['staged']),
+  OuterFuncVal: call('outer'),
+  PlaceVal: (v) => (fields(v, []), '.call .outer [.lit (int 0)]'),
+  MaybeFuncVal: call('maybe', ['forgives', 'staged']),
+  ApplyFuncVal: call('apply', ['staged', 'chooses']),
+  EachFuncVal: call('each', ['staged', 'chooses']),
+  PackFuncVal: call('pack', ['staged', 'chooses']),
+  // `at(d, a, b)` is `at(at(d, a), b)`.
+  AtFuncVal: (v, whole) => {
+    fields(v, ['peg', 'staged', 'folds'])
+    const [d, ...ks] = v.peg.map((x) => term(x, whole))
+    return ks.length < 1 ? '.call .at_ ' + list(v.peg.map((x) => term(x, whole))) :
+      ks.reduce((a, k) => '.call .at_ ' + list([a, k]), d)
+  },
+  // A list in a pattern of `match`, and in the condition of `filter`, is
+  // its own length.
+  MatchFuncVal: (v, whole) => patterned('match_', v, whole, (i) =>
+    1 === i % 2 && i < v.peg.length - 1),
+  KeyedFuncVal: (v, whole) => patterned('match_', v, whole, (i) => 1 === i),
+  FilterFuncVal: (v, whole) => patterned('filter', v, whole, (i) => 1 === i),
+  // A path of one dot in the body of a template reads the node, which this
+  // does not write out. The specification has no rule for `replace`.
+  EmitFuncVal: (v, whole) => {
+    fields(v, ['peg', 'staged', 'chooses'])
+    const table = 2 === v.peg.length ? v.peg[1] : undefined
+    if (relative(table)) {
+      refuse('a path in a table of emit')
+    }
+    if ([table, ...Object.values(table?.peg ?? {})].some((t) => null != t?.peg?.replace)) {
+      refuse('replace in a table of emit')
+    }
+    return '.call .emit ' + list(v.peg.map((x) => term(x, whole)))
+  },
   PrefVal: (v) => '.pref ' + rank(v) + ' ' + atom(term(pegOf(v), true)),
   SuperFuncVal: call('super'),
   PrefFuncVal: call('pref'),
@@ -217,6 +279,16 @@ function declared(tree) {
     Object.assign(Object.create(Object.getPrototypeOf(tree)), tree, { aliasKeys: [],
       peg: Object.fromEntries(Object.entries(tree.peg).filter(([k]) => !names.includes(k))) })]
 }
+
+const patterned = (name, v, whole, isPattern) => {
+  fields(v, ['peg', 'staged', 'chooses'])
+  return '.call .' + name + ' ' + list(v.peg.map((x, i) => term(x, whole || isPattern(i))))
+}
+
+const relative = (v) => null != v && 'object' === typeof v &&
+  ('RefVal' === v.constructor?.name ? true !== v.absolute :
+    ['peg', 'spread', 'cj'].some((k) => null != v[k] && 'object' === typeof v[k] &&
+      (relative(v[k]) || Object.values(v[k]).some(relative))))
 
 const pegOf = (v) => (fields(v, ['peg', 'rank', 'gate']), v.peg)
 
