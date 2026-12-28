@@ -560,7 +560,7 @@
 # OPEN -- a relative path in a call's argument inside an alias's body,
 #   where the document writes the alias after its use.
 #   issue: #504; found 2026-10-23 while probing where a copy reads a
-#   relative path, for the definition.
+#   relative path.
 #
 #   Divergent input:  x: "a"\na: {x: "b", b: %T}\n%T = {v: upper(..x)}
 #   TypeScript: a.b.v is "A", the path read at $.%T, the alias's own

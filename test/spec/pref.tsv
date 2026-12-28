@@ -252,7 +252,7 @@ pref-narrowed-default-stands	canon	p: *1 & neq(5)\na: $.p & *5	{"a":*1,"p":*1}
 pref-narrowed-default-stands-flipped	canon	p: *1 & neq(5)\na: *5 & $.p	{"a":*1,"p":*1}
 pref-narrowed-defaults-leave-the-type	canon	p: *1 & neq(5)\nq: *5 & neq(1)\na: $.p & $.q	{"a":integer&neq(1,5),"p":*1,"q":*5}
 # A path in a disjunction's arm reads the arm where the disjunction holds
-# it (Decls.armChosen in spec/Aontu/Paths.lean, part of #700).
+# it (#700).
 pref-path-in-a-preferred-arm	gen	x: *{a: 1, c: .a} | {}	{"x":{"a":1,"c":1}}
 # A path inside a lone preference's value reads where the preference holds
 # it, and the parent arm lifts the value as read on its own (ruling 40).
@@ -272,7 +272,7 @@ pref-lone-defaults-meet-three	gen	x: ((*{a: .c}) & (*{b: 1})) & (*{c: 2})	{"x":{
 pref-lone-defaults-meet-each-way	gen	x: (*{a: 1, b: .c}) & (*{c: .a})	{"x":{"a":1,"b":1,"c":1}}
 # A path in an arm into a choice the arm holds waits for the choice, and
 # names nothing while the choice keeps two arms: once the schema has settled
-# the arm fails, as the definition reads it (#982).
+# the arm fails (#982).
 pref-path-into-an-inner-choice	gens	x: ({a: ({c: 1, d: .c}) | null, e: .a.d}) | null	{"x":null}
 # A preferred arm keeps the records on its preference through a ranked meet.
 pref-arm-keeps-its-meta	canon	x: (meta(*1, {title: "t"}) | 2) & (integer | **3)	{"x":meta(*1,{"title":"t"})|2}

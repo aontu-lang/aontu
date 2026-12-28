@@ -84,7 +84,7 @@ filter-in-each-member-place-is-the-candidate	gen	l: [1, 2, 3]\np: each(["x"], {l
 filter-in-nested-pack-member	gen	l: [1, 2, 3]\np: pack(["x"], {lim: 2, q: pack(["y"], {f: filter($.l, ....lim)})})	{"l":[1,2,3],"p":{"x":{"lim":2,"q":{"y":{"f":[2]}}}}}
 filter-in-match-result-reads-the-member	gen	l: [1, 2, 3]\nk: 1\np: match($.k, 1, {lim: 2, f: filter($.l, ..lim)})	{"k":1,"l":[1,2,3],"p":{"f":[2],"lim":2}}
 # An emit body's member is read as the other generators' is (ruling 55,
-# the definition's decision 111). A filter the piece splices, the body
+# decision 111). A filter the piece splices, the body
 # element itself or one in a list of it, lands in the list and in no
 # member, so it reads as before and its answer splices.
 filter-in-emit-member-reads-the-member	gen	l: [1, 2, 3]\np: emit({a: {lim: 2}}, {match: {lim: number}, body: [{lim: 2, f: filter($.l, ..lim)}]})	{"l":[1,2,3],"p":[{"f":[2],"lim":2}]}

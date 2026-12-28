@@ -296,8 +296,7 @@ errc-recursion-count-beside-a-spread-of-nothing-refuses	errc	%V0 = boolean|{ any
 # holds the data, so every expansion copies that data a level down. The
 # residual doesn't expand against its own expansion's copy: the member
 # the copy makes required stays unexpanded where the data stops, and a
-# conflict is found where the data writes it. Each verdict below is the
-# definition's too (vetP in spec/Aontu/Paths.lean).
+# conflict is found where the data writes it.
 vet-in-place-recursion-stops-where-the-data-stops	verdict	a: {b: {c?: $.a.b}}	{"a": {"b": {"c": {"c": {}}}}}	{"verdict":"incomplete"}
 vet-in-place-recursion-stops-where-the-data-stops-partial	verdict	a: {b: {c?: $.a.b}}	{"a": {"b": {"c": {"c": {}}}}}	{"verdict":"valid","opts":{"partial":true}}
 vet-in-place-recursion-refuses-at-the-first-level	verdict	a: {b: {x?: string, c?: $.a.b}}	{"a": {"b": {"c": {"x": 1}}}}	{"verdict":"invalid"}

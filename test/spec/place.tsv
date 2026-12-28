@@ -220,8 +220,8 @@ place-group-fills-own-conflict	errc	v:upper(_) & (_ & "A") & "a"\n	hole_unbound
 place-group-own-refused	errc	v:(_ & 1 & 2) & 3\n	hole_unbound
 place-group-own-refused-right	errc	v:3 & (_ & 1 & 2)\n	hole_unbound
 
-# A NAME NOTHING USES holds its hole harmlessly, as the definition reads
-# a declaration's body: what waits on the hole reads as what any value
+# A NAME NOTHING USES holds its hole harmlessly: in
+# a declaration's body, what waits on the hole reads as what any value
 # could make of it, so a call over the hole, a pair of holes, a hole met
 # with a value, one in a call's list and one under a `+` stand. What is
 # wrong whatever the hole takes is still wrong, and a seal or a rider

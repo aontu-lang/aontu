@@ -31,7 +31,7 @@ path-cycle-self-from-the-root	errc	s: {x: $.s.x}	path_cycle
 path-cycle-an-empty-step-at-the-top	errc	.""	path_cycle
 path-cycle-an-empty-step-from-the-top	errc	$.""	path_cycle
 path-cycle-mutual-through-trials	errc	a: nof(1, $.b)\nb: nof(1, $.a)	path_cycle
-# The rule reads a term as the definition does: a trial's count, a
+# How the rule reads a term: a trial's count, a
 # cover's `if` and a seal hold the value where it stands, so a cycle
 # through them is refused, while a `contains` member term, a `rest`
 # trial and a list's element consume data, and `path()` names an
@@ -84,8 +84,8 @@ path-recursion-names-meeting-twice-elsewhere	gens	d: {k: {}}\nc: $.d\ne: $.d\nb:
 # A choice in a source is read in every arm, and a `match` in a source
 # by its subject alone: which result it takes is evaluation's to say
 # (#1232). An `each` in a named `emit` table whose source reads the
-# node beneath the rule's own element is refused, as the definition
-# refuses it, where the same table written inline is valid (#1233).
+# node beneath the rule's own element is refused, where the same table
+# written inline is valid (#1233).
 path-cycle-a-source-choice-with-an-arm-beneath	errc	a: {t: {k: {}}} & pack($.a.t | {k: {}}, {x: 1})	path_cycle
 path-cycle-a-match-subject-beneath-in-a-source	errc	a: {t: {k: {}}} & pack(match($.a.t, {k: {}}, {k: {}}, {k: {}}), {x: 1})	path_cycle
 path-recursion-a-match-result-not-taken-in-a-source	gens	a: {t: {k: {}}} & pack(match(0, 1, $.a.t, {k: {}}), {x: 1})	{"a":{"k":{"x":1},"t":{"k":{}}}}
@@ -94,10 +94,9 @@ path-recursion-an-each-in-an-emit-table-reading-the-node	gens	nodes: [[{items: [
 path-cycle-names-meeting-on-their-way-beneath	errc	c: $.a.t\ne: $.a.t\nb: $.c & $.e\na: {t: {k: {}}} & pack($.b, {x: 1})	path_cycle
 path-recursion-two-references-in-one-source	gens	s: {k: {}}\nu: {j: {}}\na: pack($.s & $.u, {x: 1})	{"a":{"j":{"x":1},"k":{"x":1}},"s":{"k":{}},"u":{"j":{}}}
 # No data takes two results of one `match`, so a cycle has to close
-# within one (decision 158), which rows ra0 on of def-path.tsv hold for
-# the definition too. It can't say so of a generator yet, since it reads
-# no call over a `match` that waits (#1203), so these hold the ports
-# alone: a source that reads what its generator makes by one result, and
+# within one (decision 158), which rows ra0 on of def-path.tsv hold too.
+# These hold it of a generator over a `match` that waits:
+# a source that reads what its generator makes by one result, and
 # is what the other reads, closes no cycle, and by one alone it does. Nor
 # do templates that choose by one member, where those that choose by the
 # hole each choose by their own. An address is one text, whether a path or

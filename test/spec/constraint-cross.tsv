@@ -233,8 +233,7 @@ choice-arm-check-met-late	gens	k: 1\nx: {v: *9 | integer & min(.lo), lo: integer
 choice-arm-check-met-late-refused	errc	k: 1\nx: {v: *9 | integer & min(.lo), lo: integer} & match($.k, 1, {v: 4, lo: 5}, 2)	empty
 choice-of-records-met-late	gens	k: 1\nx: ({a: integer, c: integer & min(.a)} | {a: integer, c: integer & max(.a)}) & match($.k, 1, {a: 1, c: 0}, 2)	{"k":1,"x":{"a":1,"c":0}}
 
-# What values refuse is refused where it's written, though only a copy reads it. The definition leaves out what never
-# reaches the output.
+# What values refuse is refused where it's written, though only a copy reads it.
 hide-check-over-a-value	gens	a: 5\ncheck: hide($.a & min(3))	{"a":5}
 hide-check-over-a-value-refused	errc	a: 1\ncheck: hide($.a & min(3))	constraint
 hide-check-over-a-value-refused-below	errc	a: 1\ncheck: hide({v: $.a & min(3)})	constraint

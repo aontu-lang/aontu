@@ -774,8 +774,8 @@ alias-that-reaches-itself-generates	gens	%S & {\n%S = { d?: { &: nof(min(1), %S,
 alias-reached-through-a-recursive-alias-generates	gens	y?: { &: nof(1, %A, number) }\n%A = { p?: { &: nof(1, %B, number) } }\n%B = { q?: { &: nof(1, %B, number) } }\ny: { a: 1, b: { p: { c: 2, e: { q: { f: 3, g: { q: { h: 4 } } } } } } }	{"y":{"a":1,"b":{"p":{"c":2,"e":{"q":{"f":3,"g":{"q":{"h":4}}}}}}}}
 # A bare close() in a name's body is read where the name is used, and
 # seals what the use adds as well; one with an argument, a seal in a map
-# and a bare close() a path brings hold what they are written on. The
-# definition gives the answer of each. vet.tsv holds what data may add.
+# and a bare close() a path brings hold what they are written on. vet.tsv
+# holds what data may add.
 bare-close-in-a-name	gens	%Y = close() & {b: 1}\nx: %Y & {c: 1}	{"x":{"b":1,"c":1}}
 bare-close-in-a-name-by-statement	gens	%Y = close() & {b: 1}\nx: %Y\nx: {c: 1}	{"x":{"b":1,"c":1}}
 bare-close-in-a-name-each-use	gens	%Y = close() & {b: 1}\nx: %Y & {c: 1}\ny: %Y & {d: 1}	{"x":{"b":1,"c":1},"y":{"b":1,"d":1}}

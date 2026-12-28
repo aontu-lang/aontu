@@ -177,7 +177,7 @@ spell-number-bound-refuses-at-the-meet	errc	d: path($.a) & min(1)	constraint
 spell-unique-refuses-at-the-meet	errc	d: path($.a) & unique()	constraint
 spell-paths-still-conflict	errc	d: path($.a) & len(5) & path($.b)	scalar_value
 # A value that holds a string constraint or a trial has no text until it
-# generates, as the definition's meet has none, so `+` waits on it, and
+# generates, so `+` waits on it, and
 # `join` and an `emit` replacement read it so too (gen-join.tsv,
 # gen-emit.tsv). The path kind holds nothing.
 spell-plus-waits	errc	a: {}\nx: (path($.a) & len(3)) + "/n"	mapval_no_gen

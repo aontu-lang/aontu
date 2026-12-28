@@ -684,7 +684,7 @@ vet-incomplete-past-a-list-element-that-cannot-generate	vet	t: [string, "a" | "b
 vet-incomplete-past-a-member-skips-an-optional-key	vet	v: {a: string, b?: 1 | 2, c: 3 | 4}\n	{}	{"findings":[{"class":"incomplete","code":"mapval_no_gen","path":"$.v.a","pointer":"/v/a","severity":"error","sites":[{"col":8,"file":"schema","len":6,"role":"schema","row":1,"src":"string","value":"string"}]},{"class":"incomplete","code":"disjunct_no_gen","path":"$.v.c","pointer":"/v/c","severity":"error","sites":[{"col":30,"file":"schema","len":1,"role":"schema","row":1,"src":"3","value":"3|4"}]}],"truncated":false,"verdict":"incomplete"}
 vet-incomplete-past-a-member-reads-a-nested-map	vet	v: {a: string, b: {c: 1 | 2, d: integer}}\n	{}	{"findings":[{"class":"incomplete","code":"mapval_no_gen","path":"$.v.a","pointer":"/v/a","severity":"error","sites":[{"col":8,"file":"schema","len":6,"role":"schema","row":1,"src":"string","value":"string"}]},{"class":"incomplete","code":"disjunct_no_gen","path":"$.v.b.c","pointer":"/v/b/c","severity":"error","sites":[{"col":23,"file":"schema","len":1,"role":"schema","row":1,"src":"1","value":"1|2"}]},{"class":"incomplete","code":"mapval_no_gen","path":"$.v.b.d","pointer":"/v/b/d","severity":"error","sites":[{"col":33,"file":"schema","len":7,"role":"schema","row":1,"src":"integer","value":"integer"}]}],"truncated":false,"verdict":"incomplete"}
 # A SEALED LIST'S LENGTH (#346): met with a spread, a list sealed with
-# none keeps its length, as the definition's meet of two lists does.
+# none keeps its length.
 vet-sealed-list-met-with-a-spread-refuses-a-longer-list	verdict	v: close([1, 2]) & [&: integer]	{"v": [1, 2, 3]}	{"verdict":"invalid"}
 vet-sealed-list-met-with-a-spread-admits-its-own-length	verdict	v: close([1, 2]) & [&: integer]	{"v": [1, 2]}	{"verdict":"valid"}
 vet-sealed-lists-of-two-lengths-are-an-error	verdict	v: close([1, 2, 3]) & close([1, 2])	{}	{"verdict":"error"}
@@ -803,11 +803,11 @@ vet-pref-arm-path-in-a-template-admits	verdict	a: 1\nx: {&: *$.a | "a"}	{"x": {"
 # A CLASH OF DEFAULTS IN A SPREAD'S TEMPLATE (#957, ruling 90). A template
 # that holds two defaults of the picked rank that disagree can give no
 # member a default, so the schema is an error where it is written,
-# whatever the data. Rows tc0 on of def-path.tsv are the generated ones;
+# whatever the data. Rows tc0 on of def-path.tsv hold more;
 # these hold the shapes beside them: under hide(), in an arm, in a
 # member of a list's template and in a template's own list. A default
 # that reads its member's key, or a path, is no clash where it is
-# written, and each answer is the definition's too.
+# written.
 vet-template-clash-under-hide	verdict	x: {&: hide(*1 | *2)}	{}	{"verdict":"error"}
 vet-template-clash-under-hide-with-no-fill	verdict	x: {&: hide(*1 | *2)}	{}	{"verdict":"error","opts":{"noFill":true}}
 vet-template-clash-under-hide-under-partial	verdict	x: {&: hide(*1 | *2)}	{}	{"verdict":"error","opts":{"partial":true}}
@@ -862,8 +862,7 @@ vet-template-no-clash-a-generator-over-a-hole-at-a-member	verdict	x: {&: each([1
 # isn't read yet before the disjunction meets the data, so the answer is
 # the same whenever the arm settles. What a document writes stays: a
 # written parent type, a disjunction the default met, and the parent type
-# of a default a meet refused. Rows ar0 on of def-path.tsv are the
-# generated ones, and each answer here is the definition's too.
+# of a default a meet refused. Rows ar0 on of def-path.tsv hold more.
 vet-arm-the-rulings-level-against-another-string	verdict	level: $.defaults.level | "debug"\ndefaults: level: *"info"	{"level": "other"}	{"verdict":"invalid"}
 vet-arm-the-rulings-level-against-another-string-with-no-fill	verdict	level: $.defaults.level | "debug"\ndefaults: level: *"info"	{"level": "other"}	{"verdict":"invalid","opts":{"noFill":true}}
 vet-arm-the-rulings-level-against-another-string-under-partial	verdict	level: $.defaults.level | "debug"\ndefaults: level: *"info"	{"level": "other"}	{"verdict":"invalid","opts":{"partial":true}}
@@ -1036,8 +1035,7 @@ vet-arm-a-path-to-a-disjunction-bounds-under-partial	verdict	d: 1 | 2\nx: $.d | 
 # waits for a path its value can't read on its own before a peer meets
 # it, and reads the path in the schema's own tree, so the answer is the
 # same in whatever order the places are written and whatever the data
-# gives the place the path names. Rows lp63 to lp65 of def-path.tsv are
-# the generated ones, and each answer here is the definition's too.
+# gives the place the path names. Rows lp63 to lp65 of def-path.tsv hold more.
 vet-lone-a-path-outside-against-another-kind	verdict	y: 1\nx: *{a: 1, b: $.y}	{"y": 1, "x": {"a": 2, "b": "s"}}	{"verdict":"invalid"}
 vet-lone-a-path-outside-against-another-kind-with-no-fill	verdict	y: 1\nx: *{a: 1, b: $.y}	{"y": 1, "x": {"a": 2, "b": "s"}}	{"verdict":"invalid","opts":{"noFill":true}}
 vet-lone-a-path-outside-against-another-kind-under-partial	verdict	y: 1\nx: *{a: 1, b: $.y}	{"y": 1, "x": {"a": 2, "b": "s"}}	{"verdict":"invalid","opts":{"partial":true}}
@@ -1092,8 +1090,7 @@ vet-lone-a-path-outside-reads-the-schema-not-the-data-under-partial	verdict	y: i
 vet-lone-a-path-outside-reads-the-schema-against-another-kind	verdict	y: integer\nx: *{a: 1, b: $.y}	{"y": 2, "x": {"a": 2, "b": "s"}}	{"verdict":"invalid"}
 vet-lone-a-path-outside-reads-the-schema-against-another-kind-with-no-fill	verdict	y: integer\nx: *{a: 1, b: $.y}	{"y": 2, "x": {"a": 2, "b": "s"}}	{"verdict":"invalid","opts":{"noFill":true}}
 vet-lone-a-path-outside-reads-the-schema-against-another-kind-under-partial	verdict	y: integer\nx: *{a: 1, b: $.y}	{"y": 2, "x": {"a": 2, "b": "s"}}	{"verdict":"invalid","opts":{"partial":true}}
-# `string` MET WITH `string & empty()` IS `string` (#343): each row is the
-# definition's answer too, where it reads `string & empty()` as `anyString`.
+# `string` MET WITH `string & empty()` IS `string` (#343).
 vet-string-meets-string-with-empty-against-the-empty-string	verdict	v: (string) & (string & empty())	{"v": ""}	{"verdict":"invalid"}
 vet-string-meets-string-with-empty-against-the-empty-string-with-no-fill	verdict	v: (string) & (string & empty())	{"v": ""}	{"verdict":"invalid","opts":{"noFill":true}}
 vet-string-meets-string-with-empty-against-the-empty-string-under-partial	verdict	v: (string) & (string & empty())	{"v": ""}	{"verdict":"invalid","opts":{"partial":true}}
@@ -1173,8 +1170,7 @@ vet-string-with-empty-and-a-string-in-one-conjunction-against-the-empty-string	v
 vet-string-with-empty-and-a-string-in-one-conjunction-against-the-empty-string-with-no-fill	verdict	v: string & empty() & string	{"v": ""}	{"verdict":"valid","opts":{"noFill":true}}
 vet-string-with-empty-and-a-string-in-one-conjunction-against-the-empty-string-under-partial	verdict	v: string & empty() & string	{"v": ""}	{"verdict":"valid","opts":{"partial":true}}
 # A lone default whose path a term met beside it answers (#702): the default
-# waits only for a path to a place outside it, so the peer answers the path, and
-# each row is the definition's answer too.
+# waits only for a path to a place outside it, so the peer answers the path.
 vet-lone-peer-answers-the-defaults-path	verdict	x: (*{a: 1, b: .c}) & {c: 2}	{}	{"verdict":"valid"}
 vet-lone-peer-answers-the-defaults-path-with-no-fill	verdict	x: (*{a: 1, b: .c}) & {c: 2}	{}	{"verdict":"incomplete","opts":{"noFill":true}}
 vet-lone-peer-answers-the-defaults-path-under-partial	verdict	x: (*{a: 1, b: .c}) & {c: 2}	{}	{"verdict":"valid","opts":{"partial":true}}
@@ -1202,7 +1198,7 @@ vet-lone-peer-beside-a-path-to-a-place-outside-against-another-kind-under-partia
 # A path can't read a member of a lone default, so inside another lone default
 # a step into a nested one names nothing once the schema has settled (#700), as
 # it does outside. A term met beside the outer default that leaves the nested
-# one a single arm lets the path read it. Each row is the definition's answer too.
+# one a single arm lets the path read it.
 vet-lone-path-into-a-nested-default	verdict	x: *{a: *{c: 1}, b: .a.c}	{}	{"verdict":"error"}
 vet-lone-path-into-a-nested-default-with-no-fill	verdict	x: *{a: *{c: 1}, b: .a.c}	{}	{"verdict":"error","opts":{"noFill":true}}
 vet-lone-path-into-a-nested-default-under-partial	verdict	x: *{a: *{c: 1}, b: .a.c}	{}	{"verdict":"error","opts":{"partial":true}}
@@ -1220,8 +1216,7 @@ vet-lone-path-into-a-nested-default-a-peer-narrows-with-no-fill	verdict	x: (*{a:
 vet-lone-path-into-a-nested-default-a-peer-narrows-under-partial	verdict	x: (*{a: *{c: 1}, b: .a.c}) & {a: {c: 2}}	{}	{"verdict":"valid","opts":{"partial":true}}
 # A path that names nothing under a check inside a lone default is the schema's
 # error too, whichever argument holds it (#981): the check's arguments wait for
-# the path, and once the schema has settled nothing can supply the member. Each
-# row is the definition's answer too.
+# the path, and once the schema has settled nothing can supply the member.
 vet-lone-stray-path-under-a-when-condition	verdict	x: *{a: 1, b: when(.d, 1, 2)}	{}	{"verdict":"error"}
 vet-lone-stray-path-under-a-when-condition-with-no-fill	verdict	x: *{a: 1, b: when(.d, 1, 2)}	{}	{"verdict":"error","opts":{"noFill":true}}
 vet-lone-stray-path-under-a-when-condition-under-partial	verdict	x: *{a: 1, b: when(.d, 1, 2)}	{}	{"verdict":"error","opts":{"partial":true}}
@@ -1254,8 +1249,7 @@ vet-lone-stray-path-under-a-bound-with-no-fill	verdict	x: *{a: 1, b: min(.d)}	{}
 vet-lone-stray-path-under-a-bound-under-partial	verdict	x: *{a: 1, b: min(.d)}	{}	{"verdict":"error","opts":{"partial":true}}
 # A lone default's parent arm lifts a template's path as the term it names
 # (ruling 40, #704): the template is read at a member before the lift, so a
-# value its own path would refuse is refused by the parent arm too. Each row is
-# the definition's answer too.
+# value its own path would refuse is refused by the parent arm too.
 vet-lone-parent-arm-lifts-a-member-holds-the-template-refuses	verdict	x: *{m: {&: {name: "a", url: .name}}}	{"x": {"m": {"h": {"name": "b", "url": 1}}}}	{"verdict":"invalid"}
 vet-lone-parent-arm-lifts-a-member-holds-the-template-refuses-with-no-fill	verdict	x: *{m: {&: {name: "a", url: .name}}}	{"x": {"m": {"h": {"name": "b", "url": 1}}}}	{"verdict":"invalid","opts":{"noFill":true}}
 vet-lone-parent-arm-lifts-a-member-holds-the-template-refuses-under-partial	verdict	x: *{m: {&: {name: "a", url: .name}}}	{"x": {"m": {"h": {"name": "b", "url": 1}}}}	{"verdict":"invalid","opts":{"partial":true}}
@@ -1294,7 +1288,7 @@ vet-lone-parent-arm-lifts-a-member-beside-the-template-admits-with-no-fill	verdi
 vet-lone-parent-arm-lifts-a-member-beside-the-template-admits-under-partial	verdict	x: *{a: {n: 1}, &: {m: .n}}	{"x": {"a": {"n": 2, "m": 2}}}	{"verdict":"valid","opts":{"partial":true}}
 # A bare close() beside a pref() call over a path (#726): the seal waits for the
 # value the call makes, the path's copy, and refuses a key the data adds to it,
-# as it does beside the path alone. Each row is the definition's answer too.
+# as it does beside the path alone.
 vet-directive-beside-a-pref-call-over-a-path-refuses-the-datas-key	verdict	b: {x: 1}\na: close() & pref($.b)	{"a": {"x": 1, "y": 2}}	{"verdict":"invalid"}
 vet-directive-beside-a-pref-call-over-a-path-refuses-the-datas-key-with-no-fill	verdict	b: {x: 1}\na: close() & pref($.b)	{"a": {"x": 1, "y": 2}}	{"verdict":"invalid","opts":{"noFill":true}}
 vet-directive-beside-a-pref-call-over-a-path-refuses-the-datas-key-under-partial	verdict	b: {x: 1}\na: close() & pref($.b)	{"a": {"x": 1, "y": 2}}	{"verdict":"invalid","opts":{"partial":true}}
@@ -1303,9 +1297,7 @@ vet-directive-beside-a-pref-call-over-a-path-admits-the-copy-with-no-fill	verdic
 vet-directive-beside-a-pref-call-over-a-path-admits-the-copy-under-partial	verdict	b: {x: 1}\na: close() & pref($.b)	{"a": {"x": 1}}	{"verdict":"valid","opts":{"partial":true}}
 # A bare close() seals what a call makes at its place (#1128) in the spellings
 # def-path.tsv's rows sb0 on do not hold: the directive in a statement of its
-# own, beside at, sort, pick, emit and meta, and a match reading a list. Each
-# row is the definition's answer too, but for the at rows, which its reader
-# does not take.
+# own, beside at, sort, pick, emit and meta, and a match reading a list.
 vet-directive-in-a-statement-of-its-own-seals-what-each-makes-refuses-a-key	verdict	a: close()\na: each([1], {x: 1})	{"a": [{"x": 1, "y": 2}]}	{"verdict":"invalid"}
 vet-directive-in-a-statement-of-its-own-seals-what-each-makes-refuses-a-key-with-no-fill	verdict	a: close()\na: each([1], {x: 1})	{"a": [{"x": 1, "y": 2}]}	{"verdict":"invalid","opts":{"noFill":true}}
 vet-directive-in-a-statement-of-its-own-seals-what-each-makes-refuses-a-key-under-partial	verdict	a: close()\na: each([1], {x: 1})	{"a": [{"x": 1, "y": 2}]}	{"verdict":"invalid","opts":{"partial":true}}
@@ -1409,8 +1401,7 @@ vet-directive-seals-a-match-reading-a-list-with-a-default-the-data-overrides-adm
 # spellings def-path.tsv's rows sk0 on do not hold: at, sort, pick, emit,
 # meta, apply and maybe beneath the directive, the directive in a statement
 # of its own, a validator beside the call, two levels beneath, and a bare
-# open() beside the call, which holds it open. Each row is the definition's
-# answer too, but for the at rows, which its reader does not take.
+# open() beside the call, which holds it open.
 vet-directive-seals-at-beneath-its-place-refuses-a-key	verdict	s: hide({k: {x: 1}})\na: close() & {m: at($.s, "k")}	{"a": {"m": {"x": 1, "y": 2}}}	{"verdict":"invalid"}
 vet-directive-seals-at-beneath-its-place-refuses-a-key-with-no-fill	verdict	s: hide({k: {x: 1}})\na: close() & {m: at($.s, "k")}	{"a": {"m": {"x": 1, "y": 2}}}	{"verdict":"invalid","opts":{"noFill":true}}
 vet-directive-seals-at-beneath-its-place-refuses-a-key-under-partial	verdict	s: hide({k: {x: 1}})\na: close() & {m: at($.s, "k")}	{"a": {"m": {"x": 1, "y": 2}}}	{"verdict":"invalid","opts":{"partial":true}}
@@ -1488,7 +1479,7 @@ vet-directive-leaves-sort-held-open-beneath-its-place-open-admits-a-key-with-no-
 vet-directive-leaves-sort-held-open-beneath-its-place-open-admits-a-key-under-partial	verdict	a: close() & {m: open() & sort([{x: 2}, {x: 1}], x)}	{"a": {"m": [{"x": 1, "y": 2}, {"x": 2}]}}	{"verdict":"valid","opts":{"partial":true}}
 # A recursive name that is the template of a set of links in its own body (#762):
 # the name is recursive there too, so a use of it alone stays residual and one
-# met with a map or with data unfolds. Each row is the definition's answer too.
+# met with a map or with data unfolds.
 vet-recursive-name-in-an-empty-set-of-links-stays-residual	verdict	%T = {m: {}, ns: relate(%T) & {}}\nx: %T	{}	{"verdict":"incomplete"}
 vet-recursive-name-in-an-empty-set-of-links-stays-residual-with-no-fill	verdict	%T = {m: {}, ns: relate(%T) & {}}\nx: %T	{}	{"verdict":"incomplete","opts":{"noFill":true}}
 vet-recursive-name-in-an-empty-set-of-links-stays-residual-under-partial	verdict	%T = {m: {}, ns: relate(%T) & {}}\nx: %T	{}	{"verdict":"valid","opts":{"partial":true}}
@@ -1514,9 +1505,7 @@ vet-filter-condition-optional-member-absent-third	verdict	x: filter([{a: integer
 # A condition that is a choice with a default is read arm by arm.
 vet-filter-condition-default-arm-unsettled	verdict	x: filter([{a: integer}], {a: integer} | *{b: 1})	{"x": [{"a": 1}]}	{"verdict":"valid"}
 # A match in a generator's template reads a relative path where each
-# instance lands, once the data makes the generator's source. Both
-# engines answer so; the definition makes a call over such a match the
-# schema's error, as #1203 records.
+# instance lands, once the data makes the generator's source.
 vet-a-match-in-a-template-reads-a-relative-path-at-its-instance	verdict	k: integer\nx: each(match($.k, 1, [1], []), match($.k, 1, (..k), 0))	{"k": 1}	{"verdict":"valid"}
 vet-a-match-in-a-template-waits-for-its-instances	verdict	k: integer\nx: each(match($.k, 1, [1], []), match($.k, 1, (..k), 0))	{}	{"verdict":"incomplete"}
 
@@ -1863,8 +1852,7 @@ vet-refused-custom-data	vet	k: any	k: 1 & gen({custom: {b: 50%}})	{"findings":[{
 vet-refused-nil-schema	vet	t: {&: {a: nil}}, k: integer	k: 1	{"findings":[],"truncated":false,"verdict":"valid"}
 
 # A bare close() in a name's body is read where the name is used: the
-# data add no key that neither the name nor the use holds. The
-# definition gives the verdict of each.
+# data add no key that neither the name nor the use holds.
 vet-bare-close-in-a-name-seals-the-meet	verdict	%Y = close() & {b: 1}\nx: %Y & {c: 1}	{"x": {"d": 1}}	{"verdict":"invalid"}
 vet-bare-close-in-a-name-admits-its-keys	verdict	%Y = close() & {b: 1}\nx: %Y & {c: 1}	{"x": {"c": 1}}	{"verdict":"valid"}
 vet-bare-close-in-a-name-alone	verdict	%Y = close() & {b: 1}\nx: %Y	{"x": {"c": 1}}	{"verdict":"invalid"}

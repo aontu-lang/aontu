@@ -44,8 +44,7 @@ match-bare-pref-scrutinee	gen	k:*5\nz:match($.k,6,a,b)	{"k":5,"z":"b"}
 # shares nothing with the scrutinee is passed over, and any other waits.
 # "Satisfies" is the order `subsume` asks: a kind under itself and under
 # `number`, a bound under a looser one, a map or a list member by member
-# with its seal, and a disjunction arm by arm. Each row is the
-# definition's reading too (`certainArm`, spec/Aontu/Verdict.lean).
+# with its seal, and a disjunction arm by arm.
 match-open-disjunct-scrutinee	gens	z:match(1|2,integer,a,b)	{"z":"a"}
 match-open-disjunct-scrutinee-an-arm-divides-waits	errc	z:match(1|"x",integer,a,b)	mapval_no_gen
 match-open-disjunct-scrutinee-under-its-arms-in-another-order	gens	z:match(1|2,2|1,a,b)	{"z":"a"}

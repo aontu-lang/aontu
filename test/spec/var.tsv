@@ -42,7 +42,7 @@ var-path-seg-through-a-match-that-is-made	gen	k: 1\nz: match($.k, 1, {hello: {b:
 var-path-seg-written-twice-is-one-arm	gens	z: *1 | integer\nq: {hello: match($.z, 1, 1, 2), "$bar": match($.z, 1, 3, 4)}\nx: ($.q.$bar + 1) | ($.q.$bar + 1)	{"q":{"$bar":3,"hello":1},"x":2,"z":1}
 var-path-seg-is-not-the-key-it-spells	errc	z: *1 | integer\nq: {hello: match($.z, 1, 1, 2), "$bar": match($.z, 1, 3, 4)}\nx: ($.q.$bar + 1) | ($.q."$bar" + 1)	disjunct_no_gen
 
-# A null binding has no text, so it names no step (Go and the definition).
+# A null binding has no text, so it names no step.
 var-path-seg-null-names-no-step	errc	q: {"null": 3}\nx: $.q.$nul	no_path
 
 # A binding is a value. One that still reads a path has no place to read
