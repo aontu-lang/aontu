@@ -195,6 +195,43 @@ const TERMS = {
   AboveConstraintVal: call('above', ['domain', 'lo', 'sites']),
   BelowConstraintVal: call('beneath', ['domain', 'hi', 'sites']),
   PrefVal: (v) => '.pref ' + rank(v) + ' ' + atom(term(pegOf(v), true)),
+  SuperFuncVal: call('super'),
+  PrefFuncVal: call('pref'),
+  IndexFuncVal: call('index', ['staged']),
+  PathFuncVal: call('path', ['prepared']),
+  PathKindVal: (v) => (fields(v, ['peg']), '.kind .path'),
+  // A name is parsed as a path of the one key the parser gives it. The
+  // dots before a relative path are the steps `.` but for the first.
+  RefVal: (v) => {
+    fields(v, ['peg', 'absolute', 'global', 'rxc', 'prefix', 'fdepth'])
+    const name = NAME.exec(v.peg[0])
+    if (null != name) {
+      return 1 === v.peg.length ? '.name ' + leanString(name[1]) : refuse('a path into a name')
+    }
+    const from = v.absolute ? 0 : v.peg.findIndex((s) => '.' !== s)
+    if (v.peg.length <= Math.max(0, from) || v.peg.slice(from).includes('.')) {
+      refuse('this path')
+    }
+    return '.path ⟨' + (v.absolute ? v.global ? '.global' : '.file' : '.up ' + (1 + from)) + ', ' +
+      list(v.peg.slice(from).map((s) => 'string' === typeof s ? '.text ' + leanString(s) :
+        refuse('a variable in a path'))) + '⟩'
+  },
+}
+
+const NAME = /^%(.+)@#\d+$/
+
+// The names a document declares, each with its bodies in the order
+// written, and the map that holds them without them.
+function declared(tree) {
+  const names = tree.aliasKeys ?? []
+  const decls = names.flatMap((key) => {
+    const body = tree.peg[key]
+    const all = 'ConjunctVal' === body.constructor.name && !body.infix ? body.peg : [body]
+    return all.map((x) => '(' + leanString(NAME.exec(key)[1]) + ', ' + term(x) + ')')
+  })
+  return [list(decls), 0 === names.length ? tree :
+    Object.assign(Object.create(Object.getPrototypeOf(tree)), tree, { aliasKeys: [],
+      peg: Object.fromEntries(Object.entries(tree.peg).filter(([k]) => !names.includes(k))) })]
 }
 
 const pegOf = (v) => (fields(v, ['peg', 'rank', 'gate']), v.peg)
@@ -276,8 +313,8 @@ function statement(row) {
   if (/__[A-Z]+__/.test(row.src + row.data)) {
     refuse('a value the runner fills in')
   }
-  const tree = parse(row.src)
-  const doc = '(doc [] (' + term(tree) + '))'
+  const [decls, tree] = declared(parse(row.src))
+  const doc = '(doc ' + decls + ' (' + term(tree) + '))'
   if ('gen' === row.mode || 'gens' === row.mode) {
     const out = atom(json(row.expect))
     return { says: `Outputs H ${doc} ${out}`,
