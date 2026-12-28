@@ -1,6 +1,6 @@
 # References ($.a.b absolute paths). Columns: name<TAB>mode<TAB>src<TAB>expect ; mode: canon|gen|err
 #rules:Path.Names.file,Path.Names.up,ReferenceRule.key,ReferenceRule.path,Step.Spells.nil,Step.Spells.text
-basic	gen	a:1 b:$.a	{"a":1,"b":1}
+basic	gen	a:1 b:$.a	{"a":1,"b":1}	rules:ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.value
 basic-canon	canon	a:1 b:$.a	{"a":1,"b":1}
 fanout	gen	src:42\na:$.src\nb:$.src\nc:$.src	{"src":42,"a":42,"b":42,"c":42}
 nested-field	gen	src:{x:10,y:20}\na:$.src.x\nb:$.src.y	{"src":{"x":10,"y":20},"a":10,"b":20}
@@ -10,15 +10,15 @@ cross	gen	a:{x:1,y:$.b.x} b:{x:2,y:$.a.x}	{"a":{"x":1,"y":2},"b":{"x":2,"y":1}}
 chain	gen	a:{v:$.b.v} b:{v:$.c.v} c:{v:99}	{"a":{"v":99},"b":{"v":99},"c":{"v":99}}
 add-field	gen	base:{a:1} step1:{a:$.base.a,b:2}	{"base":{"a":1},"step1":{"a":1,"b":2}}
 ref-and-merge	gen	q:a:{x:1} w:b:$.q.a & {y:2,z:3}	{"q":{"a":{"x":1}},"w":{"b":{"x":1,"y":2,"z":3}}}
-list-index	gen	a:[10,20,30] b:$.a.1	{"a":[10,20,30],"b":20}
-no-path	err	a:$.nope	Cannot resolve value: $.nope
+list-index	gen	a:[10,20,30] b:$.a.1	{"a":[10,20,30],"b":20}	rules:ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.value,Means.generation,Means.reference,ReferenceRule.last,ReferenceRule.step,Setting.Generates,Setting.Starts.root,Setting.Writes.member,Setting.Writes.start
+no-path	err	a:$.nope	Cannot resolve value: $.nope	rules:Broken.dead,ContainerRule.map,ContainerRule.shapeNot,Dead.empty,Dead.member,Env.Nearest.here,Path.Names.file,ReferenceRule.nothing,ReferenceRule.pathNone
 relative	gen	z:x:{a:62} z:y:.x.a	{"z":{"x":{"a":62},"y":62}}
-relative-add	gen	x:{a:4} y:.x.a	{"x":{"a":4},"y":4}
+relative-add	gen	x:{a:4} y:.x.a	{"x":{"a":4},"y":4}	rules:ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.value
 # THE ENCLOSING KEY IS `key()`, AND ONLY `key()`. These three
 # were written `.$KEY` until that name was removed; the assertions are
 # unchanged, because the two spellings agreed in every position where a
 # value does not travel.
-key	gen	a:{k:key()}	{"a":{"k":"a"}}
+key	gen	a:{k:key()}	{"a":{"k":"a"}}	rules:ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.lit,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.value
 key-deep	gen	a:b:{k:key()}	{"a":{"b":{"k":"b"}}}
 key-sibling	gen	x:1 a:{k:key()}	{"x":1,"a":{"k":"a"}}
 forward-ref	gen	x:$.a\na:7	{"x":7,"a":7}
@@ -52,7 +52,7 @@ key-nested-list-index-gens	gens	a:[{b:{k:key()}}]	{"a":[{"b":{"k":"b"}}]}
 # from the key of the definition to the key of the use, which is the
 # answer G8 phase 1 specified. Written down so the change is a pinned
 # rule rather than a surprise.
-key-under-a-reference-answers-at-the-destination	gens	a: {n: key(), x: 1}\nb: {c: $.a}	{"a":{"n":"a","x":1},"b":{"c":{"n":"c","x":1}}}
+key-under-a-reference-answers-at-the-destination	gens	a: {n: key(), x: 1}\nb: {c: $.a}	{"a":{"n":"a","x":1},"b":{"c":{"n":"c","x":1}}}	rules:ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.clear,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.value,Part.Again,ReferenceRule.last,Val.Again.call
 key-under-a-type-answers-at-the-use	gens	T: type({n: key()})\na: {&: $.T, b: {}}	{"a":{"b":{"n":"b"}}}
 # A NUMERIC PATH SEGMENT IS A PLAIN DECIMAL INTEGER. NOTHING ELSE IS.
 #

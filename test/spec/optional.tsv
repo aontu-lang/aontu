@@ -1,12 +1,12 @@
 # Optional keys (a?:1) — dropped from output when unresolved. Columns: name<TAB>mode<TAB>src<TAB>expect
-drop-type	gen	{x?:number,y:Y}	{"y":"Y"}
-drop-top	gen	{x?:any,y:Y}	{"y":"Y"}
-drop-ref	gen	m:{x?:number,y:Y} n:$.m	{"m":{"y":"Y"},"n":{"y":"Y"}}
-fill	gen	a:{x?:number} a:{x:11}	{"a":{"x":11}}
+drop-type	gen	{x?:number,y:Y}	{"y":"Y"}	rules:ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.kind,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.stuck,GenerationRule.unfilled,GenerationRule.untold,GenerationRule.value
+drop-top	gen	{x?:any,y:Y}	{"y":"Y"}	rules:ConjunctionRule.any,ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.stuck,GenerationRule.unfilled,GenerationRule.untold,GenerationRule.value
+drop-ref	gen	m:{x?:number,y:Y} n:$.m	{"m":{"y":"Y"},"n":{"y":"Y"}}	rules:ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.clear,ConjunctionRule.kind,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.stuck,GenerationRule.unfilled,GenerationRule.untold,GenerationRule.value
+fill	gen	a:{x?:number} a:{x:11}	{"a":{"x":11}}	rules:ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.kind,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.value
 partial-empty	gen	a:{y?:number,z:2} a:{}	{"a":{"z":2}}	rules:ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.kind,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.map,GenerationRule.stuck,GenerationRule.unfilled,GenerationRule.untold,GenerationRule.value,GenerationRule.written
-partial-fill	gen	a:{y?:number,z:2} a:{y:11}	{"a":{"y":11,"z":2}}
+partial-fill	gen	a:{y?:number,z:2} a:{y:11}	{"a":{"y":11,"z":2}}	rules:ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.kind,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.value
 default-kept	gen	a:{y?:number,z:*3} a:{y:11}	{"a":{"y":11,"z":3}}	rules:Alt.Stronger,Chosen.strongest,ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.clear,ConjunctionRule.kind,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.value,PreferenceRule.parent,PreferenceRule.pref,Settlement,Strongest
-drop-nested-map	gen	{id?:{field:string},y:Y}	{"y":"Y"}
+drop-nested-map	gen	{id?:{field:string},y:Y}	{"y":"Y"}	rules:ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.kind,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lacking,GenerationRule.lacks,GenerationRule.lit,GenerationRule.stuck,GenerationRule.unfilled,GenerationRule.untold,GenerationRule.value
 keep-nested-fill	gen	a:{id?:{field:string},z:2} a:{id:{field:F1}}	{"a":{"id":{"field":"F1"},"z":2}}	rules:ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.kind,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.value
 top-optional	gen	a?:1	{"a":1}
 top-optional-canon	canon	a?:1	{"a"?:1}
@@ -15,7 +15,7 @@ optional-null-kept	gen	b?:null	{"b":null}
 optional-null-kept-canon	canon	b?:null	{"b"?:null}
 optional-elided	errc	a?:	elided_value
 optional-partial-subtree	gen	a?:{x:1,y:any}	{"a":{"x":1}}
-optional-dup-merge	gen	a:1 a?:1	{"a":1}
+optional-dup-merge	gen	a:1 a?:1	{"a":1}	rules:ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.value
 optional-dup-conflict	err	a:1 a?:2	Cannot unify value
 # A PAIR IN LIST POSITION IS A SINGLE-KEY MAP ELEMENT: `[x:1]` is
 # `[{x:1}]`, and `[x?:1]` is `[{x?:1}]` -- the `?` rides into the

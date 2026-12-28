@@ -753,7 +753,7 @@ d746	verdict	v: {"x"?: (any) | (1)}	v: {"y": 1}	{"verdict":"valid"}
 d747	verdict	v: {"x"?: (any) | (1)}	v: {"x": 1, "y": 2}	{"verdict":"valid"}
 d748	verdict	v: {"x"?: (min(0)) | (string)}	v: null	{"verdict":["invalid","incomplete","error"]}
 d749	verdict	v: {"x"?: (min(0)) | (string)}	v: true	{"verdict":["invalid","incomplete","error"]}
-d750	verdict	v: {"x"?: (min(0)) | (string)}	v: 0	{"verdict":["invalid","incomplete","error"]}
+d750	verdict	v: {"x"?: (min(0)) | (string)}	v: 0	{"verdict":["invalid","incomplete","error"]}	rules:Broken.dead,ConjunctionRule.atomNot,ConjunctionRule.lit,ConjunctionRule.plain,ContainerRule.litMap,ContainerRule.map,ContainerRule.shapeNot,Dead.empty,Dead.member
 d751	verdict	v: {"x"?: (min(0)) | (string)}	v: 1	{"verdict":["invalid","incomplete","error"]}
 d752	verdict	v: {"x"?: (min(0)) | (string)}	v: 2	{"verdict":["invalid","incomplete","error"]}
 d753	verdict	v: {"x"?: (min(0)) | (string)}	v: 3	{"verdict":["invalid","incomplete","error"]}	rules:Broken.dead,ConjunctionRule.atomNot,ConjunctionRule.lit,ConjunctionRule.plain,ContainerRule.litMap,ContainerRule.map,ContainerRule.shapeNot,Dead.empty,Dead.member

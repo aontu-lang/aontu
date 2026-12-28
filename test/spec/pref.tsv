@@ -71,7 +71,7 @@ pref-rank1-kind-standing-still-overridable	gen	x:*1.5 & float\nx:2.5	{"x":2.5}
 pref-dangling-err	err	y:[*]	Cannot resolve value
 pref-disjunct-rank	gen	x:pref(*1e3|hello)	{"x":"hello"}
 pref-disjunct-rank-canon	canon	x:pref(*1e3|hello)	{"x":**1000|*"hello"}
-pref-kind-disjunct	gen	x:pref(boolean|11)	{"x":11}
+pref-kind-disjunct	gen	x:pref(boolean|11)	{"x":11}	rules:Alt.Prefers.inside,Alt.Prefers.scalar,ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.clear,ConjunctionRule.kind,ConjunctionRule.lit,ConjunctionRule.or,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.value,PreferenceRule.each
 # THE KIND GATE MUST SURVIVE A CLONE.
 #
 # A preference is a default, so a concrete peer replaces it -- but only

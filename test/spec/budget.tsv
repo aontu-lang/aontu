@@ -45,7 +45,7 @@ path-cycle-through-a-seal	errc	a: close($.a)	path_cycle
 path-cycle-an-element-reading-itself	errc	a: [$.a.0]	path_cycle
 path-recursion-an-element-reading-its-sibling	gens	a: [1, $.a.0]	{"a":[1,1]}
 path-recursion-an-address-of-itself	canon	a: path($.a)	{"a":path($.a)}
-path-cycle-a-climb-off-the-top-is-left-to-evaluation	errc	a: ...b	no_path
+path-cycle-a-climb-off-the-top-is-left-to-evaluation	errc	a: ...b	no_path	rules:Broken.dead,ContainerRule.map,ContainerRule.shapeNot,Dead.empty,Dead.member,ReferenceRule.pathOff
 path-cycle-an-unbound-step-is-left-to-evaluation	errc	a: $.b.$k\nb: {}	unknown_var
 # A generator merges what it makes into its own place, so a source that
 # lies beneath that place reads what the generator makes: a cycle, which

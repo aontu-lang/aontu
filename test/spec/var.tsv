@@ -8,7 +8,7 @@ obj	gen	a:$obj	{"a":{"x":1}}
 constraint	gen	a:$foo & number	{"a":11}
 multi	gen	x:$foo y:$bar z:$flag	{"x":11,"y":"hello","z":true}
 canon	canon	a:$foo	{"a":11}
-unknown	err	a:$nope	Cannot
+unknown	err	a:$nope	Cannot	rules:Broken.dead,ContainerRule.map,ContainerRule.shapeNot,Dead.empty,Dead.member,ReferenceRule.varNone
 var-plus	gen	x:$foo+1	{"x":12}
 var-pref-kind-refuses-other-kind	errc	x:*integer&$bar	empty
 var-unknown-ref-part	err	K:$ba.r	Cannot unify

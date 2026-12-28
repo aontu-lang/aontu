@@ -99,7 +99,7 @@ disjunct-written-beside-a-check	gens	x: {a: {b: 1.0} & must(map, "m")} | {a: {b:
 disjunct-written-beside-a-check-another-number	errc	x: {a: {b: 1.0} & must(map, "m")} | {a: {b: 1}}	disjunct_no_gen
 disjunct-null-top-unresolved	errc	x:null|any	disjunct_no_gen
 disjunct-top-null-unresolved	errc	x:any|null	disjunct_no_gen
-disjunct-scalar-unresolved	errc	x:1|2	disjunct_no_gen
+disjunct-scalar-unresolved	errc	x:1|2	disjunct_no_gen	rules:ConjunctionRule.atomNot,ConjunctionRule.clear,ConjunctionRule.lit,ConjunctionRule.or,ConjunctionRule.plain,ContainerRule.map,GenerationRule.differ
 disjunct-kind-unresolved	errc	x:string|integer	disjunct_no_gen
 #
 # Guard rows fencing the known DisjunctVal.gen fold defect

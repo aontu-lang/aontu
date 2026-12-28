@@ -26,12 +26,6 @@ theorem «optional.tsv:partial-fill» : Outputs H (doc [] (.map [("a", false, .m
   row_builds (.map [("a", .map [("y", int 11), ("z", int 2)])]) standing (.map [("a", .map [("y",
     int 11), ("z", int 2)])])
 
-theorem «optional.tsv:default-kept» : Outputs H (doc [] (.map [("a", false, .meet (.map [("y",
-    true, .kind .number), ("z", false, .pref 1 (.lit (int 3)))] none) (.map [("y", false, .lit (int
-    11))] none))] none)) (.map [("a", .map [("y", int 11), ("z", int 3)])]) := by
-  row_builds (.map [("a", .map [("y", int 11), ("z", int 3)])]) standing (.map [("a", .map [("y",
-    int 11), ("z", int 3)])])
-
 theorem «error.tsv:top-no-gen» : Fails H (doc [] (.map [("a", false, .any)] none)) := by
   row_withholds
 
@@ -51,12 +45,6 @@ theorem «def-gen.tsv:g35» : Outputs H (doc [] (.map [("v", false, .map [("x", 
 theorem «def-gen.tsv:g77» : Outputs H (doc [] (.map [("v", false, .map [("a", false, .map [] none)]
     none)] none)) (.map [("v", .map [("a", .map [])])]) := by
   row_builds (.map [("v", .map [("a", .map [])])]) standing (.map [("v", .map [("a", .map [])])])
-
-theorem «optional.tsv:partial-empty» : Outputs H (doc [] (.map [("a", false, .meet (.map [("y",
-    true, .kind .number), ("z", false, .lit (int 2))] none) (.map [] none))] none)) (.map [("a",
-    .map [("z", int 2)])]) := by
-  row_builds (.map [("a", .map [("z", int 2)])]) standing (.map [("a", .map [("y", int 1), ("z",
-    int 2)])])
 
 theorem «optional.tsv:fill» : Outputs H (doc [] (.map [("a", false, .meet (.map [("x", true, .kind
     .number)] none) (.map [("x", false, .lit (int 11))] none))] none)) (.map [("a", .map [("x", int

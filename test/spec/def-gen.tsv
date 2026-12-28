@@ -38,11 +38,11 @@ g24	gens	v: (*(8080)) & (min(1024))	{"v":8080}
 g25	gens	v: (*(1) | (2)) & (integer)	{"v":1}
 g27	gens	v: (*(1) | (2)) & (**(2) | (1))	{"v":1}
 g29	gens	v: {"x": 1}	{"v":{"x":1}}
-g30	gens	v: {"x"?: 1}	{"v":{"x":1}}
+g30	gens	v: {"x"?: 1}	{"v":{"x":1}}	rules:ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.value
 g31	gens	v: {"x": *(1)}	{"v":{"x":1}}
 g32	gens	v: {"x"?: *(1)}	{"v":{"x":1}}
 g34	gens	v: {"x"?: integer}	{"v":{}}
-g35	gens	v: {"x"?: integer, "y": *(1)}	{"v":{"y":1}}
+g35	gens	v: {"x"?: integer, "y": *(1)}	{"v":{"y":1}}	rules:ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.clear,ConjunctionRule.kind,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.stuck,GenerationRule.unfilled,GenerationRule.untold,GenerationRule.value,PreferenceRule.parent,PreferenceRule.pref
 g36	gens	v: {"x": 1, &: integer}	{"v":{"x":1}}
 g38	gens	v: {"a": {"y": 2}, &: {"x": *(1)}}	{"v":{"a":{"x":1,"y":2}}}
 g39	gens	v: {"b": 1, "a": 2, "B": 3}	{"v":{"B":3,"a":2,"b":1}}
@@ -75,9 +75,9 @@ g71	gens	v: ({"a": 1, "b": 2}) | ({"b": 2, "a": 1})	{"v":{"a":1,"b":2}}
 g72	gens	v: ({"x": (1) & (2)}) | (1)	{"v":1}
 g73	gens	v: ([(1) & (2)]) | (1)	{"v":1}
 g74	gens	v: (nil) | (1)	{"v":1}
-g75	gens	v: {"a"?: {}}	{"v":{}}
+g75	gens	v: {"a"?: {}}	{"v":{}}	rules:ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.unfilled,GenerationRule.value
 g76	gens	v: {"a"?: []}	{"v":{}}
-g77	gens	v: {"a": {}}	{"v":{"a":{}}}
+g77	gens	v: {"a": {}}	{"v":{"a":{}}}	rules:ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.value
 g78	gens	v: {"a": []}	{"v":{"a":[]}}
 g79	gens	v: {"a"?: {"b"?: integer}}	{"v":{}}
 g80	gens	v: {"a"?: {"b"?: {}}}	{"v":{}}

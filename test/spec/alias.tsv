@@ -41,11 +41,11 @@ alias-of-close-names-its-first-use	err	%a = close()\np: %a\nq: %a	at path $.p
 alias-of-rel-names-its-first-use	err	%a = relate()\np: %a\nq: %a	at path $.p
 # ALIAS OF ALIAS, which is the useful case and the one that makes
 # cycles possible at all.
-alias-of-alias	gens	%a = %b\n%b = 2\nx: %a	{"x":2}
+alias-of-alias	gens	%a = %b\n%b = 2\nx: %a	{"x":2}	rules:ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.lit,ConjunctionRule.none,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.value,Setting.Lands.entry,Setting.Starts.body
 # REDECLARATION UNIFIES, because that is what two statements for one
 # name already do -- no separate rule.
 alias-redeclare-unifies	gens	%n = 1\n%n = integer\na: %n	{"a":1}
-alias-redeclare-conflicts	errc	%n = 1\n%n = 2\na: %n	scalar_value
+alias-redeclare-conflicts	errc	%n = 1\n%n = 2\na: %n	scalar_value	rules:Broken.dead,ConjunctionRule.atomNot,ConjunctionRule.lit,ConjunctionRule.plain,ContainerRule.map,ContainerRule.shapeNot,Dead.empty,Dead.member
 # The declaration is reported by the NAME the source spells. A name is
 # held under a key carrying the file it was declared in, and that key
 # is the engine's business.
@@ -323,7 +323,7 @@ alias-cycle-through-a-selection	errc	%T = match(%T, integer, 1, 2)\nt: %T	path_c
 alias-cycle-pair-through-trials	errc	%A = nof(1, null, %B)\n%B = nof(1, number, %A)\na: %A	path_cycle
 alias-cycle-pair-through-trials-names-the-first	err	%A = nof(1, null, %B)\n%B = nof(1, number, %A)\na: %A	at path $.%A
 # A key or an element between is the guard, and these recurse.
-alias-recursion-through-a-key	gens	%N = {n: integer, next?: %N}\nv: %N & {n: 1, next: {n: 2}}	{"v":{"n":1,"next":{"n":2}}}
+alias-recursion-through-a-key	gens	%N = {n: integer, next?: %N}\nv: %N & {n: 1, next: {n: 2}}	{"v":{"n":1,"next":{"n":2}}}	rules:ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.clear,ConjunctionRule.kind,ConjunctionRule.lit,ConjunctionRule.none,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.unfilled,GenerationRule.unmet,GenerationRule.value,Part.Unmet.clear,Part.Unmet.ref,Setting.Lands.entry,Target.Mentions,Target.Recursive,Target.Writes.name,Unmet,Val.Refers.name,Val.Under.field,Val.Under.here
 alias-recursion-through-a-trial-under-a-key	gens	%T = {a?: nof(0, %T)}\nt: %T & {}	{"t":{}}
 # A spread over the whole document meets its members, and a declaration
 # is none, so a name spread there is no cycle with its own body. One

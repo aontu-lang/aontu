@@ -22,7 +22,7 @@ index-as-a-key	gen	index: 1	{"index":1}
 # A level that is not a position.
 index-a-map-level	errc	x: {a: index(0)}	index_not_position	rules:Broken.dead,ContainerRule.map,ContainerRule.shapeNot,Dead.empty,Dead.member
 index-a-map-level-by-default	errc	x: [{p: 1, q: index(0)}]	index_not_position
-index-the-top-key	errc	x: index(0)	index_not_position	rules:Broken.dead,ContainerRule.map,ContainerRule.shapeNot,Dead.empty,Dead.member
+index-the-top-key	errc	x: index(0)	index_not_position	rules:Broken.dead,ContainerRule.map,ContainerRule.shapeNot,Dead.empty,Dead.member,ReferenceRule.indexNot
 index-above-the-top	errc	x: [index(3)]	index_not_position
 index-a-negative-up	errc	x: [index(-1)]	index_not_position
 index-a-numeral-key-of-a-map	errc	x: {"0": index(0)}	index_not_position
