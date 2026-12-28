@@ -53,10 +53,10 @@ matching, it cites.
 **Why:** two ports that agree prove parity, not correctness, and prose
 alone leaves a rule open to two readings.
 
-**Cost and enforcement:** `make spec` builds the statements and checks
-the proofs about them. Nothing mechanical compares the ports with the
-specification: shared rows hold the ports, and review holds a row to
-the specification.
+**Cost and enforcement:** shared rows link the ports to the
+specification. Some are also theorems of `spec/Conformance/`, which the
+specification never imports, and Lean checks them. Tags name the rules
+rows exercise, and a list that may only shrink names the rest.
 
 ## ADR-102 — Two implementations, held at parity by shared rows
 
