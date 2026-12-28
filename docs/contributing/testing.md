@@ -223,11 +223,22 @@ right. Nothing in the suite can warn you, because a row that was never
 probed carries no record of having been agreed. Probing costs two
 commands; the alternative costs a wrong contract that looks green.
 
-## Checked rows
+## The specification and the rows
 
-A checked row is stated and proved as a theorem about the specification
-([what holds it to the engines](../../spec/README.md#what-holds-it-to-the-engines)).
-To check one:
+The [specification](../../spec/README.md) is a set of relations in Lean, and
+nothing runs it. The shared rows connect it to the engines, in two ways:
+
+- **Checked rows.** A theorem in `spec/Conformance/Rows` states a row about the
+  specification, and Lean checks its proof. Both engines pass the same row, so
+  all three agree on it.
+- **Rule coverage.** A row, or a block of rows, is
+  [tagged](../shared-spec.md#rule-tags) with the rules it exercises. The rules
+  that no tag names are listed in `spec/untagged.tsv`.
+
+A checked row is evidence that the specification is right. A tag on a row that
+no theorem states is only a person's reading of the row.
+
+### Checking a row
 
 1. `node ts/scripts/conformance.cjs row FILE ID` prints its theorem, with a
    guess at the proof. `rows FILE` prints every one it can state.
@@ -239,6 +250,19 @@ To check one:
 
 Never change a row or a statement to make a proof pass. A row that the
 specification answers otherwise is a disagreement, for a person to settle.
+The translation from the text of a row to its theorem is trusted: no proof
+covers it, so read the theorem against the row.
+
+### Tagging rows by hand
+
+Tag a block where its rows are about one family of rules, and name only the
+rules you can point to a row for. Add the `#rules:` line before the first of
+those rows, then run `node ts/scripts/conformance.cjs tag` to take the rules
+off the list, and `node ts/scripts/conformance.cjs` to check the tags. That
+check runs in both suites too.
+
+A rule added to the specification needs a tag in the same change, not a line
+in the list, which may only shrink. A renamed rule needs its tags renamed.
 
 ## The CUE corpus
 

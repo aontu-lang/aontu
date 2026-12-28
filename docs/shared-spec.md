@@ -74,12 +74,25 @@ exercises, in one more column after those its mode reads:
 name <TAB> gen <TAB> src <TAB> expect <TAB> rules:ConjunctionRule.meet,ContainerRule.map
 ```
 
-The names are those of [`spec/rules.tsv`](../spec/rules.tsv), in order and
-separated by commas. Neither runner reads the column.
-[`ts/test/conformance.test.ts`](../ts/test/conformance.test.ts) refuses a
-tag that names no rule. It also refuses a rule that no row names, unless
-[`spec/untagged.tsv`](../spec/untagged.tsv) lists it, and that list may only
-shrink.
+A line that starts with `#rules:` tags a block instead: the rows after it,
+up to the next such line or the end of the file. It says that those rows
+exercise the rules between them, not that each row exercises them all:
+
+```
+#rules:GeneratorRule.maybe,GeneratorRule.maybeNot
+```
+
+The names are those of [`spec/rules.tsv`](../spec/rules.tsv), each once, in
+order and separated by commas. No tag changes what a row asserts: each runner
+reads the columns of the mode and skips every line that starts with `#`.
+
+[`ts/test/conformance.test.ts`](../ts/test/conformance.test.ts) and
+[`go/rule_tags_test.go`](../go/rule_tags_test.go) hold the tags to the rules,
+with the same messages. Each refuses a tag that names no rule. Each also
+refuses a rule that no tag names, unless
+[`spec/untagged.tsv`](../spec/untagged.tsv) lists it, and a listed rule that
+a tag names. The list may only shrink, and review holds to that: the tests do
+not see a rule added to it.
 
 ### Modes
 

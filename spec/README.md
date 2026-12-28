@@ -164,7 +164,8 @@ Rows are also tagged with the rules they exercise
 ([rule tags](../docs/shared-spec.md#rule-tags)). [`rules.tsv`](rules.tsv)
 lists the rules, and [`untagged.tsv`](untagged.tsv) those that no row is
 tagged with. A checked row is tagged with the rules its proof uses, where
-the proof tells which those are.
+the proof tells which those are. A block of rows about one family is tagged
+by hand, which proves nothing about it.
 
 Where both engines and a rule disagree, a person has to say which has the
 defect.
