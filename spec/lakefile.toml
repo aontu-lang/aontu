@@ -1,5 +1,8 @@
 name = "aontu-spec"
-defaultTargets = ["Aontu"]
+defaultTargets = ["Aontu", "Conformance"]
 
 [[lean_lib]]
 name = "Aontu"
+
+[[lean_lib]]
+name = "Conformance"
