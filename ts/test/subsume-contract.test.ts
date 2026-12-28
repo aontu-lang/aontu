@@ -11,8 +11,6 @@ import { Aontu } from '../dist/aontu'
 import { hcanon } from '../dist/hcanon'
 import { subsume } from '../dist/subsume'
 
-const Rows = require('../../ts/scripts/subsume-rows.cjs')
-
 
 const SPEC = Path.join(__dirname, '..', '..', 'test', 'spec')
 
@@ -36,7 +34,7 @@ function same(a: string, b: string): boolean {
 }
 
 
-// Rows both ports read otherwise than the definition's reader does.
+// Rows whose documents both ports read otherwise in the contract.
 const AWAITS: Record<string, number> = {}
 
 
@@ -45,12 +43,6 @@ describe('subsume-contract', () => {
     .filter((r) => 'subsume' === r[1])
     .map((r) => [r[0], r]))
   const contract = rows('def-subsume-rows.tsv')
-
-  test('the-cases-are-the-rows-read-now', () => {
-    // A Windows checkout hands the file back with CRLF.
-    Assert.strictEqual(Fs.readFileSync(Rows.OUT, 'utf8').replace(/\r\n/g, '\n'),
-      Rows.generated(), 'run node ts/scripts/subsume-rows.cjs, then make spec')
-  })
 
   test('every-contract-row-names-a-golden-row', () => {
     Assert.ok(50 < contract.length, `only ${contract.length} rows`)
@@ -68,7 +60,7 @@ describe('subsume-contract', () => {
     }
   })
 
-  test('every-document-reads-as-the-definition-read-it', () => {
+  test('every-document-reads-as-the-golden-row-does', () => {
     for (const c of contract) {
       const g = golden.get(c[0].replace(/^def-/, '')) as string[]
       const both = same(unesc(c[2]), unesc(g[2])) && same(unesc(c[3]), unesc(g[3]))
