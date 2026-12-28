@@ -47,6 +47,10 @@ instance {q} : Decidable (Round q) := by unfold Round; infer_instance
 def Modest (q : Rat) : Prop := q.den = 1 ∧ -2^53 < q.num ∧ q.num < 2^53
 instance {q} : Decidable (Modest q) := by unfold Modest; infer_instance
 
+/-- A whole number past the 64 bits of an integer. -/
+def Wide (q : Rat) : Prop := q.num ≤ -2^63 ∨ 2^63 ≤ q.num
+instance {q} : Decidable (Wide q) := by unfold Wide; infer_instance
+
 /-- A decimal of few digits: `c` with the point moved `s` places. -/
 def Tidy (q : Rat) : Prop := q = 0 ∨ ∃ s : Nat, s < 40 ∧
   let c : Int := (q * 10 ^ s).num
@@ -58,6 +62,7 @@ instance {q} : Decidable (Tidy q) := by unfold Tidy; infer_instance
 simproc [aontu] settle_small (Small _) := settleClosed
 simproc [aontu] settle_round (Round _) := settleClosed
 simproc [aontu] settle_modest (Modest _) := settleClosed
+simproc [aontu] settle_wide (Wide _) := settleClosed
 simproc [aontu] settle_whole (Rat.den _ = _) := settleClosed
 simproc [aontu] settle_tidy (Tidy _) := settleClosed
 
@@ -71,6 +76,10 @@ theorem Round.double {q} (h : Round q) : IsDouble q := by
   exact ⟨q.num / 2 ^ k, k, c, d, by omega, by omega, by rw [Rat.zpow_natCast]; exact b⟩
 
 @[aontu] theorem holds_modest {q} (h : Modest q) : Leaf.integer.Holds q := holds_integer h
+@[aontu] theorem holds_wide {q} (h : Wide q) : ¬ Leaf.integer.Holds q := by
+  rintro ⟨_, n, rfl, a, b⟩
+  simp only [Wide, Rat.num_intCast] at h
+  omega
 /-- A fraction of a power of two is a float. -/
 @[aontu] theorem holds_small {q} (h : Small q) : Leaf.float.Holds q := h.double
 @[aontu] theorem holds_round {q} (h : Round q) : Leaf.float.Holds q := h.double

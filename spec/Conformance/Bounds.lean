@@ -206,31 +206,33 @@ def Fn.atoms : List Fn := [.min, .max, .above, .beneath, .neq]
 
 theorem tries_check {h ds a j} (k : Data.Ready M.host ds) (m : h ∈ Fn.atoms)
     (w : ∀ b, Atom.Written h ds b ↔ b = a) :
-    (Means M (.tries true E (.term f r g (.call h (ds.map .lit))) j) ↔ a.Holds M.host j) ∧
-    (Means M (.tries false E (.term f r g (.call h (ds.map .lit))) j) ↔ ¬ a.Holds M.host j) := by
-  have set {b} := settles_check (M := M) (E := E) (f := f) (r := r) (g := g) (h := h) (a := b) k
+    Means M (.tries true E (.term f r g (.call h (ds.map .lit))) j) ↔ a.Holds M.host j := by
   constructor
-  · constructor
-    · intro t
-      generalize e : ds.map Val.lit = as at t
-      cases t.last with
-      | conjunction q => cases q with | atom b c => subst e; cases (w _).1 (set.1 b); exact c
-      | container q => cases q with | shape h => exact h.elim
-      | _ q => cases q <;> simp only [Fn.atoms, List.mem_cons, List.not_mem_nil, or_false] at m <;>
-        rcases m with m | m | m | m | m <;> simp_all
-    · intro t; exact .conjunction (.atom (set.2 ((w _).2 rfl)) t)
-  · constructor
-    · intro t
-      generalize e : ds.map Val.lit = as at t
-      cases t.last with
-      | conjunction q => cases q with | atomNot b c => subst e; cases (w _).1 (set.1 b); exact c
-      | container q => cases q with | shapeNot h => exact h.elim
-      | call q => cases q with | unwritten _ b _ _ n =>
-        subst e; cases (args_scalars k).1 b
-        exact (n _ _ rfl ((w _).2 rfl)).elim
-      | _ q => cases q <;> simp only [Fn.atoms, List.mem_cons, List.not_mem_nil, or_false] at m <;>
-        rcases m with m | m | m | m | m <;> simp_all
-    · intro t; exact .conjunction (.atomNot (set.2 ((w _).2 rfl)) t)
+  · intro t
+    generalize e : ds.map Val.lit = as at t
+    cases t.last with
+    | conjunction q => cases q with | atom b c => subst e; cases (w _).1 ((settles_check k).1 b); exact c
+    | container q => cases q with | shape h => exact h.elim
+    | _ q => cases q <;> simp only [Fn.atoms, List.mem_cons, List.not_mem_nil, or_false] at m <;>
+      rcases m with m | m | m | m | m <;> simp_all
+  · intro t; exact .conjunction (.atom ((settles_check k).2 ((w _).2 rfl)) t)
+
+theorem tries_check_not {h ds a j} (k : Data.Ready M.host ds) (m : h ∈ Fn.atoms)
+    (w : ∀ b, Atom.Written h ds b ↔ b = a) :
+    Means M (.tries false E (.term f r g (.call h (ds.map .lit))) j) ↔ ¬ a.Holds M.host j := by
+  constructor
+  · intro t
+    generalize e : ds.map Val.lit = as at t
+    cases t.last with
+    | conjunction q => cases q with
+      | atomNot b c => subst e; cases (w _).1 ((settles_check k).1 b); exact c
+    | container q => cases q with | shapeNot h => exact h.elim
+    | call q => cases q with | unwritten _ b _ _ n =>
+      subst e; cases (args_scalars k).1 b
+      exact (n _ _ rfl ((w _).2 rfl)).elim
+    | _ q => cases q <;> simp only [Fn.atoms, List.mem_cons, List.not_mem_nil, or_false] at m <;>
+      rcases m with m | m | m | m | m <;> simp_all
+  · intro t; exact .conjunction (.atomNot ((settles_check k).2 ((w _).2 rfl)) t)
 
 section
 variable {j a b c : Data}
@@ -258,53 +260,55 @@ theorem written_neq {ds b} (n : ds ≠ []) (k : ∀ d, d ∈ ds → d.Scalar) :
 
 @[aontu] theorem tries_min (k : Data.Ready M.host [a]) :
     Means M (.tries true E (.term f r g (.call .min [.lit a])) j) ↔ AtMost M.host a j :=
-  (tries_check k (by decide) fun _ => written_bound (at_ := .min) (by simp)).1
+  tries_check k (by decide) fun _ => written_bound (at_ := .min) (by simp)
 @[aontu] theorem tries_min_not (k : Data.Ready M.host [a]) :
     Means M (.tries false E (.term f r g (.call .min [.lit a])) j) ↔ ¬ AtMost M.host a j :=
-  (tries_check k (by decide) fun _ => written_bound (at_ := .min) (by simp)).2
+  tries_check_not k (by decide) fun _ => written_bound (at_ := .min) (by simp)
 @[aontu] theorem tries_max (k : Data.Ready M.host [a]) :
     Means M (.tries true E (.term f r g (.call .max [.lit a])) j) ↔ AtMost M.host j a :=
-  (tries_check k (by decide) fun _ => written_bound (at_ := .max) (by simp)).1
+  tries_check k (by decide) fun _ => written_bound (at_ := .max) (by simp)
 @[aontu] theorem tries_max_not (k : Data.Ready M.host [a]) :
     Means M (.tries false E (.term f r g (.call .max [.lit a])) j) ↔ ¬ AtMost M.host j a :=
-  (tries_check k (by decide) fun _ => written_bound (at_ := .max) (by simp)).2
+  tries_check_not k (by decide) fun _ => written_bound (at_ := .max) (by simp)
 @[aontu] theorem tries_above (k : Data.Ready M.host [a]) :
     Means M (.tries true E (.term f r g (.call .above [.lit a])) j) ↔
       AtMost M.host a j ∧ ¬ AtMost M.host j a :=
-  (tries_check k (by decide) fun _ => written_bound (at_ := .above) (by simp)).1
+  tries_check k (by decide) fun _ => written_bound (at_ := .above) (by simp)
 @[aontu] theorem tries_above_not (k : Data.Ready M.host [a]) :
     Means M (.tries false E (.term f r g (.call .above [.lit a])) j) ↔
       ¬ (AtMost M.host a j ∧ ¬ AtMost M.host j a) :=
-  (tries_check k (by decide) fun _ => written_bound (at_ := .above) (by simp)).2
+  tries_check_not k (by decide) fun _ => written_bound (at_ := .above) (by simp)
 @[aontu] theorem tries_beneath (k : Data.Ready M.host [a]) :
     Means M (.tries true E (.term f r g (.call .beneath [.lit a])) j) ↔
       AtMost M.host j a ∧ ¬ AtMost M.host a j :=
-  (tries_check k (by decide) fun _ => written_bound (at_ := .beneath) (by simp)).1
+  tries_check k (by decide) fun _ => written_bound (at_ := .beneath) (by simp)
 @[aontu] theorem tries_beneath_not (k : Data.Ready M.host [a]) :
     Means M (.tries false E (.term f r g (.call .beneath [.lit a])) j) ↔
       ¬ (AtMost M.host j a ∧ ¬ AtMost M.host a j) :=
-  (tries_check k (by decide) fun _ => written_bound (at_ := .beneath) (by simp)).2
+  tries_check_not k (by decide) fun _ => written_bound (at_ := .beneath) (by simp)
 
 /-- What `neq` asks of a datum. -/
 def Apart (ds : List Data) (j : Data) : Prop := OnAll ds fun d => d.Comparable j ∧ ¬ d.Same j
 
 theorem tries_neq {ds} (n : ds ≠ []) (k : Data.Ready M.host ds) :
-    (Means M (.tries true E (.term f r g (.call .neq (ds.map .lit))) j) ↔ Apart ds j) ∧
-    (Means M (.tries false E (.term f r g (.call .neq (ds.map .lit))) j) ↔ ¬ Apart ds j) :=
+    Means M (.tries true E (.term f r g (.call .neq (ds.map .lit))) j) ↔ Apart ds j :=
   tries_check k (by decide) fun _ => written_neq n fun d hd => (k d hd).1
+theorem tries_neq_not {ds} (n : ds ≠ []) (k : Data.Ready M.host ds) :
+    Means M (.tries false E (.term f r g (.call .neq (ds.map .lit))) j) ↔ ¬ Apart ds j :=
+  tries_check_not k (by decide) fun _ => written_neq n fun d hd => (k d hd).1
 
 @[aontu] theorem tries_neq_one (k : Data.Ready M.host [a]) :
     Means M (.tries true E (.term f r g (.call .neq [.lit a])) j) ↔ Apart [a] j :=
-  (tries_neq (List.cons_ne_nil _ _) k).1
+  tries_neq (List.cons_ne_nil _ _) k
 @[aontu] theorem tries_neq_one_not (k : Data.Ready M.host [a]) :
     Means M (.tries false E (.term f r g (.call .neq [.lit a])) j) ↔ ¬ Apart [a] j :=
-  (tries_neq (List.cons_ne_nil _ _) k).2
+  tries_neq_not (List.cons_ne_nil _ _) k
 @[aontu] theorem tries_neq_two (k : Data.Ready M.host [a, b]) :
     Means M (.tries true E (.term f r g (.call .neq [.lit a, .lit b])) j) ↔ Apart [a, b] j :=
-  (tries_neq (List.cons_ne_nil _ _) k).1
+  tries_neq (List.cons_ne_nil _ _) k
 @[aontu] theorem tries_neq_two_not (k : Data.Ready M.host [a, b]) :
     Means M (.tries false E (.term f r g (.call .neq [.lit a, .lit b])) j) ↔ ¬ Apart [a, b] j :=
-  (tries_neq (List.cons_ne_nil _ _) k).2
+  tries_neq_not (List.cons_ne_nil _ _) k
 end
 
 /-! ## The domains bounds compare in -/
