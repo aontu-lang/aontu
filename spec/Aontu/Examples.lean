@@ -1,5 +1,7 @@
 import Aontu.Order
 import Aontu.Vet
+import Lean.Elab.Command
+import Lean.Util.CollectAxioms
 
 /-!
 # Examples
@@ -172,3 +174,17 @@ theorem port_filled : (doc H port (some (int 2))).Generates (int 2) :=
         | _, .tail _ (.head _) => .conjunction (.atom (.conjunction .lit) .num)
 
 end Aontu.Examples
+
+/-! ## What the theorems rest on
+
+Every theorem of the specification rests on the three axioms of Lean's core and on nothing else: no
+proof is left out. `Classical.choice` comes in with the arithmetic of `Rat`, which numbers use. The
+build fails here otherwise. -/
+
+open Lean in
+run_cmd do
+  let env ← getEnv
+  let ours := env.constants.toList.filter fun (n, c) => n.getRoot == `Aontu && c matches .thmInfo _
+  let (_, used) := ((ours.forM fun (n, _) => CollectAxioms.collect n).run env).run {}
+  let more := used.axioms.filter (· ∉ [``propext, ``Quot.sound, ``Classical.choice])
+  unless more.isEmpty do throwError "the theorems rest on more axioms: {more}"
