@@ -17,13 +17,13 @@ attribute [aontu] Data.IsEmpty
 /-- The place settles on an alternative that `P` holds of. -/
 @[aontu] def SettlesOn (M : Setting) (E : Env) (ps : List Part) (P : Alt → Prop) : Prop :=
   ∃ ws, Also (Means M (.alts E ps ws)) (OnSome ws fun u =>
-    (OnAll ws fun v => v = u ∨ u.Stronger v ∨ v.settled.Empty M E) ∧ P u.settled)
+    (OnAll ws fun v => v = u ∨ v.settled.Empty M E) ∧ P u.settled)
 
 theorem nothing_by {ps} (met : ¬ Unmet M E ps)
     (h : SettlesOn M E ps fun u => Means M (.builds E u .nothing)) : Means M (.gives E ps .nothing) := by
   obtain ⟨ws, a, u, hu, b, c⟩ := h
   exact gives_nothing met a hu (fun v hv =>
-    (b v hv).imp_right (·.imp_right fun e j _ => e.refuses j)) c
+    (b v hv).imp_right fun e j _ => e.refuses j) c
 
 /-- A recursion that nothing has met comes to nothing. -/
 theorem nothing_unmet {ps} (h : Unmet M E ps) : Means M (.gives E ps .nothing) :=

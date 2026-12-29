@@ -69,11 +69,14 @@ theorem Part.ReadsAs.gives (h : p.ReadsAs M E d) {o} : Means M (.gives E [p] o) 
       | value _ c k => exact (b _).1 (k _ (whole c))
       | absent _ c k => exact (b _).1 (k _ (whole c))
       | unmet h => exact (met (h.2 _ (.head _))).elim
-      | stuck _ c l k => rw [only c l] at k; exact (b _).1 k
+      | stuck _ c l k _ => rw [only c l] at k; exact (b _).1 k
+      | lone _ a h _ k =>
+        cases (one _).1 a
+        rw [List.mem_singleton.1 h] at k; exact (b _).1 k
       | differ _ c l l' x y _ _ n =>
         rw [only c l] at x; rw [only c l'] at y
         cases (b _).1 x; cases (b _).1 y; exact (n same).elim
-      | mixed _ c l _ a => rw [only c l] at a; cases (b _).1 a
+      | mixed _ c l _ a _ => rw [only c l] at a; cases (b _).1 a
       | address _ c l a _ _ m' n =>
         rw [only c l] at a m'; cases (b _).1 a; exact ((t _ m').2 n).elim
       | short _ c l a _ m' n =>

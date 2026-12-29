@@ -104,11 +104,14 @@ theorem gives_scalar {d : Data} (s : d.Scalar) {o} :
       | value _ c b => have := b _ (whole c); rwa [settled_lit, builds_scalar s] at this
       | absent _ c b => have := b _ (whole c); rwa [settled_lit, builds_scalar s] at this
       | unmet h => exact (unmet_lit (h.2 _ (.head _))).elim
-      | stuck _ c t b => rwa [one c t, settled_lit, builds_scalar s] at b
+      | stuck _ c t b _ => rwa [one c t, settled_lit, builds_scalar s] at b
+      | lone _ a h _ b =>
+        cases (alts_scalar s).1 a
+        rwa [List.mem_singleton.1 h, settled_lit, builds_scalar s] at b
       | differ _ c t u a b _ _ n =>
         simp only [one c t, one c u, settled_lit, builds_scalar s, Outcome.value.injEq] at a b
         subst a; subst b; exact (n (.scalar s)).elim
-      | mixed _ c t _ a => rw [one c t, settled_lit, builds_scalar s] at a; cases a
+      | mixed _ c t _ a _ => rw [one c t, settled_lit, builds_scalar s] at a; cases a
       | address _ c t a _ _ m' n =>
         simp only [one c t, settled_lit, builds_scalar s, Outcome.value.injEq] at a
         rw [one c t, mem_settled_lit] at m'

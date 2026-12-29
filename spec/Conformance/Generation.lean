@@ -96,12 +96,12 @@ theorem gives {ps ws w j} (met : ¬ Unmet M E ps) (alts : Means M (.alts E ps ws
     (fun l hl => by rw [settlement_one.1 hl]; exact builds)
     fun l hl => by rw [settlement_one.1 hl]; exact tries)
 
-/-- It comes to nothing where that alternative builds nothing. -/
+/-- It comes to nothing where the only alternative that can stand builds nothing. -/
 theorem gives_nothing {ps ws w} (met : ¬ Unmet M E ps) (alts : Means M (.alts E ps ws))
-    (here : w ∈ ws) (rest : ∀ v, v ∈ ws → v = w ∨ w.Stronger v ∨
+    (here : w ∈ ws) (rest : ∀ v, v ∈ ws → v = w ∨
       ∀ j, j.WellFormed M.host → Means M (.holds false E v.settled j))
     (builds : Means M (.builds E w.settled .nothing)) : Means M (.gives E ps .nothing) :=
-  .generation (.stuck met (chosen alts here rest) (settlement_one.2 rfl) builds)
+  .generation (.lone met alts here (fun v hv n => (rest v hv).resolve_left n) builds)
 
 /-- A default is stronger than none, and than one of a later rank. -/
 @[aontu] theorem stronger_none {ps qs ms ns l l' n p} :
@@ -203,11 +203,11 @@ alone, under an optional key. -/
 theorem unfilled_by {w k} (d : w.Declares k) (r : ¬ w.Requires k)
     (met : ¬ Unmet M (⟨w, k⟩ :: E) (M.standing E w k))
     (h : ∃ ws, Also (Means M (.alts (⟨w, k⟩ :: E) (M.standing E w k) ws)) (OnSome ws fun u =>
-      (OnAll ws fun v => v = u ∨ u.Stronger v ∨ v.settled.Empty M (⟨w, k⟩ :: E)) ∧
+      (OnAll ws fun v => v = u ∨ v.settled.Empty M (⟨w, k⟩ :: E)) ∧
         u.settled.Untold)) : Means M (.leaves E w k .absent) := by
   obtain ⟨ws, a, u, hu, b, c⟩ := h
   refine .generation (.unfilled d r (.inl rfl) (gives_nothing met a hu (fun v hv =>
-    (b v hv).imp_right (·.imp_right fun e j _ => e.refuses j)) ?_))
+    (b v hv).imp_right fun e j _ => e.refuses j) ?_))
   exact .generation (.untold c.1 c.2.1 c.2.2.1 c.2.2.2)
 
 end Aontu

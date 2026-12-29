@@ -117,8 +117,8 @@ theorem Means.least {M : Setting} {I : Claim → Prop} (h : ∀ c, AnyRule M (Me
     exact .choice a ⟨b, j⟩ c k e f g ⟨h, l⟩ ⟨i, m⟩
   · rename_i a b c d e f g h i j k l m n
     exact .differ a j c d ⟨e, k⟩ ⟨f, l⟩ (fun p q => ⟨g p q, m p q⟩) (fun p q => ⟨h p q, n p q⟩) i
-  · rename_i a b c d e f g h i
-    exact .mixed a g c d ⟨e, h⟩ ⟨f, i⟩
+  · rename_i a b c d e f g h i j k
+    exact .mixed a h c d ⟨e, i⟩ ⟨f, j⟩ (fun p q => ⟨g p q, k p q⟩)
   · rename_i a b c d e f g h i j k l m n o p
     exact .choice ⟨a, l⟩ b c d e f ⟨g, m⟩ ⟨h, n⟩ ⟨i, o⟩ ⟨j, p⟩ k
   · rename_i a b c d e f g h

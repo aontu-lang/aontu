@@ -5,16 +5,20 @@ import Aontu.Preference
 
 What the terms at a place come to: a value, no value where one is needed, or, for a member, no place
 in the output at all. A place settles on its strongest alternatives, and what those build is its
-value where every part admits it. A place whose alternatives all refuse every datum comes to
-nothing that these rules say: the document is broken, and the chapter on documents says so.
+value where every part admits it. An alternative that cannot stand drops out, and does not keep the
+others from a value. Where none can stand, the document is broken: see the chapter on documents.
 
-Reference: docs/reference-language.md, "Generation", "Optional keys `?`", "Marks: `type` and
-`hide`", "Optional input: `maybe`", "First-class paths: `path(p?)`" (rule 4), "Preference / default
-`*`" and "Recursive references (fixpoints)". How a value is written out, with its output options, is
-"Output options: `gen`" there. Examples of theirs, read by the rules below:
+Beside another that can stand, an alternative that waits, or whose constraint reads a value that is
+not there yet, has no rule here: whether it can stand is not known.
+
+Reference: docs/reference-language.md, "Generation", "Disjunction `|`", "Optional keys `?`", "Marks:
+`type` and `hide`", "Optional input: `maybe`", "First-class paths: `path(p?)`" (rule 4), "Preference
+/ default `*`" and "Recursive references (fixpoints)". How a value is written out, with its output
+options, is "Output options: `gen`" there. Examples of theirs, read by the rules below:
 
 - `{y?: number, z: *3} & {}` comes to `{z: 3}`: `number` builds no value, and `y` is optional.
 - `(1 | 2) & *integer` settles in two ways, on `1` and on `2`, so it comes to nothing.
+- `(integer & string) | 1` comes to `1`, for the other arm cannot stand.
 - `%T = {n?: %T}` and `x: %T` come to nothing at `x`, which no data has reached. `x: %T & {}` comes
   to `{}`, where the `%T` at `x.n` comes to nothing in its turn, and `n` is optional.
 -/
@@ -139,8 +143,13 @@ inductive GenerationRule (M : Setting) (S : Claim → Prop) : Claim → Prop
       GenerationRule M S (.gives E ps .absent)
   /-- A recursion that nothing has met comes to nothing. -/
   | unmet {E ps} : Unmet M E ps → GenerationRule M S (.gives E ps .nothing)
-  /-- So does a place where one way to settle builds nothing. -/
-  | stuck {E ps bs l} : ¬ Unmet M E ps → Chosen M S E ps bs → Settlement bs l →
+  /-- So does a place where one way to settle builds nothing, and can stand. -/
+  | stuck {E ps bs l i} : ¬ Unmet M E ps → Chosen M S E ps bs → Settlement bs l →
+      S (.builds E l.settled .nothing) → S (.holds true E l.settled i) →
+      GenerationRule M S (.gives E ps .nothing)
+  /-- So does one where the only alternative left builds nothing: no other can stand. -/
+  | lone {E ps ws l} : ¬ Unmet M E ps → S (.alts E ps ws) → l ∈ ws →
+      (∀ w, w ∈ ws → w ≠ l → ∀ j, j.WellFormed M.host → S (.holds false E w.settled j)) →
       S (.builds E l.settled .nothing) → GenerationRule M S (.gives E ps .nothing)
   /-- So does one where two ways to settle build different values, each admitted. -/
   | differ {E ps bs l l' i j} : ¬ Unmet M E ps → Chosen M S E ps bs → Settlement bs l →
@@ -148,9 +157,10 @@ inductive GenerationRule (M : Setting) (S : Claim → Prop) : Claim → Prop
       (∀ p, p ∈ l.settled.parts → S (.tries true E p i)) →
       (∀ p, p ∈ l'.settled.parts → S (.tries true E p j)) → ¬ i.Same j →
       GenerationRule M S (.gives E ps .nothing)
-  /-- So does one where one way is absent and another builds a value. -/
+  /-- So does one where one way is absent and another builds a value, admitted. -/
   | mixed {E ps bs l l' j} : ¬ Unmet M E ps → Chosen M S E ps bs → Settlement bs l →
       Settlement bs l' → S (.builds E l.settled .absent) → S (.builds E l'.settled (.value j)) →
+      (∀ p, p ∈ l'.settled.parts → S (.tries true E p j)) →
       GenerationRule M S (.gives E ps .nothing)
   /-- So does an address that a constraint here refuses, where each part admits some address: a
   longer one could still pass. -/
