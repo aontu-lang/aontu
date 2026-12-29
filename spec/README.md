@@ -178,10 +178,16 @@ names no rule, and an untagged rule that is not listed.
 
 A checked row is tagged with the rules its proof uses, where the proof
 tells which those are. Every other tag is a person's reading of the rows,
-and proves nothing.
+and proves nothing. Proofs give the tags of 66 rules, and only a reading
+backs those of the other 383. No test stops an edit that takes out a
+tag given by reading, or a theorem with its tags, and lists the rules as
+untagged: review has to.
 
 ### What neither shows
 
+- **That the rules give no second answer.** An `Outputs` or `Vet` theorem
+  proves that the row's answer is one the rules give. That it is the only
+  one is not proved. `Fails` and `Rejects` do rule the other answers out.
 - **That an engine conforms.** An engine is held to the rows it runs, and
   the rows that are not checked bind the engines alone.
 - **That every premise of a rule is tried.** A tagged rule has a row about
