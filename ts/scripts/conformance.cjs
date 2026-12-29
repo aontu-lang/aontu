@@ -397,6 +397,10 @@ function statement(row) {
     refuse('the mode ' + row.mode)
   }
   const golden = JSON.parse(row.expect)
+  const more = Object.keys(golden).find((k) => 'verdict' !== k && 'opts' !== k)
+  if (undefined !== more) {
+    refuse('an expected ' + more)
+  }
   const mode = MODES[JSON.stringify(golden.opts ?? {})] ?? refuse('these options')
   const data = parse(row.data)
   const j = atom(datum(data))

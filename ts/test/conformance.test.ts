@@ -64,6 +64,7 @@ describe('conformance', () => {
       { data: 'v?: 1' },
       { expect: '{"verdict":"valid","opts":{"exactNumbers":true}}' },
       { expect: '{"verdict":["valid","incomplete"]}' },
+      { expect: '{"verdict":"valid","out":"v: 1"}' },
       { mode: 'canon' },
     ]) {
       Assert.throws(() => conformance.statement({ ...row, ...change }),

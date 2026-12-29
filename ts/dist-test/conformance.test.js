@@ -82,6 +82,7 @@ const ruleTagCases = require(Path.join(__dirname, '..', '..', 'test', 'rule-tags
             { data: 'v?: 1' },
             { expect: '{"verdict":"valid","opts":{"exactNumbers":true}}' },
             { expect: '{"verdict":["valid","incomplete"]}' },
+            { expect: '{"verdict":"valid","out":"v: 1"}' },
             { mode: 'canon' },
         ]) {
             Assert.throws(() => conformance.statement({ ...row, ...change }), conformance.Untranslated, JSON.stringify(change));
