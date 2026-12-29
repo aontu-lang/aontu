@@ -2187,7 +2187,7 @@ x2129	verdict	v: key(1)	v: ""	{"verdict":"valid","opts":{"partial":true}}
 x2130	verdict	v: key(2)	v: ""	{"verdict":"valid"}
 x2131	verdict	v: key(2)	v: ""	{"verdict":"valid","opts":{"noFill":true}}
 x2132	verdict	v: key(2)	v: ""	{"verdict":"valid","opts":{"partial":true}}
-x2133	verdict	v: key(-1)	v: ""	{"verdict":"valid"}
+x2133	verdict	v: key(-1)	v: ""	{"verdict":"valid"}	rules:ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.litMap,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.value,Level,ReferenceRule.keyBelow,Vet.valid
 x2134	verdict	v: key(-1)	v: ""	{"verdict":"valid","opts":{"noFill":true}}
 x2135	verdict	v: key(-1)	v: ""	{"verdict":"valid","opts":{"partial":true}}
 x2136	verdict	v: {"a": key(1)}	v: {"a": "v"}	{"verdict":"valid"}

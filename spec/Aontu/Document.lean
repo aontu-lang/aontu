@@ -69,7 +69,7 @@ inductive Val.Within : Val → Nat → Val → Prop
 
 /-- A hole in `v` has no generator to bind it, or its count is no level. -/
 def Val.Unbound (v : Val) : Prop :=
-  ∃ n as, v.Within n (.call .outer as) ∧ ∀ m, Level as m → n ≤ m
+  ∃ n as, v.Within n (.call .outer as) ∧ ∀ m : Nat, Level as m → n ≤ m
 
 /-- `v` is a term the file writes: its value, or the body of a name. -/
 def File.Holds (F : File) (v : Val) : Prop := v = F.body ∨ ∃ n, (n, v) ∈ F.decls

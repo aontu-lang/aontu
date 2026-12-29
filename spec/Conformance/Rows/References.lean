@@ -152,6 +152,10 @@ theorem «def-path.tsv:p24» : Vet H {} (doc [] (.map [("a", false, .kind (.leaf
   row_passes (.map [("a", int 1), ("b", int 1)]) standing (.map [("a", int 1), ("b", int 1)]) (.map
     [("a", int 1), ("b", int 1)])
 
+theorem «def-call.tsv:x2133» : Vet H {} (doc [] (.map [("v", false, .call .key [.lit (int (-1))])]
+    none)) (.map [("v", .str "")]) .valid := by
+  row_valid (.map [("v", .str "")]) standing (.map [("v", .str "")]) (.map [("v", .str "")])
+
 theorem «ref.tsv:key» : Outputs H (doc [] (.map [("a", false, .map [("k", false, .call .key [])]
     none)] none)) (.map [("a", .map [("k", .str "a")])]) := by
   row_builds (.map [("a", .map [("k", .str "a")])]) standing (.map [("a", .map [("k", .str "a")])])

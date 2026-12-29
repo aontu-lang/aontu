@@ -86,7 +86,7 @@ def Alt.copied (w u : Alt) : Alt := ({ w with parts := [] }.meet u).cleared .mar
 
 /-- The arguments of `key`, `index` or `outer` write the level `n`: an integer or a big integer, as
 written there, and `1` where it is left out. -/
-def Level : List Val → Nat → Prop
+def Level : List Val → Int → Prop
   | [], n => n = 1
   | [.lit (.num x)], n => (x.leaf = .integer ∨ x.leaf = .biginteger) ∧ x.val = (n : Rat)
   | _, _ => False
@@ -186,20 +186,23 @@ inductive ReferenceRule (M : Setting) (S : Claim → Prop) : Claim → Prop
   /-- Nothing is declared at the step, but a term there has no value yet. -/
   | waits {E w k ks} : ¬ w.Declares k → w.Waits → ReferenceRule M S (.finds E w (k :: ks) .waits)
   /-- `key(n)` is the key `n` levels up, `0` for the place itself, and `""` past the top. -/
-  | key {E f r g as n} : Level as n → ReferenceRule M S (.alts E [.term f r g (.call .key as)]
+  | key {E f r g as} {n : Nat} : Level as n → ReferenceRule M S (.alts E [.term f r g (.call .key as)]
       [.of (.term f r g (.lit (.str ((E[n]?.map Frame.key).getD ""))))])
+  /-- A level below the place itself names no key either, so `key(-1)` is `""`. -/
+  | keyBelow {E f r g as n} : Level as n → n < 0 →
+      ReferenceRule M S (.alts E [.term f r g (.call .key as)] [.of (.term f r g (.lit (.str "")))])
   /-- `index(n)` is that key as an integer, where it is a position in a list. -/
-  | index {E f r g as n F} {i : Nat} : Level as n → E[n]? = some F → F.alt.HasList →
+  | index {E f r g as F} {n i : Nat} : Level as n → E[n]? = some F → F.alt.HasList →
       F.key = toString i → ReferenceRule M S (.alts E [.term f r g (.call .index as)]
         [.of (.term f r g (.lit (.num ⟨.integer, i⟩)))])
-  /-- A key of a map is no position, and nor is a level past the top. -/
-  | indexNot {E f r g as n} : Level as n → (∀ F, E[n]? = some F → ¬ F.alt.HasList) →
+  /-- A key of a map is no position, and nor is a level past the top or below the place itself. -/
+  | indexNot {E f r g as n} : Level as n → (∀ (m : Nat) F, n = m → E[m]? = some F → ¬ F.alt.HasList) →
       ReferenceRule M S (.alts E [.term f r g (.call .index as)] [])
   /-- `key` and `index` refuse any argument that writes no level. -/
   | levelNot {E f r g h as} : h = .key ∨ h = .index → (∀ n, ¬ Level as n) →
       ReferenceRule M S (.alts E [.term f r g (.call h as)] [])
   /-- `outer(n)` is the member that the generator `n` levels out is at, and `outer(0)` is `_`. -/
-  | outer {E f r g as n ps ws} : Level as n → g[n]? = some ps → S (.alts E ps ws) →
+  | outer {E f r g as ps ws} {n : Nat} : Level as n → g[n]? = some ps → S (.alts E ps ws) →
       ReferenceRule M S (.alts E [.term f r g (.call .outer as)] ws)
   /-- `path()` is the kind of addresses. -/
   | pathKind {E f r g} : ReferenceRule M S (.alts E [.term f r g (.call .path [])]

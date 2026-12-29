@@ -153,13 +153,13 @@ search that reads the rules backwards, or is written by hand. The search
 computes no answer: one it cannot find leaves the row unchecked. The
 specification does not import the library.
 
-280 rows are checked, from 52 files:
+281 rows are checked, from 53 files:
 
 | Statement | Rows | What it says |
 |---|---|---|
 | `Outputs` | 143 | the document outputs this value |
 | `Fails` | 71 | it outputs nothing |
-| `Vet` | 54 | `vet` gives this verdict on the data |
+| `Vet` | 55 | `vet` gives this verdict on the data |
 | `Rejects` | 12 | `vet` doesn't answer `valid` |
 
 [`conformance.cjs`](../ts/scripts/conformance.cjs) writes the statement
@@ -172,14 +172,14 @@ trusted: if one of them misreads a row, the theorem is of another document.
 
 A tag names the rules that a row, or a block of rows, exercises
 ([rule tags](../docs/shared-spec.md#rule-tags)). [`rules.tsv`](rules.tsv)
-lists the 504 rules, 449 of them tagged, and [`untagged.tsv`](untagged.tsv)
+lists the 505 rules, 450 of them tagged, and [`untagged.tsv`](untagged.tsv)
 lists the other 55. That list may only shrink. Both suites refuse a tag that
 names no rule, and an untagged rule that is not listed.
 
 A checked row is tagged with the rules its proof uses, where the proof
 tells which those are. Every other tag is a person's reading of the rows,
 and proves nothing. Proofs give the tags of 66 rules, and only a reading
-backs those of the other 383. No test stops an edit that takes out a
+backs those of the other 384. No test stops an edit that takes out a
 tag given by reading, or a theorem with its tags, and lists the rules as
 untagged: review has to.
 

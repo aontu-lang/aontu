@@ -469,7 +469,7 @@ attribute [aontu] Val.hole
       x = .value (.str F.key) := by
   refine (reads_scalar (d := .str F.key) (f := f) (r := r) (g := g) trivial .str ?_ fun ws => ?_).comes ?_
   · intro h; cases h with | ref h => cases h | call m => simp at m
-  · simp [alts_key, levelled_num, Also]
+  · simp [alts_key, levelled_num, below_num, Also]
   · rintro ⟨h, _⟩; simp [Part.Plain, Fn.checks] at h
 
 section

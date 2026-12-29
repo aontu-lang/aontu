@@ -480,9 +480,28 @@ attribute [aontu] Alt.copied
 /-! ## Levels -/
 
 /-- The arguments write a level that `P` holds of. -/
-def Levelled (as : List Val) (P : Nat → Prop) : Prop := ∃ n, Level as n ∧ P n
+def Levelled (as : List Val) (P : Nat → Prop) : Prop := ∃ n : Nat, Level as n ∧ P n
+/-- The arguments write a level below the place itself. -/
+def Below (as : List Val) : Prop := ∃ n, Level as n ∧ n < 0
 
-@[aontu] theorem levelled_none {P} : Levelled [] P ↔ P 1 := by simp [Levelled, Level]
+/-- A level is one or the other. -/
+theorem level_or {as n} (h : Level as n) : Levelled as (fun _ => True) ∨ Below as := by
+  by_cases c : n < 0
+  · exact .inr ⟨n, h, c⟩
+  · exact .inl ⟨n.toNat, by rwa [Int.toNat_of_nonneg (by omega)], trivial⟩
+
+/-- No arguments write two levels. -/
+theorem level_one {as n m} (h : Level as n) (k : Level as m) : n = m := by
+  unfold Level at h k
+  split at h
+  · exact h.trans k.symm
+  · exact Rat.intCast_inj.1 (h.2.symm.trans k.2)
+  · exact h.elim
+
+@[aontu] theorem levelled_none {P} : Levelled [] P ↔ P 1 := by
+  constructor
+  · rintro ⟨n, h, p⟩; cases Int.ofNat.inj h; exact p
+  · exact fun p => ⟨1, rfl, p⟩
 @[aontu] theorem levelled_num {l q P} : Levelled [.lit (.num ⟨l, q⟩)] P ↔
     Also ((l = .integer ∨ l = .biginteger) ∧ q.den = 1 ∧ 0 ≤ q.num) (P q.num.toNat) := by
   constructor
@@ -499,17 +518,34 @@ def Levelled (as : List Val) (P : Nat → Prop) : Prop := ∃ n, Level as n ∧ 
 @[aontu] theorem levelled_str {x P} : ¬ Levelled [.lit (.str x)] P := by rintro ⟨_, h, _⟩; cases h
 @[aontu] theorem levelled_bool {x P} : ¬ Levelled [.lit (.bool x)] P := by rintro ⟨_, h, _⟩; cases h
 
+@[aontu] theorem below_none : ¬ Below [] := by rintro ⟨n, h, c⟩; cases h; omega
+@[aontu] theorem below_num {l q} : Below [.lit (.num ⟨l, q⟩)] ↔
+    (l = .integer ∨ l = .biginteger) ∧ q.den = 1 ∧ q.num < 0 := by
+  constructor
+  · rintro ⟨n, ⟨a, b⟩, c⟩
+    change q = _ at b
+    subst b
+    exact ⟨a, by simp, by simpa using c⟩
+  · rintro ⟨a, b, c⟩
+    exact ⟨q.num, ⟨a, whole_eq b⟩, c⟩
+@[aontu] theorem below_str {x} : ¬ Below [.lit (.str x)] := by rintro ⟨_, h, _⟩; cases h
+@[aontu] theorem below_bool {x} : ¬ Below [.lit (.bool x)] := by rintro ⟨_, h, _⟩; cases h
+
 @[aontu] theorem alts_key {as} : Means M (.alts E [.term f r g (.call .key as)] ws) ↔
     Levelled as (fun n => ws = [.of (.term f r g (.lit (.str ((E[n]?.map Frame.key).getD ""))))]) ∨
-    Also (¬ Levelled as fun _ => True) (ws = []) := by
+    Also (Below as) (ws = [.of (.term f r g (.lit (.str "")))]) ∨
+    Also (¬ Levelled as (fun _ => True) ∧ ¬ Below as) (ws = []) := by
   constructor
   · intro h
     others h
     · exact .inl ⟨_, ‹_›, rfl⟩
-    · exact .inr ⟨by rintro ⟨n, h, _⟩; exact ‹∀ n, ¬ _› n h, rfl⟩
-  · rintro (⟨n, a, rfl⟩ | ⟨a, rfl⟩)
+    · exact .inr (.inl ⟨⟨_, ‹_›, ‹_›⟩, rfl⟩)
+    · exact .inr (.inr ⟨⟨by rintro ⟨n, h, _⟩; exact ‹∀ n : Int, ¬ _› n h,
+        by rintro ⟨n, h, _⟩; exact ‹∀ n : Int, ¬ _› n h⟩, rfl⟩)
+  · rintro (⟨n, a, rfl⟩ | ⟨⟨n, a, b⟩, rfl⟩ | ⟨⟨a, b⟩, rfl⟩)
     · exact .reference (.key a)
-    · exact .reference (.levelNot (.inl rfl) fun n h => a ⟨n, h, trivial⟩)
+    · exact .reference (.keyBelow a b)
+    · exact .reference (.levelNot (.inl rfl) fun n h => (level_or h).elim a b)
 
 @[aontu] theorem alts_index {as} : Means M (.alts E [.term f r g (.call .index as)] ws) ↔
     Levelled as (fun n => (∃ F, Also (E[n]? = some F) (Also F.alt.HasList (∃ i : Nat,
@@ -520,12 +556,19 @@ def Levelled (as : List Val) (P : Nat → Prop) : Prop := ∃ n, Level as n ∧ 
   · intro h
     others h
     · exact .inl ⟨_, ‹_›, .inl ⟨_, ‹_›, ‹_›, _, ‹_›, rfl⟩⟩
-    · exact .inl ⟨_, ‹_›, .inr ⟨‹_›, rfl⟩⟩
-    · exact .inr ⟨by rintro ⟨n, h, _⟩; exact ‹∀ n, ¬ _› n h, rfl⟩
+    · rename_i b a
+      by_cases c : Levelled as fun _ => True
+      · obtain ⟨n, h, _⟩ := c
+        exact .inl ⟨n, h, .inr ⟨fun F => b n F (level_one a h), rfl⟩⟩
+      · exact .inr ⟨c, rfl⟩
+    · exact .inr ⟨by rintro ⟨n, h, _⟩; exact ‹∀ n : Int, ¬ _› n h, rfl⟩
   · rintro (⟨n, a, ⟨F, b, c, i, d, rfl⟩ | ⟨b, rfl⟩⟩ | ⟨a, rfl⟩)
     · exact .reference (.index a b c d)
-    · exact .reference (.indexNot a b)
-    · exact .reference (.levelNot (.inr rfl) fun n h => a ⟨n, h, trivial⟩)
+    · exact .reference (.indexNot a fun m F e => Int.ofNat.inj e ▸ b F)
+    · by_cases c : Below as
+      · obtain ⟨n, h, c⟩ := c
+        exact .reference (.indexNot h fun m F e => by omega)
+      · exact .reference (.levelNot (.inr rfl) fun n h => (level_or h).elim a c)
 
 /-! ## Addresses -/
 
