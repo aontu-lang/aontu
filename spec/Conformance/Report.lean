@@ -95,6 +95,16 @@ verdicts. The others say how data and terms are taken apart, and turn up in any 
 def told (n : Name) : Bool :=
   n.toString.endsWith "Rule" || n ∈ [``Broken, ``Dead, ``Vet, ``Vet.Permitted]
 
+/-- The type is a claim of `Claim.lean` for every host, with no hypothesis, in words that are the
+specification's, its own or Lean's: the gate compares the text of a statement, which a `variable` or a
+definition beside it could give another meaning. -/
+def plainly (env : Environment) : Expr → Bool
+  | .forallE _ (.const ``Host _) b _ =>
+    b.getAppFn.constName?.any (· ∈ [``Outputs, ``Fails, ``Rejects, ``Vet]) &&
+      b.getUsedConstants.all fun c => !(`Conformance).isPrefixOf (home env c) ||
+        home env c ∈ [`Conformance.Claim, `Conformance.Stand]
+  | _ => false
+
 /-- The rows a module proves. -/
 def rows (module : Name) (rules : NameSet) : MetaM (Array String) := do
   let env ← getEnv
@@ -104,6 +114,7 @@ def rows (module : Name) (rules : NameSet) : MetaM (Array String) := do
     unless home env n == module do continue
     let file :: row := said.splitOn ":" | continue
     unless file.endsWith ".tsv" do continue
+    unless plainly env t.type do throwError "{n} does not claim plainly what its row says"
     for a in ← collectAxioms n do
       unless a ∈ [``propext, ``Quot.sound, ``Classical.choice] do
         throwError "{n} rests on {a}"
