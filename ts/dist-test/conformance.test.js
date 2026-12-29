@@ -88,5 +88,15 @@ const ruleTagCases = require(Path.join(__dirname, '..', '..', 'test', 'rule-tags
             Assert.throws(() => conformance.statement({ ...row, ...change }), conformance.Untranslated, JSON.stringify(change));
         }
     });
+    (0, node_test_1.test)('a string keeps its white space where a statement is folded', () => {
+        const { fold } = conformance;
+        Assert.strictEqual(fold(' f\n  "a" \t b '), 'f "a" b');
+        for (const held of ['a\u00a0b', 'a\u2003b', 'a  b', 'a\nb', '\\"a  b', '\\\\']) {
+            Assert.strictEqual(fold(`f  "${held}"  "c  d"`), `f "${held}" "c  d"`);
+        }
+        const row = conformance.loadRows('def-choice.tsv').get('d3');
+        const says = (src) => fold(conformance.statement({ ...row, src }).says);
+        Assert.notStrictEqual(says('v: "a b"'), says('v: "a\u00a0b"'));
+    });
 });
 //# sourceMappingURL=conformance.test.js.map

@@ -53,8 +53,8 @@ function loadRows(file) {
 
 // ------------------------------------------------------------ Lean text
 
-// A run of spaces, and what ends a statement, are written so that a
-// statement can be compared with its white space folded.
+// What ends a statement is escaped, so that a string cannot hold it, and
+// so is a second space, so that a reader can count them.
 const leanString = (s) => '"' + Array.from(s).map((c) =>
   '"' === c ? '\\"' : '\\' === c ? '\\\\' : '\n' === c ? '\\n' :
     '\t' === c ? '\\t' : c < ' ' || '\x7f' === c ?
@@ -488,7 +488,8 @@ function theorem(row) {
 
 // ------------------------------------------------------------ the gate
 
-const fold = (s) => s.replace(/\s+/g, ' ').trim()
+// White space folded, but for what a string holds.
+const fold = (s) => s.replace(/("(?:[^"\\]|\\[^])*")|\s+/g, (_, held) => held ?? ' ').trim()
 
 // Each theorem that names a row, as the text of the library states it.
 function stated() {
@@ -619,4 +620,4 @@ if (require.main === module) {
   main(process.argv.slice(2))
 }
 
-module.exports = { checkRows, checkTags, statement, loadRows, Untranslated }
+module.exports = { checkRows, checkTags, statement, loadRows, fold, Untranslated }
