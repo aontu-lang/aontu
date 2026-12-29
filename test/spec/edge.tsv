@@ -17,7 +17,7 @@ edge-neg-integral-gap	errc	a:integer&above(-1.9)&below(-1.1)	constraint
 edge-neg-interval-lives	errc	a:integer&above(-2.5)&below(-1.5)	mapval_no_gen
 edge-neg-bound-member	gens	a:integer&min(-2.5) a:-2	{"a":-2}	rules:CallRule.check,ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.kind,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.value
 edge-cross-scale-window	canon	a:min(0.5)&max(0d0.75)	{"a":min(0.5)&max(0d0.75)}
-edge-constraint-nil	errc	a:min(0)&nil	literal_nil	rules:ConjunctionRule.nil,ConjunctionRule.plain,ContainerRule.map,GenerationRule.lacking,GenerationRule.lacks,GenerationRule.stuck,GenerationRule.untold
+edge-constraint-nil	errc	a:min(0)&nil	literal_nil	rules:ConjunctionRule.nil,ConjunctionRule.plain,ContainerRule.map,GenerationRule.lacking,GenerationRule.lacks,GenerationRule.lone,GenerationRule.untold
 # The peer SATISFIES the default's constraint, so the
 # default stands as the value that satisfied it -- the long form's
 # `(min(0)&5) | (number&5)` keeps the star on the arm that survived.

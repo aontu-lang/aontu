@@ -217,6 +217,7 @@ GenerationRule.lacks	Aontu.Generation
 GenerationRule.leftOut	Aontu.Generation
 GenerationRule.list	Aontu.Generation
 GenerationRule.lit	Aontu.Generation
+GenerationRule.lone	Aontu.Generation
 GenerationRule.map	Aontu.Generation
 GenerationRule.mixed	Aontu.Generation
 GenerationRule.short	Aontu.Generation

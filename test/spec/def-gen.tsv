@@ -42,7 +42,7 @@ g30	gens	v: {"x"?: 1}	{"v":{"x":1}}	rules:ConjunctionRule.atom,ConjunctionRule.a
 g31	gens	v: {"x": *(1)}	{"v":{"x":1}}
 g32	gens	v: {"x"?: *(1)}	{"v":{"x":1}}
 g34	gens	v: {"x"?: integer}	{"v":{}}
-g35	gens	v: {"x"?: integer, "y": *(1)}	{"v":{"y":1}}	rules:ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.clear,ConjunctionRule.kind,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.stuck,GenerationRule.unfilled,GenerationRule.untold,GenerationRule.value,PreferenceRule.parent,PreferenceRule.pref
+g35	gens	v: {"x"?: integer, "y": *(1)}	{"v":{"y":1}}	rules:ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.clear,ConjunctionRule.kind,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.lone,GenerationRule.stuck,GenerationRule.unfilled,GenerationRule.untold,GenerationRule.value,PreferenceRule.parent,PreferenceRule.pref
 g36	gens	v: {"x": 1, &: integer}	{"v":{"x":1}}
 g38	gens	v: {"a": {"y": 2}, &: {"x": *(1)}}	{"v":{"a":{"x":1,"y":2}}}
 g39	gens	v: {"b": 1, "a": 2, "B": 3}	{"v":{"B":3,"a":2,"b":1}}

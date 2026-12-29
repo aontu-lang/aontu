@@ -86,7 +86,7 @@ e50	verdict	v: [&: integer]	v: [1, "a"]	{"verdict":"invalid","opts":{"partial":t
 e51	verdict	v: [&: integer]	v: []	{"verdict":"valid"}
 e52	verdict	v: [&: integer]	v: []	{"verdict":"valid","opts":{"noFill":true}}
 e53	verdict	v: [&: integer]	v: []	{"verdict":"valid","opts":{"partial":true}}
-e54	verdict	v: {"x"?: integer}	v: {}	{"verdict":"valid"}	rules:ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.kind,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.litMap,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.stuck,GenerationRule.unfilled,GenerationRule.untold,GenerationRule.value,Vet.valid
+e54	verdict	v: {"x"?: integer}	v: {}	{"verdict":"valid"}	rules:ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.kind,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.litMap,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lone,GenerationRule.stuck,GenerationRule.unfilled,GenerationRule.untold,GenerationRule.value,Vet.valid
 e55	verdict	v: {"x"?: integer}	v: {}	{"verdict":"valid","opts":{"noFill":true}}
 e56	verdict	v: {"x"?: integer}	v: {}	{"verdict":"valid","opts":{"partial":true}}
 e57	verdict	v: {"x"?: integer}	v: {"x": "a"}	{"verdict":"invalid"}	rules:Broken.dead,ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.kind,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.litMap,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,Dead.empty,Dead.member,Vet.invalid

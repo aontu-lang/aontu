@@ -83,7 +83,7 @@ bound-pref-disjunct	gens	a:*8080|min(1024)	{"a":8080}
 # interval, integral gap under an integer/biginteger narrowing, point
 # deletion under a narrowed leaf, domain mixing.
 bound-empty-window	err	a:min(5)&max(3)	Cannot unify	rules:Broken.dead,CallRule.check,ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.lit,ConjunctionRule.plain,ContainerRule.map,ContainerRule.shapeNot,Dead.empty,Dead.member,GenerationRule.lit,GenerationRule.value
-bound-integral-gap	err	a:integer&above(1)&below(2)	Cannot unify	rules:ConjunctionRule.plain,ContainerRule.map,GenerationRule.lacking,GenerationRule.lacks,GenerationRule.stuck,GenerationRule.untold
+bound-integral-gap	err	a:integer&above(1)&below(2)	Cannot unify	rules:ConjunctionRule.plain,ContainerRule.map,GenerationRule.lacking,GenerationRule.lacks,GenerationRule.lone,GenerationRule.untold
 bound-integral-gap-big	err	a:biginteger&above(0d1)&below(0d2)	Cannot unify
 bound-domain-mix-empty	err	a:min(0)&min("a")	Cannot unify	rules:Broken.dead,CallRule.check,ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.lit,ConjunctionRule.plain,ContainerRule.map,ContainerRule.shapeNot,Dead.empty,Dead.member,GenerationRule.lit,GenerationRule.value
 bound-kind-string-empty	err	a:string&min(0)	Cannot unify
