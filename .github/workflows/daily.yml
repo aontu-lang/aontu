@@ -9,7 +9,7 @@
 #   coverage     the ADR-103 gate, both ports
 #   use cases    use-cases/run-all.sh, the CLI end to end over the models
 #   system       test/system/rb-solar with its Ruby bundle
-#   definition   spec.yml: every proof checked, the rows regenerated
+#   specification  spec.yml: every proof checked, the lists fresh
 #   prose        docs.yml: Vale over the reader-facing pages
 #   CUE corpus   test/cue: each CUE answer held to two pinned releases
 #   packages     go/scripts/binaries.sh, as the publish run runs it
@@ -290,10 +290,10 @@ jobs:
           go-version-file: go/go.mod
       - run: go/scripts/binaries.sh "$(sed -n 's/^const VERSION = "\(.*\)"$/\1/p' go/aontu.go)" dist
 
-  # THE DEFINITION. Only here: a cold Lean build passes the pull
+  # THE SPECIFICATION. Only here: a cold Lean build passes the pull
   # request budget.
   spec:
-    name: The definition
+    name: The specification
     uses: ./.github/workflows/spec.yml
 
   # THE PROSE GATE (docs/STYLE-GUIDE.md), moved here from the push and
