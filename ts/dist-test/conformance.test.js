@@ -98,5 +98,30 @@ const ruleTagCases = require(Path.join(__dirname, '..', '..', 'test', 'rule-tags
         const says = (src) => fold(conformance.statement({ ...row, src }).says);
         Assert.notStrictEqual(says('v: "a b"'), says('v: "a\u00a0b"'));
     });
+    (0, node_test_1.test)('open() and close() of two statements are not one written meet', () => {
+        const row = conformance.loadRows('def-choice.tsv').get('d3');
+        const says = (src) => conformance.statement({ ...row, src }).says;
+        for (const src of [
+            'a: open()\na: close({x:1})',
+            'a: close()\na: {x:1}\na: open()',
+            'a: open() & {}\na: close({x:1})',
+            '&: open()\n&: close({x:1})',
+            '%n = open() & {}\n%n = close({x:1})\na: %n',
+        ]) {
+            Assert.throws(() => says(src), conformance.Untranslated, src);
+        }
+        for (const src of [
+            'a: open() & close({x:1})',
+            'a: open() & ({x:1} & close())',
+            'a: {y:2}\na: open() & close({x:1})',
+            'a: open() & close({x:1})\na: {y:2}',
+            'a: open({x:1})\na: close({x:1})',
+            'a: {x:1}\na: close()',
+            '{x: open()} & {x: close({y:1})}',
+            'a: b: open()\na: b: close({x:1})',
+        ]) {
+            Assert.match(says(src), /\.close/, src);
+        }
+    });
 });
 //# sourceMappingURL=conformance.test.js.map

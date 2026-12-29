@@ -164,7 +164,10 @@ const TERMS = {
       option(spread(v, whole)) + ' ' + whole
   },
   ConjunctVal: (v, whole) => {
-    fields(v, ['peg', 'written'])
+    fields(v, ['peg', 'written', 'clash'])
+    if (sealsApart(v)) {
+      refuse('open() and close() in two statements')
+    }
     return v.peg.map((x) => term(x, whole))
       .reduce((a, b) => '.meet ' + atom(a) + ' ' + atom(b))
   },
@@ -271,6 +274,16 @@ const TERMS = {
       list(v.peg.slice(from).map((s) => 'string' === typeof s ? '.text ' + leanString(s) :
         refuse('a variable in a path'))) + '⟩'
   },
+}
+
+// Whether `v` holds a bare `open()` and a `close` that no one meet writes.
+// Each acts, where in a `.meet` they clash, and the terms cannot say so.
+function sealsApart(v) {
+  const operands = (x) => 'ConjunctVal' === x.constructor.name ?
+    [x, ...x.peg.flatMap(operands)] : [x]
+  const held = operands(v)
+  return held.some((x) => 'OpenFuncVal' === x.constructor.name && 0 === x.peg.length) &&
+    held.some((x) => 'CloseFuncVal' === x.constructor.name) && !held.some((x) => null != x.clash)
 }
 
 const NAME = /^%(.+)@#\d+$/
