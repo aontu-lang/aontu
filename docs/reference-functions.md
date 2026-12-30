@@ -1,6 +1,6 @@
 # Functions reference
 
-aontu has 90 built-in functions and no user-defined ones. The name set
+aontu has 79 built-in functions and no user-defined ones. The name set
 is closed: `test/spec/signature.tsv` declares one line per built-in, both
 implementations carry a copy of that file inlined at build time, and a
 name the engine does not hold is refused while the document is parsed.
@@ -112,23 +112,25 @@ result another arm takes. Rows x2238 on of
 [`test/spec/def-call.tsv`](../test/spec/def-call.tsv) hold both engines
 to it.
 
-Arguments are checked at evaluation, after every argument has settled
-and before the function resolves. Each slot declares a value, written as
-a document writes one, and an argument has to be a value that
-[unifies](unification.md) with it. The signature gate walks the declared
-slots, stops at a rest slot, and reads only a slot whose mode is `value`
-and whose declared value only a scalar can meet: a scalar kind, a choice
-of scalar kinds, or one narrowed by a constraint. A slot whose declared
-value holds `any`, `map`, `list`, or `constraint` is skipped, and so is
-an argument that is absent, nil, or unsettled. What the gate admits is a
-concrete scalar that unifies with the declared value, so `number` admits
-every numeric leaf (a `path` value, and a value of a scalar type such as
-`semver` or `uri`, is its own kind and does not unify with `string`),
-while a scalar kind written in place of a value is refused. `string` is
-a non-empty string in a declaration as anywhere else, so a slot that
-also takes `""` declares `string & empty()`. A miss is `func_arg`, class
-`conflict`, and the message prints the whole declaration and names the
-slot by number and by name:
+Arguments are checked at evaluation, once every argument has settled.
+Each slot declares a value, written as a document writes one, and an
+argument has to be a value that [unifies](unification.md) with it.
+`string` is a non-empty string in a declaration as anywhere else, so a
+slot that also takes `""` declares `string & empty()`. The check walks
+the declared slots, stops at a rest slot, and reads only a slot whose
+mode is `value`. It skips a slot that declares `any`, and an argument
+that is absent, nil, or unsettled. When it asks depends on what the slot
+declares.
+
+A slot whose declared value only a scalar can meet is asked before the
+function resolves, by the signature gate. Such a value is a scalar kind,
+a choice of scalar kinds, or one narrowed by a constraint. What the gate
+admits is a concrete scalar that unifies with the declared value, so
+`number` admits every numeric leaf (a `path` value, and a value of a
+scalar type such as `semver` or `uri`, is its own kind and does not
+unify with `string`), while a scalar kind written in place of a value is
+refused. A miss is `func_arg`, class `conflict`, and the message prints
+the whole declaration and names the slot by number and by name:
 
 <!-- test: run -->
 ```sh
@@ -156,8 +158,8 @@ $ echo $?
 1
 ```
 
-`range` answers the same code for a count below zero, which fits
-`integer` and names no list:
+`range` declares its count as `(integer|biginteger) & min(0)`, so a
+count below zero does not unify with it either:
 
 <!-- test: run -->
 ```sh
@@ -202,11 +204,29 @@ $ echo $?
 The slots that take a name are listed under
 [Scalar kinds (types)](reference-language.md#scalar-kinds-types).
 
-Thirty-four names have a gated slot. The declaration alone would gate
-40: `key` is exempt by name and answers `key_level` for a bad argument,
-and `min`, `max`, `above`, `below`, and `mulof` are constraint atoms that
-never reach the gate, so a bad argument to one of those is
-`invalid-arg`. One
+Every other `value` slot, one whose declared value a map or a list can
+meet, is asked after the function has read its arguments, and only of a
+call that answered. The function's own reading comes first and keeps its
+own code: `sum("a")` is `aggregate_data` and not `func_arg`. Each
+function already refuses what its slots do not declare, so as the
+declarations stand this second check refuses nothing. It holds a
+function to its declaration: were a slot declared more narrowly than the
+function reads it, the declaration would decide.
+
+A constraint function never reaches the gate. It reads its arguments
+where it is built, asks the same question of each, and holds a miss
+until the constraint meets a value: `mulof` declares
+`number & above(0)`, so `mulof(0) & 4` is `invalid-arg`. A count is read
+differently, since `len`, `nof` and `contains` take a constraint as well
+as a number. The count is the meet of the value the slot declares,
+`integer & min(0)`, with what it is given, so `len(min(2))` is a length
+of at least two and `len(-1)` admits nothing
+([`len` semantics](reference-language.md#len-semantics)).
+
+Thirty-four names have a slot the gate reads. The declarations alone
+would give 43: `key` is exempt by name and answers `key_level` for a bad
+argument, and `min`, `max`, `above`, `below`, `mulof`, `len`, `nof` and
+`contains` are constraint functions. One
 further boundary sits inside `parse`, whose one-argument form is the
 constraint form and [meets](unification.md) its peer instead of
 resolving: so `parse(1)` is `mapval_no_gen` and `parse(1, "x")` is
@@ -531,8 +551,9 @@ The one name that answers `annotation` is `gen`, whose record rides
 the value it meets and is read where that value is generated:
 [Output options: `gen`](reference-language.md#output-options-gen). Its
 slot is declared `string & empty() | map`, which the signature gate
-skips, so `gen` reads the slot itself and answers `func_arg` for an
-argument that is neither text nor a map of concrete data.
+asks only once the function has read it, so `gen` reads the slot itself
+and answers `func_arg` for an argument that is neither text nor a map of
+concrete data.
 
 The algebra of the nineteen that answer `constraint`, including which
 pairs have a meet and what each one is refused for, is

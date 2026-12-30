@@ -8,6 +8,54 @@ each change affects.
 
 ## Unreleased
 
+### A built-in's argument is held to the value its slot declares
+
+Both engines. No answer changes, apart from the text of a `func_arg`
+message, which prints the declaration as the table now writes it and
+whose hint says what the check is.
+
+Each argument slot in
+[`test/spec/signature.tsv`](test/spec/signature.tsv) declares an aontu
+value, written as a document writes one, where it listed kind words. An
+argument has to be a settled value that unifies with it. `string` is a
+non-empty string in a declaration as anywhere in the language, so a slot
+that also takes `""` now declares `string & empty()`. Five slots declare
+more than a kind, each as its function already read it:
+
+| Slot | 0.77.1 | Now |
+|---|---|---|
+| the count of `len`, `nof` and `contains` | `number\|constraint` | `integer & min(0)` |
+| the divisor of `mulof` | `number` | `number & above(0)` |
+| the count of `range` | `integer\|biginteger` | `(integer\|biginteger) & min(0)` |
+
+The bounds and `neq` add `path` to what they declare, `path` adds text,
+and the record of `deprecate` is `any`. Each is what the function took.
+
+The engines hold every `value` slot to its declaration. The signature
+gate asks before a function runs where only a scalar can meet the
+declared value, as it did by kind. It now asks the other slots too, once
+the function has answered, so that each function's own refusal keeps its
+code. A constraint function asks where it reads its arguments, and the
+count of `len`, `nof` and `contains` starts from the value its slot
+declares.
+[How a call is checked](docs/reference-functions.md#how-a-call-is-checked)
+has the detail.
+
+A count still reads a number as the count it equals, whatever its kind:
+`len(2.0)` and `len(0d2)` are the count 2, though neither unifies with
+`integer`. Refusing them would change what documents mean, and is not
+done here.
+
+Each engine reads the table with a line reader, where it used a grammar.
+A line is plain ASCII, at most 400 characters, and renders back to
+itself.
+
+Rows: none move. Two fixtures are new,
+`test/spec/files/signature-values.txt` and
+`test/spec/files/signature-trials.txt`. They hold what each declared
+value is and what it answers 35 arguments, and
+`node admin/scripts/sig-fixtures.cjs` writes them from both engines.
+
 ### The Lean definition becomes a specification
 
 No answer of either engine changes. The text under `spec/` was a

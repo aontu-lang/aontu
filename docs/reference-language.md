@@ -4861,7 +4861,8 @@ $ echo $?
 
 A count below zero names no list, and `range` refuses it as
 `func_arg`, the code the signature gate answers for a count that isn't
-an integer, such as `1.5`, `"3"` or a kind. A default count is its
+an integer, such as `1.5`, `"3"` or a kind: the slot declares
+`(integer|biginteger) & min(0)`, and neither unifies with it. A default count is its
 value, so `range(*2)` is `[0, 1]`, and a choice whose arms differ, such
 as `*2 | integer`, is `func_arg` too. A call with no count, or with two, is
 `func_arity`. `range` takes no start and no step: a list from `a` is
@@ -9864,9 +9865,11 @@ domain fixed by the peer:
 
 Its argument is any integer-domain constraint: `len(3)` means exactly
 3; `len(min(2) & max(5))` means between 2 and 5. Every argument meets
-`integer & min(0)` (a count is a non-negative whole number) which is
-what makes `len(max(-1))` and `len(1.5)` empty on their own, and what
-canon renders.
+`integer & min(0)` (a count is a non-negative whole number), the value
+the slot declares, which is what makes `len(max(-1))` and `len(1.5)`
+empty on their own, and what canon renders. A number is read as the
+count it equals, whatever its kind: `len(2.0)` admits what `len(2)`
+admits.
 
 Like every other atom's argument, it **residuates** until it settles:
 `len($.n)` waits for `$.n`, then checks the count. Only
