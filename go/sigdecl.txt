@@ -26,6 +26,11 @@
 # `string` is a non-empty string, as anywhere in the language, so a slot
 # that also takes "" declares `string & empty()`.
 #
+# A slot that declares kinds alone is checked by comparing kinds. One
+# that declares more is checked by unifying its value with the argument
+# at each call, which costs more, and several times more again where the
+# value is a choice.
+#
 # A count (`len`, `nof`, `contains`) takes a constraint as well as a
 # number, and is the meet of what it is given with the value its slot
 # declares: `len(min(2))` is `integer & min(2)`. A number is read as the
