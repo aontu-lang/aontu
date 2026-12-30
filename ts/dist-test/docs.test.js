@@ -950,11 +950,12 @@ styleDescribe('docs-style', () => {
         Assert.deepEqual(hits, [], `emoji are not used in documentation:\n${hits.join('\n')}`);
     });
     const INTERNAL_REFS = [
-        [/\bADR-\d+\b/g, 'a decision record'],
-        // The bare prose form. `ADR` names a record the reader cannot
+        [/\b[AL]DR-\d+\b/g, 'a decision record'],
+        // The bare prose form. `ADR` or `LDR` names a record the reader cannot
         // open, whether or not a number follows it.
-        [/\b(?:the|an|this|that) ADR\b/gi, 'a decision record'],
+        [/\b(?:the|an|this|that) [AL]DR\b/gi, 'a decision record'],
         [/\bADR\.md\b/g, 'ADR.md'],
+        [/\bLDR\.md\b/g, 'LDR.md'],
         [/capability-review/g, 'the capability review'],
         [/\bG\d+ phase \d+\b/g, 'a capability-review phase'],
         // A design note is cited by the bare relative href the pages once
@@ -1148,6 +1149,8 @@ styleDescribe('docs-style', () => {
         claim(!phase('Nothing landed yet'), 'the lower-case word is ordinary prose');
         claim(cites('sugar removed in G8 phase 4'), 'a capability-review phase');
         claim(cites('ADR-101 holds the definition'), 'a numbered decision record');
+        claim(cites('LDR-101 holds the principle'), 'a numbered language decision record');
+        claim(cites('[the record](../LDR.md)'), 'the language decision record');
         claim(!cites('a G8 grammar'), 'a phase needs its number');
         claim(cites('the steps in admin/scripts'), 'the admin folder');
         claim(cites('[the gate](../admin/scripts/comment-gate.cjs)'), 'the admin folder climbed to from a page');
