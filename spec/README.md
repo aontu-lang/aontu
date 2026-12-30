@@ -12,7 +12,8 @@ implementations are [`ts/`](../ts/) and [`go/`](../go/).
 The [language reference](../docs/reference-language.md) states the same
 rules in prose, with examples. The specification is normative wherever it
 has a rule ([ADR-101](../ADR.md)), and the reference speaks where it has
-none.
+none. A principle of design that several rules follow is recorded in
+[`LDR.md`](../LDR.md), which states no rule itself.
 
 ## How to read a rule
 
@@ -208,8 +209,21 @@ defect. The row stays unchecked until then. These are known:
 | `dep: relate() & path(..a)` | an error, as the language reference says | `{"dep": "..a"}` |
 | `x: maybe(1 + $.zz)` | `{}` | an error: `maybe` forgives no `+` |
 | `y: $.x.a` beside `x: $.k + 1` and `k: integer`, under `vet` | an error, as the language reference says | incomplete: `y` waits with `x` |
+| `a: len(-1)` under `vet`, and likewise `nof(-1, c)`, `contains(c, -1)` and `mulof(0)` | `invalid` beside data, `incomplete` without | an error: nothing satisfies the constraint |
+| `a: mulof(0) \| 5` | an error | `{"a": 5}`: an arm that nothing satisfies drops out |
+| `a?: mulof(0)` | `{}` | an error |
+| `%T = index(0)` beside `x: ["a", %T]` | `{"x": ["a", 1]}`, as the language reference says | an error: the body is also read at the name's own place, which is no position |
+| `%T = outer(0)` beside `x: 1` | an error, though `%T = _` stands | `{"x": 1}` |
+| `x: $.xs.$n` beside `xs: [10, 20]`, with `$n` bound to `1` | `x` is `20`, as the language reference says | an error: only a text spells a step |
+| `x: $.xs.1` beside `xs: [1, maybe($.zz), 3]` | `x` is left out: an absent element keeps its position, as the rows of `ref.tsv` say | `x` is `3`: an absent element holds no position, as the language reference says |
+| `x: pick([[9, 8]], "01")` | `{"x": [8]}` | an error: a list's keys are its positions in plain decimal |
+| `y: pick([[1, 2]], $.i)` beside `i: integer`, under `vet` | an error, whatever the data | the call waits for `i`, so `{"i": 1}` is `valid` |
 
-The last two come from reading the rules, and no proof backs them yet.
+No proof backs the `maybe` row or the `y: $.x.a` row yet: they come from
+reading the rules. In the last four rows a proof covers the step that
+decides the answer, and the document's answer is read from there: the path
+reads as nothing, the path reads as `3`, no list has a member at `"01"`, and
+a like call, `pick([2, 1], $.i)`, waits.
 
 ## Build and run
 

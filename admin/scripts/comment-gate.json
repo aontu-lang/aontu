@@ -30,5 +30,8 @@
     "out",
     ".git"
   ],
-  "decisions": "ADR.md"
+  "decisions": [
+    "ADR.md",
+    "LDR.md"
+  ]
 }

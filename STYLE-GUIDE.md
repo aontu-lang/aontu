@@ -122,13 +122,13 @@ published:
 | Set | Files | Audience |
 |---|---|---|
 | Published | `index.md`, `tutorial*.md`, `unification.md`, `reference-*.md`, `trust.md`, `lsp.md`, `use-cases.md`, `how-to/*.md`, the use-case READMEs, `test/system/README.md` and each system's README and `doc/*.md` | anyone using aontu |
-| Internal | `ADR.md`, `sketch/`, `sketch/capability-review/`, `admin/`, `DIVERGENCE.md`, `AGENTS.md`, `use-cases/BUGS.md`, `use-cases/REVIEW.md`, `shared-spec.md`, `test-coverage.md`, `release-and-tag.md` | contributors |
+| Internal | `ADR.md`, `LDR.md`, `sketch/`, `sketch/capability-review/`, `admin/`, `DIVERGENCE.md`, `AGENTS.md`, `use-cases/BUGS.md`, `use-cases/REVIEW.md`, `shared-spec.md`, `test-coverage.md`, `release-and-tag.md` | contributors |
 
 **A published page never cites an internal one.** Not as a link, not
-as a parenthetical, not as a bare token. `(ADR-104)` after a rule tells
-a reader nothing they can act on: the decision record argues a choice
-already made, and the rule it decided is what the page is for. State
-the rule and stop.
+as a parenthetical, not as a bare token. `(ADR-104)` after a rule, or
+a number from `LDR.md`, tells a reader nothing they can act on: the
+decision record argues a choice already made, and the rule it decided
+is what the page is for. State the rule and stop.
 
 This runs both ways. A published page may not carry the project's own
 history either: what a figure used to say, which release moved it,

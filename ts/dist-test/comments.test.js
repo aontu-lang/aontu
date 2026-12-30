@@ -86,7 +86,7 @@ function render(findings) {
         Assert.ok(files.every((f) => /\.(ts|go|rs|aontu)$/.test(f)), 'a non-source file is gated');
         Assert.ok(!files.some((f) => f.startsWith('ts/dist')), 'build output gated');
         const config = JSON.parse(Fs.readFileSync(Path.join(GATE, 'comment-gate.json'), 'utf8'));
-        for (const listed of [...config.generated, ...config.fixtures, config.decisions]) {
+        for (const listed of [...config.generated, ...config.fixtures, ...config.decisions]) {
             Assert.ok(Fs.existsSync(Path.join(REPO, listed)), `listed and gone: ${listed}`);
         }
     });
@@ -125,6 +125,20 @@ function render(findings) {
         Assert.deepEqual(model.findings, []);
         Assert.equal(model.words, 2);
         Assert.throws(() => gate.checkText('ts/scripts/test.cjs', '// x\n'), /not source in comment-gate.json/);
+    });
+    (0, node_test_1.test)('decisions', () => {
+        const stale = (cited) => gate.checkText('ts/src/probe.ts', `// Kept by ${cited}.\nconst a = 1\n`)
+            .findings.map((f) => [f.rule, f.detail]);
+        Assert.deepEqual(stale('ADR-101'), []);
+        Assert.deepEqual(stale('ADR-999'), [['stale-adr', 'ADR-999']]);
+        Assert.deepEqual(stale('LDR-999'), [['stale-adr', 'LDR-999']]);
+        // Read from text: LDR.md may hold no entry to cite.
+        const record = '# Record\n\nLDR-103\n\n## LDR-101 — A\n\n## ADR-102 — B\n';
+        Assert.deepEqual(gate.decisionIds('LDR.md', record), ['LDR-101']);
+        const ldr = Fs.readFileSync(Path.join(REPO, 'LDR.md'), 'utf8');
+        for (const id of gate.decisionIds('LDR.md', ldr)) {
+            Assert.deepEqual(stale(id), [], id);
+        }
     });
     (0, node_test_1.test)('exempt', () => {
         const source = [

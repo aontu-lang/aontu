@@ -7,7 +7,7 @@ const Path = require('node:path')
 const REPO = Path.join(__dirname, '..', '..')
 
 const CONFIG = {
-  trees: {}, generated: [], fixtures: [], skip: [], decisions: 'ADR.md',
+  trees: {}, generated: [], fixtures: [], skip: [], decisions: ['ADR.md'],
   ...JSON.parse(Fs.readFileSync(Path.join(__dirname, 'comment-gate.json'), 'utf8')),
 }
 
@@ -76,7 +76,9 @@ for (const exts of [CONFIG.source, ...Object.values(CONFIG.trees)]) {
 }
 const PATH_RE = new RegExp(
   `\\b((?:[\\w.-]+\\/)+[\\w.-]+\\.(?:${[...PATH_EXTS].join('|')}))\\b`, 'g')
-const ADR_RE = /\bADR-(\d+)\b/g
+// A record's entries are cited by its file name: ADR.md holds ADR-<n>.
+const PREFIXES = CONFIG.decisions.map((record) => Path.basename(record, '.md'))
+const DECISION_RE = new RegExp(`\\b(?:${PREFIXES.join('|')})-\\d+\\b`, 'g')
 const SYMBOL_RE = /`([A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*)(?:\(\))?`/g
 
 const CODE_SHAPED_RE =
@@ -298,14 +300,21 @@ function symbols() {
 }
 
 
-let adrIndex = null
+// The entries a record holds, each a heading that carries its number.
+function decisionIds(record, text) {
+  const prefix = Path.basename(record, '.md')
+  return [...text.matchAll(new RegExp(`^#+\\s+(${prefix}-\\d+)\\b`, 'gm'))]
+    .map((m) => m[1])
+}
 
-function adrs() {
-  if (adrIndex) return adrIndex
-  adrIndex = new Set()
-  const text = Fs.readFileSync(Path.join(REPO, CONFIG.decisions), 'utf8')
-  for (const m of text.matchAll(/^#+\s+ADR-(\d+)\b/gm)) adrIndex.add(m[1])
-  return adrIndex
+
+let decisionIndex = null
+
+function decisions() {
+  if (decisionIndex) return decisionIndex
+  decisionIndex = new Set(CONFIG.decisions.flatMap((record) =>
+    decisionIds(record, Fs.readFileSync(Path.join(REPO, record), 'utf8'))))
+  return decisionIndex
 }
 
 
@@ -381,8 +390,8 @@ function checkText(file, text, opts = {}) {
       if (!resolves(m[1], file)) add(block, 'stale-path', m[1])
     }
 
-    for (const m of body.matchAll(ADR_RE)) {
-      if (!adrs().has(m[1])) add(block, 'stale-adr', m[0])
+    for (const m of body.matchAll(DECISION_RE)) {
+      if (!decisions().has(m[0])) add(block, 'stale-adr', m[0])
     }
 
     if (!opts.skipSymbols) {
@@ -458,7 +467,7 @@ function totals(reports) {
 
 module.exports = {
   sourceFiles, checkFile, checkText, checkAll, totals, lex, blocks, prose,
-  repoPath, MAX_BLOCK_LINES, MAX_DENSITY,
+  decisionIds, repoPath, MAX_BLOCK_LINES, MAX_DENSITY,
 }
 
 
