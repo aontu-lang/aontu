@@ -9,6 +9,7 @@ const node_assert_1 = __importDefault(require("node:assert"));
 const node_fs_1 = __importDefault(require("node:fs"));
 const node_path_1 = __importDefault(require("node:path"));
 const aontu_1 = require("../dist/aontu");
+const redeclare_1 = require("./redeclare");
 const ATOMS = node_fs_1.default
     .readFileSync(node_path_1.default.join(__dirname, '..', '..', 'test', 'spec', 'files', 'constraint-atoms.txt'), 'utf8')
     .split('\n')
@@ -24,6 +25,10 @@ function obs(src) {
         const errs = 'function' === typeof e?.errs ? e.errs() : [];
         return 'ERR:' + (errs[0]?.why ?? 'unknown');
     }
+}
+// Why a call refuses its own arguments, if it does.
+function why(src) {
+    return new aontu_1.Aontu().unify('x: ' + src).peg.x.invalid;
 }
 (0, node_test_1.describe)('constraint-laws', () => {
     // a & b == b & a
@@ -62,6 +67,64 @@ function obs(src) {
                 }
                 node_assert_1.default.strictEqual(obs(c1), c1, `convergence: ${a} & ${b}`);
             }
+        }
+    });
+    // Each value slot of an atom takes what its declaration takes.
+    (0, node_test_1.test)('an-atom-reads-its-slot-by-declaration', () => {
+        const cases = [
+            ['unique(projector k?: string & re("z")) : constraint', 'unique("a")', 'unique("z")'],
+            ['must(trial c: any, text msg: string & re("z")) : constraint', 'must(1, "a")', 'must(1, "z")'],
+            ['re(text p: string & neq("a")) : constraint', 're("a")', 're("z")'],
+            ['format(text g: string & re("time")) : constraint', 'format("date")', 'format("time")'],
+            ['min(n: integer) : constraint', 'min("a")', 'min(1)'],
+            ['max(n: integer) : constraint', 'max(1.5)', 'max(1)'],
+            ['above(n: integer) : constraint', 'above(1.5)', 'above(1)'],
+            ['below(n: integer) : constraint', 'below(1.5)', 'below(1)'],
+            ['neq(...vals: integer) : constraint', 'neq(1, 1.5)', 'neq(1, 2)'],
+            ['mulof(n: number & above(2)) : constraint', 'mulof(2)', 'mulof(3)'],
+        ];
+        for (const [line, off, on] of cases) {
+            node_assert_1.default.strictEqual(why(off), undefined, off);
+            (0, redeclare_1.redeclare)(line, () => {
+                node_assert_1.default.strictEqual(why(off), 'invalid-arg', off);
+                node_assert_1.default.strictEqual(why(on), undefined, on);
+            });
+        }
+        for (const src of ['mulof(0)', 'mulof(-1)', 'mulof("a")', 'neq(1, "a")', 'neq(1, true)',
+            'min(true)', 're(1)', 'must(1, 2)', 'unique(1)', 'format(1)']) {
+            node_assert_1.default.strictEqual(why(src), 'invalid-arg', src);
+        }
+        for (const src of ['unique(string)', 'format(date)']) {
+            node_assert_1.default.strictEqual(why(src), 'name_kind', src);
+        }
+    });
+    // A count is the meet of its argument and what its slot declares.
+    (0, node_test_1.test)('a-count-starts-from-its-declaration', () => {
+        const G = (src) => new aontu_1.Aontu().generate('x: ' + src).x;
+        const counts = [
+            ['len(n: integer & min(1)) : constraint', 'len(0) & ""', 'len(min(2)) & "abc"', 'abc'],
+            ['nof(n: integer & min(1), ...c: (trial any)) : constraint',
+                'nof(0, integer) & "a"', 'nof(1, integer) & 2', 2],
+            ['contains(trial c: any, n?: integer & min(1)) : constraint',
+                'contains(1, 0) & [2]', 'contains(1) & [1, 2]', [1, 2]],
+        ];
+        for (const [line, off, on, want] of counts) {
+            node_assert_1.default.doesNotThrow(() => G(off), off);
+            node_assert_1.default.deepStrictEqual(G(on), want);
+            (0, redeclare_1.redeclare)(line, () => {
+                node_assert_1.default.throws(() => G(off), /constraint/, off);
+                node_assert_1.default.deepStrictEqual(G(on), want);
+            });
+        }
+        node_assert_1.default.strictEqual(G('len(0) & ""'), '');
+        for (const two of ['2.0', '0d2', 'min(2)']) {
+            node_assert_1.default.strictEqual(G('len(' + two + ') & "ab"'), 'ab');
+        }
+        for (const [src, code] of [['len(-1)', 'constraint'], ['len(2.5)', 'constraint'],
+            ['nof(-1, 1)', 'constraint'], ['contains(1, -1)', 'constraint'], ['len("a")', 'invalid-arg'],
+            ['len(string)', 'invalid-arg'], ['nof("a", 1)', 'invalid-arg'],
+            ['contains(1, "a")', 'invalid-arg']]) {
+            node_assert_1.default.strictEqual(why(src), code, src);
         }
     });
 });

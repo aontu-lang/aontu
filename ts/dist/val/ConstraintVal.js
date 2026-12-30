@@ -28,6 +28,7 @@ const IntegerVal_1 = require("./IntegerVal");
 const StringVal_1 = require("./StringVal");
 const err_1 = require("../err");
 const siggate_1 = require("../siggate");
+const sigval_1 = require("../sigval");
 const formatgrammar_1 = require("../formatgrammar");
 const encode_1 = require("../encode");
 const scalartype_1 = require("../scalartype");
@@ -503,7 +504,7 @@ class ConstraintVal extends FeatureVal_1.FeatureVal {
                 this.uniq = true;
                 return;
             }
-            if (1 !== args.length || !stringLeaf(args[0])) {
+            if (1 !== args.length || !(0, sigval_1.sigFits)('unique', 0, args[0])) {
                 return bad((0, siggate_1.namesKind)('unique', 0, args[0]) ? 'name_kind' : 'invalid-arg');
             }
             this.uniqBy = [args[0].peg];
@@ -513,7 +514,7 @@ class ConstraintVal extends FeatureVal_1.FeatureVal {
             if (2 !== args.length) {
                 return bad('arg');
             }
-            if (!stringLeaf(args[1])) {
+            if (!(0, sigval_1.sigFits)('must', 1, args[1])) {
                 return bad('invalid-arg');
             }
             // Below the top only a conflict's nil refuses: a written one stands (ruling 54).
@@ -531,7 +532,7 @@ class ConstraintVal extends FeatureVal_1.FeatureVal {
             if (null == arg) {
                 return bad('invalid-arg');
             }
-            const count = meetCount(countBase(), arg);
+            const count = meetCount(countBase('nof', 0), arg);
             if (stateEmpty(count)) {
                 return bad('constraint');
             }
@@ -547,7 +548,7 @@ class ConstraintVal extends FeatureVal_1.FeatureVal {
             if (null == arg) {
                 return bad('invalid-arg');
             }
-            const count = meetCount(countBase(), arg);
+            const count = meetCount(countBase('contains', 1), arg);
             if (stateEmpty(count)) {
                 return bad('constraint');
             }
@@ -570,9 +571,9 @@ class ConstraintVal extends FeatureVal_1.FeatureVal {
                 return bad('arg');
             }
             let domain = undefined;
-            for (const a of args) {
-                const d = leafDomain(a);
-                if (null == d || (null != domain && d !== domain)) {
+            for (let i = 0; i < args.length; i++) {
+                const d = leafDomain(args[i]);
+                if (!(0, sigval_1.sigFits)('neq', i, args[i]) || (null != domain && d !== domain)) {
                     return bad('invalid-arg');
                 }
                 domain = d;
@@ -586,7 +587,7 @@ class ConstraintVal extends FeatureVal_1.FeatureVal {
         }
         const a = args[0];
         if ('mulof' === atom) {
-            if (!numericLeaf(a) || (0, numcmp_1.scaledOfShown)(a).unscaled <= 0n) {
+            if (!(0, sigval_1.sigFits)('mulof', 0, a)) {
                 return bad('invalid-arg');
             }
             this.domain = 'number';
@@ -597,7 +598,7 @@ class ConstraintVal extends FeatureVal_1.FeatureVal {
         // pattern is a membership test, so it takes the string domain
         // outright rather than inferring a domain from the argument's leaf.
         if ('re' === atom) {
-            if (!stringLeaf(a)) {
+            if (!(0, sigval_1.sigFits)('re', 0, a)) {
                 return bad('invalid-arg');
             }
             const src = a.peg;
@@ -612,7 +613,7 @@ class ConstraintVal extends FeatureVal_1.FeatureVal {
         }
         // A committed name or a grammar, read and checked once (ADR-105).
         if ('format' === atom) {
-            if (!stringLeaf(a)) {
+            if (!(0, sigval_1.sigFits)('format', 0, a)) {
                 return bad((0, siggate_1.namesKind)('format', 0, a) ? 'name_kind' : 'invalid-arg');
             }
             const src = a.peg;
@@ -630,7 +631,7 @@ class ConstraintVal extends FeatureVal_1.FeatureVal {
             if (null == arg) {
                 return bad('invalid-arg');
             }
-            const inner = meetCount(countBase(), arg);
+            const inner = meetCount(countBase('len', 0), arg);
             this.count = inner;
             this.sites = true === a.isConstraint ? a.sites : this.sites;
             // `len(min(5)&max(3))` is unsatisfiable with no peer in sight, so
@@ -640,11 +641,10 @@ class ConstraintVal extends FeatureVal_1.FeatureVal {
             }
             return;
         }
-        const domain = leafDomain(a);
-        if (null == domain) {
+        if (!(0, sigval_1.sigFits)(atom, 0, a)) {
             return bad('invalid-arg');
         }
-        this.domain = domain;
+        this.domain = leafDomain(a);
         const open = 'above' === atom || 'below' === atom;
         const bound = { v: a, open };
         if ('min' === atom || 'above' === atom) {
@@ -1961,18 +1961,10 @@ function stateEmpty(s) {
     }
     return false;
 }
-function countBase() {
-    return {
-        domain: 'number',
-        kind: ScalarKindVal_1.Integer,
-        lo: { v: countVal(0), open: false },
-        neqs: [],
-        res: [],
-        musts: [],
-        // A COUNT is a number, and a number has no members to be distinct.
-        uniq: false,
-        uniqBy: [],
-    };
+// What a count slot declares, as a state of its own.
+function countBase(atom, slot) {
+    const decl = (0, sigval_1.sigDecl)(atom, slot);
+    return countArgState(decl.val);
 }
 // A count as a Val, so the count residual can be applied by exactly the
 // same membership function as any other numeric residual.
@@ -1982,8 +1974,7 @@ function countVal(n) {
 function meetCount(a, b) {
     return {
         domain: 'number',
-        // `a` is always a countBase()-seeded residual, so its kind is
-        // always Integer — there is no kindless side to fall back from.
+        // `a` starts from the declared count, whose kind stands.
         kind: a.kind,
         lo: tighter('number', a.lo, b.lo, true),
         hi: tighter('number', a.hi, b.hi, false),
@@ -2204,7 +2195,7 @@ function pendingNof(pending) {
     const arg = 'nof' === pending?.atom && true === pending.args[0]?.done ?
         countArgState(pending.args[0]) : undefined;
     return undefined === arg ? undefined :
-        { count: meetCount(countBase(), arg), cs: canonSorted(pending.args.slice(1)) };
+        { count: meetCount(countBase('nof', 0), arg), cs: canonSorted(pending.args.slice(1)) };
 }
 class UniqueConstraintVal extends ConstraintVal {
     constructor(spec, ctx) {

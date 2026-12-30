@@ -716,15 +716,14 @@ func makeConstraint(atom string, args []Val, sp int) *ConstraintVal {
 			c.uniq = true
 			return c
 		}
-		sv, ok := args[0].(*ScalarVal)
-		if 1 != len(args) || !ok || sv.kind != KindString {
+		if 1 != len(args) || !sigFits(atom, 0, args[0]) {
 			c.invalid = "invalid-arg"
 			if 1 == len(args) && namesKind("unique", 0, args[0]) {
 				c.invalid = "name_kind"
 			}
 			return c
 		}
-		c.uniqBy = []string{sv.peg.(string)}
+		c.uniqBy = []string{args[0].(*ScalarVal).peg.(string)}
 		return c
 	}
 
@@ -732,10 +731,7 @@ func makeConstraint(atom string, args []Val, sp int) *ConstraintVal {
 		if 2 != len(args) { //coverage:ignore parse-time arity guarantees two; see above
 			return bad("arg")
 		}
-		msv, md := orderableScalar(args[1])
-		if nil == msv || "string" != md || KindPath == msv.kind {
-			// A message is a plain string, never a path (the TS twin's
-			// stringLeaf test is strict).
+		if !sigFits(atom, 1, args[1]) {
 			return bad("invalid-arg")
 		}
 		// Below the top only a conflict's nil refuses: a written one stands (ruling 54).
@@ -745,7 +741,7 @@ func makeConstraint(atom string, args []Val, sp int) *ConstraintVal {
 		// (An effectful argument is refused at construction, above: by
 		// the time this arm sees a settled `move($.b)` the move has
 		// already run.)
-		c.musts = []constraintMust{{v: args[0], msg: msv}}
+		c.musts = []constraintMust{{v: args[0], msg: args[1].(*ScalarVal)}}
 		return c
 	}
 
@@ -754,7 +750,7 @@ func makeConstraint(atom string, args []Val, sp int) *ConstraintVal {
 		if nil == arg {
 			return bad("invalid-arg")
 		}
-		count := meetCount(countBase(), arg)
+		count := meetCount(countBase(atom, 0), arg)
 		if stateEmpty(count) {
 			return bad("constraint")
 		}
@@ -770,7 +766,7 @@ func makeConstraint(atom string, args []Val, sp int) *ConstraintVal {
 		if nil == arg {
 			return bad("invalid-arg")
 		}
-		count := meetCount(countBase(), arg)
+		count := meetCount(countBase(atom, 1), arg)
 		if stateEmpty(count) {
 			return bad("constraint")
 		}
@@ -814,9 +810,9 @@ func makeConstraint(atom string, args []Val, sp int) *ConstraintVal {
 		// The domain settles only once every argument agrees, so an
 		// invalid call leaves none behind: its canon is the TS twin's.
 		domain := ""
-		for _, a := range args {
+		for i, a := range args {
 			sv, d := orderableScalar(a)
-			if nil == sv || ("" != domain && d != domain) {
+			if !sigFits(atom, i, a) || ("" != domain && d != domain) {
 				return bad("invalid-arg")
 			}
 			domain = d
@@ -832,12 +828,11 @@ func makeConstraint(atom string, args []Val, sp int) *ConstraintVal {
 	}
 
 	if "mulof" == atom {
-		sv, d := orderableScalar(args[0])
-		if nil == sv || "number" != d || 0 >= scaledOfShown(sv).unscaled.Sign() {
+		if !sigFits(atom, 0, args[0]) {
 			return bad("invalid-arg")
 		}
 		c.domain = "number"
-		c.mults = []*ScalarVal{sv}
+		c.mults = []*ScalarVal{args[0].(*ScalarVal)}
 		return c
 	}
 
@@ -845,12 +840,10 @@ func makeConstraint(atom string, args []Val, sp int) *ConstraintVal {
 	// pattern is a membership test, so it takes the string domain
 	// outright rather than inferring a domain from the argument's leaf.
 	if "re" == atom {
-		psv, pd := orderableScalar(args[0])
-		if nil == psv || "string" != pd || KindPath == psv.kind {
-			// A pattern is text, never a path (the TS twin's stringLeaf
-			// test is strict), exactly as the must() message below.
+		if !sigFits(atom, 0, args[0]) {
 			return bad("invalid-arg")
 		}
+		psv := args[0].(*ScalarVal)
 		src := psv.peg.(string)
 		prog, why := compilePattern(src, "aontu")
 		if nil == prog {
@@ -865,13 +858,13 @@ func makeConstraint(atom string, args []Val, sp int) *ConstraintVal {
 
 	// A committed name or a grammar, read and checked once (ADR-105).
 	if "format" == atom {
-		psv, pd := orderableScalar(args[0])
-		if nil == psv || "string" != pd || KindPath == psv.kind {
+		if !sigFits(atom, 0, args[0]) {
 			if namesKind("format", 0, args[0]) {
 				return bad("name_kind")
 			}
 			return bad("invalid-arg")
 		}
+		psv := args[0].(*ScalarVal)
 		src := psv.peg.(string)
 		name, gs, code, why := formatOf(src)
 		if "" != code {
@@ -888,7 +881,7 @@ func makeConstraint(atom string, args []Val, sp int) *ConstraintVal {
 		if nil == arg {
 			return bad("invalid-arg")
 		}
-		inner := meetCount(countBase(), arg)
+		inner := meetCount(countBase(atom, 0), arg)
 		c.count = inner
 		// Its bounds were written as calls of their own.
 		if cv, ok := args[0].(*ConstraintVal); ok {
@@ -902,10 +895,10 @@ func makeConstraint(atom string, args []Val, sp int) *ConstraintVal {
 		return c
 	}
 
-	sv, d := orderableScalar(args[0])
-	if nil == sv {
+	if !sigFits(atom, 0, args[0]) {
 		return bad("invalid-arg")
 	}
+	sv, d := orderableScalar(args[0])
 	c.domain = d
 
 	open := "above" == atom || "below" == atom
@@ -2318,7 +2311,7 @@ func pendingNof(p *constraintPending) (constraintNof, bool) {
 	if nil == arg {
 		return constraintNof{}, false
 	}
-	return constraintNof{count: meetCount(countBase(), arg), cs: canonSorted(p.args[1:])}, true
+	return constraintNof{count: meetCount(countBase("nof", 0), arg), cs: canonSorted(p.args[1:])}, true
 }
 
 // coverArg settles a cover record of rest() member by member, each a
@@ -2777,12 +2770,9 @@ func stateEmpty(s *ConstraintVal) bool {
 	return false
 }
 
-func countBase() *ConstraintVal {
-	return &ConstraintVal{
-		domain: "number",
-		kind:   KindInteger,
-		lo:     &constraintBound{v: countVal(0), open: false},
-	}
+// countBase is what a count slot declares, as a state of its own.
+func countBase(atom string, slot int) *ConstraintVal {
+	return countArgState(sigDecl(atom, slot).val)
 }
 
 // countVal renders a count as a Val, so the count residual can be
