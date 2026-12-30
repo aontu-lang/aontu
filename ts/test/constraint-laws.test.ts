@@ -7,6 +7,7 @@ import Fs from 'node:fs'
 import Path from 'node:path'
 
 import { Aontu } from '../dist/aontu'
+import { jsonSchema } from '../dist/jsonschema'
 
 import { redeclare } from './redeclare'
 
@@ -146,6 +147,12 @@ describe('constraint-laws', () => {
         Assert.deepStrictEqual(G(on), want)
       })
     }
+
+    // A count that waits on its branches is read where a schema is exported.
+    const waits = '%d_r = { n?: number }\na?: [&: nof(max(1), string, %d_r)]'
+    const items = () => Object.keys((jsonSchema(waits).schema as any).properties.a.items)
+    Assert.deepStrictEqual(items(), [])
+    redeclare(counts[1][0], () => Assert.deepStrictEqual(items(), ['oneOf']))
 
     Assert.strictEqual(G('len(0) & ""'), '')
     for (const two of ['2.0', '0d2', 'min(2)']) {

@@ -287,6 +287,25 @@ describe('sig', () => {
   })
 
 
+  test('only-a-call-that-answered-is-asked', () => {
+    const codes = (src: string) => {
+      const err: any[] = []
+      new Aontu().generate(src, { err, collect: true })
+      return err.map((e) => e.why)
+    }
+    expect(codes('x: sum("a")')).equal(['aggregate_data'])
+    expect(codes('x: file(5)')).equal(['invalid-arg'])
+    expect(codes('x: nom("a", 5)')).equal(['invalid-arg'])
+
+    const waits = 's: {a: {kind: sqs}}\nx: emit($.s, [{match: kind: sqs, body: [$.w]}])\n' +
+      'w: each($.q, _)\nq: list'
+    expect(codes(waits)).equal(['each_data'])
+    redeclare('emit(s: list, template t: map|list) : list', () => {
+      expect(codes(waits)).equal(['each_data', 'func_arg'])
+    })
+  })
+
+
   // The gate lets a preference and a constraint by, so range reads them itself.
   test('range-refuses-what-the-gate-does-not-see', () => {
     const G = (src: string) => new Aontu().generate('x: ' + src).x

@@ -144,7 +144,7 @@ func TestConstraintDivisorIsANumberAboveZero(t *testing.T) {
 }
 
 func TestConstraintCountStartsFromItsDeclaration(t *testing.T) {
-	obs := func(want map[string]string) {
+	obs := func(t *testing.T, want map[string]string) {
 		t.Helper()
 		for src, w := range want {
 			out, err := New().Generate("x: " + src)
@@ -171,12 +171,23 @@ func TestConstraintCountStartsFromItsDeclaration(t *testing.T) {
 		"nof(true, 1, 2) & 1":   "ERR:invalid-arg",
 		"contains(1, {}) & [1]": "ERR:invalid-arg",
 	}
-	obs(either)
-	obs(map[string]string{
+	wide := map[string]string{
 		`len(0) & ""`:          `{"x":""}`,
 		"nof(0, 1, 2) & 3":     `{"x":3}`,
 		"contains(1, 0) & [2]": `{"x":[2]}`,
-	})
+	}
+	obs(t, either)
+	obs(t, wide)
+
+	// A count that waits on its branches is read where a schema is exported.
+	waits := "%d_r = { n?: number }\na?: [&: nof(max(1), string, %d_r)]"
+	items := func() string {
+		raw, _ := json.Marshal(New().JSONSchema(waits, "$.a").Schema["items"])
+		return string(raw)
+	}
+	if got := items(); "{}" != got {
+		t.Errorf("a waiting count by the table's own line: %s", got)
+	}
 
 	held := func() string {
 		out := ""
@@ -187,18 +198,28 @@ func TestConstraintCountStartsFromItsDeclaration(t *testing.T) {
 		return out
 	}
 	before := held()
-	obs(either)
+	obs(t, either)
 	if after := held(); before != after {
 		t.Errorf("a count changes what its slot declares: %s, was %s", after, before)
 	}
 
-	sigRedeclare(t, "len(n: integer & min(1)) : constraint")
-	sigRedeclare(t, "nof(n: integer & min(1), ...c: (trial any)) : constraint")
-	sigRedeclare(t, "contains(trial c: any, n?: integer & min(1)) : constraint")
-	obs(either)
-	obs(map[string]string{
-		`len(0) & ""`:          "ERR:constraint",
-		"nof(0, 1, 2) & 3":     "ERR:constraint",
-		"contains(1, 0) & [2]": "ERR:constraint",
-	})
+	for line, off := range map[string]string{
+		"len(n: integer & min(1)) : constraint":                     `len(0) & ""`,
+		"nof(n: integer & min(1), ...c: (trial any)) : constraint":  "nof(0, 1, 2) & 3",
+		"contains(trial c: any, n?: integer & min(1)) : constraint": "contains(1, 0) & [2]",
+	} {
+		t.Run(line, func(t *testing.T) {
+			sigRedeclare(t, line)
+			narrowed := map[string]string{}
+			for src, w := range wide {
+				narrowed[src] = w
+			}
+			narrowed[off] = "ERR:constraint"
+			obs(t, either)
+			obs(t, narrowed)
+			if got := items(); strings.HasPrefix(line, "nof") != strings.Contains(got, "oneOf") {
+				t.Errorf("a waiting count: %s", got)
+			}
+		})
+	}
 }

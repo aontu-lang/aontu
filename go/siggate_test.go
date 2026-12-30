@@ -46,6 +46,44 @@ func TestSigLateCheckHoldsACallToItsDeclaration(t *testing.T) {
 	}
 }
 
+// sigCodes is every code a document collects, in order.
+func sigCodes(t *testing.T, src string) string {
+	t.Helper()
+	a := New()
+	v, err := a.parseEntry(src)
+	if nil != err {
+		t.Fatal(err)
+	}
+	_, ctx, _ := a.unifyCtx(v, nil, src)
+	codes := []string{}
+	for _, e := range ctx.err {
+		codes = append(codes, e.why)
+	}
+	return strings.Join(codes, ",")
+}
+
+func TestSigLateCheckAsksOnlyACallThatAnswered(t *testing.T) {
+	for src, want := range map[string]string{
+		`x: sum("a")`:    "aggregate_data",
+		`x: file(5)`:     "invalid-arg",
+		`x: nom("a", 5)`: "invalid-arg",
+	} {
+		if got := sigCodes(t, src); want != got {
+			t.Errorf("%s: %s, want %s", src, got, want)
+		}
+	}
+
+	waits := "s: {a: {kind: sqs}}\nx: emit($.s, [{match: kind: sqs, body: [$.w]}])\n" +
+		"w: each($.q, _)\nq: list"
+	if got := sigCodes(t, waits); "each_data" != got {
+		t.Errorf("by the table's own line: %s", got)
+	}
+	sigRedeclare(t, "emit(s: list, template t: map|list) : list")
+	if got := sigCodes(t, waits); "each_data,func_arg" != got {
+		t.Errorf("redeclared: %s", got)
+	}
+}
+
 func TestSigLateCheckLeavesACallsOwnRefusal(t *testing.T) {
 	sigRedeclare(t, "pick(d: list, k: string & empty() | integer) : any")
 	for src, want := range map[string]string{

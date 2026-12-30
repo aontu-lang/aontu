@@ -9,6 +9,7 @@ const node_assert_1 = __importDefault(require("node:assert"));
 const node_fs_1 = __importDefault(require("node:fs"));
 const node_path_1 = __importDefault(require("node:path"));
 const aontu_1 = require("../dist/aontu");
+const jsonschema_1 = require("../dist/jsonschema");
 const redeclare_1 = require("./redeclare");
 const ATOMS = node_fs_1.default
     .readFileSync(node_path_1.default.join(__dirname, '..', '..', 'test', 'spec', 'files', 'constraint-atoms.txt'), 'utf8')
@@ -116,6 +117,11 @@ function why(src) {
                 node_assert_1.default.deepStrictEqual(G(on), want);
             });
         }
+        // A count that waits on its branches is read where a schema is exported.
+        const waits = '%d_r = { n?: number }\na?: [&: nof(max(1), string, %d_r)]';
+        const items = () => Object.keys((0, jsonschema_1.jsonSchema)(waits).schema.properties.a.items);
+        node_assert_1.default.deepStrictEqual(items(), []);
+        (0, redeclare_1.redeclare)(counts[1][0], () => node_assert_1.default.deepStrictEqual(items(), ['oneOf']));
         node_assert_1.default.strictEqual(G('len(0) & ""'), '');
         for (const two of ['2.0', '0d2', 'min(2)']) {
             node_assert_1.default.strictEqual(G('len(' + two + ') & "ab"'), 'ab');
