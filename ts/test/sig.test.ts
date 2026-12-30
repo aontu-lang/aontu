@@ -7,6 +7,7 @@ import * as Path from 'node:path'
 import { test, describe } from 'node:test'
 
 import { expect } from './expect'
+import { redeclare } from './redeclare'
 
 import { parseSigLine, parseSigText, renderSig } from '../dist/sig'
 import { SIGDECL } from '../dist/sigdecl'
@@ -252,6 +253,47 @@ describe('sig', () => {
     expect(() => only('\u00a0')).throw(/not plain text/)
     expect(() => parseSigText(
       'upper(s: string) : string\nupper(s: string) : string\n')).throw(/duplicate declaration/)
+  })
+
+
+  // The table has the last word over a function's own reader.
+  test('a-narrower-declaration-narrows-the-function', () => {
+    const value = (src: string) => new Aontu().generate('x: ' + src).x
+    const refusal = (src: string) => {
+      const err: any[] = []
+      new Aontu().generate('x: ' + src, { err, collect: true })
+      const { func, arg, argn, got } = err[0].details
+      return [err.length, err[0].why, func, arg, argn, got]
+    }
+
+    const cases: [string, string, any, any[]][] = [
+      ['sum(d: list) : number', 'sum({a: 1})', 1,
+        [1, 'func_arg', 'sum', 'd', '1', '{"a":1}']],
+      ['nom(name: string & empty(), style?: list, acronyms?: list) : string|map',
+        'nom("userId", "pascal")', 'UserId',
+        [1, 'func_arg', 'nom', 'style', '2', '"pascal"']],
+    ]
+    for (const [line, src, want, refused] of cases) {
+      expect(value(src)).equal(want)
+      expect(redeclare(line, () => refusal(src))).equal(refused)
+      expect(value(src)).equal(want)
+    }
+
+    // A slot the narrower line still admits, and a call that refuses or waits itself.
+    redeclare('sum(d: list) : number', () => {
+      expect(value('sum([1, 2])')).equal(3)
+      expect(() => value('sum(["a"])')).throws(/invalid-arg/)
+    })
+  })
+
+
+  // The gate lets a preference and a constraint by, so range reads them itself.
+  test('range-refuses-what-the-gate-does-not-see', () => {
+    const G = (src: string) => new Aontu().generate('x: ' + src).x
+    expect(G('range(*2)')).equal([0, 1])
+    for (const src of ['range(-1)', 'range(*-1)', 'range(min(3))']) {
+      expect(() => G(src)).throws(/func_arg/)
+    }
   })
 
 })

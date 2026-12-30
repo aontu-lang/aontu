@@ -1,7 +1,7 @@
 import type { Val } from './type';
 import { sigHooks } from './sig';
 type SigArm = {
-    kind: 'top' | 'scalar' | 'map' | 'list' | 'other';
+    kind: 'top' | 'scalar' | 'map' | 'list' | 'constraint' | 'other';
     val: Val;
 };
 type SigDecl = {

@@ -36,10 +36,10 @@ function namesKind(call: string, i: number, arg: any): boolean {
 }
 
 
-// The gate. Answers the func_arg refusal, or undefined to let the
-// call resolve.
+// The func_arg refusal, or undefined. Asked before the call of a slot only
+// a scalar can meet, and, `late`, after it of every other.
 function sigRefuse(
-  ctx: AontuContext, fn: any, args: Val[]
+  ctx: AontuContext, fn: any, args: Val[], late: boolean
 ): Val | undefined {
   const sig: FuncSig | undefined = funcSig[fn.funcname()]
 
@@ -59,7 +59,7 @@ function sigRefuse(
       continue
     }
     const decl = sigDecl(sig.name, i) as SigDecl
-    if (!decl.scalarOnly) {
+    if (decl.top || late === decl.scalarOnly) {
       continue
     }
     const arg: any = args[i]

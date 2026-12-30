@@ -461,8 +461,6 @@ class FuncBaseVal extends FeatureVal {
 
         if ((pegdone || (through && wrapSettled(newpeg, waits))) &&
           (undefined !== gone || !this.deferResolve(ctx, newpeg))) {
-          // The signature gate (sketch/SIGNATURES.0.md): the driven arguments against the declared
-          // signature, before the builtin's own logic sees them.
           if (through) {
             newpeg = [openWrap(ctx, newpeg[0], waits), ...newpeg.slice(1)]
           }
@@ -470,7 +468,7 @@ class FuncBaseVal extends FeatureVal {
           const keyed = !newpeg.some((a: Val) => a.isNil) &&
             newpeg.some((a: Val) => holds(a, unplaced))
           let made = gone ?? (keyed ? waiting(ctx) :
-            sigRefuse(ctx, this, newpeg) ?? this.resolve(ctx, newpeg))
+            this.answer(ctx, newpeg))
           // A call that finds as it's made that it still has to wait answers itself.
           if (made === this) {
             explainClose(te, this)
@@ -592,6 +590,13 @@ class FuncBaseVal extends FeatureVal {
 
   prepare(_ctx: AontuContext, args: Val[]): Val[] | null {
     return args
+  }
+
+
+  // The signature gate (sketch/SIGNATURES.0.md) reads the driven arguments before the call and after it.
+  private answer(ctx: AontuContext, args: Val[]): Val {
+    const made = sigRefuse(ctx, this, args, false) ?? this.resolve(ctx, args)
+    return made === this || made.isNil ? made : sigRefuse(ctx, this, args, true) ?? made
   }
 
 

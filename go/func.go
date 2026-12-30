@@ -689,10 +689,15 @@ func (f *FuncVal) Unify(peer Val, ctx *Ctx) Val {
 			result = w
 		}
 		if nil == result {
-			result = sigRefuse(ctx, f, newpeg)
+			result = sigRefuse(ctx, f, newpeg, false)
 		}
 		if nil == result {
 			result = placed(f, newpeg, f.resolve(ctx, base, newpeg))
+			if Val(f) != result && !result.Nil() {
+				if refused := sigRefuse(ctx, f, newpeg, true); nil != refused {
+					result = refused
+				}
+			}
 		}
 		// A call that finds as it's made that it still has to wait answers itself.
 		if Val(f) == result {

@@ -93,8 +93,8 @@ function declarable(val) {
 function sigArmKind(val) {
     return true === val.isTop ? 'top' : true === val.isScalarKind ? 'scalar' :
         true === val.isMapKind ? 'map' : true === val.isListKind ? 'list' :
-            sigScalarOnly(val) || (true === val.isConstraintKind && undefined === val.held) ?
-                'other' : undefined;
+            true === val.isConstraintKind && undefined === val.held ? 'constraint' :
+                sigScalarOnly(val) ? 'other' : undefined;
 }
 function sigScalarOnly(val) {
     return true === val.isScalarKind || true === val.isScalar || true === val.isEmptyConstraint ||
@@ -126,8 +126,8 @@ function declFits(decl, arg) {
     return true === arg.isScalar && decl.arms.some((arm) => 'other' === arm.kind) ?
         sigTrial(decl.val, arg) : decl.arms.some((arm) => armFits(arm, arg));
 }
-// A value unifies with a bare kind where its own kind is that one or
-// below it, which costs far less to ask.
+// A bare kind is answered by comparing kinds, which costs far less than
+// a trial. No settled value meets the bare kind `constraint`.
 function armFits(arm, arg) {
     return 'map' === arm.kind ? true === arg.isMap :
         'list' === arm.kind ? true === arg.isList :

@@ -27,9 +27,9 @@ function namesKind(call, i, arg) {
         true === arg?.isListKind || true === arg?.isConstraintKind || true === arg?.isTop;
     return kind && true === NAME_SLOTS[call]?.(i, arg.canon);
 }
-// The gate. Answers the func_arg refusal, or undefined to let the
-// call resolve.
-function sigRefuse(ctx, fn, args) {
+// The func_arg refusal, or undefined. Asked before the call of a slot only
+// a scalar can meet, and, `late`, after it of every other.
+function sigRefuse(ctx, fn, args, late) {
     const sig = sig_1.funcSig[fn.funcname()];
     // key() reads its level off the written peg and `key_level` names
     // what is wrong with a bad one; the gate leaves the meaning where
@@ -46,7 +46,7 @@ function sigRefuse(ctx, fn, args) {
             continue;
         }
         const decl = (0, sigval_1.sigDecl)(sig.name, i);
-        if (!decl.scalarOnly) {
+        if (decl.top || late === decl.scalarOnly) {
             continue;
         }
         const arg = args[i];

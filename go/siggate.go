@@ -26,9 +26,9 @@ func namesKind(call string, i int, arg Val) bool {
 	return false
 }
 
-// sigRefuse answers the func_arg refusal, or nil to let the call
-// resolve. Mirrors sigRefuse in ts/src/siggate.ts.
-func sigRefuse(ctx *Ctx, f *FuncVal, args []Val) Val {
+// sigRefuse answers the func_arg refusal, or nil. Before the call it
+// reads the slots only a scalar fits, and `late`, after it, the others.
+func sigRefuse(ctx *Ctx, f *FuncVal, args []Val, late bool) Val {
 	sig, ok := funcSig[f.name]
 
 	// key() reads its level off the written peg and `key_level` names
@@ -46,7 +46,7 @@ func sigRefuse(ctx *Ctx, f *FuncVal, args []Val) Val {
 			continue
 		}
 		decl := sigDecl(sig.Name, i)
-		if !decl.scalarOnly {
+		if decl.top || late == decl.scalarOnly {
 			continue
 		}
 		if len(args) <= i {

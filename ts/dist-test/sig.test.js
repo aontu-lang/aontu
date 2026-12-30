@@ -38,6 +38,7 @@ const Fs = __importStar(require("node:fs"));
 const Path = __importStar(require("node:path"));
 const node_test_1 = require("node:test");
 const expect_1 = require("./expect");
+const redeclare_1 = require("./redeclare");
 const sig_1 = require("../dist/sig");
 const sigdecl_1 = require("../dist/sigdecl");
 const lsp_1 = require("../dist/lsp");
@@ -259,6 +260,41 @@ const SHARED = Path.join(__dirname, '..', '..', 'test', 'spec', 'signature.tsv')
         (0, expect_1.expect)(() => only('\u00a0upper(s: string) : string')).throw(/not plain text/);
         (0, expect_1.expect)(() => only('\u00a0')).throw(/not plain text/);
         (0, expect_1.expect)(() => (0, sig_1.parseSigText)('upper(s: string) : string\nupper(s: string) : string\n')).throw(/duplicate declaration/);
+    });
+    // The table has the last word over a function's own reader.
+    (0, node_test_1.test)('a-narrower-declaration-narrows-the-function', () => {
+        const value = (src) => new aontu_1.Aontu().generate('x: ' + src).x;
+        const refusal = (src) => {
+            const err = [];
+            new aontu_1.Aontu().generate('x: ' + src, { err, collect: true });
+            const { func, arg, argn, got } = err[0].details;
+            return [err.length, err[0].why, func, arg, argn, got];
+        };
+        const cases = [
+            ['sum(d: list) : number', 'sum({a: 1})', 1,
+                [1, 'func_arg', 'sum', 'd', '1', '{"a":1}']],
+            ['nom(name: string & empty(), style?: list, acronyms?: list) : string|map',
+                'nom("userId", "pascal")', 'UserId',
+                [1, 'func_arg', 'nom', 'style', '2', '"pascal"']],
+        ];
+        for (const [line, src, want, refused] of cases) {
+            (0, expect_1.expect)(value(src)).equal(want);
+            (0, expect_1.expect)((0, redeclare_1.redeclare)(line, () => refusal(src))).equal(refused);
+            (0, expect_1.expect)(value(src)).equal(want);
+        }
+        // A slot the narrower line still admits, and a call that refuses or waits itself.
+        (0, redeclare_1.redeclare)('sum(d: list) : number', () => {
+            (0, expect_1.expect)(value('sum([1, 2])')).equal(3);
+            (0, expect_1.expect)(() => value('sum(["a"])')).throws(/invalid-arg/);
+        });
+    });
+    // The gate lets a preference and a constraint by, so range reads them itself.
+    (0, node_test_1.test)('range-refuses-what-the-gate-does-not-see', () => {
+        const G = (src) => new aontu_1.Aontu().generate('x: ' + src).x;
+        (0, expect_1.expect)(G('range(*2)')).equal([0, 1]);
+        for (const src of ['range(-1)', 'range(*-1)', 'range(min(3))']) {
+            (0, expect_1.expect)(() => G(src)).throws(/func_arg/);
+        }
     });
 });
 //# sourceMappingURL=sig.test.js.map

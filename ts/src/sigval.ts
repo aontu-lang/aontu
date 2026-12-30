@@ -17,7 +17,7 @@ import { top } from './val/top'
 
 
 type SigArm = {
-  kind: 'top' | 'scalar' | 'map' | 'list' | 'other'
+  kind: 'top' | 'scalar' | 'map' | 'list' | 'constraint' | 'other'
   val: Val
 }
 
@@ -127,8 +127,8 @@ function declarable(val: any): boolean {
 function sigArmKind(val: any): SigArm['kind'] | undefined {
   return true === val.isTop ? 'top' : true === val.isScalarKind ? 'scalar' :
     true === val.isMapKind ? 'map' : true === val.isListKind ? 'list' :
-      sigScalarOnly(val) || (true === val.isConstraintKind && undefined === val.held) ?
-        'other' : undefined
+      true === val.isConstraintKind && undefined === val.held ? 'constraint' :
+        sigScalarOnly(val) ? 'other' : undefined
 }
 
 
@@ -171,8 +171,8 @@ function declFits(decl: SigDecl, arg: any): boolean {
 }
 
 
-// A value unifies with a bare kind where its own kind is that one or
-// below it, which costs far less to ask.
+// A bare kind is answered by comparing kinds, which costs far less than
+// a trial. No settled value meets the bare kind `constraint`.
 function armFits(arm: SigArm, arg: any): boolean {
   return 'map' === arm.kind ? true === arg.isMap :
     'list' === arm.kind ? true === arg.isList :

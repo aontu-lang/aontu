@@ -9,7 +9,7 @@ import (
 
 // sigArm is one member of a declared choice, or a declared value that
 // is no choice. Its kind says how sigArmFits reads it: "top",
-// "scalar", "map", "list" or "other".
+// "scalar", "map", "list", "constraint" or "other".
 type sigArm struct {
 	kind string
 	val  Val
@@ -180,7 +180,11 @@ func sigArmKind(v Val) string {
 	case *ListKindVal:
 		return "list"
 	}
-	if k, ok := v.(*ConstraintKindVal); sigScalarOnly(v) || (ok && nil == k.held) {
+	// No settled value meets the bare kind, so it asks for no trial.
+	if k, ok := v.(*ConstraintKindVal); ok && nil == k.held {
+		return "constraint"
+	}
+	if sigScalarOnly(v) {
 		return "other"
 	}
 	return ""
