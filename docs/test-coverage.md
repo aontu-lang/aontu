@@ -340,7 +340,7 @@ marker stopped working.
 
 <!-- coverage-counts:begin go -->
 
-In the Go sources `make cov-go` measures, 125 sites carry a `//coverage:ignore` marker, one of them an `ignore-block` marker over a block:
+In the Go sources `make cov-go` measures, 124 sites carry a `//coverage:ignore` marker, one of them an `ignore-block` marker over a block:
 
 | Site | Why it cannot be reached, as the marker says |
 |------|--------------------------|
@@ -383,7 +383,7 @@ In the Go sources `make cov-go` measures, 125 sites carry a `//coverage:ignore` 
 | `regex.go` × 2 | `only a refusal is raised above; anything else is a fault` (× 2) |
 | `relate.go` × 1 | `pegs are pre-validated by the capture` |
 | `scalar.go` × 1 | `no caller: superOf answers for a kind peg` |
-| `sig.go` × 2 | `the grammar is static; registration failure is a build defect`; `the embedded text is suite-gated; a parse failure is a build defect` |
+| `sig.go` × 1 | `the embedded text is suite-gated; a parse failure is a build defect` |
 | `source.go` × 6 | `a plugin that cannot install is a broken dependency, not an input`; `Abs fails only on an unreadable cwd`; `parseBase always seats the sink`; `a resolution always carries its full path`; `the readers cannot nest deeper than their own parser allows`; `a JSON-shaped value has no other kind` |
 | `subsume.go` × 1 | `the alias-cycle rule refuses a recursion that meets itself with no bag between` |
 | `trace.go` × 1 | `a resolved tree holds no nil, and keys may outlive peg` |

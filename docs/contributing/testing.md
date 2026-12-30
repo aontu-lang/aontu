@@ -11,8 +11,8 @@ behaviour. Each row is one test case; both `ts/test/spec.test.ts` and
 
 One file is not rows: `test/spec/signature.tsv` is the DECLARED call
 surface of the built-in functions (sketch/SIGNATURES.0.md,
-ADR-102), one signature line per builtin, parsed by both ports'
-tabnas grammars (`ts/src/sig.ts`, `go/sig.go`). Both runners skip it;
+ADR-102), one signature line per builtin, read by both ports' line
+readers (`ts/src/sig.ts`, `go/sig.go`). Both runners skip it;
 its gates are the round-trip suites (`ts/test/sig.test.ts`,
 `go/sig_test.go`). After editing it run `make sig` to regenerate the
 build-time-inlined copies (`ts/src/sigdecl.ts`, `go/sigdecl.txt`) —

@@ -1,23 +1,28 @@
-# The call surface: one declaration line per built-in function
-# (sketch/SIGNATURES.0.md). THIS FILE IS THE SOURCE — both ports
-# carry a build-time-inlined copy (ts/src/sigdecl.ts, go/sigdecl.txt;
-# `make sig` regenerates both, and each port's suite asserts its copy
-# is byte-identical with this file) and parse it at initialisation
-# with the signature grammar, a tabnas grammar (ts/src/sig.ts,
-# go/sig.go). The suites also round-trip every line:
-# render(parse(line)) must be the line exactly, in both ports.
+# The call surface: one declaration line per built-in function.
+# THIS FILE IS THE SOURCE: both ports carry a build-time-inlined copy
+# (ts/src/sigdecl.ts, go/sigdecl.txt; `make sig` regenerates both, and
+# each port's suite asserts its copy is byte-identical with this file)
+# and read it when they load (ts/src/sig.ts, go/sig.go). The suites
+# also round-trip every line: render(read(line)) must be the line
+# exactly, in both ports.
 #
-# The syntax (rendered TypeScript-ish, honest about argument MODES):
-#   line = name '(' [ arg {',' arg} ] ')' ':' type
-#   arg  = [mode] name ['?'] ':' type
-#        | '...' name ['?'] ':' '(' [mode] type {',' [mode] type} ')'
+# The syntax:
+#   line   = name '(' [ arg {', ' arg} ] ') : ' result
+#   arg    = [mode ' '] name ['?'] ': ' value
+#          | '...' name ['?'] ': ' value
+#          | '...' name ['?'] ': (' [mode ' '] value {', ' [mode ' '] value} ')'
+#   mode   = 'capture' | 'template' | 'trial' | 'projector' | 'text'
+#   result = word {'|' word}
 # A rest argument is given one or more times, or, marked `?`, any number.
-#   type = word {'|' word}
-#   mode = 'capture' | 'template' | 'trial' | 'projector' | 'text'
+#
+# A `value` is written as an aontu document writes a value, and is kept
+# as written. It holds no comma and no colon outside its own brackets
+# and quotes.
+#
 # `value` mode is unmarked. `constraint` is the result word for
 # residuals whose meet depends on the peer; `annotation` is the result
 # word for a call that rides the value it meets and is read where that
-# value is generated; `any` is the honest type where a function is a
+# value is generated; `any` is the honest value where a function is a
 # wrapper.
 upper(s: string|number, start?: integer|biginteger, len?: integer|biginteger) : string
 lower(s: string|number, start?: integer|biginteger, len?: integer|biginteger) : string

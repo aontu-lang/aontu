@@ -38,6 +38,34 @@ describe('sig', () => {
   })
 
 
+  test('a-declared-value-is-kept-as-written', () => {
+    const values = (line: string) => parseSigLine(line).args.map((a) =>
+      undefined === a.group ? a.type : a.group.map((g) => g.mode + ' ' + g.type))
+    const cases: [string, any[]][] = [
+      ['f(n: integer & min(0)) : constraint', ['integer & min(0)']],
+      ['f(n: (integer|biginteger) & min(0)) : list', ['(integer|biginteger) & min(0)']],
+      ['f(n: nof(1, min(0), max(9)), s?: string) : any', ['nof(1, min(0), max(9))', 'string']],
+      ['f(s: ")" | "a,b: c" | "\\"(" | \'\\\'#`\') : any',
+        ['")" | "a,b: c" | "\\"(" | \'\\\'#`\'']],
+      ['f(trial o: {a: number, b?: [1, "]"]}, text p?: string) : map|list',
+        ['{a: number, b?: [1, "]"]}', 'string']],
+      ['f(...k: (string & empty()) | number) : any', ['(string & empty()) | number']],
+      ['f(...k?: string & empty()) : any', ['string & empty()']],
+      ['f(...pr: (trial string & empty(), {a: 1, &: any}), d?: any) : any',
+        [['trial string & empty()', 'value {a: 1, &: any}'], 'any']],
+      ['f(p: (trial & any)) : any', ['(trial & any)']],
+    ]
+    for (const [line, want] of cases) {
+      expect(renderSig(parseSigLine(line))).equal(line)
+      expect(values(line)).equal(want)
+    }
+    expect(parseSigLine('f(text p?: any, ...r: (trial map)) : any').args).equal([
+      { name: 'p', mode: 'text', type: 'any', opt: true },
+      { name: 'r', mode: 'value', type: '', rest: true, group: [{ mode: 'trial', type: 'map' }] },
+    ])
+  })
+
+
   // A declared interval with no wording of its own fails here.
   test('every-declared-interval-is-worded', () => {
     const wording: Record<string, string> = {
@@ -151,18 +179,79 @@ describe('sig', () => {
 
 
   test('malformed-declarations-are-errors', () => {
-    const bad = [
-      '',
-      'upper',
-      'upper(s: string)',
-      'upper(bogus s: string) : string',
-      'upper(s: string) : string trailing',
+    const bad: [string, string][] = [
+      ['upper(s: "' + 'a'.repeat(400) + '") : string', 'too long'],
+      ['', 'incomplete declaration'],
+      ['upper', 'incomplete declaration'],
+      ['Upper(s: string) : string', 'incomplete declaration'],
+      ['upper(s: string)', 'incomplete declaration'],
+      ['upper(s: string):string', 'incomplete declaration'],
+      ['upper(s: string) : string trailing', 'incomplete declaration'],
+      ['upper(s: string) : string|', 'incomplete declaration'],
+      ['upper(s: string) : string # note', 'incomplete declaration'],
+      ['upper(s: string)) : string', 'incomplete declaration'],
+      ['upper(s:\tstring) : string', 'not plain text'],
+      ['upper(s: "a\nb") : string', 'not plain text'],
+      ['upper(s: "\u00e9") : string', 'not plain text'],
+      ['upper(s: string) : string\r', 'not plain text'],
+      ['upper(s: string) : string\n', 'not plain text'],
+      ['upper(s: "\x7f") : string', 'not plain text'],
+      ['upper(s:  string) : string', 'not as rendered'],
+      ['upper(s:  {a: 1}) : string', 'not as rendered'],
+      ['upper(s: string ) : string', 'not as rendered'],
+      ['upper(s: string,n: any) : string', 'not as rendered'],
+      ['upper(s: string,  n: any) : string', 'not as rendered'],
+      ['upper(...s: (trial  any)) : string', 'not as rendered'],
+      ['upper(...s: (trial  {a: 1})) : string', 'not as rendered'],
+      ['upper(...s:  (trial any)) : string', 'not as rendered'],
+      ['upper(...s: ( any)) : string', 'not as rendered'],
+      ['upper(s: string', 'incomplete declaration'],
+      ['upper(bogus s: string) : string', 'unknown mode'],
+      ['upper(value s: string) : string', 'unknown mode'],
+      ['upper(...s: (bogus any)) : string', 'no choice of words'],
+      ['upper(s: trial any) : string', 'no choice of words'],
+      ['upper(...trial s: string) : string', 'incomplete argument'],
+      ['upper(trial ...s: string) : string', 'incomplete argument'],
+      ['upper(s) : string', 'incomplete argument'],
+      ['upper(s: ) : string', 'incomplete argument'],
+      ['upper(s:string) : string', 'incomplete argument'],
+      ['upper( ) : string', 'incomplete argument'],
+      ['upper(, s: string) : string', 'incomplete argument'],
+      ['upper(s: string,) : string', 'incomplete argument'],
+      ['upper(...s: ()) : string', 'incomplete group member'],
+      ['upper(...s: (any, )) : string', 'incomplete group member'],
+      ['upper(s: string|) : string', 'no choice of words'],
+      ['upper(s: string||number) : string', 'no choice of words'],
+      ['upper(s2: string) : string', 'incomplete argument'],
+      ['upper(s: a: number) : string', 'a colon outside a bracket'],
+      ['upper(...s: (trial a: 1)) : string', 'a colon outside a bracket'],
+      ['upper(s: (integer & min(0)) : string', 'incomplete declaration'],
+      ['upper(s: (integer', 'unbalanced bracket'],
+      ['upper(s: {a: [1}) : string', 'unbalanced bracket'],
+      ['upper(s: any]) : string', 'unbalanced bracket'],
+      ['upper(s: "a) : string', 'unterminated string'],
+      ['upper(s: "a\\") : string', 'unterminated string'],
+      ['upper(s: "a\\', 'unterminated string'],
+      ['upper(s: \'a") : string', 'unterminated string'],
+      ['upper(s: `a`) : string', 'a ` outside a string'],
+      ['upper(s: string # note) : string', 'a # outside a string'],
     ]
-    for (const line of bad) {
-      expect(() => parseSigLine(line)).throw()
+    for (const [line, why] of bad) {
+      let msg = ''
+      try {
+        parseSigLine(line)
+      }
+      catch (err: any) {
+        msg = String(err.message)
+      }
+      expect(msg.startsWith('signature: ' + why + ': ')).equal(true)
     }
+    const only = (text: string) => Object.keys(parseSigText(text))
+    expect(only('\r\n # note\n \tupper(s: string) : string\t\r\n')).equal(['upper'])
+    expect(() => only('\u00a0upper(s: string) : string')).throw(/not plain text/)
+    expect(() => only('\u00a0')).throw(/not plain text/)
     expect(() => parseSigText(
-      'upper(s: string) : string\nupper(s: string) : string\n')).throw()
+      'upper(s: string) : string\nupper(s: string) : string\n')).throw(/duplicate declaration/)
   })
 
 })

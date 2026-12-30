@@ -3,6 +3,7 @@ package aontu
 import (
 	"os"
 	"path/filepath"
+	"reflect"
 	"regexp"
 	"slices"
 	"strings"
@@ -33,6 +34,47 @@ func TestSigEveryDeclarationLineRoundTrips(t *testing.T) {
 		}
 		if got := renderSig(sig); got != line {
 			t.Fatalf("round-trip: %q => %q", line, got)
+		}
+	}
+}
+
+func TestSigRicherValuesRoundTrip(t *testing.T) {
+	cases := []struct {
+		line string
+		args []ArgSig
+	}{
+		{`f(n: integer & min(0)) : constraint`,
+			[]ArgSig{{Name: "n", Mode: ModeValue, Type: `integer & min(0)`}}},
+		{`f(trial c: any, n?: must(min(1), "a, b") & number) : any`,
+			[]ArgSig{{Name: "c", Mode: ModeTrial, Type: "any"},
+				{Name: "n", Mode: ModeValue, Type: `must(min(1), "a, b") & number`, Opt: true}}},
+		{`f(s: "a,b: c)" | "say \"hi\", (" | '\'[') : string`,
+			[]ArgSig{{Name: "s", Mode: ModeValue, Type: `"a,b: c)" | "say \"hi\", (" | '\'['`}}},
+		{`f(n: (integer|biginteger) & min(0), s: "#") : list`,
+			[]ArgSig{{Name: "n", Mode: ModeValue, Type: `(integer|biginteger) & min(0)`},
+				{Name: "s", Mode: ModeValue, Type: `"#"`}}},
+		{`f(o?: {a?: number, b: [1, 2]}) : map|list`,
+			[]ArgSig{{Name: "o", Mode: ModeValue, Type: `{a?: number, b: [1, 2]}`, Opt: true}}},
+		{`f(...pr: (trial string & empty(), {a: number, b?: 1}), d?: any) : any`,
+			[]ArgSig{{Name: "pr", Mode: ModeValue, Rest: true, Group: []GroupSig{
+				{Mode: ModeTrial, Type: "string & empty()"},
+				{Mode: ModeValue, Type: "{a: number, b?: 1}"}}},
+				{Name: "d", Mode: ModeValue, Type: "any", Opt: true}}},
+		{`f(...k?: (string & empty()) | number) : any`,
+			[]ArgSig{{Name: "k", Mode: ModeValue, Type: `(string & empty()) | number`, Opt: true, Rest: true}}},
+		{`f(text: text) : any`, []ArgSig{{Name: "text", Mode: ModeValue, Type: "text"}}},
+		{`f() : any`, []ArgSig{}},
+	}
+	for _, c := range cases {
+		sig, err := parseSigLine(c.line)
+		if nil != err {
+			t.Fatal(err)
+		}
+		if got := renderSig(sig); got != c.line {
+			t.Errorf("round-trip: %q => %q", c.line, got)
+		}
+		if !reflect.DeepEqual(sig.Args, c.args) {
+			t.Errorf("%s: read as %#v", c.line, sig.Args)
 		}
 	}
 }
@@ -167,24 +209,83 @@ func TestCanonWritesNoCallTheSourceLacks(t *testing.T) {
 }
 
 func TestSigMalformedDeclarationsAreErrors(t *testing.T) {
-	bad := []string{
-		"",
-		"upper",
-		"upper(s: string)",
-		"upper(bogus s: string) : string",
-		"upper(s: string) : string trailing",
-	}
-	for _, line := range bad {
-		if _, err := parseSigLine(line); nil == err {
-			t.Fatalf("accepted malformed declaration: %q", line)
+	for _, c := range []struct{ line, why string }{
+		{"", "incomplete declaration"},
+		{"upper", "incomplete declaration"},
+		{strings.Repeat("a", 401), "too long"},
+		{"Upper(s: string) : string", "incomplete declaration"},
+		{"upper(s: string)", "incomplete declaration"},
+		{"upper(s: string):string", "incomplete declaration"},
+		{"upper(s: string) : string trailing", "incomplete declaration"},
+		{"upper(s: string) : string|", "incomplete declaration"},
+		{"upper(s: string) : string # note", "incomplete declaration"},
+		{"upper(s: string", "incomplete declaration"},
+		{"upper(s: string)) : string", "incomplete declaration"},
+		{"upper(s: (integer & min(0)) : string", "incomplete declaration"},
+		{"upper(s:\tstring) : string", "not plain text"},
+		{"upper(s: \"a\nb\") : string", "not plain text"},
+		{"upper(s: \"\u00e9\") : string", "not plain text"},
+		{"upper(s: \"\xff\") : string", "not plain text"},
+		{"upper(s: \"\x7f\") : string", "not plain text"},
+		{"upper(s: string) : string\r", "not plain text"},
+		{"upper(s: string) : string\n", "not plain text"},
+		{"upper(s:  string) : string", "not as rendered"},
+		{"upper(s:  {a: 1}) : string", "not as rendered"},
+		{"upper(s: string ) : string", "not as rendered"},
+		{"upper(s: string,n: any) : string", "not as rendered"},
+		{"upper(s: string,  n: any) : string", "not as rendered"},
+		{"upper(...s: (trial  any)) : string", "not as rendered"},
+		{"upper(...s: (trial  {a: 1})) : string", "not as rendered"},
+		{"upper(...s:  (trial any)) : string", "not as rendered"},
+		{"upper(...s: ( any)) : string", "not as rendered"},
+		{"upper(bogus s: string) : string", "unknown mode"},
+		{"upper(value s: string) : string", "unknown mode"},
+		{"upper(...s: (bogus any)) : string", "no choice of words"},
+		{"upper(s: trial any) : string", "no choice of words"},
+		{"upper(s: string|) : string", "no choice of words"},
+		{"upper(s: string||number) : string", "no choice of words"},
+		{"upper(...trial s: string) : string", "incomplete argument"},
+		{"upper(trial ...s: string) : string", "incomplete argument"},
+		{"upper(s) : string", "incomplete argument"},
+		{"upper(s: ) : string", "incomplete argument"},
+		{"upper(s:string) : string", "incomplete argument"},
+		{"upper( ) : string", "incomplete argument"},
+		{"upper(, s: string) : string", "incomplete argument"},
+		{"upper(s: string,) : string", "incomplete argument"},
+		{"upper(s2: string) : string", "incomplete argument"},
+		{"upper(...s: ()) : string", "incomplete group member"},
+		{"upper(...s: (any, )) : string", "incomplete group member"},
+		{"upper(s: a: number) : string", "a colon outside a bracket"},
+		{"upper(...s: (trial a: 1)) : string", "a colon outside a bracket"},
+		{"upper(s: (integer", "unbalanced bracket"},
+		{"upper(s: {a: [1}) : string", "unbalanced bracket"},
+		{"upper(s: any]) : string", "unbalanced bracket"},
+		{`upper(s: "a) : string`, "unterminated string"},
+		{`upper(s: "a\") : string`, "unterminated string"},
+		{`upper(s: "a\`, "unterminated string"},
+		{`upper(s: 'a") : string`, "unterminated string"},
+		{"upper(s: `a`) : string", "a ` outside a string"},
+		{"upper(s: string # note) : string", "a # outside a string"},
+	} {
+		_, err := parseSigLine(c.line)
+		if nil == err || !strings.HasPrefix(err.Error(), "signature: "+c.why+": ") {
+			t.Errorf("%q: %v, want %s", c.line, err, c.why)
 		}
 	}
-	if _, err := parseSigText("upper(s: string) : string\nupper(s: string) : string\n"); nil == err {
-		t.Fatal("accepted duplicate declaration")
+	reg, err := parseSigText("\r\n # note\n \tupper(s: string) : string\t\r\n")
+	if nil != err || 1 != len(reg) || nil == reg["upper"] {
+		t.Errorf("read as %v, %v", reg, err)
 	}
-	// A malformed line propagates out of the whole-text loader too.
-	if _, err := parseSigText("nope\n"); nil == err {
-		t.Fatal("accepted malformed text")
+	for text, why := range map[string]string{
+		"\u00a0upper(s: string) : string": "not plain text",
+		"\u00a0":                          "not plain text",
+		"nope\n":                          "incomplete declaration",
+		"upper(s: string) : string\nupper(s: string) : string\n": "duplicate declaration",
+	} {
+		_, err := parseSigText(text)
+		if nil == err || !strings.HasPrefix(err.Error(), "signature: "+why+": ") {
+			t.Errorf("%q: %v, want %s", text, err, why)
+		}
 	}
 }
 
