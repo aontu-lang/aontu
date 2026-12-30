@@ -413,7 +413,7 @@ documentation page and fails on a difference of one space.
 | `below(n: number \| string & empty() \| path \| semver \| date \| time \| datetime \| duration \| uuid \| uri \| ipv4 \| ipv6 \| email \| bytes) : constraint` | `1` | `value` | `constraint` |
 | `bytes(s?: string & empty() \| bytes, name?: string & empty()) : bytes` | `0..2` | `value` | `bytes` |
 | `close(m?: any) : any` | `0..1` | `value` | `any` |
-| `contains(trial c: any, n?: number\|constraint) : constraint` | `1..2` | `trial`, `value` | `constraint` |
+| `contains(trial c: any, n?: integer & min(0)) : constraint` | `1..2` | `trial`, `value` | `constraint` |
 | `content(spec: string & empty() \| map) : map` | `1` | `value` | `map` |
 | `copy(v: any) : any` | `1` | `value` | `any` |
 | `copyfiles(spec: string & empty() \| map) : map` | `1` | `value` | `map` |
@@ -447,7 +447,7 @@ documentation page and fails on a difference of one space.
 | `key(up?: integer\|biginteger) : string` | `0..1` | `value` | `string` |
 | `keyed(trial p: any, t: any, e?: any) : any` | `2..3` | `value`, `trial` | `any` |
 | `least(d: map\|list) : number\|semver\|date\|time\|datetime\|duration\|uuid\|uri\|ipv4\|ipv6\|email\|bytes` | `1` | `value` | `number\|semver\|date\|time\|datetime\|duration\|uuid\|uri\|ipv4\|ipv6\|email\|bytes` |
-| `len(n: number\|constraint) : constraint` | `1` | `value` | `constraint` |
+| `len(n: integer & min(0)) : constraint` | `1` | `value` | `constraint` |
 | `line(spec: string & empty() \| map) : map` | `1` | `value` | `map` |
 | `listitems(spec: map, children?: list) : map` | `1..2` | `value` | `map` |
 | `lower(s: string & empty() \| number, start?: integer\|biginteger, len?: integer\|biginteger) : string` | `1..3` | `value` | `string` |
@@ -459,10 +459,10 @@ documentation page and fails on a difference of one space.
 | `mod(a: number, b: number) : number` | `2` | `value` | `number` |
 | `move(v: any) : any` | `1` | `value` | `any` |
 | `mul(a: number, b: number) : number` | `2` | `value` | `number` |
-| `mulof(n: number) : constraint` | `1` | `value` | `constraint` |
+| `mulof(n: number & above(0)) : constraint` | `1` | `value` | `constraint` |
 | `must(trial c: any, text msg: string & empty()) : constraint` | `2` | `trial`, `text` | `constraint` |
 | `neq(...vals: number \| string & empty() \| path \| semver \| date \| time \| datetime \| duration \| uuid \| uri \| ipv4 \| ipv6 \| email \| bytes) : constraint` | `1..n` | `value` | `constraint` |
-| `nof(n: number\|constraint, ...c: (trial any)) : constraint` | `2..n` | `value`, `trial` | `constraint` |
+| `nof(n: integer & min(0), ...c: (trial any)) : constraint` | `2..n` | `value`, `trial` | `constraint` |
 | `nom(name: string & empty(), style?: string & empty() \| list, acronyms?: list) : string\|map` | `1..3` | `value` | `string\|map` |
 | `open(m?: any) : any` | `0..1` | `value` | `any` |
 | `outer(up?: integer\|biginteger) : any` | `0..1` | `value` | `any` |
@@ -472,7 +472,7 @@ documentation page and fails on a difference of one space.
 | `pick(d: map\|list, projector k: string & empty() \| integer) : any` | `2` | `value`, `projector` | `any` |
 | `pref(v: any) : any` | `1` | `value` | `any` |
 | `project(spec?: string & empty() \| map, children?: list) : map` | `0..2` | `value` | `map` |
-| `range(n: integer\|biginteger) : list` | `1` | `value` | `list` |
+| `range(n: (integer\|biginteger) & min(0)) : list` | `1` | `value` | `list` |
 | `re(text p: string & empty()) : constraint` | `1` | `text` | `constraint` |
 | `relate(template t?: any) : constraint` | `0..1` | `template` | `constraint` |
 | `rem(a: number, b: number) : number` | `2` | `value` | `number` |

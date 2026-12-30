@@ -221,7 +221,7 @@ too: no exponent, and never `-0.00`. Inside the document each amount is
 still the number, so its arithmetic is unchanged. A value that
 holds more places is rounded, a tie to the even digit, so a schema that
 has to refuse such a value says so itself, with
-[`mulof(0d0.01)`](../reference-language.md#mulofn-number--constraint).
+[`mulof(0d0.01)`](../reference-language.md#mulofn-number--above0--constraint).
 
 ## The convention survives export
 

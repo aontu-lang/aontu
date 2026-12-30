@@ -93,7 +93,7 @@ func TestSignatureHelp(t *testing.T) {
 	}
 
 	r = SignatureHelp("x: each(range(3), _)", 0, 14)
-	if nil == r || "range(n: integer|biginteger) : list" != r.Signatures[0].Label ||
+	if nil == r || "range(n: (integer|biginteger) & min(0)) : list" != r.Signatures[0].Label ||
 		0 != r.ActiveParameter {
 		t.Fatalf("range help: %+v", r)
 	}

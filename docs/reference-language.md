@@ -3758,7 +3758,7 @@ closed to a third key.
 
 Example: see [closed values](#closed-values-close--open)
 
-### `contains(trial c: any, n?: number|constraint) : constraint`
+### `contains(trial c: any, n?: integer & min(0)) : constraint`
 
 Admit a list or map whose members the trial schema `c` admits a number
 of times the count `n` admits, at least one where `n` is not written.
@@ -3988,7 +3988,7 @@ Return the least numeric member, preserving its kind, or the least of a collecti
 
 Example: `least([2, 7, 4])` → `2`
 
-### `len(n: number|constraint) : constraint`
+### `len(n: integer & min(0)) : constraint`
 
 Constrain a string length, the length of a `bytes` value in bytes, or a collection size. See [`len` semantics](#len-semantics).
 
@@ -4065,7 +4065,7 @@ Multiply two numbers under the [number-tower rules](#arithmetic-add-sub-mul-div-
 
 Example: `mul(2, 3)` → `6`
 
-### `mulof(n: number) : constraint`
+### `mulof(n: number & above(0)) : constraint`
 
 Admit a number that is a whole multiple of `n`, which must be a
 positive number. A float is read by the value it shows. See
@@ -4085,7 +4085,7 @@ Exclude the listed numeric or string values, or values of a [scalar type](#scala
 
 Example: `string & neq("reserved")`
 
-### `nof(n: number|constraint, ...c: (trial any)) : constraint`
+### `nof(n: integer & min(0), ...c: (trial any)) : constraint`
 
 Admit a value that a number of the trial schemas `c` admit, a number
 the count `n` admits. See [`nof`](#band-b-nof).
@@ -4155,7 +4155,7 @@ the output directory and is the one prop that is not required.
 
 Example: `project("./build", [folder("src")])`
 
-### `range(n: integer|biginteger) : list`
+### `range(n: (integer|biginteger) & min(0)) : list`
 
 The list of the integers from `0` up to, and not including, `n`, under the budget `trust.budget.range`. See [a loop driven by a number](#a-loop-driven-by-a-number-range).
 
@@ -9550,14 +9550,14 @@ as such. There is no new grammar: atoms are ordinary functions.
 | `above(n: number \| string & empty() \| path \| semver \| date \| time \| datetime \| duration \| uuid \| uri \| ipv4 \| ipv6 \| email \| bytes) : constraint` | A | value > x |
 | `below(n: number \| string & empty() \| path \| semver \| date \| time \| datetime \| duration \| uuid \| uri \| ipv4 \| ipv6 \| email \| bytes) : constraint` | A | value < x |
 | `neq(...vals: number \| string & empty() \| path \| semver \| date \| time \| datetime \| duration \| uuid \| uri \| ipv4 \| ipv6 \| email \| bytes) : constraint` | A | value is none of the listed scalars (leaf-aware) |
-| `mulof(n: number) : constraint` | A | value is a whole multiple of n, a positive number (by the value each shows) |
+| `mulof(n: number & above(0)) : constraint` | A | value is a whole multiple of n, a positive number (by the value each shows) |
 | `re(text p: string & empty()) : constraint` | A | string matches pattern p (unanchored, ECMA-262 syntax under `u`) |
-| `len(n: number\|constraint) : constraint` | A | length/count satisfies integer constraint c, a `bytes` value counting its bytes |
+| `len(n: integer & min(0)) : constraint` | A | length/count satisfies integer constraint c, a `bytes` value counting its bytes |
 | `unique(projector k?: string & empty()) : constraint` | A | members pairwise distinct (list elements, map values) |
 | `must(trial c: any, text msg: string & empty()) : constraint` | B | evaluate-only check with an author message |
-| `nof(n: number\|constraint, ...c: (trial any)) : constraint` | B | the number of trial schemas c that admit the value is one n admits |
+| `nof(n: integer & min(0), ...c: (trial any)) : constraint` | B | the number of trial schemas c that admit the value is one n admits |
 | `when(trial c: any, trial t: any, trial e?: any) : constraint` | B | t admits the value where c does, and e where c does not |
-| `contains(trial c: any, n?: number\|constraint) : constraint` | B | the number of members c admits is one n admits, at least one unless written |
+| `contains(trial c: any, n?: integer & min(0)) : constraint` | B | the number of members c admits is one n admits, at least one unless written |
 | `rest(trial t: any, ...c?: (trial map)) : constraint` | B | t admits each member no applying cover evaluates |
 
 ### Bounds and the number tower

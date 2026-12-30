@@ -19,12 +19,14 @@ string & empty() | email	string&empty()|email
 string & empty() | bytes	string&empty()|bytes
 string & empty()	string&empty()
 number | string & empty() | path | semver | date | time | datetime | duration | uuid | uri | ipv4 | ipv6 | email | bytes	number|string&empty()|path|semver|date|time|datetime|duration|uuid|uri|ipv4|ipv6|email|bytes
-number|constraint	number|constraint
-number	number
+integer & min(0)	integer&min(0)
+number & above(0)	above(0)
 map	map
 string & empty() | map	string&empty()|map
 map|list	map|list
+number	number
 string & empty() | integer	string&empty()|integer
+(integer|biginteger) & min(0)	integer&min(0)|biginteger&min(0)
 string & empty() | constraint	string&empty()|constraint
 string & empty() | list	string&empty()|list
 list	list

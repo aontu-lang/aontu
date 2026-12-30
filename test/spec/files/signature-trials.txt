@@ -564,76 +564,76 @@ number | string & empty() | path | semver | date | time | datetime | duration | 
 number | string & empty() | path | semver | date | time | datetime | duration | uuid | uri | ipv4 | ipv6 | email | bytes	{a: 1}	refused
 number | string & empty() | path | semver | date | time | datetime | duration | uuid | uri | ipv4 | ipv6 | email | bytes	[]	refused
 number | string & empty() | path | semver | date | time | datetime | duration | uuid | uri | ipv4 | ipv6 | email | bytes	[1]	refused
-number|constraint	""	refused
-number|constraint	"a"	refused
-number|constraint	"ab"	refused
-number|constraint	"asc"	refused
-number|constraint	"2026-02-28"	refused
-number|constraint	0	fits
-number|constraint	1	fits
-number|constraint	2	fits
-number|constraint	3	fits
-number|constraint	-1	fits
-number|constraint	2.0	fits
-number|constraint	2.5	fits
-number|constraint	-0.5	fits
-number|constraint	0d2	fits
-number|constraint	-0d2	fits
-number|constraint	0d2.5	fits
-number|constraint	true	refused
-number|constraint	false	refused
-number|constraint	null	refused
-number|constraint	path($.a)	refused
-number|constraint	semver("1.2.3")	refused
-number|constraint	date("2026-02-28")	refused
-number|constraint	time("10:00:00Z")	refused
-number|constraint	datetime("2026-02-28T10:00:00Z")	refused
-number|constraint	duration("P1D")	refused
-number|constraint	uuid("123e4567-e89b-12d3-a456-426614174000")	refused
-number|constraint	uri("https://a.example/b")	refused
-number|constraint	ipv4("1.2.3.4")	refused
-number|constraint	ipv6("::1")	refused
-number|constraint	email("a@b.example")	refused
-number|constraint	bytes("aGk=")	refused
-number|constraint	{}	refused
-number|constraint	{a: 1}	refused
-number|constraint	[]	refused
-number|constraint	[1]	refused
-number	""	refused
-number	"a"	refused
-number	"ab"	refused
-number	"asc"	refused
-number	"2026-02-28"	refused
-number	0	fits
-number	1	fits
-number	2	fits
-number	3	fits
-number	-1	fits
-number	2.0	fits
-number	2.5	fits
-number	-0.5	fits
-number	0d2	fits
-number	-0d2	fits
-number	0d2.5	fits
-number	true	refused
-number	false	refused
-number	null	refused
-number	path($.a)	refused
-number	semver("1.2.3")	refused
-number	date("2026-02-28")	refused
-number	time("10:00:00Z")	refused
-number	datetime("2026-02-28T10:00:00Z")	refused
-number	duration("P1D")	refused
-number	uuid("123e4567-e89b-12d3-a456-426614174000")	refused
-number	uri("https://a.example/b")	refused
-number	ipv4("1.2.3.4")	refused
-number	ipv6("::1")	refused
-number	email("a@b.example")	refused
-number	bytes("aGk=")	refused
-number	{}	refused
-number	{a: 1}	refused
-number	[]	refused
-number	[1]	refused
+integer & min(0)	""	refused
+integer & min(0)	"a"	refused
+integer & min(0)	"ab"	refused
+integer & min(0)	"asc"	refused
+integer & min(0)	"2026-02-28"	refused
+integer & min(0)	0	fits
+integer & min(0)	1	fits
+integer & min(0)	2	fits
+integer & min(0)	3	fits
+integer & min(0)	-1	refused
+integer & min(0)	2.0	refused
+integer & min(0)	2.5	refused
+integer & min(0)	-0.5	refused
+integer & min(0)	0d2	refused
+integer & min(0)	-0d2	refused
+integer & min(0)	0d2.5	refused
+integer & min(0)	true	refused
+integer & min(0)	false	refused
+integer & min(0)	null	refused
+integer & min(0)	path($.a)	refused
+integer & min(0)	semver("1.2.3")	refused
+integer & min(0)	date("2026-02-28")	refused
+integer & min(0)	time("10:00:00Z")	refused
+integer & min(0)	datetime("2026-02-28T10:00:00Z")	refused
+integer & min(0)	duration("P1D")	refused
+integer & min(0)	uuid("123e4567-e89b-12d3-a456-426614174000")	refused
+integer & min(0)	uri("https://a.example/b")	refused
+integer & min(0)	ipv4("1.2.3.4")	refused
+integer & min(0)	ipv6("::1")	refused
+integer & min(0)	email("a@b.example")	refused
+integer & min(0)	bytes("aGk=")	refused
+integer & min(0)	{}	refused
+integer & min(0)	{a: 1}	refused
+integer & min(0)	[]	refused
+integer & min(0)	[1]	refused
+number & above(0)	""	refused
+number & above(0)	"a"	refused
+number & above(0)	"ab"	refused
+number & above(0)	"asc"	refused
+number & above(0)	"2026-02-28"	refused
+number & above(0)	0	refused
+number & above(0)	1	fits
+number & above(0)	2	fits
+number & above(0)	3	fits
+number & above(0)	-1	refused
+number & above(0)	2.0	fits
+number & above(0)	2.5	fits
+number & above(0)	-0.5	refused
+number & above(0)	0d2	fits
+number & above(0)	-0d2	refused
+number & above(0)	0d2.5	fits
+number & above(0)	true	refused
+number & above(0)	false	refused
+number & above(0)	null	refused
+number & above(0)	path($.a)	refused
+number & above(0)	semver("1.2.3")	refused
+number & above(0)	date("2026-02-28")	refused
+number & above(0)	time("10:00:00Z")	refused
+number & above(0)	datetime("2026-02-28T10:00:00Z")	refused
+number & above(0)	duration("P1D")	refused
+number & above(0)	uuid("123e4567-e89b-12d3-a456-426614174000")	refused
+number & above(0)	uri("https://a.example/b")	refused
+number & above(0)	ipv4("1.2.3.4")	refused
+number & above(0)	ipv6("::1")	refused
+number & above(0)	email("a@b.example")	refused
+number & above(0)	bytes("aGk=")	refused
+number & above(0)	{}	refused
+number & above(0)	{a: 1}	refused
+number & above(0)	[]	refused
+number & above(0)	[1]	refused
 map	""	refused
 map	"a"	refused
 map	"ab"	refused
@@ -739,6 +739,41 @@ map|list	{}	fits
 map|list	{a: 1}	fits
 map|list	[]	fits
 map|list	[1]	fits
+number	""	refused
+number	"a"	refused
+number	"ab"	refused
+number	"asc"	refused
+number	"2026-02-28"	refused
+number	0	fits
+number	1	fits
+number	2	fits
+number	3	fits
+number	-1	fits
+number	2.0	fits
+number	2.5	fits
+number	-0.5	fits
+number	0d2	fits
+number	-0d2	fits
+number	0d2.5	fits
+number	true	refused
+number	false	refused
+number	null	refused
+number	path($.a)	refused
+number	semver("1.2.3")	refused
+number	date("2026-02-28")	refused
+number	time("10:00:00Z")	refused
+number	datetime("2026-02-28T10:00:00Z")	refused
+number	duration("P1D")	refused
+number	uuid("123e4567-e89b-12d3-a456-426614174000")	refused
+number	uri("https://a.example/b")	refused
+number	ipv4("1.2.3.4")	refused
+number	ipv6("::1")	refused
+number	email("a@b.example")	refused
+number	bytes("aGk=")	refused
+number	{}	refused
+number	{a: 1}	refused
+number	[]	refused
+number	[1]	refused
 string & empty() | integer	""	fits
 string & empty() | integer	"a"	fits
 string & empty() | integer	"ab"	fits
@@ -774,6 +809,41 @@ string & empty() | integer	{}	refused
 string & empty() | integer	{a: 1}	refused
 string & empty() | integer	[]	refused
 string & empty() | integer	[1]	refused
+(integer|biginteger) & min(0)	""	refused
+(integer|biginteger) & min(0)	"a"	refused
+(integer|biginteger) & min(0)	"ab"	refused
+(integer|biginteger) & min(0)	"asc"	refused
+(integer|biginteger) & min(0)	"2026-02-28"	refused
+(integer|biginteger) & min(0)	0	fits
+(integer|biginteger) & min(0)	1	fits
+(integer|biginteger) & min(0)	2	fits
+(integer|biginteger) & min(0)	3	fits
+(integer|biginteger) & min(0)	-1	refused
+(integer|biginteger) & min(0)	2.0	refused
+(integer|biginteger) & min(0)	2.5	refused
+(integer|biginteger) & min(0)	-0.5	refused
+(integer|biginteger) & min(0)	0d2	fits
+(integer|biginteger) & min(0)	-0d2	refused
+(integer|biginteger) & min(0)	0d2.5	refused
+(integer|biginteger) & min(0)	true	refused
+(integer|biginteger) & min(0)	false	refused
+(integer|biginteger) & min(0)	null	refused
+(integer|biginteger) & min(0)	path($.a)	refused
+(integer|biginteger) & min(0)	semver("1.2.3")	refused
+(integer|biginteger) & min(0)	date("2026-02-28")	refused
+(integer|biginteger) & min(0)	time("10:00:00Z")	refused
+(integer|biginteger) & min(0)	datetime("2026-02-28T10:00:00Z")	refused
+(integer|biginteger) & min(0)	duration("P1D")	refused
+(integer|biginteger) & min(0)	uuid("123e4567-e89b-12d3-a456-426614174000")	refused
+(integer|biginteger) & min(0)	uri("https://a.example/b")	refused
+(integer|biginteger) & min(0)	ipv4("1.2.3.4")	refused
+(integer|biginteger) & min(0)	ipv6("::1")	refused
+(integer|biginteger) & min(0)	email("a@b.example")	refused
+(integer|biginteger) & min(0)	bytes("aGk=")	refused
+(integer|biginteger) & min(0)	{}	refused
+(integer|biginteger) & min(0)	{a: 1}	refused
+(integer|biginteger) & min(0)	[]	refused
+(integer|biginteger) & min(0)	[1]	refused
 string & empty() | constraint	""	fits
 string & empty() | constraint	"a"	fits
 string & empty() | constraint	"ab"	fits
@@ -879,111 +949,6 @@ list	{}	refused
 list	{a: 1}	refused
 list	[]	fits
 list	[1]	fits
-integer & min(0)	""	refused
-integer & min(0)	"a"	refused
-integer & min(0)	"ab"	refused
-integer & min(0)	"asc"	refused
-integer & min(0)	"2026-02-28"	refused
-integer & min(0)	0	fits
-integer & min(0)	1	fits
-integer & min(0)	2	fits
-integer & min(0)	3	fits
-integer & min(0)	-1	refused
-integer & min(0)	2.0	refused
-integer & min(0)	2.5	refused
-integer & min(0)	-0.5	refused
-integer & min(0)	0d2	refused
-integer & min(0)	-0d2	refused
-integer & min(0)	0d2.5	refused
-integer & min(0)	true	refused
-integer & min(0)	false	refused
-integer & min(0)	null	refused
-integer & min(0)	path($.a)	refused
-integer & min(0)	semver("1.2.3")	refused
-integer & min(0)	date("2026-02-28")	refused
-integer & min(0)	time("10:00:00Z")	refused
-integer & min(0)	datetime("2026-02-28T10:00:00Z")	refused
-integer & min(0)	duration("P1D")	refused
-integer & min(0)	uuid("123e4567-e89b-12d3-a456-426614174000")	refused
-integer & min(0)	uri("https://a.example/b")	refused
-integer & min(0)	ipv4("1.2.3.4")	refused
-integer & min(0)	ipv6("::1")	refused
-integer & min(0)	email("a@b.example")	refused
-integer & min(0)	bytes("aGk=")	refused
-integer & min(0)	{}	refused
-integer & min(0)	{a: 1}	refused
-integer & min(0)	[]	refused
-integer & min(0)	[1]	refused
-(integer|biginteger) & min(0)	""	refused
-(integer|biginteger) & min(0)	"a"	refused
-(integer|biginteger) & min(0)	"ab"	refused
-(integer|biginteger) & min(0)	"asc"	refused
-(integer|biginteger) & min(0)	"2026-02-28"	refused
-(integer|biginteger) & min(0)	0	fits
-(integer|biginteger) & min(0)	1	fits
-(integer|biginteger) & min(0)	2	fits
-(integer|biginteger) & min(0)	3	fits
-(integer|biginteger) & min(0)	-1	refused
-(integer|biginteger) & min(0)	2.0	refused
-(integer|biginteger) & min(0)	2.5	refused
-(integer|biginteger) & min(0)	-0.5	refused
-(integer|biginteger) & min(0)	0d2	fits
-(integer|biginteger) & min(0)	-0d2	refused
-(integer|biginteger) & min(0)	0d2.5	refused
-(integer|biginteger) & min(0)	true	refused
-(integer|biginteger) & min(0)	false	refused
-(integer|biginteger) & min(0)	null	refused
-(integer|biginteger) & min(0)	path($.a)	refused
-(integer|biginteger) & min(0)	semver("1.2.3")	refused
-(integer|biginteger) & min(0)	date("2026-02-28")	refused
-(integer|biginteger) & min(0)	time("10:00:00Z")	refused
-(integer|biginteger) & min(0)	datetime("2026-02-28T10:00:00Z")	refused
-(integer|biginteger) & min(0)	duration("P1D")	refused
-(integer|biginteger) & min(0)	uuid("123e4567-e89b-12d3-a456-426614174000")	refused
-(integer|biginteger) & min(0)	uri("https://a.example/b")	refused
-(integer|biginteger) & min(0)	ipv4("1.2.3.4")	refused
-(integer|biginteger) & min(0)	ipv6("::1")	refused
-(integer|biginteger) & min(0)	email("a@b.example")	refused
-(integer|biginteger) & min(0)	bytes("aGk=")	refused
-(integer|biginteger) & min(0)	{}	refused
-(integer|biginteger) & min(0)	{a: 1}	refused
-(integer|biginteger) & min(0)	[]	refused
-(integer|biginteger) & min(0)	[1]	refused
-number & above(0)	""	refused
-number & above(0)	"a"	refused
-number & above(0)	"ab"	refused
-number & above(0)	"asc"	refused
-number & above(0)	"2026-02-28"	refused
-number & above(0)	0	refused
-number & above(0)	1	fits
-number & above(0)	2	fits
-number & above(0)	3	fits
-number & above(0)	-1	refused
-number & above(0)	2.0	fits
-number & above(0)	2.5	fits
-number & above(0)	-0.5	refused
-number & above(0)	0d2	fits
-number & above(0)	-0d2	refused
-number & above(0)	0d2.5	fits
-number & above(0)	true	refused
-number & above(0)	false	refused
-number & above(0)	null	refused
-number & above(0)	path($.a)	refused
-number & above(0)	semver("1.2.3")	refused
-number & above(0)	date("2026-02-28")	refused
-number & above(0)	time("10:00:00Z")	refused
-number & above(0)	datetime("2026-02-28T10:00:00Z")	refused
-number & above(0)	duration("P1D")	refused
-number & above(0)	uuid("123e4567-e89b-12d3-a456-426614174000")	refused
-number & above(0)	uri("https://a.example/b")	refused
-number & above(0)	ipv4("1.2.3.4")	refused
-number & above(0)	ipv6("::1")	refused
-number & above(0)	email("a@b.example")	refused
-number & above(0)	bytes("aGk=")	refused
-number & above(0)	{}	refused
-number & above(0)	{a: 1}	refused
-number & above(0)	[]	refused
-number & above(0)	[1]	refused
 "asc" | "desc"	""	refused
 "asc" | "desc"	"a"	refused
 "asc" | "desc"	"ab"	refused

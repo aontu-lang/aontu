@@ -26,6 +26,11 @@
 # `string` is a non-empty string, as anywhere in the language, so a slot
 # that also takes "" declares `string & empty()`.
 #
+# A count (`len`, `nof`, `contains`) takes a constraint as well as a
+# number, and is the meet of what it is given with the value its slot
+# declares: `len(min(2))` is `integer & min(2)`. A number is read as the
+# count it equals, whatever its kind.
+#
 # `value` mode is unmarked. `constraint` is the result word for
 # residuals whose meet depends on the peer; `annotation` is the result
 # word for a call that rides the value it meets and is read where that
@@ -60,17 +65,17 @@ above(n: number | string & empty() | path | semver | date | time | datetime | du
 below(n: number | string & empty() | path | semver | date | time | datetime | duration | uuid | uri | ipv4 | ipv6 | email | bytes) : constraint
 re(text p: string & empty()) : constraint
 format(text g: string & empty()) : constraint
-len(n: number|constraint) : constraint
+len(n: integer & min(0)) : constraint
 empty() : constraint
 key(up?: integer|biginteger) : string
 index(up?: integer|biginteger) : integer
 unique(projector k?: string & empty()) : constraint
 neq(...vals: number | string & empty() | path | semver | date | time | datetime | duration | uuid | uri | ipv4 | ipv6 | email | bytes) : constraint
-mulof(n: number) : constraint
+mulof(n: number & above(0)) : constraint
 must(trial c: any, text msg: string & empty()) : constraint
-nof(n: number|constraint, ...c: (trial any)) : constraint
+nof(n: integer & min(0), ...c: (trial any)) : constraint
 when(trial c: any, trial t: any, trial e?: any) : constraint
-contains(trial c: any, n?: number|constraint) : constraint
+contains(trial c: any, n?: integer & min(0)) : constraint
 rest(trial t: any, ...c?: (trial map)) : constraint
 deprecate(v: any, r?: any) : any
 meta(v: any, ...r: map) : any
@@ -97,7 +102,7 @@ least(d: map|list) : number|semver|date|time|datetime|duration|uuid|uri|ipv4|ipv
 greatest(d: map|list) : number|semver|date|time|datetime|duration|uuid|uri|ipv4|ipv6|email|bytes
 pick(d: map|list, projector k: string & empty() | integer) : any
 at(d: map|list, ...k: string & empty() | integer) : any
-range(n: integer|biginteger) : list
+range(n: (integer|biginteger) & min(0)) : list
 sort(d: map|list, projector k?: string & empty() | integer, dir?: string & empty()) : list
 join(d: map|list, sep?: string & empty()) : string
 esc(s: string & empty(), variant?: string & empty()) : string

@@ -748,7 +748,7 @@ const lsp_server_1 = require("../dist/lsp-server");
         Assert.equal(r, null);
         open('x: each(range(3), _)');
         r = help(0, 14);
-        Assert.equal(r.signatures[0].label, 'range(n: integer|biginteger) : list');
+        Assert.equal(r.signatures[0].label, 'range(n: (integer|biginteger) & min(0)) : list');
         Assert.equal(r.activeParameter, 0);
         open('x: [index(0)]');
         r = help(0, 10);
