@@ -18,6 +18,19 @@ its gates are the round-trip suites (`ts/test/sig.test.ts`,
 build-time-inlined copies (`ts/src/sigdecl.ts`, `go/sigdecl.txt`) —
 the suites assert byte identity, and `make build-ts` runs it for you.
 
+Each slot of that file declares an aontu value, and two fixtures under
+`test/spec/files/` say what those values are. `signature-values.txt`
+gives the canon of each declared value. `signature-trials.txt` gives,
+for each declared value and each of 35 concrete arguments, whether the
+document `x: (declared) & (argument)` generates. Both suites
+(`ts/test/sigval.test.ts`, `go/sigval_test.go`) hold their argument
+check to these answers, and refuse a declared value the fixtures do not
+hold. After a declaration changes, run `make build-ts` and then
+`node admin/scripts/sig-fixtures.cjs`. It asks both engines' command
+lines, as the [parity probe](#the-parity-probe) does, and writes
+nothing where they differ; with `--check` it fails where either file
+would change. It needs Go and takes several minutes.
+
 **The two prose gates share their inputs.** `ts/test/docs.test.ts` runs
 inside `make test`; `make prose` runs Vale over the same pages for
 spelling, Google's conventions and the banned list, and the daily run
