@@ -1,9 +1,10 @@
 # Decision record
 
-The fundamental decisions of aontu: the few choices that change what
-the project *is*, which a contributor, person or agent, does not
-quietly reverse. How one part works lives in the code and in
-[`docs/`](docs/). A rule of the language lives in the specification under
+The fundamental decisions of aontu's architecture and implementation:
+the few choices that change what the project *is*, which a contributor,
+person or agent, does not quietly reverse. A decision about the
+language's design lives in [`LDR.md`](LDR.md). How one part works lives
+in the code and in [`docs/`](docs/). A rule of the language lives in the specification under
 [`spec/`](spec/). A rule of how work is done lives in
 [`DEV-PROCESS.md`](DEV-PROCESS.md) or [`AGENTS.md`](AGENTS.md).
 

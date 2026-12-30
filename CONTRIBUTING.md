@@ -18,6 +18,9 @@ entry:
   defines the meaning and rewrites the input rather than trusting the
   host.
 
+A decision about the language's design is recorded in [LDR.md](LDR.md)
+instead, under the same rules.
+
 How work is done is [DEV-PROCESS.md](DEV-PROCESS.md), and it holds code
 comments to a gate: a comment is only for surprising code, and as short
 as it can be; intent goes in identifier names,

@@ -2,7 +2,7 @@
 
 aontu is a JSON structure unifier (a purpose-specific dialect inspired by
 [CUE](https://cuelang.org/)). This repository ships **two implementations
-kept in parity**: **TypeScript** in `ts/` — the **canonical** one — and
+kept in parity**: **TypeScript** in `ts/` (**canonical**) and
 **Go** in `go/`, a port that mirrors its semantics.
 
 Three decisions govern everything below and are recorded in
@@ -14,10 +14,14 @@ rewrites the input rather than trusting the host). Read those before
 proposing a change that touches one implementation only, that adds code
 no test reaches, or that hands a value to a host library to interpret.
 
+**`ADR.md` is for architecture and implementation decisions, never
+language design: a language design decision goes in
+[`LDR.md`](LDR.md)**, under the same rules.
+
 **This file is an index, capped at 1200 words before
 [Client work](#client-work) and gated by
-[`ts/test/agents-guide.test.ts`](ts/test/agents-guide.test.ts).** Detail
-belongs in the pages below; add it there, not here.
+[`ts/test/agents-guide.test.ts`](ts/test/agents-guide.test.ts).** Add
+detail to the pages below, not here.
 
 ## Where the detail lives
 
@@ -39,11 +43,12 @@ belongs in the pages below; add it there, not here.
 
 ```
 .
-├── ADR.md               # architecture decision record (the fundamentals)
+├── ADR.md               # architecture and implementation decisions
 ├── AGENTS.md            # this file
 ├── CLAUDE.md            # symlink to AGENTS.md
-├── DEV-PROCESS.md       # how work is done here
+├── DEV-PROCESS.md       # how work is done
 ├── DIVERGENCE.md        # permanent TS/Go non-parity
+├── LDR.md               # language design decisions
 ├── STYLE-GUIDE.md       # how documentation is written
 ├── Makefile             # fans out to ts/ and go/
 ├── aontu/               # the built-in aontu: models, named by their path
@@ -51,10 +56,10 @@ belongs in the pages below; add it there, not here.
 ├── docs/                # only valid, up-to-date documentation
 ├── sketch/              # working files, to be ignored
 ├── editors/             # editor clients (VS Code, Emacs, Vim, JetBrains) → aontu-lsp
-├── test/spec/           # shared test cases — *.tsv (language-agnostic)
+├── test/spec/           # shared *.tsv test cases (language-agnostic)
 ├── ts/                  # canonical TypeScript implementation
 │   ├── src/  test/      # source and tests
-│   └── dist/ dist-test/ # COMMITTED compiled output — rebuild after editing
+│   └── dist/ dist-test/ # COMMITTED compiled output
 └── go/                  # Go port (package aontu, cmd/aontu, cmd/aontu-lsp)
 ```
 
@@ -110,15 +115,15 @@ sampled group** of the TypeScript suite from
 every push to `release`, runs the rest: three operating systems, both
 suites whole, coverage, use cases, the system, the specification, prose,
 CUE, packages.
-Editing `.github/workflows/` needs the GitHub `workflow` OAuth scope,
-so such a push must come from an account that has it.
+Pushing an edit to `.github/workflows/` needs an account with the GitHub
+`workflow` OAuth scope.
 
 ## Releasing
 
 Pull requests merge into `main`; releases come from `release`, a
 fast-forward of `main`. A release publishes over OIDC, by dispatching
-`publish.yml` on `release` — never a local token publish, which
-bypasses the OIDC exchange entirely. `make publish V=x.y.z GOV=x.y.z`
+`publish.yml` on `release`, never a local token publish, which
+bypasses the OIDC exchange. `make publish V=x.y.z GOV=x.y.z`
 bumps on `main`, moves `release` and dispatches; without the `gh` CLI,
 see [docs/release-and-tag.md](docs/release-and-tag.md), "Releasing
 without `gh`".
@@ -126,7 +131,7 @@ without `gh`".
 ## The rules that are easy to get wrong
 
 - **An expected value in a shared spec row is obtained by running both
-  engines and requiring them to agree** — never copied out of one.
+  engines and requiring them to agree**, never copied out of one.
   Writing it from one engine baselines a divergence as the contract, and
   nothing in the suite can warn you. See
   [the parity probe](docs/contributing/testing.md#the-parity-probe).
@@ -158,8 +163,7 @@ without `gh`".
   complete when one can be estimated (`checks 12/32, 37%`), and an agent
   relays progress to its person at the same cadence. A silent task cannot
   be told from a hung one.
-- **This repository keeps no prompt log**, in `sketch/` or anywhere
-  else.
+- **This repository keeps no prompt log**, anywhere.
 
 ## Client work
 

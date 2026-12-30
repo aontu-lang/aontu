@@ -25,6 +25,10 @@ answer by design, so that a document a release accepted answers otherwise: a
 value, a canon, a hash or a verdict moves, or a document that stood is
 refused.
 
+A design decision that several rules follow is recorded by the
+maintainer in [`LDR.md`](../../LDR.md). The rules themselves change in the
+specification, and that change is what this page governs.
+
 These are not changes of meaning, and need no entry:
 
 - **A new built-in.** An unknown call is refused wherever it stands, so

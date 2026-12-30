@@ -12,7 +12,8 @@ implementations are [`ts/`](../ts/) and [`go/`](../go/).
 The [language reference](../docs/reference-language.md) states the same
 rules in prose, with examples. The specification is normative wherever it
 has a rule ([ADR-101](../ADR.md)), and the reference speaks where it has
-none.
+none. A principle of design that several rules follow is recorded in
+[`LDR.md`](../LDR.md), which states no rule itself.
 
 ## How to read a rule
 
