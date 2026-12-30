@@ -134,7 +134,7 @@ reported at `warning`: `deprecated`, `pref_not_instance`,
 Under [`aontu breaking`](reference-api.md#aontu-breaking) with
 `--allow-deprecated-removal`, any error finding at a path the prior
 version marked with
-[`deprecate`](reference-language.md#deprecatev-any-r-map--any) is
+[`deprecate`](reference-language.md#deprecatev-any-r-any--any) is
 reported at `warning` instead, so a `compat` code otherwise reported at
 `error` arrives at `warning` there.
 
@@ -404,7 +404,7 @@ twenty rows have no such section and carry no link.
 | `compat_outcome_changed` | 0.65.0 | A position both versions resolve with nothing supplied, to different values. ([`aontu publish`](reference-api.md#aontu-publish)) |
 | `compat_required_added` | 0.53.0 | The general value requires a key the specific omits or makes optional. ([Maps, lists, closedness, optionality, spreads](reference-language.md#maps-lists-closedness-optionality-spreads)) |
 | `compat_undetermined` | 0.65.0 | A position the prior version resolved with nothing supplied, and nothing resolves now. ([`aontu publish`](reference-api.md#aontu-publish)) |
-| `deprecated` | 0.53.0 | A use of a value carrying a `deprecate` mark. ([`deprecate(v: any, r?: map) : any`](reference-language.md#deprecatev-any-r-map--any)) |
+| `deprecated` | 0.53.0 | A use of a value carrying a `deprecate` mark. ([`deprecate(v: any, r?: any) : any`](reference-language.md#deprecatev-any-r-any--any)) |
 | `file_root_path` | 0.77.0 | A `$` path in a file that the run includes below the top, which reads from where the file landed; `vet` names each one. ([The root of a file: `$` and `$$`](reference-language.md#the-root-of-a-file--and-)) |
 | `pref_not_instance` | 0.53.0 | A disjunction's effective default is not an instance of any remaining alternative. ([Default validity](reference-language.md#default-validity)) |
 | `sub_default_indeterminate` | 0.53.0 | Equal-rank preferences disagree, so the effective default is not a single value. ([Profiles](reference-language.md#profiles)) |

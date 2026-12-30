@@ -710,9 +710,10 @@ describe('lsp-completion', () => {
     const c = computeCompletions('')
     const byLabel = new Map(c.map(i => [i.label, i]))
     Assert.equal(byLabel.get('upper')?.detail,
-      'upper(s: string|number, start?: integer|biginteger, len?: integer|biginteger) : string')
-    Assert.equal(byLabel.get('pack')?.detail, 'pack(d: map|list, template t: any, template k?: string) : map')
-    Assert.equal(byLabel.get('path')?.detail, 'path(capture p?: path) : path')
+      'upper(s: string & empty() | number, start?: integer|biginteger, len?: integer|biginteger) : string')
+    Assert.equal(byLabel.get('pack')?.detail,
+      'pack(d: map|list, template t: any, template k?: string & empty()) : map')
+    Assert.equal(byLabel.get('path')?.detail, 'path(capture p?: path | string & empty()) : path')
   })
 
   // Twin: go/lsp/lsp_test.go TestCompletionOffersTheNamesInScope.
@@ -818,7 +819,8 @@ describe('lsp-completion', () => {
     // Inside the call: the declared signature, first parameter active.
     open('x: pack($.names, {a:1})')
     let r = help(0, 8)
-    Assert.equal(r.signatures[0].label, 'pack(d: map|list, template t: any, template k?: string) : map')
+    Assert.equal(r.signatures[0].label,
+      'pack(d: map|list, template t: any, template k?: string & empty()) : map')
     Assert.equal(r.parameters?.length ?? r.signatures[0].parameters.length, 3)
     Assert.equal(r.activeParameter, 0)
 
@@ -834,7 +836,7 @@ describe('lsp-completion', () => {
     // A comma or paren inside a string does not miscount.
     open('x: join(["a,b"], ",")')
     r = help(0, 20)
-    Assert.equal(r.signatures[0].label, 'join(d: map|list, sep?: string) : string')
+    Assert.equal(r.signatures[0].label, 'join(d: map|list, sep?: string & empty()) : string')
     Assert.equal(r.activeParameter, 1)
 
     // Excess arguments cap at the last slot (a rest tail stays live).

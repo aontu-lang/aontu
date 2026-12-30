@@ -555,7 +555,6 @@ func init() {
 		t.kind = KindTyped + Kind(i)
 		funcSet[t.name] = true
 		placesResult[t.name] = true
-		sigKindWords[t.name] = t.kind
 	}
 }
 

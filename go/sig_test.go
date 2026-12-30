@@ -293,7 +293,7 @@ func TestSigExportedAccessors(t *testing.T) {
 	// The exported render surface the LSP consumes; cross-package
 	// calls do not count toward this package's ADR-103 floor, so the
 	// accessors are pinned here.
-	if got := FuncSignature("pack"); "pack(d: map|list, template t: any, template k?: string) : map" != got {
+	if got := FuncSignature("pack"); "pack(d: map|list, template t: any, template k?: string & empty()) : map" != got {
 		t.Fatalf("pack signature: %q", got)
 	}
 	if "" != FuncSignature("notafunc") {
@@ -301,7 +301,7 @@ func TestSigExportedAccessors(t *testing.T) {
 	}
 	params := FuncSignatureParams("pack")
 	if 3 != len(params) || "d: map|list" != params[0] || "template t: any" != params[1] ||
-		"template k?: string" != params[2] {
+		"template k?: string & empty()" != params[2] {
 		t.Fatalf("pack params: %v", params)
 	}
 	if nil != FuncSignatureParams("notafunc") {

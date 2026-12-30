@@ -120,15 +120,15 @@ shorthand column names the prop a bare string spec sets.
 
 | signature | node | shorthand | children | props |
 |---|---|---|---|---|
-| `project(spec?: string\|map, children?: list) : map` | `Project` | `folder`, optional | `project`, `folder`, `file`, `copyfiles` | `name`, `folder` |
-| `folder(spec: string\|map, children?: list) : map` | `Folder` | `name` | `folder`, `file`, `copyfiles` | `name` |
-| `file(spec: string\|map, children?: list) : map` | `File` | `name` | `content`, `line`, `fragment`, `inject`, `listitems`, `copyfiles` | `name`, `exclude`, `mode` |
-| `content(spec: string\|map) : map` | `Content` | `src`, a span | none | `arg`, `src`, `name`, `indent`, `extra`, `replace`, `raw` |
-| `line(spec: string\|map) : map` | `Line` | `src`, a span | none | `arg`, `src`, `name`, `indent`, `extra`, `replace`, `raw` |
-| `fragment(spec: string\|map, children?: list) : map` | `Fragment` | `from` | `slot`, `content`, `line`, `listitems` | `from`, `indent`, `replace`, `eject` |
-| `slot(spec: string\|map, children?: list) : map` | `Slot` | `name` | `content`, `line`, `fragment`, `listitems` | `name` |
-| `inject(spec: string\|map, children?: list) : map` | `Inject` | `name` | `content`, `line`, `listitems` | `name`, `markers`, `exclude` |
-| `copyfiles(spec: string\|map) : map` | `CopyFiles` | `from` | none | `from`, `to`, `replace`, `exclude` |
+| `project(spec?: string & empty() \| map, children?: list) : map` | `Project` | `folder`, optional | `project`, `folder`, `file`, `copyfiles` | `name`, `folder` |
+| `folder(spec: string & empty() \| map, children?: list) : map` | `Folder` | `name` | `folder`, `file`, `copyfiles` | `name` |
+| `file(spec: string & empty() \| map, children?: list) : map` | `File` | `name` | `content`, `line`, `fragment`, `inject`, `listitems`, `copyfiles` | `name`, `exclude`, `mode` |
+| `content(spec: string & empty() \| map) : map` | `Content` | `src`, a span | none | `arg`, `src`, `name`, `indent`, `extra`, `replace`, `raw` |
+| `line(spec: string & empty() \| map) : map` | `Line` | `src`, a span | none | `arg`, `src`, `name`, `indent`, `extra`, `replace`, `raw` |
+| `fragment(spec: string & empty() \| map, children?: list) : map` | `Fragment` | `from` | `slot`, `content`, `line`, `listitems` | `from`, `indent`, `replace`, `eject` |
+| `slot(spec: string & empty() \| map, children?: list) : map` | `Slot` | `name` | `content`, `line`, `fragment`, `listitems` | `name` |
+| `inject(spec: string & empty() \| map, children?: list) : map` | `Inject` | `name` | `content`, `line`, `listitems` | `name`, `markers`, `exclude` |
+| `copyfiles(spec: string & empty() \| map) : map` | `CopyFiles` | `from` | none | `from`, `to`, `replace`, `exclude` |
 | `listitems(spec: map, children?: list) : map` | `ListItems` | none | `content`, `line`, `fragment` | `item`, `line`, `indent` |
 
 Every bad call answers the same error code, `invalid-arg` ([Class

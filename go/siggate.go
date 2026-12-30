@@ -1,47 +1,5 @@
 package aontu
 
-import "strings"
-
-// sigKindWords maps the scalar-kind words the gate enforces to their
-// lattice kinds. A declared type is gate-checkable only when EVERY
-// union word is here.
-var sigKindWords = map[string]Kind{
-	"string":     KindString,
-	"number":     KindNumber,
-	"integer":    KindInteger,
-	"float":      KindFloat,
-	"biginteger": KindBigInteger,
-	"bigdecimal": KindBigDecimal,
-	"boolean":    KindBoolean,
-	"path":       KindPath,
-}
-
-func sigGateKinds(atype string) []Kind {
-	words := strings.Split(atype, "|")
-	out := make([]Kind, 0, len(words))
-	for _, word := range words {
-		k, ok := sigKindWords[word]
-		if !ok {
-			return nil
-		}
-		out = append(out, k)
-	}
-	return out
-}
-
-func sigAdmits(kinds []Kind, arg Val) bool {
-	sv, ok := arg.(*ScalarVal)
-	if !ok {
-		return false
-	}
-	for _, k := range kinds {
-		if k == sv.kind || kindSubsumes(k, sv.kind) {
-			return true
-		}
-	}
-	return false
-}
-
 // nameSlots says whether a call takes a word as a name in a slot.
 var nameSlots = map[string]func(i int, word string) bool{
 	"at":  func(i int, _ string) bool { return 0 < i },
@@ -87,8 +45,8 @@ func sigRefuse(ctx *Ctx, f *FuncVal, args []Val) Val {
 		if ModeValue != a.Mode {
 			continue
 		}
-		kinds := sigGateKinds(a.Type)
-		if nil == kinds {
+		decl := sigDecl(sig.Name, i)
+		if !decl.scalarOnly {
 			continue
 		}
 		if len(args) <= i {
@@ -103,7 +61,7 @@ func sigRefuse(ctx *Ctx, f *FuncVal, args []Val) Val {
 		case *ScalarVal, *MapVal, *ListVal, *ScalarKindVal:
 			shaped = true
 		}
-		if shaped && !sigAdmits(kinds, arg) {
+		if shaped && !declFits(decl, arg) {
 			if namesKind(sig.Name, i, arg) {
 				return makeNilErr(ctx, "name_kind", f, arg)
 			}
@@ -127,9 +85,9 @@ func restRefuse(ctx *Ctx, f *FuncVal, args []Val) Val {
 	sig := funcSig[f.name]
 	fixed := len(sig.Args) - 1
 	rest := sig.Args[fixed]
-	kinds := sigGateKinds(rest.Type)
+	decl := sigDecl(sig.Name, fixed)
 	for i := fixed; i < len(args); i++ {
-		if !sigAdmits(kinds, args[i]) {
+		if !declFits(decl, args[i]) {
 			if namesKind(sig.Name, i, args[i]) {
 				return makeNilErr(ctx, "name_kind", f, args[i])
 			}

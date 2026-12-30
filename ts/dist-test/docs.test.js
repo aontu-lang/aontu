@@ -544,7 +544,8 @@ function runStep(file, dir, cache, step) {
     });
     // A signature quoted mid-sentence, told from a CALL by its arguments:
     // a declaration writes `name: type` in every one of them.
-    const DECL = /^(?:(?:capture|template|trial|projector|text) )?[a-z]+\??: [a-z0-9|]+$/;
+    const DECL = new RegExp('^(?:(?:capture|template|trial|projector|text) )?[a-z]+\\??: ' +
+        'TERM(?: ?[|&] ?TERM)*$'.replaceAll('TERM', '[a-z0-9]+(?:\\([^()]*\\))?'));
     function prose(line) {
         for (const m of line.matchAll(/`([a-z][a-z0-9]*)\(([^`]*)\)([^`]*)`/g)) {
             const args = m[2].split(',').map((a) => a.trim());

@@ -3700,13 +3700,13 @@ match](#selecting-filter-and-match), [pick](#projecting-fields-pick),
 position; `range` makes a list of positions; `emit` applies a rule table
 and flattens its output.
 
-### `abnf(g: string) : string`
+### `abnf(g: string & empty()) : string`
 
 Compile an RFC 5234 ABNF grammar and answer its source, so a parser is an ordinary string. A grammar that does not compile is refused here, once, rather than at every site that parses with it. See [grammars](#grammars-abnf-and-parse).
 
 Example: `G: abnf("v = 1*DIGIT")`
 
-### `above(n: number|string|semver|date|time|datetime|duration|uuid|uri|ipv4|ipv6|email|bytes) : constraint`
+### `above(n: number | string & empty() | path | semver | date | time | datetime | duration | uuid | uri | ipv4 | ipv6 | email | bytes) : constraint`
 
 Constrain a numeric or string value, or a value of a [scalar type](#scalar-types-semver-date-time-datetime-duration-uuid-uri-ipv4-ipv6-email-bytes), to be strictly greater than a bound. See [bounds](#the-constraint-algebra).
 
@@ -3730,19 +3730,19 @@ The one instance `each([v], f)` would make, standing where the call stands: `f` 
 
 Example: `apply("hello", upper(_))` → `"HELLO"`
 
-### `at(d: map|list, ...k: string|integer) : any`
+### `at(d: map|list, ...k: string & empty() | integer) : any`
 
 Read the member of a map at a key, or of a list at a position, as a path step reads it; more keys step further, and a negative position counts from the end of a list. See [the member at a key](#the-member-at-a-key-at).
 
 Example: `at([a, b, c], -1)` → `"c"`
 
-### `below(n: number|string|semver|date|time|datetime|duration|uuid|uri|ipv4|ipv6|email|bytes) : constraint`
+### `below(n: number | string & empty() | path | semver | date | time | datetime | duration | uuid | uri | ipv4 | ipv6 | email | bytes) : constraint`
 
 Constrain a numeric or string value, or a value of a [scalar type](#scalar-types-semver-date-time-datetime-duration-uuid-uri-ipv4-ipv6-email-bytes), to be strictly less than a bound. See [bounds](#the-constraint-algebra).
 
 Example: `integer & below(10)`
 
-### `bytes(s?: string|bytes, name?: string) : bytes`
+### `bytes(s?: string & empty() | bytes, name?: string & empty()) : bytes`
 
 Read the text `s` as a `bytes` value, in base64 or in the encoding `name` gives: `"base64"`, `"base64url"` or `"hex"`. With no argument, the `bytes` **kind**. See [Bytes](#bytes-bytes).
 
@@ -3766,7 +3766,7 @@ See [`contains`](#band-b-contains).
 
 Example: `contains(number, 2) & [1, "x", 2]` → `[1, "x", 2]`
 
-### `content(spec: string|map) : map`
+### `content(spec: string & empty() | map) : map`
 
 A text node of the [component tree](#generation): a span of target
 text, added with no newline of its own, which is the whole difference
@@ -3788,7 +3788,7 @@ copy, and what it makes is copied. Rows cp0 on of
 
 Example: `copy({a:1,b:2})`→`{a:1,b:2}`; `copy($.x)`
 
-### `copyfiles(spec: string|map) : map`
+### `copyfiles(spec: string & empty() | map) : map`
 
 A copy node of the [component tree](#generation): files copied
 verbatim from `from` into the output. Named `copyfiles` because `copy`
@@ -3796,25 +3796,25 @@ already copies a VALUE.
 
 Example: `copyfiles("assets")`
 
-### `date(s?: string|date) : date`
+### `date(s?: string & empty() | date) : date`
 
 Read the text `s` as a `date` value, an RFC 3339 `full-date`. With no argument, the `date` **kind**. See [Calendar dates](#calendar-dates-date).
 
 Example: `v: date("2024-02-29")` generates `"2024-02-29"`, and `v: date` is the kind
 
-### `datetime(s?: string|datetime) : datetime`
+### `datetime(s?: string & empty() | datetime) : datetime`
 
 Read the text `s` as a `datetime` value, an RFC 3339 `date-time`, which is the instant it names, written in UTC. With no argument, the `datetime` **kind**. See [Instants](#instants-datetime).
 
 Example: `v: datetime("2026-03-01T09:00:00+01:00")` generates `"2026-03-01T08:00:00Z"`
 
-### `decode(t: string, name: string) : string`
+### `decode(t: string & empty(), name: string & empty()) : string`
 
 Read a string back out of a named encoding: the bytes the text spells, read as UTF-8. Text the encoding does not write is refused. See [encodings](#encodings-encode-and-decode).
 
 Example: `decode("aGVsbG8=", base64)` → `"hello"`
 
-### `deprecate(v: any, r?: map) : any`
+### `deprecate(v: any, r?: any) : any`
 
 Mark `x` deprecated; unifies exactly as `x`, and the record `m` (`{msg?, use?, since?}`, all strings; `use` is a path spelled as a string) rides the result through meets, reference clones and spread applications. Two records on one value meet as their union, as [`meta()`](#annotations-meta)'s do, and a field holding several values reads as them joined with `; `. Canon renders the call back; generation is unchanged. The point-of-use surfaces: a vet `deprecated` warning, the LSP Deprecated tag, and `aontu breaking --allow-deprecated-removal`.
 
@@ -3826,7 +3826,7 @@ Divide two numbers; integer division truncates towards zero. See [arithmetic and
 
 Example: `div(7, 2)` → `3`
 
-### `duration(s?: string|duration) : duration`
+### `duration(s?: string & empty() | duration) : duration`
 
 Read the text `s` as a `duration` value, an RFC 3339 `duration`, which is a number of months and a number of seconds. With no argument, the `duration` **kind**. See [Lengths of time](#lengths-of-time-duration).
 
@@ -3838,7 +3838,7 @@ Construct one list element per source child by instantiating a template with `_`
 
 Example: `each([a, b], upper(_))` → `["A", "B"]`
 
-### `email(s?: string|email) : email`
+### `email(s?: string & empty() | email) : email`
 
 Read the text `s` as an `email` value, a mailbox by RFC 5321, whose domain is written in lower case. With no argument, the `email` **kind**. See [Mailboxes](#mailboxes-email).
 
@@ -3858,19 +3858,19 @@ empty string](#the-empty-string-empty).
 
 Example: `string & empty() & ""`→`""`; `string & ""`→ error
 
-### `encode(s: string|bytes, name: string) : string`
+### `encode(s: string & empty() | bytes, name: string & empty()) : string`
 
 Write a string as text in a named encoding, from its UTF-8 bytes, or a `bytes` value from its bytes: `base64`, `base64url` or `hex`. See [encodings](#encodings-encode-and-decode).
 
 Example: `encode("hello", base64)` → `"aGVsbG8="`
 
-### `esc(s: string, variant?: string) : string`
+### `esc(s: string & empty(), variant?: string & empty()) : string`
 
 Escape a string using a named convention; the default is JSON-style double-quoted text. See [escaping](#escs-variant-and-uscs-variant).
 
 Example: `esc("<a>", xml)`
 
-### `file(spec: string|map, children?: list) : map`
+### `file(spec: string & empty() | map, children?: list) : map`
 
 A file node of the [component tree](#generation), named by `name` and
 holding content, lines, fragments, injections, and copies: one file of
@@ -3885,21 +3885,21 @@ The children of `d` that ALREADY satisfy `c`: the meet with `c` changes nothing.
 
 Example: `debugged: filter($.services, {debug:true})`
 
-### `folder(spec: string|map, children?: list) : map`
+### `folder(spec: string & empty() | map, children?: list) : map`
 
 A folder node of the [component tree](#generation), named by `name`
 and holding folders, files, and copies: one directory of the output.
 
 Example: `folder("src", [file("index.ts")])`
 
-### `format(text g: string) : constraint`
+### `format(text g: string & empty()) : constraint`
 
 Constrain a string to an ABNF grammar, or to a JSON Schema format by
 name. See [formats](#formats-format).
 
 Example: `format("date") & "2024-02-29"`
 
-### `fragment(spec: string|map, children?: list) : map`
+### `fragment(spec: string & empty() | map, children?: list) : map`
 
 A fragment node of the [component tree](#generation): a file read from
 `from`, reaching the output with its `<[SLOT]>` markers filled by the
@@ -3907,7 +3907,7 @@ slots beneath it.
 
 Example: `fragment("head.ts", [slot("body")])`
 
-### `gen(spec: string|map) : annotation`
+### `gen(spec: string & empty() | map) : annotation`
 
 Say how the value this meets is written where the document is generated. The record `spec` rides the value, and only generation reads it. A string is the record's `form`, and `custom` is an expression that writes the output. See [Output options](#output-options-gen).
 
@@ -3937,32 +3937,32 @@ What `key(up)` answers, as an integer, where the level it names is a position in
 
 Example: at `a:[x [y z]]`, for `z`: `index(0)`→`1`, `index()`→`1`, `index(2)`→error
 
-### `inject(spec: string|map, children?: list) : map`
+### `inject(spec: string & empty() | map, children?: list) : map`
 
 An injection node of the [component tree](#generation): a body written
 between markers in an output file that already exists.
 
 Example: `inject("routes", [line("app.use(r)")])`
 
-### `inverse(projector k: string) : constraint`
+### `inverse(projector k: string & empty()) : constraint`
 
 Require every edge of a declared relation to have a corresponding edge under the named inverse. See [declared relations](#declared-relations).
 
 Example: `relate() & inverse(usedBy)`
 
-### `ipv4(s?: string|ipv4) : ipv4`
+### `ipv4(s?: string & empty() | ipv4) : ipv4`
 
 Read the text `s` as an `ipv4` value, an IPv4 address in dotted-quad form. With no argument, the `ipv4` **kind**. See [IPv4 addresses](#ipv4-addresses-ipv4).
 
 Example: `v: ipv4("192.0.2.1")` generates `"192.0.2.1"`
 
-### `ipv6(s?: string|ipv6) : ipv6`
+### `ipv6(s?: string & empty() | ipv6) : ipv6`
 
 Read the text `s` as an `ipv6` value, an IPv6 address, written as RFC 5952 recommends. With no argument, the `ipv6` **kind**. See [IPv6 addresses](#ipv6-addresses-ipv6).
 
 Example: `v: ipv6("2001:DB8:0:0:0:0:0:1")` generates `"2001:db8::1"`
 
-### `join(d: map|list, sep?: string) : string`
+### `join(d: map|list, sep?: string & empty()) : string`
 
 Join collection members as text, with an optional separator. See [join](#folding-to-a-string-join).
 
@@ -3994,7 +3994,7 @@ Constrain a string length, the length of a `bytes` value in bytes, or a collecti
 
 Example: `list & len(min(1))`
 
-### `line(spec: string|map) : map`
+### `line(spec: string & empty() | map) : map`
 
 A text node of the [component tree](#generation): a span of target
 text with a newline added, which is the whole difference from
@@ -4011,9 +4011,9 @@ silently.
 
 Example: `listitems({item: $.rows}, [line("x")])`
 
-### `lower(s: string|number, start?: integer|biginteger, len?: integer|biginteger) : string`
+### `lower(s: string & empty() | number, start?: integer|biginteger, len?: integer|biginteger) : string`
 
-Lowercase a string, or a run of it; **floor** of a number, keeping the argument's kind. The range is `upper`'s; see [`upper`](#uppers-stringnumber-start-integerbiginteger-len-integerbiginteger--string).
+Lowercase a string, or a run of it; **floor** of a number, keeping the argument's kind. The range is `upper`'s; see [`upper`](#uppers-string--empty--number-start-integerbiginteger-len-integerbiginteger--string).
 
 Example: `lower(ABC)`→`"abc"`, `lower("FOO",1,-1)`→`"Foo"`, `lower("FOOBAR",-3,-1)`→`"fooBAR"`, `lower(1.9)`→ float `1`
 
@@ -4023,7 +4023,7 @@ The result of the first pattern `v` already satisfies; a trailing argument is th
 
 Example: `size: match($.tier, small, {cpu:1}, {cpu:2})`
 
-### `max(n: number|string|semver|date|time|datetime|duration|uuid|uri|ipv4|ipv6|email|bytes) : constraint`
+### `max(n: number | string & empty() | path | semver | date | time | datetime | duration | uuid | uri | ipv4 | ipv6 | email | bytes) : constraint`
 
 Constrain a numeric or string value, or a value of a [scalar type](#scalar-types-semver-date-time-datetime-duration-uuid-uri-ipv4-ipv6-email-bytes), to be at most the bound. See [bounds](#the-constraint-algebra).
 
@@ -4041,7 +4041,7 @@ Annotate `v` with the records `r`, each a map of concrete data under any keys; i
 
 Example: `port: meta(*8080|integer, {title: "Port"})`
 
-### `min(n: number|string|semver|date|time|datetime|duration|uuid|uri|ipv4|ipv6|email|bytes) : constraint`
+### `min(n: number | string & empty() | path | semver | date | time | datetime | duration | uuid | uri | ipv4 | ipv6 | email | bytes) : constraint`
 
 Constrain a numeric or string value, or a value of a [scalar type](#scalar-types-semver-date-time-datetime-duration-uuid-uri-ipv4-ipv6-email-bytes), to be at least the bound. See [bounds](#the-constraint-algebra).
 
@@ -4073,13 +4073,13 @@ positive number. A float is read by the value it shows. See
 
 Example: `mulof(0.01) & 19.99` → `19.99`
 
-### `must(trial c: any, text msg: string) : constraint`
+### `must(trial c: any, text msg: string & empty()) : constraint`
 
 Hold the settled value to the admission trial of `c`, with an author-supplied failure message. See [must](#band-b-must).
 
 Example: `must(min(1), "must be positive")`
 
-### `neq(...vals: number|string|semver|date|time|datetime|duration|uuid|uri|ipv4|ipv6|email|bytes) : constraint`
+### `neq(...vals: number | string & empty() | path | semver | date | time | datetime | duration | uuid | uri | ipv4 | ipv6 | email | bytes) : constraint`
 
 Exclude the listed numeric or string values, or values of a [scalar type](#scalar-types-semver-date-time-datetime-duration-uuid-uri-ipv4-ipv6-email-bytes). See [constraint atoms](#the-constraint-algebra).
 
@@ -4092,7 +4092,7 @@ the count `n` admits. See [`nof`](#band-b-nof).
 
 Example: `nof(1, string, number) & "x"` → `"x"`
 
-### `nom(name: string, style?: string|list, acronyms?: list) : string|map`
+### `nom(name: string & empty(), style?: string & empty() | list, acronyms?: list) : string|map`
 
 One name in one spelling, or every spelling as a map when no style
 is named: `camel`, `dot`, `kebab`, `pascal`, `path`, `snake`,
@@ -4118,25 +4118,25 @@ Inside a nested generator's template, the member of the generator `up` levels fu
 
 Example: `each([a], each([x], outer() + _))` → `[["ax"]]`
 
-### `pack(d: map|list, template t: any, template k?: string) : map`
+### `pack(d: map|list, template t: any, template k?: string & empty()) : map`
 
 One keyed child per child of `d`, each of them `t` cloned at that destination. Keys are the strings of a list, or the keys of a map, or with `k` the string `k` answers for each member, `_` being the member and `key(0)` its own key. See [Generating children](#generating-children-pack-and-each) and [A key for each child](#a-key-for-each-child).
 
 Example: `deploy: pack($.names, {replicas:*2|integer})`; `byname: pack($.xs, _, at(_, name))`
 
-### `parse(g: string, v?: string) : map|list|constraint`
+### `parse(g: string & empty(), v?: string & empty()) : map|list|constraint`
 
 Parse a string under a grammar and answer what the grammar says it builds: the syntax tree, or the map or list a **value annotation** asks for. With no value, the grammar as a **constraint** on whatever meets it, answering that value unchanged. A failure to parse is a failure to unify. See [grammars](#grammars-abnf-and-parse).
 
 Example: `parse($.G, "12")` → `{rule:"v" src:"12" kids:[...]}`; `*"" | parse($.G)`
 
-### `path(capture p?: path) : path`
+### `path(capture p?: path | string & empty()) : path`
 
 **capture** `p` as a path value: the spelling, never the resolution; with no argument, the path **kind**. See [First-class paths](#first-class-paths-pathp).
 
 Example: `dep: path(.auth)` generates `".auth"`; `host: path`
 
-### `pick(d: map|list, projector k: string|integer) : any`
+### `pick(d: map|list, projector k: string & empty() | integer) : any`
 
 Project one field or index from every collection member into a list. See [pick](#projecting-fields-pick).
 
@@ -4148,7 +4148,7 @@ Mark `x` as preferred (same as `*x`).
 
 Example: `pref(1)` canon `*1`; `pref(2),x:3`→`3`
 
-### `project(spec?: string|map, children?: list) : map`
+### `project(spec?: string & empty() | map, children?: list) : map`
 
 The root node of the [component tree](#generation); its `folder` is
 the output directory and is the one prop that is not required.
@@ -4161,7 +4161,7 @@ The list of the integers from `0` up to, and not including, `n`, under the budge
 
 Example: `range(3)` → `[0, 1, 2]`
 
-### `re(text p: string) : constraint`
+### `re(text p: string & empty()) : constraint`
 
 Constrain a string to match a pattern, written in ECMA-262's syntax under the `u` flag and matched by aontu's own engine. See [patterns](#re-and-the-pattern-language).
 
@@ -4179,7 +4179,7 @@ Compute the remainder of truncating division. See [arithmetic](#arithmetic-add-s
 
 Example: `rem(-7, 3)` → `-1`
 
-### `rep(s: string, text p: string, text sub: string) : string`
+### `rep(s: string & empty(), text p: string & empty(), text sub: string & empty()) : string`
 
 Replace every pattern match in a string. See [replacement syntax](#reps-pattern-sub).
 
@@ -4193,26 +4193,26 @@ See [`rest`](#band-b-rest).
 
 Example: `rest(number, {keys: "a"}) & {a: "x", b: 2}` → `{a:"x",b:2}`
 
-### `semver(s?: string|semver) : semver`
+### `semver(s?: string & empty() | semver) : semver`
 
 Read the text `s` as a `semver` value, by the committed grammar. With no argument, the `semver` **kind**. See [Versions](#versions-semver).
 
 Example: `v: semver("1.2.3")` generates `"1.2.3"`, and `v: semver` is the kind
 
-### `slot(spec: string|map, children?: list) : map`
+### `slot(spec: string & empty() | map, children?: list) : map`
 
 A slot node of the [component tree](#generation), beneath a fragment:
 the body that fills the marker of that name.
 
 Example: `slot("body", [line("return 1")])`
 
-### `sort(d: map|list, projector k?: string|integer, dir?: string) : list`
+### `sort(d: map|list, projector k?: string & empty() | integer, dir?: string & empty()) : list`
 
 Order a collection's members into a list, by a projected field or by the members themselves. See [Ordering](#ordering-sort).
 
 Example: `sort([3, 1, 2])` → `[1, 2, 3]`
 
-### `split(s: string, sep: string|constraint) : list`
+### `split(s: string & empty(), sep: string & empty() | constraint) : list`
 
 Split a string using a literal separator or a pattern constraint. See [split](#splits-sep).
 
@@ -4236,13 +4236,13 @@ The immediate parent type of `x`, structurally: a scalar's kind, a kind's parent
 
 Example: `super(1)` → `integer`, `super(integer)` → `number`, `super({a:1})` → `{a:integer}`
 
-### `time(s?: string|time) : time`
+### `time(s?: string & empty() | time) : time`
 
 Read the text `s` as a `time` value, an RFC 3339 `full-time`, which is the time of day it names, written in UTC. With no argument, the `time` **kind**. See [Times of day](#times-of-day-time).
 
 Example: `v: time("09:30:00+01:00")` generates `"08:30:00Z"`
 
-### `translate(s: string, from: string, to?: string) : string`
+### `translate(s: string & empty(), from: string & empty(), to?: string & empty()) : string`
 
 Map the characters of `s` from one set to another. A range expands
 (`a-z`), a short `to` pads with its last character, and an omitted
@@ -4263,13 +4263,13 @@ holds a subtree `open()`. See [Marks: `type` and `hide`](#marks-type-and-hide).
 
 Example: `type(1) & number`→`1`
 
-### `unique(projector k?: string) : constraint`
+### `unique(projector k?: string & empty()) : constraint`
 
 Require distinct members, optionally comparing a named field. See [unique semantics](#unique-semantics).
 
 Example: `list & unique(id)`
 
-### `upper(s: string|number, start?: integer|biginteger, len?: integer|biginteger) : string`
+### `upper(s: string & empty() | number, start?: integer|biginteger, len?: integer|biginteger) : string`
 
 Uppercase a string, or a run of it; **ceiling** of a number, keeping the argument's kind.
 
@@ -4277,19 +4277,19 @@ Uppercase a string, or a run of it; **ceiling** of a number, keeping the argumen
 
 Example: `upper(abc)`→`"ABC"`, `upper("foo",0,1)`→`"Foo"`, `upper("foo",1)`→`"fOO"`, `upper("foo",-1,2)`→`"FOo"`, `upper(1.1)`→ float `2`
 
-### `uri(s?: string|uri) : uri`
+### `uri(s?: string & empty() | uri) : uri`
 
 Read the text `s` as a `uri` value, an absolute URI by RFC 3986, written as its section 6.2.2 normalises it. With no argument, the `uri` **kind**. See [URIs](#uris-uri).
 
 Example: `v: uri("HTTPS://Example.COM/a/../b")` generates `"https://example.com/b"`
 
-### `usc(s: string, variant?: string) : string`
+### `usc(s: string & empty(), variant?: string & empty()) : string`
 
 Decode text escaped with the named convention, refusing malformed input. See [escaping](#escs-variant-and-uscs-variant).
 
 Example: `usc(esc("<a>", xml), xml)` → `"<a>"`
 
-### `uuid(s?: string|uuid) : uuid`
+### `uuid(s?: string & empty() | uuid) : uuid`
 
 Read the text `s` as a `uuid` value, a UUID in RFC 9562's string form, written in lower case. With no argument, the `uuid` **kind**. See [UUIDs](#uuids-uuid).
 
@@ -7351,7 +7351,7 @@ writes has none: `price` without `as` is written `24`.
 
 ### Strings: `case`
 
-`case: "upper"` writes a string as [`upper`](#uppers-stringnumber-start-integerbiginteger-len-integerbiginteger--string)
+`case: "upper"` writes a string as [`upper`](#uppers-string--empty--number-start-integerbiginteger-len-integerbiginteger--string)
 answers it, and `case: "lower"` as `lower` does. The document keeps the
 string as it was written, for every reference, pattern, and comparison.
 
@@ -7458,7 +7458,7 @@ $ echo $?
 ### Map keys
 
 `keys: s` writes each key of a map as
-[`nom(key, s)`](#nomname-string-style-stringlist-acronyms-list--stringmap)
+[`nom(key, s)`](#nomname-string--empty-style-string--empty--list-acronyms-list--stringmap)
 answers it. The styles are `nom`'s: `camel`, `dot`, `kebab`, `pascal`,
 `path`, `snake`, `text`, `title`, and `upper`. Write the order as
 `order.aontu`:
@@ -9545,16 +9545,16 @@ as such. There is no new grammar: atoms are ordinary functions.
 
 | Atom | Band | Meaning |
 |------|------|---------|
-| `min(n: number\|string\|semver\|date\|time\|datetime\|duration\|uuid\|uri\|ipv4\|ipv6\|email\|bytes) : constraint` | A | value ≥ x (numeric, string with lexical order, or a scalar type by its own order) |
-| `max(n: number\|string\|semver\|date\|time\|datetime\|duration\|uuid\|uri\|ipv4\|ipv6\|email\|bytes) : constraint` | A | value ≤ x |
-| `above(n: number\|string\|semver\|date\|time\|datetime\|duration\|uuid\|uri\|ipv4\|ipv6\|email\|bytes) : constraint` | A | value > x |
-| `below(n: number\|string\|semver\|date\|time\|datetime\|duration\|uuid\|uri\|ipv4\|ipv6\|email\|bytes) : constraint` | A | value < x |
-| `neq(...vals: number\|string\|semver\|date\|time\|datetime\|duration\|uuid\|uri\|ipv4\|ipv6\|email\|bytes) : constraint` | A | value is none of the listed scalars (leaf-aware) |
+| `min(n: number \| string & empty() \| path \| semver \| date \| time \| datetime \| duration \| uuid \| uri \| ipv4 \| ipv6 \| email \| bytes) : constraint` | A | value ≥ x (numeric, string with lexical order, or a scalar type by its own order) |
+| `max(n: number \| string & empty() \| path \| semver \| date \| time \| datetime \| duration \| uuid \| uri \| ipv4 \| ipv6 \| email \| bytes) : constraint` | A | value ≤ x |
+| `above(n: number \| string & empty() \| path \| semver \| date \| time \| datetime \| duration \| uuid \| uri \| ipv4 \| ipv6 \| email \| bytes) : constraint` | A | value > x |
+| `below(n: number \| string & empty() \| path \| semver \| date \| time \| datetime \| duration \| uuid \| uri \| ipv4 \| ipv6 \| email \| bytes) : constraint` | A | value < x |
+| `neq(...vals: number \| string & empty() \| path \| semver \| date \| time \| datetime \| duration \| uuid \| uri \| ipv4 \| ipv6 \| email \| bytes) : constraint` | A | value is none of the listed scalars (leaf-aware) |
 | `mulof(n: number) : constraint` | A | value is a whole multiple of n, a positive number (by the value each shows) |
-| `re(text p: string) : constraint` | A | string matches pattern p (unanchored, ECMA-262 syntax under `u`) |
+| `re(text p: string & empty()) : constraint` | A | string matches pattern p (unanchored, ECMA-262 syntax under `u`) |
 | `len(n: number\|constraint) : constraint` | A | length/count satisfies integer constraint c, a `bytes` value counting its bytes |
-| `unique(projector k?: string) : constraint` | A | members pairwise distinct (list elements, map values) |
-| `must(trial c: any, text msg: string) : constraint` | B | evaluate-only check with an author message |
+| `unique(projector k?: string & empty()) : constraint` | A | members pairwise distinct (list elements, map values) |
+| `must(trial c: any, text msg: string & empty()) : constraint` | B | evaluate-only check with an author message |
 | `nof(n: number\|constraint, ...c: (trial any)) : constraint` | B | the number of trial schemas c that admit the value is one n admits |
 | `when(trial c: any, trial t: any, trial e?: any) : constraint` | B | t admits the value where c does, and e where c does not |
 | `contains(trial c: any, n?: number\|constraint) : constraint` | B | the number of members c admits is one n admits, at least one unless written |

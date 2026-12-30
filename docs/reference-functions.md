@@ -1,6 +1,6 @@
 # Functions reference
 
-aontu has 79 built-in functions and no user-defined ones. The name set
+aontu has 90 built-in functions and no user-defined ones. The name set
 is closed: `test/spec/signature.tsv` declares one line per built-in, both
 implementations carry a copy of that file inlined at build time, and a
 name the engine does not hold is refused while the document is parsed.
@@ -112,21 +112,23 @@ result another arm takes. Rows x2238 on of
 [`test/spec/def-call.tsv`](../test/spec/def-call.tsv) hold both engines
 to it.
 
-Kinds are checked at evaluation, after every argument has settled and
-before the function resolves. The signature gate walks the declared
+Arguments are checked at evaluation, after every argument has settled
+and before the function resolves. Each slot declares a value, written as
+a document writes one, and an argument has to be a value that
+[unifies](unification.md) with it. The signature gate walks the declared
 slots, stops at a rest slot, and reads only a slot whose mode is `value`
-and whose declared type words are all scalar kinds: `string`, `number`,
-`integer`, `float`, `biginteger`, `bigdecimal`, `boolean`, `path`,
-`semver`, `date`, `time`, `datetime`, `duration`, `uuid`, `uri`, `ipv4`,
-`ipv6`, `email`, and `bytes`. A slot declared `any`, `map`, `list`, or
-`constraint` is skipped, and so is an argument that is absent, nil, or
-unsettled. What the gate admits is a concrete scalar whose leaf kind is
-or sits below one of the declared words, so `number` admits every
-numeric leaf (a `path` value, and a value of a scalar type such as
-`semver` or `uri`, is its own kind and does not fit `string`), while a
-scalar kind written in place of a value is refused. A miss is
-`func_arg`, class `conflict`, and the message prints the whole
-declaration and names the slot by number and by name:
+and whose declared value only a scalar can meet: a scalar kind, a choice
+of scalar kinds, or one narrowed by a constraint. A slot whose declared
+value holds `any`, `map`, `list`, or `constraint` is skipped, and so is
+an argument that is absent, nil, or unsettled. What the gate admits is a
+concrete scalar that unifies with the declared value, so `number` admits
+every numeric leaf (a `path` value, and a value of a scalar type such as
+`semver` or `uri`, is its own kind and does not unify with `string`),
+while a scalar kind written in place of a value is refused. `string` is
+a non-empty string in a declaration as anywhere else, so a slot that
+also takes `""` declares `string & empty()`. A miss is `func_arg`, class
+`conflict`, and the message prints the whole declaration and names the
+slot by number and by name:
 
 <!-- test: run -->
 ```sh
@@ -139,9 +141,9 @@ $ echo $?
 1
 ```
 
-`at` reads its rest slot of keys against the same words, once every key
-has settled, and answers the same code for a key that fits neither
-`string` nor `integer`:
+`at` reads its rest slot of keys against the declared value in the same
+way, once every key has settled, and answers the same code for a key
+that is neither text nor an `integer`:
 
 <!-- test: run -->
 ```sh
@@ -168,7 +170,7 @@ $ echo $?
 1
 ```
 
-The declared words are read as kinds, so a numeric leaf fits `number`:
+A numeric leaf of any kind unifies with `number`:
 
 ```aontu
 n: add(1.5, 2)
@@ -180,7 +182,7 @@ n: add(1.5, 2)
 }
 ```
 
-A path does not fit `string`, because `path` is its own kind:
+A path does not unify with `string`, because `path` is its own kind:
 `upper(path($.n))` is `func_arg`, as `upper(true)` is.
 
 A keyword written where a call takes a name is the kind too, and where
@@ -402,95 +404,95 @@ documentation page and fails on a difference of one space.
 
 | signature | arity | modes | result |
 |---|---|---|---|
-| `abnf(g: string) : string` | `1` | `value` | `string` |
-| `above(n: number\|string\|semver\|date\|time\|datetime\|duration\|uuid\|uri\|ipv4\|ipv6\|email\|bytes) : constraint` | `1` | `value` | `constraint` |
+| `abnf(g: string & empty()) : string` | `1` | `value` | `string` |
+| `above(n: number \| string & empty() \| path \| semver \| date \| time \| datetime \| duration \| uuid \| uri \| ipv4 \| ipv6 \| email \| bytes) : constraint` | `1` | `value` | `constraint` |
 | `acyclic() : constraint` | `0` | none | `constraint` |
 | `add(a: number, b: number) : number` | `2` | `value` | `number` |
 | `apply(v: any, template f: any) : any` | `2` | `value`, `template` | `any` |
-| `at(d: map\|list, ...k: string\|integer) : any` | `2..n` | `value` | `any` |
-| `below(n: number\|string\|semver\|date\|time\|datetime\|duration\|uuid\|uri\|ipv4\|ipv6\|email\|bytes) : constraint` | `1` | `value` | `constraint` |
-| `bytes(s?: string\|bytes, name?: string) : bytes` | `0..2` | `value` | `bytes` |
+| `at(d: map\|list, ...k: string & empty() \| integer) : any` | `2..n` | `value` | `any` |
+| `below(n: number \| string & empty() \| path \| semver \| date \| time \| datetime \| duration \| uuid \| uri \| ipv4 \| ipv6 \| email \| bytes) : constraint` | `1` | `value` | `constraint` |
+| `bytes(s?: string & empty() \| bytes, name?: string & empty()) : bytes` | `0..2` | `value` | `bytes` |
 | `close(m?: any) : any` | `0..1` | `value` | `any` |
 | `contains(trial c: any, n?: number\|constraint) : constraint` | `1..2` | `trial`, `value` | `constraint` |
-| `content(spec: string\|map) : map` | `1` | `value` | `map` |
+| `content(spec: string & empty() \| map) : map` | `1` | `value` | `map` |
 | `copy(v: any) : any` | `1` | `value` | `any` |
-| `copyfiles(spec: string\|map) : map` | `1` | `value` | `map` |
-| `date(s?: string\|date) : date` | `0..1` | `value` | `date` |
-| `datetime(s?: string\|datetime) : datetime` | `0..1` | `value` | `datetime` |
-| `decode(t: string, name: string) : string` | `2` | `value` | `string` |
-| `deprecate(v: any, r?: map) : any` | `1..2` | `value` | `any` |
+| `copyfiles(spec: string & empty() \| map) : map` | `1` | `value` | `map` |
+| `date(s?: string & empty() \| date) : date` | `0..1` | `value` | `date` |
+| `datetime(s?: string & empty() \| datetime) : datetime` | `0..1` | `value` | `datetime` |
+| `decode(t: string & empty(), name: string & empty()) : string` | `2` | `value` | `string` |
+| `deprecate(v: any, r?: any) : any` | `1..2` | `value` | `any` |
 | `div(a: number, b: number) : number` | `2` | `value` | `number` |
-| `duration(s?: string\|duration) : duration` | `0..1` | `value` | `duration` |
+| `duration(s?: string & empty() \| duration) : duration` | `0..1` | `value` | `duration` |
 | `each(d: map\|list, template t: any) : list` | `2` | `value`, `template` | `list` |
-| `email(s?: string\|email) : email` | `0..1` | `value` | `email` |
+| `email(s?: string & empty() \| email) : email` | `0..1` | `value` | `email` |
 | `emit(s: map\|list, template t: map\|list) : list` | `2` | `value`, `template` | `list` |
 | `empty() : constraint` | `0` | none | `constraint` |
-| `encode(s: string\|bytes, name: string) : string` | `2` | `value` | `string` |
-| `esc(s: string, variant?: string) : string` | `1..2` | `value` | `string` |
-| `file(spec: string\|map, children?: list) : map` | `1..2` | `value` | `map` |
+| `encode(s: string & empty() \| bytes, name: string & empty()) : string` | `2` | `value` | `string` |
+| `esc(s: string & empty(), variant?: string & empty()) : string` | `1..2` | `value` | `string` |
+| `file(spec: string & empty() \| map, children?: list) : map` | `1..2` | `value` | `map` |
 | `filter(d: map\|list, trial c: any) : map\|list` | `2` | `value`, `trial` | `map\|list` |
-| `folder(spec: string\|map, children?: list) : map` | `1..2` | `value` | `map` |
-| `format(text g: string) : constraint` | `1` | `text` | `constraint` |
-| `fragment(spec: string\|map, children?: list) : map` | `1..2` | `value` | `map` |
-| `gen(spec: string\|map) : annotation` | `1` | `value` | `annotation` |
+| `folder(spec: string & empty() \| map, children?: list) : map` | `1..2` | `value` | `map` |
+| `format(text g: string & empty()) : constraint` | `1` | `text` | `constraint` |
+| `fragment(spec: string & empty() \| map, children?: list) : map` | `1..2` | `value` | `map` |
+| `gen(spec: string & empty() \| map) : annotation` | `1` | `value` | `annotation` |
 | `greatest(d: map\|list) : number\|semver\|date\|time\|datetime\|duration\|uuid\|uri\|ipv4\|ipv6\|email\|bytes` | `1` | `value` | `number\|semver\|date\|time\|datetime\|duration\|uuid\|uri\|ipv4\|ipv6\|email\|bytes` |
 | `hide(v: any) : any` | `1` | `value` | `any` |
 | `ident(v: any, r: map) : any` | `2` | `value` | `any` |
 | `index(up?: integer\|biginteger) : integer` | `0..1` | `value` | `integer` |
-| `inject(spec: string\|map, children?: list) : map` | `1..2` | `value` | `map` |
-| `inverse(projector k: string) : constraint` | `1` | `projector` | `constraint` |
-| `ipv4(s?: string\|ipv4) : ipv4` | `0..1` | `value` | `ipv4` |
-| `ipv6(s?: string\|ipv6) : ipv6` | `0..1` | `value` | `ipv6` |
-| `join(d: map\|list, sep?: string) : string` | `1..2` | `value` | `string` |
+| `inject(spec: string & empty() \| map, children?: list) : map` | `1..2` | `value` | `map` |
+| `inverse(projector k: string & empty()) : constraint` | `1` | `projector` | `constraint` |
+| `ipv4(s?: string & empty() \| ipv4) : ipv4` | `0..1` | `value` | `ipv4` |
+| `ipv6(s?: string & empty() \| ipv6) : ipv6` | `0..1` | `value` | `ipv6` |
+| `join(d: map\|list, sep?: string & empty()) : string` | `1..2` | `value` | `string` |
 | `key(up?: integer\|biginteger) : string` | `0..1` | `value` | `string` |
 | `keyed(trial p: any, t: any, e?: any) : any` | `2..3` | `value`, `trial` | `any` |
 | `least(d: map\|list) : number\|semver\|date\|time\|datetime\|duration\|uuid\|uri\|ipv4\|ipv6\|email\|bytes` | `1` | `value` | `number\|semver\|date\|time\|datetime\|duration\|uuid\|uri\|ipv4\|ipv6\|email\|bytes` |
 | `len(n: number\|constraint) : constraint` | `1` | `value` | `constraint` |
-| `line(spec: string\|map) : map` | `1` | `value` | `map` |
+| `line(spec: string & empty() \| map) : map` | `1` | `value` | `map` |
 | `listitems(spec: map, children?: list) : map` | `1..2` | `value` | `map` |
-| `lower(s: string\|number, start?: integer\|biginteger, len?: integer\|biginteger) : string` | `1..3` | `value` | `string` |
+| `lower(s: string & empty() \| number, start?: integer\|biginteger, len?: integer\|biginteger) : string` | `1..3` | `value` | `string` |
 | `match(s: any, ...pr: (trial any, any), dflt?: any) : any` | `3..n` | `value`, `trial` | `any` |
-| `max(n: number\|string\|semver\|date\|time\|datetime\|duration\|uuid\|uri\|ipv4\|ipv6\|email\|bytes) : constraint` | `1` | `value` | `constraint` |
+| `max(n: number \| string & empty() \| path \| semver \| date \| time \| datetime \| duration \| uuid \| uri \| ipv4 \| ipv6 \| email \| bytes) : constraint` | `1` | `value` | `constraint` |
 | `maybe(v: any) : any` | `1` | `value` | `any` |
 | `meta(v: any, ...r: map) : any` | `2..n` | `value` | `any` |
-| `min(n: number\|string\|semver\|date\|time\|datetime\|duration\|uuid\|uri\|ipv4\|ipv6\|email\|bytes) : constraint` | `1` | `value` | `constraint` |
+| `min(n: number \| string & empty() \| path \| semver \| date \| time \| datetime \| duration \| uuid \| uri \| ipv4 \| ipv6 \| email \| bytes) : constraint` | `1` | `value` | `constraint` |
 | `mod(a: number, b: number) : number` | `2` | `value` | `number` |
 | `move(v: any) : any` | `1` | `value` | `any` |
 | `mul(a: number, b: number) : number` | `2` | `value` | `number` |
 | `mulof(n: number) : constraint` | `1` | `value` | `constraint` |
-| `must(trial c: any, text msg: string) : constraint` | `2` | `trial`, `text` | `constraint` |
-| `neq(...vals: number\|string\|semver\|date\|time\|datetime\|duration\|uuid\|uri\|ipv4\|ipv6\|email\|bytes) : constraint` | `1..n` | `value` | `constraint` |
+| `must(trial c: any, text msg: string & empty()) : constraint` | `2` | `trial`, `text` | `constraint` |
+| `neq(...vals: number \| string & empty() \| path \| semver \| date \| time \| datetime \| duration \| uuid \| uri \| ipv4 \| ipv6 \| email \| bytes) : constraint` | `1..n` | `value` | `constraint` |
 | `nof(n: number\|constraint, ...c: (trial any)) : constraint` | `2..n` | `value`, `trial` | `constraint` |
-| `nom(name: string, style?: string\|list, acronyms?: list) : string\|map` | `1..3` | `value` | `string\|map` |
+| `nom(name: string & empty(), style?: string & empty() \| list, acronyms?: list) : string\|map` | `1..3` | `value` | `string\|map` |
 | `open(m?: any) : any` | `0..1` | `value` | `any` |
 | `outer(up?: integer\|biginteger) : any` | `0..1` | `value` | `any` |
-| `pack(d: map\|list, template t: any, template k?: string) : map` | `2..3` | `value`, `template` | `map` |
-| `parse(g: string, v?: string) : map\|list\|constraint` | `1..2` | `value` | `map\|list\|constraint` |
-| `path(capture p?: path) : path` | `0..1` | `capture` | `path` |
-| `pick(d: map\|list, projector k: string\|integer) : any` | `2` | `value`, `projector` | `any` |
+| `pack(d: map\|list, template t: any, template k?: string & empty()) : map` | `2..3` | `value`, `template` | `map` |
+| `parse(g: string & empty(), v?: string & empty()) : map\|list\|constraint` | `1..2` | `value` | `map\|list\|constraint` |
+| `path(capture p?: path | string & empty()) : path` | `0..1` | `capture` | `path` |
+| `pick(d: map\|list, projector k: string & empty() \| integer) : any` | `2` | `value`, `projector` | `any` |
 | `pref(v: any) : any` | `1` | `value` | `any` |
-| `project(spec?: string\|map, children?: list) : map` | `0..2` | `value` | `map` |
+| `project(spec?: string & empty() \| map, children?: list) : map` | `0..2` | `value` | `map` |
 | `range(n: integer\|biginteger) : list` | `1` | `value` | `list` |
-| `re(text p: string) : constraint` | `1` | `text` | `constraint` |
+| `re(text p: string & empty()) : constraint` | `1` | `text` | `constraint` |
 | `relate(template t?: any) : constraint` | `0..1` | `template` | `constraint` |
 | `rem(a: number, b: number) : number` | `2` | `value` | `number` |
-| `rep(s: string, text p: string, text sub: string) : string` | `3` | `value`, `text` | `string` |
+| `rep(s: string & empty(), text p: string & empty(), text sub: string & empty()) : string` | `3` | `value`, `text` | `string` |
 | `rest(trial t: any, ...c?: (trial map)) : constraint` | `1..n` | `trial` | `constraint` |
-| `semver(s?: string\|semver) : semver` | `0..1` | `value` | `semver` |
-| `slot(spec: string\|map, children?: list) : map` | `1..2` | `value` | `map` |
-| `sort(d: map\|list, projector k?: string\|integer, dir?: string) : list` | `1..3` | `value`, `projector` | `list` |
-| `split(s: string, sep: string\|constraint) : list` | `2` | `value` | `list` |
+| `semver(s?: string & empty() \| semver) : semver` | `0..1` | `value` | `semver` |
+| `slot(spec: string & empty() \| map, children?: list) : map` | `1..2` | `value` | `map` |
+| `sort(d: map\|list, projector k?: string & empty() \| integer, dir?: string & empty()) : list` | `1..3` | `value`, `projector` | `list` |
+| `split(s: string & empty(), sep: string & empty() \| constraint) : list` | `2` | `value` | `list` |
 | `sub(a: number, b: number) : number` | `2` | `value` | `number` |
 | `sum(d: map\|list) : number` | `1` | `value` | `number` |
 | `super(t: any) : any` | `1` | `value` | `any` |
-| `time(s?: string\|time) : time` | `0..1` | `value` | `time` |
-| `translate(s: string, from: string, to?: string) : string` | `2..3` | `value` | `string` |
+| `time(s?: string & empty() \| time) : time` | `0..1` | `value` | `time` |
+| `translate(s: string & empty(), from: string & empty(), to?: string & empty()) : string` | `2..3` | `value` | `string` |
 | `type(t: any) : any` | `1` | `value` | `any` |
-| `unique(projector k?: string) : constraint` | `0..1` | `projector` | `constraint` |
-| `upper(s: string\|number, start?: integer\|biginteger, len?: integer\|biginteger) : string` | `1..3` | `value` | `string` |
-| `uri(s?: string\|uri) : uri` | `0..1` | `value` | `uri` |
-| `usc(s: string, variant?: string) : string` | `1..2` | `value` | `string` |
-| `uuid(s?: string\|uuid) : uuid` | `0..1` | `value` | `uuid` |
+| `unique(projector k?: string & empty()) : constraint` | `0..1` | `projector` | `constraint` |
+| `upper(s: string & empty() \| number, start?: integer\|biginteger, len?: integer\|biginteger) : string` | `1..3` | `value` | `string` |
+| `uri(s?: string & empty() \| uri) : uri` | `0..1` | `value` | `uri` |
+| `usc(s: string & empty(), variant?: string & empty()) : string` | `1..2` | `value` | `string` |
+| `uuid(s?: string & empty() \| uuid) : uuid` | `0..1` | `value` | `uuid` |
 | `when(trial c: any, trial t: any, trial e?: any) : constraint` | `2..3` | `trial` | `constraint` |
 
 A result word of `constraint` marks a residual whose meet depends on the
@@ -528,9 +530,9 @@ The twelve result words, and the names under each:
 The one name that answers `annotation` is `gen`, whose record rides
 the value it meets and is read where that value is generated:
 [Output options: `gen`](reference-language.md#output-options-gen). Its
-slot is declared `map`, which the signature gate skips, so `gen` reads
-the slot itself and answers `func_arg` for an argument that is not a
-map of concrete data.
+slot is declared `string & empty() | map`, which the signature gate
+skips, so `gen` reads the slot itself and answers `func_arg` for an
+argument that is neither text nor a map of concrete data.
 
 The algebra of the nineteen that answer `constraint`, including which
 pairs have a meet and what each one is refused for, is

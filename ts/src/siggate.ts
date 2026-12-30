@@ -8,61 +8,10 @@ import { makeNilErr } from './err'
 import { funcSig, renderSig } from './sig'
 import type { FuncSig, ArgSig } from './sig'
 
-import {
-  BigDecimal,
-  BigInteger,
-  Float,
-  Integer,
-  Path,
-  kindSubsumes,
-} from './val/ScalarKindVal'
-import { SCALAR_TYPES } from './scalartype'
+import { declFits, sigDecl } from './sigval'
+import type { SigDecl } from './sigval'
 import { isEscVariant } from './escape'
 import { formatOf } from './formatgrammar'
-
-
-const SIG_KIND = new Map<string, any>([
-  ['string', String],
-  ['number', Number],
-  ['integer', Integer],
-  ['float', Float],
-  ['biginteger', BigInteger],
-  ['bigdecimal', BigDecimal],
-  ['boolean', Boolean],
-  ['path', Path],
-  ...SCALAR_TYPES.map((t): [string, any] => [t.name, t]),
-])
-
-
-function gateWords(type: string): any[] | undefined {
-  const out: any[] = []
-  for (const word of type.split('|')) {
-    const marker = SIG_KIND.get(word)
-    if (undefined === marker) {
-      return undefined
-    }
-    out.push(marker)
-  }
-  return out
-}
-
-
-// The declared type admits a driven Val when the Val is a concrete
-// scalar whose leaf kind is, or sits below, one of the declared
-// words -- the same walk subsumption makes, so `number` admits every
-// numeric leaf, and `string` admits neither a path nor a semver value.
-function admits(markers: any[], arg: any): boolean {
-  const leaf: any = arg.superior?.()
-  if (true !== arg.isScalar || true !== leaf?.isScalarKind) {
-    return false
-  }
-  for (const marker of markers) {
-    if (marker === leaf.peg || kindSubsumes(marker, leaf.peg)) {
-      return true
-    }
-  }
-  return false
-}
 
 
 // Whether a call takes a word as a name in a slot.
@@ -109,8 +58,8 @@ function sigRefuse(
     if ('value' !== a.mode) {
       continue
     }
-    const markers = gateWords(a.type)
-    if (undefined === markers) {
+    const decl = sigDecl(sig.name, i) as SigDecl
+    if (!decl.scalarOnly) {
       continue
     }
     const arg: any = args[i]
@@ -120,7 +69,7 @@ function sigRefuse(
     const shaped = (true === arg.isScalar) ||
       (true === arg.isMap) || (true === arg.isList) ||
       (true === arg.isScalarKind)
-    if (shaped && !admits(markers, arg)) {
+    if (shaped && !declFits(decl, arg)) {
       return namesKind(sig.name, i, arg) ? makeNilErr(ctx, 'name_kind', fn, arg) :
         makeNilErr(ctx, 'func_arg', fn, arg, undefined, {
           func: sig.name,
@@ -144,10 +93,10 @@ function restRefuse(
   const sig: FuncSig = funcSig[fn.funcname()]
   const fixed = sig.args.length - 1
   const rest: ArgSig = sig.args[fixed]
-  const markers = gateWords(rest.type) as any[]
+  const decl = sigDecl(sig.name, fixed) as SigDecl
   for (let i = fixed; i < args.length; i++) {
     const arg: any = args[i]
-    if (!admits(markers, arg)) {
+    if (!declFits(decl, arg)) {
       return namesKind(sig.name, i, arg) ? makeNilErr(ctx, 'name_kind', fn, arg) :
         makeNilErr(ctx, 'func_arg', fn, arg, undefined, {
           func: sig.name,

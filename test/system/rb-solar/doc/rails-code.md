@@ -57,7 +57,7 @@ imported file supplies `service` and `entity`; the generator adds
 `out`, computed from those values. You evaluate the generator, not
 `model.aontu` on its own.
 
-See [`file`](../../../../docs/reference-language.md#filespec-stringmap-children-list--map)
+See [`file`](../../../../docs/reference-language.md#filespec-string--empty--map-children-list--map)
 in the function index for the full list and what each one takes.
 
 ## Follow one value into a route

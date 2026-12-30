@@ -18,14 +18,21 @@
 # A `value` is written as an aontu document writes a value, and is kept
 # as written. It holds no comma and no colon outside its own brackets
 # and quotes.
+# A line is plain ASCII, at most 400 characters, and renders back to
+# itself byte for byte.
+#
+# An argument has to unify with the value its slot declares, and a slot
+# read as a value takes a settled one: a scalar, a map or a list.
+# `string` is a non-empty string, as anywhere in the language, so a slot
+# that also takes "" declares `string & empty()`.
 #
 # `value` mode is unmarked. `constraint` is the result word for
 # residuals whose meet depends on the peer; `annotation` is the result
 # word for a call that rides the value it meets and is read where that
 # value is generated; `any` is the honest value where a function is a
 # wrapper.
-upper(s: string|number, start?: integer|biginteger, len?: integer|biginteger) : string
-lower(s: string|number, start?: integer|biginteger, len?: integer|biginteger) : string
+upper(s: string & empty() | number, start?: integer|biginteger, len?: integer|biginteger) : string
+lower(s: string & empty() | number, start?: integer|biginteger, len?: integer|biginteger) : string
 copy(v: any) : any
 pref(v: any) : any
 super(t: any) : any
@@ -35,44 +42,44 @@ maybe(v: any) : any
 close(m?: any) : any
 open(m?: any) : any
 move(v: any) : any
-path(capture p?: path) : path
-semver(s?: string|semver) : semver
-date(s?: string|date) : date
-time(s?: string|time) : time
-datetime(s?: string|datetime) : datetime
-duration(s?: string|duration) : duration
-uuid(s?: string|uuid) : uuid
-uri(s?: string|uri) : uri
-ipv4(s?: string|ipv4) : ipv4
-ipv6(s?: string|ipv6) : ipv6
-email(s?: string|email) : email
-bytes(s?: string|bytes, name?: string) : bytes
-min(n: number|string|semver|date|time|datetime|duration|uuid|uri|ipv4|ipv6|email|bytes) : constraint
-max(n: number|string|semver|date|time|datetime|duration|uuid|uri|ipv4|ipv6|email|bytes) : constraint
-above(n: number|string|semver|date|time|datetime|duration|uuid|uri|ipv4|ipv6|email|bytes) : constraint
-below(n: number|string|semver|date|time|datetime|duration|uuid|uri|ipv4|ipv6|email|bytes) : constraint
-re(text p: string) : constraint
-format(text g: string) : constraint
+path(capture p?: path | string & empty()) : path
+semver(s?: string & empty() | semver) : semver
+date(s?: string & empty() | date) : date
+time(s?: string & empty() | time) : time
+datetime(s?: string & empty() | datetime) : datetime
+duration(s?: string & empty() | duration) : duration
+uuid(s?: string & empty() | uuid) : uuid
+uri(s?: string & empty() | uri) : uri
+ipv4(s?: string & empty() | ipv4) : ipv4
+ipv6(s?: string & empty() | ipv6) : ipv6
+email(s?: string & empty() | email) : email
+bytes(s?: string & empty() | bytes, name?: string & empty()) : bytes
+min(n: number | string & empty() | path | semver | date | time | datetime | duration | uuid | uri | ipv4 | ipv6 | email | bytes) : constraint
+max(n: number | string & empty() | path | semver | date | time | datetime | duration | uuid | uri | ipv4 | ipv6 | email | bytes) : constraint
+above(n: number | string & empty() | path | semver | date | time | datetime | duration | uuid | uri | ipv4 | ipv6 | email | bytes) : constraint
+below(n: number | string & empty() | path | semver | date | time | datetime | duration | uuid | uri | ipv4 | ipv6 | email | bytes) : constraint
+re(text p: string & empty()) : constraint
+format(text g: string & empty()) : constraint
 len(n: number|constraint) : constraint
 empty() : constraint
 key(up?: integer|biginteger) : string
 index(up?: integer|biginteger) : integer
-unique(projector k?: string) : constraint
-neq(...vals: number|string|semver|date|time|datetime|duration|uuid|uri|ipv4|ipv6|email|bytes) : constraint
+unique(projector k?: string & empty()) : constraint
+neq(...vals: number | string & empty() | path | semver | date | time | datetime | duration | uuid | uri | ipv4 | ipv6 | email | bytes) : constraint
 mulof(n: number) : constraint
-must(trial c: any, text msg: string) : constraint
+must(trial c: any, text msg: string & empty()) : constraint
 nof(n: number|constraint, ...c: (trial any)) : constraint
 when(trial c: any, trial t: any, trial e?: any) : constraint
 contains(trial c: any, n?: number|constraint) : constraint
 rest(trial t: any, ...c?: (trial map)) : constraint
-deprecate(v: any, r?: map) : any
+deprecate(v: any, r?: any) : any
 meta(v: any, ...r: map) : any
 ident(v: any, r: map) : any
-gen(spec: string|map) : annotation
+gen(spec: string & empty() | map) : annotation
 acyclic() : constraint
-inverse(projector k: string) : constraint
+inverse(projector k: string & empty()) : constraint
 relate(template t?: any) : constraint
-pack(d: map|list, template t: any, template k?: string) : map
+pack(d: map|list, template t: any, template k?: string & empty()) : map
 each(d: map|list, template t: any) : list
 apply(v: any, template f: any) : any
 filter(d: map|list, trial c: any) : map|list
@@ -88,29 +95,29 @@ rem(a: number, b: number) : number
 sum(d: map|list) : number
 least(d: map|list) : number|semver|date|time|datetime|duration|uuid|uri|ipv4|ipv6|email|bytes
 greatest(d: map|list) : number|semver|date|time|datetime|duration|uuid|uri|ipv4|ipv6|email|bytes
-pick(d: map|list, projector k: string|integer) : any
-at(d: map|list, ...k: string|integer) : any
+pick(d: map|list, projector k: string & empty() | integer) : any
+at(d: map|list, ...k: string & empty() | integer) : any
 range(n: integer|biginteger) : list
-sort(d: map|list, projector k?: string|integer, dir?: string) : list
-join(d: map|list, sep?: string) : string
-esc(s: string, variant?: string) : string
-usc(s: string, variant?: string) : string
-encode(s: string|bytes, name: string) : string
-decode(t: string, name: string) : string
-rep(s: string, text p: string, text sub: string) : string
-split(s: string, sep: string|constraint) : list
+sort(d: map|list, projector k?: string & empty() | integer, dir?: string & empty()) : list
+join(d: map|list, sep?: string & empty()) : string
+esc(s: string & empty(), variant?: string & empty()) : string
+usc(s: string & empty(), variant?: string & empty()) : string
+encode(s: string & empty() | bytes, name: string & empty()) : string
+decode(t: string & empty(), name: string & empty()) : string
+rep(s: string & empty(), text p: string & empty(), text sub: string & empty()) : string
+split(s: string & empty(), sep: string & empty() | constraint) : list
 emit(s: map|list, template t: map|list) : list
-abnf(g: string) : string
-parse(g: string, v?: string) : map|list|constraint
-nom(name: string, style?: string|list, acronyms?: list) : string|map
-translate(s: string, from: string, to?: string) : string
-project(spec?: string|map, children?: list) : map
-folder(spec: string|map, children?: list) : map
-file(spec: string|map, children?: list) : map
-content(spec: string|map) : map
-line(spec: string|map) : map
-fragment(spec: string|map, children?: list) : map
-slot(spec: string|map, children?: list) : map
-inject(spec: string|map, children?: list) : map
-copyfiles(spec: string|map) : map
+abnf(g: string & empty()) : string
+parse(g: string & empty(), v?: string & empty()) : map|list|constraint
+nom(name: string & empty(), style?: string & empty() | list, acronyms?: list) : string|map
+translate(s: string & empty(), from: string & empty(), to?: string & empty()) : string
+project(spec?: string & empty() | map, children?: list) : map
+folder(spec: string & empty() | map, children?: list) : map
+file(spec: string & empty() | map, children?: list) : map
+content(spec: string & empty() | map) : map
+line(spec: string & empty() | map) : map
+fragment(spec: string & empty() | map, children?: list) : map
+slot(spec: string & empty() | map, children?: list) : map
+inject(spec: string & empty() | map, children?: list) : map
+copyfiles(spec: string & empty() | map) : map
 listitems(spec: map, children?: list) : map
