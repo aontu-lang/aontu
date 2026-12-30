@@ -24,7 +24,7 @@ import {
 } from '@tabnas/jsonic'
 
 
-import { funcSig } from './sig'
+import { funcSig, sigHooks } from './sig'
 import type { FuncSig } from './sig'
 
 import { make as makeJsonParser } from '@tabnas/json'
@@ -3343,7 +3343,13 @@ class Lang {
 
     return val
   }
-} /* node:coverage ignore next 6 */
+}
+
+
+// A declared value is parsed as no document's options say, and includes nothing.
+let sigLang: Lang | undefined
+sigHooks.parse = (text: string): Val =>
+  (sigLang ??= new Lang({ trust: { include: 'none' } })).parse(text) /* node:coverage ignore next 6 */
 
 export {
   Lang,

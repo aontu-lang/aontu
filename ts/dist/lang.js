@@ -2771,6 +2771,9 @@ class Lang {
         }
         return val;
     }
-} /* node:coverage ignore next 6 */
+}
 exports.Lang = Lang;
+// A declared value is parsed as no document's options say, and includes nothing.
+let sigLang;
+sig_1.sigHooks.parse = (text) => (sigLang ??= new Lang({ trust: { include: 'none' } })).parse(text); /* node:coverage ignore next 6 */
 //# sourceMappingURL=lang.js.map

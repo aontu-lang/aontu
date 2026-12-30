@@ -1,0 +1,20 @@
+import type { Val } from './type';
+import { sigHooks } from './sig';
+type SigArm = {
+    kind: 'top' | 'scalar' | 'map' | 'list' | 'other';
+    val: Val;
+};
+type SigDecl = {
+    text: string;
+    val: Val;
+    arms: SigArm[];
+    top: boolean;
+    scalarOnly: boolean;
+};
+declare function sigValue(text: string): SigDecl;
+declare function sigDecl(fn: string, i: number): SigDecl | undefined;
+declare function sigFits(fn: string, i: number, arg: Val): boolean;
+declare function declFits(decl: SigDecl, arg: any): boolean;
+declare function sigTrial(value: Val, arg: Val): boolean;
+export type { SigArm, SigDecl, };
+export { declFits, sigDecl, sigFits, sigHooks, sigTrial, sigValue, };

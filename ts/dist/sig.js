@@ -1,12 +1,15 @@
 "use strict";
 /* Copyright (c) 2021-2026 Richard Rodger, MIT License */
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.funcSig = void 0;
+exports.sigHooks = exports.funcSig = void 0;
 exports.parseSigLine = parseSigLine;
 exports.parseSigText = parseSigText;
 exports.renderSig = renderSig;
 exports.renderSigArg = renderSigArg;
 const sigdecl_1 = require("./sigdecl");
+// The parser of a declared value, set by lang.ts, which reads this module as it loads.
+const sigHooks = {};
+exports.sigHooks = sigHooks;
 const ARG_MODES = ['capture', 'template', 'trial', 'projector', 'text'];
 const CLOSER = { '(': ')', '[': ']', '{': '}' };
 const LINE_MAX = 400;

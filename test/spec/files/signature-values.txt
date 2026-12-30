@@ -1,0 +1,30 @@
+# The value each argument slot of test/spec/signature.tsv declares, and
+# the canon both engines answer for it. One value per line: its text as
+# the table writes it, a tab, its canon. Each suite refuses a value the
+# table holds and this file does not, and a line the table no longer has.
+string|number	string|number
+integer|biginteger	integer|biginteger
+any	any
+path	path
+string|semver	string|semver
+string|date	string|date
+string|time	string|time
+string|datetime	string|datetime
+string|duration	string|duration
+string|uuid	string|uuid
+string|uri	string|uri
+string|ipv4	string|ipv4
+string|ipv6	string|ipv6
+string|email	string|email
+string|bytes	string|bytes
+string	string
+number|string|semver|date|time|datetime|duration|uuid|uri|ipv4|ipv6|email|bytes	number|string|semver|date|time|datetime|duration|uuid|uri|ipv4|ipv6|email|bytes
+number|constraint	number|constraint
+number	number
+map	map
+string|map	string|map
+map|list	map|list
+string|integer	string|integer
+string|constraint	string|constraint
+string|list	string|list
+list	list

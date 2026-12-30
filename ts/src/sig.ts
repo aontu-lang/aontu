@@ -1,6 +1,8 @@
 /* Copyright (c) 2021-2026 Richard Rodger, MIT License */
 
 
+import type { Val } from './type'
+
 import { SIGDECL } from './sigdecl'
 
 
@@ -27,6 +29,12 @@ type FuncSig = {
   args: ArgSig[]
   out: string
 }
+
+// The parser of a declared value, set by lang.ts, which reads this module as it loads.
+const sigHooks: {
+  parse?: (text: string) => Val
+} = {}
+
 
 const ARG_MODES = ['capture', 'template', 'trial', 'projector', 'text']
 
@@ -243,4 +251,5 @@ export {
   parseSigText,
   renderSig,
   renderSigArg,
+  sigHooks,
 }

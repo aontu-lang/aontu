@@ -1,0 +1,147 @@
+"use strict";
+/* Copyright (c) 2026 Richard Rodger, MIT License */
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.sigHooks = void 0;
+exports.declFits = declFits;
+exports.sigDecl = sigDecl;
+exports.sigFits = sigFits;
+exports.sigTrial = sigTrial;
+exports.sigValue = sigValue;
+const ctx_1 = require("./ctx");
+const site_1 = require("./site");
+const walk_1 = require("./walk");
+const sig_1 = require("./sig");
+Object.defineProperty(exports, "sigHooks", { enumerable: true, get: function () { return sig_1.sigHooks; } });
+const admission_1 = require("./val/admission");
+const genwrite_1 = require("./val/genwrite");
+const ScalarKindVal_1 = require("./val/ScalarKindVal");
+const top_1 = require("./val/top");
+const decls = new Map();
+// A string is taken whole, so no call is read in it.
+const CALL = /"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|([a-z][a-z0-9]*) *\(/g;
+const HOLDS = 'holds what a declaration can\'t';
+function refuse(text, why) {
+    return new Error('signature: a declared value ' + why + ': ' + text);
+}
+// One value text produced, once, when it is asked for.
+function sigValue(text) {
+    let decl = decls.get(text);
+    if (undefined === decl) {
+        decl = produce(text);
+        decls.set(text, decl);
+    }
+    return decl;
+}
+function produce(text) {
+    if (sigAsks(text, text, new Set())) {
+        throw refuse(text, 'asks for itself');
+    }
+    let val = sig_1.sigHooks.parse(text);
+    if (undefined === val || 0 < val.err.length) {
+        throw refuse(text, 'does not parse');
+    }
+    if (!declarable(val)) {
+        throw refuse(text, HOLDS);
+    }
+    (0, walk_1.walkVals)(val, (v) => {
+        v.site = new site_1.Site();
+        return true;
+    }, new Set());
+    const ctx = new ctx_1.AontuContext({ err: [] });
+    val = (0, admission_1.trialMeet)(ctx, val, (0, top_1.top)());
+    if (!val.done || true === val.isNil || 0 < ctx.err.length) {
+        throw refuse(text, 'does not settle');
+    }
+    const arms = (true === val.isDisjunct ? val.peg : [val]).map((arm) => {
+        const kind = sigArmKind(arm);
+        if (undefined === kind) {
+            throw refuse(text, HOLDS);
+        }
+        return { kind, val: arm };
+    });
+    return {
+        text,
+        val,
+        arms,
+        top: arms.some((arm) => 'top' === arm.kind),
+        scalarOnly: arms.every((arm) => sigScalarOnly(arm.val)),
+    };
+}
+// Whether producing `from` would ask for `text`, through the slots of
+// the functions it calls.
+function sigAsks(from, text, seen) {
+    return [...from.matchAll(CALL)].some((call) => sigTexts(sig_1.funcSig[call[1]]).some((slot) => text === slot ||
+        (!seen.has(slot) && sigAsks(slot, text, seen.add(slot)))));
+}
+function sigTexts(sig) {
+    return (sig?.args ?? []).flatMap((a) => (a.group ?? [a]).map((g) => g.type));
+}
+// Read as parsed, since a call settles to its answer.
+function declarable(val) {
+    let fits = true;
+    (0, walk_1.walkVals)(val, (v) => {
+        fits &&= true === v.isTop || true === v.isScalar || true === v.isScalarKind ||
+            true === v.isMapKind || true === v.isListKind || true === v.isConstraintKind ||
+            true === v.isEmptyConstraint || true === v.isList || true === v.isJunction ||
+            (true === v.isConstraint && undefined === v.invalid) ||
+            (true === v.isMap && 0 === v.aliasKeys.length);
+        return fits;
+    }, new Set());
+    return fits;
+}
+// The kind of a settled arm, or undefined where no slot may declare it.
+function sigArmKind(val) {
+    return true === val.isTop ? 'top' : true === val.isScalarKind ? 'scalar' :
+        true === val.isMapKind ? 'map' : true === val.isListKind ? 'list' :
+            sigScalarOnly(val) || (true === val.isConstraintKind && undefined === val.held) ?
+                'other' : undefined;
+}
+function sigScalarOnly(val) {
+    return true === val.isScalarKind || true === val.isScalar || true === val.isEmptyConstraint ||
+        (true === val.isConstraint && undefined !== val.domain) ||
+        (true === val.isConjunct && val.peg.some(sigScalarOnly) && !val.peg.some((v) => true === v.isMap || true === v.isList || true === v.isMapKind || true === v.isListKind));
+}
+// The declared value of slot `i` of a builtin. A slot at or past a rest
+// argument has the rest's, a group's by position.
+function sigDecl(fn, i) {
+    const args = sig_1.funcSig[fn]?.args ?? [];
+    const rest = args.findIndex((a) => true === a.rest);
+    const at = -1 < rest && rest < i ? rest : i;
+    const group = args[at]?.group;
+    const type = undefined === group ? args[at]?.type : group[(i - at) % group.length].type;
+    return undefined === type ? undefined : sigValue(type);
+}
+// Whether the argument of slot `i` is a value that unifies with the one
+// the slot declares.
+function sigFits(fn, i, arg) {
+    const decl = sigDecl(fn, i);
+    return undefined !== decl && declFits(decl, arg);
+}
+// A scalar is tried against the whole value, not arm by arm: a choice
+// left open between different results is refused.
+function declFits(decl, arg) {
+    if (decl.top || (true !== arg?.isScalar && true !== arg?.isMap && true !== arg?.isList)) {
+        return decl.top;
+    }
+    return true === arg.isScalar && decl.arms.some((arm) => 'other' === arm.kind) ?
+        sigTrial(decl.val, arg) : decl.arms.some((arm) => armFits(arm, arg));
+}
+// A value unifies with a bare kind where its own kind is that one or
+// below it, which costs far less to ask.
+function armFits(arm, arg) {
+    return 'map' === arm.kind ? true === arg.isMap :
+        'list' === arm.kind ? true === arg.isList :
+            'scalar' === arm.kind && true === arg.isScalar && kindFits(arm.val, arg);
+}
+function kindFits(kind, arg) {
+    return (0, ScalarKindVal_1.kindSubsumes)(kind.peg, arg.superior().peg) &&
+        ('' !== arg.peg || true === kind.emptyOk || String !== kind.peg);
+}
+// The document `value & arg`, in a context of its own. Generation is the
+// judge: only there are `string & ""` and a path's spelling refused.
+function sigTrial(value, arg) {
+    const ctx = new ctx_1.AontuContext({ err: [] });
+    const out = (0, genwrite_1.genPlain)((0, admission_1.trialMeet)(ctx, value.clone(ctx, { dup: true }), arg), ctx);
+    return undefined !== out && 0 === ctx.err.length;
+} /* node:coverage ignore next 16 */
+//# sourceMappingURL=sigval.js.map

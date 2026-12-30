@@ -19,6 +19,7 @@
 0	metaschemas.test.ts
 0	parity.test.ts
 0	sig.test.ts
+0	sigval.test.ts
 0	sourcemap.test.ts
 0	template.test.ts
 0	version.test.ts
