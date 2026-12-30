@@ -7,6 +7,7 @@
 # integral gap applies. Every expectation is both engines' agreed answer.
 #
 # --- canon: the residual -----------------------------------------------
+#rules:Atom.Written.mulof
 mulof-canon	canon	a: mulof(2)	{"a":mulof(2)}
 mulof-canon-divisors-sort	canon	a: mulof(3) & mulof(2)	{"a":mulof(2)&mulof(3)}
 mulof-canon-one-value-once	canon	a: mulof(2) & mulof(2.0) & mulof(0d2)	{"a":mulof(2)}
@@ -17,7 +18,7 @@ mulof-canon-in-a-count	canon	a: [1, 2] & len(mulof(2))	{"a":[1,2]&len(integer&mi
 #
 # --- gens: what it admits ----------------------------------------------
 mulof-admits-a-multiple	gens	a: mulof(2) & 4	{"a":4}
-mulof-float-reads-its-shown-value	gens	a: mulof(0.1) & 0.3	{"a":0.3}
+mulof-float-reads-its-shown-value	gens	a: mulof(0.1) & 0.3	{"a":0.3}	rules:NumText.Reads.float,Number.Shows,ReadsBack
 mulof-exact-decimal	gens	a: mulof(0d0.1) & 0d0.3	{"a":0.3}
 mulof-float-divisor-exact-peer	gens	a: mulof(0.1) & 0d0.3	{"a":0.3}
 mulof-one-admits-a-whole-float	gens	a: mulof(1) & 1.0	{"a":1}

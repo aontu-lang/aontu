@@ -1839,8 +1839,7 @@ func (g *cycleGraph) target(ref *RefVal, from []string) []string {
 }
 
 // The places a term reads with no key and no element between, `from` the place it reads from, where the walk can say.
-// Only a trial's count and branches are read, so `contains` keeps its member term and `rest` all but a cover's `if`, as
-// the definition reads them.
+// Only a trial's count and branches are read, so `contains` keeps its member term and `rest` all but a cover's `if`.
 func (g *cycleGraph) unguarded(t cycleTerm, from []string, source bool, add cycleAdd) {
 	v, via := t.v, t.via
 	if nil == v || 0 == g.holds(v) {

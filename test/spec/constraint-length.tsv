@@ -7,14 +7,15 @@
 # len(c) constrains the SIZE: a string's length in code points, a list's
 # element count, a map's entry count. Its argument is any integer-domain
 # constraint, so the count atom reuses the numeric algebra recursively.
+#rules:Atom.Written.unique,Data.Size.list,Data.Size.map,Data.Size.str,TrialRule.len
 length-exact-list	gen	a:len(3) a:[1,2,3]	{"a":[1,2,3]}
-length-exact-list-gens	gens	a:len(3) a:[1,2,3]	{"a":[1,2,3]}
+length-exact-list-gens	gens	a:len(3) a:[1,2,3]	{"a":[1,2,3]}	rules:ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.value
 length-window-list	gen	a:len(min(2)&max(5)) a:[1,2,3]	{"a":[1,2,3]}
 length-reject-list	errc	a:len(min(2)) a:[1]	constraint
 length-reject-list-msg	err	a:len(min(2)) a:[1]	Cannot unify
 length-empty-list	gen	a:len(0) a:[]	{"a":[]}
 length-empty-map	gen	a:len(0) a:{}	{"a":{}}
-length-map	gen	a:len(2) a:{x:1,y:2}	{"a":{"x":1,"y":2}}
+length-map	gen	a:len(2) a:{x:1,y:2}	{"a":{"x":1,"y":2}}	rules:ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.value
 length-map-three	gen	a:len(3) a:{x:1,y:2,z:3}	{"a":{"x":1,"y":2,"z":3}}
 length-nested	gen	a:{b:len(2)} a:{b:[1,2]}	{"a":{"b":[1,2]}}
 #
@@ -147,15 +148,15 @@ unique-boolean-peer	errc	a:unique() a:true	constraint
 unique-leafwise	gen	a:unique() a:[1,1.0]	{"a":[1,1]}
 unique-leafwise-canon	canon	a:unique() a:[1,1.0]	{"a":[1,1.0]&unique()}
 unique-map-members-distinct	gen	a:unique() a:[{x:1},{x:2}]	{"a":[{"x":1},{"x":2}]}
-unique-map-members-same	errc	a:unique() a:[{x:1},{x:1}]	constraint
-unique-list-members-same	errc	a:unique() a:[[1,2],[1,2]]	constraint
+unique-map-members-same	errc	a:unique() a:[{x:1},{x:1}]	constraint	rules:Data.Same.map
+unique-list-members-same	errc	a:unique() a:[[1,2],[1,2]]	constraint	rules:Data.Same.list
 unique-nested-key-order	errc	a:unique() a:[{x:1,y:2},{y:2,x:1}]	constraint
 unique-map-of-containers	errc	a:unique() a:{p:[1],q:[1]}	constraint
 unique-mixed-shapes	gen	a:unique() a:[1,"1",[1]]	{"a":[1,"1",[1]]}
 #
 # The remaining shapes a sizing residual must refuse or count, each
 # pinning one branch of the two ports' agreement.
-length-scalar-not-string	errc	a:len(3) a:5	constraint
+length-scalar-not-string	errc	a:len(3) a:5	constraint	rules:Broken.dead,ConjunctionRule.atomNot,ConjunctionRule.lit,ConjunctionRule.plain,ContainerRule.map,ContainerRule.shapeNot,Dead.empty,Dead.member,TrialRule.lenNone
 length-required-residue	errc	a:len(1) a:{x:1,y:number}	mapval_no_gen
 length-conflict-no-peer	errc	a:len(2)&len(3)	constraint
 length-meet-empty	errc	a:len(min(2))&len(max(1))	constraint

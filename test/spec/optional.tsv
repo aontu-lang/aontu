@@ -1,13 +1,13 @@
 # Optional keys (a?:1) — dropped from output when unresolved. Columns: name<TAB>mode<TAB>src<TAB>expect
-drop-type	gen	{x?:number,y:Y}	{"y":"Y"}
-drop-top	gen	{x?:any,y:Y}	{"y":"Y"}
-drop-ref	gen	m:{x?:number,y:Y} n:$.m	{"m":{"y":"Y"},"n":{"y":"Y"}}
-fill	gen	a:{x?:number} a:{x:11}	{"a":{"x":11}}
-partial-empty	gen	a:{y?:number,z:2} a:{}	{"a":{"z":2}}
-partial-fill	gen	a:{y?:number,z:2} a:{y:11}	{"a":{"y":11,"z":2}}
-default-kept	gen	a:{y?:number,z:*3} a:{y:11}	{"a":{"y":11,"z":3}}
-drop-nested-map	gen	{id?:{field:string},y:Y}	{"y":"Y"}
-keep-nested-fill	gen	a:{id?:{field:string},z:2} a:{id:{field:F1}}	{"a":{"id":{"field":"F1"},"z":2}}
+drop-type	gen	{x?:number,y:Y}	{"y":"Y"}	rules:ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.kind,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.lone,GenerationRule.stuck,GenerationRule.unfilled,GenerationRule.untold,GenerationRule.value
+drop-top	gen	{x?:any,y:Y}	{"y":"Y"}	rules:ConjunctionRule.any,ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.lone,GenerationRule.stuck,GenerationRule.unfilled,GenerationRule.untold,GenerationRule.value
+drop-ref	gen	m:{x?:number,y:Y} n:$.m	{"m":{"y":"Y"},"n":{"y":"Y"}}	rules:ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.clear,ConjunctionRule.kind,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.lone,GenerationRule.stuck,GenerationRule.unfilled,GenerationRule.untold,GenerationRule.value
+fill	gen	a:{x?:number} a:{x:11}	{"a":{"x":11}}	rules:ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.kind,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.value
+partial-empty	gen	a:{y?:number,z:2} a:{}	{"a":{"z":2}}	rules:ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.kind,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.lone,GenerationRule.map,GenerationRule.stuck,GenerationRule.unfilled,GenerationRule.untold,GenerationRule.value,GenerationRule.written
+partial-fill	gen	a:{y?:number,z:2} a:{y:11}	{"a":{"y":11,"z":2}}	rules:ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.kind,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.value
+default-kept	gen	a:{y?:number,z:*3} a:{y:11}	{"a":{"y":11,"z":3}}	rules:Alt.Stronger,Chosen.strongest,ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.clear,ConjunctionRule.kind,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.value,PreferenceRule.parent,PreferenceRule.pref,Settlement,Strongest
+drop-nested-map	gen	{id?:{field:string},y:Y}	{"y":"Y"}	rules:ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.kind,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lacking,GenerationRule.lacks,GenerationRule.lit,GenerationRule.lone,GenerationRule.stuck,GenerationRule.unfilled,GenerationRule.untold,GenerationRule.value
+keep-nested-fill	gen	a:{id?:{field:string},z:2} a:{id:{field:F1}}	{"a":{"id":{"field":"F1"},"z":2}}	rules:ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.kind,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.value
 top-optional	gen	a?:1	{"a":1}
 top-optional-canon	canon	a?:1	{"a"?:1}
 optional-merge-canon	canon	a:{x?:number} a:{x:11}	{"a":{"x":11}}
@@ -15,7 +15,7 @@ optional-null-kept	gen	b?:null	{"b":null}
 optional-null-kept-canon	canon	b?:null	{"b"?:null}
 optional-elided	errc	a?:	elided_value
 optional-partial-subtree	gen	a?:{x:1,y:any}	{"a":{"x":1}}
-optional-dup-merge	gen	a:1 a?:1	{"a":1}
+optional-dup-merge	gen	a:1 a?:1	{"a":1}	rules:ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.value
 optional-dup-conflict	err	a:1 a?:2	Cannot unify value
 # A PAIR IN LIST POSITION IS A SINGLE-KEY MAP ELEMENT: `[x:1]` is
 # `[{x:1}]`, and `[x?:1]` is `[{x?:1}]` -- the `?` rides into the
@@ -57,7 +57,7 @@ list-elem-then-plain-pair-gens	gens	a:[5, 0:1]	{"a":[5,{"0":1}]}
 list-elem-then-optional-pair-gens	gens	a:[5, 0?:1]	{"a":[5,{"0":1}]}
 list-elem-then-optional-gap-gens	gens	a:[5, 1?:9]	{"a":[5,{"1":9}]}
 # The map-level optional key is untouched and must stay that way.
-map-optional-still-works-gens	gens	a:{x?:1}	{"a":{"x":1}}
+map-optional-still-works-gens	gens	a:{x?:1}	{"a":{"x":1}}	rules:ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,Data.IsEmpty,GenerationRule.lit,GenerationRule.value,GenerationRule.written,LeftOut
 top-optional-still-works-gens	gens	x?:1	{"x":1}
 
 # REQUIRED WINS (#298): a key is optional in a meet only where
@@ -66,7 +66,7 @@ top-optional-still-works-gens	gens	x?:1	{"x":1}
 required-wins-canon	canon	a:{x?:integer}&{x:integer}	{"a":{"x":integer}}
 required-wins-canon-reversed	canon	a:{x:integer}&{x?:integer}	{"a":{"x":integer}}
 required-wins-statements	canon	a:{x?:integer} a:{x:integer}	{"a":{"x":integer}}
-required-wins-missing-key-refused	errc	a:{x?:integer} a:{x:integer} a:{}	mapval_no_gen
+required-wins-missing-key-refused	errc	a:{x?:integer} a:{x:integer} a:{}	mapval_no_gen	rules:ConjunctionRule.plain,ContainerRule.map,GenerationRule.lacking,GenerationRule.lacks,GenerationRule.stuck,GenerationRule.untold
 required-wins-both-optional-stay	canon	a:{x?:integer}&{x?:integer}	{"a":{"x"?:integer}}
 required-wins-undeclared-side-does-not-vote	canon	a:{x?:integer}&{y:integer}	{"a":{"x"?:integer,"y":integer}}
 required-wins-value-fills	gens	a:{x?:1}&{x:integer} a:{}	{"a":{"x":1}}
@@ -77,7 +77,7 @@ required-wins-supplied-value-is-required	canon	a:{x?:number}&{x:11}	{"a":{"x":11
 required-wins-statement-pair	canon	x?:integer x:integer	{"x":integer}
 required-wins-statement-pair-reversed	canon	x:integer x?:integer	{"x":integer}
 required-wins-optional-statements-stay	canon	x?:1 x?:integer	{"x"?:1}
-required-wins-supplied-empty-map	gens	x:{a?:{b?:number}} x:{a:{}}	{"x":{"a":{}}}
+required-wins-supplied-empty-map	gens	x:{a?:{b?:number}} x:{a:{}}	{"x":{"a":{}}}	rules:ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.kind,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lone,GenerationRule.stuck,GenerationRule.unfilled,GenerationRule.untold,GenerationRule.value
 required-wins-include-keeps-optional	canon	@"__FIXTURES__/optional_xy.aontu"	{"x":1,"y"?:integer}
 required-wins-include-beside-statement	canon	@"__FIXTURES__/optional_x.aontu" x:integer	{"x":integer}
 required-wins-statement-beside-include	canon	x?:integer @"__FIXTURES__/required_x.aontu"	{"x":integer}
@@ -89,7 +89,7 @@ required-wins-nested-include	canon	q:@"__FIXTURES__/optional_xy.aontu" q:{x:1}	{
 # forbidden, a key another declaration requires can't be met, and an
 # absent key passes.
 optional-nil-refuses-a-value	errc	a:{k?:nil} a:{k:1}	literal_nil
-optional-nil-passes-absent	gens	a:{k?:nil,z:1} a:{}	{"a":{"z":1}}
+optional-nil-passes-absent	gens	a:{k?:nil,z:1} a:{}	{"a":{"z":1}}	rules:Alt.Forbids,GenerationRule.forbidden
 optional-nil-meets-a-kind	gens	a:{k?:nil}&{k?:integer} a:{}	{"a":{}}
 optional-value-meets-a-nil	gens	a:{k?:1} a:{k?:nil}	{"a":{}}
 optional-nil-meets-a-disjunction-it-forbids	gens	a:{k?:nil}&{k?:"x"|"y"} a:{}	{"a":{}}

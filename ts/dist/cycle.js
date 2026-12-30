@@ -982,8 +982,7 @@ function target(g, ref, from) {
         ref.plainRefPath(from);
 }
 // The places a term reads with no key and no element between, `from` the place it reads from, where the walk can say.
-// Only a trial's count and branches are read, so `contains` keeps its member term and `rest` all but a cover's `if`, as
-// the definition reads them.
+// Only a trial's count and branches are read, so `contains` keeps its member term and `rest` all but a cover's `if`.
 function unguarded(g, t, from, source, add) {
     const { v, via } = t;
     let { took } = t;

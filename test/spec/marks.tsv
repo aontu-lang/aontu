@@ -1,4 +1,5 @@
 # Marks (type/hide functions) and top-level expressions. Columns: name<TAB>mode<TAB>src<TAB>expect
+#rules:MarkRule.copy,MarkRule.hide,MarkRule.type
 type-num	gens	type(1) & number	null
 type-num2	gens	number & type(42)	null
 type-str	gens	type(hello) & string	null
@@ -10,11 +11,11 @@ type-canon	canon	type(1)	1
 hide-canon	canon	hide(foo)	"foo"
 copy-clears-type	gen	x:type({}) x:y:1 a:copy($.x)	{"a":{"y":1}}
 copy-clears-hide	gen	x:hide({}) x:y:1 a:copy($.x)	{"a":{"y":1}}
-top-conjunct	gen	1 & number	1
-top-plus	gen	1+2	3
+top-conjunct	gen	1 & number	1	rules:ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.kind,ConjunctionRule.lit,ConjunctionRule.plain,GenerationRule.lit,GenerationRule.value
+top-plus	gen	1+2	3	rules:ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.lit,GenerationRule.lit,GenerationRule.value
 top-func-plus	gen	lower(1.1)+2	3
 top-disjunct	canon	1|2	1|2
-hide-spread-scalar	gen	K:true &:hide(true)	{"K":true}
+hide-spread-scalar	gen	K:true &:hide(true)	{"K":true}	rules:ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.clear,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.value,MarkRule.hide
 hide-spread-scalar-canon	canon	K:true &:hide(true)	{&:hide(true),"K":true}
 # A REFUSED VALUE STAYS REFUSED INSIDE type() AND hide().
 #
@@ -161,7 +162,7 @@ type-copy-of-top-leaves-its-source	errc	x: any, y: type($.x)	mapval_no_gen
 # A copy clears the marks, and copy() of a literal the seals, inside a default too:
 # copy(), a recursion's next level and relate()'s template alike. What was hidden or
 # typed where it is written stays so there.
-copy-clears-a-mark-in-a-default	gens	x: copy({a: *{b: 1, h: hide(2), t: type(3)} | {}})	{"x":{"a":{"b":1,"h":2,"t":3}}}
+copy-clears-a-mark-in-a-default	gens	x: copy({a: *{b: 1, h: hide(2), t: type(3)} | {}})	{"x":{"a":{"b":1,"h":2,"t":3}}}	rules:ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.clear,ConjunctionRule.lit,ConjunctionRule.none,ConjunctionRule.or,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.value,MarkRule.copy,MarkRule.hide,MarkRule.type,MarkRule.typeChoice
 copy-clears-a-default-marked-itself	gens	x: copy({a: *hide({b: 1}) | {}, c: *type([1]) | []})	{"x":{"a":{"b":1},"c":[1]}}
 copy-clears-a-mark-in-a-default-in-a-default	gens	x: copy({a: *{b: *{c: 1, h: hide(3)} | {}} | {}})	{"x":{"a":{"b":{"c":1,"h":3}}}}
 copy-lifts-a-seal-in-a-default	gens	x: copy({a: *close({b: 1}) | string}) & {a: {c: 1}}	{"x":{"a":{"b":1,"c":1}}}
@@ -174,7 +175,7 @@ move-keeps-a-default-written-in-it	gens	x: move({a: *{b: 1} | {b: integer}})	{"x
 # A call in a copy leaves out what its arguments hide, as it does outside a copy.
 copy-of-a-sum-over-a-hidden-element	gens	x: copy({a: sum([1, hide(2)])})	{"x":{"a":1}}
 copy-of-a-join-over-a-hidden-element	gens	x: copy({a: join([hide("a"), "b"], "-")})	{"x":{"a":"b"}}
-copy-of-an-each-that-hides-what-it-makes	gens	x: copy({a: each([1, 2], hide(_))})	{"x":{"a":[]}}
+copy-of-an-each-that-hides-what-it-makes	gens	x: copy({a: each([1, 2], hide(_))})	{"x":{"a":[]}}	rules:Makes.spared
 copy-of-a-match-that-makes-a-hidden-value	gens	x: copy({a: match(1, 1, hide(2), 3)})	{"x":{"a":2}}
 copy-of-a-literal-with-a-hidden-element	gens	x: copy({a: [hide(1), 2]})	{"x":{"a":[2]}}
 
@@ -308,7 +309,7 @@ marked-meet-waits-on-a-kind	gens	v: type({s: integer, u: upper(.w), w: string}) 
 marked-meet-waits-on-a-kind-inside	gens	v: type({s: integer, u: upper(.w), w: string} & {s: 1})	{}
 marked-meet-supplied-by-its-terms	gens	v: hide({s: integer, u: upper(.w)}) & {s: 1, w: "a"}\nz: $.v.u	{"z":"A"}
 # Each place such a meet can stand at.
-marked-meet-refused-at-the-root	errc	hide({s: integer, u: .t}) & {s: "a"}	no_scalar_unify
+marked-meet-refused-at-the-root	errc	hide({s: integer, u: .t}) & {s: "a"}	no_scalar_unify	rules:Broken.dead,ConjunctionRule.atomNot,ConjunctionRule.kind,ConjunctionRule.lit,ConjunctionRule.plain,ContainerRule.map,ContainerRule.shapeNot,Dead.empty,Dead.member,MarkRule.hide
 marked-meet-refused-at-the-root-inside	errc	hide({s: integer, u: .t} & {s: "a"})	no_scalar_unify
 marked-meet-refused-in-a-map	err	v: {k: hide({s: integer, u: .t}) & {s: "a"}}	at path $.v.k.s
 marked-meet-refused-in-a-list	err	v: [hide({s: integer, u: .t}) & {s: "a"}]	at path $.v.0.s

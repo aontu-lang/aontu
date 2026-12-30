@@ -155,7 +155,7 @@ unique-admits	gens	v: unique() & [bytes("aGk="), bytes("aGc=")]	{"v":["aGk=","aG
 contains-across-encodings	gens	v: contains(bytes("aGk=")) & [bytes("6869", "hex")]	{"v":["aGk="]}
 
 # --- Length in bytes ---------------------------------------------------
-len-counts-bytes	gens	v: bytes("aGVsbG8=") & len(5)	{"v":"aGVsbG8="}
+len-counts-bytes	gens	v: bytes("aGVsbG8=") & len(5)	{"v":"aGVsbG8="}	rules:Data.Size.bytes
 len-not-the-text	errc	v: bytes("aGVsbG8=") & len(8)	constraint
 len-of-hex	gens	v: len(5) & bytes("68656c6c6f", "hex")	{"v":"aGVsbG8="}
 len-range	gens	v: bytes("aGk=") & len(min(1) & max(2))	{"v":"aGk="}

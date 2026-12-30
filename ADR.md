@@ -3,7 +3,7 @@
 The fundamental decisions of aontu: the few choices that change what
 the project *is*, which a contributor, person or agent, does not
 quietly reverse. How one part works lives in the code and in
-[`docs/`](docs/). A rule of the language lives in the definition under
+[`docs/`](docs/). A rule of the language lives in the specification under
 [`spec/`](spec/). A rule of how work is done lives in
 [`DEV-PROCESS.md`](DEV-PROCESS.md) or [`AGENTS.md`](AGENTS.md).
 
@@ -36,26 +36,27 @@ quietly reverse. How one part works lives in the code and in
 
 ## ADR-101 — The language is defined in Lean, and the ports implement it
 
-The language is defined under `spec/`, in Lean 4, as relations:
-`Admits`, `Output` and `Le` say what the right answer is, not how to
-compute it. The definition is normative. `ts/` and `go/` implement it,
-and a shared spec row's expected value agrees with it wherever it
-covers the row's construct. Executable Lean enters the definition only
-beside a proof that it computes its relation.
+The language is specified under `spec/`, in Lean 4, as an abstract
+syntax and relations over it: what data a term admits, what a document
+generates, when one document is an instance of another, and the verdict
+on data. They say what the right answer is, never how to compute it, as
+a written standard does. The specification is normative and holds no
+implementation: no evaluator, decision procedure, parser or printer.
+`ts/` and `go/` implement the language, and there is no third
+implementation.
 
-A rule of the language is stated and changed in the definition, by its
-Lean diff and the theorems it adds or gives up, not in this record.
-Error codes, budgets, messages, the CLI, packages and the tools stay
-outside it.
+A rule of the language is stated and changed in the specification, not
+in this record. Error codes, budgets, messages, the CLI, packages and
+the tools stay outside it. What another standard fixes, such as pattern
+matching, it cites.
 
-**Why:** two ports that agree prove parity, not correctness, and a rule
-written in prose cannot be checked.
+**Why:** two ports that agree prove parity, not correctness, and prose
+alone leaves a rule open to two readings.
 
-**Cost and enforcement:** every language change carries a proof.
-`make spec` regenerates the definition's rows into
-`test/spec/def-*.tsv`, which both ports run with no Lean at test time.
-A case the ports answer otherwise is a row of `spec/ledger.tsv` naming
-which side moves; a generated row is never edited to match an engine.
+**Cost and enforcement:** shared rows link the ports to the
+specification. Some are also theorems of `spec/Conformance/`, which the
+specification never imports, and Lean checks them. Tags name the rules
+rows exercise, and a list that may only shrink names the rest.
 
 ## ADR-102 — Two implementations, held at parity by shared rows
 
@@ -64,7 +65,7 @@ behaviour either exposes: verdicts, output, error codes and messages,
 the CLI and the language server. Parity is proved by data, not by
 inspection: behaviour is pinned in `test/spec/*.tsv`, which both ports
 run, and a row's expectation comes from running both engines, never
-from one of them or from belief. Where the definition is silent and the
+from one of them or from belief. Where the specification is silent and the
 ports disagree, TypeScript is canonical, and Go mirrors its structure
 arm for arm.
 
@@ -202,7 +203,7 @@ into aontu text, in the form `aontu fmt` writes, and export writes aontu
 back as JSON Schema, in both ports. The importer owns the meaning: it
 reads with its own reader, upgrades an earlier dialect to 2020-12 before
 reading it, honours `$vocabulary`, checks the input against its
-meta-schema, and writes only forms the definition holds. Nothing is
+meta-schema, and writes only aontu source both engines read. Nothing is
 dropped in silence; what does not cross is a reported loss.
 
 **Why:** an imported schema becomes a source that a person reads, edits
@@ -214,8 +215,7 @@ Schema's complexity. Both harnesses run the official suite and a
 vendored SchemaStore subset. `import(export(import(S)))` must equal
 `import(S)`, and a schema that does not come back is a row of a bounded
 ledger naming why. The admission trial must agree with
-`vet --no-fill --exact-numbers` on every instance of the suite, and
-`spec/forms.tsv` holds the importer to the definition's forms.
+`vet --no-fill --exact-numbers` on every instance of the suite.
 
 ## ADR-110 — The project operates a module repository, and no build needs it
 

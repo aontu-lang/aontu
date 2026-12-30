@@ -31,7 +31,7 @@ map-kind-idempotent	gens	y: map & map & {a:1}	{"y":{"a":1}}
 map-kind-after-value	gens	y: {a:1} & map	{"y":{"a":1}}
 map-kind-after-wrong-value	errc	y: [1] & map	map
 map-kind-two-statements	gens	s: map s: {a:1}	{"s":{"a":1}}
-map-kind-with-spread	gens	s: map & {&: integer} s: {a:1}	{"s":{"a":1}}
+map-kind-with-spread	gens	s: map & {&: integer} s: {a:1}	{"s":{"a":1}}	rules:ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.clear,ConjunctionRule.kind,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.value
 map-kind-under-close	gens	y: close(map & {a:1})	{"y":{"a":1}}
 map-kind-in-type-body	gens	T: type({d: map}) x: $.T & {d:{k:1}}	{"x":{"d":{"k":1}}}
 canon-map-kind	canon	y: map	{"y":map}
@@ -46,7 +46,7 @@ list-kind-after-wrong-value	errc	y: {a:1} & list	list
 list-kind-unmet	errc	y: list	mapval_no_gen
 list-kind-at-root	errc	list	no_gen
 list-kind-idempotent	gens	y: list & list & [1]	{"y":[1]}
-list-kind-refuses-map	errc	y: list & {a:1}	list
+list-kind-refuses-map	errc	y: list & {a:1}	list	rules:Broken.dead,ConjunctionRule.atomNot,ConjunctionRule.kind,ConjunctionRule.plain,ContainerRule.map,ContainerRule.shapeNot,Dead.empty,Dead.member
 list-kind-refuses-scalar	errc	y: list & "x"	list
 canon-list-kind	canon	y: list	{"y":list}
 subsume-list-kind-over-list	subsume	d: list	d: [1]	{"findings":[],"verdict":"subsumes"}
@@ -54,7 +54,7 @@ subsume-list-kind-not-scalar	subsume	d: list	d: 1	{"findings":[{"actual":"1","cl
 super-list-kind-is-top	gens	y: super(list) & "s"	{"y":"s"}
 
 # --- Selection by kind: a disjunct of kinds picks by the value -------
-disjunct-of-kinds	gens	y: (map | list) & {a:1}	{"y":{"a":1}}
+disjunct-of-kinds	gens	y: (map | list) & {a:1}	{"y":{"a":1}}	rules:ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.clear,ConjunctionRule.kind,ConjunctionRule.lit,ConjunctionRule.or,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.value
 # --- A kind meets a constraint (G12) -----------------------------------
 # A kind says what the container will be and nothing of its members, so
 # a count waits for the literal and a scalar residual refuses, as it

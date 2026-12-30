@@ -17,7 +17,7 @@
 # Everything else -- the three operating systems, the TypeScript suite
 # whole, the coverage gate, the use cases, the system, the prose gate --
 # is daily.yml, nightly on main and on every push to release, and so is
-# the definition (spec/, spec.yml). What the sample does not
+# the specification (spec/, spec.yml). What the sample does not
 # catch, the daily does, the next morning: that is the trade.
 #
 # Both triggers, as before: this repository's pull_request events do not

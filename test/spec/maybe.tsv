@@ -37,9 +37,10 @@
 #   not absence: a reference that has not resolved YET is not a
 #   reference to nothing, and `maybe` fires only once the model has
 #   settled -- the staging every constructor in the language uses.
+#rules:Fault.path,GenerationRule.absence,GeneratorRule.maybe,GeneratorRule.maybeNot,GeneratorRule.unread
 maybe-present	canon	a:1\nb:maybe($.a)	{"a":1,"b":1}
 maybe-missing-canon	canon	b:maybe($.gone)	{"b":maybe()}
-maybe-missing-gen	gens	a:1\nb:maybe($.gone)	{"a":1}
+maybe-missing-gen	gens	a:1\nb:maybe($.gone)	{"a":1}	rules:Alt.Absent,ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,Fault.path,GenerationRule.leftOut,GenerationRule.lit,GenerationRule.value,GeneratorRule.maybeNot,LeftOut
 maybe-literal	canon	b:maybe(1)	{"b":1}
 maybe-deep-miss	canon	a:1\nb:maybe($.a.deep.miss)	{"a":1,"b":maybe()}
 maybe-forward-reference	gens	b:maybe($.x)\nx:1	{"b":1,"x":1}
@@ -56,10 +57,10 @@ maybe-pick-absent	gens	a:1\nb:pick(maybe($.gone), n)	{"a":1}
 maybe-pack-absent	gens	a:1\nb:pack(maybe($.gone), {v:_})	{"a":1}
 maybe-filter-absent	gens	a:1\nb:filter(maybe($.gone), integer)	{"a":1}
 maybe-emit-absent	gens	a:1\nb:emit(maybe($.gone), {match:integer body:[x]})	{"a":1}
-maybe-upper-absent	gens	a:1\nb:upper(maybe($.gone))	{"a":1}
+maybe-upper-absent	gens	a:1\nb:upper(maybe($.gone))	{"a":1}	rules:Comes.absent,Fn.Returns.absent,GenerationRule.absent
 maybe-split-absent	gens	a:1\nb:split(maybe($.gone), "-")	{"a":1}
 maybe-optional-key	gens	a:1\nb?:maybe($.gone)	{"a":1}
-maybe-keeps-conflict	errc	b:maybe(1 & 2)	scalar_value
+maybe-keeps-conflict	errc	b:maybe(1 & 2)	scalar_value	rules:Broken.dead,ConjunctionRule.atomNot,ConjunctionRule.lit,ConjunctionRule.plain,ContainerRule.map,ContainerRule.shapeNot,Dead.empty,Dead.member,GeneratorRule.maybe
 maybe-keeps-nested-conflict	errc	a:{x:1}\nb:maybe($.a) & {x:2}	scalar_value
 maybe-under-hide	gens	a:1\nb:hide(maybe($.gone))	{"a":1}
 maybe-in-each-template	gens	d:{p:1}\nb:each($.d, {v:_ n:maybe($.gone)})	{"b":[{"v":1}],"d":{"p":1}}
@@ -213,7 +214,7 @@ template-maybe-through-a-name	gens	%T = {&: maybe($.z)}\ny: %T & {a: 1}	{"y":{"a
 # A default that reads as absent stands for no value, and one beside it
 # or in a template it meets does.
 maybe-absent-as-a-default	errc	b: *maybe($.gone) | 1	no_gen
-maybe-absent-as-a-default-alone	errc	b: *maybe($.gone)	no_gen
+maybe-absent-as-a-default-alone	errc	b: *maybe($.gone)	no_gen	rules:GenerationRule.defaulted
 maybe-absent-as-a-default-beside-another	gens	b: *maybe($.gone) | *1	{"b":1}
 maybe-present-as-a-default	gens	c: 5\nb: *maybe($.c) | 2	{"b":5,"c":5}
 maybe-absent-in-a-computed-map-as-a-default	gens	b: *maybe($.c.d) | 1\nc: match(1, 1, {d: 3}, 2)	{"b":3,"c":{"d":3}}

@@ -13,17 +13,18 @@
 # The condition is an ordinary value, so the constraint atoms compose
 # with it for free — `min(2)`, `{x:min(2)}` — and a failing child is an
 # ANSWER (dropped, silently), never an error.
+#rules:GeneratorRule.filter,GeneratorRule.noSource
 filter-map-already-satisfies	gens	s:{a:{debug:true,p:1},b:{p:2}}\nd:filter($.s,{debug:true})\n	{"d":{"a":{"debug":true,"p":1}},"s":{"a":{"debug":true,"p":1},"b":{"p":2}}}
 filter-map-canon	canon	s:{a:{debug:true,p:1},b:{p:2}}\nd:filter($.s,{debug:true})\n	{"d":{"a":{"debug":true,"p":1}},"s":{"a":{"debug":true,"p":1},"b":{"p":2}}}
 filter-list-kind	gens	l:[1,2,3,x]\nd:filter($.l,integer)\n	{"d":[1,2,3],"l":[1,2,3,"x"]}
 filter-list-kind-canon	canon	l:[1,2,3,x]\nd:filter($.l,integer)\n	{"d":[1,2,3],"l":[1,2,3,"x"]}
 filter-list-order-closes-up	gens	l:[1,x,2]\nd:filter($.l,integer)\n	{"d":[1,2],"l":[1,"x",2]}
 filter-map-keys-kept	gens	m:{a:1,b:x,c:2}\nd:filter($.m,integer)\n	{"d":{"a":1,"c":2},"m":{"a":1,"b":"x","c":2}}
-filter-atom-condition	gens	d:filter([1,2,3],min(2))\n	{"d":[2,3]}
+filter-atom-condition	gens	d:filter([1,2,3],min(2))\n	{"d":[2,3]}	rules:CallRule.check,ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.clear,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.value,GeneratorRule.filter,GeneratorRule.members,GeneratorRule.takes,Hands.value,Only.mk,ReferenceRule.outer
 filter-nested-condition	gens	m:{a:{x:1},b:{x:2}}\nd:filter($.m,{x:min(2)})\n	{"d":{"b":{"x":2}},"m":{"a":{"x":1},"b":{"x":2}}}
 filter-empty-list	gens	d:filter([],integer)\n	{"d":[]}
-filter-empty-map	gens	d:filter({},integer)\n	{"d":{}}
-filter-keeps-nothing	gens	d:filter([1,2],string)\n	{"d":[]}
+filter-empty-map	gens	d:filter({},integer)\n	{"d":{}}	rules:ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.value,GeneratorRule.filter,GeneratorRule.members,Only.mk
+filter-keeps-nothing	gens	d:filter([1,2],string)\n	{"d":[]}	rules:ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.clear,ConjunctionRule.kind,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.value,GeneratorRule.filter,GeneratorRule.members,GeneratorRule.takes,Hands.value,Only.mk
 filter-then-pack	gens	p:{x:{k:1},y:{k:2}}\nq:filter($.p,{k:1})\nr:pack(each($.n,_),{})\nn:[m]\n	{"n":["m"],"p":{"x":{"k":1},"y":{"k":2}},"q":{"x":{"k":1}},"r":{"m":{}}}
 filter-data-integer	errc	d:filter(1,integer)\n	filter_data
 filter-data-string	errc	d:filter("s",string)\n	filter_data
@@ -84,7 +85,7 @@ filter-in-each-member-place-is-the-candidate	gen	l: [1, 2, 3]\np: each(["x"], {l
 filter-in-nested-pack-member	gen	l: [1, 2, 3]\np: pack(["x"], {lim: 2, q: pack(["y"], {f: filter($.l, ....lim)})})	{"l":[1,2,3],"p":{"x":{"lim":2,"q":{"y":{"f":[2]}}}}}
 filter-in-match-result-reads-the-member	gen	l: [1, 2, 3]\nk: 1\np: match($.k, 1, {lim: 2, f: filter($.l, ..lim)})	{"k":1,"l":[1,2,3],"p":{"f":[2],"lim":2}}
 # An emit body's member is read as the other generators' is (ruling 55,
-# the definition's decision 111). A filter the piece splices, the body
+# decision 111). A filter the piece splices, the body
 # element itself or one in a list of it, lands in the list and in no
 # member, so it reads as before and its answer splices.
 filter-in-emit-member-reads-the-member	gen	l: [1, 2, 3]\np: emit({a: {lim: 2}}, {match: {lim: number}, body: [{lim: 2, f: filter($.l, ..lim)}]})	{"l":[1,2,3],"p":[{"f":[2],"lim":2}]}

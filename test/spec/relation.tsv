@@ -24,6 +24,7 @@
 # as JSON.
 #
 # Every expectation was obtained by the parity probe (AGENTS.md).
+#rules:MarkRule.graph,Setting.Declares.acyclic,Setting.Declares.inverse,Setting.Edge,Setting.GraphHolds
 no-relations-declared	relation	a: {dependsOn: relate() & [path($.b)]}\nb: {}	{"verdict":"pass","findings":[]}
 relation-declared-nothing-asked	relation	a: {dependsOn: relate() & [path($.b)]}\nb: {}\nc: {}	{"verdict":"pass","findings":[]}
 
@@ -102,15 +103,15 @@ non-map-root	relation	[1,2]	{"verdict":"pass","findings":[]}
 # located evaluation errors at the offending edge, exactly as an unmet
 # sizing atom refuses at generation -- and a document whose atoms hold
 # generates the plain value, the atoms transparent.
-generation-refuses-a-cycle	errc	a: {dependsOn: relate() & acyclic() & [path($.b)]}\nb: {dependsOn: relate() & acyclic() & [path($.a)]}	relation_cycle
-generation-refuses-a-missing-inverse	errc	a: {dependsOn: relate() & inverse(usedBy) & [path($.b)]}\nb: {}	relation_inverse_missing
+generation-refuses-a-cycle	errc	a: {dependsOn: relate() & acyclic() & [path($.b)]}\nb: {dependsOn: relate() & acyclic() & [path($.a)]}	relation_cycle	rules:Setting.Declares.acyclic,Setting.Edge,Setting.GraphHolds
+generation-refuses-a-missing-inverse	errc	a: {dependsOn: relate() & inverse(usedBy) & [path($.b)]}\nb: {}	relation_inverse_missing	rules:ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,MarkRule.graph,MarkRule.relate,Setting.Declares.inverse,Setting.Edge,Setting.GraphHolds
 generation-passes-a-held-declaration	gens	a: {dependsOn: relate() & acyclic() & inverse(usedBy) & [path($.b)]}\nb: {usedBy: relate() & [path($.a)]}	{"a":{"dependsOn":["$.b"]},"b":{"usedBy":["$.a"]}}
-atoms-are-transparent-at-generation	gens	a: {dependsOn: relate() & acyclic() & [path($.b)]}\nb: {}	{"a":{"dependsOn":["$.b"]},"b":{}}
-bare-atom-is-silent	gens	s: {d?: acyclic()}	{"s":{}}
+atoms-are-transparent-at-generation	gens	a: {dependsOn: relate() & acyclic() & [path($.b)]}\nb: {}	{"a":{"dependsOn":["$.b"]},"b":{}}	rules:ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,Data.Links.list,Dead.empty,Dead.member,Dead.template,GenerationRule.lit,GenerationRule.value,MarkRule.graph,MarkRule.relate,Setting.Below.member,Setting.Declares.acyclic,Setting.Edge,Setting.GraphHolds
+bare-atom-is-silent	gens	s: {d?: acyclic()}	{"s":{}}	rules:ConjunctionRule.atom,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,Dead.empty,Dead.member,Dead.template,GenerationRule.lit,GenerationRule.lone,GenerationRule.stuck,GenerationRule.unfilled,GenerationRule.untold,GenerationRule.value,MarkRule.graph
 # The declarations survive canon and reach the hash: reparsing a canon
 # declares again what the document declared.
 atom-canon	canon	a: {dependsOn: relate() & acyclic() & inverse(usedBy) & [path($.b)]}\nb: {usedBy: relate() & [path($.a)]}	{"a":{"dependsOn":relate()&[path($.b)]&acyclic()&inverse("usedBy")},"b":{"usedBy":relate()&[path($.a)]}}
-inverse-name-refused	errc	d: relate() & inverse(1)	inverse_name
+inverse-name-refused	errc	d: relate() & inverse(1)	inverse_name	rules:ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,MarkRule.graph,MarkRule.relate,Setting.Declares.inverse
 inverse-name-not-a-name	errc	d: relate() & inverse("a b")	inverse_name
 # The name is a string: a scalar type's value is refused though its text
 # spells a name, and a bare kind is no name (`name_kind`).
@@ -126,7 +127,7 @@ inverse-name-kind	errc	d: relate() & inverse(uuid)	name_kind
 # `+` reads an address an atom governs (#750), the atoms are written
 # after the value in one order whatever order they were written in, and
 # an atom written twice is one.
-atom-relation-member-is-a-link-target	gens	p: {}\nr: relate() & acyclic() & {a: path($.p)}\nq: relate() & path($.r.a)	{"p":{},"q":"$.r.a","r":{"a":"$.p"}}
+atom-relation-member-is-a-link-target	gens	p: {}\nr: relate() & acyclic() & {a: path($.p)}\nq: relate() & path($.r.a)	{"p":{},"q":"$.r.a","r":{"a":"$.p"}}	rules:ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,Data.Links.map,Dead.empty,Dead.member,Dead.template,GenerationRule.lit,GenerationRule.value,MarkRule.graph,MarkRule.relate,Setting.Below.member,Setting.Declares.acyclic
 atom-relation-member-under-inverse	canon	p: {}\nr: relate() & inverse(s) & {a: path($.p)}\nq: relate() & path($.r.a)	{"p":{},"q":relate()&path($.r.a),"r":relate()&{"a":path($.p)}&inverse("s")}
 atom-relation-element-is-a-path-target	gens	p: {}\nr: relate() & acyclic() & [path($.p)]\nq: $.r.0	{"p":{},"q":"$.p","r":["$.p"]}
 atom-map-member-is-a-path-target	gens	r: acyclic() & {a: 1}\nq: $.r.a	{"q":1,"r":{"a":1}}
@@ -151,7 +152,7 @@ atom-on-a-hidden-container	canon	x: hide({a: 1} & acyclic())\ny: type([1] & inve
 lone-atom-declares	relation	rules: {next: acyclic()}\na: {next: relate() & [path($.b)]}\nb: {next: relate() & [path($.a)]}	{"verdict":"fail","findings":[{"code":"relation_cycle","relation":"next","at":"$.a.next.0","detail":["$.a","$.b","$.a"]}]}
 hidden-relation-declares	relation	rules: hide({next: relate() & acyclic() & []})\na: {next: relate() & [path($.b)]}\nb: {next: relate() & [path($.a)]}	{"verdict":"fail","findings":[{"code":"relation_cycle","relation":"next","at":"$.a.next.0","detail":["$.a","$.b","$.a"]}]}
 hidden-lone-atom-declares	relation	rules: hide({next: acyclic()})\na: {next: relate() & [path($.b)]}\nb: {next: relate() & [path($.a)]}	{"verdict":"fail","findings":[{"code":"relation_cycle","relation":"next","at":"$.a.next.0","detail":["$.a","$.b","$.a"]}]}
-lone-atom-refuses-generation	errc	rules: {next: acyclic()}\na: {next: relate() & [path($.b)]}\nb: {next: relate() & [path($.a)]}	relation_cycle
+lone-atom-refuses-generation	errc	rules: {next: acyclic()}\na: {next: relate() & [path($.b)]}\nb: {next: relate() & [path($.a)]}	relation_cycle	rules:ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,MarkRule.graph,MarkRule.relate,Setting.Declares.acyclic,Setting.Edge,Setting.GraphHolds
 refused-alternative-declares-nothing	relation	e: {n: (acyclic() & 1) | "a"}\ne: {n: "a"}\na: {n: relate() & [path($.b)]}\nb: {n: relate() & [path($.a)]}	{"verdict":"pass","findings":[]}
 default-alternative-declares	relation	x: *{n: acyclic()} | 1\na: {n: relate() & [path($.b)]}\nb: {n: relate() & [path($.a)]}	{"findings":[{"at":"$.a.n.0","code":"relation_cycle","detail":["$.a","$.b","$.a"],"relation":"n"}],"verdict":"fail"}
 untaken-alternative-declares-nothing	relation	x: *1 | {n: acyclic()}\na: {n: relate() & [path($.b)]}\nb: {n: relate() & [path($.a)]}	{"findings":[],"verdict":"pass"}
@@ -169,7 +170,7 @@ one-edge-two-arms-write-is-one-finding	relation	a: {x: {dependsOn: relate() & in
 # ordinary located error, and a hole the flow leaves is an ordinary
 # generation refusal -- the site never repeats the declaration, the
 # schema states it once.
-target-holds	gens	a: {dependsOn: relate({kind: service}) & [path($.b)]}\nb: {kind: service}	{"a":{"dependsOn":["$.b"]},"b":{"kind":"service"}}
+target-holds	gens	a: {dependsOn: relate({kind: service}) & [path($.b)]}\nb: {kind: service}	{"a":{"dependsOn":["$.b"]},"b":{"kind":"service"}}	rules:ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.clear,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,Data.Links.list,Dead.empty,Dead.member,Dead.template,GenerationRule.lit,GenerationRule.value,Linked.send,MarkRule.relate,Setting.Below.member,Setting.Sends.link
 target-refused	errc	a: {dependsOn: relate({kind: service}) & [path($.b)]}\nb: {kind: database}	scalar_value
 target-unsatisfied-key-is-not-satisfaction	errc	a: {dependsOn: relate({kind: service, port: integer}) & [path($.b)]}\nb: {kind: service}	mapval_spread_required
 target-top-asks-nothing	gens	a: {dependsOn: relate(any) & [path($.b)]}\nb: {kind: database}	{"a":{"dependsOn":["$.b"]},"b":{"kind":"database"}}

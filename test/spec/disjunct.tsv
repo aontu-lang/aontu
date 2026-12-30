@@ -4,10 +4,10 @@ basic-canon	canon	a:1|2	{"a":1|2}
 kind-canon	canon	a:string|number	{"a":string|number}
 str-or-canon	canon	a:x|y	{"a":"x"|"y"}
 three-canon	canon	a:1|2|3	{"a":1|2|3}
-unify-pick	gen	a:1\na:1|2	{"a":1}
+unify-pick	gen	a:1\na:1|2	{"a":1}	rules:ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.clear,ConjunctionRule.lit,ConjunctionRule.or,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.value
 unify-pick-canon	canon	a:2\na:1|2	{"a":2}
 kind-pick	gen	a:2\na:string|number	{"a":2}
-conj-commute	gen	x:(1|2) & 2	{"x":2}
+conj-commute	gen	x:(1|2) & 2	{"x":2}	rules:ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.clear,ConjunctionRule.lit,ConjunctionRule.or,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.value
 conj-commute-rev	gen	x:2 & (1|2)	{"x":2}
 # pref defaults fold across ALL pref members even when not the leading entry (regression)
 pref-fold-nonleading	gen	a:1 | *{x:1} | *{y:2}	{"a":{"x":1,"y":2}}
@@ -50,8 +50,8 @@ disjunct-top-pref-not-deduped-canon	canon	x:*any|any	{"x":*any|any}
 disjunct-pref-null-top-gens	gens	x:*null|any	{"x":null}
 disjunct-pref-null-top-list-gens	gens	x:[*null|any]	{"x":[null]}
 disjunct-pref-null-top-list-position-gens	gens	x:[1,*null|any,3]	{"x":[1,null,3]}
-disjunct-pref-null-top-nested-gens	gens	x:{y:*null|any}	{"x":{"y":null}}
-disjunct-null-plain-gens	gens	x:null|null	{"x":null}
+disjunct-pref-null-top-nested-gens	gens	x:{y:*null|any}	{"x":{"y":null}}	rules:ConjunctionRule.any,ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.clear,ConjunctionRule.lit,ConjunctionRule.or,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.value
+disjunct-null-plain-gens	gens	x:null|null	{"x":null}	rules:ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.clear,ConjunctionRule.lit,ConjunctionRule.or,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.value
 #
 # The unresolved forms themselves, in the class that makes vet work:
 # more than one alternative still admitted is INCOMPLETE residue, not a
@@ -99,7 +99,7 @@ disjunct-written-beside-a-check	gens	x: {a: {b: 1.0} & must(map, "m")} | {a: {b:
 disjunct-written-beside-a-check-another-number	errc	x: {a: {b: 1.0} & must(map, "m")} | {a: {b: 1}}	disjunct_no_gen
 disjunct-null-top-unresolved	errc	x:null|any	disjunct_no_gen
 disjunct-top-null-unresolved	errc	x:any|null	disjunct_no_gen
-disjunct-scalar-unresolved	errc	x:1|2	disjunct_no_gen
+disjunct-scalar-unresolved	errc	x:1|2	disjunct_no_gen	rules:ConjunctionRule.atomNot,ConjunctionRule.clear,ConjunctionRule.lit,ConjunctionRule.or,ConjunctionRule.plain,ContainerRule.map,GenerationRule.differ
 disjunct-kind-unresolved	errc	x:string|integer	disjunct_no_gen
 #
 # Guard rows fencing the known DisjunctVal.gen fold defect
@@ -112,7 +112,7 @@ disjunct-kind-unresolved	errc	x:string|integer	disjunct_no_gen
 # atoms exist. Parity-probed 2026-08-11.
 guard-fold-canon	canon	a:({x:1}|{y:2})&{z:3}	{"a":{"x":1,"z":3}|{"y":2,"z":3}}
 guard-pref-disjunct-canon	canon	a:*8080|1024	{"a":*8080|1024}
-guard-pref-disjunct-gens	gens	a:*8080|1024	{"a":8080}
+guard-pref-disjunct-gens	gens	a:*8080|1024	{"a":8080}	rules:ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.clear,ConjunctionRule.lit,ConjunctionRule.or,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.value
 
 # Two alternatives with the SAME spread are the same alternative:
 # the spread compare is by canon, so an identical template deduplicates

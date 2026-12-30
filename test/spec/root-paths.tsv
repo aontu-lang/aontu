@@ -18,7 +18,7 @@ rp-recursion	err	n: @"__FIXTURES__/root_rec.aontu"\nn: node: {next: {v: 2}}	Cann
 rp-recursion-first-segment	err	node: @"__FIXTURES__/root_rec.aontu"\nnode: node: {next: {v: 2}}	Cannot recurse value at path $.node.node.next.next
 
 # In the entry document `$` and `$$` are one.
-rp-entry-same	gen	a: 1\nb: $.a\nc: $$.a	{"a":1,"b":1,"c":1}
+rp-entry-same	gen	a: 1\nb: $.a\nc: $$.a	{"a":1,"b":1,"c":1}	rules:ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.value,Path.Names.global,ReferenceRule.last,ReferenceRule.path
 rp-entry-global-member	gen	a: {b: 1}\nc: $$.a.b	{"a":{"b":1},"c":1}
 rp-entry-global-spelt	err	x: $$.q	value was: $$.q
 

@@ -14,6 +14,7 @@
 # Columns: name<TAB>mode<TAB>src<TAB>expect
 
 # --- maps and lists: descend, carry shape, lift the spread ---
+#rules:Alt.Lifts.parts,Data.Domain,Data.Parent,Part.Lifts.bound,Part.Lifts.check,Part.Lifts.constrained,Part.Lifts.kind,Part.Lifts.leaf,Part.Lifts.list,Part.Lifts.map,Part.Lifts.scalar,Part.Lifts.seal,PreferenceRule.super
 super-map-canon	canon	x:super({a:1,b?:c})	{"x":{"a":integer,"b"?:string}}
 super-map-spread-canon	canon	x:super({&:integer,a:1})	{"x":{&:number,"a":integer}}
 super-map-empty-canon	canon	x:super({})	{"x":{}}
@@ -24,8 +25,8 @@ super-type-def-canon	canon	T:type({a:1}) x:super($.T)	{"T":{"a":1},"x":{"a":inte
 super-ladder-map-canon	canon	x:super(super({a:1}))	{"x":{"a":number}}
 
 # --- the lift is a usable schema: admits at the lifted level ---
-super-map-as-schema-gens	gens	x:super({a:1})&{a:7}	{"x":{"a":7}}
-super-map-as-schema-errc	errc	x:super({a:1})&{a:7.5}	no_scalar_unify
+super-map-as-schema-gens	gens	x:super({a:1})&{a:7}	{"x":{"a":7}}	rules:ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.kind,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.value,PreferenceRule.parent,PreferenceRule.super
+super-map-as-schema-errc	errc	x:super({a:1})&{a:7.5}	no_scalar_unify	rules:Broken.dead,ConjunctionRule.atomNot,ConjunctionRule.kind,ConjunctionRule.lit,ConjunctionRule.plain,ContainerRule.map,ContainerRule.shapeNot,Dead.empty,Dead.member,PreferenceRule.parent,PreferenceRule.super
 
 # --- preferences unwrap: softness does not survive typing ---
 super-pref-canon	canon	x:super(*1)	{"x":integer}

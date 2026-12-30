@@ -2,9 +2,9 @@
 # Columns: name<TAB>mode<TAB>src<TAB>expect ; mode: canon|gen|err ; escapes: \n \t \\
 list	gen	a:[1,2,3]	{"a":[1,2,3]}
 list-canon	canon	a:[1,2,3]	{"a":[1,2,3]}
-list-empty	gen	a:[]	{"a":[]}
+list-empty	gen	a:[]	{"a":[]}	rules:Alt.HasList,ConjunctionRule.refuses,ContainerRule.list,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.list,GenerationRule.value
 list-mixed	gen	a:[1,two,true]	{"a":[1,"two",true]}
-list-nested	gen	a:[[1,2],[3,4]]	{"a":[[1,2],[3,4]]}
+list-nested	gen	a:[[1,2],[3,4]]	{"a":[[1,2],[3,4]]}	rules:Alt.HasList,ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.list,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,Data.Member.list,Data.WellFormed.list,GenerationRule.list,GenerationRule.lit,GenerationRule.value,GenerationRule.written
 list-maps	gen	a:[{x:1},{y:2}]	{"a":[{"x":1},{"y":2}]}
 list-ws-sep	gen	a:[1 2 3]	{"a":[1,2,3]}
 #
@@ -34,9 +34,9 @@ list-pair-key-func	gens	x:[a:key()]	{"x":[{"a":"0"}]}
 # whatever its first element, is the list its brackets would make: its
 # spread holds every element, an elided element is refused, and each
 # element is pathed at its own index, so a sibling reads its own map.
-list-bare-spread	errc	1, &: string	no_scalar_unify
+list-bare-spread	errc	1, &: string	no_scalar_unify	rules:Broken.dead,ConjunctionRule.atomNot,ConjunctionRule.clear,ConjunctionRule.kind,ConjunctionRule.lit,ConjunctionRule.plain,ContainerRule.list,ContainerRule.shapeNot,Dead.empty,Dead.member
 list-bare-spread-path	err	1, &: string	at path $.0
-list-bare-spread-holds	gens	1, 2, &: number	[1,2]
+list-bare-spread-holds	gens	1, 2, &: number	[1,2]	rules:Alt.HasList,ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.clear,ConjunctionRule.kind,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.list,ContainerRule.shape,ContainerRule.shapeNot,Data.Member.list,Data.WellFormed.list,GenerationRule.list,GenerationRule.lit,GenerationRule.value,GenerationRule.written
 list-bare-spread-canon	canon	1, 2, &: number	[&:number,1,2]
 list-bare-spread-elided	errc	1, &:	elided_value
 # ... and so does one in parentheses or opened by an expression, which

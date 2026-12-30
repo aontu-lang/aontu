@@ -313,11 +313,9 @@ twenty-digit identifier is not rounded. Without it a data number reads
 exactly as it does in a document: through the double nearest it, so
 the reading refuses a whole number written with no point that no double
 holds, `9007199254740993`, and one past the double's range, `1e400`,
-and the data is `invalid`. The definition states both readings,
-`NumText.read` in [`spec/Aontu/Read.lean`](../spec/Aontu/Read.lean), and
-the rows from n0 on of
+and the data is `invalid`. The rows from n0 on of
 [`test/spec/def-verdict.tsv`](../test/spec/def-verdict.tsv) hold both
-engines to them.
+engines to both readings.
 
 **`vet` judges a relation's graph where the document generates.** A graph
 that breaks [`acyclic()` or `inverse(name)`](reference-language.md#declared-relations)

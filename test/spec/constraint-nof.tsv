@@ -9,6 +9,7 @@
 # answer.
 #
 # Canon: branches sorted by canon and never deduplicated; the atom once.
+#rules:Counts.constraint,Counts.value,TrialRule.nof
 nof-canon-sorts-branches	canon	a: nof(1, string, number)	{"a":nof(1,number,string)}
 nof-canon-keeps-a-repeated-branch	canon	a: nof(1, string, string)	{"a":nof(1,string,string)}
 nof-canon-writes-a-point-count-bare	canon	a: nof(min(1) & max(1), string, number)	{"a":nof(1,number,string)}
@@ -32,20 +33,20 @@ nof-an-open-branch-admits-more-members	gens	a: nof(1, {x?: number}) & {x: 1, y: 
 nof-a-closed-branch-refuses-more-members	gens	a: nof(1, close({x?: number}), {y?: string}) & {x: 1, z: 2}	{"a":{"x":1,"z":2}}
 nof-list-branches	gens	a: nof(min(1), [&: number], [&: string]) & [1, 2]	{"a":[1,2]}
 nof-a-guarded-spread-branch	gens	a: nof(min(1), [&: match(key(0), "0", any, "1", "bar", any)]) & ["foo", "bar"]	{"a":["foo","bar"]}
-nof-a-count-constraint	gens	a: nof(max(1), string, number) & 1	{"a":1}
+nof-a-count-constraint	gens	a: nof(max(1), string, number) & 1	{"a":1}	rules:CallRule.check,ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.kind,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.value
 nof-an-excluded-count	gens	a: nof(neq(1), string, number, min(0)) & 5	{"a":5}
 nof-in-a-spread	gens	a: {&: nof(1, string, number)} & {x: "s", y: 2}	{"a":{"x":"s","y":2}}
 nof-an-optional-default-admits	gens	a: nof(1, {x?: *1 | number}) & {}	{"a":{}}
-nof-nested	gens	a: nof(1, {b: nof(0, string)}) & {b: 1}	{"a":{"b":1}}
+nof-nested	gens	a: nof(1, {b: nof(0, string)}) & {b: 1}	{"a":{"b":1}}	rules:ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.kind,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.litMap,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.value
 nof-a-required-nil-member-admits-nothing	gens	a: nof(0, {x: nil}) & {}	{"a":{}}
 nof-an-ungenerable-meet-admits-nothing	gens	a: nof(0, {x: string}) & {}	{"a":{}}
 nof-a-reference-branch	gens	x: type(string)\na: nof(1, $.x, number) & "s"	{"a":"s"}
 must-admits-a-boolean	gens	a: must(true, "m") & true	{"a":true}
 must-reads-a-preference-inside-its-check	gens	a: must({x?: *1 | number}, "m") & {}	{"a":{}}
 # Refusals: the count of admitting branches is not one the count admits.
-nof-refuses-when-none-admits	errc	a: nof(1, string, number) & true	nof
+nof-refuses-when-none-admits	errc	a: nof(1, string, number) & true	nof	rules:Broken.dead,ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.kind,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shapeNot,Dead.empty,Dead.member
 nof-refuses-when-two-admit	errc	a: nof(1, number, min(0)) & 5	nof
-nof-a-repeated-branch-counts-twice	errc	a: nof(1, string, string) & "s"	nof
+nof-a-repeated-branch-counts-twice	errc	a: nof(1, string, string) & "s"	nof	rules:Broken.dead,ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.kind,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shapeNot,Dead.empty,Dead.member
 nof-none-refuses-an-admitted-value	errc	a: nof(0, string) & "s"	nof
 nof-a-filled-default-does-not-admit	errc	a: nof(1, {x: *1 | number}) & {}	nof
 nof-a-required-member-does-not-admit	errc	a: nof(1, {x: 1}, {y: 2}) & {}	nof

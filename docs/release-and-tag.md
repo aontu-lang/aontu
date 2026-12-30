@@ -36,7 +36,7 @@ the publish workflow refuses a dispatch from any other ref, and a
 `release` that carries a commit `main` does not.
 
 The full run, `daily.yml` (three operating systems, both suites whole,
-the coverage gate, the use cases, the system, the definition, the prose
+the coverage gate, the use cases, the system, the specification, the prose
 gate, the CUE corpus and the release packages), runs nightly on `main`
 and on every push to `release`, so the commit a release is cut from has
 the whole of it run beside the publish run, which runs both suites once

@@ -9,6 +9,7 @@
 # Every expectation is both engines' agreed answer.
 #
 # Canon: covers sorted by canon and written once; a conflicting trial is nil.
+#rules:Cover.Evaluates,Cover.Reads.key,Cover.Reads.member,Cover.Reads.whole,TrialRule.rest
 rest-canon-closes	canon	a: rest(nil)	{"a":rest(nil)}
 rest-canon-covers-sort	canon	a: rest(nil, {keys: "b"}, {keys: "a"})	{"a":rest(nil,{"keys":"a"},{"keys":"b"})}
 rest-canon-one-cover-once	canon	a: rest(nil, {keys: "a"}, {keys: "a"})	{"a":rest(nil,{"keys":"a"})}
@@ -19,13 +20,13 @@ rest-canon-beside-a-map	canon	a: rest(nil, {keys: "a"}) & {a?: number}	{"a":{"a"
 rest-canon-all-keys	canon	a: rest(nil, {if: {k: string}, keys: any, members: number})	{"a":rest(nil,{"if":{"k":string},"keys":any,"members":number})}
 rest-canon-a-nil-cover-is-dropped	canon	a: rest(nil, nil)	{"a":rest(nil)}
 # The check: a member no cover evaluates is tried by t.
-rest-gens-an-evaluated-key	gens	a: rest(nil, {keys: "a"}) & {a: 1}	{"a":{"a":1}}
+rest-gens-an-evaluated-key	gens	a: rest(nil, {keys: "a"}) & {a: 1}	{"a":{"a":1}}	rules:ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.lit,ConjunctionRule.nil,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.value
 rest-errc-an-unevaluated-key	errc	a: rest(nil, {keys: "a"}) & {a: 1, b: 2}	rest
 rest-gens-t-admits-the-rest	gens	a: rest(number, {keys: "a"}) & {a: "x", b: 2}	{"a":{"a":"x","b":2}}
 rest-errc-t-refuses-the-rest	errc	a: rest(string, {keys: "a"}) & {a: "x", b: 2}	rest
-rest-gens-no-cover	gens	a: rest(number) & {b: 2}	{"a":{"b":2}}
+rest-gens-no-cover	gens	a: rest(number) & {b: 2}	{"a":{"b":2}}	rules:ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.kind,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.value
 rest-errc-no-cover-closes	errc	a: rest(nil) & {b: 2}	rest
-rest-gens-no-member	gens	a: rest(nil) & {}	{"a":{}}
+rest-gens-no-member	gens	a: rest(nil) & {}	{"a":{}}	rules:ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.value
 rest-gens-a-pattern-cover	gens	a: rest(nil, {keys: re("^x")}) & {xa: 1, xb: 2}	{"a":{"xa":1,"xb":2}}
 rest-errc-a-pattern-cover	errc	a: rest(nil, {keys: re("^x")}) & {xa: 1, y: 2}	rest
 rest-gens-members-cover	gens	a: rest(nil, {members: number}) & {p: 1, q: 2}	{"a":{"p":1,"q":2}}
@@ -42,10 +43,10 @@ rest-gens-decided-at-generation	gens	a: rest(nil, {if: {k: "x"}, keys: any}) & {
 # A list member's key is its index.
 rest-gens-list-prefix	gens	a: rest(nil, {keys: "0" | "1"}) & ["p", "q"]	{"a":["p","q"]}
 rest-errc-list-past-the-prefix	errc	a: rest(nil, {keys: "0"}) & ["p", "q"]	rest
-rest-gens-list-members	gens	a: rest(nil, {members: number}) & [1, 2]	{"a":[1,2]}
+rest-gens-list-members	gens	a: rest(nil, {members: number}) & [1, 2]	{"a":[1,2]}	rules:ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.kind,ConjunctionRule.lit,ConjunctionRule.nil,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.value
 rest-errc-list-members	errc	a: rest(nil, {members: number}) & [1, "x"]	rest
 rest-gens-list-t	gens	a: rest(string, {keys: "0"}) & [1, "x"]	{"a":[1,"x"]}
-rest-gens-a-scalar-has-no-members	gens	a: rest(nil) & 5	{"a":5}
+rest-gens-a-scalar-has-no-members	gens	a: rest(nil) & 5	{"a":5}	rules:ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.value
 # Only an emitted member is checked: an absent optional or hidden one is not.
 rest-gens-an-absent-optional-member	gens	a: rest(nil, {keys: "a"}) & {a: 1, b?: number}	{"a":{"a":1}}
 rest-errc-a-present-optional-member	errc	a: rest(nil, {keys: "a"}) & {a: 1, b?: 2}	rest

@@ -99,7 +99,7 @@ bool-plus-bool	canon	x:true+true	{"x":true}
 # only half the behaviour: the other half is that such a value cannot be
 # generated, and says so. One row per direction is enough -- the canon
 # rows above already pin that the whole diagonal band behaves alike.
-bool-plus-int-no-gen	err	x:true+1	Cannot resolve value
+bool-plus-int-no-gen	err	x:true+1	Cannot resolve value	rules:Alt.Waits,Fn.Returns.noSum,GenerationRule.waits,Part.Plain
 int-plus-bool-no-gen	err	x:1+true	Cannot resolve value
 bigdec-plus-bool-no-gen	err	x:0d0.5+true	Cannot resolve value
 #

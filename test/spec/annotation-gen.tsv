@@ -13,6 +13,7 @@
 # `significant: n` rounds a number to n significant digits where it is
 # generated: the decimal the number shows, a tie to the even digit, in the
 # number's own leaf. A float is the double nearest the rounded decimal.
+#rules:MarkRule.gen,MarkRule.genNot
 gen-sig-float	gens	v: 3.14159 & gen({significant: 2})	{"v":3.1}
 gen-sig-float-kind-first	gens	v: float & gen({significant: 2}), v: 3.14159	{"v":3.1}
 gen-sig-float-to-whole	gens	v: 1234.5 & gen({significant: 2})	{"v":1200}

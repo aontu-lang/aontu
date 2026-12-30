@@ -50,7 +50,7 @@ format-container-kind	errc	v: "a" & format(map)	invalid-arg
 
 # --- A key -------------------------------------------------------------
 pick-kind	errc	x: pick([{date: 1}], date)	name_kind
-pick-quoted	gens	x: pick([{date: 1}], "date")	{"x":[1]}
+pick-quoted	gens	x: pick([{date: 1}], "date")	{"x":[1]}	rules:Matched
 pick-scalar-kind	errc	x: pick([{string: 1}], string)	name_kind
 pick-path-kind	errc	x: pick([{path: 1}], path)	name_kind
 pick-map-kind	errc	x: pick([{map: 1}], map)	name_kind
@@ -62,7 +62,7 @@ pick-word-no-kind	gens	x: pick([{name: 1}], name)	{"x":[1]}
 sort-kind	errc	x: sort([{date: 2}, {date: 1}], date)	name_kind
 sort-quoted	gens	x: sort([{date: 2}, {date: 1}], "date")	{"x":[{"date":1},{"date":2}]}
 unique-kind	errc	x: [{uri: 1}, {uri: 2}] & unique(uri)	name_kind
-unique-quoted	gens	x: [{uri: 1}, {uri: 2}] & unique("uri")	{"x":[{"uri":1},{"uri":2}]}
+unique-quoted	gens	x: [{uri: 1}, {uri: 2}] & unique("uri")	{"x":[{"uri":1},{"uri":2}]}	rules:Data.Compared
 inverse-kind	errc	d: relate() & inverse(email)	name_kind
 at-kind	errc	m: {email: "joe@example.com"}\nx: at($.m, email)	name_kind
 at-quoted	gens	m: {email: "joe@example.com"}\nx: at($.m, "email")	{"m":{"email":"joe@example.com"},"x":"joe@example.com"}

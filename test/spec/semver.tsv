@@ -24,6 +24,7 @@
 # query and subsume: name<TAB>mode<TAB>src<TAB>second<TAB>expect
 
 # --- The call --------------------------------------------------------
+#rules:CallRule.kind,Fn.Answers.typed
 call	gens	v: semver("1.2.3")	{"v":"1.2.3"}
 call-canon	canon	v: semver("1.2.3")	{"v":semver("1.2.3")}
 call-prerelease-and-build	gens	v: semver("1.0.0-alpha.1+exp.sha.5114f85")	{"v":"1.0.0-alpha.1+exp.sha.5114f85"}
@@ -32,7 +33,7 @@ call-zero	gens	v: semver("0.0.0")	{"v":"0.0.0"}
 call-hyphen-identifier	gens	v: semver("1.0.0-x-y-z.--")	{"v":"1.0.0-x-y-z.--"}
 call-build-leading-zero	gens	v: semver("1.0.0+001")	{"v":"1.0.0+001"}
 call-computed	gens	t: "1.2", v: semver($.t + ".3")	{"t":"1.2","v":"1.2.3"}
-call-of-a-semver	gens	v: semver(semver("1.2.3"))	{"v":"1.2.3"}
+call-of-a-semver	gens	v: semver(semver("1.2.3"))	{"v":"1.2.3"}	rules:Fn.Answers.same
 call-of-a-semver-canon	canon	v: semver(semver("1.2.3"))	{"v":semver("1.2.3")}
 call-big-digits	gens	v: semver("99999999999999999999.0.0")	{"v":"99999999999999999999.0.0"}
 call-copied	gens	t: "1.2.3", x: {v: semver($.t)}, y: $.x	{"t":"1.2.3","x":{"v":"1.2.3"},"y":{"v":"1.2.3"}}
@@ -92,7 +93,7 @@ format-checks-a-string	gens	v: "1.0.0-rc.1+b" & format("semver")	{"v":"1.0.0-rc.
 format-refuses-a-string	errc	v: "01.2.3" & format("semver")	parse_failed
 
 # --- Equality --------------------------------------------------------
-equal-meets	gens	v: semver("1.2.3") & semver("1.2.3")	{"v":"1.2.3"}
+equal-meets	gens	v: semver("1.2.3") & semver("1.2.3")	{"v":"1.2.3"}	rules:Data.Same.typed
 unequal	errc	v: semver("1.2.3") & semver("1.2.4")	scalar_value
 unequal-prerelease	errc	v: semver("1.2.3") & semver("1.2.3-rc.1")	scalar_value
 
@@ -118,7 +119,7 @@ bound-semver-refuses-number	errc	v: 2 & min(semver("1.0.0"))	constraint
 bound-number-refuses-semver	errc	v: semver("1.2.3") & min(1)	constraint
 bound-mixed-refused	errc	v: min(semver("1.0.0")) & max(2)	constraint
 neq-excludes	errc	v: semver("1.2.3") & neq(semver("1.2.3"))	constraint
-neq-admits	gens	v: semver("1.2.4") & neq(semver("1.2.3"))	{"v":"1.2.4"}
+neq-admits	gens	v: semver("1.2.4") & neq(semver("1.2.3"))	{"v":"1.2.4"}	rules:Data.Comparable.typed
 sort-precedence	gens	v: sort([semver("1.0.0"), semver("1.0.0-beta.11"), semver("1.0.0-alpha"), semver("1.0.0-rc.1"), semver("1.0.0-beta.2"), semver("1.0.0-alpha.beta"), semver("1.0.0-beta"), semver("1.0.0-alpha.1")])	{"v":["1.0.0-alpha","1.0.0-alpha.1","1.0.0-alpha.beta","1.0.0-beta","1.0.0-beta.2","1.0.0-beta.11","1.0.0-rc.1","1.0.0"]}
 sort-numeric	gens	v: sort([semver("1.10.0"), semver("1.9.0"), semver("10.0.0"), semver("2.0.0")])	{"v":["1.9.0","1.10.0","2.0.0","10.0.0"]}
 sort-mixed-refused	errc	v: sort([semver("1.0.0"), "1.0.0"])	sort_domain

@@ -6,6 +6,7 @@
 # the top of the path, are refused as index_not_position; an up that is
 # not an integer is refused as func_arg. Each expectation is what both
 # engines answer. Columns: name<TAB>mode<TAB>src<TAB>expect.
+#rules:Level,ReferenceRule.index,ReferenceRule.indexNot,ReferenceRule.levelNot
 index-own-position	gen	x: [a, b, index(0)]	{"x":["a","b",2]}
 index-default-is-the-parent	gen	x: [{p: index()}, {p: index()}]	{"x":[{"p":0},{"p":1}]}
 index-one-is-the-default	gen	x: [{p: index(1)}, {p: index(1)}]	{"x":[{"p":0},{"p":1}]}
@@ -19,9 +20,9 @@ index-meets-its-position	gen	x: [a, index(0) & 1]	{"x":["a",1]}
 index-meets-another-number	errc	x: [a, index(0) & 2]	scalar_value
 index-as-a-key	gen	index: 1	{"index":1}
 # A level that is not a position.
-index-a-map-level	errc	x: {a: index(0)}	index_not_position
+index-a-map-level	errc	x: {a: index(0)}	index_not_position	rules:Broken.dead,ContainerRule.map,ContainerRule.shapeNot,Dead.empty,Dead.member
 index-a-map-level-by-default	errc	x: [{p: 1, q: index(0)}]	index_not_position
-index-the-top-key	errc	x: index(0)	index_not_position
+index-the-top-key	errc	x: index(0)	index_not_position	rules:Broken.dead,ContainerRule.map,ContainerRule.shapeNot,Dead.empty,Dead.member,ReferenceRule.indexNot
 index-above-the-top	errc	x: [index(3)]	index_not_position
 index-a-negative-up	errc	x: [index(-1)]	index_not_position
 index-a-numeral-key-of-a-map	errc	x: {"0": index(0)}	index_not_position
@@ -69,7 +70,7 @@ index-spread	gen	x: [&: {i: index()}] & [{}, {}]	{"x":[{"i":0},{"i":1}]}
 # digits in it is refused, and a filter's trial that refuses keeps nothing.
 index-a-numeral-key-in-each	errc	x: each([1], {"0": index(0)})	index_not_position
 index-a-numeral-key-in-a-nested-each	errc	x: each([1], each([2], {"0": index(0)}))	index_not_position
-index-a-numeral-key-in-apply	errc	x: [apply(1, {"0": index(0)})]	index_not_position
+index-a-numeral-key-in-apply	errc	x: [apply(1, {"0": index(0)})]	index_not_position	rules:Broken.dead,ConjunctionRule.atom,ConjunctionRule.lit,ConjunctionRule.plain,ContainerRule.map,ContainerRule.shapeNot,Dead.empty,Dead.member,GenerationRule.lit,GenerationRule.value,GeneratorRule.apply,Hands.value,Ready.mk
 index-a-numeral-key-in-pack	errc	x: pack([a], {"0": index(0)})	index_not_position
 index-a-numeral-key-pack-makes	errc	y: pack(["0", "1"], {i: index()}, _)	index_not_position
 index-a-numeral-key-in-emit	errc	x: emit([1], {match: any, body: [{"0": index(0)}]})	index_not_position

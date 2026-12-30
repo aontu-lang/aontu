@@ -31,7 +31,7 @@ path-cycle-self-from-the-root	errc	s: {x: $.s.x}	path_cycle
 path-cycle-an-empty-step-at-the-top	errc	.""	path_cycle
 path-cycle-an-empty-step-from-the-top	errc	$.""	path_cycle
 path-cycle-mutual-through-trials	errc	a: nof(1, $.b)\nb: nof(1, $.a)	path_cycle
-# The rule reads a term as the definition does: a trial's count, a
+# How the rule reads a term: a trial's count, a
 # cover's `if` and a seal hold the value where it stands, so a cycle
 # through them is refused, while a `contains` member term, a `rest`
 # trial and a list's element consume data, and `path()` names an
@@ -45,7 +45,7 @@ path-cycle-through-a-seal	errc	a: close($.a)	path_cycle
 path-cycle-an-element-reading-itself	errc	a: [$.a.0]	path_cycle
 path-recursion-an-element-reading-its-sibling	gens	a: [1, $.a.0]	{"a":[1,1]}
 path-recursion-an-address-of-itself	canon	a: path($.a)	{"a":path($.a)}
-path-cycle-a-climb-off-the-top-is-left-to-evaluation	errc	a: ...b	no_path
+path-cycle-a-climb-off-the-top-is-left-to-evaluation	errc	a: ...b	no_path	rules:Broken.dead,ContainerRule.map,ContainerRule.shapeNot,Dead.empty,Dead.member,ReferenceRule.pathOff
 path-cycle-an-unbound-step-is-left-to-evaluation	errc	a: $.b.$k\nb: {}	unknown_var
 # A generator merges what it makes into its own place, so a source that
 # lies beneath that place reads what the generator makes: a cycle, which
@@ -84,8 +84,8 @@ path-recursion-names-meeting-twice-elsewhere	gens	d: {k: {}}\nc: $.d\ne: $.d\nb:
 # A choice in a source is read in every arm, and a `match` in a source
 # by its subject alone: which result it takes is evaluation's to say
 # (#1232). An `each` in a named `emit` table whose source reads the
-# node beneath the rule's own element is refused, as the definition
-# refuses it, where the same table written inline is valid (#1233).
+# node beneath the rule's own element is refused, where the same table
+# written inline is valid (#1233).
 path-cycle-a-source-choice-with-an-arm-beneath	errc	a: {t: {k: {}}} & pack($.a.t | {k: {}}, {x: 1})	path_cycle
 path-cycle-a-match-subject-beneath-in-a-source	errc	a: {t: {k: {}}} & pack(match($.a.t, {k: {}}, {k: {}}, {k: {}}), {x: 1})	path_cycle
 path-recursion-a-match-result-not-taken-in-a-source	gens	a: {t: {k: {}}} & pack(match(0, 1, $.a.t, {k: {}}), {x: 1})	{"a":{"k":{"x":1},"t":{"k":{}}}}
@@ -94,10 +94,9 @@ path-recursion-an-each-in-an-emit-table-reading-the-node	gens	nodes: [[{items: [
 path-cycle-names-meeting-on-their-way-beneath	errc	c: $.a.t\ne: $.a.t\nb: $.c & $.e\na: {t: {k: {}}} & pack($.b, {x: 1})	path_cycle
 path-recursion-two-references-in-one-source	gens	s: {k: {}}\nu: {j: {}}\na: pack($.s & $.u, {x: 1})	{"a":{"j":{"x":1},"k":{"x":1}},"s":{"k":{}},"u":{"j":{}}}
 # No data takes two results of one `match`, so a cycle has to close
-# within one (decision 158), which rows ra0 on of def-path.tsv hold for
-# the definition too. It can't say so of a generator yet, since it reads
-# no call over a `match` that waits (#1203), so these hold the ports
-# alone: a source that reads what its generator makes by one result, and
+# within one (decision 158), which rows ra0 on of def-path.tsv hold too.
+# These hold it of a generator over a `match` that waits:
+# a source that reads what its generator makes by one result, and
 # is what the other reads, closes no cycle, and by one alone it does. Nor
 # do templates that choose by one member, where those that choose by the
 # hole each choose by their own. An address is one text, whether a path or
@@ -125,7 +124,7 @@ path-recursion-by-ways-that-double-once-more	verdict	k0: integer\nk1: integer\nk
 # two passes differ.
 path-recursion-within-the-searches-one-knot-takes	verdict	k: {0: integer, 1: integer, 2: integer, 3: integer, 4: integer, 5: integer, 6: integer, 7: integer}\nq: {a0: match($.k.0, 2, $.q.a1, $.q.b1), b0: match($.k.0, 2, $.q.b1, $.q.a1), a1: match($.k.1, 2, $.q.a2, $.q.b2), b1: match($.k.1, 2, $.q.b2, $.q.a2), a2: match($.k.2, 2, $.q.a3, $.q.b3), b2: match($.k.2, 2, $.q.b3, $.q.a3), a3: match($.k.3, 2, $.q.a4, $.q.b4), b3: match($.k.3, 2, $.q.b4, $.q.a4), a4: match($.k.4, 2, $.q.a5, $.q.b5), b4: match($.k.4, 2, $.q.b5, $.q.a5), a5: match($.k.5, 2, $.q.a6, $.q.b6), b5: match($.k.5, 2, $.q.b6, $.q.a6), a6: match($.k.6, 2, $.q.a7, $.q.b7), b6: match($.k.6, 2, $.q.b7, $.q.a7), a7: match($.k.7, 2, $.q.a8, $.q.b8), b7: match($.k.7, 2, $.q.b8, $.q.a8), a8: match($.k.0, 2, $.q.a9, $.q.b9), b8: match($.k.0, 2, $.q.b9, $.q.a9), a9: match($.k.1, 2, $.q.a10, $.q.b10), b9: match($.k.1, 2, $.q.b10, $.q.a10), a10: match($.k.2, 2, $.q.a11, $.q.b11), b10: match($.k.2, 2, $.q.b11, $.q.a11), a11: match($.k.3, 2, $.q.a12, $.q.b12), b11: match($.k.3, 2, $.q.b12, $.q.a12), a12: match($.k.4, 2, $.q.a13, $.q.b13), b12: match($.k.4, 2, $.q.b13, $.q.a13), a13: match($.k.5, 2, $.q.a14, $.q.b14), b13: match($.k.5, 2, $.q.b14, $.q.a14), a14: match($.k.6, 2, $.q.a15, $.q.b15), b14: match($.k.6, 2, $.q.b15, $.q.a15), a15: match($.k.7, 2, 1, $.q.a0), b15: match($.k.7, 2, $.q.a0, 1)}	{}	{"verdict":"incomplete"}
 path-cycle-past-the-searches-one-knot-takes	verdict	k: {0: integer, 1: integer, 2: integer, 3: integer, 4: integer, 5: integer, 6: integer, 7: integer, 8: integer}\nq: {a0: match($.k.0, 2, $.q.a1, $.q.b1), b0: match($.k.0, 2, $.q.b1, $.q.a1), a1: match($.k.1, 2, $.q.a2, $.q.b2), b1: match($.k.1, 2, $.q.b2, $.q.a2), a2: match($.k.2, 2, $.q.a3, $.q.b3), b2: match($.k.2, 2, $.q.b3, $.q.a3), a3: match($.k.3, 2, $.q.a4, $.q.b4), b3: match($.k.3, 2, $.q.b4, $.q.a4), a4: match($.k.4, 2, $.q.a5, $.q.b5), b4: match($.k.4, 2, $.q.b5, $.q.a5), a5: match($.k.5, 2, $.q.a6, $.q.b6), b5: match($.k.5, 2, $.q.b6, $.q.a6), a6: match($.k.6, 2, $.q.a7, $.q.b7), b6: match($.k.6, 2, $.q.b7, $.q.a7), a7: match($.k.7, 2, $.q.a8, $.q.b8), b7: match($.k.7, 2, $.q.b8, $.q.a8), a8: match($.k.8, 2, $.q.a9, $.q.b9), b8: match($.k.8, 2, $.q.b9, $.q.a9), a9: match($.k.0, 2, $.q.a10, $.q.b10), b9: match($.k.0, 2, $.q.b10, $.q.a10), a10: match($.k.1, 2, $.q.a11, $.q.b11), b10: match($.k.1, 2, $.q.b11, $.q.a11), a11: match($.k.2, 2, $.q.a12, $.q.b12), b11: match($.k.2, 2, $.q.b12, $.q.a12), a12: match($.k.3, 2, $.q.a13, $.q.b13), b12: match($.k.3, 2, $.q.b13, $.q.a13), a13: match($.k.4, 2, $.q.a14, $.q.b14), b13: match($.k.4, 2, $.q.b14, $.q.a14), a14: match($.k.5, 2, $.q.a15, $.q.b15), b14: match($.k.5, 2, $.q.b15, $.q.a15), a15: match($.k.6, 2, $.q.a16, $.q.b16), b15: match($.k.6, 2, $.q.b16, $.q.a16), a16: match($.k.7, 2, $.q.a17, $.q.b17), b16: match($.k.7, 2, $.q.b17, $.q.a17), a17: match($.k.8, 2, 1, $.q.a0), b17: match($.k.8, 2, $.q.a0, 1)}	{}	{"verdict":"error"}
-path-cycle-ancestor	errc	a:b:$.a	recursion_unexpanded
+path-cycle-ancestor	errc	a:b:$.a	recursion_unexpanded	rules:Target.Writes.place,Val.Refers.path
 path-cycle-mutual	errc	a:$.b b:$.a	path_cycle
 path-cycle-chain	errc	a:$.b b:$.c c:$.a	path_cycle
 path-cycle-nested-mutual	errc	a:{x:$.b.y} b:{y:$.a.x}	path_cycle

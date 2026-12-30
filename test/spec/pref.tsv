@@ -3,9 +3,9 @@
 gen	gen	a:*1|number	{"a":1}
 canon	canon	a:*1|number	{"a":*1|number}
 alone	gen	a:*5	{"a":5}
-default-str	gen	a:*green|string	{"a":"green"}
+default-str	gen	a:*green|string	{"a":"green"}	rules:ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.clear,ConjunctionRule.kind,ConjunctionRule.lit,ConjunctionRule.or,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.value
 override	gen	a:*1|number\na:2	{"a":2}
-deep	gen	a:b:c:*1|number	{"a":{"b":{"c":1}}}
+deep	gen	a:b:c:*1|number	{"a":{"b":{"c":1}}}	rules:ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.clear,ConjunctionRule.kind,ConjunctionRule.lit,ConjunctionRule.or,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.value
 deep-override	gen	a:b:c:*1|number\na:b:c:2	{"a":{"b":{"c":2}}}
 pref-disjunct-fold	gen	a:*{x:1} | *{y:2}	{"a":{"x":1,"y":2}}
 pref-disjunct-fold-canon	canon	a:*{x:1} | *{y:2}	{"a":*{"x":1,"y":2}|{"x":1}|{"y":2}}
@@ -69,9 +69,9 @@ pref-rank2-disjunct-kind-keeps-default-canon	canon	b:**2|integer\nb:integer	{"b"
 pref-rank1-kind-standing-canon	canon	x:*1.5 & float	{"x":*1.5}
 pref-rank1-kind-standing-still-overridable	gen	x:*1.5 & float\nx:2.5	{"x":2.5}
 pref-dangling-err	err	y:[*]	Cannot resolve value
-pref-disjunct-rank	gen	x:pref(*1e3|hello)	{"x":"hello"}
+pref-disjunct-rank	gen	x:pref(*1e3|hello)	{"x":"hello"}	rules:Alt.Prefers.weaker
 pref-disjunct-rank-canon	canon	x:pref(*1e3|hello)	{"x":**1000|*"hello"}
-pref-kind-disjunct	gen	x:pref(boolean|11)	{"x":11}
+pref-kind-disjunct	gen	x:pref(boolean|11)	{"x":11}	rules:Alt.Prefers.inside,Alt.Prefers.scalar,ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.clear,ConjunctionRule.kind,ConjunctionRule.lit,ConjunctionRule.or,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.value,PreferenceRule.each
 # THE KIND GATE MUST SURVIVE A CLONE.
 #
 # A preference is a default, so a concrete peer replaces it -- but only
@@ -87,9 +87,9 @@ pref-kind-disjunct	gen	x:pref(boolean|11)	{"x":11}
 #
 # The last two rows are the ones that must NOT move. A gate that rejects
 # everything would pass all the error rows above and break the language.
-pref-kind-gate-spread-map-err	err	a:{&:*1, b:{}}	Cannot unify value
+pref-kind-gate-spread-map-err	err	a:{&:*1, b:{}}	Cannot unify value	rules:Broken.dead,ConjunctionRule.atomNot,ConjunctionRule.clear,ConjunctionRule.kind,ConjunctionRule.lit,ConjunctionRule.plain,ContainerRule.map,ContainerRule.shapeNot,Dead.empty,Dead.member,PreferenceRule.parent,PreferenceRule.pref
 pref-kind-gate-spread-string-err	err	a:{&:*1, b:"s"}	Cannot unify value
-pref-kind-gate-spread-bool-err	err	a:{&:*1, b:true}	Cannot unify value
+pref-kind-gate-spread-bool-err	err	a:{&:*1, b:true}	Cannot unify value	rules:Broken.dead,ConjunctionRule.atomNot,ConjunctionRule.clear,ConjunctionRule.kind,ConjunctionRule.lit,ConjunctionRule.plain,ContainerRule.map,ContainerRule.shapeNot,Dead.empty,Dead.member,PreferenceRule.parent,PreferenceRule.pref
 pref-kind-gate-spread-list-err	err	a:{&:*1, b:[]}	Cannot unify value
 pref-kind-gate-ref-clone-err	err	x:*1 y:$.x&{}	Cannot unify value
 pref-kind-gate-copy-clone-err	err	x:*1 y:copy($.x)&"s"	Cannot unify value
@@ -252,7 +252,7 @@ pref-narrowed-default-stands	canon	p: *1 & neq(5)\na: $.p & *5	{"a":*1,"p":*1}
 pref-narrowed-default-stands-flipped	canon	p: *1 & neq(5)\na: *5 & $.p	{"a":*1,"p":*1}
 pref-narrowed-defaults-leave-the-type	canon	p: *1 & neq(5)\nq: *5 & neq(1)\na: $.p & $.q	{"a":integer&neq(1,5),"p":*1,"q":*5}
 # A path in a disjunction's arm reads the arm where the disjunction holds
-# it (Decls.armChosen in spec/Aontu/Paths.lean, part of #700).
+# it (#700).
 pref-path-in-a-preferred-arm	gen	x: *{a: 1, c: .a} | {}	{"x":{"a":1,"c":1}}
 # A path inside a lone preference's value reads where the preference holds
 # it, and the parent arm lifts the value as read on its own (ruling 40).
@@ -272,7 +272,7 @@ pref-lone-defaults-meet-three	gen	x: ((*{a: .c}) & (*{b: 1})) & (*{c: 2})	{"x":{
 pref-lone-defaults-meet-each-way	gen	x: (*{a: 1, b: .c}) & (*{c: .a})	{"x":{"a":1,"b":1,"c":1}}
 # A path in an arm into a choice the arm holds waits for the choice, and
 # names nothing while the choice keeps two arms: once the schema has settled
-# the arm fails, as the definition reads it (#982).
+# the arm fails (#982).
 pref-path-into-an-inner-choice	gens	x: ({a: ({c: 1, d: .c}) | null, e: .a.d}) | null	{"x":null}
 # A preferred arm keeps the records on its preference through a ranked meet.
 pref-arm-keeps-its-meta	canon	x: (meta(*1, {title: "t"}) | 2) & (integer | **3)	{"x":meta(*1,{"title":"t"})|2}
@@ -462,7 +462,7 @@ pref-canon-choice-outside	canon	x: *1|2	{"x":*1|2}
 pref-hash-choice	hash	x: *(1|2)	aon1-ise4o60b0Q_HkYbixsKSEDNq4piihRXJ2A4Lou7ktjs
 pref-hash-choice-outside	hash	x: *1|2	aon1-ArPNHkz-zQgE6DnQhyw3uBnTtwUXjBxPHYcVRYqNPHA
 pref-choice-no-gen	errc	x: *(1|2)	disjunct_no_gen
-pref-choice-outside-gen	gen	x: *1|2	{"x":1}
+pref-choice-outside-gen	gen	x: *1|2	{"x":1}	rules:ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.clear,ConjunctionRule.lit,ConjunctionRule.or,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.value
 pref-canon-choice-reparses	errc	{"x":*(1|2)}	disjunct_no_gen
 pref-canon-meet	canon	x: *(string & len(3))	{"x":*(string&len(integer&min(3)&max(3)))}
 pref-canon-meet-outside	canon	x: (*string) & len(3)	{"x":*string&len(integer&min(3)&max(3))}
@@ -502,7 +502,7 @@ pref-twin-of-a-choice-met	gens	x: (*(*1 | 2) | *(*1 | 2)) & 2	{"x":2}
 pref-twin-of-a-choice-over-a-kind	gens	x: (*(*1 | integer) | *(*1 | integer)) & 5	{"x":5}
 pref-twin-of-a-choice-beside-a-scalar	gens	x: *1 | *(*true | 1)	{"x":1}
 pref-twin-of-a-choice-beside-a-scalar-first	gens	x: *(*true | 1) | *1	{"x":1}
-pref-twin-of-a-choice-met-at-another-arm	gens	x: (*(*1 | 2) | *2 | 3) & 3	{"x":3}
+pref-twin-of-a-choice-met-at-another-arm	gens	x: (*(*1 | 2) | *2 | 3) & 3	{"x":3}	rules:ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.clear,ConjunctionRule.lit,ConjunctionRule.or,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.value
 pref-twin-of-a-plain-choice	gens	x: *(1 | 2) | *2	{"x":2}
 pref-twin-of-a-map-choice-met	gens	x: (*{a: 1} | *(*{a: 1} | {a: 2})) & {a: 2}	{"x":{"a":2}}
 

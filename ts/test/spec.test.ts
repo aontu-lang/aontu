@@ -67,49 +67,6 @@ type Row = {
   // mode): src is the schema and this is the data.
   data?: string
   expect: string
-  // A row of the definition's (test/spec/def-fragment.tsv) that
-  // spec/ledger.tsv names: the engine does not answer it yet, and it
-  // must keep failing until its cause is fixed.
-  ledgered?: boolean
-}
-
-
-const LEDGER = Path.join(SPEC_DIR, '..', '..', 'spec', 'ledger.tsv')
-const LEDGER_BOUND = 0
-
-
-function loadLedger(): Set<string> {
-  const names = new Set<string>()
-  if (!Fs.existsSync(LEDGER)) {
-    return names
-  }
-  for (const line of Fs.readFileSync(LEDGER, 'utf8').split('\n')) {
-    const row = line.replace(/\r$/, '')
-    if ('' !== row && !row.startsWith('#')) {
-      names.add(row.split('\t')[0])
-    }
-  }
-  if (LEDGER_BOUND < names.size) {
-    throw new Error(
-      `spec/ledger.tsv holds ${names.size} rows, above its bound of ${LEDGER_BOUND}`)
-  }
-  const defined = new Set<string>()
-  for (const file of Fs.readdirSync(SPEC_DIR)
-    .filter((f) => f.startsWith('def-') && f.endsWith('.tsv'))) {
-    for (const line of Fs.readFileSync(Path.join(SPEC_DIR, file), 'utf8').split('\n')) {
-      const row = line.replace(/\r$/, '')
-      if ('' !== row && !row.startsWith('#')) {
-        defined.add(row.split('\t')[0])
-      }
-    }
-  }
-  for (const name of names) {
-    if (!defined.has(name)) {
-      throw new Error(
-        `spec/ledger.tsv names ${name}, which no row of the definition carries`)
-    }
-  }
-  return names
 }
 
 
@@ -131,7 +88,6 @@ function unescape(s: string): string {
 
 function loadRows(): Row[] {
   const rows: Row[] = []
-  const ledger = loadLedger()
   const files = Fs.readdirSync(SPEC_DIR)
     .filter((f) => f.endsWith('.tsv'))
     .filter((f) => 'signature.tsv' !== f)
@@ -172,7 +128,6 @@ function loadRows(): Row[] {
         data: vetRow ?
           langVersions(unescape(parts[3]).replaceAll('__FIXTURES__', FIXTURES_DIR)) : undefined,
         expect: langVersions(unescape(parts[vetRow ? 4 : 3])),
-        ledgered: file.startsWith('def-') && ledger.has(parts[0]),
       })
     }
   }
@@ -375,23 +330,14 @@ function vetGolden(report: any): string {
 }
 
 
-// The definition's subsumption rows, read as runVerdict reads the verdict
-// rows: the golden names the verdicts the profile's contract allows.
+// The golden names the verdicts the profile's contract allows.
 function runSubsumption(row: Omit<Row, 'file'> & { file?: string }): void {
   const golden = JSON.parse(row.expect)
   const want: string[] =
     Array.isArray(golden.verdict) ? golden.verdict : [golden.verdict]
   const got = subsume(row.src, row.data as string, golden.opts).verdict
-  const agrees = want.includes(got)
-  if (row.ledgered) {
-    Assert.ok(!agrees,
-      `ledgered case now agrees with the definition (${got});` +
-      ` remove it from spec/ledger.tsv: ${row.name}`)
-  }
-  else {
-    Assert.ok(agrees,
-      `subsumption mismatch: ${row.name}: want ${want.join('|')}, got ${got}`)
-  }
+  Assert.ok(want.includes(got),
+    `subsumption mismatch: ${row.name}: want ${want.join('|')}, got ${got}`)
 }
 
 
@@ -427,24 +373,15 @@ function freshAontu(row: { file?: string }): Aontu {
 }
 
 
-// The definition's rows (sketch/DEFINITION.0.md): the golden names
-// the verdict, or the verdicts it may be, and nothing else in the
-// report is compared.
+// The golden names the verdict, or the verdicts it may be, and nothing
+// else in the report is compared.
 function runVerdict(row: Omit<Row, 'file'> & { file?: string }): void {
   const golden = JSON.parse(row.expect)
   const want: string[] =
     Array.isArray(golden.verdict) ? golden.verdict : [golden.verdict]
   const got = vet(row.src, row.data as string, golden.opts).verdict
-  const agrees = want.includes(got)
-  if (row.ledgered) {
-    Assert.ok(!agrees,
-      `ledgered case now agrees with the definition (${got});` +
-      ` remove it from spec/ledger.tsv: ${row.name}`)
-  }
-  else {
-    Assert.ok(agrees,
-      `verdict mismatch: ${row.name}: want ${want.join('|')}, got ${got}`)
-  }
+  Assert.ok(want.includes(got),
+    `verdict mismatch: ${row.name}: want ${want.join('|')}, got ${got}`)
 }
 
 

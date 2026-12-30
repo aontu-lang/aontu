@@ -125,7 +125,7 @@ defaults-order-cross-kind-vsw	errc	a: x: 2\na: x: *1\na: x: **"a"	empty
 
 # equal-rank: a `*true`, b `*false`, v `true`, in the orders where the value
 # arrives before the two defaults meet. Met first, they clash as R2 says;
-# the definition reads that clash on the final term, where the value has
+# read on the final term they do not, as there the value has
 # already decided, so those orders are not pinned here.
 defaults-order-equal-rank-avb	gens	a: x: *true\na: x: true\na: x: *false	{"a":{"x":true}}
 defaults-order-equal-rank-bva	gens	a: x: *false\na: x: true\na: x: *true	{"a":{"x":true}}

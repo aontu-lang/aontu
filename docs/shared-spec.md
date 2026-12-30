@@ -65,6 +65,35 @@ name <TAB> fmt-template-lint <TAB> src <TAB> marker <TAB> expect
 name <TAB> at <TAB> src <TAB> line:character <TAB> expect
 ```
 
+### Rule tags
+
+A row may name the rules of the [specification](../spec/README.md) it
+exercises, in one more column after those its mode reads:
+
+```
+name <TAB> gen <TAB> src <TAB> expect <TAB> rules:ConjunctionRule.meet,ContainerRule.map
+```
+
+A line that starts with `#rules:` tags a block instead: the rows after it,
+up to the next such line or the end of the file. It says that those rows
+exercise the rules between them, not that each row exercises them all:
+
+```
+#rules:GeneratorRule.maybe,GeneratorRule.maybeNot
+```
+
+The names are those of [`spec/rules.tsv`](../spec/rules.tsv), each once, in
+order and separated by commas. No tag changes what a row asserts: each runner
+reads the columns of the mode and skips every line that starts with `#`.
+
+[`ts/test/conformance.test.ts`](../ts/test/conformance.test.ts) and
+[`go/rule_tags_test.go`](../go/rule_tags_test.go) hold the tags to the rules,
+with the same messages. Each refuses a tag that names no rule. Each also
+refuses a rule that no tag names, unless
+[`spec/untagged.tsv`](../spec/untagged.tsv) lists it, and a listed rule that
+a tag names. The list may only shrink, and review holds to that: the tests do
+not see a rule added to it.
+
 ### Modes
 
 | mode    | assertion                                                       |
@@ -76,9 +105,9 @@ name <TAB> at <TAB> src <TAB> line:character <TAB> expect
 | `errc`  | `generate(src)` must raise an error whose FIRST failure's why-code **equals** `expect` |
 | `errcode` | registry row: `name` is an error code, `src` its class, `expect` its since-version: asserted against the engine's code→class table |
 | `vet`   | five columns: `vet(schema, data)` must produce the report `expect` describes, MINUS each finding's message |
-| `verdict` | five columns: `vet(schema, data)` must produce the verdict `expect` names under `verdict`, one name or a list of the names it may be; options ride `opts`; the runner compares nothing else in the report. The definition under `spec/` generates the rows of `def-fragment.tsv`, and a row that `spec/ledger.tsv` names must fail, so a case the engine comes to answer leaves the ledger |
+| `verdict` | five columns: `vet(schema, data)` must produce the verdict `expect` names under `verdict`, one name or a list of the names it may be; options ride `opts`; the runner compares nothing else in the report |
 | `subsume` | five columns: `subsume(general, specific)` must produce the report `expect` describes (verdict + findings), message included |
-| `subsumption` | five columns: `subsume(general, specific)` must produce a verdict `expect` names under `verdict`, one name or a list of the names the profile's contract allows, `undecided` always among them; the profile rides `opts`; the runner compares nothing else in the report. The definition under `spec/` generates the rows of `def-subsume.tsv`, and a row that `spec/ledger.tsv` names must fail, as a `verdict` row does |
+| `subsumption` | five columns: `subsume(general, specific)` must produce a verdict `expect` names under `verdict`, one name or a list of the names the profile's contract allows, `undecided` always among them; the profile rides `opts`; the runner compares nothing else in the report |
 | `query` | five columns: `get(src, path)` must produce the report `expect` describes (`out`, or `code`/`note`; options ride `opts`), and a canon-shaped VIEW must additionally SUBSUME the truth it summarises |
 | `why`   | five columns: `why(src, path)` must produce the record `expect` describes (`value` and the ordered `conjuncts`, or `code`/`note`). A conjunct's `file` in the fixtures directory writes `__FIXTURES__` in the directory's place, `__FIXTURES__/rootnames/one.aontu`, so the answer is the same wherever the fixtures are |
 | `patch` | five columns: `patch(entry, overlay, set)` must produce the report `expect` describes (`appended`, `overlay`, `verdict`, and `codes` when there are findings), and the result must be ORDER-INDEPENDENT: entry-against-overlay and overlay-against-entry must reach the same verdict |

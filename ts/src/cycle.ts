@@ -1224,8 +1224,7 @@ function target(g: Graph, ref: any, from: string[] | null): string[] | undefined
 
 
 // The places a term reads with no key and no element between, `from` the place it reads from, where the walk can say.
-// Only a trial's count and branches are read, so `contains` keeps its member term and `rest` all but a cover's `if`, as
-// the definition reads them.
+// Only a trial's count and branches are read, so `contains` keeps its member term and `rest` all but a cover's `if`.
 function unguarded(g: Graph, t: Term, from: string[] | null, source: boolean, add: Add): void {
   const { v, via } = t
   let { took } = t

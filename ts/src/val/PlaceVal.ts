@@ -28,9 +28,9 @@ class PlaceVal extends ValBase {
   }
 
 
-  // A hole left unbound stands for any value, as the definition reads an
-  // unused declaration's body: against TOP it waits, never done, so a
-  // call holding it is never made around it.
+  // A hole left unbound stands for any value, as in the body of a
+  // declaration nothing uses: against TOP it waits, never done, so a call
+  // holding it is never made around it.
   unify(peer: Val, _ctx: AontuContext): Val {
     if (peer.isTop) {
       this.notdone()

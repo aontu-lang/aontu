@@ -7,6 +7,7 @@
 # re(p) admits a string matching p. Matching is UNANCHORED -- a match
 # anywhere in the string admits it -- so anchor with ^ and $ to mean the
 # whole string.
+#rules:Atom.Written.re,Data.Spells.str
 re-match	gen	a:re("^[a-z]+$") a:hello	{"a":"hello"}
 re-match-gens	gens	a:re("^[a-z]+$") a:hello	{"a":"hello"}
 re-unanchored	gen	a:re("el") a:hello	{"a":"hello"}
@@ -261,7 +262,7 @@ re-noncapturing-groups-nest-deeper-refused	errc	a:re("(?:(?:(?:(?:(?:(?:(?:(?:(?
 #
 # Argument shape. Arity is a parse-time check (all eighteen built-ins);
 # a non-string argument is the atom's own invalid-arg.
-re-invalid-arg	errc	a:re(1)&"x"	invalid-arg
+re-invalid-arg	errc	a:re(1)&"x"	invalid-arg	rules:CallRule.unwritten
 re-arity	errc	a:re("a","b")&"x"	func_arity
 re-invalid-atom-residual	errc	a:re("(?=x)y")	mapval_no_gen
 #

@@ -1,5 +1,6 @@
 # Variables ($name) resolved from the runner-provided vars: foo=11, bar="hello", flag=true, obj={x:1}.
 # Columns: name<TAB>mode<TAB>src<TAB>expect ; mode: canon|gen|err
+#rules:ReferenceRule.var
 int	gen	a:$foo	{"a":11}
 str	gen	a:$bar	{"a":"hello"}
 bool	gen	a:$flag	{"a":true}
@@ -7,7 +8,7 @@ obj	gen	a:$obj	{"a":{"x":1}}
 constraint	gen	a:$foo & number	{"a":11}
 multi	gen	x:$foo y:$bar z:$flag	{"x":11,"y":"hello","z":true}
 canon	canon	a:$foo	{"a":11}
-unknown	err	a:$nope	Cannot
+unknown	err	a:$nope	Cannot	rules:Broken.dead,ContainerRule.map,ContainerRule.shapeNot,Dead.empty,Dead.member,ReferenceRule.varNone
 var-plus	gen	x:$foo+1	{"x":12}
 var-pref-kind-refuses-other-kind	errc	x:*integer&$bar	empty
 var-unknown-ref-part	err	K:$ba.r	Cannot unify
@@ -42,7 +43,7 @@ var-path-seg-through-a-match-that-is-made	gen	k: 1\nz: match($.k, 1, {hello: {b:
 var-path-seg-written-twice-is-one-arm	gens	z: *1 | integer\nq: {hello: match($.z, 1, 1, 2), "$bar": match($.z, 1, 3, 4)}\nx: ($.q.$bar + 1) | ($.q.$bar + 1)	{"q":{"$bar":3,"hello":1},"x":2,"z":1}
 var-path-seg-is-not-the-key-it-spells	errc	z: *1 | integer\nq: {hello: match($.z, 1, 1, 2), "$bar": match($.z, 1, 3, 4)}\nx: ($.q.$bar + 1) | ($.q."$bar" + 1)	disjunct_no_gen
 
-# A null binding has no text, so it names no step (Go and the definition).
+# A null binding has no text, so it names no step.
 var-path-seg-null-names-no-step	errc	q: {"null": 3}\nx: $.q.$nul	no_path
 
 # A binding is a value. One that still reads a path has no place to read

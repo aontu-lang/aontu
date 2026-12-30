@@ -78,39 +78,6 @@ const LANG_NEXT = LANG.replace(/\d+$/, (minor) => String(Number(minor) + 1));
 function langVersions(text) {
     return text.replaceAll('__LANG_NEXT__', LANG_NEXT).replaceAll('__LANG__', LANG);
 }
-const LEDGER = Path.join(SPEC_DIR, '..', '..', 'spec', 'ledger.tsv');
-const LEDGER_BOUND = 0;
-function loadLedger() {
-    const names = new Set();
-    if (!Fs.existsSync(LEDGER)) {
-        return names;
-    }
-    for (const line of Fs.readFileSync(LEDGER, 'utf8').split('\n')) {
-        const row = line.replace(/\r$/, '');
-        if ('' !== row && !row.startsWith('#')) {
-            names.add(row.split('\t')[0]);
-        }
-    }
-    if (LEDGER_BOUND < names.size) {
-        throw new Error(`spec/ledger.tsv holds ${names.size} rows, above its bound of ${LEDGER_BOUND}`);
-    }
-    const defined = new Set();
-    for (const file of Fs.readdirSync(SPEC_DIR)
-        .filter((f) => f.startsWith('def-') && f.endsWith('.tsv'))) {
-        for (const line of Fs.readFileSync(Path.join(SPEC_DIR, file), 'utf8').split('\n')) {
-            const row = line.replace(/\r$/, '');
-            if ('' !== row && !row.startsWith('#')) {
-                defined.add(row.split('\t')[0]);
-            }
-        }
-    }
-    for (const name of names) {
-        if (!defined.has(name)) {
-            throw new Error(`spec/ledger.tsv names ${name}, which no row of the definition carries`);
-        }
-    }
-    return names;
-}
 function unescape(s) {
     let out = '';
     for (let i = 0; i < s.length; i++) {
@@ -127,7 +94,6 @@ function unescape(s) {
 }
 function loadRows() {
     const rows = [];
-    const ledger = loadLedger();
     const files = Fs.readdirSync(SPEC_DIR)
         .filter((f) => f.endsWith('.tsv'))
         .filter((f) => 'signature.tsv' !== f)
@@ -166,7 +132,6 @@ function loadRows() {
                 data: vetRow ?
                     langVersions(unescape(parts[3]).replaceAll('__FIXTURES__', FIXTURES_DIR)) : undefined,
                 expect: langVersions(unescape(parts[vetRow ? 4 : 3])),
-                ledgered: file.startsWith('def-') && ledger.has(parts[0]),
             });
         }
     }
@@ -323,20 +288,12 @@ function vetGolden(report) {
         ...(null == report.coverage ? {} : { coverage: report.coverage }),
     });
 }
-// The definition's subsumption rows, read as runVerdict reads the verdict
-// rows: the golden names the verdicts the profile's contract allows.
+// The golden names the verdicts the profile's contract allows.
 function runSubsumption(row) {
     const golden = JSON.parse(row.expect);
     const want = Array.isArray(golden.verdict) ? golden.verdict : [golden.verdict];
     const got = (0, aontu_1.subsume)(row.src, row.data, golden.opts).verdict;
-    const agrees = want.includes(got);
-    if (row.ledgered) {
-        Assert.ok(!agrees, `ledgered case now agrees with the definition (${got});` +
-            ` remove it from spec/ledger.tsv: ${row.name}`);
-    }
-    else {
-        Assert.ok(agrees, `subsumption mismatch: ${row.name}: want ${want.join('|')}, got ${got}`);
-    }
+    Assert.ok(want.includes(got), `subsumption mismatch: ${row.name}: want ${want.join('|')}, got ${got}`);
 }
 const TRUST_FILES = {
     'include-trust.tsv': true,
@@ -365,21 +322,13 @@ function rowAontu(row) {
 function freshAontu(row) {
     return new aontu_1.Aontu(rowOpts(row));
 }
-// The definition's rows (sketch/DEFINITION.0.md): the golden names
-// the verdict, or the verdicts it may be, and nothing else in the
-// report is compared.
+// The golden names the verdict, or the verdicts it may be, and nothing
+// else in the report is compared.
 function runVerdict(row) {
     const golden = JSON.parse(row.expect);
     const want = Array.isArray(golden.verdict) ? golden.verdict : [golden.verdict];
     const got = (0, aontu_1.vet)(row.src, row.data, golden.opts).verdict;
-    const agrees = want.includes(got);
-    if (row.ledgered) {
-        Assert.ok(!agrees, `ledgered case now agrees with the definition (${got});` +
-            ` remove it from spec/ledger.tsv: ${row.name}`);
-    }
-    else {
-        Assert.ok(agrees, `verdict mismatch: ${row.name}: want ${want.join('|')}, got ${got}`);
-    }
+    Assert.ok(want.includes(got), `verdict mismatch: ${row.name}: want ${want.join('|')}, got ${got}`);
 }
 // A place after a fixture's name on its line is read as the row writes
 // the name, so that an answer is the same wherever the fixtures are.

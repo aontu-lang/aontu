@@ -56,6 +56,7 @@
 #                     not a decimal, so arith-div-biginteger divides
 #                     exactly and arith-decimal-div-refused does not.
 
+#rules:CallRule.value,Computes,Exact.div,Exact.divWhole,Exact.mod,Exact.rem,Exact.ring,Fn.Answers.arith,Fn.Returns.answers,Fn.Returns.refused,Leaf.Mixes.integer,Leaf.Mixes.same,RoundsDown,Truncates
 arith-add-int	canon	x:add(1,2)	{"x":3}
 arith-sub-int	canon	x:sub(10,3)	{"x":7}
 arith-mul-int	canon	x:mul(6,7)	{"x":42}
@@ -103,7 +104,7 @@ arith-in-spread-template	canon	a:{&:{v:add(.n,1)}}\na:{p:{n:1},q:{n:2}}	{"a":{&:
 arith-zero-dividend	canon	x:div(0,5)	{"x":0}
 
 # The refusals.
-arith-div-by-zero	errc	x:div(7,0)	divide_by_zero
+arith-div-by-zero	errc	x:div(7,0)	divide_by_zero	rules:Args.each,Broken.dead,CallRule.valueless,Comes.value,ContainerRule.map,ContainerRule.shapeNot,Dead.empty,Dead.member,Fn.OnValues,Fn.Returns.refused
 arith-mod-by-zero	errc	x:mod(7,0)	divide_by_zero
 arith-rem-by-zero	errc	x:rem(7,0)	divide_by_zero
 arith-div-by-zero-float	errc	x:div(7.0,0.0)	divide_by_zero
@@ -116,7 +117,7 @@ arith-list-operand	errc	x:mul([1,2],2)	func_arg
 arith-map-operand	errc	x:add({a:1},1)	func_arg
 arith-float-overflow	errc	x:mul(1.0e200,1.0e200)	float_overflow
 arith-plus-float-overflow	errc	x:1.0e308+1.0e308	float_overflow
-arith-integer-range	errc	x:mul(4503599627370496,4503599627370496)	inexact_integer_sum
+arith-integer-range	errc	x:mul(4503599627370496,4503599627370496)	inexact_integer_sum	rules:Args.each,Broken.dead,CallRule.valueless,Comes.value,ContainerRule.map,ContainerRule.shapeNot,Dead.empty,Dead.member,Fn.OnValues,Fn.Returns.refused,Leaf.Holds
 arith-decimal-budget	errc	x:mul(0d1e3000,0d1e3000)	decimal_budget
 arith-decimal-div-refused	errc	x:div(0d1.0,0d3.0)	inexact_divide
 arith-decimal-mod-refused	errc	x:mod(0d1.0,0d3.0)	inexact_divide

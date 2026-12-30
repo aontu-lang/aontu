@@ -1,11 +1,11 @@
 # Maps: braces, implicit nesting, duplicate-key merge
 # Columns: name<TAB>mode<TAB>src<TAB>expect ; mode: canon|gen|err ; escapes: \n \t \\
-empty	gen		{}
+empty	gen		{}	rules:ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.value
 empty-canon	canon		{}
 comment-only	gen	# just a comment	{}
-brace	gen	a:{b:1,c:2}	{"a":{"b":1,"c":2}}
-nest	gen	a:b:1	{"a":{"b":1}}
-nest3	gen	a:b:c:1	{"a":{"b":{"c":1}}}
+brace	gen	a:{b:1,c:2}	{"a":{"b":1,"c":2}}	rules:ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.value
+nest	gen	a:b:1	{"a":{"b":1}}	rules:ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.value
+nest3	gen	a:b:c:1	{"a":{"b":{"c":1}}}	rules:ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.value
 merge	canon	a:{b:1},a:{c:2}	{"a":{"b":1,"c":2}}
 merge-dotted	canon	a:b:1,a:c:2	{"a":{"b":1,"c":2}}
 merge-gen	gen	a:b:1 a:c:2	{"a":{"b":1,"c":2}}
@@ -28,12 +28,12 @@ type-narrow-deep	gen	a:b:c:d:e:number\na:b:c:d:e:42	{"a":{"b":{"c":{"d":{"e":42}
 # The U+D7FF/U+E000/U+10000 row is the discriminator -- it shows the
 # divergence is confined to the range above the surrogate block, since
 # U+D7FF is ordered identically by both.
-astral-key-order-vs-pua	gens	x:{"😀":1,"":2}	{"x":{"":2,"😀":1}}
+astral-key-order-vs-pua	gens	x:{"😀":1,"":2}	{"x":{"":2,"😀":1}}	rules:ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.value
 astral-key-order-vs-pua-canon	canon	x:{"😀":1,"":2}	{"x":{"":2,"😀":1}}
 astral-key-order-vs-bmp-max	gens	x:{"😀":1,"￿":2}	{"x":{"￿":2,"😀":1}}
 astral-key-order-around-surrogates	gens	x:{"퟿":1,"":2,"𐀀":3}	{"x":{"퟿":1,"":2,"𐀀":3}}
 astral-key-order-replacement-char	gens	x:{"�":1,"💩":2}	{"x":{"�":1,"💩":2}}
-astral-key-order-ascii-first	gens	x:{"😀":1,"a":2,"Ａ":3}	{"x":{"a":2,"Ａ":3,"😀":1}}
+astral-key-order-ascii-first	gens	x:{"😀":1,"a":2,"Ａ":3}	{"x":{"a":2,"Ａ":3,"😀":1}}	rules:ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.value
 astral-key-order-nested	gens	x:{"😀":{"😀":1,"":2},"":3}	{"x":{"":3,"😀":{"":2,"😀":1}}}
 # A KEY IS DATA, never a property lookup: a key spelt like a member every
 # JavaScript object inherits is a key like any other, in the meet, in
@@ -42,7 +42,7 @@ key-tostring-meets-an-empty-map	canon	a: {} & {"toString": 1}	{"a":{"toString":1
 key-constructor-stays-optional	canon	a: {} & {"constructor"?: number}	{"a":{"constructor"?:number}}
 key-hasownproperty-meets	gens	a: {x: 1} & {"hasOwnProperty": 2}	{"a":{"hasOwnProperty":2,"x":1}}
 key-proto-generates	gens	a: {"__proto__": 1} & {"b": 2}	{"a":{"__proto__":1,"b":2}}
-key-proto-meets-optional	gens	a: {"__proto__"?: number} & {"__proto__": 12}	{"a":{"__proto__":12}}
+key-proto-meets-optional	gens	a: {"__proto__"?: number} & {"__proto__": 12}	{"a":{"__proto__":12}}	rules:ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.kind,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.value
 key-proto-statements-merge	gens	a: {"__proto__": 1} a: {"__proto__": 1}	{"a":{"__proto__":1}}
 key-proto-in-a-list-element	gens	a: [{"__proto__": 1}]	{"a":[{"__proto__":1}]}
 # An optional key may be any key a plain pair takes: a quoted key spelt

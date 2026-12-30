@@ -27,7 +27,7 @@ number-admits-float	gen	a:1.5 & number	{"a":1.5}
 number-meet-integer-canon	canon	a:number & integer	{"a":integer}
 number-meet-float-canon	canon	a:number & float	{"a":float}
 number-meet-number-canon	canon	a:number & number	{"a":number}
-float-meet-integer-err	err	a:float & integer	Cannot unify
+float-meet-integer-err	err	a:float & integer	Cannot unify	rules:Broken.dead,ConjunctionRule.atomNot,ConjunctionRule.kind,ConjunctionRule.plain,ContainerRule.map,ContainerRule.shapeNot,Dead.empty,Dead.member,Kind.Holds
 float-meet-float-canon	canon	a:float & float	{"a":float}
 #
 # The super() ladder gains a real rung: a concrete value lifts to its
@@ -95,7 +95,7 @@ super-bigdec-kind-canon	canon	x:super(bigdecimal)	{"x":number}
 # D2: the leaves are DISJOINT. A value of one leaf never unifies with a
 # numerically equal value of another -- a cross-leaf result would have
 # to pick a kind, which is the ambiguity that makes `1 & 1.0` an error.
-int-vs-bigint-err	err	x:5 & 0d5	Cannot unify
+int-vs-bigint-err	err	x:5 & 0d5	Cannot unify	rules:Broken.dead,ConjunctionRule.atomNot,ConjunctionRule.lit,ConjunctionRule.plain,ContainerRule.map,ContainerRule.shapeNot,Dead.empty,Dead.member
 float-vs-bigdec-err	err	x:1.5 & 0d1.5	Cannot unify
 bigint-vs-bigdec-err	err	x:0d5 & 0d5.0	Cannot unify
 #
@@ -203,7 +203,7 @@ float-disjunct-canon	canon	a:float|integer	{"a":float|integer}
 float-disjunct-admits-float	gen	a:1.5 & (float|integer)	{"a":1.5}
 float-disjunct-admits-integer	gen	a:1 & (float|integer)	{"a":1}
 number-float-disjunct-canon	canon	a:number|float	{"a":number|float}
-number-disjunct-admits-float	gen	a:1.5 & (number|string)	{"a":1.5}
+number-disjunct-admits-float	gen	a:1.5 & (number|string)	{"a":1.5}	rules:ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.clear,ConjunctionRule.kind,ConjunctionRule.lit,ConjunctionRule.or,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.value
 float-pref-disjunct-canon	canon	a:*float|integer	{"a":*float|integer}
 float-type-mark-canon	canon	a:type(float)	{"a":float}
 float-spread-constraint	gen	a:1.5 &: float	{"a":1.5}
@@ -298,7 +298,7 @@ bigdec-exact-tenths-canon	canon	x:0d0.1+0d0.2	{"x":0d0.3}
 #
 # A Big leaf never silently becomes a binary float, in EITHER direction
 # (boru's rule, mirrored): the mix is a hard error, not a promotion.
-float-plus-bigint-err	err	x:1.0+0d2	cannot mix
+float-plus-bigint-err	err	x:1.0+0d2	cannot mix	rules:Args.each,Broken.dead,CallRule.valueless,Comes.value,ContainerRule.map,ContainerRule.shapeNot,Dead.empty,Dead.member,Fn.OnValues,Fn.Returns.refused
 bigint-plus-float-err	err	x:0d2+1.0	cannot mix
 float-plus-bigdec-err	err	x:1.0+0d0.5	cannot mix
 bigdec-plus-float-err	err	x:0d0.5+1.0	cannot mix

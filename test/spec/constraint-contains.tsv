@@ -9,6 +9,7 @@
 # agreed answer.
 #
 # Canon: a count of at least one is not written; the atom once, sorted.
+#rules:TrialRule.contains,TrialRule.containsNone,TrialRule.containsOne
 contains-canon-the-default-count	canon	a: contains(number)	{"a":contains(number)}
 contains-canon-at-least-one-is-the-default	canon	a: contains(number, min(1))	{"a":contains(number)}
 contains-canon-a-point-count	canon	a: contains(number, 2)	{"a":contains(number,2)}
@@ -22,9 +23,9 @@ contains-canon-held-on-a-list	canon	a: contains(number) & [1, "x"]	{"a":[1,"x"]&
 contains-canon-a-conflicting-schema-is-nil	canon	a: contains(1 & 2, 0)	{"a":contains(nil,0)}
 # The trial: each member is tried alone, and the matches are counted.
 contains-one-member-matches	gens	a: contains(number) & [1, "x"]	{"a":[1,"x"]}
-contains-two-members-match	gens	a: contains(number, 2) & [1, 2, "x"]	{"a":[1,2,"x"]}
+contains-two-members-match	gens	a: contains(number, 2) & [1, 2, "x"]	{"a":[1,2,"x"]}	rules:ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.kind,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.value
 contains-a-range-is-met	gens	a: contains(number, min(2) & max(3)) & [1, 2, 3, "x"]	{"a":[1,2,3,"x"]}
-contains-none-is-allowed	gens	a: contains(number, 0) & ["x"]	{"a":["x"]}
+contains-none-is-allowed	gens	a: contains(number, 0) & ["x"]	{"a":["x"]}	rules:ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.kind,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.value
 contains-at-most-allows-none	gens	a: contains(number, max(1)) & ["x"]	{"a":["x"]}
 contains-a-list-member	gens	a: contains([1]) & [[1], 2]	{"a":[[1],2]}
 contains-a-map-member	gens	a: contains({k: number}) & [{k: 1}, {j: 2}]	{"a":[{"k":1},{"j":2}]}
@@ -47,7 +48,7 @@ contains-too-few-match	errc	a: contains(number, 2) & [1, "x"]	constraint
 contains-a-nil-schema-matches-nothing	errc	a: contains(nil) & [1]	constraint
 contains-a-filled-default-does-not-match	errc	a: contains({k: *1 | number}) & [{}]	constraint
 contains-refuses-a-scalar	errc	a: contains(number) & 5	constraint
-contains-refuses-a-string	errc	a: contains(string) & "abc"	constraint
+contains-refuses-a-string	errc	a: contains(string) & "abc"	constraint	rules:Broken.dead,ConjunctionRule.atomNot,ConjunctionRule.lit,ConjunctionRule.plain,ContainerRule.map,ContainerRule.shapeNot,Dead.empty,Dead.member,TrialRule.containsNone
 contains-counts-a-map-s-values-refuses	errc	a: contains(number) & {x: "s"}	constraint
 contains-a-nested-refusal	errc	a: contains([&: number] & contains(min(5))) & [[1], [2]]	constraint
 contains-count-not-a-count	errc	a: contains(number, "x") & [1]	invalid-arg

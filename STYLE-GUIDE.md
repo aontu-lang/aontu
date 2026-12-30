@@ -62,7 +62,7 @@ against the target file's own headings, under GitHub's slug rules.
 
 **A Google rule sitting below error level was tried at error first and
 found wrong for these pages.** `.vale.ini` records what each produced on
-a clean run: 6165 alerts across 99 files. Two of them turn on a reason
+a clean run: 6013 alerts across 98 files. Two of them turn on a reason
 rather than on taste:
 
 - `Google.EmDash` is disabled because its spacing rule is redundant
@@ -92,7 +92,7 @@ do:
 
 | Kind | Files | May | May not |
 |---|---|---|---|
-| Tutorial | `tutorial-config.md`, `tutorial-graph.md`, `tutorial-package.md`, `tutorial-generate.md`, `tutorial-definition.md`, listed by `tutorial.md` | teach step by step, show output for every step, defer detail with a link | argue design, list every flag, assume the reader's goal |
+| Tutorial | `tutorial-config.md`, `tutorial-graph.md`, `tutorial-package.md`, `tutorial-generate.md`, listed by `tutorial.md` | teach step by step, show output for every step, defer detail with a link | argue design, list every flag, assume the reader's goal |
 | How-to | `docs/how-to/*.md` apart from `README.md` | solve one named task, assume competence, link the reference | teach basics, explain design, drift into a second task |
 | Reference | `reference-language.md`, `reference-generation.md`, `reference-functions.md`, `reference-errors.md`, `reference-api.md`, `trust.md`, `lsp.md`, `shared-spec.md`, `test-coverage.md` | state facts exhaustively and dryly, pin claims to tests | narrate, persuade, teach |
 | Explanation | `explanation.md` | argue, compare, admit trade-offs, tell the design's story | be the only place a fact lives |
@@ -610,9 +610,9 @@ Deliberately unexecuted, with a non-empty reason a reviewer can weigh.
 
 <!-- test: quote <path> -->
 The next fence is a run of lines of the repository file at <path>,
-unchanged and in order. Used to quote the Lean definition under spec/,
-whose own build proves what the lines say; the harness checks only
-that the page still says them.
+unchanged and in order. Used to quote a file that has its own test,
+such as the CUE under test/cue/; the harness checks only that the page
+still says the lines.
 
 <!-- fmt: keep <reason> -->
 The next Aontu fence keeps its spelling rather than the agreed form

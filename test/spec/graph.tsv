@@ -127,8 +127,7 @@ edge-of-the-preferred-arm-only	graph	a: {x: *[&: relate(), path($.b)] | [&: rela
 # a link in any arm is an edge, at every depth, and an arm the meet
 # refuses brings none. One edge that two arms write at one position is
 # one edge, hidden and shown apart, and a default inside an arm still
-# reads as itself. The edges of each row are the ones the definition
-# gives (`Val.edges` in spec/Aontu/Graph.lean).
+# reads as itself.
 edge-in-an-arm-where-none-is-preferred	graph	a: {x: [&: relate(), path($.b)] | 1}\nb: {}	{"edges":[{"at":"$.a.x.0","from":"$.a","key":"x","to":"$.b"}]}
 link-under-a-nested-disjunct	graph	a: {x: ([&: relate(), path($.b)] | 2) | 1}\nb: {}	{"edges":[{"at":"$.a.x.0","from":"$.a","key":"x","to":"$.b"}]}
 link-under-a-conjunct-inside-a-disjunct	graph	a: {x: (unique() & [&: relate(), path($.b)]) | 1}\nb: {}	{"edges":[{"at":"$.a.x.0","from":"$.a","key":"x","to":"$.b"}]}

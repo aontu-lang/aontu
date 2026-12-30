@@ -9,6 +9,7 @@
 # and the identity is in no canon and no hash: the two hash rows below
 # pin one value. The exporter reads it (jsonschema.tsv, js-ident-*).
 # Every expectation is both engines' agreed answer.
+#rules:MarkRule.record
 ident-is-its-value	gens	%a = ident({ y: 1 }, { id: "a.json" })\nb: %a	{"b":{"y":1}}
 ident-of-a-recursive-declaration	gens	%a = ident({ n?: %a, v: 1 }, { id: "r.json" })\nb: %a & { n: { v: 1 } }	{"b":{"n":{"v":1},"v":1}}
 ident-redeclared-meets	gens	%a = ident({ y: 1 }, { id: "a.json" })\n%a = ident({ z?: 2 }, { anchor: "x" })\nb: %a	{"b":{"y":1,"z":2}}

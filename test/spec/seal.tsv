@@ -9,6 +9,7 @@
 # values" and "Types are closed").
 #
 # Columns: name<TAB>mode<TAB>source<TAB>expect
+#rules:Alt.Bars,Alt.Held,SealRule.bare,SealRule.clash,SealRule.close,SealRule.held,SealRule.open_,SealRule.within,SealRule.withinNot,Val.SealClash
 close-reaches-nested-map	errc	a: close({x: {y: 1}})\na: {x: {z: 2}}	closed
 close-reaches-nested-list	errc	a: close({x: [1]})\na: {x: [1, 2]}	closed
 close-narrows-nested	gens	a: close({x: {y: integer}})\na: {x: {y: 2}}	{"a":{"x":{"y":2}}}
@@ -40,7 +41,7 @@ close-reaches-a-reference-later-value	gens	b: {y: 1}\na: close({x: $.b})\na: {x:
 closed-spread-refuses-an-undeclared-key	errc	a: close({x: 1, &: integer})\na: {y: 2}	closed
 closed-spread-judges-a-declared-key	errc	a: close({x: integer, &: min(1)})\na: {x: 0}	constraint
 closed-list-spread-admits-elements	gens	a: close([&: integer])\na: [1, 2]	{"a":[1,2]}
-closed-list-spread-judges-elements	errc	a: close([&: integer])\na: ["s"]	no_scalar_unify
+closed-list-spread-judges-elements	errc	a: close([&: integer])\na: ["s"]	no_scalar_unify	rules:Broken.dead,ConjunctionRule.atomNot,ConjunctionRule.clear,ConjunctionRule.kind,ConjunctionRule.lit,ConjunctionRule.more,ConjunctionRule.order,ConjunctionRule.plain,ContainerRule.map,ContainerRule.shapeNot,Dead.empty,Dead.member,SealRule.close,SealRule.closeChoice
 # A SPREAD'S TEMPLATE IS A LEVEL THE SEAL REACHES (ruling 105, #1103).
 # `close(v)` seals a template written as a map or a list with every
 # other level, so each member holds the keys the template declares, as
@@ -154,7 +155,7 @@ sealed-list-met-with-a-spread-keeps-no-spread	canon	a: close([1, 2]) & [&: integ
 sealed-list-met-with-a-spread-keeps-its-length	errc	a: close([1, 2]) & [&: integer]\na: [1, 2, 3]	closed
 sealed-list-met-with-a-spread-written-first	errc	a: [&: integer] & close([1, 2])\na: [1, 2, 3]	closed
 sealed-list-met-with-a-spread-in-another-statement	errc	a: close([1, 2])\na: [&: integer]\na: [1, 2, 3]	closed
-sealed-list-takes-the-spread-at-each-position	errc	a: close([1, 2]) & [&: string]	no_scalar_unify
+sealed-list-takes-the-spread-at-each-position	errc	a: close([1, 2]) & [&: string]	no_scalar_unify	rules:Broken.dead,ConjunctionRule.atomNot,ConjunctionRule.clear,ConjunctionRule.kind,ConjunctionRule.lit,ConjunctionRule.more,ConjunctionRule.order,ConjunctionRule.plain,ContainerRule.map,ContainerRule.shapeNot,Dead.empty,Dead.member,SealRule.close,SealRule.closeChoice
 sealed-lists-of-two-lengths-do-not-meet	errc	a: close([1, 2, 3]) & close([1, 2])	closed
 sealed-lists-of-two-lengths-do-not-meet-shorter-first	errc	a: close([1, 2]) & close([1, 2, 3])	closed
 sealed-list-refuses-what-a-sealed-spread-list-adds	errc	a: close([1, 2]) & close([1, 2, 3, &: integer])	closed
@@ -167,7 +168,7 @@ bare-close-takes-a-longer-sealed-list	gens	v: {x: close([1, 2, 3])} & {x: close(
 bare-close-takes-a-longer-sealed-list-written-first	gens	v: {x: close() & [1, 2]} & {x: close([1, 2, 3])}	{"v":{"x":[1,2,3]}}
 closed-spread-instance-is-closed	errc	a: close({&: {p: 1}, k: {}})\na: {k: {q: 2}}	closed
 closed-spread-instance-narrows	gens	a: close({&: {p: integer}, k: {}})\na: {k: {p: 2}}	{"a":{"k":{"p":2}}}
-type-instance-is-closed	errc	T: type({x: 1})\na: $.T & {y: 2}	closed
+type-instance-is-closed	errc	T: type({x: 1})\na: $.T & {y: 2}	closed	rules:Broken.dead,ConjunctionRule.clear,ConjunctionRule.plain,ContainerRule.map,ContainerRule.shapeNot,Dead.empty,Dead.member,MarkRule.type,MarkRule.typeChoice
 type-instance-is-closed-below	errc	T: type({x: {y: 1}})\na: $.T & {x: {z: 2}}	closed
 type-instance-narrows	gens	T: type({x: integer})\na: $.T & {x: 2}	{"a":{"x":2}}
 type-declaration-stays-open	gens	T: type({x: 1})\nT: {y: 2}\na: $.T	{"a":{"x":1,"y":2}}
@@ -176,7 +177,7 @@ type-instance-open-inside	gens	T: type({x: open({}), y: 1})\na: $.T & {x: {q: 1}
 type-instance-via-spread-is-closed	errc	T: type({x: 1})\na: {&: $.T} & {k: {y: 2}}	closed
 type-instance-via-spread-narrows	gens	T: type({x: integer})\na: {&: $.T} & {k: {x: 2}}	{"a":{"k":{"x":2}}}
 type-instance-opened-by-open	gens	T: type({x: 1})\na: open($.T) & {y: 2}	{"a":{"x":1,"y":2}}
-close-on-reference-closes-copy	errc	b: {y: 1}\na: close($.b) & {z: 2}	closed
+close-on-reference-closes-copy	errc	b: {y: 1}\na: close($.b) & {z: 2}	closed	rules:Broken.dead,ConjunctionRule.clear,ConjunctionRule.plain,ContainerRule.map,ContainerRule.shapeNot,Dead.empty,Dead.member,SealRule.close,SealRule.closeChoice
 close-on-reference-leaves-source	gens	b: {y: 1}\na: close($.b)\nb: {z: 2}	{"a":{"y":1,"z":2},"b":{"y":1,"z":2}}
 type-of-reference-instance	errc	B: {x: 1}\nT: type($.B)\na: $.T & {y: 2}	closed
 type-of-reference-source-open	gens	B: {x: 1}\nT: type($.B)\nB: {y: 2}	{"B":{"x":1,"y":2}}
@@ -336,7 +337,7 @@ seal-over-a-check-met	gens	v: close({s: integer} & must({s: min(0)}, "m")) & {s:
 seal-over-a-check-written-first	errc	v: close(must({s: min(0)}, "m") & {s: integer}) & {s: 1, z: 3}	closed
 seal-over-a-when	errc	v: close({s: integer} & when({s: 5}, {z: 1})) & {s: 1, z: 3}	closed
 seal-over-a-rest	errc	v: close({s: integer} & rest(integer)) & {s: 1, z: 3}	closed
-seal-over-a-contains	errc	v: close([integer] & contains(1)) & [1, 2]	closed
+seal-over-a-contains	errc	v: close([integer] & contains(1)) & [1, 2]	closed	rules:Broken.dead,ConjunctionRule.more,ConjunctionRule.order,ConjunctionRule.plain,ContainerRule.map,ContainerRule.shapeNot,Dead.empty,Dead.member,SealRule.close,SealRule.closeChoice
 seal-over-a-check-in-a-member	errc	v: close({p: {s: integer} & must({s: min(0)}, "m")}) & {p: {s: 1, z: 3}}	closed
 seal-over-a-check-in-an-element	errc	v: close([{s: integer} & must({s: min(0)}, "m")]) & [{s: 1, z: 3}]	closed
 seal-over-a-check-beside-a-template	errc	v: close({&: {s: integer} & must({s: min(0)}, "m"), p: {}}) & {p: {s: 1, z: 3}}	closed

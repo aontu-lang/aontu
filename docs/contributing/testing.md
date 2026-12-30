@@ -142,7 +142,7 @@ build-ts`, the comment gate, Go's whole suite) and ONE group of the
 TypeScript suite. `daily.yml`, the full run, runs nightly on `main` and
 on every push to `release`: the TypeScript and Go suites whole on three
 operating systems, the coverage gate, the use cases, the system, the
-definition (`spec.yml`; `make spec` runs it locally), the prose gate
+specification (`spec.yml`; `make spec` runs it locally), the prose gate
 (`docs.yml`), [the CUE corpus](#the-cue-corpus) and the release packages.
 What the sample misses, the daily finds, the next morning.
 
@@ -186,6 +186,9 @@ it. The coverage gate's single share runs without the watch.
 A behaviour is only "shared" once it passes in **both** — only add rows
 that both implementations satisfy.
 
+The `def-*.tsv` files are ordinary rows too. Nothing generates them, so
+an edit to one takes its answer from the parity probe like any other.
+
 ## The parity probe
 
 **An expected value in a shared spec row must be obtained by running
@@ -219,6 +222,47 @@ the other side match" — quietly changes whichever engine happened to be
 right. Nothing in the suite can warn you, because a row that was never
 probed carries no record of having been agreed. Probing costs two
 commands; the alternative costs a wrong contract that looks green.
+
+## The specification and the rows
+
+The [specification](../../spec/README.md) is a set of relations in Lean, and
+nothing runs it. The shared rows connect it to the engines, in two ways:
+
+- **Checked rows.** A theorem in `spec/Conformance/Rows` states a row about the
+  specification, and Lean checks its proof. Both engines pass the same row, so
+  all three agree on it.
+- **Rule coverage.** A row, or a block of rows, is
+  [tagged](../shared-spec.md#rule-tags) with the rules it exercises. The rules
+  that no tag names are listed in `spec/untagged.tsv`.
+
+A checked row is evidence that the specification is right. A tag on a row that
+no theorem states is only a person's reading of the row.
+
+### Checking a row
+
+1. `node ts/scripts/conformance.cjs row FILE ID` prints its theorem, with a
+   guess at the proof. `rows FILE` prints every one it can state.
+2. Put it in the module of `spec/Conformance/Rows` for its topic, and mend
+   the proof or drop the row.
+3. Run `make spec`, which lists what is proved.
+4. `node ts/scripts/conformance.cjs tag` tags the row with the rules its
+   proof uses, and takes those off `spec/untagged.tsv`.
+
+Never change a row or a statement to make a proof pass. A row that the
+specification answers otherwise is a disagreement, for a person to settle.
+The translation from the text of a row to its theorem is trusted: no proof
+covers it, so read the theorem against the row.
+
+### Tagging rows by hand
+
+Tag a block where its rows are about one family of rules, and name only the
+rules you can point to a row for. Add the `#rules:` line before the first of
+those rows, then run `node ts/scripts/conformance.cjs tag` to take the rules
+off the list, and `node ts/scripts/conformance.cjs` to check the tags. That
+check runs in both suites too.
+
+A rule added to the specification needs a tag in the same change, not a line
+in the list, which may only shrink. A renamed rule needs its tags renamed.
 
 ## The CUE corpus
 
@@ -388,24 +432,6 @@ The importer's own behaviour is pinned the usual way, by the
 [`test/spec/jsonschema-import.tsv`](../../test/spec/jsonschema-import.tsv),
 obtained from both engines agreeing. The suite grades meaning; the rows
 pin the text both ports print.
-
-The forms the importer writes are held to the definition (P6 of
-[`sketch/DEFINITION.0.md`](../../sketch/DEFINITION.0.md)) by one more
-pair of runners,
-[`ts/test/jsonschema-forms.test.ts`](../../ts/test/jsonschema-forms.test.ts)
-and [`go/jsonschema_forms_test.go`](../../go/jsonschema_forms_test.go).
-Each imports every schema of the suite in its five dialects, of Ajv's
-extras and of the SchemaStore subset, with and without defaults, strips
-the strings from the output and reads the calls and the words it uses,
-and requires each to be a row of [`spec/forms.tsv`](../../spec/forms.tsv),
-the spellings of the definition's forms, which `make spec` writes from
-the definition's syntax, or of
-[`spec/forms-outside.tsv`](../../spec/forms-outside.tsv), the forms
-that wait on a decision of the design note, each row naming its
-decision. A row of the outside file the importer no longer writes fails
-the run, so a form that enters the definition leaves the file, and the
-file may not grow past its bound. The bound is zero: the importer
-writes no form the definition lacks.
 
 ## The divergence ledger
 

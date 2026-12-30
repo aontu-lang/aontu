@@ -1,187 +1,130 @@
-import Aontu.Admits
+import Aontu.Call
 
 /-!
-# The trial schemas, as theorems
+# Trials
 
-`nof(n, c₁, …)`, `must(c, m)` and `when(c, t, e)` are rules of `Judge`,
-in `spec/Aontu/Admits.lean`: a trial reads the branches that refuse a
-value as well as those that admit it, which the second answer of the
-one relation gives it without a negation. What the decisions say of
-them is proved here: `must(c, m)` asks what `nof(1, c)` asks;
-`nof(0, c)` is the complement of `c`, which is how JSON Schema's `not`
-crosses into aontu; a conditional holds a value to the
-branch its condition picks, `when(c, nil)` refusing every value `c`
-admits; `contains(c, n)` counts the members `c` admits, none
-in an empty container, and refuses a scalar, which has no members;
-and `rest(t, c₁, …)` admits a scalar, which has no members,
-and with `nil` and no cover admits a container only where it has none.
+The constraints that try terms on a datum and count or choose by the outcome: `must`, `nof`, `when`,
+`contains` and `rest`, and `len`, which counts and tries nothing. Each speaks of the whole value, so
+every member it reads is there. Where a trial, or the count a call names, is undecided, so is the
+constraint.
+
+A trial's argument that holds a conflict at any depth reads as `nil`, though a value might lack the
+member it stands at: `when({b?: 1 & 2}, t)` never applies `t`. No rule here restates that.
+
+Reference: docs/reference-language.md, "`len` semantics" and "Band B: `must`" to "Band B: `rest`".
+Examples of theirs, read by the rules below:
+
+- `must({a: 1}, "m") & {}` is refused, for the value lacks a member the term requires.
+- `nof(1, {x: number}, {y: string})` admits `{x: 1}`, and `nof(1, {x?: number}, {y?: string})`
+  refuses it, for there two terms admit it.
+- `rest(nil, {keys: "x"}, {if: {k: 1}, keys: "y"})` refuses `{x: 1, k: 1, y: 2}` at `k`.
 -/
 
 namespace Aontu
 
-section
-variable {env : Env} {root : Data}
+-- Lean refuses the judgement built on these rules where a rule binds a parameter of a premise.
+set_option inductive.autoPromoteIndices false
 
-/-- The count of one branch: one where it admits, none where it does not. -/
-theorem countP_singleton {α : Type} (f : α → Bool) (c : α) :
-    [c].countP f = if f c then 1 else 0 := by
-  simp [List.countP_cons]
+/-- The claim that the term `p`, tried on `j`, admits it, or refuses it. The term is read beside
+`j`, so a path in it reads the fields of `j`: `must({end: min(.start)}, "m")`. -/
+def Tried (E : Env) (p : Part) (j : Data) (b : Bool) : Claim :=
+  .judges b E [p, .term "" [] [] (.lit j)] j
 
-/-- `must(c, m)` asks what `nof(1, c)` asks, whichever way the trial
-comes out. -/
-theorem judge_must_iff_nof {b : Bool} {c : Val} {m : String} {j : Data} :
-    Judge env root b (.must c m) j ↔ Judge env root b (.nof (.lit (.num (.integer (.of 1)))) [c]) j := by
-  constructor
-  · intro h
-    cases h with
-    | must hc =>
-      cases b with
-      | false =>
-        refine .nof (f := fun _ => false) (k := 0) (by decide) ?_ (by simp) (.litNot (by simp [Scalar.data, Integer.of]))
-        intro c' hc'
-        rw [List.mem_singleton] at hc'
-        exact hc' ▸ hc
-      | true =>
-        refine .nof (f := fun _ => true) (k := 1) (by decide) ?_ (by simp) .num
-        intro c' hc'
-        rw [List.mem_singleton] at hc'
-        exact hc' ▸ hc
-  · intro h
-    cases h with
-    | @nof _ _ _ _ f k _ hf hcount hn =>
-      have hc := hf c (List.mem_singleton_self c)
-      rw [countP_singleton] at hcount
-      cases hfc : f c
-      · rw [hfc] at hc
-        simp only [hfc, Bool.false_eq_true, ↓reduceIte] at hcount
-        subst hcount
-        cases judge_unique hn (.litNot (by simp [Scalar.data, Integer.of]))
-        exact .must hc
-      · rw [hfc] at hc
-        simp only [hfc, ↓reduceIte] at hcount
-        subst hcount
-        cases judge_unique hn .num
-        exact .must hc
-    | @nofBig _ _ _ f k hf hcount hbig =>
-      rw [countP_singleton] at hcount
-      subst hcount
-      exact absurd (by split <;> decide) hbig
+/-! ## Counts -/
 
-/-- `nof(0, c)` is the complement of `c`, which is how JSON Schema's
-`not` reads: it admits what `c` refuses and refuses what `c` admits. -/
-theorem judge_nof_zero {b : Bool} {c : Val} {j : Data} :
-    Judge env root b (.nof (.lit (.num (.integer (.of 0)))) [c]) j ↔ Judge env root (!b) c j := by
-  constructor
-  · intro h
-    cases h with
-    | @nof _ _ _ _ f k _ hf hcount hn =>
-      have hc := hf c (List.mem_singleton_self c)
-      rw [countP_singleton] at hcount
-      cases hfc : f c
-      · rw [hfc] at hc
-        simp only [hfc, Bool.false_eq_true, ↓reduceIte] at hcount
-        subst hcount
-        cases judge_unique hn .num
-        exact hc
-      · rw [hfc] at hc
-        simp only [hfc, ↓reduceIte] at hcount
-        subst hcount
-        cases judge_unique hn (.litNot (by simp [Scalar.data, Integer.of]))
-        exact hc
-    | @nofBig _ _ _ f k hf hcount hbig =>
-      rw [countP_singleton] at hcount
-      subst hcount
-      exact absurd (by split <;> decide) hbig
-  · intro h
-    cases b with
-    | true =>
-      refine .nof (f := fun _ => false) (k := 0) (by decide) ?_ (by simp) .num
-      intro c' hc'
-      rw [List.mem_singleton] at hc'
-      exact hc' ▸ h
-    | false =>
-      refine .nof (f := fun _ => true) (k := 1) (by decide) ?_ (by simp) (.litNot (by simp [Scalar.data, Integer.of]))
-      intro c' hc'
-      rw [List.mem_singleton] at hc'
-      exact hc' ▸ h
+/-- `any`, or a constraint that tries terms: no count is held to one. -/
+def Part.Uncountable : Part → Prop
+  | .term _ _ _ .any        => True
+  | .term _ _ _ (.call f _) => f ∈ [.must, .nof, .when, .contains, .rest]
+  | _                       => False
 
-/-- A conditional holds the value to the branch its condition picks:
-where `c` admits it, `when(c, t, e)` judges it as `t` does; where `c`
-refuses it, as `e` does, an `e` not written reading as `any`. -/
-theorem judge_when_iff {b : Bool} {c t : Val} {e : Option Val} {j : Data} :
-    Judge env root b (.when c t e) j ↔
-      (Admits env root c j ∧ Judge env root b t j) ∨
-        (Refuses env root c j ∧ Judge env root b (e.getD .any) j) := by
-  constructor
-  · intro h
-    cases h with
-    | whenThen hc ht => exact .inl ⟨hc, ht⟩
-    | whenElse hc he => exact .inr ⟨hc, he⟩
-    | whenPass hc => exact .inr ⟨hc, .any⟩
-  · rintro (⟨hc, ht⟩ | ⟨hc, he⟩)
-    · exact .whenThen hc ht
-    · cases e with
-      | some e' => exact .whenElse hc he
-      | none =>
-        cases judge_unique he .any
-        exact .whenPass hc
+/-- `Counts M S E p n b`: the count `n` is one that the argument `p` admits, or is not. -/
+inductive Counts (M : Setting) (S : Claim → Prop) : Env → Part → Nat → Bool → Prop
+  /-- A number is the count itself. -/
+  | value {E p} {n : Nat} {d b} : Comes M S E p (.value d) →
+      (b = true ↔ ∃ x : Number, d = .num x ∧ x.val = (n : Rat)) → Counts M S E p n b
+  /-- A constraint is held to the count, an integer. -/
+  | constraint {E p} {n : Nat} {g ws b} : Comes M S E p g → g ∈ [.constraint, .waits] →
+      S (.alts E [p] ws) → (∀ w, w ∈ ws → ∀ q, q ∈ w.parts → ¬ q.Uncountable) →
+      S (.judges b E [p] (.num ⟨.integer, n⟩)) → Counts M S E p n b
+  /-- An argument that is no constraint on numbers admits no count. -/
+  | uncountable {E p} {n : Nat} {g ws w q} : Comes M S E p g → g ∈ [.constraint, .waits] →
+      S (.alts E [p] ws) → w ∈ ws → q ∈ w.parts → q.Uncountable → Counts M S E p n false
+  /-- Nor does a choice still to make, or what is broken. -/
+  | unmade {E p} {n : Nat} {g} : Comes M S E p g → g ∈ [.choice, .broken] → Counts M S E p n false
 
-/-- `when(c, nil)` refuses every value `c` admits: `nil` is the false
-schema in a branch. -/
-theorem when_nil_refuses {c : Val} {e : Option Val} {j : Data} (h : Admits env root c j) :
-    Refuses env root (.when c .nil e) j :=
-  .whenThen h .nil
+/-! ## Covers -/
 
-/-- `contains(c, n)` over a list with no members judges as `n` judges
-`0`: nothing is admitted where nothing is tried. -/
-theorem judge_contains_empty {b : Bool} {c n : Val} :
-    Judge env root b (.contains c n) (.list []) ↔ Judge env root b n (.num (.integer (.of 0))) := by
-  constructor
-  · intro h
-    cases h with
-    | contains _ hm _ hk hn =>
-      simp only [Data.members, Option.some.injEq] at hm
-      subst hm
-      simp only [List.countP_nil] at hk
-      subst hk
-      exact hn
-    | containsNone hm => exact nomatch hm
-    | containsBig hm _ hk hbig =>
-      simp only [Data.members, Option.some.injEq] at hm
-      subst hm
-      simp only [List.countP_nil] at hk
-      subst hk
-      exact absurd (by decide) hbig
-  · intro h
-    exact .contains (f := fun _ => false) (k := 0) (by decide) rfl (fun x hx => nomatch hx) rfl h
+/-- What the trial schema at the key `s` of a cover is tried on, where `rest` holds `j`: `if` on the
+whole value, `keys` on the key of each member, `members` on each member. -/
+inductive Cover.Reads (j : Data) : String → Data → Prop
+  /-- `if` reads the value. -/
+  | whole : Reads j "if" j
+  /-- `keys` reads a key, a list's being its position in decimal. -/
+  | key {k x} : j.Member k x → Reads j "keys" (.str k)
+  /-- `members` reads a member. -/
+  | member {k x} : j.Member k x → Reads j "members" x
 
-/-- A scalar has no members, so `contains` refuses it. -/
-theorem contains_refuses_scalar {c n : Val} (s : Scalar) : Refuses env root (.contains c n) s.data :=
-  .containsNone (by cases s <;> rfl)
+/-- The cover `w` evaluates the member `x` of `j` at `k`, where `h` is how its trials come out. It
+applies where its `if` admits the value or is not written, and evaluates what its `keys` or its
+`members` admits. -/
+def Cover.Evaluates (w : Alt) (h : String → Data → Bool) (j : Data) (k : String)
+    (x : Data) : Prop :=
+  (w.Declares "if" → h "if" j = true) ∧
+    (w.Declares "keys" ∧ h "keys" (.str k) = true ∨ w.Declares "members" ∧ h "members" x = true)
 
-/-- A scalar has no members, so `rest` admits it: nothing is left over. -/
-theorem rest_admits_scalar {t : Val} {cs : List Cover} (s : Scalar) : Admits env root (.rest t cs) s.data :=
-  .restNone (by cases s <;> rfl)
+/-! ## The rules -/
 
-/-- `rest(nil)` with no cover admits a container exactly where it has no
-members: nothing evaluates any, and `nil` holds none. -/
-theorem rest_nil_closes {j : Data} {ns : List (String × Data)} (hm : j.named = some ns) :
-    Admits env root (.rest .nil []) j ↔ ns = [] := by
-  constructor
-  · intro h
-    cases h with
-    | @rest _ _ _ _ _ _ _ _ ft hm' _ _ _ hft hb =>
-      rw [hm] at hm'; cases hm'
-      cases ns with
-      | nil => rfl
-      | cons m ms =>
-        have hf : ft m.2 = false := judge_unique (hft m.1 m.2 (List.mem_cons_self)) .nil
-        simp [evaluatedBy, hf] at hb
-    | restNone hm' => rw [hm] at hm'; cases hm'
-  · rintro rfl
-    exact .rest (gc := fun _ => true) (gk := fun _ _ => false) (gm := fun _ _ => false) (ft := fun _ => false) hm
-      (fun c hc => nomatch hc) (fun c hc => nomatch hc) (fun c hc => nomatch hc) (fun k x hx => nomatch hx) rfl
-
-end
+/-- The rules of trials. -/
+inductive TrialRule (M : Setting) (S : Claim → Prop) : Claim → Prop
+  /-- `len(n)` holds the size of the value to `n`. -/
+  | len {E f r g n j k b} : j.Size M.host k → Counts M S E (.term f r g n) k b →
+      TrialRule M S (.tries b E (.term f r g (.call .len [n])) j)
+  /-- It refuses a value that has no size. -/
+  | lenNone {E f r g n j} : (∀ k, ¬ j.Size M.host k) →
+      TrialRule M S (.tries false E (.term f r g (.call .len [n])) j)
+  /-- `must(c, m)` admits what `c` admits. The message `m` decides nothing. -/
+  | must {E f r g c m j b} : S (Tried E (.term f r g c) j b) →
+      TrialRule M S (.tries b E (.term f r g (.call .must [c, m])) j)
+  /-- `nof(n, c, …)` holds to `n` the number of the terms that admit the value, a term written twice
+  counting twice. `h` is how each comes out. -/
+  | nof {E f r g n cs j b} {h : Nat → Bool} :
+      (∀ (i : Nat) c, cs[i]? = some c → S (Tried E (.term f r g c) j (h i))) →
+      Counts M S E (.term f r g n) ((List.range cs.length).countP h) b →
+      TrialRule M S (.tries b E (.term f r g (.call .nof (n :: cs))) j)
+  /-- Where `c` admits the value, `when(c, t, e)` holds it to `t`, and `e` is not asked. -/
+  | whenThen {E f r g c t es j b} : S (Tried E (.term f r g c) j true) →
+      S (Tried E (.term f r g t) j b) →
+      TrialRule M S (.tries b E (.term f r g (.call .when (c :: t :: es))) j)
+  /-- Where `c` refuses it, `when(c, t, e)` holds it to `e`. -/
+  | whenElse {E f r g c t e j b} : S (Tried E (.term f r g c) j false) →
+      S (Tried E (.term f r g e) j b) →
+      TrialRule M S (.tries b E (.term f r g (.call .when [c, t, e])) j)
+  /-- With no `e` written, a value that `c` refuses passes. -/
+  | whenPass {E f r g c t j} : S (Tried E (.term f r g c) j false) →
+      TrialRule M S (.tries true E (.term f r g (.call .when [c, t])) j)
+  /-- `contains(c, n)` holds to `n` the number of members that `c` admits, each tried alone. -/
+  | contains {E f r g c n j xs b} {h : Data → Bool} : j.Bag xs →
+      (∀ x, x ∈ xs → S (Tried E (.term f r g c) x (h x))) →
+      Counts M S E (.term f r g n) (xs.countP h) b →
+      TrialRule M S (.tries b E (.term f r g (.call .contains [c, n])) j)
+  /-- With no `n` written, at least one member has to be admitted. -/
+  | containsOne {E f r g c j xs b} {h : Data → Bool} : j.Bag xs →
+      (∀ x, x ∈ xs → S (Tried E (.term f r g c) x (h x))) → (b = true ↔ 1 ≤ xs.countP h) →
+      TrialRule M S (.tries b E (.term f r g (.call .contains [c])) j)
+  /-- A scalar has no members, and is refused. -/
+  | containsNone {E f r g as j} : (∀ xs, ¬ j.Bag xs) →
+      TrialRule M S (.tries false E (.term f r g (.call .contains as)) j)
+  /-- `rest(t, c, …)` holds to `t` each member that no cover evaluates. `w i` is what the cover at
+  `i` reads as, `h i` how its trials come out, and `e` how those of `t` do. A scalar has no members,
+  so it passes. -/
+  | rest {E f r g t cs j b} {w : Nat → Alt} {h : Nat → String → Data → Bool} {e : Data → Bool} :
+      (∀ (i : Nat) c, cs[i]? = some c → S (.alts E [.term f r g c] [w i])) →
+      (∀ (i : Nat) s o p d, i < cs.length → (o, p) ∈ (w i).declared s → Cover.Reads j s d →
+        S (Tried E p d (h i s d))) →
+      (∀ k x, j.Member k x → S (Tried E (.term f r g t) x (e x))) →
+      (b = true ↔ ∀ k x, j.Member k x →
+        e x = true ∨ ∃ i, i < cs.length ∧ Cover.Evaluates (w i) (h i) j k x) →
+      TrialRule M S (.tries b E (.term f r g (.call .rest (t :: cs))) j)
 
 end Aontu

@@ -1,8 +1,9 @@
 # Plus operator (+) and parenthesised grouping. Columns: name<TAB>mode<TAB>src<TAB>expect
-int-add	gen	x:1+2	{"x":3}
+#rules:Fn.Answers.plus,Fn.Answers.plusText
+int-add	gen	x:1+2	{"x":3}	rules:ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.lit,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.value
 int-add3	gen	x:1+2+3	{"x":6}
 num-add	gen	x:1.5+2	{"x":3.5}
-str-concat	gen	x:a+b	{"x":"ab"}
+str-concat	gen	x:a+b	{"x":"ab"}	rules:CallRule.value,ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.value
 str-concat3	gen	x:a+b+c	{"x":"abc"}
 group	gen	x:(1)	{"x":1}
 group-add	gen	x:(1+2)	{"x":3}
@@ -15,7 +16,7 @@ pref-operand	gen	x:pref(1)+2	{"x":3}
 top-operand-err	err	x:any+1	Cannot resolve value
 # A path value is the text that spells it beside a number, an exact one
 # too, in either order.
-plus-path-exact	gens	a: {}\nx: path($.a) + 0d2	{"a":{},"x":"$.a2"}
+plus-path-exact	gens	a: {}\nx: path($.a) + 0d2	{"a":{},"x":"$.a2"}	rules:Data.Spells.addr,Data.Textual
 plus-exact-path	gens	a: {}\nx: 0d2 + path($.a)	{"a":{},"x":"2$.a"}
 
 # An expression arriving as a PEER-ONLY key computes exactly as it does

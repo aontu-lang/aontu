@@ -14,6 +14,7 @@
 # match maps a value to another value, and under `v & r` every arm
 # whose result is not already a `v` would be a contradiction — the
 # design's own example among them (see the register, G8.2 departures).
+#rules:Arms,GeneratorRule.matchNone,GeneratorRule.matchOpen,GeneratorRule.match_,Ranges.every,Ranges.value,Shares.part,Shares.whole
 match-first-arm	gens	t:small\nz:match($.t,small,{cpu:1},large,{cpu:8},{cpu:2})\n	{"t":"small","z":{"cpu":1}}
 match-second-arm	gens	t:large\nz:match($.t,small,{cpu:1},large,{cpu:8},{cpu:2})\n	{"t":"large","z":{"cpu":8}}
 match-default	gens	t:mid\nz:match($.t,small,{cpu:1},large,{cpu:8},{cpu:2})\n	{"t":"mid","z":{"cpu":2}}
@@ -44,8 +45,7 @@ match-bare-pref-scrutinee	gen	k:*5\nz:match($.k,6,a,b)	{"k":5,"z":"b"}
 # shares nothing with the scrutinee is passed over, and any other waits.
 # "Satisfies" is the order `subsume` asks: a kind under itself and under
 # `number`, a bound under a looser one, a map or a list member by member
-# with its seal, and a disjunction arm by arm. Each row is the
-# definition's reading too (`certainArm`, spec/Aontu/Verdict.lean).
+# with its seal, and a disjunction arm by arm.
 match-open-disjunct-scrutinee	gens	z:match(1|2,integer,a,b)	{"z":"a"}
 match-open-disjunct-scrutinee-an-arm-divides-waits	errc	z:match(1|"x",integer,a,b)	mapval_no_gen
 match-open-disjunct-scrutinee-under-its-arms-in-another-order	gens	z:match(1|2,2|1,a,b)	{"z":"a"}
@@ -86,8 +86,8 @@ match-over-each-kind-of-a-list	gens	kinds: each([integer, string, 1, "x"], match
 match-open-scrutinee-through-a-path	gens	s: type({x: integer})\nt: match($.s.x, integer, "number", "other")	{"t":"number"}
 match-open-scrutinee-the-data-decides-still-waits	errc	x: {kind: string, v: match(.kind, "a", 1, "b", 2)}	mapval_no_gen
 match-open-scrutinee-is-named-too	err	t: { plan: "free" | "pro"\n  limits: match(.plan, "free", {m: 3}, "pro", {m: 50}) }\n	Cannot resolve value at path $.t.plan
-match-none-no-default	errc	t:mid\nz:match($.t,small,{cpu:1},large,{cpu:8})\n	match_none
-match-none-single-arm	errc	z:match(1,string,a)\n	match_none
+match-none-no-default	errc	t:mid\nz:match($.t,small,{cpu:1},large,{cpu:8})\n	match_none	rules:Viable.stands
+match-none-single-arm	errc	z:match(1,string,a)\n	match_none	rules:Viable.constraint
 match-arity-two	errc	z:match(1,string)\n	func_arity
 match-arity-one	errc	z:match(1)\n	func_arity
 # UNIFIABILITY MATCHING IS LENGTH-AWARE FOR LISTS, because a list is a

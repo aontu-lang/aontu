@@ -1,9 +1,9 @@
 package aontu
 
 // The subsume differential, twin of ts/test/subsume-contract.test.ts:
-// each golden verdict of test/spec/subsume.tsv that the definition reads
-// is one its contract allows (test/spec/def-subsume-rows.tsv), and each
-// document the definition read unifies as the row's own does.
+// each golden verdict of test/spec/subsume.tsv that has a contract row is
+// one the row allows (test/spec/def-subsume-rows.tsv), and each document
+// unifies as the golden row's own does.
 
 import (
 	"encoding/json"
@@ -43,7 +43,7 @@ func contractSame(t *testing.T, a, b string) bool {
 	return Subsume(a, b, opts).Verdict == "subsumes" && Subsume(b, a, opts).Verdict == "subsumes"
 }
 
-// contractAwaits holds rows both ports read otherwise than the definition's reader does.
+// contractAwaits holds rows whose documents both ports read otherwise in the contract.
 var contractAwaits = map[string]int{}
 
 func TestSubsumeContract(t *testing.T) {

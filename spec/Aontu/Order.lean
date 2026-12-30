@@ -1,157 +1,104 @@
-import Aontu.Admits
+import Aontu.Meaning
 
 /-!
 # The order
 
-`a ⊑[env] b`: every instance of `a` is an instance of `b`, which is the
-question `aontu subsume b a` answers. The meet is the order's greatest
-lower bound, `any` and `nil` are its ends, and two declarations of one
-key are one declaration of their meet. A `subsume` is held to the
-order by a contract, which names no algorithm.
+When one document is an instance of another. `a` is below `b` where `b` admits every datum that `a`
+admits, and `aontu subsume` asks whether the specific document is below the general one. A profile
+other than `values` asks that the defaults, or the defaults and the marks, agree as well. The
+chapter says which answers are right, not how to come to one.
+
+Reference: docs/reference-language.md, "Subsumption", with "Profiles", and docs/reference-api.md,
+"`aontu subsume`". The tables of "Rules, by value former" are consequences of the order, and stay
+there. Examples of theirs, read by the declarations below:
+
+- `integer` is below `number`: a datum that is an integer is a number.
+- `hide(integer)` and `integer` are below each other by value. The mark tells them apart in `gen`.
+- `[*1 | number]` is not below `[number]` with `defaults`: at `0` the first has the default `1`, and
+  the second has none. A literal is no default of itself, so `1` is below `integer`.
+
+A meet reads as its two sides do at one place, in any order, by the rules `meet` and `order` of
+conjunction. It is the greatest term below both, except where a bare `open()` stands, which lifts a
+seal the other side lays, and where one side refers to what the other writes: `b: $.a` alone admits
+nothing, and beside `a: 1` it admits `{a: 1, b: 1}`. That much is not proved here.
 -/
 
 namespace Aontu
 
-/-- Every value `a` admits, `b` admits, each taken whole. -/
-def Le (env : Env) (a b : Val) : Prop := ∀ j, Instance env a j → Instance env b j
+/-! ## The order of values -/
 
-notation:50 a:51 " ⊑[" env "] " b:51 => Le env a b
+/-- At one place, `b` admits every datum that `a` admits. -/
+def Le (M : Setting) (E : Env) (a b : List Part) : Prop :=
+  ∀ j, j.WellFormed M.host → Means M (.judges true E a j) → Means M (.judges true E b j)
 
-theorem Le.refl (env : Env) (a : Val) : a ⊑[env] a := fun _ h => h
+/-- Every list of terms is below itself. -/
+theorem Le.refl {M E a} : Le M E a a := fun _ _ h => h
 
-theorem Le.trans {env : Env} {a b c : Val} (h₁ : a ⊑[env] b) (h₂ : b ⊑[env] c) :
-    a ⊑[env] c :=
-  fun j h => h₂ j (h₁ j h)
+/-- What is below a term is below all that the term is below. -/
+theorem Le.trans {M E a b c} (h : Le M E a b) (h' : Le M E b c) : Le M E a c :=
+  fun j w k => h' j w (h j w k)
 
-theorem le_any (env : Env) (a : Val) : a ⊑[env] .any := fun _ h => ⟨h.1, .any⟩
+/-! ## Two documents -/
 
-theorem nil_le (env : Env) (a : Val) : .nil ⊑[env] a := fun _ h => nomatch h.2
+/-- `S` is an instance of `G`: it admits only what `G` admits. The two are read against one host. -/
+def Setting.Le (S G : Setting) : Prop := ∀ j, j.WellFormed S.host → S.Admits j → G.Admits j
 
-/-- A rider around `nil` admits nothing either, the `nil` a document
-writes among them (`Val.void`). -/
-theorem ride_nil_le (env : Env) (k : Rider) (r : Record) (a : Val) : .ride k .nil r ⊑[env] a :=
-  fun _ h => nomatch judge_ride_iff.mp h.2
+/-- `Position M E ps`: the terms `ps` stand at the place `E` of the document. A member is known by
+its key, an item by its place in the list, and a spread's template is at no position. -/
+inductive Setting.Position (M : Setting) : Env → List Part → Prop
+  /-- The document stands at the root. -/
+  | root : Position M [] M.root
+  /-- What is declared at `k` stands below the one alternative left. A choice still open is one
+  position, and so is a lone default. -/
+  | member {E ps ws w k} : Position M E ps → Means M (.alts E ps ws) → w ∈ ws →
+      (∀ u, u ∈ ws → u ≠ w → ∀ j, j.WellFormed M.host → Means M (.holds false E u.settled j)) →
+      w.settled.Declares k → Position M (⟨w.settled, k⟩ :: E) (M.standing E w.settled k)
 
-/-! ## The strict bounds -/
+/-- The effective default of a place is `j`: the place settles on a default, and comes to `j`. A
+literal is no default, though its place comes to it. -/
+def Default (M : Setting) (E : Env) (ps : List Part) (j : Data) : Prop :=
+  (∃ bs b, Chosen M (Means M) E ps bs ∧ b ∈ bs ∧ b.defaults ≠ []) ∧
+    Means M (.gives E ps (.value j))
 
-/-- Two strings are never below each other both: the order on strings,
-character by character, is asymmetric. -/
-theorem lt_asymm_chars {l₁ l₂ : List Char} (h : l₁ < l₂) : ¬ l₂ < l₁ :=
-  List.lt_asymm h
+/-- The terms at a place carry the mark `m`, however they read. -/
+def Carries (M : Setting) (E : Env) (ps : List Part) (m : Fn) : Prop :=
+  ∃ ws, Means M (.alts E ps ws) ∧ ws ≠ [] ∧ ∀ w, w ∈ ws → m ∈ w.marks
 
-/-- Whatever is above `b` is at least `b`: a strict bound is below its
-closed one, for numbers, for strings, for addresses by spelling and for
-a scalar type's values in its order. -/
-theorem above_le_min (env : Env) (b : Bound) : .above b ⊑[env] .min b := by
-  intro j ⟨hw, h⟩
-  refine ⟨hw, ?_⟩
-  cases h with
-  | above h => exact .min (Int.le_of_lt h)
-  | aboveStr h => exact .minStr (lt_asymm_chars h)
-  | aboveAddr h => exact .minAddr (lt_asymm_chars h)
-  | aboveTyped h => exact .minTyped (ScalarType.le_of_lt _ h)
+/-- Every default of `S`, at a position both have, is the default of `G` there. One that only `G`
+has asks nothing. -/
+def Setting.DefaultsAgree (S G : Setting) : Prop :=
+  ∀ E ps F qs i, S.Position E ps → G.Position F qs → Env.place E = Env.place F →
+    Default S E ps i → ∃ j, Default G F qs j ∧ i.Same j
 
-theorem beneath_le_max (env : Env) (b : Bound) : .beneath b ⊑[env] .max b := by
-  intro j ⟨hw, h⟩
-  refine ⟨hw, ?_⟩
-  cases h with
-  | beneath h => exact .max (Int.le_of_lt h)
-  | beneathStr h => exact .maxStr (lt_asymm_chars h)
-  | beneathAddr h => exact .maxAddr (lt_asymm_chars h)
-  | beneathTyped h => exact .maxTyped (ScalarType.le_of_lt _ h)
+/-- At a position both have, both are marked `type` or neither is, and so with `hide`. -/
+def Setting.MarksAgree (S G : Setting) : Prop :=
+  ∀ E ps F qs m, S.Position E ps → G.Position F qs → Env.place E = Env.place F →
+    m ∈ [.type, .hide] → (Carries S E ps m ↔ Carries G F qs m)
 
-/-! ## The meet is the greatest lower bound -/
+/-! ## The contract of `subsume` -/
 
-theorem meet_le_left (env : Env) (a b : Val) : .meet a b ⊑[env] a := by
-  intro _ ⟨hw, h⟩; cases h with | meet h _ => exact ⟨hw, h⟩
+/-- What `subsume` compares: the data admitted, the defaults too, or those and the marks. -/
+inductive Profile | values | defaults | gen
 
-theorem meet_le_right (env : Env) (a b : Val) : .meet a b ⊑[env] b := by
-  intro _ ⟨hw, h⟩; cases h with | meet _ h => exact ⟨hw, h⟩
+/-- What a profile asks beyond the order. -/
+def Profile.Agrees (S G : Setting) : Profile → Prop
+  | .values => True
+  | .defaults => S.DefaultsAgree G
+  | .gen => S.DefaultsAgree G ∧ S.MarksAgree G
 
-theorem le_meet {env : Env} {a b c : Val} (ha : c ⊑[env] a) (hb : c ⊑[env] b) :
-    c ⊑[env] .meet a b :=
-  fun j h => ⟨h.1, .meet (ha j h).2 (hb j h).2⟩
+/-- What `subsume` answers of two documents that stand. For one that does not, it is an error. -/
+inductive Subsumption | subsumes | doesNotSubsume | undecided
 
-/-- `string & empty()` admits `""`, which `string` refuses, so it is no
-meet with `string`: no meet with `string` admits `""`. It is a form of
-its own. -/
-theorem no_meet_with_string_admits_empty (env : Env) (root : Data) (b : Val) :
-    ¬ Admits env root (.meet .string b) (.str "") := by
-  intro h
-  cases h with
-  | meet hs _ => cases hs with | string hne => exact hne rfl
-
-/-! ## Two declarations of one key -/
-
-/-- Required wins: `{k?: a} & {k: b}` is `{k: a & b}`. Two declarations of one
-key admit what one declaration of their meet admits, and the key is
-optional only where every declaration says so. -/
-theorem merge_exact (env : Env) (root : Data) (k : String) (o₁ o₂ : Bool) (v₁ v₂ : Val)
-    (j : Data) :
-    Admits env root (.map [(k, o₁ && o₂, .meet v₁ v₂)] none false) j ↔
-      Admits env root (.meet (.map [(k, o₁, v₁)] none false) (.map [(k, o₂, v₂)] none false))
-        j := by
-  constructor
-  · intro h
-    cases h with
-    | map hp ha _ _ =>
-      refine .meet (.map ?_ ?_ (fun _ h => nomatch h) (fun h => nomatch h))
-        (.map ?_ ?_ (fun _ h => nomatch h) (fun h => nomatch h))
-      · intro k' o v x hm hx
-        cases List.mem_singleton.mp hm
-        cases hp _ _ _ x (List.mem_singleton.mpr rfl) hx with | meet h _ => exact h
-      · intro k' o v hm hx
-        cases List.mem_singleton.mp hm
-        have h := ha _ _ _ (List.mem_singleton.mpr rfl) hx
-        simp only [Bool.and_eq_true] at h
-        exact h.1
-      · intro k' o v x hm hx
-        cases List.mem_singleton.mp hm
-        cases hp _ _ _ x (List.mem_singleton.mpr rfl) hx with | meet _ h => exact h
-      · intro k' o v hm hx
-        cases List.mem_singleton.mp hm
-        have h := ha _ _ _ (List.mem_singleton.mpr rfl) hx
-        simp only [Bool.and_eq_true] at h
-        exact h.2
-  · intro h
-    cases h with
-    | meet h₁ h₂ =>
-      cases h₁ with
-      | map hp₁ ha₁ _ _ =>
-        cases h₂ with
-        | map hp₂ ha₂ _ _ =>
-          refine .map ?_ ?_ (fun _ h => nomatch h) (fun h => nomatch h)
-          · intro k' o v x hm hx
-            cases List.mem_singleton.mp hm
-            exact .meet (hp₁ _ _ _ x (List.mem_singleton.mpr rfl) hx)
-              (hp₂ _ _ _ x (List.mem_singleton.mpr rfl) hx)
-          · intro k' o v hm hx
-            cases List.mem_singleton.mp hm
-            simp [ha₁ _ _ _ (List.mem_singleton.mpr rfl) hx,
-              ha₂ _ _ _ (List.mem_singleton.mpr rfl) hx]
-
-/-! ## What any `subsume` must answer -/
-
-/-- The answers `aontu subsume` gives about two documents that stand. -/
-inductive Subsumption where
-  | subsumes
-  | doesNotSubsume
-  | undecided
-
-/-- The contract on an implementation: `subsumes` only where the order
-holds, `doesNotSubsume` only where it fails, and `undecided` anywhere.
-`Le` quantifies over every value, infinitely many, so the contract
-says what a correct answer is and leaves how to reach one open. -/
-def SubsumeCorrect (env : Env) (subsume : Val → Val → Subsumption) : Prop :=
-  ∀ general specific,
-    (subsume general specific = .subsumes → specific ⊑[env] general) ∧
-    (subsume general specific = .doesNotSubsume → ¬ specific ⊑[env] general)
-
-/-- Where the order holds, no correct `subsume` answers
-`doesNotSubsume`. -/
-theorem never_no_when_le {env : Env} {sub : Val → Val → Subsumption}
-    (h : SubsumeCorrect env sub) {a b : Val} (hle : b ⊑[env] a) :
-    sub a b ≠ .doesNotSubsume :=
-  fun hno => (h a b).2 hno hle
+/-- `Permitted p G S a`: an implementation may answer `a` when asked, under the profile `p`, whether
+the general `G` subsumes the specific `S`. -/
+inductive Subsumption.Permitted (p : Profile) (G S : Setting) : Subsumption → Prop
+  /-- A yes stands only where the order holds, and all that the profile asks. -/
+  | subsumes : S.Le G → p.Agrees S G → Permitted p G S .subsumes
+  /-- A no names a failing case: a datum that `S` admits and `G` does not. -/
+  | witness {j} : j.WellFormed S.host → S.Admits j → ¬ G.Admits j → Permitted p G S .doesNotSubsume
+  /-- Or it names a default or a mark that the profile compares, and that differs. -/
+  | differs : ¬ p.Agrees S G → Permitted p G S .doesNotSubsume
+  /-- An implementation that finds neither says so. -/
+  | undecided : Permitted p G S .undecided
 
 end Aontu

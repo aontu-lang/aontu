@@ -476,7 +476,7 @@ func (d *DisjunctVal) rankPrefs(ctx *Ctx) Val {
 		}
 	}
 
-	// Only the defaults the rank rule picks fold: foldArms in spec/Aontu/Meet.lean.
+	// Only the defaults the rank rule picks fold.
 	slot := ctx.slot
 	at := -1
 	written := append([]Val{}, d.peg...)
@@ -528,7 +528,7 @@ func (d *DisjunctVal) rankPrefs(ctx *Ctx) Val {
 	return nil
 }
 
-// unranked is the arm preferring nothing, however deep its disjunctions go: `Val.unranked` in spec/Aontu/Meet.lean.
+// unranked is the arm preferring nothing, however deep its disjunctions go.
 func unranked(v Val) Val {
 	arm := prefInnerPeg(v)
 	d, ok := arm.(*DisjunctVal)
@@ -848,11 +848,11 @@ func termsWithin(as, bs []Val) bool {
 	})
 }
 
-// THE RANKED MEET (meetNodes in spec/Aontu/Meet.lean): where a default
-// meets another term, the side with the stronger rank goes outermost and
-// the other meets each of its arms, so a weaker default stands under a
-// stronger one (rulings 41 and 42), and two that lead with one rank meet
-// as nodeTie does (decision 43). An arm's rank counts its stars.
+// THE RANKED MEET: where a default meets another term, the side with the
+// stronger rank goes outermost and the other meets each of its arms, so a
+// weaker default stands under a stronger one (rulings 41 and 42), and where
+// two lead with one rank each side's defaults meet the other's (decision
+// 43). An arm's rank counts its stars.
 type rankedArm struct {
 	rank int
 	val  Val
@@ -955,7 +955,7 @@ func leadRank(v Val) int {
 	return lead
 }
 
-// A parent type keeps its mark where it narrows, and gives way to an arm a document wrote (rideLeft in spec/Aontu/Meet.lean).
+// A parent type keeps its mark where it narrows, and gives way to an arm a document wrote.
 func meetArms(ctx *Ctx, a, b Val, ka, kb armKind) []rankedArm {
 	if !nodeOf(a) && !nodeOf(b) {
 		met := trialUnify(ctx, freshPeer(a), freshPeer(b))
@@ -1029,7 +1029,7 @@ func tieArms(ctx *Ctx, r int, a, b Val) []rankedArm {
 		arms = append(arms, rankArms(a, k, spreadArms(a, at(a, false),
 			func(x rankedArm) []rankedArm { return meetArms(ctx, x.val, q.val, x.kind(), armValue) }), q.src)...)
 	}
-	// Parent types on both sides meet in the parent type of the default the sides make (tieRest in spec/Aontu/Meet.lean).
+	// Parent types on both sides meet in the parent type of the default the sides make.
 	kind := func(arms []rankedArm) armKind {
 		if slices.ContainsFunc(arms, func(p rankedArm) bool { return !p.par }) {
 			return armWritten

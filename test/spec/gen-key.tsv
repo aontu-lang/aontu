@@ -9,6 +9,7 @@
 # not, and answered for the position the TEMPLATE was written at until
 # this phase (see KeyFuncVal.resolve, and go/func.go's keyFunc, which
 # reach the same answers by different tests — DIVERGENCE.md).
+#rules:Level,ReferenceRule.key,ReferenceRule.levelNot
 key-at-generated-path	gens	n:[a,b]\nd:pack($.n,{k:key()})\n	{"d":{"a":{"k":"a"},"b":{"k":"b"}},"n":["a","b"]}
 key-levels	gens	n:[a,b]\nd:pack($.n,{k:key(0),j:key(1),i:key(2)})\n	{"d":{"a":{"i":"d","j":"a","k":"k"},"b":{"i":"d","j":"b","k":"k"}},"n":["a","b"]}
 key-under-nesting	gens	n:[a]\nd:{e:pack($.n,{k:key(),p:key(2)})}\n	{"d":{"e":{"a":{"k":"a","p":"e"}}},"n":["a"]}
@@ -58,7 +59,7 @@ key-spread-through-ref-merged-5	gens	a: b: { c:d:g:e:$.a.b.f f: { &: { n:key() }
 
 # A path copies its target's term, and a key() in it reads where the
 # copy lands, while the target keeps its own value, whatever reads it.
-# Each row holds both places; the definition answers the same.
+# Each row holds both places.
 key-target-keeps-its-own-upper	gens	a: upper(key())\nb: c: $.a	{"a":"","b":{"c":"B"}}
 key-target-keeps-its-own-upper-0	gens	a: upper(key(0))\nb: c: $.a	{"a":"A","b":{"c":"C"}}
 key-target-keeps-its-own-lower	gens	a: lower(key())\nb: c: $.a	{"a":"","b":{"c":"b"}}

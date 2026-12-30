@@ -23,6 +23,7 @@
 # control character with no short form becomes `\uXXXX`; a character
 # that was already safe is untouched, which is what makes escaping by
 # default cost nothing.
+#rules:Fn.Answers.cited,Fn.isCited
 esc-c-quote	gens	o: esc("say \\"hi\\"")\n	{"o":"say \\\\\\"hi\\\\\\""}
 esc-c-backslash	gens	o: esc("a\\\\b")\n	{"o":"a\\\\\\\\b"}
 esc-c-newline	gens	o: esc("a\\nb")\n	{"o":"a\\\\nb"}

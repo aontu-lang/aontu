@@ -13,6 +13,7 @@
 # answer.
 # Columns: name<TAB>mode<TAB>src<TAB>expect.
 # Each construct as the level outer() reaches.
+#rules:ReferenceRule.outer,Val.Unbound
 outer-each-in-each	gen	as: [a, b]\nbs: [x, y]\nout: each($.as, each($.bs, outer() + "-" + _))	{"as":["a","b"],"bs":["x","y"],"out":[["a-x","a-y"],["b-x","b-y"]]}
 outer-pack-in-each	gen	xs: [{p: "a-", m: {k: 1}}, {p: "b-", m: {k: 2}}]\nout: each($.xs, pack(at(_, m), at(outer(), p) + _))	{"out":[{"k":"a-1"},{"k":"b-2"}],"xs":[{"m":{"k":1},"p":"a-"},{"m":{"k":2},"p":"b-"}]}
 outer-each-in-pack	gen	m: {a: {n: 1, xs: [x, y]}, b: {n: 2, xs: [z]}}\nout: pack($.m, each(at(_, xs), [at(outer(), n), _]))	{"m":{"a":{"n":1,"xs":["x","y"]},"b":{"n":2,"xs":["z"]}},"out":{"a":[[1,"x"],[1,"y"]],"b":[[2,"z"]]}}

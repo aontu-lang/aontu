@@ -31,11 +31,12 @@
 # Columns: name<TAB>mode<TAB>src<TAB>expect
 
 # --- Capture ---------------------------------------------------------
-capture-absolute	gens	a:{b:1} d: path($.a.b)	{"a":{"b":1},"d":"$.a.b"}
-capture-relative	gens	x: {auth:{p:1}, dep: path(.auth)}	{"x":{"auth":{"p":1},"dep":".auth"}}
-capture-parent-step	gens	x: {auth:{}, b:{dep: path(..auth)}}	{"x":{"auth":{},"b":{"dep":"..auth"}}}
+#rules:Data.Size.addr,ReferenceRule.capture,ReferenceRule.captureNot,ReferenceRule.computed,ReferenceRule.pathKind,Val.Captures.file
+capture-absolute	gens	a:{b:1} d: path($.a.b)	{"a":{"b":1},"d":"$.a.b"}	rules:Addr.Spellable,ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.value,Val.Captures.file,Val.Written
+capture-relative	gens	x: {auth:{p:1}, dep: path(.auth)}	{"x":{"auth":{"p":1},"dep":".auth"}}	rules:Addr.Spellable,ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.value,Val.Captures.up,Val.Written
+capture-parent-step	gens	x: {auth:{}, b:{dep: path(..auth)}}	{"x":{"auth":{},"b":{"dep":"..auth"}}}	rules:ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.lit,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.value
 capture-dotted-is-relative	gens	q:{r:7} p: path(q.r)	{"p":".q.r","q":{"r":7}}
-capture-string-text	gens	a:{} d: path("$.a")	{"a":{},"d":"$.a"}
+capture-string-text	gens	a:{} d: path("$.a")	{"a":{},"d":"$.a"}	rules:Addr.SpeltBy,Val.Captures.rootText
 # A COMPUTED string argument evaluates first, then converts by the
 # same grammar at resolve: addresses stay buildable.
 computed-string-argument-converts	gens	a:{} d: path("$." + "a")	{"a":{},"d":"$.a"}
@@ -50,26 +51,26 @@ empty-string-argument	errc	d: path("")	path_address
 relative-empty-segment	errc	d: path(".a..b")	path_address
 capture-list-index	gens	a:{p:[1,2]} d: path($.a.p.1)	{"a":{"p":[1,2]},"d":"$.a.p.1"}
 capture-not-resolution	gens	a:{p:1} emb: $.a cap: path($.a)	{"a":{"p":1},"cap":"$.a","emb":{"p":1}}
-capture-is-data-target-absent	gens	d: path($.nope)	{"d":"$.nope"}
+capture-is-data-target-absent	gens	d: path($.nope)	{"d":"$.nope"}	rules:ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.lit,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.value
 
 # --- The kind --------------------------------------------------------
-kind-unmet	errc	y: path	mapval_no_gen
+kind-unmet	errc	y: path	mapval_no_gen	rules:ConjunctionRule.plain,ContainerRule.map
 kind-at-root	errc	path	no_gen
-kind-admits-value	gens	a:{} d: path & path($.a)	{"a":{},"d":"$.a"}
+kind-admits-value	gens	a:{} d: path & path($.a)	{"a":{},"d":"$.a"}	rules:ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.kind,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.value
 kind-refuses-bare-string	errc	a:{} d: path & "$.a"	no_scalar_unify
 kind-refuses-relative-string	errc	x:{auth:{}, dep: path & ".auth"}	no_scalar_unify
 kind-refuses-anchorless-string	errc	d: path & "auth"	no_scalar_unify
-promotion-not-number	errc	d: path & 1	no_scalar_unify
+promotion-not-number	errc	d: path & 1	no_scalar_unify	rules:Broken.dead,ConjunctionRule.atomNot,ConjunctionRule.kind,ConjunctionRule.lit,ConjunctionRule.plain,ContainerRule.map,ContainerRule.shapeNot,Dead.empty,Dead.member
 string-kind-refuses-path	errc	a:{} d: string & path($.a)	no_scalar_unify
 type-mark-rides-prefix-meet	gens	T: type(path($.a)) & path($.a.b) a:{b:{}} x: 1	{"a":{"b":{}},"x":1}
 hide-mark-rides-prefix-meet	gens	h: hide(path($.a)) & path($.a.b) a:{b:{}} x: 1	{"a":{"b":{}},"x":1}
-super-lifts-to-kind	gens	a:{} b:{} d: super(path($.b)) & path($.a)	{"a":{},"b":{},"d":"$.a"}
+super-lifts-to-kind	gens	a:{} b:{} d: super(path($.b)) & path($.a)	{"a":{},"b":{},"d":"$.a"}	rules:ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.kind,ConjunctionRule.lit,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.value,PreferenceRule.parent,PreferenceRule.super
 
 # --- Meets are syntactic ---------------------------------------------
 paths-meet-same	gens	a:{} d: path($.a) & path($.a)	{"a":{},"d":"$.a"}
 paths-meet-different	errc	d: path($.a) & path($.b)	scalar_value
 path-vs-string-literal	errc	d: path($.a) & "$.a"	scalar_kind
-prefix-meet-longer-wins	gens	a:{b:{c:1}} d: path($.a) & path($.a.b)	{"a":{"b":{"c":1}},"d":"$.a.b"}
+prefix-meet-longer-wins	gens	a:{b:{c:1}} d: path($.a) & path($.a.b)	{"a":{"b":{"c":1}},"d":"$.a.b"}	rules:ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.lit,GenerationRule.value
 prefix-meet-either-order	gens	a:{b:{c:1}} d: path($.a.b) & path($.a)	{"a":{"b":{"c":1}},"d":"$.a.b"}
 prefix-meet-relative	gens	x:{auth:{h:{}}, d: path(.auth) & path(.auth.h)}	{"x":{"auth":{"h":{}},"d":".auth.h"}}
 prefix-meet-needs-same-anchor	errc	x:{a:{}, d: path(.a) & path(..a)}	scalar_value
@@ -87,7 +88,7 @@ checked-link-edge	graph	a:{} d: path($.a) & relate()	{"edges":[{"from":"$","key"
 rel-path-leaf	gens	a: {dependsOn: relate() & [path($.b)]} b:{}	{"a":{"dependsOn":["$.b"]},"b":{}}
 alternatives-are-inert	gens	a:{q:1} y: *path(.a) | path(.b)	{"a":{"q":1},"y":".a"}
 string-never-an-address	errc	a:{} d: relate() & "$.a"	rel_address
-refer-merges-second-path	gens	a:{b:{c:1}} d: relate() & path($.a) & path($.a.b)	{"a":{"b":{"c":1}},"d":"$.a.b"}
+refer-merges-second-path	gens	a:{b:{c:1}} d: relate() & path($.a) & path($.a.b)	{"a":{"b":{"c":1}},"d":"$.a.b"}	rules:Addr.Opens,Alt.Address,ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.lit,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,Data.Same.addr,Dead.empty,Dead.member,Dead.template,GenerationRule.lit,GenerationRule.value,MarkRule.relate
 refer-restated-address	gens	a:{} d: relate() & path($.a) & path($.a)	{"a":{},"d":"$.a"}
 two-typed-refers-merge-their-types	gens	a:{} x: relate({p:1}) & relate({q:2}) & path($.a)	{"a":{"p":1,"q":2},"x":"$.a"}
 # With the target ABSENT until a later pass, the two residuals merge
@@ -140,7 +141,7 @@ spell-below-refuses-the-settled-address	errc	d: path($.a) & below("$.a.b") & pat
 spell-len-refuses-the-address	errc	d: path($.a) & len(5)	mapval_no_gen
 spell-len-bound-refuses-the-address	errc	d: path($.a) & len(max(2))	mapval_no_gen
 spell-format-refuses-the-address	errc	d: format("email") & path($.a)	mapval_no_gen
-spell-refused-after-the-prefix-meet	errc	d: path($.a) & path($.a.b) & above("$.a.b")	mapval_no_gen
+spell-refused-after-the-prefix-meet	errc	d: path($.a) & path($.a.b) & above("$.a.b")	mapval_no_gen	rules:GenerationRule.address
 spell-kind-and-len-refuse-the-address	errc	d: path & len(5) & path($.a)	mapval_no_gen
 spell-kind-and-len-pass	gens	d: path & len(3) & path($.a)	{"d":"$.a"}
 spell-must-refuses-the-address	errc	d: path($.a) & must(len(5), "m")	mapval_no_gen
@@ -177,7 +178,7 @@ spell-number-bound-refuses-at-the-meet	errc	d: path($.a) & min(1)	constraint
 spell-unique-refuses-at-the-meet	errc	d: path($.a) & unique()	constraint
 spell-paths-still-conflict	errc	d: path($.a) & len(5) & path($.b)	scalar_value
 # A value that holds a string constraint or a trial has no text until it
-# generates, as the definition's meet has none, so `+` waits on it, and
+# generates, so `+` waits on it, and
 # `join` and an `emit` replacement read it so too (gen-join.tsv,
 # gen-emit.tsv). The path kind holds nothing.
 spell-plus-waits	errc	a: {}\nx: (path($.a) & len(3)) + "/n"	mapval_no_gen

@@ -22,9 +22,9 @@ class PlaceVal extends Val_1.Val {
         super(spec, ctx);
         this.isPlace = true;
     }
-    // A hole left unbound stands for any value, as the definition reads an
-    // unused declaration's body: against TOP it waits, never done, so a
-    // call holding it is never made around it.
+    // A hole left unbound stands for any value, as in the body of a
+    // declaration nothing uses: against TOP it waits, never done, so a call
+    // holding it is never made around it.
     unify(peer, _ctx) {
         if (peer.isTop) {
             this.notdone();

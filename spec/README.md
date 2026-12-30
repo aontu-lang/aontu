@@ -1,335 +1,220 @@
-# The definition
+# The specification of aontu
 
-The formal definition of the aontu language, in Lean 4: what a value
-admits, the order between values, and what any `subsume` must answer,
-written as relations that say what the right answer is and not how to
-compute it. The plan is
-[sketch/DEFINITION.0.md](../sketch/DEFINITION.0.md) and the
-decision is ADR-101.
+A formal statement, in Lean 4, of what an aontu document means: which
+data it admits, what it generates, when it is an error, and what `vet`
+and `subsume` may answer about it. It is written to be read, as the
+standards for ECMAScript, HTML and CSS are.
 
-It is one definition. Every module reads one model of the data, one
-syntax of values, and one admission relation, under one namespace,
-`Aontu`, and no module declares a copy of its own. It is not a third
-implementation: `ts/` and `go/` implement the language, `test/spec/`
-holds the shared rows they are held to, and `spec/` says what those
-rows should expect.
+It is not an implementation, or part of one. Each rule says what holds
+and never how to find it out, so nothing here runs on a document. The
+implementations are [`ts/`](../ts/) and [`go/`](../go/).
 
-It says what values mean and nothing about text. A value of
-`Aontu/Syntax.lean` is a term, not a text, and the data of
-`Aontu/Data.lean` are aontu's own values, not JSON: numbers in the
-language's four leaves, each held as what it is, strings, booleans,
-null, maps, and lists. How a file becomes either is the business of
-the [grammar](../grammar/aontu.abnf) and of each port's reader. The vet
-modes are not reading alone: they change what `valid` means, so the
-plan makes them parameters of the definition. The data holds every
-leaf either mode reads a number into, and stating each mode's reading
-is still to come. The oracle writes its cases as text for the ports to
-run, so its printer, `Oracle/Print.lean`, sits beside it, outside the
-definition.
+The [language reference](../docs/reference-language.md) states the same
+rules in prose, with examples. The specification is normative wherever it
+has a rule ([ADR-101](../ADR.md)), and the reference speaks where it has
+none.
 
-JSON Schema is not a concept of the language, and nothing here
-mentions it. The language's part is power: what the importer writes
-for a JSON Schema keyword is an aontu value, such as
-`number & mulof(1)` for the whole numbers, and the definition says
-what that value means on its own terms. The importer is a tool, held
-to the JSON Schema suite.
+## How to read a rule
 
-## Layout
+A rule reads from its premises, before each arrow, to its conclusion,
+after the last one. This is the rule for `&`, from
+[`Conjunction.lean`](Aontu/Conjunction.lean):
 
-| Path | Holds |
+```lean
+/-- `a & b` is `a` and `b` at one place, unless it holds a bare `open()` beside a `close`. -/
+| meet {E f r g a b ws} : ¬ (Val.meet a b).SealClash →
+    S (.alts E [.term f r g a, .term f r g b] ws) →
+    ConjunctionRule M S (.alts E [.term f r g (.meet a b)] ws)
+```
+
+Where the two terms standing together at a place `E` read as the
+alternatives `ws`, the one term `a & b` standing there reads as `ws` too.
+The names in braces stand for anything. `f`, `r` and `g` are what a term
+takes from where it is written: its file, the place that file landed, and
+what `_` stands for there.
+
+These words recur, and [`Judgement.lean`](Aontu/Judgement.lean) defines
+them:
+
+- A *place* is a position in the document, known by the keys that lead to
+  it. Every term that reaches a place, by whatever way, stands there.
+- An *alternative* is one way the choices among the terms at a place can
+  go. It is a list of *parts* that all hold, with the defaults and marks
+  taken on the way.
+- A *claim* is one statement about the terms at a place: `alts` says which
+  alternatives they read as, `judges` that they admit a datum or refuse
+  it, and `gives` what they come to in the output.
+- `M`, a `Setting`, is what everything is read against: the document, the
+  data beside it if there is any, and what its links and moves send. `S`
+  stands for the claims already known.
+
+Each chapter gives rules for claims, and [`Meaning.lean`](Aontu/Meaning.lean)
+joins them into one judgement, `Means`: a claim holds where the rules
+derive it, and only there. A term that has to be read before it can be, as
+`a: $.a` has, gets no reading, which is how a cycle is an error. A claim
+that a place refuses a datum has rules of its own, so a call that waits for
+data is undecided rather than false.
+
+Read `Judgement.lean` first, and then any chapter with it open beside you.
+Each module opens with the sections of the reference it covers and a few
+examples traced through its rules.
+
+## The modules
+
+In reading order, as [`Aontu.lean`](Aontu.lean) lists them:
+
+| Module | What it states |
 |---|---|
-| `Aontu/Notation.lean` | the names the definition gives Lean's numbers, `ℤ` and `ℕ`, Lean's `Int` and `Nat`, in a module of their own beneath every module that writes them |
-| `Aontu/Calendar.lean` | the arithmetic beneath dates and durations (decision 153 of the design note's §7): the proleptic Gregorian calendar from year 0, a leap year among them (`leapYear`, `monthDays`, `yearStart`, `monthStart`), its 400-year cycle of 4800 months and 146097 days (`monthStart_add_cycle`), the days a run of months spans from the first of a month (`span`) and the fewest and most over one cycle (`monthSpan`, `monthSpan_le`, attained by `monthSpan_min_at` and `monthSpan_max_at`); the placement of two durations (`placedV`) and the mean length (`meanLen`, a month 2629746 seconds); the sum of a run's spans over a cycle (`sum_span_shift`); and the lemma the duration order rests on, placed and no longer by mean length exactly where no longer from the first of every month of a cycle (`placedV_mean_iff`), of every month (`placedV_mean_iff_all`) and from any day of any month, the months added first and the day held to the last of a shorter month (`placedV_mean_iff_every`), level where as long as each other (`placedV_level_iff`, `durLen_400y`), so that placement holds of the ends of two steps up the order (`placedV_trans`) |
-| `Aontu/ScalarTypes.lean` | the scalar types, one structure for all of them (decisions 137, 152 and 153 of the design note's §7): `ScalarSpec`, a type's name, the name of the format that reads its grammar, its canonical text, a partial function of the text and the fields its grammar reads there (`Reading`, `Clock`, `DurationUnit`) with a reason where it refuses, its order on texts, reflexive, transitive and total, two texts level where each is at or below the other (`TotalPre`), which `Strict.preorder` reads off a strict total order on keys, and which two texts the order places; `semverKey` and `semverSpec`, the precedence of semver.org's §11 over a version's text, its three numbers by value at any size, a pre-release below its release, numeric identifiers below alphanumeric ones and those in ASCII order, a longer list above its prefix, and the build no part of it (`semverKey_build`); `dateSpec`, `timeSpec`, `datetimeSpec` and `durationSpec`, a date as written and in code-point order, a value of `time` or `datetime` in UTC (`Clock.utc`, `datetimeCanon`, `prevDay`, `nextDay`), the second as read and the fraction without trailing zeros, refused where the instant leaves the years 0000 to 9999, ordered by their text up to the fraction and then its digits (`clockKey`), and a duration as its months and seconds (`durationOf`, `durationText`, `durationValue`), ordered by mean length and placed by `Calendar.placedV`; and `ScalarType`, the types, with `ScalarType.order`, that order, `ScalarType.placed`, reflexive, symmetric and holding of the ends of two placed steps up the order (`ScalarType.placed_trans`), theorems rather than fields of `ScalarSpec` so that what reads the order rests on no axiom their proofs use, and `ScalarType.le` and `ScalarType.lt`, the order on values, placed and at or below and strictly (`ScalarType.le_refl`, `ScalarType.le_trans`, `ScalarType.lt_of_lt_of_le` and the rest), `ScalarType.duration_le_iff`, a duration at or below another exactly where no longer from any day of any month, and `ScalarType.named?` and `ScalarType.ofGrammar?`, the type a name and a format name. Which texts a type's grammar reads, and the fields it reads there, are the host's (`Host.scalar` and `Host.reading` in `Aontu/Admits.lean`). The identifiers of decision 154: `uuidSpec`, its hex digits in lower case ordered by its 128 bits (`uuidValue`); `ipv4Spec` and `ipv6Spec`, an address's numbers by value and its groups as RFC 5952 writes them, the longest run of two or more zero groups, the first of runs as long, as `::` and an IPv4-mapped address's last two groups as a dotted quad (`ipv4Octets`, `ipv6Groups?`, `zeroRun`, `ipv6Text`), each ordered as a number; `uriSpec`, RFC 3986's normalisation on syntax alone (`pctNormal`, `hostLower`, `removeDots`, `uriHost?`, `uriCanon`), and `emailSpec`, a quoted local part written bare where it is a dot-string and the domain in lower case, an address literal as `ipv4` and `ipv6` write it (`unquotePairs`, `quoteText`, `mailDomain?`, `emailCanon`), each ordered by code point. And `bytesSpec` of decision 155, bytes read in the encoding a grammar names (`bytesCanon`, by `Encoding.read` of `Aontu/Text.lean`) and written in base64 with its padding, ordered byte by byte with a sequence below a longer one it begins (`bytesOf`), whose size is its bytes: `ScalarSpec` holds the encodings a second argument may name and a value's size, which `ScalarType.encodings`, `ScalarType.reads`, `ScalarType.size?` and `ScalarType.eq_bytes_of_size` read, and `ScalarType.ofGrammar?` names the type that reads a grammar, its own or an encoding |
-| `Aontu/Data.lean` | the data, scalars first: the four leaves, each a type named as aontu names it and holding exactly its leaf's numbers: `Integer`, a whole number with the proof that the `integer` leaf holds it (`IntegerLeaf`); `Float`, a float as its binary64 fields, with the decimal it shows; `BigInteger`; `BigDecimal`, within the exactness budget as part of its type; then `Number`, the four together; strings; then `Data`, with maps, lists, addresses, and a scalar type's values, each holding its canonical text (`Data.typed`), `Addr` being what a path value holds, `Addr.Opens` one address opening another, and `Addr.ofText?` the text a string converts from read as an address, `Same`, which compares two values as values, paths into a value, `WellFormed` (no key twice in a map), and `Data.eqb`, which decides whether two data are one Lean `Data`; and `Data.size`, the size `len` counts, a value of `bytes` its bytes (decision 155) |
-| `Aontu/Arith.lean` | `Fn`, every function a call names, a bound written over terms (`Bnd`), a scalar type's call (`Fn.typed`) and the calls on bags and text among them and the ten components of the component tree (`Cmp`), whose rules `Aontu/Verdict.lean` holds; the functions on numbers, `add`, `sub`, `mul`, `div`, `mod`, `rem` and `-`, by the tower's rules (`Number.arith`): an integer with an integer exact and in the `integer` leaf, anything with a float the double nearest the exact answer (`Float.nearest`, a tie to the even significand), a float with an exact big number no value, and otherwise the widest exact leaf, a big decimal within the exactness budget and never divided; division truncates toward zero, `rem` takes the dividend's sign and `mod` the divisor's, and a zero divisor gives no value; and the folds on a bag's members (`Number.fold`): `sum` adds them from the left, from the integer zero, and `least` and `greatest` answer the first no other is below or above; a number rounded up or down in its own leaf, exactly (`Number.round`); and a number as `+` writes it beside a string (`Number.text`), a float as JavaScript writes a number |
-| `Aontu/Text.lean` | before `Aontu/ScalarTypes.lean`, whose canonical texts read it: the escaping conventions `esc` writes and `usc` reads back, on a string's code points, `Escape.esc` and `Escape.usc`: C and JSON in double quotes, single-quoted C, standard SQL, POSIX shell quoting, XML's five entities, percent-encoding over UTF-8 (`utf8Bytes`, and `utf8Decode`, strict) and a pattern's metacharacters, each inverse refusing text no text escapes to; the encodings `encode` writes and `decode` reads back, on a string's UTF-8 bytes, `Encoding.encode` and `Encoding.decode`: base64 with its padding, base64url with none, and hex, each inverse reading the text the encoding writes and no other spelling of its bytes; the words of a name (`nameWords`) and the nine spellings `nom` writes them in (`NameStyle.write`), in ASCII case; and what `rep` and `split` make of a pattern's matches, read as Go's regexp reads them: `Match`, where one falls and what its groups captured, the scan that reads them from the left (`scanMatches`), the fields they cut (`cutFields`), and what a replacement writes for each (`expandSub`, `replaceMatches`) |
-| `Aontu/Syntax.lean` | the values, one constructor per construct, scalars first: the kinds, the four number kinds among them, `string & empty()`, the words `map` and `list` as the kinds of the containers, and `path` as the kind of addresses, a scalar type's kind (`typedKind`), scalar literals, numbers of every leaf and a scalar type's values (`Scalar.typed`) among them, the bounds `min`, `max`, `above`, and `below` (the constructor `beneath`, since Lean keeps `below`), each with a number, a string or a scalar type's value at its end (`Bound`), `neq`, `mulof`, `len`, `unique`, `re`, `format`, and `grammar`, the constraint `parse(g)` is, maps with optional keys, a spread and a seal, lists with a spread and a seal, `\|` with each arm's rank, `*` alone, `&`, aliases, paths, path values, `addr`, each the address a `path(p)` holds, the trial schemas `nof`, `must`, `when`, `contains` and `rest`, with `Cover`, the record of trials a `rest` reads a member through, and the selections `match`, as `select`, and `filter`; `key`, the key of the member a spread is tried on, which `Val.atKey` writes in at the spread's own position; `keyUp`, `key(n)` as written, which `keyUpAt` reads at a position, with `Step`, a step of one, and `stepped`; `index(up)`, a call of `Fn.index`, read as `indexAt` reads it at a position and `indexIn` in a declaration's body, the level `levelOf` reads as written, a position's index as an integer and a map's key, a level past the top or one not written as an integer of no sign `nil` (ruling 90); `Val.bindIn`, the member a generator binds inside the members of the generators around it (`Val.outers`), which `_` reads as its nearest (`Val.bound`) and `outer(n)`, a call of `Fn.outer`, as the one `n` levels out (ruling 91); `Val.keyedCall`, the selection on `key(0)` that `keyed(p, t, e?)` is read as, a spelling that adds no form; `call`, a call on numbers, which the reading makes; `absent`, absence, what `maybe` makes where its argument names nothing; `nothing`, the atom an argument outside its domain makes, which stands and admits nothing; `hole`, the placeholder `_`, which a generator's template binds to its member; the riders `meta`, `deprecate` and `ident`, one form `ride` with its `Rider` and a `Record`, the members of a map of data, and the marks `type()` and `hide()` among them, which a term carries at its own position through `&` and the riders (`Val.hasMark`), and the rider the value a `move` makes carries, the name of the path it reads (`Rider.move`), and `open(v)`, a rider that holds `v` open (`Rider.opened`, decision 44), and a bare `open()` and a bare `close()`, riders over `any` that are directives on their place (`Rider.lifts`, `Rider.seals`), and a seal on a term that is no literal map or list, which seals what the term turns out to hold where it is read (`Rider.sealed`), and the graph atoms `acyclic()` and `inverse(k)`, riders over absence that a relation's value carries (`Rider.acyclic`, `Rider.inverse`); `Env`, the alias declarations; and `super`, the parent type of a term, which `*x` alone widens to, a `move`'s rider kept on it |
-| `Aontu/Clash.lean` | a seal lifted and set in one meet, which the language reads as a conflict where it stands: `Val.operands`, the terms one written meet joins, a meet in parentheses among them read through; `Val.sealClash`, whether a bare `open()` stands among them beside a `close`; and `Val.readSeals`, a term as the reader carries it into the definition, each such meet `nil`. The rule reads what one meet writes, so it is the reader's, as the reading of `\|` and `*` is, and the oracle judges each case as read (`readCase` in `Oracle/Base.lean`). `sealClash_comm` and `sealClash_assoc` say that neither the order of a meet's sides nor its grouping changes the clash, and `sealClash_of_operands_single` that a term which is no meet doesn't clash alone |
-| `Aontu/Admits.lean` | `Host`, what the definition leaves to the engines, which strings a pattern matches and which a format reads, which patterns lie in the subset `rep` and `split` hand the host's pattern engine, how many groups such a pattern captures and where its leftmost match falls, how a string changes case, which grammars compile, the tree a grammar's parse of a string builds, and, of each grammar a scalar type reads, named as a format names it, its own or an encoding of `bytes`, the texts it reads (`Host.scalar`, decision 155), the format of that name reading the same texts (`Host.format_scalar`), and the fields it reads in such a text (`Host.reading`), from which `Host.canonOf` makes the canonical text, as the opaque constant `host`, which the oracle runs as `oracleHost`, reading fixed patterns alone (`fixedPieces`, `fixedFind`), grammars of one rule of one literal (`oneLiteral`, `oneLiteralTree`), versions by the grammar of `semver` (`semverReads`), the values of the other types by theirs (`readDate`, `readClock`, `readDateTime`, `readDuration`, and for decision 154 `uuidReads`, `ipv4Reads`, `ipv6Reads`, `uriReads` and `emailReads`), and bytes by `Encoding.read`; `Judge`, the trial of a value on a datum and its answer, one inference rule per form and per answer, with `Admits` the answer `true` and `Refuses` the answer `false`, where a name with no declaration, a path left unread and a `key` no spread has read refuse every value, the answer for a reading the definition was not given; a map's spread judged on each member under the member's key, a list's under the element's position; a path value admitting each address its own opens, by the prefix rule; a scalar type's kind admitting each value of the type, and a bound with such a value at its end the values the type's order puts inside it (`Judge.minTyped` and its kin); `parse(g)` admitting the non-empty strings the host's parser reads whole; absence admitting every value, as `any` does; `len` over a term outside its domain, `any` or a trial (`Val.unsized`), admitting no size; the trial schemas `nof`, `must`, `when` and `contains` among the forms, the first two counting the branches that admit the datum and judging as the count's term judges the count, the third holding the datum to the branch its condition picks, the fourth counting the members of the datum its term admits, the fifth holding each member no cover evaluates to its term; `judge_unique`, that no value both admits and refuses a datum; `judge_root`, that no rule reads the root, so a judgement under one root is a judgement under any; and `Instance`, the question `aontu vet` answers, which only a value can satisfy |
-| `Aontu/Names.lean` | `Decls`, a document's alias declarations and the environment they make, and `Val.var`, a variable, the name `$` and its name that the calling program declares, with `Decls.withVars`, which sets the program's bindings, any value, beside the document's; each body read without the `ident()` that is its identity (`Val.unident`) and without its marks, at every depth (`Val.unmark`); `Val.refs` and `Val.unguardedRefs`, the names a value refers to, and those it reaches with no key and no element between; `Val.forgive`, a term with each reference `maybe` forgives, and each in a `filter`'s condition, read as `any`, which `Declares` reads, so that a document need declare only the references that must name something; `Recursive`, a name that refers to itself through any number of declarations; `Guarded`, the alias-cycle rule, that no name does so with nothing between; `close`, the closure computed by rounds and admitted by `recursiveB_iff` and `guardedB_iff`; and `alias_self_judges_nothing`, that a name declared as itself admits nothing and refuses nothing |
-| `Aontu/Alias.lean` | how a document reads under its declarations: `expand`, each reference to a name that is not recursive replaced by the meet of its bodies, and a reference to a recursive name left as a residual, an `emit`'s table that's an `emit` call, written in place or named, read as the table it holds (`Fn.tableArgs`, `innerTable`), each template's `replace` map and `esc` convention written into its body before any reading, each key in a literal line replaced by its value's text, escaped (`Val.replaced`), each `key(n)` and `index(n)` in a value read where the `replace` map stands, at the emit's place (`Val.keysAt`, decision 127), and one that names a recursive name read as that name's bodies, a level for each turn left (`Decls.tableUnfold`), the data of an `at` that is a reference read as the name's bodies with the marks they write kept, sealed where the name is a definition (`Decls.atRef`, `Decls.markedBody`), a rider's body read as its rider has it read, under `open()` with every seal lifted and under a seal on a term that arrives sealed there as a member is, its templates with it (`Rider.reads`, `Val.unseal`, `Val.arrived`), and the seal on an instance stopping at a term held open, or at a bare `open()`, and at a choice, a disjunction or a lone preference (`Val.heldOpen`, `Val.isNode`, `restrictF`), and then the directives on its places read (`Val.directed`): the terms at a member what every map at its parent declares for its key, across statements and meets, each map's spread's template among a member's terms too, read at its key, since the template reaches the member (`memberTerms`, `elementTerms`), and the templates at a place read together for the members no term declares, their seal chosen by the member's key (`Val.directedSpread`, `exceptKeys`), a disjunction's arm and a preference's value each a place of its own (`Val.dirIn`, `Val.placeTerms`), and a place whose terms hold a choice and a directive, at the place or beneath it, read as one disjunction, each combination of the choices' arms ranked as the meet ranks them (`orMeet`, `choicesMet`), met with every other term at the place and read as a place of its own (`Val.folds`, `foldPlace`, `Val.directedAt`), and a call whose value holds its argument, `copy`, `super` or `pref`, over an argument that writes a directive, met first with the argument's shape, its maps and lists with their keys, so that the directive acts where the call's value lands and not on the argument a `copy` unseals (`Val.landed`, `Val.shape`, `Fn.landsArg`), a bare `open()` holding every term at its place open, every seal in it lifted, and a bare `close()` meeting the place with the restriction of its terms, its own level sealed whatever holds it open (`Val.atPlace`, `closeSeal`, `Val.closeConjuncts`), the places beneath read first, so that `open()` lifts the seal a `close()` beneath it makes and `close()` stops at an `open()` beneath it, a seal reading a call whose value holds its argument as that argument (`Val.argOf`, ruling 98), and a bare `close()` whose place holds a path no round has read yet left on the term, which a path's copy of the place carries and `Val.settle` applies where the copy's name is expanded, as a seal on the value; `Decls.envE`, the environment of expanded bodies; `meetD`, the meet in which a residual expands by one level against concrete structure and never against `any`, a reference or a connective, and a literal meets a term by the checker of the fragment where the term reads no name, whatever the bodies hold, and else by the checker that reads the names, `litMeetD`, a map or a list in `nil` whatever its members hold, paths among them (`Val.container`, `not_admits_container`), beside `admits_meetD`; `normaliseD`; `checkD` and `checkR`, the checker whose hook unfolds a name against the data, a stack holding the names being unfolded at one datum, beside `checkR_iff` under the alias-cycle rule, that its `true` is admission and its `false` refusal; `normaliseD_checkableA`, that the meet keeps a term the checker can read; and `OutputD` with `outputD_admits` and `outputD_iff` |
-| `Aontu/Paths.lean` | how a path reads: `Val.at`, the term at a path, through maps by key and lists by index, the riders around either read through (`Val.unride`), and through nothing else; `Val.atW`, a written path read step by step as text, a map by the key the text spells and a list by the index it spells in canonical decimal (`Seg.stepIn`, and `indexOf?` of `Aontu/Verdict.lean`); `Decls.bindSeg`, a variable's step, the text of the scalar the program binds; `loadExts`, `loadPath`, `Decls.source?`, `Val.mapLoads`, `Decls.loadIn` and `Decls.loaded`, each source a document loads, `@"p"`, read in where it's loaded, a `$` path it writes read from its own root where it lands, anchored there outside a template so that a copy keeps reading there and read at each member inside one, and a `$$` path from the entry document's root, where `$` and `$$` are one (`Val.rootAt`, `Seg.global`, `Val.anchored`), a captured `$` path, and so a relation's address, generating the global address of its node where the source lands, a template's member naming its own (`rootAddr`, `Addr.landedAt`, `Val.isRootAddr`, ruling 35), a source being a term the document declares under `@` and its name, its name read from the source that writes the load, `./` from that source's directory and `.aontu` supplied, a module (`moduleRef`) naming the source the calling program supplies for the import as written, and a `/`, so that its own loads read from the module's path, its own loads read in as deep as the document declares sources, and a source with no term, an extension no source may have, or a cycle left as a load the reading can't make, and `Decls.readLoad` and `Val.mapLoadsTop`, a source read whole wherever it lands, its declarations and destructures read in its own scope (ruling 36), each use it writes of a name that reads its root read as the name's bodies where the use stands, so that the body's `$` reads the root the use landed in (`Decls.readsRootAt`, `Decls.rootNamesIn`, `Decls.landedAt`, `Val.mapNames`), such a name declared nowhere else; `Decls.ofSource`, the declarations a source adds to the document that loads it, its term and each name it declares, every name it declares or uses read as its own (`Val.scoped`, `scopedName`), so that a source reads none of the document's names, the document none of the source's, and two sources that declare one name hold two, each name reading its loads from its source's directory (`scopeOf`), and only a source the document reads adding its names (`Decls.sourcesRead`), and each name it publishes, `export`, under a name of its own (`exportName`), a name it doesn't declare published as `nil`; `Decls.takeBinds`, the names a document binds with a destructure, `{ %b: %a } = @"p"` taking `a` as `b` and `{ % }` taking every name the source publishes, each meeting a declaration of the same name, wherever the destructure stands but in a list's element (`Val.takes`), and wherever it's written, in the schema, in each body, a body a source declares in that source's scope, and in the term of each source the document reads, each name bound in the scope of the source that writes it, a body's whether or not anything uses the body (`Decls.takeSites`, `Decls.takeBindsIn`, `Decls.readSources`), and `Decls.takesLeft`, a destructure, wherever it's written, that asks for a name its source doesn't publish or publishes as `nil`, which makes the document an `error`; `Val.placed` and `Decls.placed`, each relative path a document writes made absolute where it stands, a body at its name's own place, a first step no path the schema writes takes (`Seg.own`), a use of a name whose body writes one, uses such a name or holds a path reference to such a place (`Decls.relNames`, `Decls.copyNames`, `Decls.writesRel`) read as a copy of the body placed where the use stands, a recursive name's at each level the data or the document reaches and not below it (`Decls.reachesAt`), in the schema and in a body at its own place alike, declared under a name no document writes (`Decls.copies`, `useName`, ruling 26), and a path reference to a place whose terms read their own place beneath their top (`Decls.relTarget`, `Decls.copyTargets`, `Val.tops`, `Val.underTop`, `Decls.deepName`), in a member, an element, a template, an arm or a default, read so too, as a copy of what the document writes there, where one whose terms read it at their top alone, a call or an operation over a relative path, is read as its value where it stands (ruling 104), and a use a template holds, a spread's, a generator's or a `filter`'s condition, is written out as what it copies, so that each instance reads it where it stands (`Val.inlined`, `Decls.tmplCopy`, `fixedPath`, ruling 106), through a name's bodies and each path reference on the way (`Decls.written`, `Decls.landingAt`, `Decls.landStepAt`, `Use`, `refUse`, `absPath`), a place the schema holds through its members (`Decls.writes`, `Val.stepMembers`), met with what the data writes at each place the reading is for, a copy inside a copy among them (`Decls.writtenAt`, `Decls.landPlaces`, `dataLit`), each copy placed as the schema is, a spread that is a relative path kept to be read at each member (`Val.placedT`), a reference inside its own place, a recursion, reading as written, and a use the copies' turns don't reach reading as written too (`Use.plain`), a spread that's a relative path in a body or a term `Val.placedT` hands it where its members stand (`plBare`), a `filter`'s condition where the member it tries lands, a step no written path names, a link's template where it lands, at its link's target, a step no written path takes (`Seg.lands`, `climb`, ruling 50), and any other spread and a template keeping theirs as written; `Val.placedT`, the schema placed with each spread on its maps and lists kept as written, for each member to read, and `Val.bares`, the places the schema's relative spreads name where it writes them, which `Decls.placed` declares under `bareName`, a name no term refers to; `pathName` and `Val.pathsToAliases`, each path read as a reference to a name, but a relative one, which only a generator's template keeps and which reads where each instance lands; `dataName` and `Val.dataRefs`, a path a call reads as data read as a second name of its own, declared as the term with its keys read where the path lands (`Decls.dataBody`, ruling 93), with `Val.named` both readings; `Decls.ofPaths` and `Decls.withPaths`, the names declared as the terms at the paths in the roots, the normal form of the schema met with the data, each recursive name's body, and each copy of one (`isCopyOf`), then read where no place is yet, its calls and its selections made, a path to the body's own member read as the name it now is (`Decls.callsMade`), so that the body a residual unfolds to holds them made, as both ports make them wherever the body stands; `Decls.rounds`, the roots read in rounds, each declaring each path as the term at it in the first root before that reaches it (`Decls.pathIn`), or, for a path from a name's own place (`ownPath`), at the body's place, in the first of the places before it that reaches it, each round reading the place of each name a body's path starts at in the normal form of the name's bodies under that round's declarations, with the templates its own links meet there, in a pass for each link its bodies write and one more, each reading the place the last one made, so that one link's template can make another's target (`Decls.bodyRoots`, `Decls.placedNames`, `Decls.ownPlace`, `Decls.ownLinkedN`, `Decls.ownLinked`, `ownStep`), and else in the normal form of the name's bodies (`Decls.bodyAt`), a path that names nothing so, into a place that holds a selection the schema leaves to the data (`Val.holdsSelect`), naming what the place supplies (`Decls.waitAt`, ruling 124): the selection, each result read at the rest of the path and the terms beside it met into each result (`Val.atU`, `Val.besideU`, `Val.intoArms`), a place supplying a path by any of its terms, a selection by any of its results, a call or a `filter` still to be made by anything, and a member under a spread's template the rest of the path whatever it is (`Val.suppliesU`, `Val.templatedU`), a call waiting on a reference no round has read yet (`Val.pending`), so that a path into what a call over a path makes resolves, at a body's own place as in the schema's tree, and `Decls.roundsS` and `Decls.roundsD`, with `Decls.rootsS` and `Decls.rootsD` their roots, the schema's own tree and the tree the data reads in, each recursive name's body read with its calls made (`Decls.callsMade`), so that a path into what a call in the body makes resolves wherever the name unfolds, each in as many rounds as the document writes paths; `Decls.Resolves`, that every path but one `maybe` or a `filter`'s condition forgives, `Decls.strictPaths`, resolves in the schema's own tree, read with its calls made, so that a path into a call's output resolves; `Decls.withMoves`, the schema met with `hide(any)` at each path that names something and that a `move` the reading makes reads (`hideAt`, through a map by key and a list by index), each `move` the document writes (`Val.moved`), a rider around the path read through (`movedSrc`), kept where the normal form holds the name its path is read as (`Decls.movesMade`), which the value the call makes carries (`Rider.move`, `ptaCall`), in the last root and in each body read with the paths the roots declare, so that a `move` in an arm no selection takes, or in a template no member instantiates, hides nothing, and its steps read in the schema's roots, each by the container it meets with its variables bound (`Val.stepsW`); `Addr.from`, the written path an address names from where its link stands, a dot for the map or list that holds the link and each further dot a step up; `Val.putW`, what meets a template into the term at a path, each step read by the container it meets; `Val.positions`, the positions a term holds, and `landStep`, `landLeaf` and `Val.stepItems`, the steps that read the terms the schema writes at a position, through meets, riders, a map's member and spread, a list's element and spread, a generator's template, and a path reference's target, which `Decls.landingD` takes within a budget; `Val.links`, the links a normal form holds, each the template a `Val.link` carries, at its position under each member's key and element's index, through riders and meets, and within each arm of a disjunction the rank rule picks, with each value it stands in there that the rule picks (`Val.pickedLeaves`), and `Decls.nfLinks`, those of a tree, each template read where its link stands, so that `key(n)` reads the link's own place, and `Decls.bodyRoot`, the tree a body's links are read from; `Val.addrs` and `linkAddrs`, the addresses at the leaves of the value a link stands in, one where that value is a path and one at each leaf of a bag; `referFlow`, `referStep`, `Val.atTarget`, `Decls.referPass`, `Decls.referCount`, `Decls.referPasses` and `Decls.withRefers`, each link's template met into its target with its marks cleared, each relative path in it read from the target (ruling 50), a target in a link's own body, which the body's place holds with its links' templates met in, met with every template the links send there, and with the body, for a conflict alone, each recursive name read with its calls made (`Decls.atOwnBody`, `bodyFlowsOf`, `Decls.bodyFlows`, `Decls.bodyClash`, `Decls.callsMade`), the links that land in the schema's own tree and in each body's, a body's read at the body's own place, the targets read in passes so that one link's template can make another link's target, a link to nothing making the schema `nil`; `Val.perMember`, whether a spread's template reads its member's place, a relative path or holding a path, a `key(n)` or a captured `$` address of a source (`Val.isRootAddr`); `Val.relBlank` and `Val.relPart`, a generator's template as its own instance holds it, each term that holds a relative path read as `any`, and the part that holds one, which `Val.genInst` meets at each member of the output; `Val.landedRels`, each term the output of an `emit` holds where a template of a generator in its bodies left a relative path, placed where it landed and met there (`Val.relLeaf`, `Decls.emitsRel`), a named table's bodies, `%T = emit(_, t)`, or a table written as a map that holds a filter in a body's member, read through its name, the table its name declares reading each such path as `any` (`Val.relTable`), and a body or a use's copy that holds such a filter kept as written (`Val.placedBody`, `Val.placedTBody`, ruling 87); `Decls.membersRead`, each such template read at each member a tree holds wherever it lands, a name's body among the places, read through each name used there (`Decls.instancesAt`, `Decls.landingD`, `Decls.landStepD`, `Val.spreadInst`, `Val.membersAt`), placed at the member, and the spread left to admit any member (`Val.neutral`); `Decls.armsRead`, the result a selection takes read so at each member the tree holds where the selection stands, the tree read with its selections made, and each result it doesn't take read as one that makes no member (`Val.untaken`, `Val.untakenAt`, ruling 123): a relative path in the template of an `each` or a `pack` there read as `any`, a spread whose template reads its member's place left to admit any value (`utArgs`, `utMember`), and every other path kept, to name something whether or not its result is taken (ruling 107), the result taken found by reading the selection with each result replaced by its place among the arms (`Decls.taken`, `markArms`), under the declarations a document's selections are read under (`Decls.takers`), which only a document that writes a selection and holds a relative path kept as written or a spread asks for (`Decls.selects`, `Decls.holdsTemplate`, `Val.hasSpread`), each result not taken so read at any depth before the members are (`Val.readTaken`, `Decls.readTaken`), a selection that takes no result yet reading every result at the members, and `Decls.armsReached`, the names that reading reads through; `Val.usedAt` and `Decls.usePlaces`, the position each use of a name stands at, and `Decls.copyArms`, a copy's selections read where the copy stands; `Decls.armChosen`, each arm of a disjunction read in the document with the arm in the disjunction's place, one in a selection's result or default with the selection kept (`Val.orNodes`, `Val.replaceAt`, ruling 125), each name it uses read as its bodies, its templates at the members it holds there and its paths as names of its own (`Val.armed`, `armPre`), declared from that document's roots, an arm whose path names nothing there, or names a term the data kills, `nil`, over every arm of every disjunction (`Decls.armsAt`, `Decls.armsChosen`, `Val.armNodes`, `Decls.treeAt`) and a lone preference `*x`, read as `x | super(x)`, its parent arm the parent type of what `x` reads as on its own, its paths read in the schema's own tree before any data and lifted (`Decls.nodeChosen`, `Val.nodeArms`, ruling 40), each disjunction and lone preference inside an arm read before the arm that holds it, in the document with each arm its address passes through in place and each lone preference met beside it at its own place read as its value (`Val.chooseAt`, `Val.prefsOpened`), the arm then holding what it reads as, each name its reading declares read as its term (`nodeIn`, `Val.termAt`, `expand`), an arm renaming only the names paths are read as (`pathNamed`), and a lone preference's parent arm lifting its value as read before any data, the nodes inside it read so too (`prefValue`, `underPref`), a meet whose conjuncts hold two nodes or more, each a disjunction or a lone preference, read first as one disjunction of the meets of their arms, a lone preference's its value and its parent arm, each met with the other conjuncts, ranked as the meet ranks them (`Val.meetOrs`, `Val.splitOrs`, `Val.prefArms`, `orMeet`, `Val.distributed`, ruling 53), the schema's in the document itself and each body's at its own place in the one-member document it reads there (`ownDoc`, `Decls.readArms`), a copy whose body holds such a disjunction read as its body where it's used (`Val.unfoldAt`), and a path from outside reading a disjunction the meet leaves one arm as that arm (`Val.oneArm`), with `Decls.prepared_readable`, that the reading leaves terms the checker can read; `Decls.ownRead`, a body read so at its own place, at each member the normal form of its name's bodies holds there, met (`Decls.ownRoot`), and `Decls.reached`, the copies that reading reaches (`Decls.landedNames`), whose own templates admit any member, a copy it doesn't reach keeping its template as written, and `Decls.spreadRoot`, that tree, read from the document with its links read and each such template blanked, its relative paths and `key(n)`s read as `any` (`Val.opened`, `Val.blank`); `Decls.withRel`, a document's declarations with the relation kind declared; `Decls.linked`, a document with the relation kind declared, placed, its moves' sources hidden and its links' templates met into their targets; `Decls.prepared`, that document with its spreads read at each member, linked once and read from there (`Decls.preparedFrom`), its spreads read at the members of the schema's own tree before any data (`Decls.preparedS`), which `VetP`'s error class and `OutputP` read, and at those of the tree the data reads in (`Decls.preparedD`), which `VetP`'s other classes read, its links read there too, by `Decls.linkReader`, so that an address the data supplies counts (ruling 37); `VetA` with `vetA_iff`, the verdict of a document whose paths are absolute, its error class judged on one document and its other classes on another, the declarations with the data met into their copies among them, and `vetA_iff_data` and `vetA_iff_readsD`, which ask only that the checker can read the document the verdict hands `vet` with the data (`Decls.readsDB`), as it can a document whose `filter` reads its source, since the error class reads only the names (`vet_error_iff`), `VetL` with `vetL_iff`, the verdict of a document with paths and its sources in place, prepared first, and `VetP` with `vetP_iff`, the verdict of a document with paths, its sources read in first, `error` where `Decls.unread` finds that no data completes the document, for a load the reading can't make, a preference clash in a template or a path cycle, in an arm of a disjunction or in a result of a selection too (`Decls.cyclic`, ruling 139), which reads the document as it's written: `Decls.places`, the places it writes, the terms at each beside the arms and results on the way there (`Arms`, `Standing`), `Decls.needs`, what a place needs before it's known, each path needing the place it names in the arms in which a term stands there (`Decls.standsAt`), and `leadsBack`, whether what a place needs leads back to it with one arm taken of each disjunction, `invalid` where the data closes such a cycle (`Decls.cyclicD`, `Verdict.closing`), and `vetP_iff_readsD` for a document whose reading with the data `Decls.readsPD` reads, a selection the schema leaves open for the data among them; and `OutputA`, `OutputL` and `OutputP` with `outputA_iff`, `outputL_iff` and `outputP_iff`, what such a document generates |
-| `Aontu/Order.lean` | the order `⊑`, its ends, the meet as its greatest lower bound, the strict bounds under their closed ones (`above_le_min`, `beneath_le_max`), a scalar type's among them, the required-wins merge as a theorem, and `SubsumeCorrect`, the contract any `subsume` must meet |
-| `Aontu/Reorder.lean` | order independence: `Val.Reordered`, one value written in two orders, the members of a map, the sides of a meet, the arms of a disjunction, the branches of `nof` and the ends of `neq` in any order, at each depth it reaches; `Val.Reordered.judge`, that two such terms judge every datum alike; `judge_env_of_perm`, the same of a document's declarations; and `OrderIndependent`, the contract every reading of a document is held to, which `instance_orderIndependent` proves of what a document admits |
-| `Aontu/Subsume.lean` | the order, rule by rule: the reference's table, "Rules, by value former", as theorems of `⊑`, the ends (`le_nil_iff`, `any_le_iff`), the kinds (`leaf_le_leaf_iff`, `number_not_le_leaf`), the literals (`lit_le_lit_iff`, and of path values `addr_le_addr` and `addr_le_pathKind`), the bounds, patterns and formats under the kinds that cover their domains, with `re_not_le_string` and `max_str_not_le_string` where `string`, which refuses `""`, covers none, disjunction (`or_le_iff`, `le_or_of_mem`), preference (`pref_le_or`, `or_le_pref`) and the meet (`le_meet_iff`); `map_le`, `list_le` and `not_le_map_required`, the table's rows for maps and lists, the members' order carried to the root they are judged under by `admits_of_le`; the constraint algebra's own rows, an interval below one that contains it (`min_le_min_iff`, `max_le_max_iff`, `min_le_above_iff`, `above_le_min_of_le` and the rest, for numbers, for strings and for a scalar type's values), a concrete number below the bounds that admit it (`lit_le_min_iff` and the rest), a value of a scalar type below its kind and the bounds that admit it (`lit_typed_le_typedKind`, `lit_typed_le_min_iff` and the rest), the kind above each bound of the type and below no value (`min_typed_le_typedKind`, `typedKind_not_le_lit`), a strict bound below another whose end is at or outside its own, and of two ends the order places only then (`above_typed_le_above_of_le`, `above_typed_le_above_iff`), and a bound's admission monotone in the type's order on values (`admits_min_typed_mono` and the rest), `neq_le_neq`, `len_le_len` and `lit_le_len`, a literal below a `len` that admits its size, a value of `bytes` its bytes (decision 155); `map_le_spread` and `list_le_spread`, a spread on the general side holding every member of the specific side, `mulof_le_mulof`, `mulof(a)` below `mulof(b)` where `a` is a multiple of `b`, on `Number.multipleOf_trans`, and `integer_le_mulof`, `biginteger_le_mulof` and `lit_num_le_mulof`, a whole number below `mulof(d)` where one is a multiple of `d`, and a number below it where it is one; `leDecF`, the order decided with its proof where the scalars, the connectives, two maps and two lists decide it, so that `leDecF_sound` holds by construction, and which `certainArm` in `Aontu/Verdict.lean` reads to take a `match`'s arm before the data comes (ruling 87); and `not_le_of_witness`, that an instance one value admits and the other refuses puts the first outside the order |
-| `Aontu/Profiles.lean` | the profiles of `subsume`: `Profile`; `DefaultsLe`, the order the default profile asks, every default the specific side declares at a position the general side declares there too (`Val.declaresDefault`), with `defaults_sees_the_default`, `defaults_sees_through_riders`, since a rider declares what its value declares, and `DefaultsLe.of_lit`, since a literal declares none; `GenLe`, the marks agreeing at every position both sides have, a container's spread among them (`MarksAgree`, `hide_not_genLe`, `hide_spread_not_genLe`); `defaultsAt` and `marksAt`, what `defaults` and `gen` ask at one position, decided, walked through every position both sides have by `defaultsBelow` and `marksBelow`, so that `defaultsLe_of_walk` and `genLe_of_walk` prove each profile's order where `leDecF` proves the order and the walk fails nowhere, and `not_defaultsLe_of_refutes` and `not_genLe_of_refutes` refute it at one position; `ProfileCorrect`, one contract per profile, the `values` profile's being `SubsumeCorrect`; and the order on documents, `InstanceD` and `LeD`, each side read under its own declarations as `vet` reads it, with `SubsumeCorrectD`, `instance_of_checkable` and `leD_of_le`, that two readings that read no name are ordered as under the empty environment, `alias_le_unroll` and `unroll_le_alias`, that a recursion and its unrolling are below each other, `not_leD_of_witness`, refuting by `checkR`, `leDecD`, the order on documents decided where both readings read no name, and `leCoD`, the order decided through the names either side reads: `leCo` compares two terms each under its own environment, assuming a pair of names while it compares their bodies (`leStep`, with `leMembers` and `leElems` for a map's members and a list's elements, a spread among them), and `leCo_sound` proves its answer by induction on a value's weight, so two recursions of one shape are ordered whatever their names are |
-| `Aontu/Graph.lean` | what the graph atoms ask of a document's edges: `Seg.step` and `placeText`, a place as an address spells it, the name a node goes by; `fieldOf`, the field a place belongs to, the list positions at its end left off (`Seg.indexLike`); `Val.addrsAt`, the addresses at a term's leaves with the place each stands at; `Edge` and `edgeOf`, the edge an address makes, of the relation the field `relate()` stands at where that field's key is a name and of the nearest field above the address where it isn't, from the place that holds the field to the place the address names (`Addr.from`); `Val.edges`, the edges a normal form writes, one for each address of each link (`Val.links`), hidden or not, within the arms the rank rule picks; `Val.atoms` and `Val.graphDecls`, each atom with the key it rides at where that key is a name (`isRelName`), read within the same arms; `stepsFrom`, `Cyclic`, `reachFrom` and `cyclicB` with `mem_reachFrom` and `cyclicB_iff`, a cycle as a node that reaches itself and the check that finds one, proved with the closure the alias-cycle rule uses (`close`); `pairsOf`, `Holds` and `holdsB` with `holdsB_iff`, what one declaration asks of the edges, no cycle in its relation for `acyclic()` and a mirror of each of its edges under `k` for `inverse(k)`; `Val.GraphOk` and `Val.graphOk` with `Val.graphOk_iff`, a normal form whose graph keeps what its atoms ask; `Decls.readD` and `Decls.genForm`, the normal form generation writes a document from beside data, and none where it doesn't generate, so a document that waits has no graph to judge (ruling 73); `Decls.GraphBroken` and `Decls.graphBroken` with `Decls.graphBroken_iff`; `VetG` and `vetG` with `vetG_iff`, the verdict with the atoms, `invalid` where `VetP` answers `valid`, the document generates and its graph breaks an atom, and `VetP`'s anywhere else, with `vetG_eq_vetP` where the document declares nothing; and `Decls.genFormS`, `OutputG` and `outputG` with `outputG_iff`, what a document generates with the atoms judged, nothing where its graph breaks one |
-| `Aontu/Meet.lean` | `meet`, the meet computed as the engines compute it, one step at a time: `nil` the zero, but met with a `nil` the document writes, `Val.void`, that one, which takes in a conflict too (ruling 54), `any` the unit and absence the unit too, which met with `any` stays absence, by `absentOr`, a disjunction met arm by arm, the side whose preference ranks stronger outermost so that a weaker default fills in under it (`meetNodes`, ruling 42), and two sides that lead with one rank met so that an arm that wasn't a default stays one (`nodeTie`, decision 43), with its dead arms dropped and the arms the rank rule picks (`pickRank`, `picked`), two or more defaults of one rank whose meet is live, folded into that meet (`foldArms`, `mkOrF`, ruling 41), a preference alone as `x \| super(x)`, its parent type marked so that a disjunction that takes the preference as an arm can leave it out (`Val.parentOf`, `rideLeft`, `unparentArms`, `tieRest`, ruling 89), two maps merged key by key and two lists position by position, each member met with the spread read under its key and its selection made (`Val.selectNow`), but a member that is absence on its own left alone, since a template applies to a member (`underSpread`), a literal met with what admits it, two references to one name met in that name, two path values met in the longer where one opens the other, and two atoms that share no value met in `nil`, a scalar type's kind and values sharing none with any other kind (`Kind.typed`, `Dom.typed`), a `len` sharing values with `bytes` alone among them, a value of no other type having a size (`Data.dom_of_size`, decision 155), and two bounds of the type with no value between them (`emptyBetween_typed`); beside `admits_meet`, the theorem that the term it computes admits a value exactly when both sides do, and `normalise`, a term met with `any` |
-| `Aontu/Output.lean` | `Gen`, what a term generates, by recursion on the term: a literal its value, a scalar type's value its canonical text, a path value its own address, a map its declared keys that generate, but an optional one whose value generates an empty map or list, a list its positions, a disjunction what the arms the rank rule picks all generate, a meet left as written what one side generates and the other admits; `Val.visible`, a term's visible part, each member of a map left out of the output, marked or absent, `Val.leftOut`, optional and holding anything; `Output`, `Gen` of the visible part of the normal form; `output_admits`; `output_unique`; and `gen`, which computes it, beside `gen_iff` |
-| `Aontu/Read.lean` | how `vet` reads a number the data writes (decisions 70 and 71): `NumText`, a number as JSON writes it, its sign, digits, places after the point and exponent; `NumText.readDouble`, the default mode, through the nearest double, a whole number written with no point that no double holds and one beyond the double's range refused; `NumText.readExact`, `--exact-numbers`, the exact value in the first exact leaf that holds it, within the exactness budget; and `DataText`, data as JSON writes it, which `DataText.read` reads in a mode |
-| `Aontu/Written.lean` | what is written for a value under an output option, which `gen(spec)` carries to it: `Number.significant`, a number at no more than so many significant digits, the decimal it shows (`Number.digits`) rounded to the nearest whole number, a tie to the even one (`roundHalfEven`), in the number's own leaf (`Number.inLeafOf`): a float the double nearest the rounded decimal, the exact leaves exact, and an integer the whole number itself, a big integer where the integer leaf does not hold it; `Number.significant_of_le`, that a number of so many digits or fewer stands as it is; `Number.significant_isSome`, that only a float has a rounding its leaf does not hold; `Number.rounded`, the one rounding a record that gives `significant`, `places` or both asks for, at the position `Number.dropOf` gives, with `Number.rounded_significant`, that it is `Number.significant` where the record gives that alone, `Number.rounded_places_of_whole`, that `places` leaves a whole number as it is, and `Number.rounded_isSome`; and `Number.written`, the string `as: "string"` writes, whose plain form with exactly so many places is `fixedText` |
-| `Aontu/Annotation.lean` | the output annotation `gen(spec)`: `Shape`, the seven types `gen` tells apart and each scalar type, which takes `custom` alone (decision 138), and `Shape.takes`, the standard options of each, as the bundled model `aontu:gen` lists them; `Val.annotation`, `gen(r)` as `any` carrying its record; `Val.shape?`, the type a literal, a kind alone, a map, a list or an address makes known; `Val.heldTo`, a value held to its record, `nil` where its known type doesn't take it and the types that take it where its type is open, with `admits_heldTo` and `admits_annotation`; `Record.unify`, two records unified as maps; and `Val.record?`, the record `gen` reads from its argument, one map of concrete data or one string, the `form`; and how two records on one value meet, rule 052 under ruling 100: `Record.union`, each key with every value either record holds, each once, in the code-point order of its canon text, `Record.unionTexts` as canon writes it, with `Record.unionTexts_comm` and `Record.unionTexts_idem`, the same in either order and unchanged when a record arrives twice, `Val.riderRecords`, the records a normal form carries under one kind of rider, `Record.layers`, a union written a record to each layer, `Data.canon?`, the canon text of a record's value, `Rider.recordText`, the text each kind of record meets by, a `deprecate` record's the string itself, and `Record.deprecation`, what a `deprecate` record holds |
-| `Aontu/Writing.lean` | what a document writes under its output annotations: `writeWith`, the generator `genWith` with each value written by the record it carries, a value left out under `empty: "omit"` where it is written empty, two picked arms required to write alike; `Data.writeBy`, a value written by a record: a number by `Number.rounded` and `Number.written`, a boolean as a number or its name, a string in a case, a scalar type's value as it is, an address in a form resolved by `Addr.resolveAt` from the place it is written at, as text from the root or as a JSON Pointer (`pointerText`), and a map's keys in a `nom` style (`styleKeys`), two keys written alike refused; `custom`, an expression, evaluated on its own as `apply` evaluates one, in the document `out: apply(d, e)` (`customDoc`, `customW`), its hole bound to what the value writes read as data (`Data.given`); `outputW`, a document's staged form written; and `writeWith_plain`, that a term with no annotation writes what it generates |
-| `Aontu/Quote.lean` | a term held as data, as the reader holds a `custom` expression in a `gen` record: `Val.quote`, data as itself and every other term a node keyed by `quoteKey`, a scalar type's kind one holding its name, and `Data.unquote`, the term a quotation spells |
-| `Aontu/Verdict.lean` | `Val.moves`, the names of the paths the moves a term holds read, and `Val.rideMoves`, what a call, a selection, a `filter` or a generator makes, carrying the moves the values it reads hold; `Val.loneArms` and `Decls.armStands`, an arm of a disjunction that reads as a lone preference standing as the arms of it that prefer, each at the arm's own rank added to its own, with `Decls.armMoves` carrying such an arm's moves on every arm (ruling 89); `Val.stalls`, whether a term holds a call that waits anywhere but in a spread's template, under `*` among them, `Val.waiting`, the term that waits, and `waitOr` and `selectRead`, a `nof`, a `must`, a `when` or a `match` that tries such a call reading as it (#432); `selectArm` and `resolveD`, a term with its selections made, read for the member a generator's template is read for, each hole reading as it, and at the position the term stands at, each `key(n)` reading it (`keyUpAt`), a template standing where its instance lands and a `filter`'s condition where the member it tries lands, as `keptTerms` counts, each `each` the list of its template read for each member of its data (`Val.members`), each `pack` the open map of its template read for each member under the member's key (`Val.keyedMembers`), or with a key, `pack(d, t, k)`, under the string `k` answers where the member's instance would stand (`Val.segMembers`), a key that is no string an error (task C2), each `emit` the list of the pieces its table makes of each node of its selection (`emitPlan`, `emitRule`), the body of the first template whose `match` takes the node, as both ports dispatch, each element of a body the table writes read where its piece lands, every earlier node's pieces counted (`emitTableD`, `emitElemsD`), the meet narrowing nothing of the node (`emitTakes`, `Val.alike`) and a hole in the `match` read as they read it (`Val.matchRead`), read for the node, each hole and each reference into the node (`Seg.node`, `nodeRef`, `Val.fieldAt`) bound to it and each list in the body spliced at any depth (`emitSpliceF`), and the call left unmade where a template lacks its `match` or its `body` or a node makes no pieces, or where no place is yet while its selection holds a `key(n)`, a `key(n)` in its table left as written in each piece, to read where the piece lands, each `maybe` what `maybeOf` makes of its argument, absence where a reference at its top names nothing and nothing else is wrong with it, a call, a generator, a selection and a `filter` that takes absence being absence and a list holding no position for it, a call or a generator handed a reference that names nothing yet waiting (`Val.pending`), each `match` the result its arms select for the value its scrutinee generates, each `filter` the members its condition takes as the terms they are, where their meet narrows nothing or a disjunction with no preference among its arms keeps an arm (`filterTakes`, `Val.admitAlike`, ruling 51), and a disjunction that prefers an arm where its condition takes each arm, read preferring nothing (`filterTakesArm`, `Val.unranked`), each the child itself, the member or element the source's normal form holds (`filterFields`, `filterItems`, `keptTerms`), read for each member it tries, a source whose normal form is no map or list tried by the data it generates (`keptFields`, `keptElems`), and one that holds a form no reading has made yet waiting (`Decls.filterWaits`, `Val.unmade`), each call whose argument holds an output annotation and a conflict `nil` (`Decls.argClashes`), and each other call the term `callTerm` makes: a call that reads values (`Fn.readsArms`) taking each argument that the meet or a dead arm settles to one arm as that arm first (`Decls.argArm`, `Val.settledArm`), as a bag's members (`Decls.memberNF`) and the source of `each` and `pack` (`Val.armRead`) read too; a `+` what `plusOf` makes of its operands, two numbers added, text joined, an address read as the text that spells it and a scalar type's value as its canonical text (`Val.plusOperand`), two lists concatenated (`plusOf_lists`, `plusOf_nil_list`, `plusOf_list_lit`), `nil` for a sum no leaf holds, and itself, waiting, for operands it does not take; a bound written over terms what `bndOf` makes, the bound itself once each argument's normal form names an end (`Val.boundEnd?`), the atom that admits nothing (`Val.nothing`) for a written `nil` (`Val.isVoid`) or an argument outside its domain (`Val.noEnd`), a `neq` over both numbers and strings and a `mulof` over a string among them, refused for a choice still to make (`Val.choiceLeft`), a choice settled to one arm read as that arm (`Val.soleArm`), and itself, waiting, until each argument settles; a `join` what `joinOf` makes, the members' texts joined, an error for a member with no text, a separator that is no string or a value that is no bag, and itself, waiting, where a member or the separator is not settled; a `pick` and a `sort` what `pickOf` and `sortOf` make, never waiting, the list of what a projector reads in each member (`Val.project?`, a key in a map member and an index in a list member) and the members ordered by the keys it reads, by exact value, by code point or in a scalar type's order on texts (`sortLt`, `sortable`), equal keys in their order (`sortLe`), and an error for a member that lacks what the projector names, keys of no one order, two neighbours the type's order does not place (`sortPlaced`), or an argument outside the function's domain; an `at` what `atOf` makes, the member its keys name, each step read as a path reads it (`Decls.atData`, `Val.atStep`, `Decls.atSteps`): a map's member under the key a string is or an integer's digits write, a list's element at the position an integer is, counted from the end where it is negative, or a string spells in canonical decimal (`indexOf?`), among the elements that carry no mark of their own, a marked member read, and the member copied as a reference copies it, its identity and marks cleared and sealed where it is a definition's or inside one, an error for a step that names nothing or a key that is no string and no integer, and absence under a `maybe` whose argument it is where a step or its data names nothing (`atMissD`, `Decls.atMisses`, ruling 2 of C1); an `upper` and a `lower` what `caseOf` makes, the run of code points a range selects (`caseSpan`) converted by the host's case conversion, or a number rounded in its own leaf (`Number.round`); a `translate` what `translateOf` makes, each code point its sets name written by its last naming (`expandSet`, `translateChar`); an `esc` and a `usc` what `escOf` makes, the text written in a convention of `Aontu/Text.lean` or read back out of it; a `path` what `pathOf` makes, the address a string's text spells or the path value it's handed; a scalar type's call what `typedOf` makes of its argument read by value, a string its grammar reads the value of its canonical text (`Host.canonOf`), a value of the type itself, any other value, a text the grammar refuses and one the type makes no value of `nil`, a kind or a disjunction waiting, and no argument the type's kind, and the second argument only `bytes` takes (`Fn.takes`), the name of the encoding its text is read in, read first, so that a name that is no encoding is `nil` whatever the text (`typedRead`, decision 155); an `encode` of a value of `bytes` its bytes written in the encoding named (`encodeOf`, `Val.bytes?`); an `abnf` and a `parse` what `abnfOf` and `parseOf` make, a grammar's source where it compiles and the tree its parse of a string builds, as data; a `super` its argument's parent type, `Val.super` read before the normal form, so that a preference reads as its default; a `pref` what `Val.prefer` makes of its argument read before the normal form, so that a preference stays one, each scalar literal a preference and each preference a rank weaker, member by member, a leaf or a preference under a rider preferred whole, and itself, waiting, on a path not read yet or a call that waits, where it stands as its argument does; a `relate` the relation kind, `relKind`, an address or a list or map of relation kinds declared under `relName`, which no document can write, its template met into each target where the definition reads the document; a graph atom, `acyclic()` or `inverse(k)`, absence carrying the atom, so that it rides the value it meets and changes nothing in it, and an `inverse` whose argument is no name (`isRelName`, `inverseOf`) `nil`; a `split` what `splitOf` makes, the fields a literal separator cuts a string into (`splitText`), or a pattern's matches do (`Host.cut`); a `rep` what `repOf` makes, the text with each match replaced (`replaceMatches`); a `nom` what `nomOf` makes, the name in one spelling or the sealed map of all nine; each argument of those calls on text read as a call reads an operand, a default as its value (`Val.text?`); a component's call what `cmpOf` makes, the sealed node of its name, its props and its children, as one table of the props each admits and the components each holds says (`Cmp.props`, `Cmp.kids`); neither waits, so a call handed a pattern reads to a term the checker can read (`resolveD_expandF_split`, `resolveD_expandF_rep`); `least` and `greatest` over a bag of one scalar type's values the first written of the least or the greatest in its order on texts (`typedFold?`, `typedExtreme`), a bag that mixes kinds or holds a member the order does not place with that one refused; and any other call the number `callValue` computes, a fold from the members of its one bag that the output would hold (`Val.members`) and any other function from its arguments, each a number in its normal form; `Val.filled`, a map's declarations of a key read as one meet in the order they're written (`joinFields`), a `+` over two lists joined, and a spread's template without the marks written around it; `Val.freeHole`, whether a term holds a hole that nothing binds where it's written, a name whose body holds one among them (`Decls.holeNames`), which `Decls.illFormedR` reads as an `error` (ruling 34), and `Val.outerFree`, an `outer(n)` that names no generator, a name whose body holds one among them (`Decls.outerNames`), and `Val.badIndex`, an `index` whose level isn't written as an integer, each an `error` too (rulings 90 and 91); and `Decls.readR`, how a document reads, from the top, and `Decls.readU`, the root a path reads, its keys as written, and each selection, call, generator and `filter` that computes with one as written too (`Val.holdsKey`), with `selectArm_first`, `selectArm_next`, `selectArm_default`, `resolveD_filter_list` and `resolveD_filter_scalar`, and of the folds `Number.least_mem`, `Number.least_lowest`, `Number.greatest_mem` and `Number.greatest_highest`; `Vet`, the verdict `vet` gives under a mode: `error` for an `ident()` out of its place, read in the text, a body no reference reads included (`Decls.identMisplaced`), and for a schema whose normal form, staged, holds a `nil` outside a spread, a preference clash, a lone preference whose own value no longer stands (`loneFails`), or a call the reading could not make, a conflict the meet finds in a container whose members it reads read as `nil` (`Val.staged`, `meetClash`: a size's upper half against the members' count, two members alike under `unique`, and more members than `contains` counts), `invalid` where the meet with the data is dead once staged or refuses, read whole, the value it gives with its trials and sizes unread (`Val.untried`, `RefusedAt`), `valid` where it singles out a value, and without the fill where the data is an instance too, `incomplete` otherwise; `vet` computes it beside `vet_iff`, and beside `vet_error_iff` the `error` class alone, whatever the checker can read; the theorems `vet_strict_valid_instance`, `vet_valid_filled` and `vet_invalid_refuses`; and `VetText`, the verdict on data as written (`DataText`), `invalid` where the mode reads a number the data writes as no number, which `vetText` computes beside `vetText_iff` |
-| `Aontu/Trial.lean` | the trial schemas as theorems: `judge_must_iff_nof`, that `must(c, m)` asks what `nof(1, c)` asks; `judge_nof_zero`, that `nof(0, c)` is the complement of `c`, JSON Schema's `not`; and `judge_when_iff` and `when_nil_refuses`, that a conditional holds a value to the branch its condition picks, an `else` not written reading as `any`, and that `when(c, nil)` refuses every value `c` admits; and `judge_contains_empty` and `contains_refuses_scalar`, that `contains(c, n)` over an empty list judges as `n` judges `0`, and that a scalar, which has no members, is refused; and `rest_admits_scalar` and `rest_nil_closes`, that `rest` admits a scalar and that `rest(nil)` with no cover admits a container only where it has no members |
-| `Aontu/Check.lean` | `checkWith`, the checker with a hook for names, beside `checkWith_judge` and `checkWith_iff`, the theorems that make its answer the definition's judgement, `true` admission and `false` refusal, on every value that reads no pattern and no format but one a scalar type reads, its grammar or an encoding of `bytes` (`judge_formatTyped`), given a hook whose answers are judgements where it is asked (`HookOk`); `check`, the checker with no hook, beside `check_iff` on every checkable value, one that reads no alias, no path, no pattern and no format but one a scalar type reads; `checkSuper`, which judges by the parent type, beside `checkSuper_iff`; `Data.wf`, which decides that a Lean `Data` is a value, beside `Data.wf_iff`; and `Data.same`, which decides `Data.Same`, beside `Data.same_iff` |
-| `Aontu/Tour.lean` | the examples [`docs/tutorial-definition.md`](../docs/tutorial-definition.md) walks through, each proved, and each a transcript on that page too |
-| `Aontu/Axioms.lean` | the axiom gate: `#print axioms` on the named theorems, held by `#guard_msgs` to `propext` and `Quot.sound`, and a check of every theorem of the definition, which fails the build at one that rests on an axiom beyond the two |
-| `Oracle/Print.lean` | the oracle's printer, from values and data to the text both CLIs read, a scalar type's value as the call that makes it; no part of the definition |
-| `Oracle.lean`, `Oracle/*.lean` | the executable, its `main` in `Oracle.lean` and its cases in one module per area under `Oracle/`, which build side by side, with the helpers and printers they share in `Oracle/Base.lean`, `cellText` among them, which writes a source or an expected value as a cell of a row, each backslash doubled, since the runners expand escapes in a cell before they read it: every value of the fragment up to one meet (600) against 24 instances, 14,400 `verdict` rows, each with the verdict `check` gives, which `verdict_exact` makes the definition's, and the words `map` and `list` in 13 values against the same instances, 312 rows, which `kind_verdict_exact` makes the definition's; and, as `oracle bounds`, the second fragment, the bounds beyond `min`, `max`, and `mulof` (115 values) against 30 instances, 3,450 rows, which `bound_verdict_exact` makes the definition's; and, as `oracle choice`, the third, `\|` and `*` over scalars, kinds, bounds, and sealed lists (52 values) against 22 instances, 1,144 rows, which `choice_verdict_exact` makes the definition's; as `oracle gen`, the fourth, what evaluation singles out, `gens` rows which `gen_output_exact` makes the definition's, and the `canon` rows of the records riders leave on one value, 35 documents, each with the canon `Val.recordOf` and `Record.layers` give; as `oracle verdict`, the fifth, the verdicts of 57 cases in the three modes, which `vet_verdict_exact` makes the definition's, then the sizes met with container literals (`len_verdict_exact`) and the marks (`mark_verdict_exact`); as `oracle alias`, the sixth, 70 documents with declarations in the three modes, recursive names among them, 210 rows, which `alias_verdict_exact` makes the definition's; as `oracle paths`, the seventh, 60 documents with paths in the three modes, 180 rows, which `path_verdict_exact` makes the definition's; as `oracle trials`, the eighth, 65 documents with trial schemas inside values in the three modes, 195 rows, which `trial_verdict_exact` makes the definition's; and as `oracle subsume`, the ninth, the order between 58 values pairwise, 3,265 `subsumption` rows under the `values` profile, each the answers the contract allows, which `subsume_rows_exact` makes the definition's, and 60 rows more for `map` and `list` against 16 values, which `kind_subsume_rows_exact` makes the definition's; as `oracle subsumedocs`, the tenth, 20 documents with declarations compared pairwise, each read under its own declarations, 310 `subsumption` rows, decided by `leDecD` or refuted by an instance, which `subsume_doc_rows_exact` makes the definition's, their other 90 pairs, decided by `leCoD` or refuted by an instance, which `subsume_doc_co_rows_exact` makes the definition's, and 16 recursions compared pairwise through their names, 256 rows, which `subsume_rec_rows_exact` makes the definition's; and as `oracle forms`, no rows but `forms.tsv`, the spelling of every form of the syntax, each call's held to the printer first. `Oracle/ScalarTypes.lean` writes the rows of `semver` (decision 137): its meets with every other kind in rows st0 on of `def-fragment.tsv`, its order in rows sb0 on of `def-bounds.tsv`, its output in rows sg0 on of `def-gen.tsv`, its schemas against data in rows sv0 on of `def-verdict.tsv`, the order between its terms in rows st0 on of `def-subsume.tsv`, and its call and the calls that read it in rows sc0 and st0 on of `def-call.tsv`, each made the definition's by its theorem (`typed_call_verdict_exact` and the rest); and those of `date`, `time`, `datetime` and `duration` (decisions 152 and 153): their calls in rows tc0 on and the calls that read their values in rows tx0 on of `def-call.tsv`, their meets with the other kinds and the formats of their grammars in rows tk0 on of `def-fragment.tsv`, the order of `duration` in rows tb0 on and the orders of the others in rows tm0 on of `def-bounds.tsv`, their output in rows tg0 on of `def-gen.tsv`, and the order between the terms of `duration` in rows ts0 on of `def-subsume.tsv`, each made the definition's by its theorem (`dt_call_verdict_exact` and the rest). `Oracle/Identifiers.lean` writes those of `uuid`, `uri`, `ipv4`, `ipv6`, `email` and `bytes` and of a kind where a call takes a name (decisions 154 to 156): the calls of the five identifiers in rows ic0 on and the calls that read their values in rows ix0 on, the calls of `bytes` in rows bc0 on and the calls that read its values in rows bx0 on, and a kind where a call takes a name in rows nk0 on of `def-call.tsv`, their meets with the other kinds and the formats of their grammars and encodings in rows ik0 and bk0 on of `def-fragment.tsv`, their orders in rows ib0 and bb0 on of `def-bounds.tsv`, their output in rows ig0 on of `def-gen.tsv`, and the order between their terms and `len` in rows is0 on of `def-subsume.tsv`, each made the definition's by its theorem (`ident_call_verdict_exact` and the rest). `Oracle/PathsAnnotation.lean`, which writes the output annotation's rows, writes those of a scalar type's value too (decision 138): a value of each type, in `typedOptionVals`, met with `case` and `empty` at each value a string takes, the schema's error, and with `custom`, which every type takes, in rows ant0 on of `def-path.tsv`, made the definition's by `typed_option_verdict_exact` |
-| `ledger.tsv` | the rows the ports do not answer as the definition does, each with its cause and which side moves; both runners read it by name |
-| `forms.tsv` | every form of the definition's syntax with its spelling as the oracle's printer writes it, a word, the name of a call, or a mark of the grammar, generated by `oracle forms`; the check that the JSON Schema importer writes only forms of the definition, `ts/test/jsonschema-forms.test.ts` and `go/jsonschema_forms_test.go`, reads it |
-| `forms-outside.tsv` | a form the importer writes that the definition lacks, on its decision in the design note, of which there is none now: the file is empty and bounded at zero; the same check requires each row still written, so a form that enters the definition leaves the file |
-| `tools/differential.py` | runs the rows through both CLIs and writes every disagreement by name, the material of the ledger |
-| `HANDOVER.md` | where the work on the rulings stood on 2026-12-17, for the session that takes it on: a snapshot, which this page and the design note outlive |
-| `../ts/scripts/subsume-rows.cjs` | writes `Oracle/SubsumeRowCases.lean`, through `defterm.cjs`: the documents of `test/spec/subsume.tsv` the definition reads, as its terms, from which `lake exe oracle subsumerows` writes `test/spec/def-subsume-rows.tsv`, the answers each row's profile allows; `ts/test/subsume-contract.test.ts` and `go/subsume_contract_test.go` fail where a golden isn't one of them, and the first where the committed cases aren't the rows as they read now |
+| [`Data`](Aontu/Data.lean) | numbers and their four leaves, scalar-type names, addresses, and the data |
+| [`Host`](Aontu/Host.lean) | the names of the functions, and what is cited from other standards |
+| [`Syntax`](Aontu/Syntax.lean) | terms, files and documents, argument counts, and what reading a text settles |
+| [`Atom`](Aontu/Atom.lean) | the constraints on one datum, and what each holds of |
+| [`Answer`](Aontu/Answer.lean) | what the functions on values answer |
+| [`Judgement`](Aontu/Judgement.lean) | places, alternatives and claims |
+| [`Conjunction`](Aontu/Conjunction.lean) | `&` and `\|`, and what a place admits |
+| [`Container`](Aontu/Container.lean) | maps, lists, optional keys and spreads |
+| [`Call`](Aontu/Call.lean) | how a call comes by the values of its arguments |
+| [`Preference`](Aontu/Preference.lean) | defaults, parent types, and what a place settles on |
+| [`Reference`](Aontu/Reference.lean) | names, paths, variables, loads, and the calls that read a place |
+| [`Seal`](Aontu/Seal.lean) | `close` and `open` |
+| [`Mark`](Aontu/Mark.lean) | `type`, `hide`, `copy`, `move` and the annotations |
+| [`Trial`](Aontu/Trial.lean) | `len`, `must`, `nof`, `when`, `contains` and `rest` |
+| [`Generator`](Aontu/Generator.lean) | `match`, `filter`, `each`, `pack`, `apply`, `emit`, `at` and `maybe` |
+| [`Generation`](Aontu/Generation.lean) | what a place comes to: a value, nothing, or no member |
+| [`Meaning`](Aontu/Meaning.lean) | the one judgement, and a table of what each form can read as |
+| [`Document`](Aontu/Document.lean) | when a document can be used, its links and declared relations, and its output |
+| [`Order`](Aontu/Order.lean) | when one document is an instance of another, and what `subsume` may answer |
+| [`Vet`](Aontu/Vet.lean) | the verdict on data, and what an implementation may answer |
+| [`Examples`](Aontu/Examples.lean) | eight documents, each with a proof of what the rules derive |
 
-The rows live in the fourteen `def-` files of `test/spec/`, `def-alias.tsv`
-to `def-verdict.tsv`, under the `verdict`, `gens`, `subsumption`, and `canon`
-modes of the shared format, where both ports' spec runners run them as they run every row;
-nothing here is needed at test time. A `verdict` row runs
-`aontu vet` on data written in aontu, whose literals name their leaf,
-so the default reading gives each number the leaf the oracle means:
-`0d1.5` is a big decimal, and `1.5` would be a float. No term the
-oracle builds holds a literal or a default, so the schema supplies no
-member for `--no-fill` to refuse. Core Lean only: no library, no
-network.
+## What it cites
 
-## What it does not yet hold
+[`Host.lean`](Aontu/Host.lean) names what the language takes from
+elsewhere and the text that fixes it: regular expressions, formats and
+grammars, letter case, the text of a number, the texts and orders of the
+scalar types, and the file a load names. The rules take these as given.
 
-None of these has a rule here, so the definition says nothing about
-it. Each waits on a later phase of the plan, on a ruling of its §7
-not yet built, or, where neither owns it, on the issue that tracks it:
+Two groups of functions are cited to the reference rather than stated:
 
-- the mark of a parent type across a meet of three terms: read
-  through a path, `*1 & **5 & max(3)` loses it, so `+` waits there,
-  where both ports compute (#1116);
-- a written alternative met with a weaker lone default,
-  `(*1 | integer) & **1`: it reads as a parent type here, so a call
-  computes and an arm drops it, where both ports keep the arm the
-  document wrote (#1117);
-- an argument no ruling names yet over a default a meet folds away: a
-  bound, `sort`'s key and direction, a `pack` key and a component's
-  spec are refused here over `*2 & (2 | string)`, where both ports
-  compute (#1173);
-- `parse(g)` alone over a grammar that is a choice, a kind or no
-  string, an `error` here, where both ports wait (#1174);
-- a path value under `join`: a member waits here, where both ports
-  read it as `+` does, and a path as the separator waits here, where
-  both ports refuse it (#1178);
-- a pattern met with a kind or with itself as `split`'s separator, and
-  an acronym list met with `list`, `nom("user id", ["ID"] & list)`:
-  refused here, where both ports read them (#1175);
-- a list shorter than a list arm, `x: [integer, integer] | string`
-  against `[1]`, which reads here as data still to complete, where both
-  ports refuse the arm (#1121);
-- a copy in or into a template that ruling 106 doesn't reach yet: a
-  path to a member a generator made whose template reads its own place,
-  a definition used in a template, a path inside one instance to a
-  sibling that reads its own place, and a spread that is a bare path or
-  name to a map that holds a `key()` (#1137);
-- a call over a `match` the data decides, written in place or reading
-  a path into its place, an `error` here whatever the data is, where
-  both ports wait and make the call once the data settles the `match`
-  (#1203);
-- a `+` of two maps, which a path into reads as naming nothing here,
-  where both ports wait for it (#1204);
-- a path cycle through a place that holds a `match` the data decides,
-  whose reading here doesn't finish, where both ports report the cycle
-  (#1206);
-- a `filter` inside a lone default, whose condition both ports report
-  where the definition lets it be (#1143);
-- a preference that reads what a `match` places, in the result taken
-  or from a member beside it, which the definition reads as at a
-  member and both ports judge `invalid` with `ref`, or `incomplete`
-  (#1213);
-- a lone preference over a path to another, `x: {a: *.b, b: *"q"}`,
-  `incomplete` here, where both ports take the inner default (#1212);
-- a path in a check's argument that leads below the check's own place,
-  outside `when` and `nof`: in `contains` and `rest`, in a check inside
-  a lone default, in an arm or a spread's template, and under `maybe`
-  beside a value, each an `error` or `invalid` in the definition where
-  both ports wait (#1146);
-- a selection that stands in a template, a spread's or a generator's,
-  with a generator in one of its results: the definition reads no
-  relative path of that generator's template, an `error` whichever
-  result is taken, where both ports read the result taken at each
-  instance and the others not at all (#1194);
-- a spread that is a bare path or a name in a `match` result, which the
-  definition holds to naming something, as all three do outside a
-  selection, and neither port does (#1195);
-- a hidden member that holds a `match` or an operation waiting on a
-  kind, `t: hide({k: integer, m: match(.k, 1, 2, 3)})`, which is
-  `valid` here and `incomplete` in both ports (#1197);
-- an `emit` whose second argument writes a relative path, in a `match`
-  result not taken, which reads as a table's here and has to name
-  something in both ports, and a generator under an operation whose
-  path names nothing, an `error` here where both ports wait (#1198);
-- a link written alone, `relate({a: ..zz})` or `relate({a: $.zz})`,
-  whose template's paths both ports read where the link stands and the
-  definition at its target, the absolute one wherever it stands
-  (#1148);
-- a path with a variable step in a `match` result not taken, which the
-  definition binds and holds to naming something and both ports leave
-  unread (#1149);
-- a bare `open()` or a bare `close()` inside the argument of a call
-  whose value doesn't hold it, as `copy`, `super` and `pref` hold
-  theirs, or inside a trial, a selection's result or a link's template,
-  which P2 doesn't read yet, so it reads as `any`;
-- a bare `close()` beside a call whose value is a choice,
-  `copy({x: 1} | {y: 2})`, which reads unsealed, where both ports seal
-  each arm; and a `copy` of a value held open under a seal,
-  `copy(open(v))` beside a bare `close()` and a `copy` of a path to
-  such a value at the sealed place, beneath it or inside `close(v)`,
-  where the seal stops at the `open()` and both ports seal the plain
-  copy (#1128);
-- a `match` that reads its own place: beside `len` or a kind, and
-  through a path's copy of a sealed place, it is invalid here where
-  both ports admit the value; inside `close(v)` both ports wait where
-  the definition answers; generation here doesn't write the arm a
-  scrutinee the schema gives selects; and a path from elsewhere into
-  its place names nothing here, an `error`, and the `match` alone is
-  `invalid` before the data gives its scrutinee, where both ports wait
-  (#1183);
-- a seal the value of `pref` or `super` keeps, under a bare `open()`
-  or `open(v)`: `v: open() & pref(close({x: 1})) & {y: 2}` is an error
-  here, as is `pref(open() & %T)` over a sealed `%T`, where both ports
-  lift the seal, as the definition does for the same preference written
-  with `*` (#1156);
-- a copy of a place that separate statements give a bare `close()` and
-  a bare `open()`, `t: close() & {x: 1}` beside `t: open()`: the place
-  is sealed in all three, and a path or a name that copies it copies it
-  open here, where both ports copy it sealed (#1157);
-- a member a sealed map declares, which its spread's template reaches,
-  under `open()`: P2 keeps the seal the template writes on every member
-  it reaches, where both ports lift it on a member the map declares and
-  keep it on one the data adds;
-- a member a sealed map or list declares beside a spread, which the
-  reader seals as it is written, before the template reaches it, so
-  that one with fewer keys than the template is an error, where both
-  ports give it the template's keys and seal it then (#1123);
-- a list's template that reads its member's key, by `key(0)` or a
-  `match` over it, inside a name's body, where the name arrives under
-  `close()`: the copies of the template that stand at the members
-  carry no seal here, so a member takes a key the template doesn't
-  declare, where both ports seal it, as the definition does for the
-  same body written in place (#1169);
-- a template that is a conflict in itself beside a template written
-  `any`, `[&: any] & [&: integer & string]`, or beside one that reads
-  its member's place, which the reading leaves as `any`: the conflict
-  is read here only against an element, where both ports meet the two
-  templates and refuse the schema (#1218);
-- two sizes no length meets, `len(1) & len(2)`, which the meet leaves
-  as written, so a list is `invalid` here and two templates that hold
-  them meet with no conflict, where both ports refuse the schema with
-  `constraint` (#1219);
-- a list's template that is a relative path to a key, `[&: .x]`: the
-  schema's `error` here, as a map's is in all three, where both ports
-  admit the list with no element and refuse an element with `no_path`
-  (#1220);
-- a link beside `unique()` or `len()`, which the meet leaves as
-  written: `Val.edges` reads no edge from it in the form `outputG`
-  judges, where both ports write one (#1132);
-- a selection inside a recursive name's body whose scrutinee or source
-  the body leaves open, `v: match(.kind, ...)` beside `kind: string`,
-  which the definition reads with the data at each use the data
-  reaches, while the body at its own place keeps it waiting, a term the
-  checker can't read, so no theorem ties that verdict to `VetP` yet and
-  no generated row holds it (#403); rows of `test/spec/recursion.tsv`
-  hold both ports to the definition's answers for a `match` and an
-  `each` at the first three levels;
-- a clash between two defaults of one rank that a later meet makes, by
-  emptying their meet while each still meets an arm of the other side,
-  which stands inside the arm their meet held, as that arm's own, so
-  the verdict drops the arm, where ruling 41 makes the clash the
-  disjunction's (decision 43);
-- the parent arm of a lone preference whose value is a copy of a place
-  that writes relative paths, `x: *$.y` with `y: {a: integer, b: .a}`,
-  which lifts what the data writes at `y`, since the copy meets it where
-  the preference stands (`Decls.placed`), where ruling 40 lifts what the
-  value reads as before any data; both ports lift the data too (P9);
-- a path into a generator's output, which both ports read with the
-  keys the generator wrote, where any other path rereads them where it
-  lands (decision 22);
-- a path to a `filter` whose condition holds a key, which leaves the
-  `filter` in the path's declaration, a body the checker can't read,
-  so that a literal meeting a term under it stays undecided (P9);
-- a `move` of a list's element, which the definition marks where it
-  stands and `vet` reads at its position, as both ports' `vet` does,
-  where both ports drop the element from the output, so the output
-  fails `vet` against its own document, which #668 tracks;
-- a path reference inside its own place, a recursion, which P9 reads
-  where the place writes its relative paths, where ruling 26 reads them
-  where the copy stands;
-- `neq` beside a path value: the definition's `neq` takes numbers and
-  strings as its ends, so it states no `neq(path($.a))`, which both
-  ports hold with the other string constraints (decision 23), and its
-  `neq("$.a")` admits no address, where both ports read a string end as
-  never an address, so that `neq("$.a") & path($.a)` generates `"$.a"`;
-- the order on a document that writes a path, or whose reading leaves a
-  call, a `key(n)` or a link: `LeD` reads a document as `Decls.readR`
-  does and not as `vetP` does, so the subsume differential, which reads
-  199 of the 201 `subsume` rows of `test/spec/subsume.tsv` and answers
-  127, gives the 18 such rows no answer (`rowPlain` in
-  `Oracle/SubsumeRows.lean`); 52 more have none because the order
-  decides neither way, 44 of them rows where both ports commit to an
-  answer: 21 the order doesn't show to hold, 12 where the checker doesn't
-  read a side, a pattern or a format among them, and 11 no instance it
-  tries tells apart; and the two rows read at a place, with `at`, aren't
-  read;
-- the proof that the verdict is independent of the order a document is
-  written in: `Val.Reordered.judge` proves it of what a
-  document admits, and `OrderIndependent` states it of any reading, but
-  `vetP` reads a document through its normal form, its paths and its
-  links, and that it meets the contract is checked by evaluation on the
-  rows `od0` on (`order_verdicts_agree`) and `mp0` on, and not yet
-  proved.
+- The functions that rewrite text: [`esc`, `usc`, `rep` and
+  `split`](../docs/reference-language.md#text-esc-usc-rep-split),
+  [`encode` and `decode`](../docs/reference-language.md#encodings-encode-and-decode),
+  `nom`, `translate` and `abnf`.
+- [The components](../docs/reference-generation.md#the-components), from
+  `project` to `listitems`.
 
-The rest of the language waits on phases P9 to P12 of the plan: the
-rest of generation with `emit`, a named table that names itself over a
-selection the data alone supplies, deeper than the document's own turns
-reach (P9); the text extensions a calling program adds (P10); links and
-relations (P11); and the shaping of a grammar's tree by its
-annotations, stated over a raw parse the host supplies (P12).
+## What it does not cover
+
+These belong to the pages named, and no rule here speaks of them:
+
+| Subject | Where it is stated |
+|---|---|
+| How a text is read as terms: spelling, precedence, layout | [Lexical structure](../docs/reference-language.md#lexical-structure), [Operator precedence](../docs/reference-language.md#operator-precedence), [Grammar reference](../docs/reference-grammar.md) |
+| Canonical and formatted text | [Canonical form](../docs/reference-language.md#canonical-form), [The formatted form](../docs/reference-language.md#the-formatted-form) |
+| How a value is written out, with the options of `gen` | [Output options](../docs/reference-language.md#output-options-gen) |
+| Error codes and messages: a document is an error here, or it is not | [Errors reference](../docs/reference-errors.md) |
+| Budgets, and what an evaluation costs | [Trust](../docs/trust.md) |
+| Where a load looks for its file, and packages | [Source loading](../docs/reference-language.md#source-loading-), [Packages reference](../docs/reference-packages.md) |
+| The language version, and how an older file is translated | [The language version](../docs/reference-language.md#the-language-version-aontu) |
+| The commands, except the verdicts of `vet` (with `--partial`, `--no-fill` and `--exact-numbers`) and of `subsume` | [API reference](../docs/reference-api.md) |
+
+Some corner cases of what it does cover have no rule either. The openings
+of `Reference`, `Mark`, `Trial`, `Generator` and `Document` name many of
+them, and those of `Reference`, `Generator` and `Document` name documents
+that the rules answer otherwise than the reference does. Those are gaps in
+the specification, and there the reference holds.
+
+These are intended and not proved: that a claim has one answer, and that
+`a & b` is the greatest term below both of its sides
+([`Order.lean`](Aontu/Order.lean) says where it is not). The examples
+prove no `Output` and no `Vet`, and the rows below do.
+
+## How the engines are held to it
+
+Both engines have to pass every row of [`test/spec/`](../test/spec/), about
+73,000 of them. Two things link those rows to the specification. Neither
+runs it.
+
+### What a checked row proves
+
+A *checked row* is also a theorem of the conformance library,
+[`Conformance/`](Conformance/), which says of the specification what the row
+says of an engine:
+
+```lean
+theorem «pref.tsv:default-str» :
+    Outputs H (doc [] (.map [("a", false, .or [(1, .lit (.str "green")), (0, .kind .string)])] none))
+      (.map [("a", .str "green")]) := by ...
+```
+
+Lean's kernel checks its proof, so the rules give this document the answer
+that both engines give it, whatever host `H` is. The proof is found by a
+search that reads the rules backwards, or is written by hand. The search
+computes no answer: one it cannot find leaves the row unchecked. The
+specification does not import the library.
+
+281 rows are checked, from 53 files:
+
+| Statement | Rows | What it says |
+|---|---|---|
+| `Outputs` | 143 | the document outputs this value |
+| `Fails` | 71 | it outputs nothing |
+| `Vet` | 55 | `vet` gives this verdict on the data |
+| `Rejects` | 12 | `vet` doesn't answer `valid` |
+
+[`conformance.cjs`](../ts/scripts/conformance.cjs) writes the statement
+from the row, and `ts/test/conformance.test.ts` refuses a theorem that no
+longer says what its row does. That script and the parser it calls are
+trusted: if one of them misreads a row, the theorem is of another document.
+[`Claim.lean`](Conformance/Claim.lean) defines the statements.
+
+### What a tag asserts
+
+A tag names the rules that a row, or a block of rows, exercises
+([rule tags](../docs/shared-spec.md#rule-tags)). [`rules.tsv`](rules.tsv)
+lists the 506 rules, 451 of them tagged, and [`untagged.tsv`](untagged.tsv)
+lists the other 55. That list may only shrink. Both suites refuse a tag that
+names no rule, and an untagged rule that is not listed.
+
+A checked row is tagged with the rules its proof uses, where the proof
+tells which those are. Every other tag is a person's reading of the rows,
+and proves nothing. Proofs give the tags of 66 rules, and only a reading
+backs those of the other 385. No test stops an edit that takes out a
+tag given by reading, or a theorem with its tags, and lists the rules as
+untagged: review has to.
+
+### What neither shows
+
+- **That the rules give no second answer.** An `Outputs` or `Vet` theorem
+  proves that the row's answer is one the rules give. That it is the only
+  one is not proved. `Fails` and `Rejects` do rule the other answers out.
+- **That an engine conforms.** An engine is held to the rows it runs, and
+  the rows that are not checked bind the engines alone.
+- **That every premise of a rule is tried.** A tagged rule has a row about
+  it, and may still be wrong in a case no row has.
+- **Which error a document is.** A checked `err` row says that nothing is
+  output, and an engine's code and message are outside the specification.
+
+### Where they disagree
+
+Where both engines and a rule disagree, a person has to say which has the
+defect. The row stays unchecked until then. These are known:
+
+| Document | Both engines | The specification |
+|---|---|---|
+| `x: each({web: {p: *80 \| integer}}, _ & {p: 1})` | `{"x": [{"p": 1}]}` | an error: the template gets a `p` fixed at `80` |
+| `a?: {x: 1, y: any}` | `{"a": {"x": 1}}` | `{}`: an optional map with a member that has no value is left out whole |
+| `type(1) & number`, and six like it, as a whole document | `null` | `1`, as the language reference says |
+| `dep: relate() & path(..a)` | an error, as the language reference says | `{"dep": "..a"}` |
+| `x: maybe(1 + $.zz)` | `{}` | an error: `maybe` forgives no `+` |
+| `y: $.x.a` beside `x: $.k + 1` and `k: integer`, under `vet` | an error, as the language reference says | incomplete: `y` waits with `x` |
+
+The last two come from reading the rules, and no proof backs them yet.
 
 ## Build and run
 
-The toolchain is pinned in `lean-toolchain`: Lean 4.24.1, the newest
-release whose oracle loads on macOS 26 and whose strings keep every
-proof constructive. With `lean` and `lake` from that release
-on `PATH`:
-
-```sh
-make spec                                   # every proof, the rows regenerated, the committed copy diffed
-cd spec && lake build                       # the proofs alone
-cd spec && lake exe oracle > ../test/spec/def-fragment.tsv
-cd spec && lake exe oracle bounds > ../test/spec/def-bounds.tsv
-cd spec && lake exe oracle choice > ../test/spec/def-choice.tsv
-cd spec && lake exe oracle gen > ../test/spec/def-gen.tsv
-cd spec && lake exe oracle verdict > ../test/spec/def-verdict.tsv
-cd spec && lake exe oracle alias > ../test/spec/def-alias.tsv
-cd spec && lake exe oracle paths > ../test/spec/def-path.tsv
-cd spec && lake exe oracle trials > ../test/spec/def-trial.tsv
-cd spec && lake exe oracle custom > ../test/spec/def-custom.tsv
-cd spec && lake exe oracle gaps > ../test/spec/def-gaps.tsv
-python3 -I tools/differential.py ../test/spec/def-fragment.tsv <workdir> <go-cli> <ts-cli-js>
-```
-
-`lake build` ends with no `sorry`, and no theorem rests on an
-axiom beyond `propext` and `Quot.sound`: none uses `Classical.choice`,
-so every proof is constructive, and `Aontu/Axioms.lean` fails the
-build if one comes to, whether the pages name it or not. The rows are a committed generated copy: `make spec` fails when the committed file differs from a fresh
-one, as the coverage job does for `ts/dist`. CI runs `make spec` as
-`build.yml`'s `spec` job, which fetches the Lean release by hash.
-
-## What is trusted
-
-The relations are the definition and prove nothing about themselves.
-Everything executable in it is admitted only beside a proof, `check`
-by `check_iff`, which reads its `true` as admission and its `false` as
-refusal, and `Data.wf` by `Data.wf_iff`, but one function: the
-decimal a float shows, `Float.shortest`, is part of the definition
-itself. No theorem states what makes a decimal the shortest; the
-function matches the shortest rendering of JavaScript and of Go on
-6,381 doubles, normal, subnormal, and extreme. Two predicates are not
-stated at all: which strings a pattern matches and which a format
-reads are the opaque `host`'s, so a theorem about `re` or `format`
-holds whatever they are, and `check` answers neither. The one piece
-trusted without proof is the oracle's printer, `Oracle/Print.lean`,
-which turns the abstract syntax into the text the CLIs read, and spells a sealed container as `close(…)` only where no open container sits beneath it, a reference or a path counting as one, since `close()` seals every level. It is no part of the
-definition: that a port reads the printed text as the value printed is
-a claim about the port's reader, which the rows test and no theorem
-makes. It spells what the published grammar spells, prints only the
-forms the oracle writes, and is reviewed as the definition is.
+`make spec`, or `cd spec && lake build --wfail`, checks that every
+statement is well formed and every proof is complete, with the Lean
+release that [`lean-toolchain`](lean-toolchain) names. `make spec` then
+writes the list of the rules and the lists of checked rows from what Lean
+has read, and fails where one that is committed was out of date.

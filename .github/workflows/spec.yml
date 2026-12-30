@@ -1,17 +1,16 @@
-# THE DEFINITION (spec/, docs/design/DEFINITION.0.md). Every proof is
-# checked, the rows the definition writes into test/spec/ are
-# regenerated, and the committed copy must be the fresh one, as the
-# happy path holds ts/dist to its build; the ports' own jobs run the
-# rows. The Lean release is fetched by hash rather than through elan,
-# whose self-update check does not pass every proxy.
+# THE SPECIFICATION (spec/). Both libraries are built, every proof is
+# checked, and the committed lists of rules and checked rows must be the
+# fresh ones; the ports' own jobs run the rows. The Lean release is
+# fetched by hash rather than through elan, whose self-update check does
+# not pass every proxy.
 #
 # It runs in the daily run, through workflow_call, and by hand; not on
 # a push or a pull request, since a cold build passes the five-minute
-# budget a pull request is held to. `make spec` runs it
-# locally. The build directory is cached on the sources' hash, with the newest cache
+# budget a pull request is held to. `make spec` runs it locally. The
+# build directory is cached on the sources' hash, with the newest cache
 # restored when none matches, so a change to one file rebuilds that
-# file's dependants rather than the whole definition, which takes three
-# minutes cold.
+# file's dependants rather than everything, which takes ten minutes
+# cold.
 
 name: spec
 
@@ -21,7 +20,7 @@ on:
 
 jobs:
   spec:
-    name: The definition (spec/)
+    name: The specification (spec/)
     timeout-minutes: 45
     runs-on: ubuntu-latest
     steps:
