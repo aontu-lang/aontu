@@ -978,7 +978,7 @@ read a list of at most 10 members. The spellings with `index` and
 ### Loop a number of times
 
 A generator walks a list or a map that exists, and a number is neither.
-A loop driven by a number alone is refused with `each_data`. In CUE:
+A loop driven by a number alone is refused with `func_arg`. In CUE:
 
 <!-- test: quote test/cue/k30.cue -->
 ```cue

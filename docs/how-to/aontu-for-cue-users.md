@@ -387,7 +387,7 @@ n: 3
 out: [for i in list.Range(0, n, 1) {"node-\(i)"}]
 ```
 
-The nearest aontu, which is refused with `each_data`:
+The nearest aontu, which is refused with `func_arg`:
 
 <!-- test: quote test/cue/k30.aontu -->
 ```aontu
