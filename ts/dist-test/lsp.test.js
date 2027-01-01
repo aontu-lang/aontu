@@ -362,6 +362,22 @@ const lsp_server_1 = require("../dist/lsp-server");
             Fs.rmSync(dir, { recursive: true, force: true });
         }
     });
+    // Twin: go/lsp/lsp_test.go TestDiagnosticsRefusedValueKeepsItsFile.
+    (0, node_test_1.test)('refused-value-keeps-its-file', () => {
+        const dir = Fs.mkdtempSync(Path.join(Os.tmpdir(), 'aontu-refused-file-'));
+        try {
+            Fs.writeFileSync(Path.join(dir, 'up.aontu'), 'c: 3\nK: at({a: 1}, $x)\n');
+            const got = (0, lsp_1.computeDiagnostics)('b: 1\n@"./up.aontu"', { base: dir }).map((d) => [d.code, d.range.start.line, d.range.start.character,
+                d.range.end.character - d.range.start.character, d.message.split('\n')[0]]);
+            Assert.deepEqual(got, [
+                ['func_arg', 1, 0, 1, './up.aontu:2:15: Cannot unify value: nil with value: at({"a":1},nil)'],
+                ['unknown_var', 1, 0, 1, './up.aontu:2:15: Cannot unify value: $"x" with value: any'],
+            ]);
+        }
+        finally {
+            Fs.rmSync(dir, { recursive: true, force: true });
+        }
+    });
     // Twin: go/lsp/lsp_test.go TestDiagnosticsRefusedLiteralNamesNoValue.
     (0, node_test_1.test)('refused-literal-names-no-value', () => {
         for (const [src, line, character, code] of [

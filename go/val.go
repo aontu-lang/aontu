@@ -825,12 +825,14 @@ func makeNilErr(ctx *Ctx, why string, a, b Val) *NilVal {
 	if a != nil {
 		n.primary = a
 		n.site.sp = a.pos()
+		n.site.url = a.srcurl()
 		if b != nil {
 			n.secondary = b
 			if (srcid(a) == srcid(b) || ("" == srcid(a) && 0 > a.pos())) && b.pos() > a.pos() {
 				n.primary = b
 				n.secondary = a
 				n.site.sp = b.pos()
+				n.site.url = b.srcurl()
 			}
 		}
 	}

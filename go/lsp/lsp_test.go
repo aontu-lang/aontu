@@ -660,6 +660,26 @@ func TestDiagnosticsRefusedArgumentRefusesTheCall(t *testing.T) {
 	}
 }
 
+// Twin: ts/test/lsp.test.ts refused-value-keeps-its-file.
+func TestDiagnosticsRefusedValueKeepsItsFile(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "up.aontu"), []byte("c: 3\nK: at({a: 1}, $x)\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	got := []any{}
+	for _, d := range DiagnosticsTrust("b: 1\n@\"./up.aontu\"", nil, nil, dir) {
+		first, _, _ := strings.Cut(d.Message, "\n")
+		got = append(got, []any{d.Code, d.Range.Start.Line, d.Range.Start.Character,
+			d.Range.End.Character - d.Range.Start.Character, first})
+	}
+	want := []any{
+		[]any{"func_arg", 1, 0, 1, "./up.aontu:2:15: Cannot unify value: nil with value: at({\"a\":1},nil)"},
+		[]any{"unknown_var", 1, 0, 1, "./up.aontu:2:15: Cannot unify value: $\"x\" with value: any"}}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got %v\nwant %v", got, want)
+	}
+}
+
 // Twin: ts/test/lsp.test.ts refused-literal-names-no-value.
 func TestDiagnosticsRefusedLiteralNamesNoValue(t *testing.T) {
 	for _, c := range []struct {
