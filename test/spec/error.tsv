@@ -7,8 +7,8 @@ nested-conflict	err	a:b:1 a:b:2	Cannot unify value: 2 with value: 1
 top-no-gen	err	a:any	Cannot resolve value	rules:ConjunctionRule.plain,ContainerRule.map
 kind-no-gen	err	a:number	Cannot resolve value	rules:ConjunctionRule.plain,ContainerRule.map
 trailing-paren-err	err	(a|b)&a)	unexpected character(s): )
-# A refused argument's headline says resolve, as every other refusal of
-# an argument does: #313, by ruling 50.
+# A range on a number fits the signature and is refused by the call
+# itself, so its headline says resolve.
 upper-range-headline-says-resolve	err	x: upper(1, 2)	Cannot resolve value at path $.x
 lower-range-headline-says-resolve	err	x: lower(1, 2)	Cannot resolve value at path $.x
 upper-range-refused-code	errc	x: upper(1, 2)	invalid-arg
@@ -144,7 +144,7 @@ errm-spread-template-meet-path	err	services:&:{port:integer}\nservices:{auth:{po
 # A call whose argument failed is framed with its arguments as written,
 # a fold's and a generator's driven ones too.
 errm-frame-fold-written	err	x: sum(at([1], 5))	value was: sum(at([1],5))
-errm-frame-fold-written-head	err	x: sum(at([1], 5))	Cannot sum value: sum(at([1],5))
+errm-frame-fold-written-head	err	x: sum(at([1], 5))	Cannot unify value: nil with value: sum(at([1],5))
 errm-frame-pick-written	err	x: pick(at([1], 5), a)	value was: pick(at([1],5),"a")
 errm-frame-sort-written	err	x: sort(at([1], 5))	value was: sort(at([1],5))
 errm-frame-generator-written	err	x: each(at([1], 5), _)	value was: each(at([1],5),_)

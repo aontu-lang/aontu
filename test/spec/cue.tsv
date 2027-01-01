@@ -22,7 +22,7 @@ cue-s16	gens	a: 0x1f\nb: 0o17\nc: 0b1010\nd: 1_000_000	{"a":31,"b":15,"c":10,"d"
 cue-s17	gens	a: 1Ki	{"a":"1Ki"}
 cue-s18	gens	a: Mercury	{"a":"Mercury"}
 cue-s19	gens	a: 'abc'	{"a":"abc"}
-cue-s20	errc	a: add(9223372036854775807, 1)	invalid-arg
+cue-s20	errc	a: add(9223372036854775807, 1)	func_arg
 cue-s21	gens	a: 1 & number\nb: 1.0 & number	{"a":1,"b":1}
 cue-s22	gens	a: 1e3 & integer	{"a":1000}
 cue-s23	gens	a: div(-7, 2)\nb: mod(-7, 2)\nc: rem(-7, 2)\nd: div(-7, -2)\ne: mod(7, -2)	{"a":-3,"b":1,"c":-1,"d":3,"e":-1}

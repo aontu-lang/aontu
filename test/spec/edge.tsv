@@ -122,7 +122,7 @@ edge-lower-string	gens	a:lower("QQ")	{"a":"qq"}
 edge-upper-map	errc	a:upper({})	func_arg
 edge-move-map	gens	b:{x:1} a:move($.b)	{"a":{"x":1}}
 edge-open-close	gens	a:open(close({x:1}))&{y:2}	{"a":{"x":1,"y":2}}
-edge-key-float-arg	errc	a:key(1.5)	key_level
+edge-key-float-arg	errc	a:key(1.5)	func_arg
 edge-key-own	gens	q:{k:key(0)}	{"q":{"k":"k"}}
 #
 # Batch 2: var path parts, numeric segments, dotted parents, function

@@ -74,13 +74,16 @@ ref-into-move-dest	gen	x:a:{v:6,k:key()} x:c:move($.x.a) y:$.x.c	{"x":{"c":{"k":
 key-arg-biginteger	gens	a:b:c:key(0d1)	{"a":{"b":{"c":"b"}}}
 key-arg-biginteger-canon	canon	a:b:c:key(0d1)	{"a":{"b":{"c":"b"}}}
 key-arg-biginteger-zero	gens	a:b:c:key(0d0)	{"a":{"b":{"c":"c"}}}
-key-arg-float-err	err	a:b:c:key(2.0)	The argument to key() is a LEVEL
-key-arg-float-fraction-err	err	a:b:c:key(1.5)	The argument to key() is a LEVEL
-key-arg-bigdecimal-err	err	a:b:c:key(0d1.0)	The argument to key() is a LEVEL
-key-arg-string-err	err	a:b:c:key("x")	The argument to key() is a LEVEL
-key-arg-bool-err	err	a:b:c:key(true)	The argument to key() is a LEVEL
-key-arg-map-err	err	a:b:c:key({})	The argument to key() is a LEVEL
-key-arg-list-err	err	a:b:c:key([1])	The argument to key() is a LEVEL
+key-arg-float-err	err	a:b:c:key(2.0)	Cannot unify value: 2.0 with value: key(2.0)
+key-arg-float-fraction-err	err	a:b:c:key(1.5)	Cannot unify value: 1.5 with value: key(1.5)
+key-arg-bigdecimal-err	err	a:b:c:key(0d1.0)	Cannot unify value: 0d1.0 with value: key(0d1.0)
+key-arg-string-err	err	a:b:c:key("x")	Cannot unify value: "x" with value: key("x")
+key-arg-bool-err	err	a:b:c:key(true)	Cannot unify value: true with value: key(true)
+key-arg-map-err	err	a:b:c:key({})	Cannot unify value: {} with value: key({})
+key-arg-list-err	err	a:b:c:key([1])	Cannot unify value: [1] with value: key([1])
+# A level that fits is still refused where it is not written as a literal.
+key-arg-computed-err	errc	a:b:c:key(1+1)	key_level
+key-arg-default-err	err	a:b:c:key(*1)	The argument to key() is a LEVEL
 key-arg-none-defaults-to-parent	gens	a:b:c:key()	{"a":{"b":{"c":"b"}}}
 key-arg-zero-own-key	gens	a:b:c:key(0)	{"a":{"b":{"c":"c"}}}
 key-arg-two	gens	a:b:c:key(2)	{"a":{"b":{"c":"a"}}}
@@ -148,9 +151,8 @@ path-scalar-nested	gens	a:{q:path("b")} b:5	{"a":{"q":".b"},"b":5}
 # call resolves -- gets wrapped a second time, and path($.b) looks up a
 # key named after the VALUE 2 rather than answering it.
 path-ref-arg-unwrapped	gens	a:path($.b) b:2	{"a":"$.b","b":2}
-# The degenerate spellings, which follow from treating the scalar as a
-# name: there is no key "1", and the empty path names nothing at all.
-path-scalar-missing	errc	a:path(1)	invalid-arg
+# A number is neither text nor a path, and the empty text names nothing.
+path-scalar-missing	errc	a:path(1)	func_arg
 path-empty-cycle	errc	a:path("")	path_address
 # ARITY (issue #51). Every built-in's argument count is known, so a
 # surplus or missing argument is a mistake in the source and is refused
@@ -192,10 +194,9 @@ func-arity-neq-one	gens	a:neq(1)&3	{"a":3}
 # is two arguments, `upper(["a","b"])` is one (which upper then refuses
 # for its KIND, not its count).
 func-arity-list-is-one	errc	a:upper(["a","b"])	func_arg
-# A CORRECT count with a wrong KIND is still invalid-arg -- the arity
-# check does not swallow it, and these rows are what keep the two
-# distinguishable. `lower` had no such row at all: every kind-refusal row
-# used `upper`, so its twin arm went untested.
+# A CORRECT count with a wrong KIND is func_arg, not func_arity, and
+# these rows are what keep the two distinguishable, for `lower` as the
+# row above does for `upper`.
 func-lower-boolean-arg	errc	a:lower(true)	func_arg
 func-lower-list-arg	errc	a:lower([1])	func_arg
 func-lower-map-arg	errc	a:lower({})	func_arg
@@ -272,18 +273,17 @@ func-group-single-term	gen	a:(1+2)	{"a":3}
 func-group-scalar	gen	a:(1)	{"a":1}
 func-group-map	gen	a:({b:1})	{"a":{"b":1}}
 # --- path argument KIND (issues #60, #67) ---
-# An argument that is neither a scalar segment name nor a ref is not a
-# path. The Go port used to hand it straight back, so `path([1,2])`
-# generated the list. The refusal is at the argument's KIND, which is
+# An argument that is neither text nor a path does not fit the slot of
+# `path`. The refusal is at the argument's KIND, which is
 # why every spelling of a `-0` segment is covered by it rather than by
 # a guard against particular texts -- the guard that missed `-00`,
 # `- 0` and `-0.0` the first time.
-path-list-arg	errc	a:path([1,2])	invalid-arg
-path-map-arg	errc	a:path({b:1})	invalid-arg
-path-neg-zero-arg	errc	a:path([-0])	invalid-arg
-path-neg-zero-string	errc	a:path(["-0"])	invalid-arg
-path-neg-zero-double	errc	a:path([-00])	invalid-arg
-path-neg-zero-float	errc	a:path([-0.0])	invalid-arg
+path-list-arg	errc	a:path([1,2])	func_arg
+path-map-arg	errc	a:path({b:1})	func_arg
+path-neg-zero-arg	errc	a:path([-0])	func_arg
+path-neg-zero-string	errc	a:path(["-0"])	func_arg
+path-neg-zero-double	errc	a:path([-00])	func_arg
+path-neg-zero-float	errc	a:path([-0.0])	func_arg
 
 # AN UNRESOLVED CALL AT THE DOCUMENT ROOT REFUSES, and does not
 # generate `null` (#61). Under a bag the residue is reported by the
@@ -354,28 +354,29 @@ case-range-pref-index	gen	a:upper("foo",*1)	{"a":"fOO"}
 case-range-pref-length	gen	a:lower("FOO",0,*1)	{"a":"fOO"}
 # A choice whose arms differ is no one value, and a default of another
 # kind is refused as its value is.
-case-pref-choice-text	errc	a:upper(*"foo"|string)	invalid-arg	rules:Alt.IsArm,Comes.choice,Fn.Returns.valueless
-case-pref-not-text	errc	a:upper(*true)	invalid-arg
+case-pref-choice-text	errc	a:upper(*"foo"|string)	func_arg	rules:Alt.IsArm,Comes.choice,Fn.Returns.valueless
+case-pref-not-text	errc	a:upper(*true)	func_arg
 # EVERY WAY AN ARGUMENT CAN FAIL TO BE AN INDEX. A choice, or a default
-# of another kind, reaches the call with nothing for the signature gate
-# to check, and a biginteger past int64 is not a position in any string.
-case-range-choice-index	errc	a:upper("foo",*1|integer)	invalid-arg
-case-range-pref-bad-index	errc	a:upper("foo",*"x")	invalid-arg
+# of another kind, does not fit the slot, and a biginteger past int64
+# fits it but is not a position in any string.
+case-range-choice-index	errc	a:upper("foo",*1|integer)	func_arg
+case-range-pref-bad-index	errc	a:upper("foo",*"x")	func_arg
 # An argument refused before the call reads it refuses the call, as
 # written, where it is written and in the file that writes it.
-case-refused-arg-names-the-call	err	K: upper($x)	Cannot resolve value: upper($"x")
+case-refused-arg-names-the-call	err	K: upper($x)	Cannot unify value: nil with value: upper($"x")
 case-refused-arg-frame	err	K: upper($x)	--> <no-file>:1:4
-case-refused-arg-lower	err	K: lower($x)	Cannot resolve value: lower($"x")
+case-refused-arg-lower	err	K: lower($x)	Cannot unify value: nil with value: lower($"x")
 case-refused-arg-frame-loaded	err	b: 1\n@"__FIXTURES__/upper_refused_arg.aontu"	upper_refused_arg.aontu:2:4
 # THE KIND DECIDES, NOT THE DIGITS. A default float is refused as the
 # float is, through a path too, where a biginteger default that fits is
 # an index. A path is its own kind, and no text to case.
-case-range-pref-float-index	errc	a:upper("foo",*1.0)	invalid-arg
-case-range-pref-float-length	errc	a:lower("FOO",0,*1.0)	invalid-arg
-case-range-ref-pref-float	errc	p:*1.0 a:upper("foo",$.p)	invalid-arg
+case-range-pref-float-index	errc	a:upper("foo",*1.0)	func_arg
+case-range-pref-float-length	errc	a:lower("FOO",0,*1.0)	func_arg
+case-range-ref-pref-float	errc	p:*1.0 a:upper("foo",$.p)	func_arg
 case-range-pref-bigint-index	gen	a:upper("foo",*0d1)	{"a":"fOO"}
-case-pref-path-text	errc	a:upper(*path("a.b"))	invalid-arg
-case-range-pref-path-text	errc	a:lower(*path("a.b"),0,1)	invalid-arg
+case-pref-path-text	errc	a:upper(*path("a.b"))	func_arg
+case-pref-semver-text	errc	a:upper(*semver("1.2.3"))	func_arg
+case-range-pref-path-text	errc	a:lower(*path("a.b"),0,1)	func_arg
 case-range-huge-index	errc	a:upper("foo",0d99999999999999999999,1)	invalid-arg
 case-range-bigint-index-past-the-largest	errc	a:upper("foo",0d9223372036854775808)	invalid-arg
 case-range-bigint-index-below-the-smallest	errc	a:upper("foo",-0d9223372036854775809)	invalid-arg
