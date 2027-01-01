@@ -285,7 +285,7 @@ function holdsRef(v, relative = false, driven = false) {
     const seen = new Set();
     const visit = (t) => {
         found = found || (true === t.isRef && !(relative && t.absolute));
-        const args = driven && true === t.staged ? t.given ?? t.written : undefined;
+        const args = driven && true === t.isFunc ? t.given ?? t.written : undefined;
         args?.forEach((a) => (0, walk_1.walkVals)(a, visit, seen));
         return !found && undefined === args;
     };

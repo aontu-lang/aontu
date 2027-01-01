@@ -140,6 +140,15 @@ parse-constraint-a-kind-through-a-hole-under-an-optional-key	gens	x?: apply(stri
 parse-constraint-a-number-through-a-hole-is-refused	errc	x: apply(5, parse(_))	func_arg
 parse-constraint-a-number-through-each-names-its-member	err	x: each([string, 5], parse(_))	path $.x.1
 parse-constraint-a-grammar-through-a-hole-checks	gens	x: apply("v = %x61\\n", parse(_)) & "a"	{"x":"a"}
+# In a body only a copy reads, a refusal over a default the data may
+# replace is left to the copies, as any other call's is, and each names
+# the place it is used.
+parse-constraint-in-a-type-over-a-default-is-left-to-its-copies	gens	x: type({a: parse($.n)})\nn: *1	{"n":1}
+parse-constraint-in-a-hide-over-a-default-is-left-to-its-copies	gens	x: hide({a: parse($.n)})\nn: *1	{"n":1}
+parse-constraint-in-a-type-over-a-default-refused-at-its-copy	err	x: type({a: parse($.n)})\ny: $.x\nn: *1	path $.y.a
+parse-constraint-in-a-named-body-names-where-it-is-used	err	%t: {a: parse($.n)}\nn: *1	path $.t.a
+parse-constraint-in-a-type-over-a-default-grammar-checks-its-copy	gens	x: type({a: parse($.n)})\nn: *"v = %x61\\n"\ny: $.x & {a: "a"}	{"n":"v = %x61\\n","y":{"a":"a"}}
+parse-constraint-in-a-type-over-a-value-is-refused-in-the-body	err	x: type({a: parse($.n)})\nn: 1	path $.x.a
 # A grammar that does not compile is refused at a two-argument call
 # too, and not only where it is declared: the call may spell it inline.
 parse-refuses-a-grammar-that-does-not-compile	errc	a: parse("bad ::= x", "12")	abnf_grammar

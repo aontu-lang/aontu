@@ -228,8 +228,8 @@ function rereadOn(ctx, out, a, b) {
 // A call or a check refused over a kind, or over a default the data may replace, may stand where a copy reads.
 const readsKind = (read) => !read.some((a) => a.isNil) && !read.every(MatchFuncVal_1.given);
 exports.readsKind = readsKind;
-// A staged call drives its arguments in place.
-const writtenArgs = (t) => true === t.staged ? t.written : undefined;
+// A staged call drives its arguments in place, and so does a one-argument parse.
+const writtenArgs = (t) => true === t.isFunc ? t.written : undefined;
 // In what only a copy reads, what a kind refused waits as written, and each copy reads its own.
 function leftToCopies(ctx, out, a, b, errs) {
     const aside = (v) => true === v?.mark?.type || true === v?.mark?.hide;
