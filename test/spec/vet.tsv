@@ -1682,6 +1682,8 @@ vet-count-the-data-brings-of-a-number	verdict	lo: number\nx: len($.lo)	{"lo": 2,
 vet-count-the-data-brings-of-a-number-unfit	verdict	lo: number\nx: len($.lo)	{"lo": 2.0, "x": "ab"}	{"verdict":"invalid"}
 vet-grammar-the-data-brings	verdict	g: string\nx: parse($.g)	{"g": "v = %x30-39\\n", "x": "7"}	{"verdict":"valid"}
 vet-grammar-the-data-brings-unfit	verdict	g: integer | string\nx: parse($.g)	{"g": 5, "x": "a"}	{"verdict":"invalid"}
+vet-grammar-a-choice-of-kinds-the-data-decides	verdict	g: integer | string\nx: parse($.g)	{"g": "v = %x61\\n", "x": "a"}	{"verdict":"valid"}
+vet-grammar-a-choice-of-grammars-the-data-decides	verdict	g: "v = %x61\\n" | "v = %x62\\n"\nx: parse($.g)	{"g": "v = %x61\\n", "x": "a"}	{"verdict":"valid"}
 
 # What a sum makes stands where the sum is written; one of literals is made as it is read, and named as written.
 vet-sum-waits-for-its-path-beside-a-check	vet	x: min(3)	x: $.z+1\nz: 5\n	{"findings":[],"truncated":false,"verdict":"valid"}
