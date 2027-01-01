@@ -264,8 +264,21 @@ Under `vet`, the verdict is `error` where the schema alone holds such a
 call, and `invalid` where the data brings the argument that does not
 fit.
 
+A check is read where a member stands. On an optional member of a `&:`
+template that the data leaves out, it is not read, so an argument that
+does not fit there is not reported: with
+`m: {&: {n: integer, x?: len(.n)}}`, the data `{"m": {"q": {"n": -1}}}`
+is `valid`, and is `invalid` once it gives `x` a value.
+
 `parse` with one argument is a constraint call too, so `parse(1)` is
-`func_arg`, as `parse(1, "x")` is.
+`func_arg`, as `parse(1, "x")` is. It waits over a choice, which the
+other checks refuse: `parse("a" | "b")` is unresolved where
+`re("a" | "b")` is `func_arg`.
+
+A check also stands unresolved while an argument written as a meet has
+not settled when the document is read: `min(integer & number)` is
+refused only when a value meets it, where `min(integer)` is refused as
+it stands.
 
 An argument that fits its slot can still break a narrower rule of the
 function, and that rule keeps its own code. `div(1, 0)` is
@@ -281,7 +294,9 @@ argument drops the whole of an ordinary call, and `maybe` is the only
 built-in that forgives it
 ([Optional input: `maybe`](reference-language.md#optional-input-maybe)).
 A constraint call is not dropped: an absent argument makes it
-`invalid-arg` when it meets a value.
+`invalid-arg` when it meets a value. Two template slots are not dropped
+either: an absent key of `pack` is `pack_key`, and an absent table of
+`emit` is `func_arg`.
 
 The order a call is refused in, first to last:
 
