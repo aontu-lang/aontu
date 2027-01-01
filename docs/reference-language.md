@@ -3730,7 +3730,7 @@ The one instance `each([v], f)` would make, standing where the call stands: `f` 
 
 Example: `apply("hello", upper(_))` → `"HELLO"`
 
-### `at(d: map|list, ...k: string & empty() | integer) : any`
+### `at(d: any, ...k: string & empty() | integer) : any`
 
 Read the member of a map at a key, or of a list at a position, as a path step reads it; more keys step further, and a negative position counts from the end of a list. See [the member at a key](#the-member-at-a-key-at).
 

@@ -106,7 +106,7 @@ sum(d: map|list) : number
 least(d: map|list) : number|semver|date|time|datetime|duration|uuid|uri|ipv4|ipv6|email|bytes
 greatest(d: map|list) : number|semver|date|time|datetime|duration|uuid|uri|ipv4|ipv6|email|bytes
 pick(d: map|list, projector k: string & empty() | integer) : any
-at(d: map|list, ...k: string & empty() | integer) : any
+at(d: any, ...k: string & empty() | integer) : any
 range(n: (integer|biginteger) & min(0)) : list
 sort(d: map|list, projector k?: string & empty() | integer, dir?: string & empty()) : list
 join(d: map|list, sep?: string & empty()) : string

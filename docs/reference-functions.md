@@ -429,7 +429,7 @@ documentation page and fails on a difference of one space.
 | `acyclic() : constraint` | `0` | none | `constraint` |
 | `add(a: number, b: number) : number` | `2` | `value` | `number` |
 | `apply(v: any, template f: any) : any` | `2` | `value`, `template` | `any` |
-| `at(d: map\|list, ...k: string & empty() \| integer) : any` | `2..n` | `value` | `any` |
+| `at(d: any, ...k: string & empty() \| integer) : any` | `2..n` | `value` | `any` |
 | `below(n: number \| string & empty() \| path \| semver \| date \| time \| datetime \| duration \| uuid \| uri \| ipv4 \| ipv6 \| email \| bytes) : constraint` | `1` | `value` | `constraint` |
 | `bytes(s?: string & empty() \| bytes, name?: string & empty()) : bytes` | `0..2` | `value` | `bytes` |
 | `close(m?: any) : any` | `0..1` | `value` | `any` |
