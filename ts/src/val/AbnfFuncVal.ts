@@ -11,9 +11,12 @@ import { MapVal } from './MapVal'
 import { keyTable } from './BagVal'
 import { ListVal } from './ListVal'
 import { ConjunctVal } from './ConjunctVal'
-import { makeNilErr } from '../err'
+import { makeNilErr, overKind } from '../err'
 import { compileGrammar, parseWith } from '../grammar'
-import { textOf } from './operand'
+import { operandOf } from './operand'
+import { refusedAt } from '../siggate'
+import { settledArg, slotReads } from '../sigval'
+import { readsKind } from '../unify'
 
 
 class AbnfFuncVal extends FuncBaseVal {
@@ -70,9 +73,21 @@ function astVal(node: any, ctx: AontuContext): Val {
 class ParseFuncVal extends FuncBaseVal {
   isParseFunc = true
 
+  // Its grammar was written as it stands, so no data makes one of it.
+  fixed: boolean
+
   constructor(spec: ValSpec, ctx?: AontuContext) {
     super(spec, ctx)
+    this.fixed = true === spec.peg[0].done
   }
+
+
+  clone(ctx: AontuContext, spec?: ValSpec): Val {
+    const out = super.clone(ctx, spec) as ParseFuncVal
+    out.fixed = this.fixed
+    return out
+  }
+
 
   make(_ctx: AontuContext, spec: ValSpec): Val {
     return new ParseFuncVal(spec)
@@ -92,10 +107,16 @@ class ParseFuncVal extends FuncBaseVal {
 
     this.driveStagedArgs(ctx, 1)
 
-    const g = textOf(this.peg[0])
-    if (undefined === g) {
+    const given: any = operandOf(this.peg[0])
+    if (true !== this.peg[0].done || true === given.isAbsent || (!this.fixed && !settledArg(given))) {
       return this.residuate(peer, ctx)
     }
+    const read = slotReads('parse', 0, this.peg[0])
+    if (undefined === read) {
+      const nil = refusedAt(ctx, this, 0, this.peg[0])
+      return readsKind(this.peg) ? overKind(ctx, nil) : nil
+    }
+    const g = read.peg as string
 
     // A settled constraint is stable, as a residual constraint atom is.
     // Without this a `type()` holding one never resolves.

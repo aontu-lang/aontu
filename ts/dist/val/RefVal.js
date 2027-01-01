@@ -166,7 +166,7 @@ function pendingCall(v) {
         return v.peg.some((t) => true === t.fromPlace && pendingCall((0, PrefVal_2.prefInnerPeg)(t)));
     }
     if (true === v.isConstraint) {
-        return null != v.pending ? 'data' !== v.kept : true === v.overKind;
+        return null != v.pending ? 'data' !== v.kept : true === v.overKind || (null != v.missed && !v.done);
     }
     if (!v.done && holder(v) && null != v.peg[0]) {
         return true === v.peg[0].isRef || (!(0, FuncBaseVal_1.keepsChecks)(v) && pendingCall(v.peg[0]));

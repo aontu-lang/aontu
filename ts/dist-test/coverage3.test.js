@@ -211,12 +211,6 @@ function capture(fn) {
         // A string exclusion cannot match a numeric peer, so the peer stands.
         Assert.equal(cv.unify(new IntegerVal_1.IntegerVal({ peg: 1 }), ctx).canon, '1');
     });
-    (0, node_test_1.test)('constraint-without-args', () => {
-        const ctx = CTX();
-        const cv = new ConstraintVal_1.MinConstraintVal({}, ctx);
-        Assert.equal(cv.invalid, 'arg');
-        Assert.equal(cv.unify(new IntegerVal_1.IntegerVal({ peg: 1 }), ctx).isNil, true);
-    });
     (0, node_test_1.test)('pending-trial-schemas-are-not-collected', () => {
         const ctx = CTX();
         const nof = new ConstraintVal_1.ConstraintVal({

@@ -2,9 +2,10 @@
 /* Copyright (c) 2026 Richard Rodger, MIT License */
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.sigHooks = void 0;
+exports.countReads = countReads;
 exports.declFits = declFits;
+exports.settledArg = settledArg;
 exports.sigDecl = sigDecl;
-exports.sigFits = sigFits;
 exports.sigSlot = sigSlot;
 exports.sigTrial = sigTrial;
 exports.sigValue = sigValue;
@@ -131,11 +132,27 @@ function slotReads(fn, i, arg) {
 function isConstraint(v) {
     return true === v.isConstraint || true === v.isEmptyConstraint || true === v.isGraphAtom;
 }
-// Whether the argument of slot `i` is a value that unifies with the one
-// the slot declares.
-function sigFits(fn, i, arg) {
+// The count of slot `i` read by value, a kind or a constraint as its meet
+// with the one the slot declares, or undefined where that is no count. What
+// asks more of a number than where it lies would be lost in a count.
+function countReads(fn, i, arg) {
     const decl = sigDecl(fn, i);
-    return undefined !== decl && declFits(decl, arg);
+    const read = (0, operand_1.operandOf)(arg);
+    if (true !== read.isScalarKind && (true !== read.isConstraint || !countable(read))) {
+        return declFits(decl, read) ? read : undefined;
+    }
+    const ctx = new ctx_1.AontuContext({ err: [] });
+    const met = (0, admission_1.trialMeet)(ctx, decl.val.clone(ctx, { dup: true }), read);
+    return true === met.isNil || 0 < ctx.err.length ? undefined : met;
+}
+function countable(c) {
+    return 'number' === c.domain && undefined === c.count && !c.uniq && 0 === c.res.length +
+        c.fmts.length + c.uniqBy.length + c.musts.length + c.nofs.length + c.whens.length +
+        c.contains.length + c.rests.length;
+}
+// A nil is settled too: no data makes a value of it.
+function settledArg(v) {
+    return true === v.isNil || true === v.isScalar || true === v.isMap || true === v.isList;
 }
 // A scalar is tried against the whole value, not arm by arm: a choice
 // left open between different results is refused.
@@ -163,5 +180,5 @@ function sigTrial(value, arg) {
     const ctx = new ctx_1.AontuContext({ err: [] });
     const out = (0, genwrite_1.genPlain)((0, admission_1.trialMeet)(ctx, value.clone(ctx, { dup: true }), arg), ctx);
     return undefined !== out && 0 === ctx.err.length;
-} /* node:coverage ignore next 18 */
+} /* node:coverage ignore next 19 */
 //# sourceMappingURL=sigval.js.map

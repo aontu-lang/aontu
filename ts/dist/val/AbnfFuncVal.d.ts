@@ -10,7 +10,9 @@ declare class AbnfFuncVal extends FuncBaseVal {
 }
 declare class ParseFuncVal extends FuncBaseVal {
     isParseFunc: boolean;
+    fixed: boolean;
     constructor(spec: ValSpec, ctx?: AontuContext);
+    clone(ctx: AontuContext, spec?: ValSpec): Val;
     make(_ctx: AontuContext, spec: ValSpec): Val;
     funcname(): string;
     unify(peer: Val, ctx: AontuContext): Val;

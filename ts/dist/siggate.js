@@ -2,6 +2,7 @@
 /* Copyright (c) 2021-2026 Richard Rodger, MIT License */
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.argRefusal = argRefusal;
+exports.refusedAt = refusedAt;
 exports.namesKind = namesKind;
 exports.sigArgs = sigArgs;
 const err_1 = require("./err");
@@ -40,6 +41,14 @@ function argRefusal(ctx, fn, i, arg) {
             got: arg.canon,
         });
 }
+// The same, standing at the call itself.
+function refusedAt(ctx, fn, i, arg) {
+    const nil = argRefusal(ctx, fn, i, arg);
+    nil.path = fn.path;
+    const { row, col, url, len, src } = fn.site;
+    Object.assign(nil.site, { row, col, url, len, src });
+    return nil;
+}
 // What a capture made of its argument, the path or its own refusal of it.
 function captured(fn, arg) {
     return true === arg.isPath ||
@@ -62,5 +71,5 @@ function sigArgs(ctx, fn, args) {
         out.push(read);
     }
     return { args: out };
-} /* node:coverage ignore next 7 */
+} /* node:coverage ignore next 8 */
 //# sourceMappingURL=siggate.js.map

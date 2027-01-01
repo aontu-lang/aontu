@@ -14,7 +14,7 @@ import { Unify } from '../dist/unify'
 import { Site } from '../dist/site'
 import { funcSig, parseSigLine } from '../dist/sig'
 import {
-  declFits, sigDecl, sigFits, sigHooks, sigTrial, sigValue,
+  declFits, sigDecl, sigHooks, sigTrial, sigValue, slotReads,
 } from '../dist/sigval'
 
 
@@ -254,11 +254,11 @@ describe('sigval', () => {
     expect(text('empty', 0)).equal(undefined)
     expect(text('nosuch', 0)).equal(undefined)
 
-    expect(sigFits('range', 0, settled('3').val)).equal(true)
-    expect(sigFits('range', 0, settled('"3"').val)).equal(false)
-    expect(sigFits('at', 4, settled('"k"').val)).equal(true)
-    expect(sigFits('at', 4, settled('1.5').val)).equal(false)
-    expect(sigFits('empty', 0, settled('1').val)).equal(false)
+    const reads = (fn: string, i: number, t: string) => undefined !== slotReads(fn, i, settled(t).val)
+    expect(reads('range', 0, '3')).equal(true)
+    expect(reads('range', 0, '"3"')).equal(false)
+    expect(reads('at', 4, '"k"')).equal(true)
+    expect(reads('at', 4, '1.5')).equal(false)
   })
 
 

@@ -473,7 +473,10 @@ function fromConstraint(ctx: Ctx, path: string[], c: any, bag?: 'map' | 'list' |
     }
   }
 
-  for (const n of undefined === waiting ? c.nofs : [...c.nofs, waiting]) {
+  if (false === waiting) {
+    extra.push(false)
+  }
+  for (const n of undefined === waiting || false === waiting ? c.nofs : [...c.nofs, waiting]) {
     const branches = (): any[] => n.cs.map((b: any) =>
       true === b.isNil ? false : fromVal(ctx, path, b))
     const counts: boolean[] = nofCounts(n)

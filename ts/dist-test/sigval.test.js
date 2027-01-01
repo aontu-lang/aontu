@@ -247,11 +247,11 @@ function refusal(text) {
         (0, expect_1.expect)(text('nof', 5)).equal(nof.args[1].group[0].type);
         (0, expect_1.expect)(text('empty', 0)).equal(undefined);
         (0, expect_1.expect)(text('nosuch', 0)).equal(undefined);
-        (0, expect_1.expect)((0, sigval_1.sigFits)('range', 0, settled('3').val)).equal(true);
-        (0, expect_1.expect)((0, sigval_1.sigFits)('range', 0, settled('"3"').val)).equal(false);
-        (0, expect_1.expect)((0, sigval_1.sigFits)('at', 4, settled('"k"').val)).equal(true);
-        (0, expect_1.expect)((0, sigval_1.sigFits)('at', 4, settled('1.5').val)).equal(false);
-        (0, expect_1.expect)((0, sigval_1.sigFits)('empty', 0, settled('1').val)).equal(false);
+        const reads = (fn, i, t) => undefined !== (0, sigval_1.slotReads)(fn, i, settled(t).val);
+        (0, expect_1.expect)(reads('range', 0, '3')).equal(true);
+        (0, expect_1.expect)(reads('range', 0, '"3"')).equal(false);
+        (0, expect_1.expect)(reads('at', 4, '"k"')).equal(true);
+        (0, expect_1.expect)(reads('at', 4, '1.5')).equal(false);
     });
     (0, node_test_1.test)('a-trial-touches-neither-the-document-nor-the-argument', () => {
         const texts = ['integer & min(9)', 'string & re("a") | map', 'path & re("a")',

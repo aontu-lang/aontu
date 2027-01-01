@@ -338,7 +338,10 @@ function fromConstraint(ctx, path, c, bag) {
                 'DROPPED and the schema admits lengths the model refuses');
         }
     }
-    for (const n of undefined === waiting ? c.nofs : [...c.nofs, waiting]) {
+    if (false === waiting) {
+        extra.push(false);
+    }
+    for (const n of undefined === waiting || false === waiting ? c.nofs : [...c.nofs, waiting]) {
         const branches = () => n.cs.map((b) => true === b.isNil ? false : fromVal(ctx, path, b));
         const counts = (0, ConstraintVal_1.nofCounts)(n);
         const only = (...at) => counts.every((ok, i) => ok === at.includes(i));

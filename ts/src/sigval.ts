@@ -175,11 +175,31 @@ function isConstraint(v: any): boolean {
 }
 
 
-// Whether the argument of slot `i` is a value that unifies with the one
-// the slot declares.
-function sigFits(fn: string, i: number, arg: Val): boolean {
-  const decl = sigDecl(fn, i)
-  return undefined !== decl && declFits(decl, arg)
+// The count of slot `i` read by value, a kind or a constraint as its meet
+// with the one the slot declares, or undefined where that is no count. What
+// asks more of a number than where it lies would be lost in a count.
+function countReads(fn: string, i: number, arg: Val): Val | undefined {
+  const decl = sigDecl(fn, i) as SigDecl
+  const read = operandOf(arg)
+  if (true !== read.isScalarKind && (true !== read.isConstraint || !countable(read))) {
+    return declFits(decl, read) ? read : undefined
+  }
+  const ctx = new AontuContext({ err: [] })
+  const met = trialMeet(ctx, decl.val.clone(ctx, { dup: true }), read)
+  return true === met.isNil || 0 < ctx.err.length ? undefined : met
+}
+
+
+function countable(c: any): boolean {
+  return 'number' === c.domain && undefined === c.count && !c.uniq && 0 === c.res.length +
+    c.fmts.length + c.uniqBy.length + c.musts.length + c.nofs.length + c.whens.length +
+    c.contains.length + c.rests.length
+}
+
+
+// A nil is settled too: no data makes a value of it.
+function settledArg(v: any): boolean {
+  return true === v.isNil || true === v.isScalar || true === v.isMap || true === v.isList
 }
 
 
@@ -215,7 +235,7 @@ function sigTrial(value: Val, arg: Val): boolean {
   const ctx = new AontuContext({ err: [] })
   const out = genPlain(trialMeet(ctx, value.clone(ctx, { dup: true }), arg), ctx)
   return undefined !== out && 0 === ctx.err.length
-} /* node:coverage ignore next 18 */
+} /* node:coverage ignore next 19 */
 
 
 export type {
@@ -225,9 +245,10 @@ export type {
 
 
 export {
+  countReads,
   declFits,
+  settledArg,
   sigDecl,
-  sigFits,
   sigHooks,
   sigSlot,
   sigTrial,

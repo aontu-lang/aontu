@@ -50,6 +50,16 @@ function argRefusal(ctx: AontuContext, fn: any, i: number, arg: Val): Val {
 }
 
 
+// The same, standing at the call itself.
+function refusedAt(ctx: AontuContext, fn: any, i: number, arg: Val): Val {
+  const nil = argRefusal(ctx, fn, i, arg)
+  nil.path = fn.path
+  const { row, col, url, len, src } = fn.site
+  Object.assign(nil.site, { row, col, url, len, src })
+  return nil
+}
+
+
 // What a capture made of its argument, the path or its own refusal of it.
 function captured(fn: any, arg: any): boolean {
   return true === arg.isPath ||
@@ -76,11 +86,12 @@ function sigArgs(ctx: AontuContext, fn: any, args: Val[]): { args: Val[], refuse
     out.push(read)
   }
   return { args: out }
-} /* node:coverage ignore next 7 */
+} /* node:coverage ignore next 8 */
 
 
 export {
   argRefusal,
+  refusedAt,
   namesKind,
   sigArgs,
 }

@@ -12,6 +12,9 @@ const ConjunctVal_1 = require("./ConjunctVal");
 const err_1 = require("../err");
 const grammar_1 = require("../grammar");
 const operand_1 = require("./operand");
+const siggate_1 = require("../siggate");
+const sigval_1 = require("../sigval");
+const unify_1 = require("../unify");
 class AbnfFuncVal extends FuncBaseVal_1.FuncBaseVal {
     constructor(spec, ctx) {
         super(spec, ctx);
@@ -54,6 +57,12 @@ class ParseFuncVal extends FuncBaseVal_1.FuncBaseVal {
     constructor(spec, ctx) {
         super(spec, ctx);
         this.isParseFunc = true;
+        this.fixed = true === spec.peg[0].done;
+    }
+    clone(ctx, spec) {
+        const out = super.clone(ctx, spec);
+        out.fixed = this.fixed;
+        return out;
     }
     make(_ctx, spec) {
         return new ParseFuncVal(spec);
@@ -68,10 +77,16 @@ class ParseFuncVal extends FuncBaseVal_1.FuncBaseVal {
             return super.unify(peer, ctx);
         }
         this.driveStagedArgs(ctx, 1);
-        const g = (0, operand_1.textOf)(this.peg[0]);
-        if (undefined === g) {
+        const given = (0, operand_1.operandOf)(this.peg[0]);
+        if (true !== this.peg[0].done || true === given.isAbsent || (!this.fixed && !(0, sigval_1.settledArg)(given))) {
             return this.residuate(peer, ctx);
         }
+        const read = (0, sigval_1.slotReads)('parse', 0, this.peg[0]);
+        if (undefined === read) {
+            const nil = (0, siggate_1.refusedAt)(ctx, this, 0, this.peg[0]);
+            return (0, unify_1.readsKind)(this.peg) ? (0, err_1.overKind)(ctx, nil) : nil;
+        }
+        const g = read.peg;
         // A settled constraint is stable, as a residual constraint atom is.
         // Without this a `type()` holding one never resolves.
         this.dc = type_1.DONE;

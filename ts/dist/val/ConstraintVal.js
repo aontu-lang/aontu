@@ -398,19 +398,19 @@ const BAND_B = ['must', 'nof', 'when'];
 const BOUND_ATOMS = ['min', 'max', 'above', 'below', 'neq', 'mulof', 'len'];
 // The atoms whose arguments are trial schemas, which may not move.
 const TRIAL_ATOMS = [...BAND_B, 'contains', 'rest'];
-// Where an atom reads a value among its schemas; any other atom reads only values.
-const VALUE_ARGS = { unique: [0], must: [1], nof: [0], contains: [1], when: [], rest: [] };
-// Each value an atom reads, by value (ruling 133).
-function byValue(atom, args) {
-    const at = VALUE_ARGS[atom];
-    return args.map((a, i) => undefined === at || at.includes(i) ? (0, operand_1.operandOf)(a) : a);
+// Where an atom reads a count.
+const COUNT_SLOTS = { len: 0, nof: 0, contains: 1 };
+// Whether an atom reads a value there, and not a schema.
+function asks(atom, i) {
+    const slot = (0, sigval_1.sigSlot)(atom, i);
+    return 'trial' !== (slot.group?.[0] ?? slot).mode;
 }
 // What a cover record of rest() may hold: the condition on the whole
 // value, and the trial schemas of the keys and members it evaluates.
 const COVER_KEYS = ['if', 'keys', 'members'];
 class ConstraintVal extends FeatureVal_1.FeatureVal {
     constructor(spec, ctx) {
-        super({ ...spec, peg: spec.peg ?? [] }, ctx);
+        super(spec, ctx);
         this.isConstraint = true;
         this.cjo = 50000;
         this.neqs = [];
@@ -454,7 +454,12 @@ class ConstraintVal extends FeatureVal_1.FeatureVal {
             this.sites = spec.state.sites ?? this.sites;
         }
         else if (spec.atom) {
-            const args = atomArgs(spec.atom, spec.peg ?? []);
+            const given = spec.peg;
+            const band = BAND_B.includes(spec.atom);
+            const sole = ('neq' === spec.atom || band) && 1 === given.length && true !== spec.unpacked ?
+                (given[0].done ? (0, operand_1.operandOf)(given[0]) : given[0]) : undefined;
+            this.unpacked = true === spec.unpacked || true === sole?.isList;
+            const args = true === sole?.isList ? sole.peg : given;
             // The arguments, whose paths a copy moves with it, and not their list, whose spread is only checked as written.
             this.peg = args;
             this.spread = spec.peg?.[0]?.spread;
@@ -466,7 +471,10 @@ class ConstraintVal extends FeatureVal_1.FeatureVal {
                 this.pending = { atom: spec.atom, args };
             }
             else {
-                this.fromAtom(spec.atom, byValue(spec.atom, args));
+                const reads = this.reads(spec.atom, args, this.called(spec.atom, undefined === sole || sole === given[0] ? args : given));
+                if (undefined !== reads) {
+                    this.fromAtom(spec.atom, reads);
+                }
             }
         }
         if (null != this.count || this.uniq || 0 < this.uniqBy.length ||
@@ -479,11 +487,41 @@ class ConstraintVal extends FeatureVal_1.FeatureVal {
         // pending atom is not a residual yet, and must be re-entered on
         // later passes until its arguments settle.
         if (null == this.pending) {
-            this.dc = type_1.DONE;
+            // A refused one is visited once more, which reports it.
+            this.dc = undefined === this.missed ? type_1.DONE : 0;
         }
         else {
             this.notdone();
         }
+    }
+    // The call as it re-reads. One list a neq unpacks, so a list in it shows both.
+    called(atom, args, write = asWritten) {
+        const list = true === this.unpacked && 1 === args.length && true === args[0].isList;
+        const text = args.map(write).join(',');
+        return atom + '(' + (list ? '[' + text + ']' : text) + ')';
+    }
+    funcname() {
+        return this.missed[0].atom;
+    }
+    // The arguments as the atom reads them, if each is a value of its slot.
+    // Absence is the unit of a meet, so it is asked for first.
+    reads(atom, args, called) {
+        const cover = (i) => 'rest' === atom && 0 < i;
+        if (args.some((a, i) => (asks(atom, i) || cover(i)) && true === (0, operand_1.operandOf)(a).isAbsent)) {
+            this.invalid = 'invalid-arg';
+            return undefined;
+        }
+        const reads = args.map((a, i) => i === COUNT_SLOTS[atom] ? (0, sigval_1.countReads)(atom, i, a) :
+            asks(atom, i) ? (0, sigval_1.slotReads)(atom, i, a) :
+                cover(i) && true !== a.isNil && true !== a.isMap ? undefined : a);
+        const missed = args.map((arg, i) => ({ atom, i, arg })).filter((m) => undefined === reads[m.i]);
+        if (0 === missed.length) {
+            return reads;
+        }
+        this.missed = missed;
+        this.invalid = (0, siggate_1.namesKind)(atom, missed[0].i, (0, operand_1.operandOf)(missed[0].arg)) ? 'name_kind' : 'func_arg';
+        this.asked = called;
+        return undefined;
     }
     // A refused value among the arguments refuses the check where it stands, built or waiting.
     refuseArg() {
@@ -491,6 +529,7 @@ class ConstraintVal extends FeatureVal_1.FeatureVal {
             this.asked = this.canon;
         }
         this.refusedArg = true;
+        this.missed = undefined;
         this.invalid = 'invalid-arg';
         this.pending = undefined;
         this.dc = 0;
@@ -500,43 +539,20 @@ class ConstraintVal extends FeatureVal_1.FeatureVal {
             this.invalid = why;
         };
         if ('unique' === atom) {
-            if (0 === args.length) {
-                this.uniq = true;
-                return;
-            }
-            if (1 !== args.length || !(0, sigval_1.sigFits)('unique', 0, args[0])) {
-                return bad((0, siggate_1.namesKind)('unique', 0, args[0]) ? 'name_kind' : 'invalid-arg');
-            }
-            this.uniqBy = [args[0].peg];
+            this.uniq = 0 === args.length;
+            this.uniqBy = args.map((a) => a.peg);
             return;
         }
         if ('must' === atom) {
-            if (2 !== args.length) {
-                return bad('arg');
-            }
-            if (!(0, sigval_1.sigFits)('must', 1, args[1])) {
-                return bad('invalid-arg');
-            }
             // Below the top only a conflict's nil refuses: a written one stands (ruling 54).
             if (true === args[0].isNil || holdsNil(args[0], conflictNil)) {
                 return bad('invalid-arg');
             }
-            // (An effectful argument is refused at construction, in the
-            // constructor: by the time this arm sees a settled `move($.b)`
-            // the move has already run.)
             this.musts = [{ v: args[0], msg: args[1] }];
             return;
         }
         if ('nof' === atom) {
-            const arg = countArgState(args[0]);
-            if (null == arg) {
-                return bad('invalid-arg');
-            }
-            const count = meetCount(countBase('nof', 0), arg);
-            if (stateEmpty(count)) {
-                return bad('constraint');
-            }
-            this.nofs = [{ count, cs: canonSorted(args.slice(1)) }];
+            this.nofs = [{ count: countState(args[0]), cs: canonSorted(args.slice(1)) }];
             return;
         }
         if ('when' === atom) {
@@ -544,23 +560,15 @@ class ConstraintVal extends FeatureVal_1.FeatureVal {
             return;
         }
         if ('contains' === atom) {
-            const arg = 1 === args.length ? atLeastOne() : countArgState(args[1]);
-            if (null == arg) {
-                return bad('invalid-arg');
-            }
-            const count = meetCount(countBase('contains', 1), arg);
-            if (stateEmpty(count)) {
-                return bad('constraint');
-            }
-            this.contains = [{ c: args[0], count }];
+            this.contains = [{ c: args[0], count: 1 === args.length ? atLeastOne() : countState(args[1]) }];
             return;
         }
         // A cover that conflicts evaluates nothing, as its condition admits
         // nothing; any other record holds only the cover keys, each a schema.
         if ('rest' === atom) {
-            const covers = args.slice(1).filter((r) => true !== r?.isNil);
-            if (covers.some((r) => true !== r?.isMap || null != r.spread?.cj ||
-                0 < r.optionalKeys.length || Object.keys(r.peg).some((k) => !COVER_KEYS.includes(k)))) {
+            const covers = args.slice(1).filter((r) => true !== r.isNil);
+            if (covers.some((r) => null != r.spread?.cj || 0 < r.optionalKeys.length ||
+                Object.keys(r.peg).some((k) => !COVER_KEYS.includes(k)))) {
                 return bad('invalid-arg');
             }
             this.rests = [{ t: args[0], covers: byCanon(covers, utility_1.canonRiders) }];
@@ -570,37 +578,21 @@ class ConstraintVal extends FeatureVal_1.FeatureVal {
             if (0 === args.length) {
                 return bad('arg');
             }
-            let domain = undefined;
-            for (let i = 0; i < args.length; i++) {
-                const d = leafDomain(args[i]);
-                if (!(0, sigval_1.sigFits)('neq', i, args[i]) || (null != domain && d !== domain)) {
-                    return bad('invalid-arg');
-                }
-                domain = d;
+            const domain = leafDomain(args[0]);
+            if (args.some((a) => leafDomain(a) !== domain)) {
+                return bad('invalid-arg');
             }
             this.domain = domain;
             this.neqs = dedupSorted(domain, args);
             return;
         }
-        if (1 !== args.length) {
-            return bad('arg');
-        }
         const a = args[0];
         if ('mulof' === atom) {
-            if (!(0, sigval_1.sigFits)('mulof', 0, a)) {
-                return bad('invalid-arg');
-            }
             this.domain = 'number';
             this.mults = [a];
             return;
         }
-        // `re` is the one atom whose argument is not an ORDER point: a
-        // pattern is a membership test, so it takes the string domain
-        // outright rather than inferring a domain from the argument's leaf.
         if ('re' === atom) {
-            if (!(0, sigval_1.sigFits)('re', 0, a)) {
-                return bad('invalid-arg');
-            }
             const src = a.peg;
             const [prog, why] = (0, regex_1.compilePattern)(src, 'aontu');
             if (undefined === prog) {
@@ -613,9 +605,6 @@ class ConstraintVal extends FeatureVal_1.FeatureVal {
         }
         // A committed name or a grammar, read and checked once (ADR-105).
         if ('format' === atom) {
-            if (!(0, sigval_1.sigFits)('format', 0, a)) {
-                return bad((0, siggate_1.namesKind)('format', 0, a) ? 'name_kind' : 'invalid-arg');
-            }
             const src = a.peg;
             const [f, code, why] = (0, formatgrammar_1.formatOf)(src);
             if (undefined === f) {
@@ -627,22 +616,10 @@ class ConstraintVal extends FeatureVal_1.FeatureVal {
             return;
         }
         if ('len' === atom) {
-            const arg = countArgState(a);
-            if (null == arg) {
-                return bad('invalid-arg');
-            }
-            const inner = meetCount(countBase('len', 0), arg);
-            this.count = inner;
-            this.sites = true === a.isConstraint ? a.sites : this.sites;
-            // `len(min(5)&max(3))` is unsatisfiable with no peer in sight, so
-            // it is refused at composition time like any other empty meet.
-            if (stateEmpty(inner)) {
-                return bad('constraint');
-            }
+            const given = (0, operand_1.operandOf)(this.peg[0]);
+            this.count = countState(a);
+            this.sites = true === given.isConstraint ? given.sites : this.sites;
             return;
-        }
-        if (!(0, sigval_1.sigFits)(atom, 0, a)) {
-            return bad('invalid-arg');
         }
         this.domain = leafDomain(a);
         const open = 'above' === atom || 'below' === atom;
@@ -699,7 +676,9 @@ class ConstraintVal extends FeatureVal_1.FeatureVal {
         return out;
     }
     refuse(ctx) {
-        const nil = (0, err_1.makeNilErr)(ctx, this.invalid, this, undefined, 'constrain', null == this.invalidWhy ? undefined : { reason: this.invalidWhy });
+        const miss = this.missed?.[0];
+        const nil = undefined !== miss ? (0, siggate_1.refusedAt)(ctx, this, miss.i, miss.arg) :
+            (0, err_1.makeNilErr)(ctx, this.invalid, this, undefined, 'constrain', null == this.invalidWhy ? undefined : { reason: this.invalidWhy });
         return this.overKind ? (0, err_1.overKind)(ctx, nil) : nil;
     }
     // A must's condition, as written while a bound in it reads a kind. One that reads the must's own place waits for
@@ -778,21 +757,29 @@ class ConstraintVal extends FeatureVal_1.FeatureVal {
             // The residual the atom always meant, at this atom's site: a bound's
             // stands against the top unless it reads a choice, and another atom's
             // over written nils alone, refusing as one written does.
-            const built = new ConstraintVal({ peg: args, atom: pend.atom }, ctx);
+            const built = new ConstraintVal({ peg: args, atom: pend.atom, unpacked: this.unpacked }, ctx);
             built.path = this.path;
             built.site.row = this.site.row;
             built.site.col = this.site.col;
             built.site.url = this.site.url;
             (0, utility_1.propagateMarks)(this, built);
-            const at = VALUE_ARGS[pend.atom];
-            if (null != built.invalid && (0, unify_1.readsKind)(args.filter((_a, i) => undefined === at || at.includes(i)))) {
-                built.overKind = true;
-                built.asked = pend.atom + '(' + pend.args.map(asWritten).join(',') + ')';
+            const bound = BOUND_ATOMS.includes(pend.atom);
+            const choice = built.peg.some((a, i) => asks(pend.atom, i) &&
+                [(0, operand_1.operandOf)(a)].some((v) => true === v.isDisjunct || true === v.isPref));
+            if (null != built.invalid) {
+                built.overKind = (0, unify_1.readsKind)(args.filter((_a, i) => asks(pend.atom, i)));
+                built.asked = true === built.overKind || undefined !== built.missed ?
+                    this.called(pend.atom, pend.args) : undefined;
             }
-            const choice = byValue(pend.atom, atomArgs(pend.atom, args))
-                .some((a) => true === a?.isDisjunct || true === a?.isPref);
-            const stands = (null == peer || peer.isTop) &&
-                (BOUND_ATOMS.includes(pend.atom) ? !choice : writtenNilsOnly(args));
+            // A kind may still become a value, and a value that is no argument can't.
+            const sure = choice ? undefined : built.missed?.find((m) => (0, sigval_1.settledArg)((0, operand_1.operandOf)(m.arg)));
+            built.missed = undefined === sure ? built.missed : [sure];
+            const waits = bound && !choice && undefined === sure;
+            const stands = (null == peer || peer.isTop) && (undefined === built.missed ?
+                (bound ? !choice : writtenNilsOnly(args)) : waits && true === built.overKind);
+            if (stands) {
+                built.dc = type_1.DONE;
+            }
             return (0, unify_1.rereadCall)(ctx, stands ? built : built.unify(peer, ctx), args, peer, waiting, 'checks');
         }
         // Settled, a path that leads below the check's own place is the schema's error: no argument supplies a member.
@@ -811,7 +798,7 @@ class ConstraintVal extends FeatureVal_1.FeatureVal {
         // the next pass starts from the progress this one made rather than
         // re-resolving from source. Where nothing moved it is this atom, so
         // a meet beside another waiting atom sees no progress, not a new term.
-        const built = moved ? new ConstraintVal({ peg: args, atom: pend.atom }, ctx) : this;
+        const built = moved ? new ConstraintVal({ peg: args, atom: pend.atom, unpacked: this.unpacked }, ctx) : this;
         const again = null == built.pending ? waiting() : built;
         again.path = this.path;
         again.site.row = this.site.row;
@@ -821,9 +808,6 @@ class ConstraintVal extends FeatureVal_1.FeatureVal {
         if (null == peer || peer.isTop) {
             return again;
         }
-        // No nil-peer arm: `unite` returns a nil operand before dispatching
-        // to any Val's unify (ts/src/unify.ts), so a nil never reaches here
-        // — and were one to, the conjunct below folds to it unchanged.
         return new ConjunctVal_1.ConjunctVal({ peg: [again, peer] }, ctx);
     }
     // Membership: the peer scalar passes every part of the residual, or
@@ -1365,13 +1349,11 @@ class ConstraintVal extends FeatureVal_1.FeatureVal {
         merged.emptyOk = true;
         return this.finish(merged, ctx, peer);
     }
-    atomArgs(peg) {
-        return atomArgs(this.pending.atom, peg);
-    }
     clone(ctx, spec) {
         let out = super.clone(ctx, {
             ...(spec || {}),
             peg: this.peg,
+            unpacked: this.unpacked,
         });
         out.domain = this.domain;
         out.kind = this.kind;
@@ -1404,8 +1386,9 @@ class ConstraintVal extends FeatureVal_1.FeatureVal {
         }
         out.cjo = this.cjo;
         out.invalid = this.invalid;
-        if (true === this.refusedArg) {
-            out.refusedArg = true;
+        out.refusedArg = this.refusedArg;
+        out.missed = this.missed;
+        if (true === this.refusedArg || undefined !== this.missed) {
             out.dc = this.dc;
         }
         out.invalidWhy = this.invalidWhy;
@@ -1423,9 +1406,8 @@ class ConstraintVal extends FeatureVal_1.FeatureVal {
     get canon() {
         if (null != this.pending) {
             // A pending atom renders its call, a count's branches sorted.
-            const args = this.pending.args.map((a) => (0, utility_1.canonRiders)(a));
-            return this.pending.atom + '(' + ('nof' === this.pending.atom ?
-                [...args.slice(0, 1), ...args.slice(1).sort(keyorder_1.cmpCodePoint)] : args).join(',') + ')';
+            const { atom, args } = this.pending;
+            return this.called(atom, 'nof' === atom ? [args[0], ...canonSorted(args.slice(1))] : args, utility_1.canonRiders);
         }
         return this.asked ?? canonState(this);
     }
@@ -1511,10 +1493,7 @@ function containsCanon(k) {
     return 'contains(' + (0, utility_1.canonRiders)(k.c) + (one ? '' : ',' + countCanon(c)) + ')';
 }
 function atLeastOne() {
-    return {
-        domain: 'number', lo: { v: countVal(1), open: false },
-        neqs: [], res: [], musts: [], uniq: false, uniqBy: [],
-    };
+    return { ...countState(countVal(1)), hi: undefined };
 }
 // The members the trial schema admits, each settled member tried alone,
 // or undefined once the trial budget is spent.
@@ -1549,8 +1528,9 @@ function whenCanon(w) {
 }
 // A count is written bare where it is one integer, as `nof(1, …)` reads.
 function countCanon(c) {
-    const point = null != c.lo && null != c.hi && !c.lo.open && !c.hi.open &&
-        0 === cmpVal('number', c.lo.v, c.hi.v);
+    const point = null != c.lo && null != c.hi && true === c.lo.v.isInteger &&
+        true === c.hi.v.isInteger && !c.lo.open && !c.hi.open &&
+        0 === cmpVal('number', c.lo.v, c.hi.v) && 0 === c.neqs.length + multsOf(c).length;
     return point ? c.lo.v.canon : canonState({ ...c, kind: undefined });
 }
 // Sorted as rendered: a branch can settle after the atom sorted it.
@@ -1639,13 +1619,6 @@ const asWritten = (arg) => (arg.reread ?? [arg]).map((t) => (0, utility_1.canonR
 function holdsMove(v) {
     return (true === v.isFunc && 'move' === v.funcname?.()) ||
         heldVals(v).some((c) => holdsMove(c));
-}
-function atomArgs(atom, args) {
-    if (('neq' === atom || BAND_B.includes(atom)) && 1 === args.length &&
-        true === args[0]?.isList) {
-        return args[0].peg;
-    }
-    return args;
 }
 function canonState(s) {
     const parts = [];
@@ -1899,9 +1872,6 @@ function mustKey(m) {
     return 'must:' + m.v.canon + '\u0000' + m.msg.canon;
 }
 function stateEmpty(s) {
-    if (s.clash) {
-        return true;
-    }
     const d = s.domain;
     // Empty interval, as is a lower bound the order cannot place below an upper.
     for (const lo of sideBounds(s, true)) {
@@ -1961,11 +1931,6 @@ function stateEmpty(s) {
     }
     return false;
 }
-// What a count slot declares, as a state of its own.
-function countBase(atom, slot) {
-    const decl = (0, sigval_1.sigDecl)(atom, slot);
-    return countArgState(decl.val);
-}
 // A count as a Val, so the count residual can be applied by exactly the
 // same membership function as any other numeric residual.
 function countVal(n) {
@@ -1974,8 +1939,7 @@ function countVal(n) {
 function meetCount(a, b) {
     return {
         domain: 'number',
-        // `a` starts from the declared count, whose kind stands.
-        kind: a.kind,
+        kind: ScalarKindVal_1.Integer,
         lo: tighter('number', a.lo, b.lo, true),
         hi: tighter('number', a.hi, b.hi, false),
         neqs: dedupSorted('number', [...a.neqs, ...b.neqs]),
@@ -1984,56 +1948,16 @@ function meetCount(a, b) {
         musts: [],
         uniq: false,
         uniqBy: [],
-        clash: true === a.clash || true === b.clash ||
-            (null != a.kind && null != b.kind && a.kind !== b.kind),
     };
 }
-function countArgState(arg) {
-    if (numericLeaf(arg)) {
-        return {
-            domain: 'number',
-            lo: { v: arg, open: false },
-            hi: { v: arg, open: false },
-            neqs: [], res: [], musts: [], uniq: false, uniqBy: [],
-        };
-    }
-    if (true === arg?.isConstraint) {
-        const c = arg;
-        // A pattern, a sizing atom or a string bound inside a count is not
-        // a count constraint at all, and neither is a broken one.
-        if (null != c.invalid || 0 < c.res.length || c.uniq ||
-            0 < c.uniqBy.length || null != c.count ||
-            'number' !== c.domain) {
-            return undefined;
-        }
-        return {
-            domain: 'number',
-            kind: c.kind,
-            lo: c.lo,
-            hi: c.hi,
-            neqs: [...c.neqs],
-            mults: [...c.mults],
-            res: [], musts: [], uniq: false, uniqBy: [],
-        };
-    }
-    if (true === arg?.isScalarKind) {
-        const marker = arg.peg;
-        if (Number === marker) {
-            return {
-                domain: 'number', neqs: [], res: [], musts: [],
-                uniq: false, uniqBy: [],
-            };
-        }
-        if (ScalarKindVal_1.Integer === marker || ScalarKindVal_1.Float === marker ||
-            ScalarKindVal_1.BigInteger === marker || ScalarKindVal_1.BigDecimal === marker) {
-            return {
-                domain: 'number', kind: marker, neqs: [], res: [], musts: [],
-                uniq: false, uniqBy: [],
-            };
-        }
-        return undefined;
-    }
-    return undefined;
+// What a count slot read, as a state of its own.
+function countState(arg) {
+    const point = { v: arg, open: false };
+    return {
+        domain: 'number', kind: ScalarKindVal_1.Integer, neqs: [], mults: [], res: [], musts: [], uniq: false, uniqBy: [],
+        ...(true === arg.isConstraint ? { lo: arg.lo, hi: arg.hi, neqs: arg.neqs, mults: arg.mults } :
+            { lo: point, hi: point }),
+    };
 }
 function containerSettled(bag) {
     return true === bag.done;
@@ -2191,11 +2115,13 @@ exports.LenConstraintVal = LenConstraintVal;
 function nofCounts(n) {
     return [...n.cs, undefined].map((_c, i) => stateAdmits(n.count, countVal(i)));
 }
+// A waiting nof whose count has come, or false where that is no count.
 function pendingNof(pending) {
-    const arg = 'nof' === pending?.atom && true === pending.args[0]?.done ?
-        countArgState(pending.args[0]) : undefined;
-    return undefined === arg ? undefined :
-        { count: meetCount(countBase('nof', 0), arg), cs: canonSorted(pending.args.slice(1)) };
+    const arg = 'nof' === pending?.atom && true === pending.args[0].done ? pending.args[0] : undefined;
+    const read = undefined === arg ? undefined : (0, sigval_1.countReads)('nof', 0, arg);
+    return undefined !== read ?
+        { count: countState(read), cs: canonSorted(pending.args.slice(1)) } :
+        undefined !== arg && (0, sigval_1.settledArg)((0, operand_1.operandOf)(arg)) ? false : undefined;
 }
 class UniqueConstraintVal extends ConstraintVal {
     constructor(spec, ctx) {

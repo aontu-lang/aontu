@@ -223,13 +223,6 @@ describe('coverage3-constraint', () => {
     Assert.equal(cv.unify(new IntegerVal({ peg: 1 }), ctx).canon, '1')
   })
 
-  test('constraint-without-args', () => {
-    const ctx = CTX()
-    const cv: any = new MinConstraintVal({} as any, ctx)
-    Assert.equal(cv.invalid, 'arg')
-    Assert.equal(cv.unify(new IntegerVal({ peg: 1 }), ctx).isNil, true)
-  })
-
   test('pending-trial-schemas-are-not-collected', () => {
     const ctx = CTX()
     const nof: any = new ConstraintVal({

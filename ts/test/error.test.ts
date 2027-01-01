@@ -473,7 +473,7 @@ describe('error', function() {
       ['x: 1+(1&2)', ['scalar_value']],
       ['x: {&: {a: 1+$.zz}, b: {}}', ['no_path']],
       ['x: upper("a"+$foo)', ['unknown_var', 'func_arg']],
-      ['x: 1 & min(1+$foo)', ['unknown_var', 'invalid-arg']],
+      ['x: 1 & min(1+$foo)', ['unknown_var', 'func_arg']],
       ['x: 2 & nof(0, 1+$foo)', ['unknown_var']],
       ['x: match(1+$foo, 1, 2)', ['unknown_var', 'match_none']],
     ]
