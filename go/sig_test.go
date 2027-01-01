@@ -168,7 +168,7 @@ func TestCanonWritesNoCallTheSourceLacks(t *testing.T) {
 		t.Fatal(err)
 	}
 	beside := map[string][]string{
-		"min": {"len", "contains"}, "max": {"len", "contains"}, "empty": {"super"}, "pref": {"move"},
+		"min": {"len", "contains", "nof"}, "max": {"len", "contains", "nof"}, "empty": {"super"}, "pref": {"move"},
 	}
 	str := regexp.MustCompile(`"(?:[^"\\]|\\.)*"`)
 	call := regexp.MustCompile(`([A-Za-z_][A-Za-z0-9_]*)\(`)
