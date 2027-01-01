@@ -160,7 +160,7 @@ const SHARED = Path.join(__dirname, '..', '..', 'test', 'spec', 'signature.tsv')
     (0, node_test_1.test)('canon-writes-no-call-the-source-lacks', () => {
         const declared = (0, sig_1.parseSigText)(sigdecl_1.SIGDECL);
         const beside = {
-            min: ['len', 'contains'], max: ['len', 'contains'], empty: ['super'], pref: ['move'],
+            min: ['len', 'contains', 'nof'], max: ['len', 'contains', 'nof'], empty: ['super'], pref: ['move'],
         };
         const calls = (text) => new Set(Array.from(text.replace(/"(?:[^"\\]|\\.)*"/g, '""').matchAll(/([A-Za-z_][A-Za-z0-9_]*)\(/g), (m) => m[1]));
         const dir = Path.dirname(SHARED);

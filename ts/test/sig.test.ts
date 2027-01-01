@@ -148,7 +148,7 @@ describe('sig', () => {
   test('canon-writes-no-call-the-source-lacks', () => {
     const declared = parseSigText(SIGDECL)
     const beside: Record<string, string[]> = {
-      min: ['len', 'contains'], max: ['len', 'contains'], empty: ['super'], pref: ['move'],
+      min: ['len', 'contains', 'nof'], max: ['len', 'contains', 'nof'], empty: ['super'], pref: ['move'],
     }
     const calls = (text: string) => new Set(Array.from(
       text.replace(/"(?:[^"\\]|\\.)*"/g, '""').matchAll(/([A-Za-z_][A-Za-z0-9_]*)\(/g),
