@@ -97,9 +97,9 @@ parse-constraint-reads-a-default-grammar	gens	G: *abnf("v = 1*d\\nd = %x30-39\\n
 abnf-reads-a-default-source	gens	a: abnf(*"v = %x78\\n")	{"a":"v = %x78\\n"}
 # A path is its own kind, and no text: a default path is no grammar and
 # no text to parse.
-parse-default-path-grammar	errc	a: parse(*path("a.b"), "b")	parse_arg
-parse-default-path-text	errc	a: parse("v = %x78\\n", *path("x"))	parse_arg
-abnf-default-path-source	errc	a: abnf(*path("a.b"))	abnf_grammar
+parse-default-path-grammar	errc	a: parse(*path("a.b"), "b")	func_arg
+parse-default-path-text	errc	a: parse("v = %x78\\n", *path("x"))	func_arg
+abnf-default-path-source	errc	a: abnf(*path("a.b"))	func_arg
 # THE DEFAULT SITS BESIDE IT, which is the whole reason for the form:
 # `*"" | parse(G)` is either the default or a string the grammar takes.
 parse-constraint-defaults	gens	G: abnf("v = 1*d\\nd = %x30-39\\n")\na: *"" | parse($.G)	{"G":"v = 1*d\\nd = %x30-39\\n","a":""}
@@ -118,9 +118,9 @@ parse-constraint-holds-for-an-unsettled-grammar	errc	a: parse($.NOPE) & "12"	no_
 # A grammar that does not compile is refused at a two-argument call
 # too, and not only where it is declared: the call may spell it inline.
 parse-refuses-a-grammar-that-does-not-compile	errc	a: parse("bad ::= x", "12")	abnf_grammar
-# A NIL PASSES THROUGH every argument position and both forms
-# unchanged, so the refusal a reader sees is the one that happened
-# rather than a second one about parsing.
+# AN ARGUMENT THAT WAS ITSELF REFUSED KEEPS ITS REFUSAL FIRST, in every
+# argument position and both forms, so a reader sees the one that
+# happened before any about the call.
 abnf-refuses-a-nil-argument	errc	a: abnf(1 & "x")	scalar_kind
 parse-refuses-a-nil-grammar	errc	a: parse(1 & "x", "5")	scalar_kind
 parse-refuses-a-nil-argument	errc	G: abnf("v = 1*d\\nd = %x30-39\\n")\na: parse($.G, 1 & "x")	scalar_kind

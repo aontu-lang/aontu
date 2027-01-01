@@ -9,8 +9,8 @@
 # an `emit` template's `esc`), a format (`format`), and a key (the key of
 # `pick`, `sort` and `unique`, the relation `inverse` mirrors, and each
 # key after the first argument of `at`). A kind that is no name the call
-# takes keeps the refusal it had, and a bare word that is no kind is
-# still a name. `aontu upgrade` rewrites no bare word (upgrade.tsv).
+# takes is refused as any other unfit argument is, and a bare word that
+# is no kind is still a name. `aontu upgrade` rewrites no bare word (upgrade.tsv).
 #
 # Every expectation is the answer both engines gave, and agreed on, over
 # these rows (AGENTS.md).
@@ -29,8 +29,8 @@ esc-name-by-reference	gens	k: "uri"\nx: esc("a b", $.k)	{"k":"uri","x":"a%20b"}
 esc-kind-in-an-older-file	errc	%aontu = { version: "0.1" }\nx: esc("a b", uri)	name_kind
 esc-word-no-kind	gens	x: esc("<a>", xml)	{"x":"&lt;a&gt;"}
 esc-kind-no-convention	errc	x: esc("a", string)	func_arg
-esc-container-kind	errc	x: esc("a", map)	esc_variant
-esc-any	errc	x: esc("a", any)	esc_variant
+esc-container-kind	errc	x: esc("a", map)	func_arg
+esc-any	errc	x: esc("a", any)	func_arg
 emit-esc-kind	errc	o: emit([{t: "a b"}], {match: {}, esc: uri, replace: {T: .t}, body: ["T"]})	name_kind
 emit-esc-quoted	gens	o: emit([{t: "a b"}], {match: {}, esc: "uri", replace: {T: .t}, body: ["T"]})	{"o":["a%20b"]}
 emit-esc-word-no-kind	gens	o: emit([{t: "a<b"}], {match: {}, esc: xml, replace: {T: .t}, body: ["T"]})	{"o":["a&lt;b"]}
@@ -57,7 +57,7 @@ pick-map-kind	errc	x: pick([{map: 1}], map)	name_kind
 pick-list-kind	errc	x: pick([{list: 1}], list)	name_kind
 pick-constraint-kind	errc	x: pick([{constraint: 1}], constraint)	name_kind
 pick-any	errc	x: pick([{any: 1}], any)	name_kind
-pick-nil	errc	x: pick([{a: 1}], nil)	invalid-arg
+pick-nil	errc	x: pick([{a: 1}], nil)	func_arg
 pick-word-no-kind	gens	x: pick([{name: 1}], name)	{"x":[1]}
 sort-kind	errc	x: sort([{date: 2}, {date: 1}], date)	name_kind
 sort-quoted	gens	x: sort([{date: 2}, {date: 1}], "date")	{"x":[{"date":1},{"date":2}]}
