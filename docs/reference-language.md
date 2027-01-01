@@ -1433,9 +1433,9 @@ own: pack($.m, key(0), _)
 {"inv":{"x":"a","y":"b"},"m":{"a":"x","b":"y"},"own":{"x":"x","y":"y"}}
 ```
 
-The key must settle to a string, or the call is refused as `pack_key`:
-a number, a kind such as `string`, a choice, a map, and the absence
-`maybe` makes of a field that isn't there are not keys. A default is its
+The key must settle to a string. The call refuses a number, a kind such
+as `string`, a choice and a map as `func_arg`, and the absence `maybe`
+makes of a field that isn't there as `pack_key`. A default is its
 value, so a key `*"k"` keys as `"k"`, where `*"k" | string` is a
 choice. A field that
 isn't there is `no_path`, refused at the call:
@@ -1443,7 +1443,7 @@ isn't there is `no_path`, refused at the call:
 <!-- test: run -->
 ```sh
 $ echo 'xs: [{n: 1}]  x: pack($.xs, _, at(_, n))' | aontu
-[aontu/pack_key]: Cannot resolve value at path $.x
+[aontu/func_arg]: Cannot unify values at path $.x
 ...
 $ echo $?
 1
@@ -3673,6 +3673,13 @@ is instantiated for a selected value, `trial` supplies a condition,
 `projector` names a field or index, `capture` preserves a path's spelling,
 and `text` supplies literal text. An unmarked argument supplies a value.
 
+Each argument, once it settles, has to unify with the value its slot
+declares in the heading below. The call refuses one that doesn't as
+`func_arg`, or as `name_kind` where a kind stands in place of a name.
+It does so where the call stands and before the function runs, so
+`sum(3)`, `upper(nil)` and `len(-1)` are errors whether or not anything
+meets them.
+
 A call reads an argument it computes with or checks against by value: a
 number, a text, a bound, a size, a count, a key, a pattern, a format, a
 projector, a direction, a message, a relation's name, and a component's
@@ -4447,7 +4454,7 @@ c: mul(6, 7)
 {"a":3,"b":7,"c":42}
 ```
 
-A non-number operand is an `invalid-arg` error whatever its shape:
+A non-number operand is a `func_arg` error whatever its shape:
 `add("a","b")`, `add(true,1)` and `sub(integer,1)` are all refused.
 
 **Kind follows the operands** (R5, and the same
@@ -4566,9 +4573,10 @@ $ echo $?
 1
 ```
 
-A non-collection input is `aggregate_data`. The key must be a string
-name or an `integer` index; a float such as `0.0`, a kind, a path, or a
-list is `invalid-arg`. A missing argument is `func_arity`.
+A non-collection input is `func_arg`. The key must be a string name or
+an `integer` index; a float such as `0.0`, a path, or a list is
+`func_arg`, and a kind is `name_kind`. A missing argument is
+`func_arity`.
 
 The projector is read as its value, through a default, a mark, a name or
 a path. In a map member it names a key, an integer by its digits, so
@@ -4701,8 +4709,9 @@ $ echo 'm: {a: 1}  x: maybe(at($.m, b))  y: [1, maybe(at($.m, b))]' | aontu -c
 at the top of its argument and no call: a key that is itself a
 reference naming nothing is still `no_path`, and so is
 `maybe(upper(at($.m, b)))`. A key that is neither a string nor an
-integer, such as `true`, `1.5`, a kind or a list, is `func_arg`, as is
-a choice whose arms differ, and a call with no key is `func_arity`. A
+integer, such as `true`, `1.5` or a list, is `func_arg`, as is a choice
+whose arms differ. A kind written as a key is `name_kind`, and a call
+with no key is `func_arity`. A
 default key is its value, so `at($.m, $.k)` over `k: *"a"` reads
 `a`. A refused key stays `func_arg` under
 `maybe` wherever it stands, so `maybe(at(at($.m, true), b))` is
@@ -4773,8 +4782,8 @@ written under an [alias](#aliases-) waits for the place a use gives it.
 written or one a generator makes, and a level past the top of the path, which `key` answers as `""`. The level of a
 member in a `pack` is the key of the map `pack` makes, so `index` refuses
 `index()` there too. An `up` that isn't an integer, such as `1.5`, `"a"`
-or `true`, is `func_arg`, and one given by a reference is `key_level`,
-as for `key`.
+or `true`, is `func_arg`, written in place or given by a reference. An
+integer given by a reference is `key_level`, as for `key`.
 
 <!-- test: run -->
 ```sh
@@ -4860,7 +4869,7 @@ $ echo $?
 ### What `range` refuses
 
 A count below zero names no list, and `range` refuses it as
-`func_arg`, the code the signature gate answers for a count that isn't
+`func_arg`, as it refuses a count that isn't
 an integer, such as `1.5`, `"3"` or a kind: the slot declares
 `(integer|biginteger) & min(0)`, and neither unifies with it. A default count is its
 value, so `range(*2)` is `[0, 1]`, and a choice whose arms differ, such
@@ -5157,7 +5166,7 @@ keeps that element's own kind, and they compare with the tower's exact
 comparator rather than through binary64: `0d9007199254740993` and
 `9007199254740992` share a float image but are correctly ordered here.
 
-A value that is not a bag is `aggregate_data`; a member that is not a
+A value that is not a bag is `func_arg`; a member that is not a
 number is `invalid-arg`, reported against the aggregate the author
 wrote rather than against the `add` inside it. `least` and `greatest`
 also take a bag of values of one scalar type, which they compare by that
@@ -5172,7 +5181,7 @@ three are total because the bag is finite, the operation is fixed, and
 each child is visited once: the same argument that makes `each` safe.
 
 A bag met with a size or another constraint is refused as no bag
-(`aggregate_data`), as in `sum([1, 2] & len(2))`.
+(`func_arg`), as in `sum([1, 2] & len(2))`.
 
 ## Folding to a string: `join`
 
@@ -5291,9 +5300,9 @@ $ echo 'names: [string]  line: join($.names, ",")' | aontu -c
 The separator must be a **string**. A number would render perfectly
 well through `+` and is still refused: the separator is not a member of
 the fold but the parameter naming the text between members, and
-`join(x, 5)` is far likelier a mistake than an intent (`invalid-arg`).
+`join(x, 5)` is far likelier a mistake than an intent (`func_arg`).
 
-A value that is not a bag is `aggregate_data`, as it is for the
+A value that is not a bag is `func_arg`, as it is for the
 aggregates.
 
 ## Text: `esc` `usc` `rep` `split`
@@ -5588,7 +5597,7 @@ accounts: pack($.names, { for:relate() & path("$.names." + key()) })
 Text that spells no address even once anchored (an empty string, an
 empty segment (`"a..b"`), a broken `$` spelling) refuses at the call
 (`path_address`); a number or a container argument is refused as
-`invalid-arg`.
+`func_arg`.
 
 `path` with no argument is the path **kind**: the set of all path
 values. It is its own kind directly under `any`, not a kind of
@@ -6359,8 +6368,8 @@ v: semver("1.10.0-rc.1")
 
 The call refuses text outside the grammar, written or computed, as
 `scalar_text`. An argument that isn't text is `func_arg`, and so is a
-kind such as `string`. A constraint such as `min(1)`, or a choice whose
-arms hold different texts, is `invalid-arg`, and a default is read as
+kind such as `string`, a constraint such as `min(1)`, or a choice whose
+arms hold different texts. A default is read as
 its text, so `date(*"2026-01-01")` is a date. The call on a value of its
 own type answers that value.
 
@@ -9866,10 +9875,11 @@ domain fixed by the peer:
 Its argument is any integer-domain constraint: `len(3)` means exactly
 3; `len(min(2) & max(5))` means between 2 and 5. Every argument meets
 `integer & min(0)` (a count is a non-negative whole number), the value
-the slot declares, which is what makes `len(max(-1))` and `len(1.5)`
-empty on their own, and what canon renders. A number is read as the
-count it equals, whatever its kind: `len(2.0)` admits what `len(2)`
-admits.
+the slot declares, and that meet is what canon renders. One that leaves
+no count, such as `len(max(-1))` or `len(1.5)`, is refused as `func_arg`
+where the call stands. A count written as a number is an `integer`, so
+`len(2.0)` and `len(0d2)` are refused too. The end of a bound can be any
+number: `len(min(2.0))` admits what `len(min(2))` admits.
 
 Like every other atom's argument, it **residuates** until it settles:
 `len($.n)` waits for `$.n`, then checks the count. Only
@@ -9927,7 +9937,7 @@ whose value cannot generate. So:
 So `length` is eager in the ordinary case and defers only where the answer
 is not yet determined, which is the same discipline every other
 deferring value in the language follows. What is never deferred is the
-atom's own arithmetic: `len(min(5) & max(3))` is empty at composition
+atom's own arithmetic: `len(min(5) & max(3))` is refused at composition
 time whatever map it meets, because the inner interval is empty on its
 own.
 
@@ -10103,7 +10113,7 @@ both fields.
 
 A field that's still a kind is no argument. In the output, where
 nothing can fill it any more, a check beside a kind is refused:
-`a: integer` with `b: integer & min(.a)` is `invalid-arg`. In the body of
+`a: integer` with `b: integer & min(.a)` is `func_arg`. In the body of
 a `type()`, a `hide()` or a declared name, in a template and in an arm of
 a choice, the check waits, and each use makes it over its own field:
 
@@ -10141,16 +10151,22 @@ an operand of `+` is:
   `lo: number, t: min($.lo)` takes `{"lo": 2, "t": 3}`.
 - `neq` over one list that isn't empty reads its elements as its
   arguments: `neq([1, 3])` is `neq(1, 3)`.
-- A boolean, `null`, a container, a kind written in place, another
-  constraint, or a number beside a string under `neq` makes a bound that
-  admits nothing. Data that meets it is `invalid`, a `filter` condition
-  that holds it takes no member, and `min(true) & integer` is an error.
+- A boolean, `null`, a written `nil`, a container, a kind written in
+  place, or another constraint refuses the bound where it stands, as
+  `func_arg`. So `min(true)` is an error alone, under an optional key
+  and in the body of a `type()`. An arm of a choice that holds it drops,
+  so `min(true) | 5` is `5`, and a `filter` condition that holds it
+  takes no member.
+- A number beside a string under `neq` makes a bound that admits
+  nothing. Data that meets `neq(1, "a")` is `invalid`, a `filter`
+  condition that holds it takes no member, and `neq(1, "a") & 5` is an
+  error.
 
 A size, and the count of `nof` and of `contains`, read by value the same
-way: `len(*2)` is `len(2)`, and `len(*2 | integer)` is an error. `len`
-of a string, of `any` or of a Band B atom admits no size, and `mulof` of
-zero or of a negative number admits no number, each written in place or
-reached by a path.
+way: `len(*2)` is `len(2)`, and `len(*2 | integer)` is an error. The
+call refuses a size that is a string, `any` or a Band B atom, and
+`mulof` refuses zero and a negative number, each as `func_arg`, written
+in place or reached by a path.
 
 A bound in a generator's template or in a `filter` condition reads a
 relative path where its instance lands. Rows bd0 on and bg0 on of
