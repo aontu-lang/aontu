@@ -208,7 +208,7 @@ $ echo $?
 The slots that take a name are listed under
 [Scalar kinds (types)](reference-language.md#scalar-kinds-types).
 
-A lone default is read as its value, in every slot that declares a value:
+A lone default is read as its value in a slot that declares a value:
 
 ```aontu
 x: sum(*[1 2])
@@ -221,12 +221,15 @@ x: sum(*[1 2])
 ```
 
 A default with another choice beside it is not one value, so
-`upper(*"a" | string)` is `func_arg`.
+`upper(*"a" | string)` is `func_arg`. Two kinds of slot read their
+argument as it is written and take no default: the level of `key`,
+`index` and `outer`, and the cover of `rest`.
 
 An ordinary call takes a settled argument. A kind in the place of a
 value is refused, whether it is written there or reached by a path:
 `upper(string)` is `func_arg`, and so is `upper($.n)` where `n` is
-`string`. A constraint call waits instead while an argument reads a
+`string`. `join` is the exception: it waits while a part or the
+separator is a kind, as `+` does. A constraint call waits instead while an argument reads a
 field that is still a kind: with `lo: integer`, `x: min($.lo)` is
 unresolved until `lo` has a value. An argument that has settled and does
 not fit is refused without that wait, so `neq($.a, true)` is `func_arg`
@@ -267,9 +270,9 @@ fit.
 An argument that fits its slot can still break a narrower rule of the
 function, and that rule keeps its own code. `div(1, 0)` is
 `divide_by_zero`, `least([])` is `aggregate_empty`, `esc("a", "nope")`
-is `esc_variant`, and `sum(["a"])` is `invalid-arg`. `gen`, `ident`, and
-`meta` answer `func_arg` for a map that is not concrete data, such as
-`{a: string}`. A constraint call reports a narrower rule when it meets a
+is `esc_variant`, and `sum(["a"])` is `invalid-arg`. `gen` and `meta`
+answer `func_arg` for a map that is not concrete data, such as
+`{a: string}`, and so does `ident` where it is the value of an alias. A constraint call reports a narrower rule when it meets a
 value: `re("(") & "a"` is `constraint_pattern`, and `neq(1, "a") & 1`,
 which names values of two domains, is `invalid-arg`.
 
@@ -537,7 +540,7 @@ documentation page and fails on a difference of one space.
 | `outer(up?: integer\|biginteger) : any` | `0..1` | `value` | `any` |
 | `pack(d: map\|list, template t: any, template k?: string & empty()) : map` | `2..3` | `value`, `template` | `map` |
 | `parse(g: string & empty(), v?: string & empty()) : map\|list\|constraint` | `1..2` | `value` | `map\|list\|constraint` |
-| `path(capture p?: path | string & empty()) : path` | `0..1` | `capture` | `path` |
+| `path(capture p?: path \| string & empty()) : path` | `0..1` | `capture` | `path` |
 | `pick(d: map\|list, projector k: string & empty() \| integer) : any` | `2` | `value`, `projector` | `any` |
 | `pref(v: any) : any` | `1` | `value` | `any` |
 | `project(spec?: string & empty() \| map, children?: list) : map` | `0..2` | `value` | `map` |

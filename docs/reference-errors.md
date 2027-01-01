@@ -197,17 +197,17 @@ twenty rows have no such section and carry no link.
 | `bare_punct` | 0.58.0 | A bare string holding a character outside letters, digits, `-`, and `_`. ([Errors](reference-language.md#errors)) |
 | `decimal_syntax` | 0.51.0 | A `0d` literal that is not a valid exact number. ([The four numeric leaves](reference-language.md#the-four-numeric-leaves)) |
 | `decode_malformed` | 0.77.0 | `decode()` was given text the named encoding does not write, or text whose bytes are not UTF-8. ([Encodings: `encode` and `decode`](reference-language.md#encodings-encode-and-decode)) |
-| `each_data` | 0.53.0 | The first argument to `each()` is not a bag; an argument of the wrong kind answers `func_arg`. ([Generating children: `pack` and `each`](reference-language.md#generating-children-pack-and-each)) |
+| `each_data` | 0.53.0 | No longer raised. The first argument to `each()` was not a bag, which is `func_arg` now. ([Generating children: `pack` and `each`](reference-language.md#generating-children-pack-and-each)) |
 | `elided_value` | 0.53.0 | A key, element, or spread with no value. ([Errors](reference-language.md#errors)) |
 | `emit_body` | 0.57.0 | A template body in an `emit()` table is not a list. ([Transforming: `emit`](reference-language.md#transforming-emit)) |
-| `emit_data` | 0.57.0 | The first argument to `emit()` is not a bag; an argument of the wrong kind answers `func_arg`. ([Transforming: `emit`](reference-language.md#transforming-emit)) |
-| `emit_table` | 0.57.0 | The second argument to `emit()` is not a rule table; an argument of the wrong kind answers `func_arg`. ([Transforming: `emit`](reference-language.md#transforming-emit)) |
+| `emit_data` | 0.57.0 | No longer raised. The first argument to `emit()` was not a bag, which is `func_arg` now. ([Transforming: `emit`](reference-language.md#transforming-emit)) |
+| `emit_table` | 0.57.0 | No longer raised. The second argument to `emit()` was not a rule table, which is `func_arg` now. ([Transforming: `emit`](reference-language.md#transforming-emit)) |
 | `emit_template` | 0.57.0 | A template in an `emit()` table is not a rule naming both `match` and `body`. ([Transforming: `emit`](reference-language.md#transforming-emit)) |
 | `encode_name` | 0.77.0 | `encode()`, `decode()` or `bytes()` was given a name that is no encoding. ([Encodings: `encode` and `decode`](reference-language.md#encodings-encode-and-decode)) |
 | `esc_variant` | 0.57.0 | `esc()`, `usc()`, or a template's `esc:` key was given a variant naming no convention. ([`esc(s, variant?)` and `usc(s, variant?)`](reference-language.md#escs-variant-and-uscs-variant)) |
 | `export_arg` | 0.69.0 | `export()` was given something other than a set of alias names. ([Publishing a name: `export`](reference-language.md#publishing-a-name-export)) |
-| `filter_data` | 0.53.0 | The first argument to `filter()` is not a bag; an argument of the wrong kind answers `func_arg`. ([Selecting: `filter` and `match`](reference-language.md#selecting-filter-and-match)) |
-| `form_data` | 0.58.0 | The first argument to the list generator `form` is not a bag; `form` was renamed `each`, which answers `func_arg`. |
+| `filter_data` | 0.53.0 | No longer raised. The first argument to `filter()` was not a bag, which is `func_arg` now. ([Selecting: `filter` and `match`](reference-language.md#selecting-filter-and-match)) |
+| `form_data` | 0.58.0 | No longer raised. The first argument to the list generator `form` was not a bag; `form` was renamed `each`, which answers `func_arg`. |
 | `format_grammar` | 0.77.0 | A grammar given to `format()` is ABNF that cannot be run as written: one character of lookahead does not decide it, a rule reaches itself before reading a character, or a rule holds a prose value. ([Formats: `format`](reference-language.md#formats-format)) |
 | `func_arity` | 0.53.0 | A call whose argument count is not the built-in's arity. ([Errors](reference-language.md#errors)) |
 | `hole_unbound` | 0.77.0 | A hole `_` that nothing binds: outside the template of a generator, an `apply` or a filter's condition, in a spread's template, or in a name used anywhere but as the table of an `emit`; or an `outer(n)` written inside fewer than n + 1 of them. ([The placeholder `_`](reference-language.md#the-placeholder-_)) |
@@ -229,12 +229,12 @@ twenty rows have no such section and carry no link.
 | `negative` | 0.51.0 | Unary minus applied to a non-numeric operand. ([The four numeric leaves](reference-language.md#the-four-numeric-leaves)) |
 | `not_number` | 0.51.0 | A numeric literal that reads as a non-finite value. ([The four numeric leaves](reference-language.md#the-four-numeric-leaves)) |
 | `operand_data` | 0.77.0 | A data operand, a file the bare command reads as data by its extension, given to `fmt` or to `--canon`, which write aontu source. ([`aontu fmt`](reference-api.md#aontu-fmt)) |
-| `pack_data` | 0.53.0 | The first argument to `pack()` is not a bag; an argument of the wrong kind answers `func_arg`. ([Generating children: `pack` and `each`](reference-language.md#generating-children-pack-and-each)) |
-| `pack_key` | 0.53.0 | A list packed by `pack()` holds an element that is not a string. ([Generating children: `pack` and `each`](reference-language.md#generating-children-pack-and-each)) |
+| `pack_data` | 0.53.0 | No longer raised. The first argument to `pack()` was not a bag, which is `func_arg` now. ([Generating children: `pack` and `each`](reference-language.md#generating-children-pack-and-each)) |
+| `pack_key` | 0.53.0 | A list packed by `pack()` holds an element that is not a string, or its key argument is absent for a member. ([Generating children: `pack` and `each`](reference-language.md#generating-children-pack-and-each)) |
 | `package_ext` | 0.77.0 | A package's `pkg.aontu` whose `text_ext` or `bytes_ext` is no list of extensions, or names an extension in both, met by an include that needs them. ([What pkg.aontu declares](reference-packages.md#what-pkgaontu-declares)) |
 | `package_invalid` | 0.77.2 | A `pkg.aontu` that does not evaluate, read to find a package's entry, the package an alias names or the lists an include needs. ([What pkg.aontu declares](reference-packages.md#what-pkgaontu-declares)) |
 | `parse` | 0.51.0 | The outer wrapper for a source that could not be turned into a document; the inner error carries the code that explains it. |
-| `parse_arg` | 0.63.0 | `parse()` was given something other than a grammar string and a text string; an argument of the wrong kind answers `func_arg`. ([Grammars: `abnf()` and `parse()`](reference-language.md#grammars-abnf-and-parse)) |
+| `parse_arg` | 0.63.0 | No longer raised. `parse()` was given something other than a grammar string and a text string, which is `func_arg` now. ([Grammars: `abnf()` and `parse()`](reference-language.md#grammars-abnf-and-parse)) |
 | `parse_bad_src` | 0.51.0 | The source handed in for parsing is not a non-empty string. |
 | `parse_unknown` | 0.51.0 | A parsed node of a kind the value builder has no case for. |
 | `patch_assignment` | 0.53.0 | A `set` argument that is not `<path>=<value>`. ([`aontu model set`](reference-api.md#aontu-model-set)) |
@@ -265,7 +265,7 @@ twenty rows have no such section and carry no link.
 
 | code | since | raised when |
 |---|---|---|
-| `aggregate_data` | 0.53.0 | An aggregate was given something other than a bag to fold; an argument of the wrong kind answers `func_arg`. ([Aggregating: `sum` `least` `greatest`](reference-language.md#aggregating-sum-least-greatest)) |
+| `aggregate_data` | 0.53.0 | No longer raised. An aggregate was given something other than a bag to fold, which is `func_arg` now. ([Aggregating: `sum` `least` `greatest`](reference-language.md#aggregating-sum-least-greatest)) |
 | `aggregate_empty` | 0.53.0 | `least` or `greatest` given an empty bag. ([Aggregating: `sum` `least` `greatest`](reference-language.md#aggregating-sum-least-greatest)) |
 | `arg` | 0.51.0 | A required argument is missing. |
 | `close` | 0.51.0 | The structure could not be closed. ([Closed values: `close` / `open`](reference-language.md#closed-values-close--open)) |
