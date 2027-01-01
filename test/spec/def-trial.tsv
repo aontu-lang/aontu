@@ -6,15 +6,16 @@
 # nof(1, c) asks; when(c, t, e) holds the value to the branch c picks, an e
 # not written passing; contains(c, n) counts the members c admits and judges
 # as n judges the count, at least one where n is not written, a scalar having
-# none; rest(t, c, ...) holds each member no cover c evaluates to t, a cover
-# applying where its if admits the whole and evaluating the members its keys
-# or members admits; match(s, p, r, ...) is the first r whose p admits the value
-# of s, else its default, and an error with none, and filter(s, c) is the members
-# of the value of s that c admits, each made once the document is read; a
-# branch that admits nothing counts as none; a container
-# a trial refuses once its members have all arrived is invalid; and a name that
-# refers to itself through a trial alone breaks the alias-cycle rule, an
-# error.
+# none; the count n is an integer of at least 0, or bounds that leave one, and
+# any other count is an error; rest(t, c, ...) holds each member no cover c
+# evaluates to t, a cover applying where its if admits the whole and evaluating
+# the members its keys or members admits; match(s, p, r, ...) is the first r
+# whose p admits the value of s, else its default, and an error with none, and
+# filter(s, c) is the members of the value of s that c admits, each made once
+# the document is read; a branch that admits nothing counts as none; a
+# container a trial refuses once its members have all arrived is invalid; and a
+# name that refers to itself through a trial alone breaks the alias-cycle rule,
+# an error.
 # A spread that selects on key(0), the key of the member it is tried on, or
 # the position of the item, follows in rows y0 on, contains over a recursive
 # name, which the meet reads as its body, in rows tc0 on, and a trial with a
@@ -27,6 +28,12 @@
 # nothing, in rows tl0 on.
 # keyed(p, t, e), the short form the reader carries into a selection on key(0),
 # its default any where e is not written, follows in rows yk0 on.
+# A check whose argument does not fit its slot is an error where it stands, in
+# rows tu0 on: under an optional key and as a pattern of match whichever arm is
+# taken, while the arm of a choice that holds it is dropped and a trial it is
+# the argument of admits nothing. It is invalid where the data brings the
+# argument, and a count no data has brought waits. An absent count is refused
+# with its own code, in the `errc` rows tu45 and tu46.
 t0	verdict	"a": nof(1, string, number)	{"a": "x"}	{"verdict":"valid"}
 t1	verdict	"a": nof(1, string, number)	{"a": "x"}	{"verdict":"valid","opts":{"noFill":true}}
 t2	verdict	"a": nof(1, string, number)	{"a": "x"}	{"verdict":"valid","opts":{"partial":true}}
@@ -78,15 +85,15 @@ t47	verdict	"a": nof(1, (1) & (2), string)	{"a": "x"}	{"verdict":"valid","opts":
 t48	verdict	"a": nof(1, (1) & (2))	{"a": 1}	{"verdict":"invalid"}
 t49	verdict	"a": nof(1, (1) & (2))	{"a": 1}	{"verdict":"invalid","opts":{"noFill":true}}
 t50	verdict	"a": nof(1, (1) & (2))	{"a": 1}	{"verdict":"invalid","opts":{"partial":true}}
-t51	verdict	"a": nof(-1, string)	{"a": "x"}	{"verdict":"invalid"}
-t52	verdict	"a": nof(-1, string)	{"a": "x"}	{"verdict":"invalid","opts":{"noFill":true}}
-t53	verdict	"a": nof(-1, string)	{"a": "x"}	{"verdict":"invalid","opts":{"partial":true}}
-t54	verdict	"a": nof(1.5, string)	{"a": "x"}	{"verdict":"invalid"}
-t55	verdict	"a": nof(1.5, string)	{"a": "x"}	{"verdict":"invalid","opts":{"noFill":true}}
-t56	verdict	"a": nof(1.5, string)	{"a": "x"}	{"verdict":"invalid","opts":{"partial":true}}
-t57	verdict	"a": nof(string, string)	{"a": "x"}	{"verdict":"invalid"}
-t58	verdict	"a": nof(string, string)	{"a": "x"}	{"verdict":"invalid","opts":{"noFill":true}}
-t59	verdict	"a": nof(string, string)	{"a": "x"}	{"verdict":"invalid","opts":{"partial":true}}
+t51	verdict	"a": nof(-1, string)	{"a": "x"}	{"verdict":"error"}
+t52	verdict	"a": nof(-1, string)	{"a": "x"}	{"verdict":"error","opts":{"noFill":true}}
+t53	verdict	"a": nof(-1, string)	{"a": "x"}	{"verdict":"error","opts":{"partial":true}}
+t54	verdict	"a": nof(1.5, string)	{"a": "x"}	{"verdict":"error"}
+t55	verdict	"a": nof(1.5, string)	{"a": "x"}	{"verdict":"error","opts":{"noFill":true}}
+t56	verdict	"a": nof(1.5, string)	{"a": "x"}	{"verdict":"error","opts":{"partial":true}}
+t57	verdict	"a": nof(string, string)	{"a": "x"}	{"verdict":"error"}
+t58	verdict	"a": nof(string, string)	{"a": "x"}	{"verdict":"error","opts":{"noFill":true}}
+t59	verdict	"a": nof(string, string)	{"a": "x"}	{"verdict":"error","opts":{"partial":true}}
 t60	verdict	"a": nof(min(1), {"x": 1}, {"y": 2})	{"a": {"x": 1}}	{"verdict":"valid"}
 t61	verdict	"a": nof(min(1), {"x": 1}, {"y": 2})	{"a": {"x": 1}}	{"verdict":"valid","opts":{"noFill":true}}
 t62	verdict	"a": nof(min(1), {"x": 1}, {"y": 2})	{"a": {"x": 1}}	{"verdict":"valid","opts":{"partial":true}}
@@ -495,18 +502,18 @@ t464	verdict	"a": (contains(number)) | (string)	{"a": ["x"]}	{"verdict":"invalid
 t465	verdict	"a": contains(number)	{}	{"verdict":"incomplete"}
 t466	verdict	"a": contains(number)	{}	{"verdict":"incomplete","opts":{"noFill":true}}
 t467	verdict	"a": contains(number)	{}	{"verdict":"valid","opts":{"partial":true}}
-t468	verdict	"a": contains(number, -1)	{"a": [1]}	{"verdict":"invalid"}
-t469	verdict	"a": contains(number, -1)	{"a": [1]}	{"verdict":"invalid","opts":{"noFill":true}}
-t470	verdict	"a": contains(number, -1)	{"a": [1]}	{"verdict":"invalid","opts":{"partial":true}}
-t471	verdict	"a": contains(number, 1.5)	{"a": [1]}	{"verdict":"invalid"}
-t472	verdict	"a": contains(number, 1.5)	{"a": [1]}	{"verdict":"invalid","opts":{"noFill":true}}
-t473	verdict	"a": contains(number, 1.5)	{"a": [1]}	{"verdict":"invalid","opts":{"partial":true}}
-t474	verdict	"a": contains(number, "x")	{"a": [1]}	{"verdict":"invalid"}
-t475	verdict	"a": contains(number, "x")	{"a": [1]}	{"verdict":"invalid","opts":{"noFill":true}}
-t476	verdict	"a": contains(number, "x")	{"a": [1]}	{"verdict":"invalid","opts":{"partial":true}}
-t477	verdict	"a": contains(number, string)	{"a": [1]}	{"verdict":"invalid"}
-t478	verdict	"a": contains(number, string)	{"a": [1]}	{"verdict":"invalid","opts":{"noFill":true}}
-t479	verdict	"a": contains(number, string)	{"a": [1]}	{"verdict":"invalid","opts":{"partial":true}}
+t468	verdict	"a": contains(number, -1)	{"a": [1]}	{"verdict":"error"}
+t469	verdict	"a": contains(number, -1)	{"a": [1]}	{"verdict":"error","opts":{"noFill":true}}
+t470	verdict	"a": contains(number, -1)	{"a": [1]}	{"verdict":"error","opts":{"partial":true}}
+t471	verdict	"a": contains(number, 1.5)	{"a": [1]}	{"verdict":"error"}
+t472	verdict	"a": contains(number, 1.5)	{"a": [1]}	{"verdict":"error","opts":{"noFill":true}}
+t473	verdict	"a": contains(number, 1.5)	{"a": [1]}	{"verdict":"error","opts":{"partial":true}}
+t474	verdict	"a": contains(number, "x")	{"a": [1]}	{"verdict":"error"}
+t475	verdict	"a": contains(number, "x")	{"a": [1]}	{"verdict":"error","opts":{"noFill":true}}
+t476	verdict	"a": contains(number, "x")	{"a": [1]}	{"verdict":"error","opts":{"partial":true}}
+t477	verdict	"a": contains(number, string)	{"a": [1]}	{"verdict":"error"}
+t478	verdict	"a": contains(number, string)	{"a": [1]}	{"verdict":"error","opts":{"noFill":true}}
+t479	verdict	"a": contains(number, string)	{"a": [1]}	{"verdict":"error","opts":{"partial":true}}
 t480	verdict	"a": contains(nof(0, number))	{"a": [1, "x"]}	{"verdict":"valid"}
 t481	verdict	"a": contains(nof(0, number))	{"a": [1, "x"]}	{"verdict":"valid","opts":{"noFill":true}}
 t482	verdict	"a": contains(nof(0, number))	{"a": [1, "x"]}	{"verdict":"valid","opts":{"partial":true}}
@@ -972,15 +979,15 @@ te62	verdict	%T = must((1) & (2), "m")\n"v": 1	{"v": 1}	{"verdict":"error","opts
 te63	verdict	%T = len((1) & (2))\n"v": 1	{"v": 1}	{"verdict":"error"}
 te64	verdict	%T = len((1) & (2))\n"v": 1	{"v": 1}	{"verdict":"error","opts":{"noFill":true}}
 te65	verdict	%T = len((1) & (2))\n"v": 1	{"v": 1}	{"verdict":"error","opts":{"partial":true}}
-te66	verdict	"v": nof(nil, string)	{"v": 1}	{"verdict":"invalid"}
-te67	verdict	"v": nof(nil, string)	{"v": 1}	{"verdict":"invalid","opts":{"noFill":true}}
-te68	verdict	"v": nof(nil, string)	{"v": 1}	{"verdict":"invalid","opts":{"partial":true}}
-te69	verdict	"v": len(nil)	{"v": 1}	{"verdict":"invalid"}
-te70	verdict	"v": len(nil)	{"v": 1}	{"verdict":"invalid","opts":{"noFill":true}}
-te71	verdict	"v": len(nil)	{"v": 1}	{"verdict":"invalid","opts":{"partial":true}}
-te72	verdict	"v": contains(any, nil)	{"v": 1}	{"verdict":"invalid"}
-te73	verdict	"v": contains(any, nil)	{"v": 1}	{"verdict":"invalid","opts":{"noFill":true}}
-te74	verdict	"v": contains(any, nil)	{"v": 1}	{"verdict":"invalid","opts":{"partial":true}}
+te66	verdict	"v": nof(nil, string)	{"v": 1}	{"verdict":"error"}
+te67	verdict	"v": nof(nil, string)	{"v": 1}	{"verdict":"error","opts":{"noFill":true}}
+te68	verdict	"v": nof(nil, string)	{"v": 1}	{"verdict":"error","opts":{"partial":true}}
+te69	verdict	"v": len(nil)	{"v": 1}	{"verdict":"error"}
+te70	verdict	"v": len(nil)	{"v": 1}	{"verdict":"error","opts":{"noFill":true}}
+te71	verdict	"v": len(nil)	{"v": 1}	{"verdict":"error","opts":{"partial":true}}
+te72	verdict	"v": contains(any, nil)	{"v": 1}	{"verdict":"error"}
+te73	verdict	"v": contains(any, nil)	{"v": 1}	{"verdict":"error","opts":{"noFill":true}}
+te74	verdict	"v": contains(any, nil)	{"v": 1}	{"verdict":"error","opts":{"partial":true}}
 te75	verdict	"v": must((nil) & (1), "m")	{"v": 1}	{"verdict":"invalid"}
 te76	verdict	"v": must((nil) & (1), "m")	{"v": 1}	{"verdict":"invalid","opts":{"noFill":true}}
 te77	verdict	"v": must((nil) & (1), "m")	{"v": 1}	{"verdict":"invalid","opts":{"partial":true}}
@@ -1335,3 +1342,50 @@ yk35	verdict	"z": [&: keyed("0", string, integer)]	{"z": ["a", 1]}	{"verdict":"v
 yk36	verdict	"z": [&: keyed("0", string, integer)]	{"z": [1]}	{"verdict":"invalid"}
 yk37	verdict	"z": [&: keyed("0", string, integer)]	{"z": [1]}	{"verdict":"invalid","opts":{"noFill":true}}
 yk38	verdict	"z": [&: keyed("0", string, integer)]	{"z": [1]}	{"verdict":"invalid","opts":{"partial":true}}
+tu0	verdict	"x": len(2.0)	{"x": "ab"}	{"verdict":"error"}
+tu1	verdict	"x": len(2.0)	{"x": "ab"}	{"verdict":"error","opts":{"noFill":true}}
+tu2	verdict	"x": len(2.0)	{"x": "ab"}	{"verdict":"error","opts":{"partial":true}}
+tu3	verdict	"x": nof(1.0, 1, 2)	{"x": 1}	{"verdict":"error"}
+tu4	verdict	"x": nof(1.0, 1, 2)	{"x": 1}	{"verdict":"error","opts":{"noFill":true}}
+tu5	verdict	"x": nof(1.0, 1, 2)	{"x": 1}	{"verdict":"error","opts":{"partial":true}}
+tu6	verdict	"x": contains(1, 2.0)	{"x": [1, 1]}	{"verdict":"error"}
+tu7	verdict	"x": contains(1, 2.0)	{"x": [1, 1]}	{"verdict":"error","opts":{"noFill":true}}
+tu8	verdict	"x": contains(1, 2.0)	{"x": [1, 1]}	{"verdict":"error","opts":{"partial":true}}
+tu9	verdict	"x": rest(integer, 5)	{"x": [1]}	{"verdict":"error"}
+tu10	verdict	"x": rest(integer, 5)	{"x": [1]}	{"verdict":"error","opts":{"noFill":true}}
+tu11	verdict	"x": rest(integer, 5)	{"x": [1]}	{"verdict":"error","opts":{"partial":true}}
+tu12	verdict	"x": rest(integer, *{"keys": string})	{"x": {"a": 1}}	{"verdict":"error"}
+tu13	verdict	"x": rest(integer, *{"keys": string})	{"x": {"a": 1}}	{"verdict":"error","opts":{"noFill":true}}
+tu14	verdict	"x": rest(integer, *{"keys": string})	{"x": {"a": 1}}	{"verdict":"error","opts":{"partial":true}}
+tu15	verdict	"x"?: nof(-1, string)	{}	{"verdict":"error"}
+tu16	verdict	"x"?: nof(-1, string)	{}	{"verdict":"error","opts":{"noFill":true}}
+tu17	verdict	"x"?: nof(-1, string)	{}	{"verdict":"error","opts":{"partial":true}}
+tu18	verdict	"x": match("x", "x", 1, len(-1), 2, 3)	{"x": 1}	{"verdict":"error"}
+tu19	verdict	"x": match("x", "x", 1, len(-1), 2, 3)	{"x": 1}	{"verdict":"error","opts":{"noFill":true}}
+tu20	verdict	"x": match("x", "x", 1, len(-1), 2, 3)	{"x": 1}	{"verdict":"error","opts":{"partial":true}}
+tu21	verdict	"x": (nof(-1, string)) | (integer)	{"x": 1}	{"verdict":"valid"}
+tu22	verdict	"x": (nof(-1, string)) | (integer)	{"x": 1}	{"verdict":"valid","opts":{"noFill":true}}
+tu23	verdict	"x": (nof(-1, string)) | (integer)	{"x": 1}	{"verdict":"valid","opts":{"partial":true}}
+tu24	verdict	"x": nof(1, len(-1), string)	{"x": "a"}	{"verdict":"valid"}
+tu25	verdict	"x": nof(1, len(-1), string)	{"x": "a"}	{"verdict":"valid","opts":{"noFill":true}}
+tu26	verdict	"x": nof(1, len(-1), string)	{"x": "a"}	{"verdict":"valid","opts":{"partial":true}}
+tu27	verdict	"x": contains(len(-1))	{"x": ["a"]}	{"verdict":"invalid"}
+tu28	verdict	"x": contains(len(-1))	{"x": ["a"]}	{"verdict":"invalid","opts":{"noFill":true}}
+tu29	verdict	"x": contains(len(-1))	{"x": ["a"]}	{"verdict":"invalid","opts":{"partial":true}}
+tu30	verdict	"lo": integer\n"x": len($.lo)	{"lo": -1, "x": "a"}	{"verdict":"invalid"}
+tu31	verdict	"lo": integer\n"x": len($.lo)	{"lo": -1, "x": "a"}	{"verdict":"invalid","opts":{"noFill":true}}
+tu32	verdict	"lo": integer\n"x": len($.lo)	{"lo": -1, "x": "a"}	{"verdict":"invalid","opts":{"partial":true}}
+tu33	verdict	"lo": integer\n"x"?: len($.lo)	{"lo": -1}	{"verdict":"invalid"}
+tu34	verdict	"lo": integer\n"x"?: len($.lo)	{"lo": -1}	{"verdict":"invalid","opts":{"noFill":true}}
+tu35	verdict	"lo": integer\n"x"?: len($.lo)	{"lo": -1}	{"verdict":"invalid","opts":{"partial":true}}
+tu36	verdict	"lo": integer\n"x": len($.lo)	{"lo": 1, "x": "a"}	{"verdict":"valid"}
+tu37	verdict	"lo": integer\n"x": len($.lo)	{"lo": 1, "x": "a"}	{"verdict":"valid","opts":{"noFill":true}}
+tu38	verdict	"lo": integer\n"x": len($.lo)	{"lo": 1, "x": "a"}	{"verdict":"valid","opts":{"partial":true}}
+tu39	verdict	"lo": integer\n"x": nof($.lo, string)	{"lo": -1, "x": "a"}	{"verdict":"invalid"}
+tu40	verdict	"lo": integer\n"x": nof($.lo, string)	{"lo": -1, "x": "a"}	{"verdict":"invalid","opts":{"noFill":true}}
+tu41	verdict	"lo": integer\n"x": nof($.lo, string)	{"lo": -1, "x": "a"}	{"verdict":"invalid","opts":{"partial":true}}
+tu42	verdict	"lo": integer\n"x": len($.lo)	{"x": "a"}	{"verdict":"incomplete"}
+tu43	verdict	"lo": integer\n"x": len($.lo)	{"x": "a"}	{"verdict":"incomplete","opts":{"noFill":true}}
+tu44	verdict	"lo": integer\n"x": len($.lo)	{"x": "a"}	{"verdict":"valid","opts":{"partial":true}}
+tu45	errc	x: nof(maybe($.g), string)	invalid-arg
+tu46	errc	x: contains(1, maybe($.g))	invalid-arg
