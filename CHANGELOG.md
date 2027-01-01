@@ -107,6 +107,14 @@ rule narrower than the declared value keeps its own code: `div(1, 0)`
 is `divide_by_zero`, `re("(") & "a"` is `constraint_pattern`,
 `sum(["a"])` and `upper(1, 0, 1)` are `invalid-arg`.
 
+Three places the check still does not reach. A check on an optional
+member of a `&:` template that the data leaves out is not read, so with
+`m: {&: {n: integer, x?: len(.n)}}` the data `{"m": {"q": {"n": -1}}}`
+is `valid`. A one-argument `parse` waits over a choice, so
+`parse("a" | "b")` is unresolved where `re("a" | "b")` is `func_arg`.
+A check over an argument written as a meet, such as
+`min(integer & number)`, stands until a value meets it.
+
 Seven codes can no longer be raised: `aggregate_data`, `each_data`,
 `filter_data`, `emit_data`, `emit_table`, `pack_data` and `parse_arg`.
 Each stays registered with its class and its hint. `func_arg` is class
