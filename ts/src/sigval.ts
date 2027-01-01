@@ -8,7 +8,7 @@ import { Site } from './site'
 import { walkVals } from './walk'
 
 import { funcSig, sigHooks } from './sig'
-import type { ArgSig, FuncSig } from './sig'
+import type { ArgSig, FuncSig, GroupSig } from './sig'
 
 import { trialMeet } from './val/admission'
 import { genPlain } from './val/genwrite'
@@ -147,12 +147,18 @@ function sigSlot(fn: string, i: number): ArgSig | undefined {
 }
 
 
-// The declared value of slot `i`, a group's by position.
-function sigDecl(fn: string, i: number): SigDecl | undefined {
+// The mode and the type slot `i` is read by, a group's by position.
+function sigMember(fn: string, i: number): GroupSig | undefined {
   const slot = sigSlot(fn, i)
   const group = slot?.group
-  const type = undefined === group ? slot?.type :
-    group[(i - funcSig[fn].args.indexOf(slot as ArgSig)) % group.length].type
+  return undefined === group ? slot :
+    group[(i - funcSig[fn].args.indexOf(slot as ArgSig)) % group.length]
+}
+
+
+// The declared value of slot `i`.
+function sigDecl(fn: string, i: number): SigDecl | undefined {
+  const type = sigMember(fn, i)?.type
   return undefined === type ? undefined : sigValue(type)
 }
 
@@ -250,6 +256,7 @@ export {
   settledArg,
   sigDecl,
   sigHooks,
+  sigMember,
   sigSlot,
   sigTrial,
   sigValue,

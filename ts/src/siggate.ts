@@ -6,9 +6,9 @@ import { AontuContext } from './ctx'
 import { makeNilErr } from './err'
 
 import { funcSig, renderSig } from './sig'
-import type { ArgSig } from './sig'
+import type { ArgSig, GroupSig } from './sig'
 
-import { sigSlot, slotReads } from './sigval'
+import { sigMember, sigSlot, slotReads } from './sigval'
 import { isEscVariant } from './escape'
 import { formatOf } from './formatgrammar'
 import { operandOf } from './val/operand'
@@ -60,10 +60,9 @@ function refusedAt(ctx: AontuContext, fn: any, i: number, arg: Val): Val {
 }
 
 
-// What a capture made of its argument, the path or its own refusal of it.
+// The address a capture refused, which is the call's own refusal.
 function captured(fn: any, arg: any): boolean {
-  return true === arg.isPath ||
-    (true === arg.isNil && 'path_address' === arg.why && arg === fn.peg[0])
+  return true === arg.isNil && 'path_address' === arg.why && arg === fn.peg[0]
 }
 
 
@@ -77,7 +76,7 @@ function sigArgs(ctx: AontuContext, fn: any, args: Val[]): { args: Val[], refuse
   const out: Val[] = []
   for (let i = 0; i < args.length; i++) {
     const arg: any = args[i]
-    const mode = (sigSlot(name, i) as ArgSig).mode
+    const mode = (sigMember(name, i) as GroupSig).mode
     const read = UNASKED.includes(mode) || true !== arg.done ||
       ('capture' === mode && captured(fn, arg)) ? arg : slotReads(name, i, arg)
     if (undefined === read) {

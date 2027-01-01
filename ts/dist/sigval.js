@@ -6,6 +6,7 @@ exports.countReads = countReads;
 exports.declFits = declFits;
 exports.settledArg = settledArg;
 exports.sigDecl = sigDecl;
+exports.sigMember = sigMember;
 exports.sigSlot = sigSlot;
 exports.sigTrial = sigTrial;
 exports.sigValue = sigValue;
@@ -110,12 +111,16 @@ function sigSlot(fn, i) {
     const rest = args.findIndex((a) => true === a.rest);
     return args[-1 < rest && rest < i ? rest : i];
 }
-// The declared value of slot `i`, a group's by position.
-function sigDecl(fn, i) {
+// The mode and the type slot `i` is read by, a group's by position.
+function sigMember(fn, i) {
     const slot = sigSlot(fn, i);
     const group = slot?.group;
-    const type = undefined === group ? slot?.type :
-        group[(i - sig_1.funcSig[fn].args.indexOf(slot)) % group.length].type;
+    return undefined === group ? slot :
+        group[(i - sig_1.funcSig[fn].args.indexOf(slot)) % group.length];
+}
+// The declared value of slot `i`.
+function sigDecl(fn, i) {
+    const type = sigMember(fn, i)?.type;
     return undefined === type ? undefined : sigValue(type);
 }
 // The argument of slot `i` read by value, or undefined where that is no

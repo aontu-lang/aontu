@@ -49,10 +49,9 @@ function refusedAt(ctx, fn, i, arg) {
     Object.assign(nil.site, { row, col, url, len, src });
     return nil;
 }
-// What a capture made of its argument, the path or its own refusal of it.
+// The address a capture refused, which is the call's own refusal.
 function captured(fn, arg) {
-    return true === arg.isPath ||
-        (true === arg.isNil && 'path_address' === arg.why && arg === fn.peg[0]);
+    return true === arg.isNil && 'path_address' === arg.why && arg === fn.peg[0];
 }
 const UNASKED = ['trial', 'template'];
 // The arguments as the function reads them, or the refusal of the first
@@ -62,7 +61,7 @@ function sigArgs(ctx, fn, args) {
     const out = [];
     for (let i = 0; i < args.length; i++) {
         const arg = args[i];
-        const mode = (0, sigval_1.sigSlot)(name, i).mode;
+        const mode = (0, sigval_1.sigMember)(name, i).mode;
         const read = UNASKED.includes(mode) || true !== arg.done ||
             ('capture' === mode && captured(fn, arg)) ? arg : (0, sigval_1.slotReads)(name, i, arg);
         if (undefined === read) {

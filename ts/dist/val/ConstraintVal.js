@@ -402,8 +402,7 @@ const TRIAL_ATOMS = [...BAND_B, 'contains', 'rest'];
 const COUNT_SLOTS = { len: 0, nof: 0, contains: 1 };
 // Whether an atom reads a value there, and not a schema.
 function asks(atom, i) {
-    const slot = (0, sigval_1.sigSlot)(atom, i);
-    return 'trial' !== (slot.group?.[0] ?? slot).mode;
+    return 'trial' !== (0, sigval_1.sigMember)(atom, i).mode;
 }
 // What a cover record of rest() may hold: the condition on the whole
 // value, and the trial schemas of the keys and members it evaluates.

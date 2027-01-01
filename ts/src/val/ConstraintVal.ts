@@ -43,13 +43,13 @@ import { StringVal } from './StringVal'
 
 import { makeNilErr, overKind } from '../err'
 import { refusedAt, namesKind } from '../siggate'
-import { countReads, settledArg, sigSlot, slotReads } from '../sigval'
+import { countReads, settledArg, sigMember, slotReads } from '../sigval'
 import { formatOf, grammarWhy } from '../formatgrammar'
 import { encodedWhy, isEncodeName } from '../encode'
 import { scalarType } from '../scalartype'
 import type { ScalarType } from '../scalartype'
 import type { Grammar } from '../formatgrammar'
-import type { ArgSig } from '../sig'
+import type { GroupSig } from '../sig'
 import { compilePattern, patternMatches, exportForm, ecmaWhy } from '../regex'
 import type { Inst } from '../regex'
 import { codeClass } from '../hints'
@@ -583,8 +583,7 @@ const COUNT_SLOTS: Record<string, number> = { len: 0, nof: 0, contains: 1 }
 
 // Whether an atom reads a value there, and not a schema.
 function asks(atom: string, i: number): boolean {
-  const slot = sigSlot(atom, i) as ArgSig
-  return 'trial' !== (slot.group?.[0] ?? slot).mode
+  return 'trial' !== (sigMember(atom, i) as GroupSig).mode
 }
 
 // An argument that is no value of its slot.
