@@ -194,7 +194,7 @@ function why(src) {
         for (const src of ['neq($.a, true)', 'neq($.a, nil)', 'integer & min($.a)', 're($.a)']) {
             node_assert_1.default.match(obs('a: integer, x: ' + src), /^ERR:/, src);
         }
-        node_assert_1.default.strictEqual(obs('g: string, x: parse($.g)'), '{"g":string,"x":parse(string)}');
+        node_assert_1.default.strictEqual(obs('g: string, x: parse($.g)'), '{"g":string,"x":parse($.g)}');
         node_assert_1.default.match(obs('x: parse(string)'), /^ERR:func_arg$/);
         node_assert_1.default.match(obs('g: 5, x: parse($.g)'), /^ERR:func_arg$/);
     });

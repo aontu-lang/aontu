@@ -238,7 +238,7 @@ describe('constraint-laws', () => {
     for (const src of ['neq($.a, true)', 'neq($.a, nil)', 'integer & min($.a)', 're($.a)']) {
       Assert.match(obs('a: integer, x: ' + src), /^ERR:/, src)
     }
-    Assert.strictEqual(obs('g: string, x: parse($.g)'), '{"g":string,"x":parse(string)}')
+    Assert.strictEqual(obs('g: string, x: parse($.g)'), '{"g":string,"x":parse($.g)}')
     Assert.match(obs('x: parse(string)'), /^ERR:func_arg$/)
     Assert.match(obs('g: 5, x: parse($.g)'), /^ERR:func_arg$/)
   })
