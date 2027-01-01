@@ -149,17 +149,17 @@ that a fresh count would change.
 
 <!-- coverage-counts:begin shared -->
 
-The suite holds **73,533 cases across 170 files**:
+The suite holds **73,557 cases across 170 files**:
 
 | File | Cases | File | Cases |
 |------|------:|------|------:|
-| `def-path.tsv` | 18,909 | `abnf.tsv` | 101 |
+| `def-path.tsv` | 18,909 | `encode.tsv` | 106 |
 | `def-fragment.tsv` | 15,216 | `defaults-order.tsv` | 100 |
 | `def-call.tsv` | 5,964 | `gen-key.tsv` | 100 |
 | `def-bounds.tsv` | 4,563 | `why.tsv` | 96 |
 | `def-subsume.tsv` | 4,440 | `constraint-nof.tsv` | 95 |
-| `vet.tsv` | 1,351 | `rel.tsv` | 92 |
-| `def-trial.tsv` | 1,349 | `constraint-bound.tsv` | 88 |
+| `vet.tsv` | 1,351 | `constraint-bound.tsv` | 92 |
+| `def-trial.tsv` | 1,349 | `rel.tsv` | 92 |
 | `def-verdict.tsv` | 1,194 | `list.tsv` | 85 |
 | `def-choice.tsv` | 1,144 | `gen-join.tsv` | 81 |
 | `def-alias.tsv` | 1,089 | `constraint-contains.tsv` | 77 |
@@ -170,8 +170,8 @@ The suite holds **73,533 cases across 170 files**:
 | `cursor.tsv` | 520 | `optional.tsv` | 73 |
 | `jsonschema.tsv` | 470 | `error.tsv` | 70 |
 | `pref.tsv` | 463 | `comprehension.tsv` | 67 |
-| `view.tsv` | 437 | `index.tsv` | 65 |
-| `alias.tsv` | 435 | `rest.tsv` | 64 |
+| `view.tsv` | 437 | `rest.tsv` | 66 |
+| `alias.tsv` | 435 | `index.tsv` | 65 |
 | `ref.tsv` | 406 | `sort.tsv` | 63 |
 | `number-tower.tsv` | 395 | `gen-each.tsv` | 60 |
 | `recursion.tsv` | 349 | `number-cross-product.tsv` | 59 |
@@ -186,7 +186,7 @@ The suite holds **73,533 cases across 170 files**:
 | `subsume.tsv` | 228 | `name-kind.tsv` | 53 |
 | `types.tsv` | 220 | `range.tsv` | 52 |
 | `errcodes.tsv` | 219 | `views.tsv` | 51 |
-| `constraint-cross.tsv` | 206 | `op-chars.tsv` | 49 |
+| `constraint-cross.tsv` | 211 | `op-chars.tsv` | 49 |
 | `constraint-re.tsv` | 205 | `outer.tsv` | 49 |
 | `marks.tsv` | 203 | `gen-pack.tsv` | 44 |
 | `path.tsv` | 202 | `map.tsv` | 41 |
@@ -222,9 +222,9 @@ The suite holds **73,533 cases across 170 files**:
 | `number-model.tsv` | 120 | `container-path.tsv` | 7 |
 | `disjunct.tsv` | 119 | `comment.tsv` | 6 |
 | `agg.tsv` | 115 | `aontu-scheme.tsv` | 4 |
-| `version.tsv` | 113 | `include-trust.tsv` | 4 |
-| `query.tsv` | 110 | `divergent.tsv` | 0 |
-| `encode.tsv` | 106 | `signature.tsv` | 0 |
+| `abnf.tsv` | 114 | `include-trust.tsv` | 4 |
+| `version.tsv` | 113 | `divergent.tsv` | 0 |
+| `query.tsv` | 110 | `signature.tsv` | 0 |
 
 plus the `spread*.tsv` family: **26 files, 263 cases**, one spread topic per file.
 
