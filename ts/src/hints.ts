@@ -181,6 +181,8 @@ const hints: Record<string, string> = {
     'referenced but never defined is the usual cause, after a\n' +
     'quantifier written the EBNF way.',
 
+  // RETIRED: an argument of the wrong kind is `func_arg`, refused before
+  // the function runs. Registered still, errcodes.tsv being append-only.
   parse_arg:
     'parse(grammar, text) takes two strings: a grammar, normally the\n' +
     'answer of an abnf() call, and the text to parse.\n' +
@@ -259,7 +261,7 @@ const hints: Record<string, string> = {
   version_place: '`aontu upgrade` declares a file\'s version with %aontu, which only a\nmap can hold. This file\'s top level is a list, a single value or an\nexpression, so a declaration would change what the file holds, and\nnothing was written. The file still reads as this engine\'s language,\nas every file that states no version does. To state a version, put\nthe content under a key, so that the top level is a map.',
 
   func_arity: 'This function was called with the wrong number of arguments:\n{func} takes {want}, but was given {got}.\n \nExamples:\n  upper(\"a\")     -> \"A\"  # One argument, which is what upper takes;\n  upper(\"a\",\"b\") -> nil  # ... so two is a mistake in the source;\n  key()          -> \"\"   # key takes none, or one level count;\n  neq(1,2,3)     -> neq  # ... and neq takes one or more exclusions.',
-  func_arg: 'This argument does not fit the function\'s signature:\n \n  {sig}\n  argument {argn} (`{arg}`) was `{got}`.\n \nThe signature is the declared call surface (one line per builtin,\ntest/spec/signature.tsv). Each slot declares a value, written as\naontu writes one, and the argument has to be a value that unifies\nwith it: `number` takes every number, `string & empty()` every\ntext, and a path or a scalar type such as semver is its own kind.\n \nExamples:\n  upper("a")     -> "A"    # A text unifies with string & empty();\n  upper(1)       -> 1      # ... and a number with number;\n  upper(true)    -> nil    # ... but a boolean with neither;\n  add([1],2)     -> nil    # ... and a list is no operand.',
+  func_arg: 'This argument does not fit the function\'s signature:\n \n  {sig}\n  argument {argn} (`{arg}`) was `{got}`.\n \nThe signature is the declared call surface (one line per builtin,\ntest/spec/signature.tsv). Each slot declares a value, written as\naontu writes one, and the argument has to be a value that unifies\nwith it: `number` takes every number, `string & empty()` every\ntext, and a path or a scalar type such as semver is its own kind.\n \nExamples:\n  upper("a")     -> "A"    # A text unifies with string & empty();\n  upper(1)       -> 1      # ... and a number with number;\n  upper(true)    -> nil    # ... but a boolean with neither;\n  add([1],2)     -> nil    # ... a list is no operand;\n  len(-1)        -> nil    # ... and -1 is no integer & min(0).',
 
   elided_value: 'A key or element was written with no value after the colon. An\nelided value is a mistake in the source rather than a null: write\n`null` if that is what was meant, or supply the value.\n \nExamples:\n  a:null  -> null  # An explicit null, which is a value;\n  a:      -> nil   # ... but nothing at all is not;\n  a: b:1  -> {..}  # A colon chain is not an elision;\n  [1,]    -> [1]   # ... nor is a trailing comma.',
 
@@ -348,18 +350,23 @@ const hints: Record<string, string> = {
   view_split_kind: 'A figure divides only where each part stands as a figure of its own:\nthe link figures, the document and the treemap by --split-by,\n--split-roots and --budget; a sequence by --split-by and --budget; a\nset panel by --budget. The lattice, ladder and poset do not divide.',
   view_part_names: 'A split names each part after its value, key or root, and a run of a\npart divided by --budget after its run too (billing.1, billing.2). Two\nparts of one name would be written to one file, so the split is\nrefused: divide by another field, or without --budget.',
 
+  // RETIRED, as `parse_arg` is.
   pack_data: 'The first argument to pack() is not a bag. `pack` makes one child\nper child of its DATA, so the data has to have children: a list of\nnames, or a map whose keys are the names.\n \nExamples:\n  pack([a,b], {x:1})     -> {..}  # A list of names;\n  pack({a:1,b:2}, {x:1}) -> {..}  # ... or a map, keyed by its keys;\n  pack(1, {x:1})         -> nil   # ... but a scalar has no children.',
 
   pack_key: 'A list packed by pack() holds something that is not a string. The\nelements of a packed list ARE the generated keys, and only a string\nis a key — an element keyed by its position would churn every\ngenerated child the moment the list was reordered. With a third\nargument the key is what it answers for each member, and it too must\nbe a string.\n \nExamples:\n  pack([a,b], {x:1})         -> {..}  # Names;\n  pack(["a b"], {x:1})       -> {..}  # ... a quoted name is still a name;\n  pack([1,2], {x:1})         -> nil   # ... but a number is not one;\n  pack([{n:1}], _, at(_, n)) -> nil   # ... nor is a key that answers one.',
 
+  // RETIRED, as `parse_arg` is.
   each_data: 'The first argument to each() is not a bag. `each` makes one list\nelement per child of its DATA, so the data has to have children: a\nlist, or a map whose values are taken in sorted-key order.\n \nExamples:\n  each([a,b], upper(_))  -> [..]  # A list, in source order;\n  each({b:2,a:1}, _)     -> [..]  # ... a map, in sorted-key order;\n  each(1, _)             -> nil   # ... but a scalar has no children.',
 
+  // RETIRED, as `parse_arg` is.
   filter_data: 'The first argument to filter() is not a bag. `filter` keeps the\nchildren of its DATA that already satisfy a condition, so the data\nhas to have children: a list, or a map.\n \nExamples:\n  filter([1,x], integer)      -> [..]  # A list;\n  filter({a:1,b:x}, integer)  -> {..}  # ... or a map, keys kept;\n  filter(1, integer)          -> nil   # ... but a scalar has none.',
 
   match_none: 'No pattern matched, and there is no default. `match` tries each\npattern in the order written and takes the first the value unifies\nwith; the value {value} unified with none of {tried}. Add a trailing\ndefault — the argument after the last pair — if the rest was meant\nto be allowed.\n \nExamples:\n  match(1, integer, ok)             -> "ok"   # The first pattern matches;\n  match(x, integer, ok, other)      -> "other"  # ... or the default does;\n  match(x, integer, ok)             -> nil    # ... but nothing here does.',
 
+  // RETIRED, as `parse_arg` is.
   emit_data: 'The first argument to emit() is not a bag. `emit` visits the\nchildren of its SELECTION, so the selection has to have children: a\nlist of nodes, or a map whose values are the nodes.\n \nExamples:\n  emit([{k:1}], {match:{k:1},body:[a]})   -> [..]  # A list of nodes;\n  emit({x:{k:1}}, {match:{k:1},body:[a]}) -> [..]  # ... or a map of them;\n  emit(1, {match:{k:1},body:[a]})         -> nil   # ... but not a scalar.',
 
+  // RETIRED, as `parse_arg` is.
   emit_table: 'The second argument to emit() is not a rule table. A table is a\nLIST of templates, tried in order; a single template may be written\nas the map itself, which is that list of one.\n \nExamples:\n  emit($.n, [{match:integer,body:[a]}]) -> [..]  # A table of rules;\n  emit($.n, {match:integer,body:[a]})   -> [..]  # ... or one rule alone;\n  emit($.n, integer)                    -> nil   # ... but not a value.',
 
   emit_template: 'A template in an emit() table is not a rule. Every rule is a map\nnaming both a `match` — the pattern the node is tried against — and a\n`body`, the pieces to emit. A rule with no pattern would claim every\nnode by accident; one with no body would claim a node and emit\nnothing.\n \nExamples:\n  {match: {kind: sqs}, body: [a]}  # A rule;\n  {match: {kind: sqs}}             # ... but a pattern is not one;\n  {body: [a]}                      # ... nor is a body alone.',
@@ -523,6 +530,7 @@ const hints: Record<string, string> = {
     '  join([null], ",")       -> nil    # ... and neither is null;\n' +
     '  join(pick($.r, n), ",") -> "a,b"  # Project first.',
 
+  // RETIRED, as `parse_arg` is.
   aggregate_data:
     'This aggregate needs a BAG to fold: a list or a map. `sum`,\n' +
     '`least` and `greatest` walk the children of the value they are\n' +
@@ -698,7 +706,7 @@ const hints: Record<string, string> = {
 
   // Argument errors
   'arg': 'Missing required argument. A function requires an argument but none was provided.',
-  'invalid-arg': 'Invalid argument provided. The argument does not match the expected type\nor format, or is no argument at all: a spread among a call\'s arguments is\nrefused before they are counted.\n \nExamples:\n  upper("a")         -> "A"    # One argument, which upper takes;\n  upper("a", &: 1)   -> nil    # ... but a spread is no argument.',
+  'invalid-arg': 'Invalid argument provided. The argument fits the value its slot declares\nand the function still cannot use it, or it is absent, or it is no\nargument at all: a spread among a call\'s arguments is refused before\nthey are counted. An argument that does not fit its slot is func_arg.\n \nExamples:\n  upper("a")         -> "A"    # One argument, which upper takes;\n  upper("a", &: 1)   -> nil    # ... but a spread is no argument;\n  upper(1, 0, 1)     -> nil    # ... and a number has no range.',
   'key_level': 'The argument to key() is a LEVEL: how many steps up the path to look, where 0 is the key of the value itself and the default 1 is its parent. It must therefore be an integer -- `key(2)`, or `key(0d2)` for the exact leaf. A float, a decimal, a string, a boolean, a map or a list is not a level. A level beyond the top of the path is not an error; it yields the empty string.',
   'index_not_position': 'index() answers the position of a list element as an integer, and the level it names here is not one: it is a map\'s key, or a level past the top of the path. Its argument is the LEVEL key() takes, where 0 is the value itself and the default 1 is its parent. key() reads a map\'s key, as text.',
   'no_first_arg': 'Missing first argument. The function requires a first argument but none was provided.',
