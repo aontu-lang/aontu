@@ -271,8 +271,10 @@ does not fit there is not reported: with
 is `valid`, and is `invalid` once it gives `x` a value.
 
 `parse` with one argument is a constraint call too, so `parse(1)` is
-`func_arg`, as `parse(1, "x")` is. It waits over a choice, which the
-other checks refuse: `parse("a" | "b")` is unresolved where
+`func_arg`, as `parse(1, "x")` is. It waits over a choice, because the
+data may decide it: with `g: integer | string` beside `x: parse($.g)`,
+data that gives `g` a grammar is `valid` where `x` parses under it. The
+other checks refuse a choice, so `parse("a" | "b")` is unresolved where
 `re("a" | "b")` is `func_arg`.
 
 A check also stands unresolved while an argument written as a meet has

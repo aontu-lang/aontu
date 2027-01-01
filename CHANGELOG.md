@@ -49,6 +49,7 @@ behind `hide`:
 | `x?: len(-1)`, `x: type({a: len(-1)})`, `x: hide(len(-1))` | `{}` | `func_arg` |
 | `x: len(-1) \| 5`, `x: mulof(0) \| 5` | `disjunct_no_gen` | `{"x": 5}` |
 | `x: min(true) & integer`, `x: re(5) & "a"`, `x: mulof(-2) & 4` | `invalid-arg` | `func_arg` |
+| `x: len(-1) & nil`, `x: nil & len(-1)` | `literal_nil` | `func_arg` |
 | `x: format(uri)`, `x: unique(string)` | `mapval_no_gen` | `name_kind` |
 | `x: parse(5)` | `mapval_no_gen` | `func_arg` |
 | `x?: parse(5)` | `{}` | `func_arg` |
@@ -110,8 +111,9 @@ is `divide_by_zero`, `re("(") & "a"` is `constraint_pattern`,
 Three places the check still does not reach. A check on an optional
 member of a `&:` template that the data leaves out is not read, so with
 `m: {&: {n: integer, x?: len(.n)}}` the data `{"m": {"q": {"n": -1}}}`
-is `valid`. A one-argument `parse` waits over a choice, so
-`parse("a" | "b")` is unresolved where `re("a" | "b")` is `func_arg`.
+is `valid`. A one-argument `parse` waits over a choice, because the
+data may decide it, so `parse("a" | "b")` is unresolved where
+`re("a" | "b")` is `func_arg`.
 A check over an argument written as a meet, such as
 `min(integer & number)`, stands until a value meets it.
 
@@ -141,7 +143,7 @@ Each engine reads the table with a line reader, where it used a grammar.
 A line is plain ASCII, at most 400 characters, and renders back to
 itself.
 
-Rows: 389 move and 228 are new. Two fixtures are new,
+Rows: 389 move and 233 are new. Two fixtures are new,
 `test/spec/files/signature-values.txt` and
 `test/spec/files/signature-trials.txt`. They hold what each declared
 value is and what it answers 35 arguments, and
