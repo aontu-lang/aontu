@@ -264,8 +264,8 @@ subsume-another-path-over-a-held-value	subsume	d: path($.b)	d: len(5) & path($.a
 # --- Where a string argument is the constraint's own MATERIAL -- a
 # --- re() pattern, a must() message -- a path value stays refused:
 # --- those positions read text, not addresses.
-re-pattern-refuses-a-path	errc	m:1 x: re(path($.m)) & "a"	invalid-arg
-must-message-refuses-a-path	errc	m:1 x: must(re("a"), path($.m)) & "a"	invalid-arg
+re-pattern-refuses-a-path	errc	m:1 x: re(path($.m)) & "a"	func_arg
+must-message-refuses-a-path	errc	m:1 x: must(re("a"), path($.m)) & "a"	func_arg
 
 # --- The kind settles inside a schema (the property relate() lacks,
 # --- G4 phase 4) -----------------------------------------------------

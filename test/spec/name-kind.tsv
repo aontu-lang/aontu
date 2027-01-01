@@ -41,12 +41,13 @@ format-kind-uri	errc	v: "https://example.com/" & format(uri)	name_kind
 format-kind-ipv4	errc	v: "192.0.2.1" & format(ipv4)	name_kind
 format-kind-email	errc	v: "joe@example.com" & format(email)	name_kind
 format-kind-call	errc	v: "1.2.3" & format(semver())	name_kind
+format-kind-alone	errc	x: format(uri)	name_kind
 format-quoted	gens	v: "joe@example.com" & format("email")	{"v":"joe@example.com"}
 format-word-no-kind	gens	v: "YQ==" & format(base64)	{"v":"YQ=="}
 format-word-date-time	gens	v: "2026-01-01T00:00:00Z" & format(date-time)	{"v":"2026-01-01T00:00:00Z"}
-format-kind-no-format	errc	v: "a" & format(string)	invalid-arg
-format-datetime-kind	errc	v: "2026-01-01T00:00:00Z" & format(datetime)	invalid-arg
-format-container-kind	errc	v: "a" & format(map)	invalid-arg
+format-kind-no-format	errc	v: "a" & format(string)	func_arg
+format-datetime-kind	errc	v: "2026-01-01T00:00:00Z" & format(datetime)	func_arg
+format-container-kind	errc	v: "a" & format(map)	func_arg
 
 # --- A key -------------------------------------------------------------
 pick-kind	errc	x: pick([{date: 1}], date)	name_kind
@@ -62,6 +63,8 @@ pick-word-no-kind	gens	x: pick([{name: 1}], name)	{"x":[1]}
 sort-kind	errc	x: sort([{date: 2}, {date: 1}], date)	name_kind
 sort-quoted	gens	x: sort([{date: 2}, {date: 1}], "date")	{"x":[{"date":1},{"date":2}]}
 unique-kind	errc	x: [{uri: 1}, {uri: 2}] & unique(uri)	name_kind
+unique-kind-alone	errc	x: unique(string)	name_kind
+unique-number-alone	errc	x: unique(5)	func_arg
 unique-quoted	gens	x: [{uri: 1}, {uri: 2}] & unique("uri")	{"x":[{"uri":1},{"uri":2}]}	rules:Data.Compared
 inverse-kind	errc	d: relate() & inverse(email)	name_kind
 at-kind	errc	m: {email: "joe@example.com"}\nx: at($.m, email)	name_kind

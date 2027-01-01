@@ -16,6 +16,8 @@ nof-canon-writes-a-point-count-bare	canon	a: nof(min(1) & max(1), string, number
 # A count still waiting on a branch renders its branches in one order too.
 nof-canon-sorts-a-waiting-count	canon	a: {&: nof(min(1), any, [&: string])}	{"a":{&:nof(min(1),[&:string],any)}}
 nof-canon-writes-a-count-constraint	canon	a: nof(min(1), string, number)	{"a":nof(min(1),number,string)}
+# A count that is the integer kind is any count.
+nof-canon-the-kind-as-a-count	canon	a: nof(integer, string)	{"a":nof(min(0),string)}
 nof-canon-one-atom-once	canon	a: nof(1, string, number) & nof(1, number, string)	{"a":nof(1,number,string)}
 nof-canon-atoms-sort	canon	a: nof(1, string) & nof(0, number)	{"a":nof(0,number)&nof(1,string)}
 nof-canon-beside-a-bound	canon	a: min(0) & nof(1, integer, max(5))	{"a":min(0)&nof(1,integer,max(5))}
@@ -29,6 +31,9 @@ nof-at-least-one-over-a-map	gens	a: nof(min(1), {x: 1}, {y: 2}) & {x: 1}	{"a":{"
 nof-none-admits	gens	a: nof(0, string) & 5	{"a":5}
 nof-a-nil-branch-admits-nothing	gens	a: nof(0, nil) & 5	{"a":5}
 nof-a-conflicting-branch-admits-nothing	gens	a: nof(1, 1 & 2, string) & "s"	{"a":"s"}
+# So does a branch whose call refuses its argument, which is not reported.
+nof-a-refused-check-admits-nothing	gens	x: nof(0, len(-1)) & 3	{"x":3}
+nof-a-refused-check-beside-a-branch	gens	x: nof(1, len(-1), 5) & 5	{"x":5}
 nof-an-open-branch-admits-more-members	gens	a: nof(1, {x?: number}) & {x: 1, y: 2}	{"a":{"x":1,"y":2}}
 nof-a-closed-branch-refuses-more-members	gens	a: nof(1, close({x?: number}), {y?: string}) & {x: 1, z: 2}	{"a":{"x":1,"z":2}}
 nof-list-branches	gens	a: nof(min(1), [&: number], [&: string]) & [1, 2]	{"a":[1,2]}
@@ -53,8 +58,16 @@ nof-a-required-member-does-not-admit	errc	a: nof(1, {x: 1}, {y: 2}) & {}	nof
 nof-list-refusal	errc	a: nof(min(1), [&: number], [&: string]) & [1, "x"]	nof
 nof-a-count-past-the-branches	errc	a: nof(2, string, number) & "s"	nof
 nof-a-nested-refusal	errc	a: nof(1, {b: nof(0, string)}) & {b: "s"}	nof
-nof-count-not-a-count	errc	a: nof("x", 1) & 1	invalid-arg
-nof-count-negative-is-empty	errc	a: nof(-1, 1) & 1	constraint
+nof-count-not-a-count	errc	a: nof("x", 1) & 1	func_arg
+nof-count-negative-is-empty	errc	a: nof(-1, 1) & 1	func_arg
+# A count is an integer that is at least 0, or bounds that leave one: any
+# other is refused at the call, met or not, and written or by a path.
+nof-count-not-a-count-alone	errc	x: nof("a", 1)	func_arg
+nof-count-negative-alone	errc	x: nof(-1, 1, 2)	func_arg
+nof-count-a-whole-decimal	errc	x: nof(1.0, 1, 2) & 1	func_arg
+nof-count-by-a-path	errc	c: -1\nx: nof($.c, 1) & 1	func_arg
+nof-count-negative-from-the-data	verdict	n: integer\nx: nof($.n, 1)	{"n": -1, "x": 1}	{"verdict":"invalid"}
+nof-count-from-the-data	verdict	n: integer\nx: nof($.n, 1)	{"n": 1, "x": 1}	{"verdict":"valid"}
 nof-needs-a-branch	errc	a: nof(1)	func_arity
 nof-refuses-a-move	errc	b: 1\na: nof(1, move($.b)) & 1	invalid-arg
 nof-a-reference-error-is-the-documents	errc	a: nof(1, $.t, number) & "s"	no_path

@@ -51,8 +51,16 @@ contains-refuses-a-scalar	errc	a: contains(number) & 5	constraint
 contains-refuses-a-string	errc	a: contains(string) & "abc"	constraint	rules:Broken.dead,ConjunctionRule.atomNot,ConjunctionRule.lit,ConjunctionRule.plain,ContainerRule.map,ContainerRule.shapeNot,Dead.empty,Dead.member,TrialRule.containsNone
 contains-counts-a-map-s-values-refuses	errc	a: contains(number) & {x: "s"}	constraint
 contains-a-nested-refusal	errc	a: contains([&: number] & contains(min(5))) & [[1], [2]]	constraint
-contains-count-not-a-count	errc	a: contains(number, "x") & [1]	invalid-arg
-contains-count-negative-is-empty	errc	a: contains(number, -1) & [1]	constraint
+contains-count-not-a-count	errc	a: contains(number, "x") & [1]	func_arg
+contains-count-negative-is-empty	errc	a: contains(number, -1) & [1]	func_arg
+# The count is an integer that is at least 0, or bounds that leave one:
+# any other is refused at the call, met or not.
+contains-count-negative-alone	errc	x: contains(1, -1)	func_arg
+contains-count-a-list-alone	errc	x: contains(1, [1])	func_arg
+contains-count-a-whole-decimal	errc	x: contains(1, 2.0) & [1, 1]	func_arg
+# A schema whose call refuses its argument matches no member, unreported.
+contains-a-refused-check-matches-nothing	errc	x: contains(len(-1)) & [3]	constraint
+contains-a-refused-check-with-none-required	gens	x: contains(len(-1), 0) & [3]	{"x":[3]}
 contains-needs-a-schema	errc	a: contains()	func_arity
 contains-takes-at-most-a-count	errc	a: contains(number, 1, 2)	func_arity
 contains-refuses-a-move	errc	b: 1\na: contains(move($.b)) & [1]	invalid-arg

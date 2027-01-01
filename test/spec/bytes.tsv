@@ -135,7 +135,7 @@ format-refuses-a-string	errc	v: "aGk" & format("base64")	parse_failed
 format-checks-base64url	gens	v: "-_8" & format("base64url")	{"v":"-_8"}
 format-checks-hex	gens	v: "68656C6c6F" & format("hex")	{"v":"68656C6c6F"}
 format-refuses-hex	errc	v: "abc" & format("hex")	parse_failed
-format-bare-word-is-the-kind	errc	v: "aGk=" & format(bytes)	invalid-arg
+format-bare-word-is-the-kind	errc	v: "aGk=" & format(bytes)	func_arg
 format-refuses-a-value	errc	v: bytes("aGk=") & format("base64")	constraint
 text-pattern-refuses-a-value	errc	v: bytes("aGk=") & re("^")	constraint
 text-call-refuses-a-value	errc	v: upper(bytes("aGk="))	func_arg

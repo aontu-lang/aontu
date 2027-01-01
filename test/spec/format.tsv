@@ -55,7 +55,8 @@ format-errc-string-refuses-empty-first	errc	a: string & format("v = *DIGIT") & "
 format-errc-an-unknown-name	errc	a: format("dat") & "x"	format_unknown
 format-err-an-unknown-name	err	a: format("dat") & "x"	"dat" is not one of them.
 format-errc-a-name-is-case-sensitive	errc	a: format("Date") & "x"	format_unknown
-format-errc-not-a-string	errc	a: format(1) & "x"	invalid-arg
+format-errc-not-a-string	errc	a: format(1) & "x"	func_arg
+format-errc-not-a-string-alone	errc	x: format(5)	func_arg
 format-errc-a-rule-not-defined	errc	a: format("v = x") & "x"	abnf_grammar
 format-err-a-rule-not-defined	err	a: format("v = x") & "x"	rule x is not defined
 format-err-a-rule-defined-twice	err	a: format("v = \\"a\\"\\nv = \\"b\\"") & "a"	rule v is defined twice
@@ -307,8 +308,8 @@ format-errc-decode-hex-refuses-bytes-that-are-not-utf-8	errc	b: decode("ff", hex
 #
 # The name reads a term whose arms all hold one value as that value, a
 # lone default among them, and a choice whose arms differ is
-# `invalid-arg` (ruling 133, #1173).
+# `func_arg`.
 format-gens-a-default-name	gens	p: *"email"\nx: "a@b.example" & format($.p)	{"p":"email","x":"a@b.example"}
 format-gens-a-default-name-written	gens	x: "a@b.example" & format(*"email")	{"x":"a@b.example"}
 format-errc-a-default-name-refuses	errc	p: *"email"\nx: "ab" & format($.p)	parse_failed
-format-errc-a-choice-of-names	errc	p: *"email" | string\nx: "a@b.example" & format($.p)	invalid-arg
+format-errc-a-choice-of-names	errc	p: *"email" | string\nx: "a@b.example" & format($.p)	func_arg
