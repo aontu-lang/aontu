@@ -116,7 +116,7 @@ errc-constraint-narrowed	errc	a:integer&min(0) a:1.5	constraint
 errc-invalid-arg-driven	errc	a:min(true)&1	func_arg
 errc-missing-arg-driven	errc	a:neq()&1	func_arity
 errc-invalid-arity-driven	errc	a:min(0,1)&5	func_arity
-errc-invalid-atom-residual	errc	a:min(true)	func_arg
+errc-invalid-atom-refused	errc	a:min(true)	func_arg
 errc-residual-no-gen	errc	a:min(0)	mapval_no_gen
 residual-no-gen-msg	err	a:min(0)	Cannot resolve value: min(0)
 #

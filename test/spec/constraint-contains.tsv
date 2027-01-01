@@ -52,7 +52,7 @@ contains-refuses-a-string	errc	a: contains(string) & "abc"	constraint	rules:Brok
 contains-counts-a-map-s-values-refuses	errc	a: contains(number) & {x: "s"}	constraint
 contains-a-nested-refusal	errc	a: contains([&: number] & contains(min(5))) & [[1], [2]]	constraint
 contains-count-not-a-count	errc	a: contains(number, "x") & [1]	func_arg
-contains-count-negative-is-empty	errc	a: contains(number, -1) & [1]	func_arg
+contains-count-negative-is-refused	errc	a: contains(number, -1) & [1]	func_arg
 # The count is an integer that is at least 0, or bounds that leave one:
 # any other is refused at the call, met or not.
 contains-count-negative-alone	errc	x: contains(1, -1)	func_arg

@@ -59,7 +59,7 @@ nof-list-refusal	errc	a: nof(min(1), [&: number], [&: string]) & [1, "x"]	nof
 nof-a-count-past-the-branches	errc	a: nof(2, string, number) & "s"	nof
 nof-a-nested-refusal	errc	a: nof(1, {b: nof(0, string)}) & {b: "s"}	nof
 nof-count-not-a-count	errc	a: nof("x", 1) & 1	func_arg
-nof-count-negative-is-empty	errc	a: nof(-1, 1) & 1	func_arg
+nof-count-negative-is-refused	errc	a: nof(-1, 1) & 1	func_arg
 # A count is an integer that is at least 0, or bounds that leave one: any
 # other is refused at the call, met or not, and written or by a path.
 nof-count-not-a-count-alone	errc	x: nof("a", 1)	func_arg

@@ -47,9 +47,9 @@ constraint-map-domain	errc	a:min(2) a:{x:1}	constraint
 # Bounds that leave none are refused at the call, and bounds that
 # conflict with each other are reported as that conflict.
 length-empty	errc	a:len(min(5)&max(3)) a:[1]	constraint
-length-negative-empty	errc	a:len(max(-1)) a:[]	func_arg
+length-negative-refused	errc	a:len(max(-1)) a:[]	func_arg
 length-conflict	errc	a:len(2)&len(3) a:[1,2]	constraint
-length-float-kind-empty	errc	a:len(float) a:[1,2]	func_arg
+length-float-kind-refused	errc	a:len(float) a:[1,2]	func_arg
 #
 # `len(c1) & len(c2)` is `len(c1 & c2)`.
 length-meet	gen	a:len(min(2))&len(max(4)) a:[1,2,3]	{"a":[1,2,3]}
