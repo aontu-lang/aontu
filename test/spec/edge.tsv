@@ -205,7 +205,7 @@ edge-bigdec-trailing	canon	a:0d1.50	{"a":0d1.5}
 edge-neg-zero	canon	a:-0.0	{"a":0.0}
 edge-bool-null-self	canon	b:true&true c:null&null	{"b":true,"c":null}
 edge-string-conflict	errc	a:"x"&"y"	scalar_value
-edge-neq-bool	errc	a:neq(true)	mapval_no_gen
+edge-neq-bool	errc	a:neq(true)	func_arg
 edge-string-empty-window	errc	a:above("a")&below("a")	constraint
 edge-neq-merge-sorted	canon	a:neq(2,1)&neq(3,2)	{"a":neq(1,2,3)}
 edge-constraint-map	errc	a:min(0)&{x:1}	constraint

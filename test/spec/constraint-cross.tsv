@@ -18,6 +18,12 @@ residual-no-gen	errc	t:integer&min($.lo) lo:2	mapval_no_gen
 expr-arg-normalises	canon	a:min(1+1)	{"a":min(2)}
 expr-arg-admits	gen	a:min(1+1) a:5	{"a":5}
 
+# A kind a path brings is waited on, but not beside an argument that is
+# settled and does not fit, once every argument has arrived.
+kind-arg-waits	errc	lo: integer\nhi: min($.lo)	mapval_no_gen
+kind-arg-beside-an-unfit-one	errc	a: integer\nx: neq($.a, true)	func_arg
+unresolved-arg-beside-an-unfit-one-waits	errc	b: integer\na: $.b+1\nx: neq($.a, true)	mapval_no_gen
+
 # An unresolvable reference argument reports no_path AT THE ATOM'S
 # LOCATION. Go's setPaths had no ConstraintVal arm, so a pending
 # atom's arguments carried no path and the error located at the ROOT;
@@ -158,7 +164,7 @@ copied-check-over-a-match-in-a-map	gens	%F = {e: integer, b: must({c: match(..e,
 # and in a type, a name, a hidden map or a template it waits, so each use reads its own field.
 type-check-over-a-kind	gens	t: type({lo: integer, hi: integer & min(.lo)})\nx: $.t & {lo: 3, hi: 4}	{"x":{"hi":4,"lo":3}}
 type-check-over-a-kind-refused	errc	t: type({lo: integer, hi: integer & min(.lo)})\nx: $.t & {lo: 3, hi: 2}	constraint
-type-check-over-a-kind-unmet	errc	t: type({lo: integer, hi: integer & min(.lo)})\nx: $.t & {hi: 2}	invalid-arg
+type-check-over-a-kind-unmet	errc	t: type({lo: integer, hi: integer & min(.lo)})\nx: $.t & {hi: 2}	func_arg
 type-check-over-a-kind-unused	gens	t: type({lo: integer, hi: integer & min(.lo)})\nz: 1	{"z":1}
 type-check-over-a-kind-at-two-uses	gens	t: type({lo: integer, hi: integer & min(.lo)})\nx: $.t & {lo: 3, hi: 4}\ny: $.t & {lo: 5, hi: 6}	{"x":{"hi":4,"lo":3},"y":{"hi":6,"lo":5}}
 name-check-over-a-kind	gens	%T = {lo: integer, hi: integer & min(.lo)}\nx: %T & {lo: 3, hi: 4}	{"x":{"hi":4,"lo":3}}
@@ -170,7 +176,7 @@ template-check-over-a-kind-refused	errc	x: {&: {lo: integer, hi: integer & min(.
 name-check-over-a-kind-in-a-generator	gens	%T = {lo: integer, hi: integer & min(.lo)}\nx: pack(["a"], %T & {lo: 3, hi: 4})	{"x":{"a":{"hi":4,"lo":3}}}
 plain-check-over-a-kind-met	gens	x: {lo: integer, hi: integer & min(.lo)} & {lo: 3, hi: 4}	{"x":{"hi":4,"lo":3}}
 plain-check-over-a-kind-met-late	gens	x: {lo: integer, hi: integer & min(.lo)} & match($.k, 1, {lo: 3, hi: 4}, {})\nk: 1	{"k":1,"x":{"hi":4,"lo":3}}
-plain-check-over-a-kind	errc	t: {lo: integer, hi: integer & min(.lo)}\nx: $.t & {lo: 3, hi: 4}	invalid-arg
+plain-check-over-a-kind	errc	t: {lo: integer, hi: integer & min(.lo)}\nx: $.t & {lo: 3, hi: 4}	func_arg
 name-pattern-over-a-kind	gens	%T = {p: string, v: string & re(.p)}\nx: %T & {p: "^a", v: "ab"}	{"x":{"p":"^a","v":"ab"}}
 name-difference-over-a-kind	gens	%T = {a: string, b: string & neq(.a)}\nx: %T & {a: "p", b: "q"}	{"x":{"a":"p","b":"q"}}
 name-difference-over-a-kind-refused	errc	%T = {a: string, b: string & neq(.a)}\nx: %T & {a: "p", b: "p"}	constraint
@@ -238,13 +244,13 @@ choice-of-records-met-late	gens	k: 1\nx: ({a: integer, c: integer & min(.a)} | {
 hide-check-over-a-value	gens	a: 5\ncheck: hide($.a & min(3))	{"a":5}
 hide-check-over-a-value-refused	errc	a: 1\ncheck: hide($.a & min(3))	constraint
 hide-check-over-a-value-refused-below	errc	a: 1\ncheck: hide({v: $.a & min(3)})	constraint
-hide-check-over-a-value-of-another-kind	errc	lo: true\ncheck: hide(integer & min($.lo))\nz: 1	invalid-arg
+hide-check-over-a-value-of-another-kind	errc	lo: true\ncheck: hide(integer & min($.lo))\nz: 1	func_arg
 hide-join-of-two-values	gens	a: 1\nb: 1\ncheck: hide($.a & $.b)	{"a":1,"b":1}
 hide-join-of-two-values-refused	errc	a: 1\nb: 2\ncheck: hide($.a & $.b)	scalar_value
 hide-kind-over-a-value-refused	errc	a: "x"\ncheck: hide($.a & integer)	no_scalar_unify
 type-check-over-a-value-refused	errc	a: 1\nt: type($.a & min(3))	constraint
 name-check-over-a-value-refused	errc	a: 1\n%C = $.a & min(3)	constraint
-name-check-over-a-value-of-another-kind	errc	%T = {lo: true, hi: integer & min(.lo)}\nz: 1	invalid-arg
+name-check-over-a-value-of-another-kind	errc	%T = {lo: true, hi: integer & min(.lo)}\nz: 1	func_arg
 name-kind-over-another-kind	errc	%T = {a: integer, b: .a & string}\nz: 1	scalar-type
 
 # Members that bound each other are a cycle, defaults too, by a relative path as by one from the top.
@@ -268,3 +274,11 @@ check-map-argument-at-the-place-of-the-check-met	gens	b: 1\nx: {b: 5, y: nof(0, 
 # A check in a generator's template of a type is asked where the template lands, which may be nowhere.
 type-each-with-a-check-in-its-template	gens	T: type({k: list, x: each(.k, min(.q)), q: .x})	{}
 type-each-with-a-check-in-its-template-beside-a-match	gens	T: type({k: list, m: match(.z, 1, 2, 3), z: integer, x: each(.k, min(.q)), q: .x})	{}
+
+# An argument the schema cannot take is its error; one the data brings is
+# the data's.
+vet-unfit-arg-in-the-schema	verdict	x: len(-1)	{"x": "a"}	{"verdict":"error"}
+vet-unfit-arg-under-an-optional-key	verdict	a: 1\nx?: len(-1)	{"a": 1}	{"verdict":"error"}
+vet-unfit-arg-from-the-data	verdict	lo: integer\nx: len($.lo)	{"lo": -1, "x": "a"}	{"verdict":"invalid"}
+vet-unfit-arg-from-the-data-under-an-optional-key	verdict	lo: number\nx?: mulof($.lo)	{"lo": 0, "x": 4}	{"verdict":"invalid"}
+vet-fit-arg-from-the-data	verdict	lo: integer\nx: len($.lo)	{"lo": 1, "x": "a"}	{"verdict":"valid"}
