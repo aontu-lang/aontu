@@ -6,6 +6,7 @@ exports.resultCycle = resultCycle;
 const err_1 = require("./err");
 const admission_1 = require("./val/admission");
 const members_1 = require("./val/members");
+const sigval_1 = require("./sigval");
 const PackFuncVal_1 = require("./val/PackFuncVal");
 const PlaceVal_1 = require("./val/PlaceVal");
 const PrefVal_1 = require("./val/PrefVal");
@@ -90,10 +91,10 @@ function resultCycle(ctx, res) {
 // The members a generator hands its template, by the step each lands at: those the schema settles.
 function membersOf(ctx, call, at) {
     const from = Object.assign(ctx.clone({ err: [], path: at, collect: true }), { untaken: undefined, taken: new Map(), argsnap: true });
-    const source = (0, admission_1.trialMeet)(from, (0, PrefVal_1.placed)(call.peg[0], from, at), (0, top_1.top)());
-    const all = true === call.isApplyFunc ? [{ key: '', val: source }] :
+    const source = (0, sigval_1.slotReads)(call.funcname(), 0, (0, admission_1.trialMeet)(from, (0, PrefVal_1.placed)(call.peg[0], from, at), (0, top_1.top)()));
+    const all = undefined === source ? [] : true === call.isApplyFunc ? [{ key: '', val: source }] :
         true === call.isPackFunc ? (0, PackFuncVal_1.packMembers)(from, source, undefined) :
-            (0, members_1.bagMembers)(source, from)?.map(({ val }, i) => ({ key: '' + i, val }));
+            (0, members_1.memberVals)(source, from).map((val, i) => ({ key: '' + i, val }));
     return new Map((Array.isArray(all) ? all : [])
         .filter(({ val }) => true === val.done && true !== val.isNil && true !== val.isAbsent)
         .map(({ key, val }) => [key, val]));

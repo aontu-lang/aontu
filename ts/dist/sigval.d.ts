@@ -1,5 +1,6 @@
 import type { Val } from './type';
 import { sigHooks } from './sig';
+import type { ArgSig } from './sig';
 type SigArm = {
     kind: 'top' | 'scalar' | 'map' | 'list' | 'constraint' | 'other';
     val: Val;
@@ -9,12 +10,13 @@ type SigDecl = {
     val: Val;
     arms: SigArm[];
     top: boolean;
-    scalarOnly: boolean;
 };
 declare function sigValue(text: string): SigDecl;
+declare function sigSlot(fn: string, i: number): ArgSig | undefined;
 declare function sigDecl(fn: string, i: number): SigDecl | undefined;
+declare function slotReads(fn: string, i: number, arg: Val): Val | undefined;
 declare function sigFits(fn: string, i: number, arg: Val): boolean;
 declare function declFits(decl: SigDecl, arg: any): boolean;
 declare function sigTrial(value: Val, arg: Val): boolean;
 export type { SigArm, SigDecl, };
-export { declFits, sigDecl, sigFits, sigHooks, sigTrial, sigValue, };
+export { declFits, sigDecl, sigFits, sigHooks, sigSlot, sigTrial, sigValue, slotReads, };

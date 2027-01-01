@@ -16,7 +16,7 @@ import { MapVal } from './MapVal'
 import { ListVal } from './ListVal'
 import { StringVal } from './StringVal'
 import { FuncBaseVal } from './FuncBaseVal'
-import { operandOf, textOf } from './operand'
+import { textOf } from './operand'
 
 
 type CmpDef = {
@@ -173,23 +173,16 @@ class CmpFuncVal extends FuncBaseVal {
   resolve(ctx: AontuContext, args: Val[]): Val {
     const def: CmpDef = CMP_DEF[this.cmp]
 
-    // Arity is checked at parse (funcArity); args[0] can be undefined.
-    const spec: any = operandOf(args[0])
+    const spec: any = args[0]
     let props: Val
     if (undefined === spec) {
       props = new MapVal({ peg: {} }, ctx)
     }
-    else if (true === spec?.isString) {
-      if (undefined === def.text) {
-        return makeNilErr(ctx, 'invalid-arg', this, spec, 'spec')
-      }
-      props = new MapVal({ peg: { [def.text]: spec } }, ctx)
-    }
-    else if (true === spec?.isMap) {
-      props = spec
+    else if (true === spec.isString) {
+      props = new MapVal({ peg: { [def.text as string]: spec } }, ctx)
     }
     else {
-      return makeNilErr(ctx, 'invalid-arg', this, spec, 'spec')
+      props = spec
     }
 
     // An unknown prop is a silently dropped `indent` or `mode`.
@@ -226,7 +219,7 @@ class CmpFuncVal extends FuncBaseVal {
     if (undefined === kids) {
       children = new ListVal({ peg: [] }, ctx)
     }
-    else if (true === kids?.isList) {
+    else {
       const flat: Val[] = []
       const splice = (list: Val[]): Val | undefined => {
         for (const kid of list) {
@@ -260,10 +253,6 @@ class CmpFuncVal extends FuncBaseVal {
           makeNilErr(ctx, 'invalid-arg', this, bad, 'children')
       }
       children = new ListVal({ peg: flat }, ctx)
-    }
-    else {
-      return true === kids?.isNil ? kids :
-        makeNilErr(ctx, 'invalid-arg', this, kids, 'children')
     }
 
     return this.place(cmpNode(def.cmp, props, children, ctx))

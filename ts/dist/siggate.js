@@ -1,14 +1,15 @@
 "use strict";
 /* Copyright (c) 2021-2026 Richard Rodger, MIT License */
 Object.defineProperty(exports, "__esModule", { value: true });
+exports.argRefusal = argRefusal;
 exports.namesKind = namesKind;
-exports.restRefuse = restRefuse;
-exports.sigRefuse = sigRefuse;
+exports.sigArgs = sigArgs;
 const err_1 = require("./err");
 const sig_1 = require("./sig");
 const sigval_1 = require("./sigval");
 const escape_1 = require("./escape");
 const formatgrammar_1 = require("./formatgrammar");
+const operand_1 = require("./val/operand");
 // Whether a call takes a word as a name in a slot.
 const NAME_SLOTS = {
     at: (i) => 0 < i,
@@ -27,68 +28,39 @@ function namesKind(call, i, arg) {
         true === arg?.isListKind || true === arg?.isConstraintKind || true === arg?.isTop;
     return kind && true === NAME_SLOTS[call]?.(i, arg.canon);
 }
-// The func_arg refusal, or undefined. Asked before the call of a slot only
-// a scalar can meet, and, `late`, after it of every other.
-function sigRefuse(ctx, fn, args, late) {
-    const sig = sig_1.funcSig[fn.funcname()];
-    // key() reads its level off the written peg and `key_level` names
-    // what is wrong with a bad one; the gate leaves the meaning where
-    // it lives.
-    if (undefined === sig || 'key' === sig.name) {
-        return undefined;
-    }
-    for (let i = 0; i < sig.args.length; i++) {
-        const a = sig.args[i];
-        if (true === a.rest) {
-            break;
-        }
-        if ('value' !== a.mode) {
-            continue;
-        }
-        const decl = (0, sigval_1.sigDecl)(sig.name, i);
-        if (decl.top || late === decl.scalarOnly) {
-            continue;
-        }
-        const arg = args[i];
-        if (undefined === arg || true === arg.isNil || true !== arg.done) {
-            continue;
-        }
-        const shaped = (true === arg.isScalar) ||
-            (true === arg.isMap) || (true === arg.isList) ||
-            (true === arg.isScalarKind);
-        if (shaped && !(0, sigval_1.declFits)(decl, arg)) {
-            return namesKind(sig.name, i, arg) ? (0, err_1.makeNilErr)(ctx, 'name_kind', fn, arg) :
-                (0, err_1.makeNilErr)(ctx, 'func_arg', fn, arg, undefined, {
-                    func: sig.name,
-                    sig: (0, sig_1.renderSig)(sig),
-                    arg: a.name,
-                    argn: '' + (i + 1),
-                    got: arg.canon,
-                });
-        }
-    }
-    return undefined;
+// The refusal of argument `i`, which names it as it arrived.
+function argRefusal(ctx, fn, i, arg) {
+    const name = fn.funcname();
+    return namesKind(name, i, (0, operand_1.operandOf)(arg)) ? (0, err_1.makeNilErr)(ctx, 'name_kind', fn, arg) :
+        (0, err_1.makeNilErr)(ctx, 'func_arg', fn, arg, undefined, {
+            func: name,
+            sig: (0, sig_1.renderSig)(sig_1.funcSig[name]),
+            arg: (0, sigval_1.sigSlot)(name, i).name,
+            argn: '' + (i + 1),
+            got: arg.canon,
+        });
 }
-// The gate stops at a rest argument; a call that reads its rest as data
-// asks for each one here.
-function restRefuse(ctx, fn, args) {
-    const sig = sig_1.funcSig[fn.funcname()];
-    const fixed = sig.args.length - 1;
-    const rest = sig.args[fixed];
-    const decl = (0, sigval_1.sigDecl)(sig.name, fixed);
-    for (let i = fixed; i < args.length; i++) {
+// What a capture made of its argument, the path or its own refusal of it.
+function captured(fn, arg) {
+    return true === arg.isPath ||
+        (true === arg.isNil && 'path_address' === arg.why && arg === fn.peg[0]);
+}
+const UNASKED = ['trial', 'template'];
+// The arguments as the function reads them, or the refusal of the first
+// that is no value of its slot.
+function sigArgs(ctx, fn, args) {
+    const name = fn.funcname();
+    const out = [];
+    for (let i = 0; i < args.length; i++) {
         const arg = args[i];
-        if (!(0, sigval_1.declFits)(decl, arg)) {
-            return namesKind(sig.name, i, arg) ? (0, err_1.makeNilErr)(ctx, 'name_kind', fn, arg) :
-                (0, err_1.makeNilErr)(ctx, 'func_arg', fn, arg, undefined, {
-                    func: sig.name,
-                    sig: (0, sig_1.renderSig)(sig),
-                    arg: rest.name,
-                    argn: '' + (i + 1),
-                    got: arg.canon,
-                });
+        const mode = (0, sigval_1.sigSlot)(name, i).mode;
+        const read = UNASKED.includes(mode) || true !== arg.done ||
+            ('capture' === mode && captured(fn, arg)) ? arg : (0, sigval_1.slotReads)(name, i, arg);
+        if (undefined === read) {
+            return { args, refused: argRefusal(ctx, fn, i, arg) };
         }
+        out.push(read);
     }
-    return undefined;
+    return { args: out };
 } /* node:coverage ignore next 7 */
 //# sourceMappingURL=siggate.js.map

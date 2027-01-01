@@ -2,7 +2,6 @@
 /* Copyright (c) 2021-2025 Richard Rodger, MIT License */
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.PrefFuncVal = void 0;
-const err_1 = require("../err");
 const PrefVal_1 = require("../val/PrefVal");
 const FuncBaseVal_1 = require("./FuncBaseVal");
 // A call is left as written: preferring its arguments would change what it
@@ -37,7 +36,7 @@ class PrefFuncVal extends FuncBaseVal_1.FuncBaseVal {
         return 'pref';
     }
     resolve(ctx, args) {
-        let out = args[0] ?? (0, err_1.makeNilErr)(ctx, 'arg', this);
+        let out = args[0];
         if (!out.isNil) {
             out = prefer(ctx, out.clone(ctx), this);
         }

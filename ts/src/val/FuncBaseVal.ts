@@ -21,8 +21,8 @@ import {
   explainOpen,
 } from '../utility'
 
-import { makeNilErr, overKind, AontuError } from '../err'
-import { sigRefuse } from '../siggate'
+import { makeNilErr, overKind } from '../err'
+import { sigArgs } from '../siggate'
 
 import {
   top
@@ -208,7 +208,7 @@ function wrapSettled(args: any[], waits?: boolean): boolean {
 
 // An outer seal reaches the container once the wrappers inside resolve.
 function openWrap(ctx: AontuContext, v: any, waits?: boolean): Val {
-  return wrapsBag(v, waits) ? v.resolve(ctx, [openWrap(ctx, v.peg[0], waits), ...v.peg.slice(1)]) : v
+  return wrapsBag(v, waits) ? v.answer(ctx, [openWrap(ctx, v.peg[0], waits), ...v.peg.slice(1)]) : v
 }
 
 
@@ -256,14 +256,6 @@ class FuncBaseVal extends FeatureVal {
     ctx?: AontuContext
   ) {
     super(spec, ctx)
-  }
-
-
-  validateArgs(args: Val[], min: number) {
-    if (min < args.length) {
-      throw new AontuError('The ' + this.funcname() + ' function needs at least ' +
-        min + ' argument' + (1 === min ? '' : 's') + '.')
-    }
   }
 
 
@@ -593,10 +585,10 @@ class FuncBaseVal extends FeatureVal {
   }
 
 
-  // The signature gate (sketch/SIGNATURES.0.md) reads the driven arguments before the call and after it.
-  private answer(ctx: AontuContext, args: Val[]): Val {
-    const made = sigRefuse(ctx, this, args, false) ?? this.resolve(ctx, args)
-    return made === this || made.isNil ? made : sigRefuse(ctx, this, args, true) ?? made
+  // The one way into `resolve`, which is handed the arguments as read.
+  answer(ctx: AontuContext, args: Val[]): Val {
+    const read = sigArgs(ctx, this, args)
+    return read.refused ?? this.resolve(ctx, read.args)
   }
 
 

@@ -19,6 +19,7 @@ type LitSpot = {
 type Refusal = {
     code: string;
     details?: Record<string, string>;
+    table?: Val;
 };
 type Pair = [string, string];
 type Fail = {

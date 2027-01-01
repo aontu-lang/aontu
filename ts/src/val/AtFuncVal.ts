@@ -11,12 +11,10 @@ import {
 } from '../ctx'
 
 import { makeNilErr } from '../err'
-import { restRefuse } from '../siggate'
 import { FuncBaseVal } from './FuncBaseVal'
 import { asData, member } from './RefVal'
 import { fixSeals, liftCopy } from './SealVal'
 import { throughWrap } from './RecurseVal'
-import { operandOf } from './operand'
 
 
 // A list counts a negative integer from its end, which a path step does not.
@@ -62,18 +60,12 @@ class AtFuncVal extends FuncBaseVal {
 
 
   resolve(ctx: AontuContext, args: Val[]) {
-    const keys = args.slice(1).map(operandOf)
-    const refused = restRefuse(ctx, this, [args[0], ...keys])
-    if (undefined !== refused) {
-      return refused
-    }
-
     if (true === args[0].isNil && 'reference' !== (args[0] as any).class) {
       return args[0]
     }
 
     let node: any = args[0]
-    for (const key of keys) {
+    for (const key of args.slice(1)) {
       node = step(throughWrap(node), key)
       if (null == node) {
         return this.place(makeNilErr(ctx, 'no_path', this))

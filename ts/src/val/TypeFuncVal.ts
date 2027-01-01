@@ -10,8 +10,6 @@ import {
   AontuContext,
 } from '../ctx'
 
-import { makeNilErr } from '../err'
-
 import {
   walk,
 } from '../utility'
@@ -47,7 +45,7 @@ class TypeFuncVal extends FuncBaseVal {
 
 
   resolve(ctx: AontuContext, args: Val[]) {
-    let out = args[0] ?? makeNilErr(ctx, 'arg', this)
+    let out = args[0]
     if (!out.isNil) {
       out = out.clone(ctx)
 

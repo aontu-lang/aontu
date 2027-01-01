@@ -14,6 +14,8 @@ import {
 
 import { unite } from '../unify'
 import { makeNilErr } from '../err'
+import { argRefusal } from '../siggate'
+import { slotReads } from '../sigval'
 import { MapVal } from './MapVal'
 import { keyTable } from './BagVal'
 import { FuncBaseVal } from './FuncBaseVal'
@@ -27,31 +29,27 @@ import { operandOf } from './operand'
 type Member = { key: string, val: Val }
 
 
-// Each member under the key its child takes: a code, a refusal `k`
-// answered, or undefined while `k` waits.
-function packMembers(ctx: AontuContext, data: Val | undefined, k: Val | undefined):
+// Each member under the key its child takes: a code, what `k` read as
+// where that is no key, or undefined while `k` waits.
+function packMembers(ctx: AontuContext, data: Val, k: Val | undefined):
   Member[] | string | Val | undefined {
-  const members = bagMembers(data, ctx)
-
-  if (undefined === members) {
-    return 'pack_data'
-  }
+  const members = bagMembers(data, ctx) as Member[]
 
   if (undefined !== k) {
     const out: Member[] = []
     for (const { key, val } of members) {
-      const read: any = readKey(ctx, k, val, key)
+      const read = readKey(ctx, k, val, key)
       if (DONE !== read.dc) {
         return undefined
       }
-      if (true === read.isNil) {
-        return read
-      }
-      const name = operandOf(read)
-      if (!isName(name)) {
+      if (true === read.isAbsent) {
         return 'pack_key'
       }
-      out.push({ key: name.peg, val })
+      const name = slotReads('pack', 2, read)
+      if (undefined === name) {
+        return read
+      }
+      out.push({ key: name.peg as string, val })
     }
     return out
   }
@@ -66,17 +64,12 @@ function packMembers(ctx: AontuContext, data: Val | undefined, k: Val | undefine
     // key by position under another spelling, which is the failure
     // mode the data-keyed rule exists to refuse.
     const name = operandOf(val)
-    if (!isName(name)) {
+    if (true !== name.isString) {
       return 'pack_key'
     }
     out.push({ key: name.peg, val })
   }
   return out
-}
-
-
-function isName(v: any): boolean {
-  return true === v?.isString
 }
 
 
@@ -149,9 +142,12 @@ class PackFuncVal extends FuncBaseVal {
       return this.residuate(peer, ctx)
     }
 
-    this.packed = packMembers(ctx, this.peg[0], this.peg[2])
-    if (undefined === this.packed) {
-      return this.residuate(peer, ctx)
+    const data = slotReads('pack', 0, this.peg[0])
+    if (undefined !== data) {
+      this.packed = packMembers(ctx, data, this.peg[2])
+      if (undefined === this.packed) {
+        return this.residuate(peer, ctx)
+      }
     }
 
     return super.unify(peer, ctx)
@@ -164,7 +160,7 @@ class PackFuncVal extends FuncBaseVal {
       return makeNilErr(ctx, members, this)
     }
     if (!Array.isArray(members)) {
-      return members
+      return argRefusal(ctx, this, 2, members)
     }
 
     // Arity is checked at parse (funcArity), so the template is here.

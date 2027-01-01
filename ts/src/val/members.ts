@@ -52,10 +52,14 @@ function filled(val: any, ctx: AontuContext): boolean {
 
 
 // The member values alone, for the verbs that do not need the keys.
-function memberVals(data: any, ctx: AontuContext): Val[] | undefined {
-  const members = bagMembers(data, ctx)
-  return undefined === members ? undefined : members.map((m) => m.val)
-} /* node:coverage ignore next 6 */
+function memberVals(data: any, ctx: AontuContext): Val[] {
+  return (bagMembers(data, ctx) as Member[]).map((m) => m.val)
+} /* node:coverage ignore next 11 */
+
+
+export type {
+  Member,
+}
 
 
 export {

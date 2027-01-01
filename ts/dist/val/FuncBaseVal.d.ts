@@ -21,7 +21,6 @@ declare class FuncBaseVal extends FeatureVal {
     written?: Val[];
     given?: Val[];
     constructor(spec: ValSpec, ctx?: AontuContext);
-    validateArgs(args: Val[], min: number): void;
     make(ctx: AontuContext, spec: ValSpec): Val;
     choice(): Val[];
     driveStagedArgs(ctx: AontuContext, count: number, seen?: boolean): boolean;
@@ -39,7 +38,7 @@ declare class FuncBaseVal extends FeatureVal {
     rides(): boolean;
     answersAt(_out: Val): boolean;
     prepare(_ctx: AontuContext, args: Val[]): Val[] | null;
-    private answer;
+    answer(ctx: AontuContext, args: Val[]): Val;
     argReady(arg: Val): boolean;
     resolve(ctx: AontuContext, _args: Val[]): Val;
     deferResolve(_ctx: AontuContext, _args?: Val[]): boolean;

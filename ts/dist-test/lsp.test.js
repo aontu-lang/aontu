@@ -350,11 +350,11 @@ const lsp_server_1 = require("../dist/lsp-server");
             const at = (src) => (0, lsp_1.computeDiagnostics)(src, { base: dir }).map((d) => [d.code, d.range.start.line, d.range.start.character,
                 d.range.end.character - d.range.start.character, d.message.split('\n')[0]]);
             Assert.deepEqual(at('K: upper($x)'), [
-                ['invalid-arg', 0, 3, 5, 'Cannot resolve value: upper($"x")'],
+                ['func_arg', 0, 3, 3, 'Cannot unify value: nil with value: upper($"x")'],
                 ['unknown_var', 0, 9, 1, 'Cannot unify value: $"x" with value: any'],
             ]);
             Assert.deepEqual(at('b: 1\n@"./up.aontu"'), [
-                ['invalid-arg', 1, 0, 1, './up.aontu:2:4: Cannot resolve value: upper($"x")'],
+                ['func_arg', 1, 0, 1, './up.aontu:2:10: Cannot unify value: nil with value: upper($"x")'],
                 ['unknown_var', 1, 0, 1, './up.aontu:2:10: Cannot unify value: $"x" with value: any'],
             ]);
         }

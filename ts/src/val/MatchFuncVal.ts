@@ -195,7 +195,7 @@ class MatchFuncVal extends FuncBaseVal {
   settledOn(ctx: AontuContext): Val | undefined {
     const at = ctx.clone({ path: this.path })
     const copy = placed(this, at, this.path) as MatchFuncVal
-    return inTrial(at, () => copy.drive(top(), at) ? copy.resolve(at, copy.peg) : undefined)
+    return inTrial(at, () => copy.drive(top(), at) ? copy.answer(at, copy.peg) : undefined)
   }
 
 

@@ -12,6 +12,6 @@ declare class FilterFuncVal extends FuncBaseVal {
     prepare(_ctx: AontuContext, _args: Val[]): null;
     choice(): Val[];
     unify(peer: Val, ctx: AontuContext): Val;
-    resolve(ctx: AontuContext, args: Val[]): ListVal | MapVal | import("./NilVal").NilVal;
+    resolve(ctx: AontuContext, args: Val[]): ListVal | MapVal;
 }
 export { FilterFuncVal, };

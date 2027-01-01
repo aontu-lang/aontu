@@ -6,6 +6,8 @@ exports.packMembers = packMembers;
 const type_1 = require("../type");
 const unify_1 = require("../unify");
 const err_1 = require("../err");
+const siggate_1 = require("../siggate");
+const sigval_1 = require("../sigval");
 const MapVal_1 = require("./MapVal");
 const BagVal_1 = require("./BagVal");
 const FuncBaseVal_1 = require("./FuncBaseVal");
@@ -14,13 +16,10 @@ const PlaceVal_1 = require("./PlaceVal");
 const members_1 = require("./members");
 const top_1 = require("./top");
 const operand_1 = require("./operand");
-// Each member under the key its child takes: a code, a refusal `k`
-// answered, or undefined while `k` waits.
+// Each member under the key its child takes: a code, what `k` read as
+// where that is no key, or undefined while `k` waits.
 function packMembers(ctx, data, k) {
     const members = (0, members_1.bagMembers)(data, ctx);
-    if (undefined === members) {
-        return 'pack_data';
-    }
     if (undefined !== k) {
         const out = [];
         for (const { key, val } of members) {
@@ -28,12 +27,12 @@ function packMembers(ctx, data, k) {
             if (type_1.DONE !== read.dc) {
                 return undefined;
             }
-            if (true === read.isNil) {
-                return read;
-            }
-            const name = (0, operand_1.operandOf)(read);
-            if (!isName(name)) {
+            if (true === read.isAbsent) {
                 return 'pack_key';
+            }
+            const name = (0, sigval_1.slotReads)('pack', 2, read);
+            if (undefined === name) {
+                return read;
             }
             out.push({ key: name.peg, val });
         }
@@ -48,15 +47,12 @@ function packMembers(ctx, data, k) {
         // key by position under another spelling, which is the failure
         // mode the data-keyed rule exists to refuse.
         const name = (0, operand_1.operandOf)(val);
-        if (!isName(name)) {
+        if (true !== name.isString) {
             return 'pack_key';
         }
         out.push({ key: name.peg, val });
     }
     return out;
-}
-function isName(v) {
-    return true === v?.isString;
 }
 // `k` for one member where it stands, run to a fixpoint as the admission
 // trial runs its meet, its refusals kept until it answers.
@@ -109,9 +105,12 @@ class PackFuncVal extends FuncBaseVal_1.FuncBaseVal {
         if (!this.stagedReady(ctx, 1)) {
             return this.residuate(peer, ctx);
         }
-        this.packed = packMembers(ctx, this.peg[0], this.peg[2]);
-        if (undefined === this.packed) {
-            return this.residuate(peer, ctx);
+        const data = (0, sigval_1.slotReads)('pack', 0, this.peg[0]);
+        if (undefined !== data) {
+            this.packed = packMembers(ctx, data, this.peg[2]);
+            if (undefined === this.packed) {
+                return this.residuate(peer, ctx);
+            }
         }
         return super.unify(peer, ctx);
     }
@@ -121,7 +120,7 @@ class PackFuncVal extends FuncBaseVal_1.FuncBaseVal {
             return (0, err_1.makeNilErr)(ctx, members, this);
         }
         if (!Array.isArray(members)) {
-            return members;
+            return (0, siggate_1.argRefusal)(ctx, this, 2, members);
         }
         // Arity is checked at parse (funcArity), so the template is here.
         const tmpl = args[1];

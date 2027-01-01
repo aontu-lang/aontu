@@ -121,18 +121,19 @@ const E = (src) => {
         Assert.equal(E('x: nom({a: 1})'), 'func_arg');
         // The style.
         Assert.equal(E('x: nom("a", pascel)'), 'invalid-arg');
-        Assert.equal(E('x: nom("a", 1)'), 'invalid-arg');
+        Assert.equal(E('x: nom("a", 1)'), 'func_arg');
         // The acronym set.
         Assert.equal(E('x: nom("a", pascal, [1])'), 'invalid-arg');
         Assert.equal(E('x: nom("a", pascal, [""])'), 'invalid-arg');
-        Assert.equal(E('x: nom("a", pascal, "ID")'), 'invalid-arg');
+        Assert.equal(E('x: nom("a", pascal, "ID")'), 'func_arg');
         // Arity is refused at parse from the declared signature, so the
         // call's own guard never sees these.
         Assert.equal(E('x: nom()'), 'func_arity');
         Assert.equal(E('x: nom("a", pascal, [ID], 1)'), 'func_arity');
         // A list second argument is the acronym set, so there is no third
         // slot left to fill.
-        Assert.equal(E('x: nom("a", [ID], pascal)'), 'invalid-arg');
+        Assert.equal(E('x: nom("a", [ID], [URL])'), 'invalid-arg');
+        Assert.equal(E('x: nom("a", [ID], pascal)'), 'func_arg');
         // A name that splits to no words at all.
         Assert.equal(E('x: nom("_", pascal)'), 'invalid-arg');
         Assert.equal(E('x: nom("_")'), 'invalid-arg');

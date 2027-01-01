@@ -5,7 +5,7 @@ type Member = {
     key: string;
     val: Val;
 };
-declare function packMembers(ctx: AontuContext, data: Val | undefined, k: Val | undefined): Member[] | string | Val | undefined;
+declare function packMembers(ctx: AontuContext, data: Val, k: Val | undefined): Member[] | string | Val | undefined;
 declare class PackFuncVal extends FuncBaseVal {
     isPackFunc: boolean;
     staged: boolean;

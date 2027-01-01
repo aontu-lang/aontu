@@ -167,7 +167,7 @@ function wrapSettled(args, waits) {
 }
 // An outer seal reaches the container once the wrappers inside resolve.
 function openWrap(ctx, v, waits) {
-    return wrapsBag(v, waits) ? v.resolve(ctx, [openWrap(ctx, v.peg[0], waits), ...v.peg.slice(1)]) : v;
+    return wrapsBag(v, waits) ? v.answer(ctx, [openWrap(ctx, v.peg[0], waits), ...v.peg.slice(1)]) : v;
 }
 // A member under a call whose data is being driven is its input, not its output.
 function feeding(ctx, path) {
@@ -194,12 +194,6 @@ class FuncBaseVal extends FeatureVal_1.FeatureVal {
         this.chooses = false;
         // copy() took the call, so what it makes is a copy.
         this.copyMade = false;
-    }
-    validateArgs(args, min) {
-        if (min < args.length) {
-            throw new err_1.AontuError('The ' + this.funcname() + ' function needs at least ' +
-                min + ' argument' + (1 === min ? '' : 's') + '.');
-        }
     }
     make(ctx, spec) {
         return this.chooses ? new this.constructor(spec, ctx) :
@@ -456,10 +450,10 @@ class FuncBaseVal extends FeatureVal_1.FeatureVal {
     prepare(_ctx, args) {
         return args;
     }
-    // The signature gate (sketch/SIGNATURES.0.md) reads the driven arguments before the call and after it.
+    // The one way into `resolve`, which is handed the arguments as read.
     answer(ctx, args) {
-        const made = (0, siggate_1.sigRefuse)(ctx, this, args, false) ?? this.resolve(ctx, args);
-        return made === this || made.isNil ? made : (0, siggate_1.sigRefuse)(ctx, this, args, true) ?? made;
+        const read = (0, siggate_1.sigArgs)(ctx, this, args);
+        return read.refused ?? this.resolve(ctx, read.args);
     }
     argReady(arg) {
         return arg.done;

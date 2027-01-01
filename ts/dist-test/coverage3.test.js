@@ -47,11 +47,6 @@ const site_1 = require("../dist/site");
 const grammar_1 = require("../dist/grammar");
 const CloseFuncVal_1 = require("../dist/val/CloseFuncVal");
 const OpenFuncVal_1 = require("../dist/val/OpenFuncVal");
-const CopyFuncVal_1 = require("../dist/val/CopyFuncVal");
-const HideFuncVal_1 = require("../dist/val/HideFuncVal");
-const MoveFuncVal_1 = require("../dist/val/MoveFuncVal");
-const PrefFuncVal_1 = require("../dist/val/PrefFuncVal");
-const TypeFuncVal_1 = require("../dist/val/TypeFuncVal");
 const unify_1 = require("../dist/unify");
 const cli_1 = require("../dist/cli");
 const lsp_server_1 = require("../dist/lsp-server");
@@ -96,7 +91,6 @@ const PathFuncVal_1 = require("../dist/val/PathFuncVal");
 const ContainerKindVal_1 = require("../dist/val/ContainerKindVal");
 const UpperFuncVal_1 = require("../dist/val/UpperFuncVal");
 const LowerFuncVal_1 = require("../dist/val/LowerFuncVal");
-const BooleanVal_1 = require("../dist/val/BooleanVal");
 const ConstraintVal_1 = require("../dist/val/ConstraintVal");
 const walk_1 = require("../dist/walk");
 const ConstraintKindVal_1 = require("../dist/val/ConstraintKindVal");
@@ -294,20 +288,8 @@ function capture(fn) {
         lv.optionalKeys.push('0');
         Assert.equal(lv.canon, '[1]');
     });
-    (0, node_test_1.test)('func-no-arg-guards-via-api', () => {
+    (0, node_test_1.test)('func-no-arg-via-api', () => {
         const ctx = CTX();
-        const cases = [
-            ['copy', new CopyFuncVal_1.CopyFuncVal({ peg: [] }), 'invalid-arg'],
-            ['hide', new HideFuncVal_1.HideFuncVal({ peg: [] }), 'arg'],
-            ['move', new MoveFuncVal_1.MoveFuncVal({ peg: [] }), 'arg'],
-            ['pref', new PrefFuncVal_1.PrefFuncVal({ peg: [] }), 'arg'],
-            ['type', new TypeFuncVal_1.TypeFuncVal({ peg: [] }), 'arg'],
-        ];
-        for (const [name, fv, why] of cases) {
-            const out = fv.resolve(ctx, []);
-            Assert.equal(out.isNil, true, name + ': expected a nil');
-            Assert.equal(out.why, why, name + ': why');
-        }
         // `close()` with no argument is a seal, not a refusal.
         const seal = new CloseFuncVal_1.CloseFuncVal({ peg: [] }).resolve(ctx, []);
         Assert.equal(seal.isSeal, true);
@@ -420,11 +402,6 @@ function capture(fn) {
         Assert.equal(ctx.err.length, 1);
         Assert.equal(ctx.err[0].why, 'no_gen');
     });
-    (0, node_test_1.test)('validate-args-plural', () => {
-        const f = new FuncBaseVal_1.FuncBaseVal({ peg: [] });
-        Assert.throws(() => f.validateArgs([(0, top_1.top)(), (0, top_1.top)(), (0, top_1.top)()], 2), /needs at least 2 arguments/);
-        Assert.throws(() => f.validateArgs([(0, top_1.top)(), (0, top_1.top)()], 1), /needs at least 1 argument\./);
-    });
     (0, node_test_1.test)('path-func-argument-shapes', () => {
         const ctx = CTX();
         // No argument at all is the path KIND (sketch/PATHS.0.md).
@@ -442,25 +419,11 @@ function capture(fn) {
         Assert.equal(bout[0].isNil, true);
         Assert.equal(bout[0].why, 'path_address');
         // …while a container argument passes through prepare (a computed
-        // argument is the driving loop's to evaluate) and is
-        // refused at resolve, where a driven non-string always is.
+        // argument is the driving loop's to evaluate).
         const pfm = new PathFuncVal_1.PathFuncVal({ peg: [new MapVal_1.MapVal({ peg: {} })] }, ctx);
         const marg = new MapVal_1.MapVal({ peg: {} });
         const mout = pfm.prepare(ctx, [marg]);
         Assert.equal(mout[0], marg);
-        const rout = pfm.resolve(ctx, mout);
-        Assert.equal(rout.isNil, true);
-        Assert.equal(rout.why, 'invalid-arg');
-    });
-    (0, node_test_1.test)('case-func-fallback-arm', () => {
-        const ctx = new ctx_1.AontuContext({});
-        const barg = new BooleanVal_1.BooleanVal({ peg: true });
-        const lout = new LowerFuncVal_1.LowerFuncVal({ peg: [barg] }, ctx).resolve(ctx, [barg]);
-        Assert.equal(lout.isNil, true);
-        Assert.equal(lout.why, 'invalid-arg');
-        const uout = new UpperFuncVal_1.UpperFuncVal({ peg: [barg] }, ctx).resolve(ctx, [barg]);
-        Assert.equal(uout.isNil, true);
-        Assert.equal(uout.why, 'invalid-arg');
     });
     (0, node_test_1.test)('case-func-superior-is-top', () => {
         Assert.equal(new UpperFuncVal_1.UpperFuncVal({ peg: [] }).superior().isTop, true);
@@ -1110,9 +1073,6 @@ function capture(fn) {
         const d = new DeprecateFuncVal_1.DeprecateFuncVal({ peg: [] });
         const made = d.make(ctx, { peg: [new IntegerVal_1.IntegerVal({ peg: 1 })] });
         Assert.equal(made.isDeprecateFunc, true);
-        const argless = d.resolve(ctx, []);
-        Assert.equal(argless.isNil, true);
-        Assert.equal(argless.why, 'arg');
         const nil = new NilVal_1.NilVal({ why: 'test' });
         Assert.equal(d.resolve(ctx, [nil]), nil);
     });
@@ -1120,9 +1080,6 @@ function capture(fn) {
         const ctx = new ctx_1.AontuContext({ root: (0, top_1.top)() });
         const m = new MetaFuncVal_1.MetaFuncVal({ peg: [] });
         Assert.equal(m.make(ctx, { peg: [] }).isMetaFunc, true);
-        const argless = m.resolve(ctx, []);
-        Assert.equal(argless.isNil, true);
-        Assert.equal(argless.why, 'arg');
     });
     // The shared walk behind vet's warnings and the LSP tags: the
     // non-Val guard is for a bag's raw peg entries, which degenerate

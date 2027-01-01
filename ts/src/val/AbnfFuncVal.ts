@@ -32,14 +32,7 @@ class AbnfFuncVal extends FuncBaseVal {
   }
 
   resolve(ctx: AontuContext, args: Val[]): Val {
-    const a = textOf(args[0])
-
-    // Not an arity check: the arity and signature gates run first, so
-    // what reaches here is a nil argument, which both pass over.
-    if (undefined === a) {
-      return this.place(makeNilErr(ctx, 'abnf_grammar', this, undefined,
-        'abnf'))
-    }
+    const a = args[0].peg as string
 
     const [, why] = compileGrammar(a)
     if (undefined !== why) {
@@ -154,15 +147,9 @@ class ParseFuncVal extends FuncBaseVal {
 
 
   resolve(ctx: AontuContext, args: Val[]): Val {
-    const g = textOf(args[0])
-    const v = textOf(args[1])
+    const v = args[1].peg as string
 
-    // Not an arity check: see the abnf twin above.
-    if (undefined === g || undefined === v) {
-      return this.place(makeNilErr(ctx, 'parse_arg', this, undefined, 'parse'))
-    }
-
-    const [grammar, why] = compileGrammar(g)
+    const [grammar, why] = compileGrammar(args[0].peg as string)
     if (undefined !== why) {
       return this.place(makeNilErr(ctx, 'abnf_grammar', this, undefined,
         'parse', { reason: why }))

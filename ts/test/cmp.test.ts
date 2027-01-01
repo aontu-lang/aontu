@@ -101,14 +101,14 @@ describe('cmp', () => {
     Assert.equal(E('x: folder("a", [1])'), 'invalid-arg')
     Assert.equal(E('x: folder("a", [{cmp: "Nope"}])'), 'invalid-arg')
 
-    Assert.equal(E('x: folder("a", file("b"))'), 'invalid-arg')
+    Assert.equal(E('x: folder("a", file("b"))'), 'func_arg')
   })
 
 
   test('spec-and-arity-refusals', () => {
     // The spec is a string or a props map, and nothing else.
-    Assert.equal(E('x: file(1)'), 'invalid-arg')
-    Assert.equal(E('x: file([1])'), 'invalid-arg')
+    Assert.equal(E('x: file(1)'), 'func_arg')
+    Assert.equal(E('x: file([1])'), 'func_arg')
 
     // The one prop the component cannot work without.
     Assert.equal(E('x: file({mode: 493})'), 'invalid-arg')
@@ -237,7 +237,7 @@ describe('cmp', () => {
   // silently, which is the failure a data path must not have.
   test('listitems-is-driven-by-a-list', () => {
     expect(G('x: listitems({item: [1,2]}, [line("a")])').x.props.item).equal([1, 2])
-    Assert.equal(E('x: listitems("nope")'), 'invalid-arg')
+    Assert.equal(E('x: listitems("nope")'), 'func_arg')
     Assert.equal(E('x: listitems({})'), 'invalid-arg')
     Assert.equal(E('x: listitems({item: "no"})'), 'invalid-arg')
   })

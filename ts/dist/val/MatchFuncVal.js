@@ -140,7 +140,7 @@ class MatchFuncVal extends FuncBaseVal_1.FuncBaseVal {
     settledOn(ctx) {
         const at = ctx.clone({ path: this.path });
         const copy = (0, PrefVal_1.placed)(this, at, this.path);
-        return (0, FuncBaseVal_1.inTrial)(at, () => copy.drive((0, top_1.top)(), at) ? copy.resolve(at, copy.peg) : undefined);
+        return (0, FuncBaseVal_1.inTrial)(at, () => copy.drive((0, top_1.top)(), at) ? copy.answer(at, copy.peg) : undefined);
     }
     // The scrutinee and the PATTERNS are driven; the results are not (see the header), and the odd positions one at a
     // time. A path to the match's own place reads the peer held there; a scrutinee waits, read again, until it generates

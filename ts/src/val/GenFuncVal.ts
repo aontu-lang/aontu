@@ -10,8 +10,7 @@ import {
   AontuContext,
 } from '../ctx'
 
-import { makeNilErr } from '../err'
-import { funcSig, renderSig } from '../sig'
+import { argRefusal } from '../siggate'
 
 import { CustomVal } from './CustomVal'
 import { FuncBaseVal } from './FuncBaseVal'
@@ -56,9 +55,6 @@ class GenFuncVal extends FuncBaseVal {
   // record that says nothing is no record, and a string is the form.
   resolve(ctx: AontuContext, args: Val[]) {
     const spec: any = args[0]
-    if (spec.isNil) {
-      return spec
-    }
     const rec: any = true === spec.isString ? spec.place(new MapVal({
       peg: { form: new StringVal({ peg: spec.peg }, ctx) },
     }, ctx)) : spec
@@ -69,14 +65,8 @@ class GenFuncVal extends FuncBaseVal {
       ctx.adderr(nil)
       return nil
     }
-    if (true !== rec.isMap || !isData(rec)) {
-      return makeNilErr(ctx, 'func_arg', this, spec, undefined, {
-        func: 'gen',
-        sig: renderSig(funcSig.gen),
-        arg: 'spec',
-        argn: '1',
-        got: spec.canon,
-      })
+    if (!isData(rec)) {
+      return argRefusal(ctx, this, 0, spec)
     }
     const out: any = top()
     if (0 < Object.keys(rec.peg).length) {

@@ -8,10 +8,11 @@ import { Site } from './site'
 import { walkVals } from './walk'
 
 import { funcSig, sigHooks } from './sig'
-import type { FuncSig } from './sig'
+import type { ArgSig, FuncSig } from './sig'
 
 import { trialMeet } from './val/admission'
 import { genPlain } from './val/genwrite'
+import { operandOf } from './val/operand'
 import { kindSubsumes } from './val/ScalarKindVal'
 import { top } from './val/top'
 
@@ -27,7 +28,6 @@ type SigDecl = {
   val: Val
   arms: SigArm[]
   top: boolean
-  scalarOnly: boolean
 }
 
 
@@ -89,7 +89,6 @@ function produce(text: string): SigDecl {
     val,
     arms,
     top: arms.some((arm: SigArm) => 'top' === arm.kind),
-    scalarOnly: arms.every((arm: SigArm) => sigScalarOnly(arm.val)),
   }
 }
 
@@ -140,15 +139,39 @@ function sigScalarOnly(val: any): boolean {
 }
 
 
-// The declared value of slot `i` of a builtin. A slot at or past a rest
-// argument has the rest's, a group's by position.
-function sigDecl(fn: string, i: number): SigDecl | undefined {
+// Slot `i` of a builtin. A slot at or past a rest argument is the rest.
+function sigSlot(fn: string, i: number): ArgSig | undefined {
   const args = funcSig[fn]?.args ?? []
   const rest = args.findIndex((a) => true === a.rest)
-  const at = -1 < rest && rest < i ? rest : i
-  const group = args[at]?.group
-  const type = undefined === group ? args[at]?.type : group[(i - at) % group.length].type
+  return args[-1 < rest && rest < i ? rest : i]
+}
+
+
+// The declared value of slot `i`, a group's by position.
+function sigDecl(fn: string, i: number): SigDecl | undefined {
+  const slot = sigSlot(fn, i)
+  const group = slot?.group
+  const type = undefined === group ? slot?.type :
+    group[(i - funcSig[fn].args.indexOf(slot as ArgSig)) % group.length].type
   return undefined === type ? undefined : sigValue(type)
+}
+
+
+// The argument of slot `i` read by value, or undefined where that is no
+// value of the one the slot declares.
+function slotReads(fn: string, i: number, arg: Val): Val | undefined {
+  const decl = sigDecl(fn, i) as SigDecl
+  if (decl.top) {
+    return arg
+  }
+  const read = operandOf(arg)
+  return declFits(decl, read) ||
+    (isConstraint(read) && decl.arms.some((arm) => 'constraint' === arm.kind)) ? read : undefined
+}
+
+
+function isConstraint(v: any): boolean {
+  return true === v.isConstraint || true === v.isEmptyConstraint || true === v.isGraphAtom
 }
 
 
@@ -192,7 +215,7 @@ function sigTrial(value: Val, arg: Val): boolean {
   const ctx = new AontuContext({ err: [] })
   const out = genPlain(trialMeet(ctx, value.clone(ctx, { dup: true }), arg), ctx)
   return undefined !== out && 0 === ctx.err.length
-} /* node:coverage ignore next 16 */
+} /* node:coverage ignore next 18 */
 
 
 export type {
@@ -206,6 +229,8 @@ export {
   sigDecl,
   sigFits,
   sigHooks,
+  sigSlot,
   sigTrial,
   sigValue,
+  slotReads,
 }

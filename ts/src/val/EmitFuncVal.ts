@@ -12,7 +12,8 @@ import {
 
 import { unite } from '../unify'
 import { makeNilErr } from '../err'
-import { namesKind } from '../siggate'
+import { argRefusal, namesKind } from '../siggate'
+import { slotReads } from '../sigval'
 import { isEscVariant, escapeText } from '../escape'
 import { cmpCodePoint } from '../keyorder'
 import { top } from './top'
@@ -25,6 +26,7 @@ import type { EmitOrigin } from './Val'
 import { boundArgStart, fillPlace, rebuild } from './PlaceVal'
 import { plusText } from './PlusOpVal'
 import { bagMembers } from './members'
+import type { Member } from './members'
 import { walkVals } from '../walk'
 
 
@@ -46,7 +48,7 @@ type LitSpot = { i: number, n?: number, text?: boolean, s: string }
 
 
 // What is wrong with a table, with the detail the message carries.
-type Refusal = { code: string, details?: Record<string, string> }
+type Refusal = { code: string, details?: Record<string, string>, table?: Val }
 
 
 // One replacement: the key, and the text it becomes at a node.
@@ -61,35 +63,34 @@ function isRefusal(x: any): x is Refusal {
 // Read the table. A map is one template; a list is many. The shape is
 // checked here rather than at the call, because a table is ordinary
 // data and may be computed.
-function tableTemplates(table: Val | undefined): Template[] | Refusal {
-  const t: any = table
-
-  if (true === t?.isEmitFunc) {
-    return tableTemplates(t.peg[1])
+function tableTemplates(table: any): Template[] | Refusal {
+  if (true === table.isEmitFunc) {
+    return tableTemplates(table.peg[1])
   }
 
-  if (true === t?.isMap) {
+  const t: any = slotReads('emit', 1, table)
+  if (undefined === t) {
+    return { code: 'func_arg', table }
+  }
+
+  if (true === t.isMap) {
     const one = oneTemplate(t, 0)
     return isRefusal(one) ? one : [one]
   }
 
-  if (true === t?.isList) {
-    const out: Template[] = []
-    for (const el of t.peg as Val[]) {
-      const e: any = el
-      if (true !== e?.isMap) {
-        return { code: 'emit_template' }
-      }
-      const one = oneTemplate(e, out.length)
-      if (isRefusal(one)) {
-        return one
-      }
-      out.push(one)
+  const out: Template[] = []
+  for (const el of t.peg as Val[]) {
+    const e: any = el
+    if (true !== e?.isMap) {
+      return { code: 'emit_template' }
     }
-    return out
+    const one = oneTemplate(e, out.length)
+    if (isRefusal(one)) {
+      return one
+    }
+    out.push(one)
   }
-
-  return { code: 'emit_table' }
+  return out
 }
 
 
@@ -447,10 +448,7 @@ class EmitFuncVal extends FuncBaseVal {
 
 
   resolve(ctx: AontuContext, args: Val[]) {
-    const nodes = bagMembers(args?.[0], ctx)
-    if (undefined === nodes) {
-      return makeNilErr(ctx, 'emit_data', this)
-    }
+    const nodes = bagMembers(args[0], ctx) as Member[]
     ctx.holds(false)
 
     const table = this.table(ctx)
@@ -461,7 +459,7 @@ class EmitFuncVal extends FuncBaseVal {
 
     const rec = undefined !== ctx.reads
     const tableAddr = rec ? ((table as any)?.origin ?? '') : ''
-    const selAddr = rec ? (args?.[0] as any)?.origin : undefined
+    const selAddr = rec ? (args[0] as any).origin : undefined
 
     const peg: Val[] = []
 
@@ -513,7 +511,8 @@ class EmitFuncVal extends FuncBaseVal {
   // The located error for a refusal, with the message's details when
   // the refusal carries them.
   refuse(ctx: AontuContext, r: Refusal): Val {
-    return undefined === r.details ? makeNilErr(ctx, r.code, this)
+    return undefined !== r.table ? argRefusal(ctx, this, 1, r.table)
+      : undefined === r.details ? makeNilErr(ctx, r.code, this)
       : makeNilErr(ctx, r.code, this, undefined, 'resolve', r.details)
   }
 

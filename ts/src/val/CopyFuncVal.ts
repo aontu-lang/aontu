@@ -10,8 +10,6 @@ import {
   AontuContext,
 } from '../ctx'
 
-import { makeNilErr } from '../err'
-
 import { FuncBaseVal } from './FuncBaseVal'
 import { plainCopy } from './SealVal'
 
@@ -46,10 +44,7 @@ class CopyFuncVal extends FuncBaseVal {
 
 
   resolve(ctx: AontuContext, args: Val[]) {
-    const val = args?.[0]
-    return null == val || null == ctx ?
-      makeNilErr(ctx, 'invalid-arg', this) :
-      plainCopy(val.clone(ctx, { dup: true }), false)
+    return plainCopy(args[0].clone(ctx, { dup: true }), false)
   }
 } /* node:coverage ignore next 6 */
 

@@ -3,7 +3,7 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.GreatestFuncVal = exports.LeastFuncVal = exports.SumFuncVal = exports.SortFuncVal = exports.PickFuncVal = exports.JoinFuncVal = exports.AggFuncVal = void 0;
 const err_1 = require("../err");
-const siggate_1 = require("../siggate");
+const sigval_1 = require("../sigval");
 const IntegerVal_1 = require("./IntegerVal");
 const ListVal_1 = require("./ListVal");
 const StringVal_1 = require("./StringVal");
@@ -15,9 +15,6 @@ const members_1 = require("./members");
 const PlusOpVal_1 = require("./PlusOpVal");
 const operand_1 = require("./operand");
 const RefVal_1 = require("./RefVal");
-function bagChildren(data, ctx) {
-    return (0, members_1.memberVals)(data, ctx);
-}
 class AggFuncVal extends FuncBaseVal_1.FuncBaseVal {
     constructor(spec, ctx, op) {
         super(spec, ctx);
@@ -39,10 +36,7 @@ class AggFuncVal extends FuncBaseVal_1.FuncBaseVal {
         return this.folded(ctx, 1, () => super.unify(peer, ctx)) ?? this.residuate(peer, ctx);
     }
     resolve(ctx, args) {
-        const children = bagChildren(args?.[0], ctx);
-        if (undefined === children) {
-            return this.place((0, err_1.makeNilErr)(ctx, 'aggregate_data', this, undefined, this.op));
-        }
+        const children = (0, members_1.memberVals)(args[0], ctx);
         if ('sum' === this.op) {
             let total = new IntegerVal_1.IntegerVal({ peg: 0 });
             for (const child of children) {
@@ -116,22 +110,14 @@ class PickFuncVal extends FuncBaseVal_1.FuncBaseVal {
         return this.folded(ctx, 2, () => super.unify(peer, ctx)) ?? this.residuate(peer, ctx);
     }
     resolve(ctx, args) {
-        const children = bagChildren(args?.[0], ctx);
-        const key = (0, operand_1.operandOf)(args?.[1]);
-        if (undefined === children) {
-            return this.place((0, err_1.makeNilErr)(ctx, 'aggregate_data', this, undefined, 'pick'));
-        }
+        const children = (0, members_1.memberVals)(args[0], ctx);
         // The key is a STRING for a map child and the decimal spelling of an
         // index for a list child -- the same rule a reference segment
         // follows, so `pick(d, 0)` and `$.d.0.x` agree about what `0` names.
-        const name = null == key?.peg || true === key.isTyped || true === key.isPath ? undefined :
-            'string' === typeof key.peg ? key.peg :
-                'number' === typeof key.peg && key.isInteger ? String(key.peg) :
-                    undefined;
+        const name = String(args[1].peg);
         // `""` names no key: it is `sort`'s spelling of the member itself.
-        if (undefined === name || '' === name) {
-            return this.place((0, siggate_1.namesKind)('pick', 1, key) ? (0, err_1.makeNilErr)(ctx, 'name_kind', this, key) :
-                (0, err_1.makeNilErr)(ctx, 'invalid-arg', this, undefined, 'pick'));
+        if ('' === name) {
+            return this.place((0, err_1.makeNilErr)(ctx, 'invalid-arg', this, undefined, 'pick'));
         }
         const peg = [];
         for (const child of children) {
@@ -152,23 +138,6 @@ function foldMember(ctx, v) {
     out.reread = undefined;
     return out;
 }
-// `pick`'s rule, plus: the empty string is the member itself, which is
-// how a keyless descending sort is spelled.
-function projectorName(key) {
-    // Only an absent projector is the member itself: a supplied `null`,
-    // written or reached through a rider or a path, is none.
-    if (undefined === key) {
-        return ['', true];
-    }
-    key = (0, operand_1.operandOf)(key);
-    if ('string' === typeof key.peg && true !== key.isTyped && true !== key.isPath) {
-        return [key.peg, true];
-    }
-    if ('number' === typeof key.peg && key.isInteger) {
-        return [String(key.peg), true];
-    }
-    return ['', false];
-}
 // A list member's index is the string's digits after one optional sign,
 // as Go's strconv.Atoi reads them, never what Number() makes of it.
 function fieldOf(child, name) {
@@ -178,13 +147,6 @@ function fieldOf(child, name) {
             undefined;
 }
 const SORT_DIRECTIONS = { asc: 1, desc: -1 };
-function directionOf(v) {
-    if (undefined === v) {
-        return 1;
-    }
-    const dir = (0, operand_1.operandOf)(v);
-    return 'string' === typeof dir.peg ? SORT_DIRECTIONS[dir.peg] : undefined;
-}
 // Text by code point, numbers by the exact comparator, the values of a
 // scalar type by its own order, nothing else.
 function sortDomain(u) {
@@ -203,8 +165,6 @@ class SortFuncVal extends FuncBaseVal_1.FuncBaseVal {
     constructor(spec, ctx) {
         super(spec, ctx);
         this.isSortFunc = true;
-        // The bag must settle before it is ordered, exactly as it must
-        // before it is projected.
         this.staged = true;
         this.folds = true;
     }
@@ -214,8 +174,6 @@ class SortFuncVal extends FuncBaseVal_1.FuncBaseVal {
     funcname() {
         return 'sort';
     }
-    // The base drives no argument: `unify` drives all three by hand, as
-    // `pick` drives its key.
     prepare(_ctx, _args) {
         return null;
     }
@@ -223,17 +181,10 @@ class SortFuncVal extends FuncBaseVal_1.FuncBaseVal {
         return this.folded(ctx, 3, () => super.unify(peer, ctx)) ?? this.residuate(peer, ctx);
     }
     resolve(ctx, args) {
-        const children = bagChildren(args?.[0], ctx);
-        if (undefined === children) {
-            return this.place((0, err_1.makeNilErr)(ctx, 'aggregate_data', this, undefined, 'sort'));
-        }
-        const [name, nameok] = projectorName(args?.[1]);
-        if (!nameok) {
-            const key = (0, operand_1.operandOf)(args[1]);
-            return this.place((0, siggate_1.namesKind)('sort', 1, key) ? (0, err_1.makeNilErr)(ctx, 'name_kind', this, key) :
-                (0, err_1.makeNilErr)(ctx, 'invalid-arg', this, undefined, 'sort'));
-        }
-        const dir = directionOf(args?.[2]);
+        const children = (0, members_1.memberVals)(args[0], ctx);
+        // Without a projector, as under `""`, the key is the member itself.
+        const name = String(args[1]?.peg ?? '');
+        const dir = undefined === args[2] ? 1 : SORT_DIRECTIONS[args[2].peg];
         if (undefined === dir) {
             return this.place((0, err_1.makeNilErr)(ctx, 'sort_dir', this, undefined, 'sort', { dir: args[2].canon }));
         }
@@ -318,31 +269,20 @@ class JoinFuncVal extends FuncBaseVal_1.FuncBaseVal {
         return this.folded(ctx, 2, () => super.unify(peer, ctx)) ?? this.residuate(peer, ctx);
     }
     deferResolve(ctx, args) {
-        const children = bagChildren(args?.[0], ctx);
-        if (undefined === children) {
-            // Not a bag at all: let `resolve` say so rather than waiting for
-            // a settling that has already happened.
+        const data = (0, sigval_1.slotReads)('join', 0, args[0]);
+        if (undefined === data) {
+            // No bag at all, which `answer` refuses, so there is nothing to wait for.
             return false;
         }
-        const sep = args?.[1];
+        const sep = args[1];
         if (undefined !== sep && 'notyet' === sepVerdict(sep)) {
             return true;
         }
-        return children.some((c) => 'notyet' === memberVerdict(c));
+        return (0, members_1.memberVals)(data, ctx).some((c) => 'notyet' === memberVerdict(c));
     }
     resolve(ctx, args) {
-        const children = bagChildren(args?.[0], ctx);
-        if (undefined === children) {
-            return this.place((0, err_1.makeNilErr)(ctx, 'aggregate_data', this, undefined, 'join'));
-        }
-        let sep = '';
-        if (1 < args.length) {
-            const text = (0, operand_1.textOf)(args[1]);
-            if (undefined === text) {
-                return this.place((0, err_1.makeNilErr)(ctx, 'invalid-arg', this, undefined, 'join'));
-            }
-            sep = text;
-        }
+        const children = (0, members_1.memberVals)(args[0], ctx);
+        const sep = (args[1]?.peg ?? '');
         const parts = [];
         for (const child of children) {
             const u = (0, operand_1.operandOf)(child);

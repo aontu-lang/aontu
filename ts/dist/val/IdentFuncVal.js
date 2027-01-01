@@ -5,7 +5,7 @@ exports.IdentFuncVal = void 0;
 exports.undeclared = undeclared;
 const err_1 = require("../err");
 const rider_1 = require("../rider");
-const sig_1 = require("../sig");
+const siggate_1 = require("../siggate");
 const FuncBaseVal_1 = require("./FuncBaseVal");
 const MetaFuncVal_1 = require("./MetaFuncVal");
 class IdentFuncVal extends FuncBaseVal_1.FuncBaseVal {
@@ -38,13 +38,7 @@ class IdentFuncVal extends FuncBaseVal_1.FuncBaseVal {
         }
         const record = identRecord(args[1]);
         if (undefined === record) {
-            return (0, err_1.makeNilErr)(ctx, 'func_arg', this, args[1], undefined, {
-                func: 'ident',
-                sig: (0, sig_1.renderSig)(sig_1.funcSig.ident),
-                arg: 'r',
-                argn: '2',
-                got: args[1].canon,
-            });
+            return (0, siggate_1.argRefusal)(ctx, this, 1, args[1]);
         }
         const v = out.clone(ctx);
         v.identity = (0, rider_1.unionRecords)([v.identity, record], (r) => r.canon);

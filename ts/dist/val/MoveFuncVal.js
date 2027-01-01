@@ -2,7 +2,6 @@
 /* Copyright (c) 2021-2025 Richard Rodger, MIT License */
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.MoveFuncVal = void 0;
-const err_1 = require("../err");
 const FuncBaseVal_1 = require("./FuncBaseVal");
 const PrefFuncVal_1 = require("./PrefFuncVal");
 class MoveFuncVal extends FuncBaseVal_1.FuncBaseVal {
@@ -21,8 +20,8 @@ class MoveFuncVal extends FuncBaseVal_1.FuncBaseVal {
     }
     // What is moved away is the value a path names, a rider, a mark or a seal around the path read through.
     resolve(ctx, args) {
-        if (undefined === args[0] || args[0].isNil) {
-            return args[0] ?? (0, err_1.makeNilErr)(ctx, 'arg', this);
+        if (args[0].isNil) {
+            return args[0];
         }
         const src = args[0].clone(ctx, { dup: true });
         let named = src;

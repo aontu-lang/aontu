@@ -288,24 +288,25 @@ const SHARED = Path.join(__dirname, '..', '..', 'test', 'spec', 'signature.tsv')
             (0, expect_1.expect)(() => value('sum(["a"])')).throws(/invalid-arg/);
         });
     });
-    (0, node_test_1.test)('only-a-call-that-answered-is-asked', () => {
+    (0, node_test_1.test)('an-argument-is-asked-before-the-call', () => {
         const codes = (src) => {
             const err = [];
             new aontu_1.Aontu().generate(src, { err, collect: true });
             return err.map((e) => e.why);
         };
-        (0, expect_1.expect)(codes('x: sum("a")')).equal(['aggregate_data']);
-        (0, expect_1.expect)(codes('x: file(5)')).equal(['invalid-arg']);
-        (0, expect_1.expect)(codes('x: nom("a", 5)')).equal(['invalid-arg']);
+        (0, expect_1.expect)(codes('x: sum("a")')).equal(['func_arg']);
+        (0, expect_1.expect)(codes('x: file(5)')).equal(['func_arg']);
+        (0, expect_1.expect)(codes('x: nom("a", 5)')).equal(['func_arg']);
+        (0, expect_1.expect)(codes('x: split("a,b", min(1))')).equal(['split_sep']);
+        (0, expect_1.expect)(codes('x: move(nil)')).equal(['literal_nil']);
         const waits = 's: {a: {kind: sqs}}\nx: emit($.s, [{match: kind: sqs, body: [$.w]}])\n' +
             'w: each($.q, _)\nq: list';
-        (0, expect_1.expect)(codes(waits)).equal(['each_data']);
+        (0, expect_1.expect)(codes(waits)).equal(['func_arg']);
         (0, redeclare_1.redeclare)('emit(s: list, template t: map|list) : list', () => {
-            (0, expect_1.expect)(codes(waits)).equal(['each_data', 'func_arg']);
+            (0, expect_1.expect)(codes(waits)).equal(['func_arg', 'func_arg']);
         });
     });
-    // The gate lets a preference and a constraint by, so range reads them itself.
-    (0, node_test_1.test)('range-refuses-what-the-gate-does-not-see', () => {
+    (0, node_test_1.test)('a-preference-is-asked-by-its-value', () => {
         const G = (src) => new aontu_1.Aontu().generate('x: ' + src).x;
         (0, expect_1.expect)(G('range(*2)')).equal([0, 1]);
         for (const src of ['range(-1)', 'range(*-1)', 'range(min(3))']) {

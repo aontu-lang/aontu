@@ -10,7 +10,6 @@ import {
   AontuContext,
 } from '../ctx'
 
-import { makeNilErr } from '../err'
 
 import { FuncBaseVal } from './FuncBaseVal'
 import { unionRecords } from '../rider'
@@ -46,7 +45,7 @@ class DeprecateFuncVal extends FuncBaseVal {
   }
 
   resolve(ctx: AontuContext, args: Val[]) {
-    let out = args[0] ?? makeNilErr(ctx, 'arg', this)
+    let out = args[0]
 
     // A nil ARGUMENT is returned unchanged, never marked: marking it
     // makes the bag's marked-child skip drop it (the type()/hide()

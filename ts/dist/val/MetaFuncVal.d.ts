@@ -7,7 +7,7 @@ declare class MetaFuncVal extends FuncBaseVal {
     make(_ctx: AontuContext, spec: ValSpec): Val;
     funcname(): string;
     rides(): boolean;
-    resolve(ctx: AontuContext, args: Val[]): import("./NilVal").NilVal | Val;
+    resolve(ctx: AontuContext, args: Val[]): Val;
 }
 declare function isData(v: any): boolean;
 export { MetaFuncVal, isData, };

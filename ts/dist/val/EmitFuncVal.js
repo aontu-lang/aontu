@@ -5,6 +5,7 @@ exports.EmitFuncVal = void 0;
 const unify_1 = require("../unify");
 const err_1 = require("../err");
 const siggate_1 = require("../siggate");
+const sigval_1 = require("../sigval");
 const escape_1 = require("../escape");
 const keyorder_1 = require("../keyorder");
 const top_1 = require("./top");
@@ -24,30 +25,30 @@ function isRefusal(x) {
 // checked here rather than at the call, because a table is ordinary
 // data and may be computed.
 function tableTemplates(table) {
-    const t = table;
-    if (true === t?.isEmitFunc) {
-        return tableTemplates(t.peg[1]);
+    if (true === table.isEmitFunc) {
+        return tableTemplates(table.peg[1]);
     }
-    if (true === t?.isMap) {
+    const t = (0, sigval_1.slotReads)('emit', 1, table);
+    if (undefined === t) {
+        return { code: 'func_arg', table };
+    }
+    if (true === t.isMap) {
         const one = oneTemplate(t, 0);
         return isRefusal(one) ? one : [one];
     }
-    if (true === t?.isList) {
-        const out = [];
-        for (const el of t.peg) {
-            const e = el;
-            if (true !== e?.isMap) {
-                return { code: 'emit_template' };
-            }
-            const one = oneTemplate(e, out.length);
-            if (isRefusal(one)) {
-                return one;
-            }
-            out.push(one);
+    const out = [];
+    for (const el of t.peg) {
+        const e = el;
+        if (true !== e?.isMap) {
+            return { code: 'emit_template' };
         }
-        return out;
+        const one = oneTemplate(e, out.length);
+        if (isRefusal(one)) {
+            return one;
+        }
+        out.push(one);
     }
-    return { code: 'emit_table' };
+    return out;
 }
 function oneTemplate(m, idx) {
     const match = m.peg.match;
@@ -336,10 +337,7 @@ class EmitFuncVal extends FuncBaseVal_1.FuncBaseVal {
         return (true === table?.isRecurse ? table.level(ctx) : undefined) ?? table;
     }
     resolve(ctx, args) {
-        const nodes = (0, members_1.bagMembers)(args?.[0], ctx);
-        if (undefined === nodes) {
-            return (0, err_1.makeNilErr)(ctx, 'emit_data', this);
-        }
+        const nodes = (0, members_1.bagMembers)(args[0], ctx);
         ctx.holds(false);
         const table = this.table(ctx);
         const templates = tableTemplates(table);
@@ -348,7 +346,7 @@ class EmitFuncVal extends FuncBaseVal_1.FuncBaseVal {
         }
         const rec = undefined !== ctx.reads;
         const tableAddr = rec ? (table?.origin ?? '') : '';
-        const selAddr = rec ? args?.[0]?.origin : undefined;
+        const selAddr = rec ? args[0].origin : undefined;
         const peg = [];
         for (const member of nodes) {
             const node = member.val;
@@ -395,8 +393,9 @@ class EmitFuncVal extends FuncBaseVal_1.FuncBaseVal {
     // The located error for a refusal, with the message's details when
     // the refusal carries them.
     refuse(ctx, r) {
-        return undefined === r.details ? (0, err_1.makeNilErr)(ctx, r.code, this)
-            : (0, err_1.makeNilErr)(ctx, r.code, this, undefined, 'resolve', r.details);
+        return undefined !== r.table ? (0, siggate_1.argRefusal)(ctx, this, 1, r.table)
+            : undefined === r.details ? (0, err_1.makeNilErr)(ctx, r.code, this)
+                : (0, err_1.makeNilErr)(ctx, r.code, this, undefined, 'resolve', r.details);
     }
     // First match wins, in table order, by unifiability -- the same
     // question `match` and `filter` ask, answered the same way. Returns

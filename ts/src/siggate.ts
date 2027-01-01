@@ -6,12 +6,12 @@ import { AontuContext } from './ctx'
 import { makeNilErr } from './err'
 
 import { funcSig, renderSig } from './sig'
-import type { FuncSig, ArgSig } from './sig'
+import type { ArgSig } from './sig'
 
-import { declFits, sigDecl } from './sigval'
-import type { SigDecl } from './sigval'
+import { sigSlot, slotReads } from './sigval'
 import { isEscVariant } from './escape'
 import { formatOf } from './formatgrammar'
+import { operandOf } from './val/operand'
 
 
 // Whether a call takes a word as a name in a slot.
@@ -36,83 +36,51 @@ function namesKind(call: string, i: number, arg: any): boolean {
 }
 
 
-// The func_arg refusal, or undefined. Asked before the call of a slot only
-// a scalar can meet, and, `late`, after it of every other.
-function sigRefuse(
-  ctx: AontuContext, fn: any, args: Val[], late: boolean
-): Val | undefined {
-  const sig: FuncSig | undefined = funcSig[fn.funcname()]
-
-  // key() reads its level off the written peg and `key_level` names
-  // what is wrong with a bad one; the gate leaves the meaning where
-  // it lives.
-  if (undefined === sig || 'key' === sig.name) {
-    return undefined
-  }
-
-  for (let i = 0; i < sig.args.length; i++) {
-    const a: ArgSig = sig.args[i]
-    if (true === a.rest) {
-      break
-    }
-    if ('value' !== a.mode) {
-      continue
-    }
-    const decl = sigDecl(sig.name, i) as SigDecl
-    if (decl.top || late === decl.scalarOnly) {
-      continue
-    }
-    const arg: any = args[i]
-    if (undefined === arg || true === arg.isNil || true !== arg.done) {
-      continue
-    }
-    const shaped = (true === arg.isScalar) ||
-      (true === arg.isMap) || (true === arg.isList) ||
-      (true === arg.isScalarKind)
-    if (shaped && !declFits(decl, arg)) {
-      return namesKind(sig.name, i, arg) ? makeNilErr(ctx, 'name_kind', fn, arg) :
-        makeNilErr(ctx, 'func_arg', fn, arg, undefined, {
-          func: sig.name,
-          sig: renderSig(sig),
-          arg: a.name,
-          argn: '' + (i + 1),
-          got: arg.canon,
-        })
-    }
-  }
-
-  return undefined
+// The refusal of argument `i`, which names it as it arrived.
+function argRefusal(ctx: AontuContext, fn: any, i: number, arg: Val): Val {
+  const name = fn.funcname()
+  return namesKind(name, i, operandOf(arg)) ? makeNilErr(ctx, 'name_kind', fn, arg) :
+    makeNilErr(ctx, 'func_arg', fn, arg, undefined, {
+      func: name,
+      sig: renderSig(funcSig[name]),
+      arg: (sigSlot(name, i) as ArgSig).name,
+      argn: '' + (i + 1),
+      got: arg.canon,
+    })
 }
 
 
-// The gate stops at a rest argument; a call that reads its rest as data
-// asks for each one here.
-function restRefuse(
-  ctx: AontuContext, fn: any, args: Val[]
-): Val | undefined {
-  const sig: FuncSig = funcSig[fn.funcname()]
-  const fixed = sig.args.length - 1
-  const rest: ArgSig = sig.args[fixed]
-  const decl = sigDecl(sig.name, fixed) as SigDecl
-  for (let i = fixed; i < args.length; i++) {
+// What a capture made of its argument, the path or its own refusal of it.
+function captured(fn: any, arg: any): boolean {
+  return true === arg.isPath ||
+    (true === arg.isNil && 'path_address' === arg.why && arg === fn.peg[0])
+}
+
+
+const UNASKED = ['trial', 'template']
+
+
+// The arguments as the function reads them, or the refusal of the first
+// that is no value of its slot.
+function sigArgs(ctx: AontuContext, fn: any, args: Val[]): { args: Val[], refused?: Val } {
+  const name = fn.funcname()
+  const out: Val[] = []
+  for (let i = 0; i < args.length; i++) {
     const arg: any = args[i]
-    if (!declFits(decl, arg)) {
-      return namesKind(sig.name, i, arg) ? makeNilErr(ctx, 'name_kind', fn, arg) :
-        makeNilErr(ctx, 'func_arg', fn, arg, undefined, {
-          func: sig.name,
-          sig: renderSig(sig),
-          arg: rest.name,
-          argn: '' + (i + 1),
-          got: arg.canon,
-        })
+    const mode = (sigSlot(name, i) as ArgSig).mode
+    const read = UNASKED.includes(mode) || true !== arg.done ||
+      ('capture' === mode && captured(fn, arg)) ? arg : slotReads(name, i, arg)
+    if (undefined === read) {
+      return { args, refused: argRefusal(ctx, fn, i, arg) }
     }
+    out.push(read)
   }
-  return undefined
+  return { args: out }
 } /* node:coverage ignore next 7 */
 
 
 export {
+  argRefusal,
   namesKind,
-  restRefuse,
-  sigRefuse,
+  sigArgs,
 }

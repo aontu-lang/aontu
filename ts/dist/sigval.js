@@ -5,8 +5,10 @@ exports.sigHooks = void 0;
 exports.declFits = declFits;
 exports.sigDecl = sigDecl;
 exports.sigFits = sigFits;
+exports.sigSlot = sigSlot;
 exports.sigTrial = sigTrial;
 exports.sigValue = sigValue;
+exports.slotReads = slotReads;
 const ctx_1 = require("./ctx");
 const site_1 = require("./site");
 const walk_1 = require("./walk");
@@ -14,6 +16,7 @@ const sig_1 = require("./sig");
 Object.defineProperty(exports, "sigHooks", { enumerable: true, get: function () { return sig_1.sigHooks; } });
 const admission_1 = require("./val/admission");
 const genwrite_1 = require("./val/genwrite");
+const operand_1 = require("./val/operand");
 const ScalarKindVal_1 = require("./val/ScalarKindVal");
 const top_1 = require("./val/top");
 const decls = new Map();
@@ -64,7 +67,6 @@ function produce(text) {
         val,
         arms,
         top: arms.some((arm) => 'top' === arm.kind),
-        scalarOnly: arms.every((arm) => sigScalarOnly(arm.val)),
     };
 }
 // Whether producing `from` would ask for `text`, through the slots of
@@ -101,15 +103,33 @@ function sigScalarOnly(val) {
         (true === val.isConstraint && undefined !== val.domain) ||
         (true === val.isConjunct && val.peg.some(sigScalarOnly) && !val.peg.some((v) => true === v.isMap || true === v.isList || true === v.isMapKind || true === v.isListKind));
 }
-// The declared value of slot `i` of a builtin. A slot at or past a rest
-// argument has the rest's, a group's by position.
-function sigDecl(fn, i) {
+// Slot `i` of a builtin. A slot at or past a rest argument is the rest.
+function sigSlot(fn, i) {
     const args = sig_1.funcSig[fn]?.args ?? [];
     const rest = args.findIndex((a) => true === a.rest);
-    const at = -1 < rest && rest < i ? rest : i;
-    const group = args[at]?.group;
-    const type = undefined === group ? args[at]?.type : group[(i - at) % group.length].type;
+    return args[-1 < rest && rest < i ? rest : i];
+}
+// The declared value of slot `i`, a group's by position.
+function sigDecl(fn, i) {
+    const slot = sigSlot(fn, i);
+    const group = slot?.group;
+    const type = undefined === group ? slot?.type :
+        group[(i - sig_1.funcSig[fn].args.indexOf(slot)) % group.length].type;
     return undefined === type ? undefined : sigValue(type);
+}
+// The argument of slot `i` read by value, or undefined where that is no
+// value of the one the slot declares.
+function slotReads(fn, i, arg) {
+    const decl = sigDecl(fn, i);
+    if (decl.top) {
+        return arg;
+    }
+    const read = (0, operand_1.operandOf)(arg);
+    return declFits(decl, read) ||
+        (isConstraint(read) && decl.arms.some((arm) => 'constraint' === arm.kind)) ? read : undefined;
+}
+function isConstraint(v) {
+    return true === v.isConstraint || true === v.isEmptyConstraint || true === v.isGraphAtom;
 }
 // Whether the argument of slot `i` is a value that unifies with the one
 // the slot declares.
@@ -143,5 +163,5 @@ function sigTrial(value, arg) {
     const ctx = new ctx_1.AontuContext({ err: [] });
     const out = (0, genwrite_1.genPlain)((0, admission_1.trialMeet)(ctx, value.clone(ctx, { dup: true }), arg), ctx);
     return undefined !== out && 0 === ctx.err.length;
-} /* node:coverage ignore next 16 */
+} /* node:coverage ignore next 18 */
 //# sourceMappingURL=sigval.js.map

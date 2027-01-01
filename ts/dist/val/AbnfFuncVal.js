@@ -24,12 +24,7 @@ class AbnfFuncVal extends FuncBaseVal_1.FuncBaseVal {
         return 'abnf';
     }
     resolve(ctx, args) {
-        const a = (0, operand_1.textOf)(args[0]);
-        // Not an arity check: the arity and signature gates run first, so
-        // what reaches here is a nil argument, which both pass over.
-        if (undefined === a) {
-            return this.place((0, err_1.makeNilErr)(ctx, 'abnf_grammar', this, undefined, 'abnf'));
-        }
+        const a = args[0].peg;
         const [, why] = (0, grammar_1.compileGrammar)(a);
         if (undefined !== why) {
             return this.place((0, err_1.makeNilErr)(ctx, 'abnf_grammar', this, undefined, 'abnf', { reason: why }));
@@ -115,13 +110,8 @@ class ParseFuncVal extends FuncBaseVal_1.FuncBaseVal {
         return new ConjunctVal_1.ConjunctVal({ peg: [this, peer] }, ctx);
     }
     resolve(ctx, args) {
-        const g = (0, operand_1.textOf)(args[0]);
-        const v = (0, operand_1.textOf)(args[1]);
-        // Not an arity check: see the abnf twin above.
-        if (undefined === g || undefined === v) {
-            return this.place((0, err_1.makeNilErr)(ctx, 'parse_arg', this, undefined, 'parse'));
-        }
-        const [grammar, why] = (0, grammar_1.compileGrammar)(g);
+        const v = args[1].peg;
+        const [grammar, why] = (0, grammar_1.compileGrammar)(args[0].peg);
         if (undefined !== why) {
             return this.place((0, err_1.makeNilErr)(ctx, 'abnf_grammar', this, undefined, 'parse', { reason: why }));
         }

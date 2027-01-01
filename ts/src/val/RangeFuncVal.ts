@@ -11,11 +11,9 @@ import {
 } from '../ctx'
 
 import { makeNilErr } from '../err'
-import { funcSig, renderSig } from '../sig'
 import { FuncBaseVal } from './FuncBaseVal'
 import { IntegerVal } from './IntegerVal'
 import { ListVal } from './ListVal'
-import { operandOf } from './operand'
 
 
 class RangeFuncVal extends FuncBaseVal {
@@ -40,20 +38,7 @@ class RangeFuncVal extends FuncBaseVal {
 
 
   resolve(ctx: AontuContext, args: Val[]) {
-    const arg: any = args[0]
-    const count: any = operandOf(arg)
-    const n: number | bigint = count.peg
-
-    if (!(true === count.isInteger || true === count.isBigInteger) || n < 0) {
-      const sig = funcSig.range
-      return this.place(makeNilErr(ctx, 'func_arg', this, arg, undefined, {
-        func: sig.name,
-        sig: renderSig(sig),
-        arg: sig.args[0].name,
-        argn: '1',
-        got: arg.canon,
-      }))
-    }
+    const n = args[0].peg as number | bigint
 
     // A call resolved again at its place is counted once.
     const made = ctx._trials

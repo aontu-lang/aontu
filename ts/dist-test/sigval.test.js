@@ -142,27 +142,26 @@ function refusal(text) {
     });
     (0, node_test_1.test)('a-declared-value-is-split-by-its-choices', () => {
         const cases = [
-            ['any', ['top'], true, false],
-            ['any|string', ['top', 'scalar'], true, false],
-            ['string & empty()', ['scalar'], false, true],
-            ['path', ['scalar'], false, true],
-            ['number|semver', ['scalar', 'scalar'], false, true],
-            ['map|list', ['map', 'list'], false, false],
-            ['string|map', ['scalar', 'map'], false, false],
-            ['number|constraint', ['scalar', 'constraint'], false, false],
-            ['integer & min(0)', ['other'], false, true],
-            ['(integer|biginteger) & min(0)', ['other', 'other'], false, true],
-            ['"asc" | "desc"', ['other', 'other'], false, true],
-            ['empty()', ['other'], false, true],
-            ['constraint', ['constraint'], false, false],
-            ['string & len(2)', ['other'], false, true],
-            ['boolean & must(true, "m")', ['other'], false, true],
-            ['1 | null | (map | "a")', ['other', 'other', 'map', 'other'], false, false],
+            ['any', ['top'], true],
+            ['any|string', ['top', 'scalar'], true],
+            ['string & empty()', ['scalar'], false],
+            ['path', ['scalar'], false],
+            ['number|semver', ['scalar', 'scalar'], false],
+            ['map|list', ['map', 'list'], false],
+            ['string|map', ['scalar', 'map'], false],
+            ['number|constraint', ['scalar', 'constraint'], false],
+            ['integer & min(0)', ['other'], false],
+            ['(integer|biginteger) & min(0)', ['other', 'other'], false],
+            ['"asc" | "desc"', ['other', 'other'], false],
+            ['empty()', ['other'], false],
+            ['constraint', ['constraint'], false],
+            ['string & len(2)', ['other'], false],
+            ['boolean & must(true, "m")', ['other'], false],
+            ['1 | null | (map | "a")', ['other', 'other', 'map', 'other'], false],
         ];
-        for (const [text, kinds, top, scalarOnly] of cases) {
+        for (const [text, kinds, top] of cases) {
             const decl = (0, sigval_1.sigValue)(text);
-            (0, expect_1.expect)([text, decl.arms.map((a) => a.kind), decl.top, decl.scalarOnly])
-                .equal([text, kinds, top, scalarOnly]);
+            (0, expect_1.expect)([text, decl.arms.map((a) => a.kind), decl.top]).equal([text, kinds, top]);
             (0, expect_1.expect)((0, sigval_1.sigValue)(text) === decl).equal(true);
         }
     });

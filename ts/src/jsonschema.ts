@@ -1216,7 +1216,7 @@ function fromValInner(ctx: Ctx, path: string[], v: any): any {
 
   // A rider held over a residual value carries what its resolve would attach.
   if (true === v.isMetaFunc || true === v.isDeprecateFunc) {
-    const carrier: any = v.resolve(scratch().ctx({ collect: true }), [top(), ...v.peg.slice(1)])
+    const carrier: any = v.answer(scratch().ctx({ collect: true }), [top(), ...v.peg.slice(1)])
     if (true !== carrier.isNil) {
       return withRiders(fromVal(ctx, path, v.peg[0]), carrier)
     }

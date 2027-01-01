@@ -3,9 +3,8 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.MetaFuncVal = void 0;
 exports.isData = isData;
-const err_1 = require("../err");
 const rider_1 = require("../rider");
-const sig_1 = require("../sig");
+const siggate_1 = require("../siggate");
 const FuncBaseVal_1 = require("./FuncBaseVal");
 class MetaFuncVal extends FuncBaseVal_1.FuncBaseVal {
     constructor(spec, ctx) {
@@ -22,7 +21,7 @@ class MetaFuncVal extends FuncBaseVal_1.FuncBaseVal {
         return true;
     }
     resolve(ctx, args) {
-        let out = args[0] ?? (0, err_1.makeNilErr)(ctx, 'arg', this);
+        let out = args[0];
         // A nil argument is returned unchanged, as deprecate() returns one.
         if (out.isNil) {
             return out;
@@ -31,14 +30,7 @@ class MetaFuncVal extends FuncBaseVal_1.FuncBaseVal {
         for (let i = 1; i < args.length; i++) {
             const record = metaRecord(args[i]);
             if (undefined === record) {
-                const sig = sig_1.funcSig.meta;
-                return (0, err_1.makeNilErr)(ctx, 'func_arg', this, args[i], undefined, {
-                    func: 'meta',
-                    sig: (0, sig_1.renderSig)(sig),
-                    arg: 'r',
-                    argn: '' + (i + 1),
-                    got: args[i].canon,
-                });
+                return (0, siggate_1.argRefusal)(ctx, this, i, args[i]);
             }
             records.push(record);
         }

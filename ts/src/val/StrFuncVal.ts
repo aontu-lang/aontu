@@ -17,16 +17,14 @@ import { StringVal } from './StringVal'
 import { ListVal } from './ListVal'
 import { FuncBaseVal } from './FuncBaseVal'
 import { normaliseRe } from './ConstraintVal'
-import { operandOf, textOf } from './operand'
 
 
 // The variant an optional second argument names: '' for the absent
 // argument (the C/JSON convention), or undefined when it is not a
 // variant name.
 function variantOf(v: Val | undefined): string | undefined {
-  if (null == v) { return '' }
-  const s = textOf(v)
-  return undefined !== s && isEscVariant(s) ? s : undefined
+  const s = (v?.peg ?? '') as string
+  return undefined === v || isEscVariant(s) ? s : undefined
 }
 
 
@@ -165,10 +163,8 @@ class EscFuncVal extends FuncBaseVal {
   funcname() { return 'esc' }
 
   resolve(ctx: AontuContext, args: Val[]) {
-    const src = textOf(args?.[0])
-    if (undefined === src) { return makeNilErr(ctx, 'invalid-arg', this) }
-
-    const variant = variantOf(args?.[1])
+    const src = args[0].peg as string
+    const variant = variantOf(args[1])
     if (undefined === variant) { return makeNilErr(ctx, 'esc_variant', this) }
 
     return this.place(new StringVal({ peg: escapeText(src, variant) }, ctx))
@@ -187,10 +183,8 @@ class UscFuncVal extends FuncBaseVal {
   funcname() { return 'usc' }
 
   resolve(ctx: AontuContext, args: Val[]) {
-    const src = textOf(args?.[0])
-    if (undefined === src) { return makeNilErr(ctx, 'invalid-arg', this) }
-
-    const variant = variantOf(args?.[1])
+    const src = args[0].peg as string
+    const variant = variantOf(args[1])
     if (undefined === variant) { return makeNilErr(ctx, 'esc_variant', this) }
 
     const [out, ok] = unescapeText(src, variant)
@@ -212,16 +206,12 @@ class EncodeFuncVal extends FuncBaseVal {
   funcname() { return 'encode' }
 
   resolve(ctx: AontuContext, args: Val[]) {
-    const arg: any = operandOf(args?.[0])
-    const src = textOf(arg)
-    const name = textOf(args?.[1])
-    if ((undefined === src && true !== arg?.isTyped) || undefined === name) {
-      return makeNilErr(ctx, 'invalid-arg', this)
-    }
+    const src = args[0].peg as string
+    const name = args[1].peg as string
     if (!isEncodeName(name)) { return makeNilErr(ctx, 'encode_name', this) }
 
     // The signature admits one scalar type, bytes, whose text is base64.
-    const bytes = undefined === src ? decodeBytes(arg.peg, 'base64') as number[] : textBytes(src)
+    const bytes = true === (args[0] as any).isTyped ? decodeBytes(src, 'base64') as number[] : textBytes(src)
     return this.place(new StringVal({ peg: encodeBytes(bytes, name) }, ctx))
   }
 
@@ -238,11 +228,8 @@ class DecodeFuncVal extends FuncBaseVal {
   funcname() { return 'decode' }
 
   resolve(ctx: AontuContext, args: Val[]) {
-    const src = textOf(args?.[0])
-    const name = textOf(args?.[1])
-    if (undefined === src || undefined === name) {
-      return makeNilErr(ctx, 'invalid-arg', this)
-    }
+    const src = args[0].peg as string
+    const name = args[1].peg as string
     if (!isEncodeName(name)) { return makeNilErr(ctx, 'encode_name', this) }
 
     const [out, ok] = decodeText(src, name)
@@ -264,14 +251,10 @@ class RepFuncVal extends FuncBaseVal {
   funcname() { return 'rep' }
 
   resolve(ctx: AontuContext, args: Val[]) {
-    const src = textOf(args?.[0])
-    const pat = textOf(args?.[1])
-    const sub = textOf(args?.[2])
-    if (undefined === src || undefined === pat || undefined === sub) {
-      return makeNilErr(ctx, 'invalid-arg', this)
-    }
+    const src = args[0].peg as string
+    const sub = args[2].peg as string
 
-    const re = compileRe(pat)
+    const re = compileRe(args[1].peg as string)
     if ('string' === typeof re) { return makeNilErr(ctx, re, this) }
 
     if (!subNames(sub, reGroupCount(re.source))) {
@@ -302,21 +285,19 @@ class SplitFuncVal extends FuncBaseVal {
   funcname() { return 'split' }
 
   resolve(ctx: AontuContext, args: Val[]) {
-    const src = textOf(args?.[0])
-    if (undefined === src) { return makeNilErr(ctx, 'invalid-arg', this) }
+    const src = args[0].peg as string
 
     // A PLAIN STRING IS A LITERAL and an `re(…)` is a pattern. The
     // asymmetry with `rep` is deliberate: splitting is usually on a
     // literal, replacing is usually by pattern, and it removes the trap
     // where `split(v, ".")` silently cuts between every character.
-    const sep: any = operandOf(args?.[1])
-    const lit = textOf(sep)
+    const sep: any = args[1]
 
     let fields: string[]
-    if (undefined !== lit) {
-      fields = splitLiteral(src, lit)
+    if (true === sep.isString) {
+      fields = splitLiteral(src, sep.peg)
     }
-    else if (true === sep?.isConstraint && 1 === sep.res?.length) {
+    else if (1 === sep.res?.length) {
       // The host engine splits, so only a pattern of the portable subset.
       const host = compileRe(sep.res[0].src)
       if ('string' === typeof host) {

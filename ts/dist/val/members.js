@@ -41,7 +41,6 @@ function filled(val, ctx) {
 }
 // The member values alone, for the verbs that do not need the keys.
 function memberVals(data, ctx) {
-    const members = bagMembers(data, ctx);
-    return undefined === members ? undefined : members.map((m) => m.val);
-} /* node:coverage ignore next 6 */
+    return bagMembers(data, ctx).map((m) => m.val);
+} /* node:coverage ignore next 11 */
 //# sourceMappingURL=members.js.map

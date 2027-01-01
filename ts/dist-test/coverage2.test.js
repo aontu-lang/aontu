@@ -559,7 +559,6 @@ function pendingCtx() {
     (0, node_test_1.test)('funcbase-and-named-funcs', () => {
         const ctx = makeCtx();
         const kf = new KeyFuncVal_1.KeyFuncVal({ peg: [] });
-        Assert.throws(() => kf.validateArgs([(0, top_1.top)(), (0, top_1.top)()], 1), err_1.AontuError);
         Assert.equal(kf.gen(ctx), undefined);
         Assert.ok(kf.make(ctx, { peg: [] }) instanceof KeyFuncVal_1.KeyFuncVal);
         Assert.ok(new IndexFuncVal_1.IndexFuncVal({ peg: [] }).make(ctx, { peg: [] }) instanceof IndexFuncVal_1.IndexFuncVal);
