@@ -237,7 +237,7 @@ grep -q '256Mi256Mi' "$DIR/expected/quantity-concat.json" \
 # stays polymorphic (the golden above is unchanged); the arithmetic
 # family is numeric, so add() on two quantity strings is refused where
 # it is written. The review's finding I named this exact case.
-probe_fails quantity-add-refused '[aontu/invalid-arg]' \
+probe_fails quantity-add-refused '[aontu/func_arg]' \
   "add('256Mi','256Mi') is refused where '+' silently concatenates"
 # 2026-08-26: fixed by the spread application rework (see the note in
 # the probe_fails block above) — the DRY port-column derivation works:
