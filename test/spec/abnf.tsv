@@ -115,6 +115,22 @@ parse-constraint-refuses-a-grammar-that-does-not-compile	errc	a: "12" & parse("b
 parse-constraint-holds-for-a-non-string	errc	G: abnf("v = 1*d\\nd = %x30-39\\n")\na: 12 & parse($.G)	mapval_no_gen
 parse-constraint-holds-unmet	errc	G: abnf("v = 1*d\\nd = %x30-39\\n")\na: parse($.G)	mapval_no_gen
 parse-constraint-holds-for-an-unsettled-grammar	errc	a: parse($.NOPE) & "12"	no_path
+parse-constraint-holds-over-a-kind-by-a-path	errc	g: string\nx: parse($.g)	mapval_no_gen
+# An argument that is no text refuses the call where it stands, and is
+# named by the call as written. A trial admits nothing by it.
+parse-constraint-refuses-a-number	errc	x: parse(5)	func_arg
+parse-constraint-refuses-a-number-under-an-optional-key	errc	x?: parse(5)	func_arg
+parse-constraint-refuses-a-number-beside-a-text	errc	x: parse(5) & "a"	func_arg
+parse-constraint-refuses-a-kind	errc	x: parse(string)	func_arg
+parse-constraint-refused-in-a-trial	gens	x: "b" & nof(0, parse(5))	{"x":"b"}
+parse-constraint-refused-by-a-path-as-written	err	q: 3\nx: parse($.q)	with value: parse($.q)
+# While it waits for its grammar it is written as it was written: a kind
+# is no grammar when written, so a canon that named the kind would not
+# read back.
+parse-constraint-waiting-canon-keeps-its-path	hcanon	g: string\nx: parse($.g)	{"g":string,"x":parse($.g)}
+parse-constraint-waiting-canon-in-a-type	hcanon	T: type({g: string, x: parse(.g)})	{"T":type({"g":string,"x":parse(.g)})}
+parse-constraint-waiting-canon-over-a-choice	hcanon	g: "a" | "b"\nx: parse($.g)	{"g":"a"|"b","x":parse($.g)}
+parse-constraint-settled-canon-is-its-grammar	canon	g: "v = %x61\\n"\nx: parse($.g)	{"g":"v = %x61\\n","x":parse("v = %x61\\n")}
 # A grammar that does not compile is refused at a two-argument call
 # too, and not only where it is declared: the call may spell it inline.
 parse-refuses-a-grammar-that-does-not-compile	errc	a: parse("bad ::= x", "12")	abnf_grammar
