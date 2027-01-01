@@ -149,82 +149,82 @@ that a fresh count would change.
 
 <!-- coverage-counts:begin shared -->
 
-The suite holds **73,329 cases across 170 files**:
+The suite holds **73,533 cases across 170 files**:
 
 | File | Cases | File | Cases |
 |------|------:|------|------:|
-| `def-path.tsv` | 18,909 | `defaults-order.tsv` | 100 |
-| `def-fragment.tsv` | 15,216 | `gen-key.tsv` | 100 |
-| `def-call.tsv` | 5,964 | `why.tsv` | 96 |
-| `def-bounds.tsv` | 4,563 | `rel.tsv` | 92 |
-| `def-subsume.tsv` | 4,440 | `abnf.tsv` | 90 |
-| `vet.tsv` | 1,335 | `constraint-nof.tsv` | 86 |
-| `def-trial.tsv` | 1,302 | `list.tsv` | 85 |
-| `def-verdict.tsv` | 1,194 | `gen-join.tsv` | 80 |
-| `def-choice.tsv` | 1,144 | `plus.tsv` | 77 |
-| `def-alias.tsv` | 1,089 | `constraint-bound.tsv` | 76 |
-| `def-gen.tsv` | 713 | `num.tsv` | 76 |
-| `def-subsume-docs.tsv` | 656 | `constraint-when.tsv` | 75 |
-| `annotation-gen.tsv` | 644 | `jsonschema-upgrade.tsv` | 75 |
-| `jsonschema-import.tsv` | 555 | `optional.tsv` | 73 |
-| `cursor.tsv` | 519 | `constraint-contains.tsv` | 72 |
-| `jsonschema.tsv` | 468 | `error.tsv` | 70 |
+| `def-path.tsv` | 18,909 | `abnf.tsv` | 101 |
+| `def-fragment.tsv` | 15,216 | `defaults-order.tsv` | 100 |
+| `def-call.tsv` | 5,964 | `gen-key.tsv` | 100 |
+| `def-bounds.tsv` | 4,563 | `why.tsv` | 96 |
+| `def-subsume.tsv` | 4,440 | `constraint-nof.tsv` | 95 |
+| `vet.tsv` | 1,351 | `rel.tsv` | 92 |
+| `def-trial.tsv` | 1,349 | `constraint-bound.tsv` | 88 |
+| `def-verdict.tsv` | 1,194 | `list.tsv` | 85 |
+| `def-choice.tsv` | 1,144 | `gen-join.tsv` | 81 |
+| `def-alias.tsv` | 1,089 | `constraint-contains.tsv` | 77 |
+| `def-gen.tsv` | 713 | `plus.tsv` | 77 |
+| `def-subsume-docs.tsv` | 656 | `constraint-when.tsv` | 76 |
+| `annotation-gen.tsv` | 644 | `num.tsv` | 76 |
+| `jsonschema-import.tsv` | 555 | `jsonschema-upgrade.tsv` | 75 |
+| `cursor.tsv` | 520 | `optional.tsv` | 73 |
+| `jsonschema.tsv` | 470 | `error.tsv` | 70 |
 | `pref.tsv` | 463 | `comprehension.tsv` | 67 |
 | `view.tsv` | 437 | `index.tsv` | 65 |
-| `alias.tsv` | 435 | `sort.tsv` | 62 |
-| `ref.tsv` | 406 | `rest.tsv` | 60 |
-| `number-tower.tsv` | 395 | `gen-each.tsv` | 59 |
+| `alias.tsv` | 435 | `rest.tsv` | 64 |
+| `ref.tsv` | 406 | `sort.tsv` | 63 |
+| `number-tower.tsv` | 395 | `gen-each.tsv` | 60 |
 | `recursion.tsv` | 349 | `number-cross-product.tsv` | 59 |
-| `edge.tsv` | 347 | `graph.tsv` | 58 |
-| `seal.tsv` | 305 | `mod.tsv` | 58 |
-| `fmt.tsv` | 280 | `upgrade.tsv` | 58 |
-| `format.tsv` | 267 | `arith.tsv` | 57 |
-| `func.tsv` | 260 | `defaults.tsv` | 55 |
-| `constraint-product.tsv` | 256 | `keyed.tsv` | 55 |
-| `elision.tsv` | 250 | `constraint-mulof.tsv` | 54 |
-| `bytes.tsv` | 228 | `range.tsv` | 52 |
-| `subsume.tsv` | 228 | `gen-pack-key.tsv` | 51 |
-| `types.tsv` | 220 | `views.tsv` | 51 |
-| `errcodes.tsv` | 219 | `name-kind.tsv` | 50 |
-| `constraint-re.tsv` | 203 | `op-chars.tsv` | 49 |
-| `marks.tsv` | 203 | `outer.tsv` | 49 |
-| `maybe.tsv` | 201 | `gen-pack.tsv` | 42 |
-| `path.tsv` | 199 | `map.tsv` | 41 |
-| `constraint-cross.tsv` | 198 | `patch.tsv` | 41 |
+| `edge.tsv` | 347 | `constraint-mulof.tsv` | 58 |
+| `seal.tsv` | 305 | `graph.tsv` | 58 |
+| `fmt.tsv` | 280 | `mod.tsv` | 58 |
+| `format.tsv` | 268 | `upgrade.tsv` | 58 |
+| `func.tsv` | 263 | `arith.tsv` | 57 |
+| `constraint-product.tsv` | 256 | `defaults.tsv` | 55 |
+| `elision.tsv` | 250 | `keyed.tsv` | 55 |
+| `bytes.tsv` | 230 | `gen-pack-key.tsv` | 53 |
+| `subsume.tsv` | 228 | `name-kind.tsv` | 53 |
+| `types.tsv` | 220 | `range.tsv` | 52 |
+| `errcodes.tsv` | 219 | `views.tsv` | 51 |
+| `constraint-cross.tsv` | 206 | `op-chars.tsv` | 49 |
+| `constraint-re.tsv` | 205 | `outer.tsv` | 49 |
+| `marks.tsv` | 203 | `gen-pack.tsv` | 44 |
+| `path.tsv` | 202 | `map.tsv` | 41 |
+| `maybe.tsv` | 201 | `patch.tsv` | 41 |
 | `relation.tsv` | 192 | `deprecate.tsv` | 40 |
 | `root-paths.tsv` | 192 | `scalar.tsv` | 40 |
-| `gen-emit.tsv` | 189 | `containerkind.tsv` | 38 |
-| `duration.tsv` | 178 | `def-custom.tsv` | 38 |
-| `gen-match.tsv` | 178 | `aontu-system.tsv` | 37 |
+| `gen-emit.tsv` | 191 | `containerkind.tsv` | 38 |
+| `gen-match.tsv` | 183 | `def-custom.tsv` | 38 |
+| `duration.tsv` | 179 | `aontu-system.tsv` | 37 |
 | `place.tsv` | 173 | `super.tsv` | 35 |
 | `budget.tsv` | 163 | `var.tsv` | 35 |
 | `file.tsv` | 162 | `template.tsv` | 34 |
-| `str.tsv` | 161 | `reach.tsv` | 31 |
-| `uri.tsv` | 155 | `root-addresses.tsv` | 31 |
-| `ipv6.tsv` | 150 | `def-gaps.tsv` | 28 |
-| `email.tsv` | 149 | `diff.tsv` | 28 |
-| `ipv4.tsv` | 142 | `site.tsv` | 28 |
-| `uuid.tsv` | 142 | `close.tsv` | 26 |
-| `datetime.tsv` | 138 | `engine-parity.tsv` | 23 |
-| `semver.tsv` | 138 | `ident.tsv` | 23 |
-| `hcanon.tsv` | 137 | `constraint-alias.tsv` | 21 |
-| `time.tsv` | 135 | `aontu-view.tsv` | 16 |
-| `at.tsv` | 132 | `aontu-profile.tsv` | 14 |
-| `constraint-must.tsv` | 132 | `conjunct.tsv` | 13 |
-| `def-subsume-rows.tsv` | 132 | `gen-close.tsv` | 13 |
-| `cmp.tsv` | 131 | `merge-conflict.tsv` | 13 |
-| `meta.tsv` | 129 | `trace.tsv` | 12 |
-| `cue.tsv` | 123 | `trim.tsv` | 12 |
-| `refer.tsv` | 123 | `incomplete.tsv` | 11 |
-| `date.tsv` | 122 | `tlog.tsv` | 11 |
-| `number-model.tsv` | 120 | `gen-spread.tsv` | 9 |
-| `disjunct.tsv` | 119 | `agentsmd.tsv` | 8 |
-| `gen-filter.tsv` | 119 | `container-path.tsv` | 7 |
-| `version.tsv` | 113 | `comment.tsv` | 6 |
-| `query.tsv` | 110 | `aontu-scheme.tsv` | 4 |
-| `agg.tsv` | 109 | `include-trust.tsv` | 4 |
-| `constraint-length.tsv` | 108 | `divergent.tsv` | 0 |
-| `encode.tsv` | 105 | `signature.tsv` | 0 |
+| `str.tsv` | 162 | `reach.tsv` | 31 |
+| `uri.tsv` | 157 | `root-addresses.tsv` | 31 |
+| `ipv6.tsv` | 151 | `def-gaps.tsv` | 28 |
+| `email.tsv` | 150 | `diff.tsv` | 28 |
+| `ipv4.tsv` | 143 | `site.tsv` | 28 |
+| `uuid.tsv` | 143 | `close.tsv` | 26 |
+| `datetime.tsv` | 139 | `engine-parity.tsv` | 23 |
+| `semver.tsv` | 139 | `ident.tsv` | 23 |
+| `constraint-length.tsv` | 137 | `constraint-alias.tsv` | 21 |
+| `hcanon.tsv` | 137 | `aontu-view.tsv` | 16 |
+| `time.tsv` | 136 | `aontu-profile.tsv` | 14 |
+| `constraint-must.tsv` | 134 | `conjunct.tsv` | 13 |
+| `cmp.tsv` | 133 | `gen-close.tsv` | 13 |
+| `at.tsv` | 132 | `merge-conflict.tsv` | 13 |
+| `def-subsume-rows.tsv` | 132 | `trace.tsv` | 12 |
+| `meta.tsv` | 129 | `trim.tsv` | 12 |
+| `cue.tsv` | 123 | `incomplete.tsv` | 11 |
+| `date.tsv` | 123 | `tlog.tsv` | 11 |
+| `gen-filter.tsv` | 123 | `gen-spread.tsv` | 9 |
+| `refer.tsv` | 123 | `agentsmd.tsv` | 8 |
+| `number-model.tsv` | 120 | `container-path.tsv` | 7 |
+| `disjunct.tsv` | 119 | `comment.tsv` | 6 |
+| `agg.tsv` | 115 | `aontu-scheme.tsv` | 4 |
+| `version.tsv` | 113 | `include-trust.tsv` | 4 |
+| `query.tsv` | 110 | `divergent.tsv` | 0 |
+| `encode.tsv` | 106 | `signature.tsv` | 0 |
 
 plus the `spread*.tsv` family: **26 files, 263 cases**, one spread topic per file.
 
@@ -340,7 +340,7 @@ marker stopped working.
 
 <!-- coverage-counts:begin go -->
 
-In the Go sources `make cov-go` measures, 110 sites carry a `//coverage:ignore` marker, one of them an `ignore-block` marker over a block:
+In the Go sources `make cov-go` measures, 109 sites carry a `//coverage:ignore` marker, one of them an `ignore-block` marker over a block:
 
 | Site | Why it cannot be reached, as the marker says |
 |------|--------------------------|
@@ -357,7 +357,7 @@ In the Go sources `make cov-go` measures, 110 sites carry a `//coverage:ignore` 
 | `cmd/aontu/subsume.go` × 7 | `Abs fails only on an unreadable cwd`; `MkdirTemp fails only on an unwritable tmp`; `--show-prefix above fails first`; `a path git just listed always shows`; `MkdirAll under a fresh temp dir`; `WriteFile under a fresh temp dir`; `the entry was just written from the tree` |
 | `cmd/aontu/view.go` × 1 | `Abs fails only on an unreadable cwd` |
 | `conjunct.go` × 1 | `a fold over >=1 term always appends` |
-| `constraint.go` × 2 | `parse-time arity guarantees two; see above`; `no Val kind reaches this arm; see above` |
+| `constraint.go` × 1 | `no Val kind reaches this arm; see above` |
 | `disjunct.go` × 2 | `no caller: the preference gate asks superOf`; `unite drives a rider call before a disjunction meets it, where TypeScript's pass shortcut can leave it undriven` |
 | `format.go` × 1 | `a spelling the formatter wrote that does not parse is its defect, and the syntactic check catches those first` |
 | `formatgrammar.go` × 1 | `only a refusal is raised above; anything else is a fault` |
