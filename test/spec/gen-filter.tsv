@@ -115,7 +115,11 @@ filter-bound-hole-neq	gen	xs: [{a: 3, b: 3}, {a: 1, b: 2}]\nout: filter($.xs, {a
 filter-bound-hole-whole-member	gen	xs: [3, 1, 2]\nys: [2, 2, 2]\nout: filter($.xs, above(at($.ys, 0)))	{"out":[3],"xs":[3,1,2],"ys":[2,2,2]}
 filter-bound-relative-names-nothing	gen	xs: [{a: 3, b: 1}, {a: 1, b: 2}]\nout: filter($.xs, {a: above(.b)})	{"out":[],"xs":[{"a":3,"b":1},{"a":1,"b":2}]}
 filter-bound-list-argument	gen	xs: [{a: 3, b: 1}, {a: 1, b: 2}]\nout: filter($.xs, {a: above(pick([{b: 1}], b))})	{"out":[],"xs":[{"a":3,"b":1},{"a":1,"b":2}]}
-bound-list-argument-refused	errc	x: above(pick([{b: 1}], b)) & 3	invalid-arg
+bound-list-argument-refused	errc	x: above(pick([{b: 1}], b)) & 3	func_arg
+# A refused check as the condition admits nothing, and is not reported.
+filter-refused-check-keeps-nothing	gens	x: filter(["a", "ab"], len(-1))	{"x":[]}
+filter-refused-float-count-keeps-nothing	gens	x: filter(["a", "ab"], len(2.0))	{"x":[]}
+filter-count-keeps-its-length	gens	x: filter(["a", "ab"], len(2))	{"x":["ab"]}
 # A path to a `key()` reads the key where the path stands (ruling 106), in a
 # template as in a written member, so a condition that reads the member's
 # `id: key()` by a path reads the key of its own place and keeps nothing;

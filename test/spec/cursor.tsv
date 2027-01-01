@@ -170,7 +170,9 @@ describe-kind-seal	describe	g: acyclic()\ns: close()\ne: empty()\nm: maybe($.y)\
 describe-kind-empty	describe	g: acyclic()\ns: close()\ne: empty()\nm: maybe($.y)\nr: relate()\nf: parse(1)\np: move(1)\n	2:0	{"canon":"empty()","descriptions":[],"kind":"empty","path":["e"],"range":{"end":{"character":1,"line":2},"start":{"character":0,"line":2}},"titles":[]}
 describe-kind-absent	describe	g: acyclic()\ns: close()\ne: empty()\nm: maybe($.y)\nr: relate()\nf: parse(1)\np: move(1)\n	3:0	{"canon":"maybe()","descriptions":[],"kind":"absent","path":["m"],"range":{"end":{"character":1,"line":3},"start":{"character":0,"line":3}},"titles":[]}
 describe-kind-relate	describe	g: acyclic()\ns: close()\ne: empty()\nm: maybe($.y)\nr: relate()\nf: parse(1)\np: move(1)\n	4:0	{"canon":"relate()","descriptions":[],"kind":"relate","path":["r"],"range":{"end":{"character":1,"line":4},"start":{"character":0,"line":4}},"titles":[]}
-describe-kind-function	describe	g: acyclic()\ns: close()\ne: empty()\nm: maybe($.y)\nr: relate()\nf: parse(1)\np: move(1)\n	5:0	{"canon":"parse(1)","descriptions":[],"kind":"function","path":["f"],"range":{"end":{"character":1,"line":5},"start":{"character":0,"line":5}},"titles":[]}
+# A call refused for its argument is an error, and one that waits a function.
+describe-kind-function	describe	g: acyclic()\ns: close()\ne: empty()\nm: maybe($.y)\nr: relate()\nf: parse(1)\np: move(1)\n	5:0	{"canon":"nil","descriptions":[],"kind":"error","path":["f"],"range":{"end":{"character":1,"line":5},"start":{"character":0,"line":5}},"titles":[]}
+describe-kind-function-waiting	describe	k: string\nf: match($.k, "a", 1, 2)\n	1:0	{"canon":"match($.k,\\"a\\",1,2)","descriptions":[],"kind":"function","path":["f"],"range":{"end":{"character":1,"line":1},"start":{"character":0,"line":1}},"titles":[]}
 describe-kind-pref	describe	g: acyclic()\ns: close()\ne: empty()\nm: maybe($.y)\nr: relate()\nf: parse(1)\np: move(1)\n	6:0	{"canon":"*1","descriptions":[],"kind":"pref","path":["p"],"range":{"end":{"character":1,"line":6},"start":{"character":0,"line":6}},"titles":[]}
 # Titles and descriptions ride with the value, on the key that carries
 # them and through a reference to it.
@@ -315,7 +317,7 @@ members-relative-sibling	members	a: { b: 1, c: . }\n	0:15	{"members":[{"canon":"
 members-relative-parent	members	a: { b: 1, d: { e: .. } }\n	0:21	{"members":[{"canon":"1","key":"b","optional":false},{"canon":"{\\"e\\":any}","key":"d","optional":false}],"on":"path","path":["a"]}
 members-relative-root	members	a: { b: 1, d: { e: ... } }\n	0:22	{"members":[{"canon":"{\\"b\\":1,\\"d\\":{\\"e\\":any}}","key":"a","optional":false}],"on":"path","path":[]}
 members-relative-member	members	a: { b: { x: 1 }, c: .b. }\n	0:24	{"members":[{"canon":"1","key":"x","optional":false}],"on":"path","path":["a","b"]}
-members-relative-in-a-call	members	a: { b: 1, c: min(.) }\n	0:19	{"members":[{"canon":"1","key":"b","optional":false},{"canon":"constraint()","key":"c","optional":false}],"on":"path","path":["a"]}
+members-relative-in-a-call	members	a: { b: 1, c: min(.) }\n	0:19	{"members":[{"canon":"1","key":"b","optional":false},{"canon":"nil","key":"c","optional":false}],"on":"path","path":["a"]}
 members-relative-at-the-start	members	.	0:1	{"members":[],"on":"path","path":[]}
 members-relative-after-a-sum	members	a: { b: 1, c: 1+. }\n	0:17	{"members":[{"canon":"1","key":"b","optional":false},{"canon":"1+any","key":"c","optional":false}],"on":"path","path":["a"]}
 members-relative-after-a-preference	members	a: { b: 1, c: *. }\n	0:16	{"members":[{"canon":"1","key":"b","optional":false},{"canon":"*any","key":"c","optional":false}],"on":"path","path":["a"]}
