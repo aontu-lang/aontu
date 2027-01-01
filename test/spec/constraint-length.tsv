@@ -193,6 +193,7 @@ length-negative-in-pref	errc	x: pref(len(-1))	func_arg
 length-negative-met	errc	x: len(-1) & "abc"	func_arg
 length-negative-met-from-the-left	errc	x: "abc" & len(-1)	func_arg
 length-negative-beside-nil	errc	x: len(-1) & nil	func_arg
+length-negative-after-nil	errc	x: nil & len(-1)	func_arg
 length-negative-arm-dropped	gens	x: len(-1) | 5	{"x":5}
 #
 # A count is an integer as written: a float or an exact leaf equal to one
