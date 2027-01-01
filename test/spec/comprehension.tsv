@@ -100,7 +100,7 @@ routes-k28	gen	a: [1, 2]\nb: [3]\nout: $.a + $.b	{"a":[1,2],"b":[3],"out":[1,2,3
 # k29: the keys of a map as a list
 routes-k29	gen	m: {b: 1, a: 2}\nout: each(pack($.m, key(0)), _)	{"m":{"a":2,"b":1},"out":["a","b"]}
 # k30: a loop over a number itself
-routes-k30	errc	n: 3\nout: each($.n, "node-" + key())	each_data
+routes-k30	errc	n: 3\nout: each($.n, "node-" + key())	func_arg
 # the same, with range (C4)
 routes-k30-range	gen	n: 3\nout: each(range($.n), "node-" + _)	{"n":3,"out":["node-0","node-1","node-2"]}
 # k31: a loop driven by a number, under a written bound

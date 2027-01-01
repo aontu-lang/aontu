@@ -48,9 +48,11 @@ each-of-filter	gens	o:each(filter([1,x,2],integer),{v:_})\n	{"o":[{"v":1},{"v":2
 each-chain	gens	o:join(each(split("a-b-c","-"),upper(_)),"")\n	{"o":"ABC"}
 # STAGED: until the data settles the call stands, and canons as itself.
 each-unfired-canon	canon	n:[1+true]\no:each($.n,{v:_})\n	{"n":[1+true],"o":each($.n,{"v":_})}
-# each_data: the data is not a bag.
-each-data-scalar	errc	o:each(1,_)\n	each_data	rules:Broken.dead,ConjunctionRule.plain,ContainerRule.map,ContainerRule.shapeNot,Dead.empty,Dead.member,GeneratorRule.noSource,Only.mk
-each-data-string	errc	o:each(x,{v:_})\n	each_data
+# The data is neither a map nor a list.
+each-data-scalar	errc	o:each(1,_)\n	func_arg	rules:Broken.dead,ConjunctionRule.plain,ContainerRule.map,ContainerRule.shapeNot,Dead.empty,Dead.member,GeneratorRule.noSource,Only.mk
+each-data-string	errc	o:each(x,{v:_})\n	func_arg
+# A lone default is read as its value.
+each-data-default	gens	x: each(*[1], {v: _})	{"x":[{"v":1}]}
 
 # ==== THE BOUND SPELLING: each(d, _ & t) ====
 #
@@ -77,11 +79,6 @@ each-data-string	errc	o:each(x,{v:_})\n	each_data
 # pack's source child (the data argument), the second is the form's own
 # (boundArgStart, PlaceVal.ts). That is BUGS.md 34's silent failure,
 # and the bound spelling would be worthless without it.
-#
-# ONE THING DID NOT CARRY OVER, and could not: `each_data`. A non-bag
-# argument now raises `each_data`, `each_data` being unraisable with
-# nothing left to raise it. Its registry row stays -- errcodes.tsv is
-# append-only -- and errcodes.tsv records that it is retired.
 each-bound-list	gens	p:[1,2]\no:each($.p,_)\n	{"o":[1,2],"p":[1,2]}
 each-bound-map-sorted	gens	m:{b:2,a:1}\no:each($.m,_)\n	{"m":{"a":1,"b":2},"o":[1,2]}
 each-bound-map-sorted-canon	canon	m:{b:2,a:1}\no:each($.m,_)\n	{"m":{"a":1,"b":2},"o":[1,2]}

@@ -41,9 +41,12 @@ pack-nested	gens	n:[a,b]\nd:pack($.n,{p:pack([q],{z:1})})\n	{"d":{"a":{"p":{"q":
 pack-unfired-canon	canon	n:{a:1+true}\nd:pack($.n,{x:1})\n	{"d":pack($.n,{"x":1}),"n":{"a":1+true}}
 pack-unfired-errc	errc	n:{a:1+true}\nd:pack($.n,{x:1})\n	mapval_no_gen
 pack-literal-key-canon	canon	d:pack([a],{x:key()})\n	{"d":{"a":{"x":"a"}}}
-pack-data-integer	errc	d:pack(1,{x:1})\n	pack_data
-pack-data-string	errc	d:pack("s",{x:1})\n	pack_data
-pack-data-kind	errc	d:pack(string,{x:1})\n	pack_data
+pack-data-integer	errc	d:pack(1,{x:1})\n	func_arg
+pack-data-string	errc	d:pack("s",{x:1})\n	func_arg
+pack-data-kind	errc	d:pack(string,{x:1})\n	func_arg
+# A lone default is read as its value.
+pack-data-default-map	gens	x: pack(*{a: 1}, {v: _})	{"x":{"a":{"v":1}}}
+pack-data-default-list	gens	x: pack(*[a], {v: 1})	{"x":{"a":{"v":1}}}
 pack-key-integer	errc	d:pack([1],{x:1})\n	pack_key	rules:Broken.dead,ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.lit,ConjunctionRule.plain,ContainerRule.map,ContainerRule.shapeNot,Dead.empty,Dead.member,GenerationRule.lit,GeneratorRule.members,GeneratorRule.pack,GeneratorRule.packKeyNot,Hands.value,Only.mk,ReferenceRule.outer
 pack-key-mixed	errc	d:pack([a,1],{x:1})\n	pack_key
 pack-key-map	errc	d:pack([a,{b:1}],{x:1})\n	pack_key

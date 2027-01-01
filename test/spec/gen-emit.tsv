@@ -70,14 +70,18 @@ emit-meet-form	errc	%t = emit(_,{match:{p:string},body:['P:'+.p]})\nl:[{p:a}]\no
 # into a finite bag that already exists, and a selection that empties
 # emits nothing.
 emit-recursive	gens	t:[{n:a,c:[{n:b,c:[]},{n:c,c:[]}]}]\n%w = emit(_,{match:{n:string},body:['<'+.n+'>',emit(.c,%w),'</'+.n+'>']})\no:emit($.t,%w)\n	{"o":["<a>","<b>","</b>","<c>","</c>","</a>"],"t":[{"c":[{"c":[],"n":"b"},{"c":[],"n":"c"}],"n":"a"}]}
-# THE SHAPE CODES, all class `parse`: what is wrong is the CALL as the
+# AN ARGUMENT THAT IS NO MAP OR LIST is `func_arg`.
+# THE SHAPE CODES of a rule are class `parse`: what is wrong is the CALL as the
 # author wrote it. A rule needs both halves -- one with no pattern
 # would claim every node by accident, one with no body would claim a
 # node and emit nothing -- and a body is a list even when it holds one
 # piece, which is what lets bodies splice.
-emit-data-integer	errc	o:emit(1,{match:{},body:[x]})\n	emit_data	rules:Broken.dead,ConjunctionRule.plain,ContainerRule.map,ContainerRule.shapeNot,Dead.empty,Dead.member,GeneratorRule.noSource,Only.mk
-emit-data-string	errc	o:emit('s',{match:{},body:[x]})\n	emit_data
-emit-table-scalar	errc	o:emit([{k:1}],integer)\n	emit_table
+emit-data-integer	errc	o:emit(1,{match:{},body:[x]})\n	func_arg	rules:Broken.dead,ConjunctionRule.plain,ContainerRule.map,ContainerRule.shapeNot,Dead.empty,Dead.member,GeneratorRule.noSource,Only.mk
+emit-data-string	errc	o:emit('s',{match:{},body:[x]})\n	func_arg
+emit-table-scalar	errc	o:emit([{k:1}],integer)\n	func_arg
+# A lone default is read as its value.
+emit-data-default	gens	x: emit(*[1], {match: 1, body: ["x"]})	{"x":["x"]}
+emit-table-default	gens	x: emit([1], *{match: 1, body: ["x"]})	{"x":["x"]}
 emit-template-not-map	errc	o:emit([{k:1}],[integer])\n	emit_template	rules:Broken.dead,ContainerRule.map,ContainerRule.shapeNot,Dead.empty,Dead.member,GeneratorRule.emitNot,Ready.mk
 emit-template-no-match	errc	o:emit([{k:1}],{body:[x]})\n	emit_template
 emit-template-in-list-no-match	errc	o:emit([{k:1}],[{body:[x]}])\n	emit_template
@@ -131,7 +135,7 @@ emit-ref-through-scalar	errc	s:[{p:x}]\no:emit($.s,{match:{p:string},body:[.p.q]
 # A CALL IS NOT A TABLE. `emit`'s table argument is never driven, so a
 # generator written there arrives as the call it is, and a call is
 # neither a list of rules nor one rule.
-emit-table-call	errc	o:emit([{k:1}],pack([a],{x:1}))\n	emit_table
+emit-table-call	errc	o:emit([{k:1}],pack([a],{x:1}))\n	func_arg
 #
 # THE NODES emit SELECTS ARE THE MEMBERS GENERATION EMITS (BUGS.md §79):
 # a hidden node is not selected. The rule is gen-join.tsv's, shared.
@@ -170,8 +174,8 @@ emit-replace-key-in-each-2	gens	x:each([1,2],emit([{}],{match:any,replace:{K:key
 emit-replace-index-in-each-1	gens	x:each([1,2],emit([{}],{match:any,replace:{K:index(1)},body:["K"]}))\n	{"x":[["0"],["1"]]}
 # A refused key() in a replace value is pathed at the replacement's
 # place under the emit, never at the written template's `replace` key.
-emit-replace-key-refused-path	err	a:{o:emit([{}],{match:{},replace:{K:key("x")},body:["K"]})}\n	[aontu/key_level]: Cannot resolve value at path $.a.o.K
-emit-replace-key-refused-path-in-each	err	x:each([1],emit([{}],{match:any,replace:{K:key("x")},body:["K"]}))\n	[aontu/key_level]: Cannot resolve value at path $.x.0.K
+emit-replace-key-refused-path	err	a:{o:emit([{}],{match:{},replace:{K:key("x")},body:["K"]})}\n	[aontu/func_arg]: Cannot unify values at path $.a.o.K
+emit-replace-key-refused-path-in-each	err	x:each([1],emit([{}],{match:any,replace:{K:key("x")},body:["K"]}))\n	[aontu/func_arg]: Cannot unify values at path $.x.0.K
 # ESCAPING IS ON. The C/JSON escape with no `esc`, a named convention
 # otherwise, and `none` for a value that is not going into a literal.
 emit-replace-esc-default	gens	s:[{pin:'it"s'}]\no:emit($.s,{match:{pin:string},replace:{PIN:.pin},body:['x("PIN")']})\n	{"o":["x(\\"it\\\\\\"s\\")"],"s":[{"pin":"it\\"s"}]}
@@ -220,9 +224,8 @@ emit-match-absent-key-is-a-miss	gens	f:[{n:"a",pk:true},{n:"b"}]\nr:emit($.f,[{m
 emit-alias-decl-is-not-a-member	gens	o:emit([{}],{match:{%a=integer},body:[hit]})	{"o":["hit"]}
 #
 # A FAILED CHILD STOPS AT ITS CAUSE. An `emit` that matches nothing,
-# inside a component function, is the one error: the call does not add
-# an `invalid-arg` for the nil it was handed, so the report is the same
-# with and without the `file()` around it.
+# inside a component function, is the first error: `file()` adds its own
+# `func_arg` for the nil it was handed after it.
 emit-none-inside-file	errc	routes: [{ name: "list", verb: "GET" } { name: "create", verb: "POST" }]\n%route = emit(_, { match: verb: GET, body: ["x"] })\nout: file("client.ts", emit($.routes, %route))	emit_none
 emit-none-inside-file-path	err	routes: [{ name: "list", verb: "GET" } { name: "create", verb: "POST" }]\n%route = emit(_, { match: verb: GET, body: ["x"] })\nout: file("client.ts", emit($.routes, %route))	Cannot resolve value at path $.out
 emit-none-inside-file-list	errc	routes: [{ name: "list", verb: "GET" } { name: "create", verb: "POST" }]\n%route = emit(_, { match: verb: GET, body: ["x"] })\nout: file("client.ts", [emit($.routes, %route)])	emit_none
@@ -332,8 +335,8 @@ emit-table-is-what-a-call-makes-through-a-path	gens	x: emit([1], $.q)\nq: $.r\nr
 emit-table-is-what-a-call-makes-through-a-path-made-first	gens	r: each([1], {match: 1, body: ["x"]})\nq: $.r\nx: emit([1], $.q)	{"q":[{"body":["x"],"match":1}],"r":[{"body":["x"],"match":1}],"x":["x"]}
 emit-table-is-a-name-for-a-call	gens	x: emit([1], %q)\n%q = at([{match: number, body: ["x"]}], 0)	{"x":["x"]}
 emit-table-is-a-name-for-a-call-made-first	gens	%q = at([{match: number, body: ["x"]}], 0)\nx: emit([1], %q)	{"x":["x"]}
-emit-table-is-no-table	errc	x: emit([1], $.q)\nq: 5	emit_table
-emit-table-made-by-a-call-is-no-table	errc	x: emit([1], $.q)\nq: sum([1, 2])	emit_table
+emit-table-is-no-table	errc	x: emit([1], $.q)\nq: 5	func_arg
+emit-table-made-by-a-call-is-no-table	errc	x: emit([1], $.q)\nq: sum([1, 2])	func_arg
 # A check in a body reads the node, as every other value in it does.
 emit-body-bound-reads-the-node	gens	x: emit([{a: 1}], {match: {a: number}, body: [{b: 5 & min(.a)}]})	{"x":[{"b":5}]}
 emit-body-bound-reads-the-node-refuses	errc	x: emit([{a: 7}], {match: {a: number}, body: [{b: 5 & min(.a)}]})	constraint
