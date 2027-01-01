@@ -184,5 +184,5 @@ function sigTrial(value, arg) {
     const ctx = new ctx_1.AontuContext({ err: [] });
     const out = (0, genwrite_1.genPlain)((0, admission_1.trialMeet)(ctx, value.clone(ctx, { dup: true }), arg), ctx);
     return undefined !== out && 0 === ctx.err.length;
-} /* node:coverage ignore next 19 */
+} /* node:coverage ignore next 20 */
 //# sourceMappingURL=sigval.js.map

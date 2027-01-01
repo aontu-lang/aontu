@@ -240,7 +240,7 @@ function sigTrial(value: Val, arg: Val): boolean {
   const ctx = new AontuContext({ err: [] })
   const out = genPlain(trialMeet(ctx, value.clone(ctx, { dup: true }), arg), ctx)
   return undefined !== out && 0 === ctx.err.length
-} /* node:coverage ignore next 19 */
+} /* node:coverage ignore next 20 */
 
 
 export type {
