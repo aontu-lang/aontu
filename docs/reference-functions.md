@@ -264,11 +264,14 @@ Under `vet`, the verdict is `error` where the schema alone holds such a
 call, and `invalid` where the data brings the argument that does not
 fit.
 
-A check is read where a member stands. On an optional member of a `&:`
-template that the data leaves out, it is not read, so an argument that
-does not fit there is not reported: with
-`m: {&: {n: integer, x?: len(.n)}}`, the data `{"m": {"q": {"n": -1}}}`
-is `valid`, and is `invalid` once it gives `x` a value.
+A check is read where a member stands. A `&:` template is read where a
+member meets it, so `t: {&: len(-1)}` alone answers `{"t": {}}`, as
+`t: {&: range(-2)}` does, and is `func_arg` at the first member it
+meets. On an optional member of a `&:` template that the data leaves
+out, a check is not read either, so an argument that does not fit there
+is not reported: with `m: {&: {n: integer, x?: len(.n)}}`, the data
+`{"m": {"q": {"n": -1}}}` is `valid`, and is `invalid` once it gives `x`
+a value.
 
 `parse` with one argument is a constraint call too, so `parse(1)` is
 `func_arg`, as `parse(1, "x")` is. It waits over a choice, because the
