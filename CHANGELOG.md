@@ -10,17 +10,20 @@ each change affects.
 
 ### A built-in's argument is held to the value its slot declares
 
-Both engines. No answer changes, apart from the text of a `func_arg`
-message, which prints the declaration as the table now writes it and
-whose hint says what the check is.
+Both engines. An argument that is no value of its slot is a type error
+at the call, in every function, so `x: len(-1)` is `func_arg` where it
+stands.
 
 Each argument slot in
 [`test/spec/signature.tsv`](test/spec/signature.tsv) declares an aontu
 value, written as a document writes one, where it listed kind words. An
-argument has to be a settled value that unifies with it. `string` is a
-non-empty string in a declaration as anywhere in the language, so a slot
-that also takes `""` now declares `string & empty()`. Five slots declare
-more than a kind, each as its function already read it:
+argument has to be a settled value that unifies with it. The engines
+check that once, before the function runs, for an ordinary call and for
+a constraint call alike. An argument that does not fit is `func_arg`, or
+`name_kind` where a kind word stands where a quoted name is meant.
+`string` is a non-empty string in a declaration as anywhere in the
+language, so a slot that also takes `""` declares `string & empty()`.
+Five slots declare more than a kind:
 
 | Slot | 0.77.1 | Now |
 |---|---|---|
@@ -29,37 +32,114 @@ more than a kind, each as its function already read it:
 | the count of `range` | `integer\|biginteger` | `(integer\|biginteger) & min(0)` |
 
 The bounds and `neq` add `path` to what they declare, `path` adds text,
-and the record of `deprecate` is `any`. Each is what the function took.
+and the record of `deprecate` and the data of `at` are `any`.
 
-The engines hold every `value` slot to its declaration. The signature
-gate asks before a function runs where only a scalar can meet the
-declared value, as it did by kind. It now asks the other slots too, once
-the function has answered, so that each function's own refusal keeps its
-code. A constraint function asks where it reads its arguments, and the
-count of `len`, `nof` and `contains` starts from the value its slot
-declares.
-[How a call is checked](docs/reference-functions.md#how-a-call-is-checked)
-has the detail.
+Each function's own test of an argument's kind is removed, with the code
+that handled a value outside its slot. Three things follow, and each
+changes what some documents answer.
 
-A count still reads a number as the count it equals, whatever its kind:
-`len(2.0)` and `len(0d2)` are the count 2, though neither unifies with
-`integer`. Refusing them would change what documents mean, and is not
-done here.
+A constraint call is refused where it stands. Before, a check whose
+argument could not be one admitted nothing and was reported only when a
+value met it, so it went unseen under an optional key, in a `type()` and
+behind `hide`:
+
+| Document | 0.77.1 | Now |
+|---|---|---|
+| `x: len(-1)` | `mapval_no_gen`, and `constraint` beside a value | `func_arg` |
+| `x?: len(-1)`, `x: type({a: len(-1)})`, `x: hide(len(-1))` | `{}` | `func_arg` |
+| `x: len(-1) \| 5`, `x: mulof(0) \| 5` | `disjunct_no_gen` | `{"x": 5}` |
+| `x: min(true) & integer`, `x: re(5) & "a"`, `x: mulof(-2) & 4` | `invalid-arg` | `func_arg` |
+| `x: format(uri)`, `x: unique(string)` | `mapval_no_gen` | `name_kind` |
+| `x: parse(5)` | `mapval_no_gen` | `func_arg` |
+| `x?: parse(5)` | `{}` | `func_arg` |
+
+An arm of a choice that holds such a call drops, as an arm that holds
+`range(-2)` does. A trial is not reported either way: as an argument of
+`nof`, `when` or `contains`, or as a `filter` condition, a refused check
+admits nothing, and canon writes it `nil`. As a `match` pattern it
+refuses the call. Under `vet` the verdict is `error` where the schema
+alone holds such a call, which was `invalid` beside data and `valid`
+under an optional key, and `invalid` where the data brings the argument.
+
+A count is an integer. `len`, `nof` and `contains` read a number of any
+kind as the count it equalled:
+
+| Document | 0.77.1 | Now |
+|---|---|---|
+| `x: len(2.0) & "ab"`, `x: len(0d2) & "ab"` | `{"x": "ab"}` | `func_arg` |
+| `x: nof(1.0, 1, 2) & 1` | `{"x": 1}` | `func_arg` |
+| `x: contains(1, 2.0) & [1, 1]` | `{"x": [1, 1]}` | `func_arg` |
+
+A count given as a range still takes any number as its end, so
+`len(min(2.0))` admits what `len(min(2))` admits.
+
+Every function answers `func_arg` for an argument of the wrong kind, and
+for a written `nil`:
+
+| Document | 0.77.1 | Now |
+|---|---|---|
+| `x: sum(3)`, `x: join(5)` | `aggregate_data` | `func_arg` |
+| `x: each(5, _)`, `x: filter(5, _)`, `x: pack(5, _)` | `each_data`, `filter_data`, `pack_data` | `func_arg` |
+| `x: emit(1, {match: {}, body: [a]})`, `x: emit([1], 5)` | `emit_data`, `emit_table` | `func_arg` |
+| `x: split("a,b", 5)`, `x: inverse(5)`, `x: key("a")` | `split_sep`, `inverse_name`, `key_level` | `func_arg` |
+| `x: pack([{n: 1}], _, at(_, n))` | `pack_key` | `func_arg` |
+| `x: upper(nil)` | `invalid-arg` | `func_arg` |
+| `x: uri(nil)`, `x: semver(nil)` | `literal_nil` | `func_arg` |
+| `"v"?: gen(nil)` | `{}` | `func_arg` |
+| `x: maybe(semver($.gone))` | `{}` | `no_path`, then `func_arg` |
+
+`maybe` forgives a reference and no call, as it did for `upper`: write
+`semver(maybe($.gone))`, which is still absent. The same holds for the
+other scalar types.
+
+The aggregates, `path` and `neq` read a lone default as its value, as
+the other functions did, where they refused it:
+
+| Document | 0.77.1 | Now |
+|---|---|---|
+| `x: sum(*[1, 2])`, `x: least(*[3, 1])` | `aggregate_data` | `3`, `1` |
+| `x: path(*"a")` | `invalid-arg` | `.a` |
+| `x: neq(*[1, 3]) & 2` | `invalid-arg` | `2` |
+
+What does not move. A check over a path to a kind still waits for the
+value: `lo: integer` beside `hi: min($.lo)` is unresolved, as before. A
+rule narrower than the declared value keeps its own code: `div(1, 0)`
+is `divide_by_zero`, `re("(") & "a"` is `constraint_pattern`,
+`sum(["a"])` and `upper(1, 0, 1)` are `invalid-arg`.
+
+Seven codes can no longer be raised: `aggregate_data`, `each_data`,
+`filter_data`, `emit_data`, `emit_table`, `pack_data` and `parse_arg`.
+Each stays registered with its class and its hint. `func_arg` is class
+`conflict`, so a finding that `vet` printed as class `parse` for one of
+the generator codes is class `conflict` now.
+
+Every file reads this way whatever version it states, with no entry in
+the table of translations, so `aontu upgrade` rewrites nothing, and a
+file that wrote `len(2.0)` is refused until the count is written `2`.
+
+The canon of a one-argument `parse` that waits for its grammar keeps the
+path that brings it, `parse($.g)`, where it wrote the kind it waited on,
+`parse(string)`, which no longer reads back.
 
 A slot that declares more than kinds is checked by unifying its value
-with the argument at each call, which costs more than comparing kinds. A
-call of `range` takes about 0.07 ms longer in TypeScript and 0.01 ms
-longer in Go, and a `mulof` about 0.01 ms longer in TypeScript.
+with the argument at each call, which costs more than comparing kinds.
+Over documents of 3,000 calls, a call of `range` takes about 0.12 ms
+longer in TypeScript and 0.02 ms longer in Go, a call of `mulof` or
+`len` about 0.1 ms longer in TypeScript, and a call of `min` about
+0.06 ms. In Go those three move by 0.01 ms or less. `re`, `upper` and
+`add` take what they took, and `sum` a little less.
 
 Each engine reads the table with a line reader, where it used a grammar.
 A line is plain ASCII, at most 400 characters, and renders back to
 itself.
 
-Rows: none move. Two fixtures are new,
+Rows: 389 move and 228 are new. Two fixtures are new,
 `test/spec/files/signature-values.txt` and
 `test/spec/files/signature-trials.txt`. They hold what each declared
 value is and what it answers 35 arguments, and
 `node admin/scripts/sig-fixtures.cjs` writes them from both engines.
+[How a call is checked](docs/reference-functions.md#how-a-call-is-checked)
+has the detail.
 
 ### The Lean definition becomes a specification
 
