@@ -131,10 +131,13 @@ shorthand column names the prop a bare string spec sets.
 | `copyfiles(spec: string & empty() \| map) : map` | `CopyFiles` | `from` | none | `from`, `to`, `replace`, `exclude` |
 | `listitems(spec: map, children?: list) : map` | `ListItems` | none | `content`, `line`, `fragment` | `item`, `line`, `indent` |
 
-Every bad call answers the same error code, `invalid-arg` ([Class
+An argument that does not fit its slot in the table is `func_arg`, as
+for every function, so `listitems("a")` and `folder("src", 5)` are
+([How a call is checked](reference-functions.md#how-a-call-is-checked)).
+Every other bad call answers `invalid-arg` ([Class
 `conflict`](reference-errors.md#class-conflict)). The message's attempt
 word is the offending name rather than a fixed verb, and it is one of
-five:
+four:
 
 - the prop that is not declared;
 - the text prop's own name, where that prop is required and missing, or
@@ -143,9 +146,7 @@ five:
 - `item`, where a `listitems` bag is absent or is not a list, so
   `listitems({})` and `listitems({item: "a"})` both answer
   `Cannot item`;
-- `children`, for a child the component does not admit;
-- `spec`, where the argument is not a form the component's spec takes,
-  which covers the string `listitems("a")`.
+- `children`, for a child the component does not admit.
 
 Where more than one prop is wrong, the one named is the **first
 written**, not the first in sorted order, and both ports walk the
@@ -447,8 +448,8 @@ by `render --check`, that hold the bytes to each other.
 - [The call surface](reference-functions.md#the-call-surface). The
   arity, argument modes, and result word of every declared name.
 - [The codes](reference-errors.md#the-codes). `invalid-arg`,
-  `func_arity`, and `no_path` by class, with the exit code each run ends
-  on.
+  `func_arg`, `func_arity`, and `no_path` by class, with the exit code
+  each run ends on.
 - [`aontu render`](reference-api.md#aontu-render). The flags, the
   synopsis, where a root lands, and the groups `--format json` sorts
   written files into.

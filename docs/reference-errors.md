@@ -197,17 +197,17 @@ twenty rows have no such section and carry no link.
 | `bare_punct` | 0.58.0 | A bare string holding a character outside letters, digits, `-`, and `_`. ([Errors](reference-language.md#errors)) |
 | `decimal_syntax` | 0.51.0 | A `0d` literal that is not a valid exact number. ([The four numeric leaves](reference-language.md#the-four-numeric-leaves)) |
 | `decode_malformed` | 0.77.0 | `decode()` was given text the named encoding does not write, or text whose bytes are not UTF-8. ([Encodings: `encode` and `decode`](reference-language.md#encodings-encode-and-decode)) |
-| `each_data` | 0.53.0 | The first argument to `each()` is not a bag, so it has no children to make elements from. ([Generating children: `pack` and `each`](reference-language.md#generating-children-pack-and-each)) |
+| `each_data` | 0.53.0 | The first argument to `each()` is not a bag; an argument of the wrong kind answers `func_arg`. ([Generating children: `pack` and `each`](reference-language.md#generating-children-pack-and-each)) |
 | `elided_value` | 0.53.0 | A key, element, or spread with no value. ([Errors](reference-language.md#errors)) |
 | `emit_body` | 0.57.0 | A template body in an `emit()` table is not a list. ([Transforming: `emit`](reference-language.md#transforming-emit)) |
-| `emit_data` | 0.57.0 | The first argument to `emit()` is not a bag, so the selection has no children to visit. ([Transforming: `emit`](reference-language.md#transforming-emit)) |
-| `emit_table` | 0.57.0 | The second argument to `emit()` is not a rule table. ([Transforming: `emit`](reference-language.md#transforming-emit)) |
+| `emit_data` | 0.57.0 | The first argument to `emit()` is not a bag; an argument of the wrong kind answers `func_arg`. ([Transforming: `emit`](reference-language.md#transforming-emit)) |
+| `emit_table` | 0.57.0 | The second argument to `emit()` is not a rule table; an argument of the wrong kind answers `func_arg`. ([Transforming: `emit`](reference-language.md#transforming-emit)) |
 | `emit_template` | 0.57.0 | A template in an `emit()` table is not a rule naming both `match` and `body`. ([Transforming: `emit`](reference-language.md#transforming-emit)) |
 | `encode_name` | 0.77.0 | `encode()`, `decode()` or `bytes()` was given a name that is no encoding. ([Encodings: `encode` and `decode`](reference-language.md#encodings-encode-and-decode)) |
 | `esc_variant` | 0.57.0 | `esc()`, `usc()`, or a template's `esc:` key was given a variant naming no convention. ([`esc(s, variant?)` and `usc(s, variant?)`](reference-language.md#escs-variant-and-uscs-variant)) |
 | `export_arg` | 0.69.0 | `export()` was given something other than a set of alias names. ([Publishing a name: `export`](reference-language.md#publishing-a-name-export)) |
-| `filter_data` | 0.53.0 | The first argument to `filter()` is not a bag. ([Selecting: `filter` and `match`](reference-language.md#selecting-filter-and-match)) |
-| `form_data` | 0.58.0 | The first argument to the list generator `form` is not a bag; `form` was renamed `each`, which answers `each_data`. |
+| `filter_data` | 0.53.0 | The first argument to `filter()` is not a bag; an argument of the wrong kind answers `func_arg`. ([Selecting: `filter` and `match`](reference-language.md#selecting-filter-and-match)) |
+| `form_data` | 0.58.0 | The first argument to the list generator `form` is not a bag; `form` was renamed `each`, which answers `func_arg`. |
 | `format_grammar` | 0.77.0 | A grammar given to `format()` is ABNF that cannot be run as written: one character of lookahead does not decide it, a rule reaches itself before reading a character, or a rule holds a prose value. ([Formats: `format`](reference-language.md#formats-format)) |
 | `func_arity` | 0.53.0 | A call whose argument count is not the built-in's arity. ([Errors](reference-language.md#errors)) |
 | `hole_unbound` | 0.77.0 | A hole `_` that nothing binds: outside the template of a generator, an `apply` or a filter's condition, in a spread's template, or in a name used anywhere but as the table of an `emit`; or an `outer(n)` written inside fewer than n + 1 of them. ([The placeholder `_`](reference-language.md#the-placeholder-_)) |
@@ -216,7 +216,7 @@ twenty rows have no such section and carry no link.
 | `include_extension` | 0.54.0 | An `@"..."` include naming a file whose extension the include table does not know and no `--text-ext`, `--bytes-ext` or package list names. ([Source loading `@"…"`](reference-language.md#source-loading-)) |
 | `include_operand` | 0.77.0 | An `@` followed by anything but a string, the one thing it takes: a parenthesis, a number, a map or nothing. ([Source loading `@"…"`](reference-language.md#source-loading-)) |
 | `incomplete_expression` | 0.51.0 | An expression missing a term, grouping parentheses with nothing inside included. ([The `+` operator and grouping](reference-language.md#the--operator-and-grouping)) |
-| `inverse_name` | 0.53.0 | The argument to `inverse()` is not a relation name. ([Declared relations](reference-language.md#declared-relations)) |
+| `inverse_name` | 0.53.0 | The text given to `inverse()` is not a relation name. ([Declared relations](reference-language.md#declared-relations)) |
 | `jsonschema_schema` | 0.77.0 | The text handed to the JSON Schema importer is not a schema: not JSON, a root that is neither an object nor a boolean, a keyword holding a value of the wrong type, or a schema its meta-schema refuses. ([`aontu jsonschema`](reference-api.md#aontu-jsonschema)) |
 | `merge_conflict` | 0.53.0 | A version-control conflict marker left in the source. ([Errors](reference-language.md#errors)) |
 | `module_integrity` | 0.53.0 | A module resolved locally does not carry the meaning its canon-hash pin recorded. ([Modules](reference-language.md#modules)) |
@@ -225,16 +225,16 @@ twenty rows have no such section and carry no link.
 | `module_moved` | 0.65.0 | A later version of the imported package declares a new path. ([Modules](reference-language.md#modules)) |
 | `module_path` | 0.54.0 | A domain-shaped module import whose path cannot be a directory on every platform the toolchain runs on. ([Modules](reference-language.md#modules)) |
 | `module_unpinned` | 0.77.0 | A module import that neither the lockfile nor a `#hash` pins, refused outside local mode, `--unpinned`. ([Modules](reference-language.md#modules)) |
-| `name_kind` | 0.77.0 | A keyword written where a call takes a name the keyword spells, as `esc(s, uri)`, `format(uuid)` or `pick(rows, date)`: a bare keyword is the kind, and the name is written in quotes. ([Scalar kinds (types)](reference-language.md#scalar-kinds-types)) |
+| `name_kind` | 0.77.0 | A keyword written where a call takes a name the keyword spells, as `esc(s, uri)`, `format(uri)`, `unique(string)` or `pick(rows, date)`: a bare keyword is the kind, and the name is written in quotes. ([Scalar kinds (types)](reference-language.md#scalar-kinds-types)) |
 | `negative` | 0.51.0 | Unary minus applied to a non-numeric operand. ([The four numeric leaves](reference-language.md#the-four-numeric-leaves)) |
 | `not_number` | 0.51.0 | A numeric literal that reads as a non-finite value. ([The four numeric leaves](reference-language.md#the-four-numeric-leaves)) |
 | `operand_data` | 0.77.0 | A data operand, a file the bare command reads as data by its extension, given to `fmt` or to `--canon`, which write aontu source. ([`aontu fmt`](reference-api.md#aontu-fmt)) |
-| `pack_data` | 0.53.0 | The first argument to `pack()` is not a bag. ([Generating children: `pack` and `each`](reference-language.md#generating-children-pack-and-each)) |
-| `pack_key` | 0.53.0 | A list packed by `pack()` holds an element that is not a string, or its third argument answers a key that is not one. ([Generating children: `pack` and `each`](reference-language.md#generating-children-pack-and-each)) |
+| `pack_data` | 0.53.0 | The first argument to `pack()` is not a bag; an argument of the wrong kind answers `func_arg`. ([Generating children: `pack` and `each`](reference-language.md#generating-children-pack-and-each)) |
+| `pack_key` | 0.53.0 | A list packed by `pack()` holds an element that is not a string. ([Generating children: `pack` and `each`](reference-language.md#generating-children-pack-and-each)) |
 | `package_ext` | 0.77.0 | A package's `pkg.aontu` whose `text_ext` or `bytes_ext` is no list of extensions, or names an extension in both, met by an include that needs them. ([What pkg.aontu declares](reference-packages.md#what-pkgaontu-declares)) |
 | `package_invalid` | 0.77.2 | A `pkg.aontu` that does not evaluate, read to find a package's entry, the package an alias names or the lists an include needs. ([What pkg.aontu declares](reference-packages.md#what-pkgaontu-declares)) |
 | `parse` | 0.51.0 | The outer wrapper for a source that could not be turned into a document; the inner error carries the code that explains it. |
-| `parse_arg` | 0.63.0 | `parse()` was given something other than a grammar string and a text string. ([Grammars: `abnf()` and `parse()`](reference-language.md#grammars-abnf-and-parse)) |
+| `parse_arg` | 0.63.0 | `parse()` was given something other than a grammar string and a text string; an argument of the wrong kind answers `func_arg`. ([Grammars: `abnf()` and `parse()`](reference-language.md#grammars-abnf-and-parse)) |
 | `parse_bad_src` | 0.51.0 | The source handed in for parsing is not a non-empty string. |
 | `parse_unknown` | 0.51.0 | A parsed node of a kind the value builder has no case for. |
 | `patch_assignment` | 0.53.0 | A `set` argument that is not `<path>=<value>`. ([`aontu model set`](reference-api.md#aontu-model-set)) |
@@ -250,8 +250,8 @@ twenty rows have no such section and carry no link.
 | `replace_unused` | 0.58.0 | A key of a template's `replace` map appears in none of the body's literal lines. ([Replacing text in a body: `replace` and `esc`](reference-language.md#replacing-text-in-a-body-replace-and-esc)) |
 | `reserved_key` | 0.69.0 | A source key beginning with the engine's reserved `\u0000aontu_` prefix, where the parser keeps a document's marks. ([Errors](reference-language.md#errors)) |
 | `scalar_text` | 0.77.0 | A scalar type's call holds text its grammar refuses, as `semver("01.2.3")`, `date("2025-02-29")` or `bytes("aGk")`, or a `datetime` whose instant in UTC falls outside the years `0000` to `9999`. ([Scalar types](reference-language.md#scalar-types-semver-date-time-datetime-duration-uuid-uri-ipv4-ipv6-email-bytes)) |
-| `sort_dir` | 0.63.0 | A sort direction other than `asc` or `desc`. ([Ordering: `sort`](reference-language.md#ordering-sort)) |
-| `split_sep` | 0.57.0 | The separator given to `split()` is neither a string nor a pattern. ([Text: `esc` `usc` `rep` `split`](reference-language.md#text-esc-usc-rep-split)) |
+| `sort_dir` | 0.63.0 | The text given to `sort()` as a direction is neither `asc` nor `desc`. ([Ordering: `sort`](reference-language.md#ordering-sort)) |
+| `split_sep` | 0.57.0 | The constraint given to `split()` as its separator is not a single `re()` pattern that aontu reads. ([Text: `esc` `usc` `rep` `split`](reference-language.md#text-esc-usc-rep-split)) |
 | `syntax` | 0.51.0 | The parser refused the source text; the message is the parser's own, with the operator-character hint appended. ([Lexical structure](reference-language.md#lexical-structure)) |
 | `unify_no_src` | 0.51.0 | No source was handed in for unification. |
 | `usc_malformed` | 0.57.0 | `usc()` was given text the named convention could not have produced. ([`esc(s, variant?)` and `usc(s, variant?)`](reference-language.md#escs-variant-and-uscs-variant)) |
@@ -265,7 +265,7 @@ twenty rows have no such section and carry no link.
 
 | code | since | raised when |
 |---|---|---|
-| `aggregate_data` | 0.53.0 | An aggregate was given something other than a bag to fold. ([Aggregating: `sum` `least` `greatest`](reference-language.md#aggregating-sum-least-greatest)) |
+| `aggregate_data` | 0.53.0 | An aggregate was given something other than a bag to fold; an argument of the wrong kind answers `func_arg`. ([Aggregating: `sum` `least` `greatest`](reference-language.md#aggregating-sum-least-greatest)) |
 | `aggregate_empty` | 0.53.0 | `least` or `greatest` given an empty bag. ([Aggregating: `sum` `least` `greatest`](reference-language.md#aggregating-sum-least-greatest)) |
 | `arg` | 0.51.0 | A required argument is missing. |
 | `close` | 0.51.0 | The structure could not be closed. ([Closed values: `close` / `open`](reference-language.md#closed-values-close--open)) |
@@ -285,7 +285,7 @@ twenty rows have no such section and carry no link.
 | `format_unknown` | 0.77.0 | `format()` names a format that is neither one of the nineteen JSON Schema formats, nor an encoding, nor `semver`, nor a grammar. ([Formats: `format`](reference-language.md#formats-format)) |
 | `func` | 0.51.0 | A function operation failed; the named function carries the detail. ([How a call is checked](reference-functions.md#how-a-call-is-checked)) |
 | `func:` | 0.51.0 | Dynamic-prefix family: a named function's own failure, the name appended (`func:upper`). |
-| `func_arg` | 0.55.0 | An argument does not fit the function's signature. ([How a call is checked](reference-functions.md#how-a-call-is-checked)) |
+| `func_arg` | 0.55.0 | An argument does not unify with the value its slot declares, as in `sum(3)` or `len(-1)`; the message prints the signature. ([How a call is checked](reference-functions.md#how-a-call-is-checked)) |
 | `gen_conflict` | 0.77.0 | Two `gen()` annotations on one value whose records do not unify. ([Output options: `gen`](reference-language.md#output-options-gen)) |
 | `gen_custom` | 0.77.0 | A `custom` expression of a `gen()` record that gives no output for the value it is given. ([A custom expression](reference-language.md#a-custom-expression)) |
 | `gen_key_clash` | 0.77.0 | Two keys of a map that its `keys` option would write as one key. ([Map keys](reference-language.md#map-keys)) |
@@ -293,9 +293,9 @@ twenty rows have no such section and carry no link.
 | `index_not_position` | 0.77.0 | The level `index()` names is a map's key, or past the top of the path, where `index()` answers only a list element's position. ([A position as an integer: `index`](reference-language.md#a-position-as-an-integer-index)) |
 | `inexact_divide` | 0.53.0 | An exact decimal operand given to `div`, `mod`, or `rem`; exact decimal division is not closed, so it is refused rather than rounded, while a `0d` biginteger divides. ([Arithmetic: `add` `sub` `mul` `div` `mod` `rem`](reference-language.md#arithmetic-add-sub-mul-div-mod-rem)) |
 | `inexact_integer_sum` | 0.51.0 | An `integer` result outside the integral, int64, exactly representable range. ([Arithmetic: `add` `sub` `mul` `div` `mod` `rem`](reference-language.md#arithmetic-add-sub-mul-div-mod-rem)) |
-| `invalid-arg` | 0.51.0 | An argument does not match the expected type or format, a spread stands among a call's arguments, or a constraint's argument holds a value that the parse refuses. ([How a call is checked](reference-functions.md#how-a-call-is-checked)) |
+| `invalid-arg` | 0.51.0 | An argument fits the value its slot declares and the function still cannot use it, as in `sum(["a"])`; an argument of a constraint is absent, or holds a value that the parse refuses; or a spread stands among a call's arguments. ([How a call is checked](reference-functions.md#how-a-call-is-checked)) |
 | `join_member` | 0.54.0 | A member of the bag `join()` folds is not text and never will be. ([Folding to a string: `join`](reference-language.md#folding-to-a-string-join)) |
-| `key_level` | 0.51.0 | The argument to `key()` is not a level. ([How a call is checked](reference-functions.md#how-a-call-is-checked)) |
+| `key_level` | 0.51.0 | The level given to `key()` is not written as a literal, as in `key($.n)`. ([How a call is checked](reference-functions.md#how-a-call-is-checked)) |
 | `list` | 0.51.0 | A list was expected and the value is of another kind. ([Container kinds: `map` and `list`](reference-language.md#container-kinds-map-and-list)) |
 | `list_length` | 0.53.0 | A literal list alternative admits only a list of its own length; a spread makes it take any length. ([Lists](reference-language.md#lists)) |
 | `literal_nil` | 0.51.0 | A written nil holds no value, but its key must take one: another declaration requires the key, or the data gives it one. ([The value lattice](reference-language.md#the-value-lattice)) |
