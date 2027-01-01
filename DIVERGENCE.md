@@ -159,6 +159,26 @@ the build rather than passing unremarked.
   No member list differs, so `ts/test/parity.test.ts` cannot hold it,
   and the rows of `test/spec/upgrade.tsv` do.
 
+- **How a refused argument is remembered.** Both ports refuse the same
+  arguments and name the same one. A check that waited keeps every
+  argument that is no value of its slot in TypeScript, in `missed`
+  (`ts/src/val/ConstraintVal.ts`), and `settle` picks from that list
+  the one the data cannot replace. Go keeps the first, in `unfit`, and
+  reads the arguments again in `settledUnfit` (`go/constraint.go`) for
+  the same pick. A one-argument `parse` marks opposite facts:
+  TypeScript a grammar written as it stands, `fixed`
+  (`ts/src/val/AbnfFuncVal.ts`), and Go one that was not, `drove`
+  (`go/func.go`). `emit` names the code of a table that is no table
+  where it reads it in TypeScript (`tableTemplates` of
+  `ts/src/val/EmitFuncVal.ts`) and leaves it to the caller in Go
+  (`emitTemplates` of `go/generate.go`), and `pack` answers a key
+  that is absent or no text from the read of its members in
+  TypeScript (`ts/src/val/PackFuncVal.ts`) and from the record that
+  read left in Go (`packFunc` of `go/generate.go`). No member list
+  differs, so `ts/test/parity.test.ts` cannot hold it, and the rows of
+  `test/spec/rest.tsv`, `test/spec/abnf.tsv`, `test/spec/gen-emit.tsv`
+  and `test/spec/gen-pack.tsv` do.
+
 ## Previously divergent, now fixed
 
 Kept because how each was closed is worth remembering.
