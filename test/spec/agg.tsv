@@ -42,11 +42,9 @@
 #   for a map -- which matters for nothing here except that it is
 #   stated, since every operation is commutative.
 #
-# THE ERROR ROWS PIN CODES, NOT MESSAGES, and deliberately: where an
-# argument is an unresolved reference the two ports render the failing
-# call's own canon differently inside the frame (TS `sum(nil)`, Go
-# `sum($.a)`). That is pre-existing frame prose -- `upper($.a)` diverges
-# the same way and predates this family -- and no row pins it.
+# THE ERROR ROWS PIN CODES, NOT MESSAGES, but for the
+# fold-refused-*-as-written rows, which pin the call as its frame
+# writes it.
 
 #rules:Data.Bag.list,Data.Bag.map,Data.Projects,FirstOf,Fn.Answers.extreme,Fn.Answers.pick,Fn.Answers.sum,OneMeasure,Sums.cons,Sums.nil
 agg-sum-list	canon	x:sum([1,2,3])	{"x":6}
@@ -65,6 +63,10 @@ agg-least-single	canon	x:least([1])	{"x":1}
 agg-least-keeps-kind	canon	x:least([0d1.5,2])	{"x":0d1.5}
 agg-least-pref-member	canon	x:least([pref(5),9])	{"x":5}
 agg-sum-over-each	canon	x:sum(each({p:1,q:2},_))	{"x":3}
+# A lone default is read as the bag it holds.
+agg-sum-default-bag	gens	x: sum(*[1, 2])	{"x":3}
+agg-least-default-bag	gens	x: least(*[3, 1])	{"x":1}
+agg-greatest-default-bag	gens	x: greatest(*{a: 3, b: 1})	{"x":3}
 # A bag that is not yet resolved residuates and the call is rebuilt.
 agg-forward-reference	canon	y:sum($.x)\nx:[1,2]	{"x":[1,2],"y":3}
 agg-greatest-exact-compare	canon	x:greatest([0d9007199254740993,9007199254740992])	{"x":0d9007199254740993}
@@ -73,8 +75,10 @@ agg-least-exact-compare	canon	x:least([0d9007199254740993,9007199254740992])	{"x
 # The refusals.
 agg-least-empty	errc	x:least([])	aggregate_empty	rules:Broken.dead,ContainerRule.map,ContainerRule.shapeNot,Dead.empty,Dead.member
 agg-greatest-empty	errc	x:greatest([])	aggregate_empty
-agg-sum-not-a-bag	errc	x:sum(3)	aggregate_data	rules:Broken.dead,ContainerRule.map,ContainerRule.shapeNot,Dead.empty,Dead.member
-agg-least-not-a-bag	errc	x:least("a")	aggregate_data
+agg-least-default-empty	errc	x: least(*[])	aggregate_empty
+agg-sum-not-a-bag	errc	x:sum(3)	func_arg	rules:Broken.dead,ContainerRule.map,ContainerRule.shapeNot,Dead.empty,Dead.member
+agg-least-not-a-bag	errc	x:least("a")	func_arg
+agg-sum-default-not-a-bag	errc	x: sum(*3)	func_arg
 agg-sum-string-member	errc	x:sum(["a"])	invalid-arg
 # A container member reaches the fold's kind check (the signature
 # gate judges the BAG argument's shape, not its members).
@@ -111,16 +115,17 @@ pick-then-sum	canon	x:sum(pick([{a:1},{a:2}],a))	{"x":3}
 pick-then-greatest	canon	x:greatest(pick([{a:1},{a:5}],a))	{"x":5}
 pick-keeps-kind	canon	x:least(pick([{a:0d1.5},{a:2}],a))	{"x":0d1.5}
 pick-nested-value	canon	x:pick([{a:{b:1}}],a)	{"x":[{"b":1}]}
+pick-default-bag	gens	x: pick(*[{a: 1}, {a: 2}], a)	{"x":[1,2]}
 pick-missing-key	errc	x:pick([{a:1},{b:2}],a)	pick_key
-pick-not-a-bag	errc	x:pick(3,a)	aggregate_data
-pick-key-not-a-name	errc	x:pick([{a:1}],[1])	invalid-arg
+pick-not-a-bag	errc	x:pick(3,a)	func_arg
+pick-key-not-a-name	errc	x:pick([{a:1}],[1])	func_arg
 # A FLOAT is not an index either: a list position is an integer, and
 # `0.0` is not the spelling a reference segment would use for one.
-pick-key-float-index	errc	x:pick([[9]],0.0)	invalid-arg
+pick-key-float-index	errc	x:pick([[9]],0.0)	func_arg
 # ... nor a null, nor a kind, nor a path value: the key names a field,
 # and only a string or an integer index can.
-pick-key-null	errc	x:pick([{a:1}],null)	invalid-arg
-pick-key-path-value	errc	d: [{n: 1}]\nv: pick($.d, path(.n))	invalid-arg
+pick-key-null	errc	x:pick([{a:1}],null)	func_arg
+pick-key-path-value	errc	d: [{n: 1}]\nv: pick($.d, path(.n))	func_arg
 # A bare word that is a kind is the kind, so a key named so is
 # written in quotes (ST6).
 pick-key-kind	errc	x:pick([{a:1}],integer)	name_kind
@@ -135,7 +140,7 @@ pick-key-alias	canon	%K = "a" x:pick([{a:1}],%K)	{"x":[1]}
 pick-key-path	canon	k:"a" x:pick([{a:1}],$.k)	{"k":"a","x":[1]}
 pick-key-index-path	canon	i:1 x:pick([[9,8]],$.i)	{"i":1,"x":[8]}
 pick-key-preference	canon	x:pick([{a:1}],*"a")	{"x":[1]}
-pick-key-choice	errc	x:pick([{a:1}],*"a" | string)	invalid-arg
+pick-key-choice	errc	x:pick([{a:1}],*"a" | string)	func_arg
 # A STRING NAMES AN INDEX BY ITS DIGITS, after one optional sign, as a
 # reference segment does, and by nothing else: a space, a point, an
 # exponent or a hexadecimal prefix names none (#437), where TypeScript
@@ -218,9 +223,9 @@ type-fold-in-a-default	gens	t: type({n: list, s: *sum(sort(.n)) | integer})\nx: 
 # A bag in a call has a place, so its template meets its members there.
 sum-over-a-map-with-a-template	gens	x: sum({&: ..b, k: 1})\nb: 1	{"b":1,"x":1}
 sum-over-a-map-with-a-template-refused	errc	x: sum({&: ..b, k: 2})\nb: 1	scalar_value
-fold-refused-inside-calls-as-written	err	m: {a: 1}\nx: upper(lower(sum([$.m.a, true])))	Cannot resolve value: upper(lower(sum([$.m.a,true])))	rules:Fn.Returns.broken
-fold-refused-inside-a-copy-as-written	err	m: {a: 1}\nx: copy(upper(sum([$.m.a, true])))	Cannot resolve value: upper(sum([$.m.a,true]))
-fold-refused-over-a-map-as-written	err	m: {a: 1}\nx: upper(join(["a", $.m]))	Cannot resolve value: upper(join(["a",$.m]))
+fold-refused-inside-calls-as-written	err	m: {a: 1}\nx: upper(lower(sum([$.m.a, true])))	Cannot unify value: nil with value: upper(lower(sum([$.m.a,true])))	rules:Fn.Returns.broken
+fold-refused-inside-a-copy-as-written	err	m: {a: 1}\nx: copy(upper(sum([$.m.a, true])))	Cannot unify value: nil with value: upper(sum([$.m.a,true]))
+fold-refused-over-a-map-as-written	err	m: {a: 1}\nx: upper(join(["a", $.m]))	Cannot unify value: nil with value: upper(join(["a",$.m]))
 
 # A fold over a member that is still a kind waits in a type, a hidden value and a name for the copy that supplies it.
 type-fold-over-a-kind	gens	T: type({a: sum([..k, 1]), k: integer})\nx: $.T & {k: 1}	{"x":{"a":2,"k":1}}
