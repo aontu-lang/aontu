@@ -801,6 +801,8 @@ func residuate(f *FuncVal, base []string, peer Val) Val {
 	default:
 		if pf, ok := peer.(*FuncVal); ok && pf.name == f.name &&
 			pathEq(pf.path, f.path) && pf.Canon() == f.Canon() {
+			// Two of the same call are one, sited where the first was written.
+			f.site = pf.site
 			return f
 		}
 		return waitingMeet(f, peer, f.path)
