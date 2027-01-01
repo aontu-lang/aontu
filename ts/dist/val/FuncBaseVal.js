@@ -9,6 +9,7 @@ exports.sameMembers = sameMembers;
 exports.feeding = feeding;
 exports.offKind = offKind;
 const type_1 = require("../type");
+const site_1 = require("../site");
 const unify_1 = require("../unify");
 const utility_1 = require("../utility");
 const err_1 = require("../err");
@@ -285,6 +286,8 @@ class FuncBaseVal extends FeatureVal_1.FeatureVal {
             && peer.funcname() === this.funcname()
             && peer.path.join('.') === this.path.join('.')
             && peer.canon === this.canon) {
+            // Two of the same call are one, sited where the first was written.
+            this.site = new site_1.Site(peer);
             return this;
         }
         const out = new ConjunctVal_1.ConjunctVal({ peg: [this, peer] }, ctx);

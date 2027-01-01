@@ -11,6 +11,7 @@ import {
 } from '../type'
 
 import { AontuContext } from '../ctx'
+import { Site } from '../site'
 import { driveArg, holds, readsKind, rereadCall, rideOn, unite, unplaced } from '../unify'
 
 
@@ -371,6 +372,8 @@ class FuncBaseVal extends FeatureVal {
       && (peer as any).funcname() === this.funcname()
       && peer.path.join('.') === this.path.join('.')
       && peer.canon === this.canon) {
+      // Two of the same call are one, sited where the first was written.
+      this.site = new Site(peer)
       return this
     }
 
