@@ -339,10 +339,10 @@ func metaTexts(v Val, key string) []string {
 
 // identRecord reads a declaration's record: concrete data, any keys.
 func identRecord(r Val) (map[string][]Val, bool) {
-	m, ok := r.(*MapVal)
-	if !ok || !isData(r) {
+	if !isData(r) {
 		return nil, false
 	}
+	m := r.(*MapVal)
 	out := map[string][]Val{}
 	for _, k := range m.keys {
 		out[k] = []Val{m.peg[k]}

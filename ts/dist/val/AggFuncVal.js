@@ -239,7 +239,7 @@ function sepVerdict(v) {
     if (u?.isVal && u.isScalar) {
         return 'string' === typeof u.peg ? 'text' : 'never';
     }
-    if (true === u?.isMap || true === u?.isList || true === u?.isNull) {
+    if (true === u?.isMap || true === u?.isList) {
         return 'never';
     }
     return 'notyet';

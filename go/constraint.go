@@ -537,7 +537,7 @@ type ConstraintVal struct {
 	// kept: why a must's condition stays as written, for a copy of its place to read again: it reads the "place", or a
 	// kind the "data" replaces.
 	kept string
-	// asked: the call as written, where a kind refused it.
+	// asked: the call as written, where an argument refused it.
 	asked string
 	// sites is the call each part of a residual met from several was
 	// written as, so a refusal is sited at the atom that
@@ -636,27 +636,27 @@ var constraintAtoms = map[string]bool{
 	"nof": true, "when": true, "contains": true, "rest": true, "format": true,
 }
 
-// orderableScalar reports the algebra domain of a scalar: numeric
+// orderableScalar reports the algebra domain of a scalar, or none: numeric
 // leaves and strings have an order; booleans and null do not. NaN can
 // never be constructed from source but is refused defensively.
-func orderableScalar(s *ScalarVal) (sv *ScalarVal, domain string) {
+func orderableScalar(s *ScalarVal) string {
 	switch s.kind {
 	case KindInteger, KindBigInteger, KindBigDecimal:
-		return s, "number"
+		return "number"
 	case KindFloat:
 		if math.IsNaN(s.peg.(float64)) {
-			return nil, ""
+			return ""
 		}
-		return s, "number"
+		return "number"
 	case KindString:
-		return s, "string"
+		return "string"
 	case KindPath:
-		return s, "string"
+		return "string"
 	}
 	if t := typeOfKind(s.kind); nil != t {
-		return s, t.name
+		return t.name
 	}
-	return nil, ""
+	return ""
 }
 
 // typedDomain is whether a domain is a scalar type's, which orders its
@@ -861,7 +861,8 @@ func makeConstraint(atom string, args []Val, sp int, unpacked bool) *ConstraintV
 		// invalid call leaves none behind: its canon is the TS twin's.
 		domain := ""
 		for _, a := range read {
-			sv, d := orderableScalar(a.(*ScalarVal))
+			sv := a.(*ScalarVal)
+			d := orderableScalar(sv)
 			if "" != domain && d != domain {
 				return bad("invalid-arg")
 			}
@@ -919,8 +920,8 @@ func makeConstraint(atom string, args []Val, sp int, unpacked bool) *ConstraintV
 		return c
 	}
 
-	sv, d := orderableScalar(read[0].(*ScalarVal))
-	c.domain = d
+	sv := read[0].(*ScalarVal)
+	c.domain = orderableScalar(sv)
 
 	open := "above" == atom || "below" == atom
 	b := &constraintBound{v: sv, open: open}
@@ -2712,8 +2713,8 @@ func stateAdmits(s *ConstraintVal, peer *ScalarVal) bool {
 // an excluded value, a divisor or a pattern's key; nil with true where
 // its domain or kind does; false where nothing does.
 func stateRefuser(s *ConstraintVal, peer *ScalarVal) (any, bool) {
-	sv, d := orderableScalar(peer)
-	if nil == sv {
+	d := orderableScalar(peer)
+	if "" == d {
 		// A sizing atom reads no boolean or null, which have no order,
 		// length or members; a Band B check reads anything.
 		return nil, !("" == s.domain && nil == s.count && !s.uniq && 0 == len(s.uniqBy))
