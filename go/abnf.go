@@ -48,7 +48,7 @@ func constrainParse(ctx *Ctx, f *FuncVal, base []string, peer Val) Val {
 		if nil == f.writtenArgs {
 			f.writtenArgs = f.peg
 		}
-		f.peg, f.drove = []Val{unite(ctx, arg, top())}, true
+		f.peg = []Val{unite(ctx, arg, top())}
 	}
 
 	arg := f.peg[0]

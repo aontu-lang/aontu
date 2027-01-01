@@ -374,7 +374,7 @@ type FuncVal struct {
 	// stuck marks a type() or hide() left as it was by a pass that makes what the document can: what it waits for
 	// isn't coming.
 	stuck bool
-	// drove marks a one-argument parse() whose grammar was read, not written here: a kind there waits for the data.
+	// drove marks a one-argument parse() whose grammar was not written as it stands: a kind there waits for the data.
 	drove bool
 }
 
@@ -386,6 +386,7 @@ func newFunc(name string, args []Val) *FuncVal {
 		}
 	}
 	f := &FuncVal{name: name, peg: args}
+	f.drove = "parse" == name && 1 == len(args) && DONE != args[0].Dc()
 	f.site.sp = unsited
 	return f
 }
