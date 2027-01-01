@@ -185,3 +185,9 @@ neq-ref-both-reject	errc	a:neq($.z,$.w) a:3\nz:2\nw:3	constraint
 # that value, a lone default among them (ruling 133, #1173).
 neq-list-default	gen	x: 3 & neq([*2, 4])	{"x":3}
 neq-list-default-refuses	errc	x: 2 & neq([*2, 4])	constraint
+# A list that is a lone default or a choice is unpacked once it is read,
+# so while a member waits the call is written with its list.
+neq-list-default-whole-waits-as-a-list	canon	a: integer\nx: neq(*[$.a])	{"a":integer,"x":neq(*[integer])}
+neq-list-chosen-waits-as-its-lists	canon	a: integer\nx?: neq([$.a]|[$.a])	{"a":integer,"x"?:neq([integer]|[integer])}
+neq-list-default-whole-through-a-hole	canon	x: each([integer], neq(*[_]))	{"x":[neq(*[integer])]}
+neq-list-default-whole-reads-its-member-where-it-stands	errc	x: {a: 1, y: 2 & neq(*[.a])}	no_path

@@ -123,6 +123,13 @@ copied-check-must-in-a-type-refused	errc	t: type({a: integer, b: must(.a, "m")})
 copied-check-min-in-a-type	gens	t: type({a: integer, b: min(.a)})\nm: $.t & {a: 2, b: 3}	{"m":{"a":2,"b":3}}
 copied-check-min-in-a-type-refused	errc	t: type({a: integer, b: min(.a)})\nm: $.t & {a: 2, b: 1}	constraint
 copied-check-neq-in-a-type-refused	errc	t: type({a: integer, b: neq(.a)})\nm: $.t & {a: 2, b: 2}	constraint
+# A written nil is no argument whatever the kind beside it becomes, so the
+# body is refused where it stands, as an ordinary call's is.
+copied-check-nil-beside-a-kind-in-a-type	err	t: type({k: integer, x: neq(.k, nil)})	path $.t.x
+copied-check-nil-before-a-kind-in-a-type	errc	t: type({k: integer, x: neq(nil, .k)})	func_arg
+copied-check-nil-beside-a-kind-in-a-hide	errc	t: hide({k: integer, x: neq(.k, nil)})	func_arg
+copied-check-nil-beside-a-kind-read-by-a-copy	err	t: type({k: integer, x: neq(.k, nil)})\nm: $.t & {k: 1, x: 2}	path $.t.x
+copied-call-nil-beside-a-kind-in-a-type	err	t: type({k: integer, x: add(.k, nil)})	path $.t.x
 copied-check-nof-in-a-type-refused	errc	t: type({a: integer, b: nof(1, .a)})\nm: $.t & {a: 1, b: 2}	nof
 copied-check-contains-in-a-type-refused	errc	t: type({a: integer, b: contains(.a)})\nm: $.t & {a: 1, b: [2]}	constraint
 copied-check-len-in-a-type-refused	errc	t: type({a: integer, b: len(.a)})\nm: $.t & {a: 1, b: [7, 8]}	constraint

@@ -994,9 +994,9 @@ func boundAtom(atom string) bool {
 	return false
 }
 
-func holdsChoice(args []Val) bool {
-	for _, a := range args {
-		if v := unpref(a); isDisjunct(v) || isPref(v) {
+func holdsChoice(atom string, args []Val) bool {
+	for i, a := range args {
+		if v := unpref(a); asks(atom, i) && (isDisjunct(v) || isPref(v)) {
 			return true
 		}
 	}
@@ -1162,9 +1162,13 @@ func (c *ConstraintVal) settle(peer Val, ctx *Ctx) Val {
 	}
 
 	if settled {
+		kind, nils := false, false
 		for i, a := range args {
-			built.overKind = built.overKind || ("" != built.invalid && asks(c.pending.atom, i) && !given(a))
+			if asks(c.pending.atom, i) {
+				kind, nils = kind || !given(a), nils || a.Nil()
+			}
 		}
+		built.overKind = built.overKind || ("" != built.invalid && kind && !nils)
 		if built.overKind || nil != built.unfit {
 			built.asked = c.pending.wrote(askedText(c.pending.args))
 		}
@@ -1173,7 +1177,7 @@ func (c *ConstraintVal) settle(peer Val, ctx *Ctx) Val {
 		// does another atom's whose arguments hold only written nils, which
 		// refuses what it meets as one written there does.
 		members, _ := atomArgs(c.pending.atom, args, c.pending.unpacked)
-		bound, choice := boundAtom(c.pending.atom), holdsChoice(members)
+		bound, choice := boundAtom(c.pending.atom), holdsChoice(c.pending.atom, members)
 		stands := (bound && !choice) || (!bound && writtenNilsOnly(args))
 		if nil != built.unfit {
 			// A kind may still become a value, and a value that is no argument can't.
@@ -2112,7 +2116,11 @@ func (c *ConstraintVal) Gen(ctx *Ctx) (any, error) {
 // with, once, and says whether it has.
 func atomArgs(atom string, args []Val, unpacked bool) ([]Val, bool) {
 	if !unpacked && ("neq" == atom || bandB[atom]) && 1 == len(args) {
-		if lv, ok := unpref(args[0]).(*ListVal); ok {
+		sole := args[0]
+		if DONE == sole.Dc() {
+			sole = unpref(sole)
+		}
+		if lv, ok := sole.(*ListVal); ok {
 			return lv.peg, true
 		}
 	}
