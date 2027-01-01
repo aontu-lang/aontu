@@ -13,6 +13,7 @@ declare class ParseFuncVal extends FuncBaseVal {
     fixed: boolean;
     constructor(spec: ValSpec, ctx?: AontuContext);
     clone(ctx: AontuContext, spec?: ValSpec): Val;
+    get called(): string;
     make(_ctx: AontuContext, spec: ValSpec): Val;
     funcname(): string;
     unify(peer: Val, ctx: AontuContext): Val;

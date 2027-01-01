@@ -62,7 +62,14 @@ class ParseFuncVal extends FuncBaseVal_1.FuncBaseVal {
     clone(ctx, spec) {
         const out = super.clone(ctx, spec);
         out.fixed = this.fixed;
+        if (1 === this.peg.length) {
+            out.written = this.written;
+        }
         return out;
+    }
+    // A kind it waits on is no grammar when written, so its canon keeps the path that brought it.
+    get called() {
+        return 1 === this.peg.length && !this.done ? this.framed : super.called;
     }
     make(_ctx, spec) {
         return new ParseFuncVal(spec);

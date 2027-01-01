@@ -85,7 +85,16 @@ class ParseFuncVal extends FuncBaseVal {
   clone(ctx: AontuContext, spec?: ValSpec): Val {
     const out = super.clone(ctx, spec) as ParseFuncVal
     out.fixed = this.fixed
+    if (1 === this.peg.length) {
+      out.written = this.written
+    }
     return out
+  }
+
+
+  // A kind it waits on is no grammar when written, so its canon keeps the path that brought it.
+  get called(): string {
+    return 1 === this.peg.length && !this.done ? this.framed : super.called
   }
 
 
