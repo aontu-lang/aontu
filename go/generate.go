@@ -40,7 +40,7 @@ func packMembers(ctx *Ctx, f *FuncVal, data, k Val, base []string) *packRead {
 			}
 			name, ok := slotReads("pack", 2, read)
 			if !ok {
-				return &packRead{refused: argRefusal(ctx, f, 2, read)}
+				return &packRead{refused: argRefusal(ctx, f.name, f, 2, read)}
 			}
 			out = append(out, member{key: textPeg(name), val: m.val})
 		}
@@ -1006,7 +1006,7 @@ func emitQuote(s string) string {
 // details when the refusal carries them.
 func emitRefuse(ctx *Ctx, f *FuncVal, r *emitRefusal) Val {
 	if nil != r.table {
-		return argRefusal(ctx, f, 1, r.table)
+		return argRefusal(ctx, f.name, f, 1, r.table)
 	}
 	if nil == r.details {
 		return makeNilErr(ctx, r.code, f, nil)
@@ -1144,7 +1144,7 @@ func bindNode(v Val, node Val, fail *string) Val {
 		return &out
 	case *ConstraintVal:
 		out := *n
-		out.pending = &constraintPending{atom: n.pending.atom, args: bindNodeEach(n.pending.args, node, fail)}
+		out.pending = &constraintPending{n.pending.atom, bindNodeEach(n.pending.args, node, fail), n.pending.unpacked}
 		return &out
 	case *MapVal:
 		out := *n

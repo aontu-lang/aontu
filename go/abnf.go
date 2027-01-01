@@ -45,13 +45,24 @@ func applyGrammar(ctx *Ctx, f *FuncVal, g, v Val) Val {
 func constrainParse(ctx *Ctx, f *FuncVal, base []string, peer Val) Val {
 	if arg := f.peg[0]; DONE != arg.Dc() {
 		ctx.slot = base
-		f.peg[0] = unite(ctx, arg, top())
+		if nil == f.writtenArgs {
+			f.writtenArgs = f.peg
+		}
+		f.peg, f.drove = []Val{unite(ctx, arg, top())}, true
 	}
 
-	gsrc, gok := callText(f.peg[0])
-	if !gok {
+	arg := f.peg[0]
+	g, fits := slotReads("parse", 0, arg)
+	if !settledValue(arg) && (f.drove || starWaits(arg) || isAbsent(arg)) {
 		return residuate(f, base, peer)
 	}
+	if !fits {
+		refused := argRefusal(ctx, f.name, f, 0, arg)
+		refused.overKind = !arg.Nil() && !given(arg)
+		refused.path, refused.site = cp(f.path), f.site
+		return refused
+	}
+	gsrc := textPeg(g)
 
 	// A settled constraint is stable, as a residual constraint atom is.
 	// Without this a type() holding one never resolves.

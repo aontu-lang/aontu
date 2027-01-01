@@ -250,18 +250,33 @@ func slotReads(fn string, i int, arg Val) (Val, bool) {
 	return v, declFits(decl, v)
 }
 
+// countReads is a count read by value: an integer its slot takes, or the meet
+// of its slot's value with a numeric kind or with numeric bounds alone. The
+// meet by itself would admit any, a choice and a check that is no count.
+func countReads(fn string, i int, arg Val) (*ConstraintVal, bool) {
+	v := unpref(arg)
+	switch t := v.(type) {
+	case *ScalarVal:
+		_, fits := slotReads(fn, i, t)
+		return countIs(t), fits
+	case *ConstraintVal:
+		if "number" != t.domain || 0 < t.bandBs()+len(t.contains) {
+			return nil, false
+		}
+	case *ScalarKindVal:
+	default:
+		return nil, false
+	}
+	met, fits := trialMeet(trialCtx(nil), clonePath(sigDecl(fn, i).val, nil), clonePath(v, nil)).(*ConstraintVal)
+	return met, fits
+}
+
 func isConstraint(v Val) bool {
 	switch v.(type) {
 	case *ConstraintVal, *EmptyVal, *GraphAtomVal:
 		return true
 	}
 	return false
-}
-
-// sigFits is whether an argument is a value its slot's unifies with.
-func sigFits(fn string, i int, arg Val) bool {
-	decl := sigDecl(fn, i)
-	return nil != decl && declFits(decl, arg)
 }
 
 // A trial is of the whole value: arms that each fit can clash.

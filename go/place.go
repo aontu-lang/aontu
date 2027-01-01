@@ -609,7 +609,7 @@ func fillAt(v Val, fill Val, level int) Val {
 	case *ConstraintVal:
 		// A waiting bound reads its arguments from `pending`.
 		out := *n
-		out.pending = &constraintPending{atom: n.pending.atom, args: fillAtEach(n.pending.args, fill, level)}
+		out.pending = &constraintPending{n.pending.atom, fillAtEach(n.pending.args, fill, level), n.pending.unpacked}
 		return &out
 	case *MapVal:
 		out := *n

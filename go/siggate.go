@@ -44,7 +44,7 @@ func sigArgs(ctx *Ctx, f *FuncVal, args []Val) ([]Val, Val) {
 		}
 		v, ok := slotReads(f.name, i, arg)
 		if !ok {
-			return nil, argRefusal(ctx, f, i, arg)
+			return nil, argRefusal(ctx, f.name, f, i, arg)
 		}
 		read[i] = v
 	}
@@ -52,12 +52,12 @@ func sigArgs(ctx *Ctx, f *FuncVal, args []Val) ([]Val, Val) {
 }
 
 // argRefusal refuses argument i, named as it was driven.
-func argRefusal(ctx *Ctx, f *FuncVal, i int, arg Val) Val {
-	sig := funcSig[f.name]
+func argRefusal(ctx *Ctx, name string, call Val, i int, arg Val) *NilVal {
+	sig := funcSig[name]
 	if namesKind(sig.Name, i, unpref(arg)) {
-		return makeNilErr(ctx, "name_kind", f, arg)
+		return makeNilErr(ctx, "name_kind", call, arg)
 	}
-	return makeNilErrFull(ctx, "func_arg", f, arg, "", map[string]string{
+	return makeNilErrFull(ctx, "func_arg", call, arg, "", map[string]string{
 		"func": sig.Name,
 		"sig":  renderSig(sig),
 		"arg":  sig.Args[min(i, len(sig.Args)-1)].Name,

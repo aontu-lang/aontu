@@ -225,7 +225,7 @@ func TestSigArmsAreClassified(t *testing.T) {
 }
 
 func TestSigScalarOnlyMeetHoldsNoBag(t *testing.T) {
-	number, check := newInteger(1), makeConstraint("unique", nil, unsited)
+	number, check := newInteger(1), newConstraint("unique", nil, unsited)
 	for _, c := range []struct {
 		terms []Val
 		want  bool
@@ -382,9 +382,6 @@ func TestSigDeclIsRestAware(t *testing.T) {
 			t.Errorf("a slot that is not declared answers %s", none.text)
 		}
 	}
-	if sigFits("empty", 0, newInteger(1)) || sigFits("nope", 0, newInteger(1)) {
-		t.Error("an argument fits a slot that is not declared")
-	}
 }
 
 // sigStates writes what a trial could change in a value, each part of it
@@ -507,8 +504,10 @@ func TestSigValuesAreSharedByEnginesAtOnce(t *testing.T) {
 				for _, text := range texts {
 					fits += map[bool]string{true: "+", false: "-"}[declFits(sigValue(text), arg)]
 				}
-				for fn := range funcSig {
-					sigFits(fn, 0, arg)
+				for fn, sig := range funcSig {
+					if 0 < len(sig.Args) {
+						slotReads(fn, 0, arg)
+					}
 				}
 			}
 			if "+---+--++--+" != fits {

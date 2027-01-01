@@ -104,12 +104,6 @@ func TestFuncNoArgFormsViaAPI(t *testing.T) {
 	if k, ok := pf.resolve(ctx, nil, nil).(*ScalarKindVal); !ok || KindPath != k.kind {
 		t.Fatalf("path: want the path kind, got %T", pf.resolve(ctx, nil, nil))
 	}
-
-	// The constraint atoms carry their complaint on the residual rather
-	// than returning a nil, and report it when the residual is met.
-	if c := newConstraint("min", nil, -1); c.invalid != "arg" {
-		t.Fatalf("min(): invalid = %q, want %q", c.invalid, "arg")
-	}
 }
 
 func TestKeyFuncDriverDeeper(t *testing.T) {

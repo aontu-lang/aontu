@@ -103,16 +103,16 @@ func TestConstraintLawConvergence(t *testing.T) {
 
 func TestConstraintReadsItsArgumentsByTheirDeclaration(t *testing.T) {
 	for _, c := range []struct{ line, given, code string }{
-		{"min(n: string) : constraint", "min(1) & 2", "invalid-arg"},
-		{"max(n: string) : constraint", "max(1) & 1", "invalid-arg"},
-		{"above(n: string) : constraint", "above(1) & 2", "invalid-arg"},
-		{"below(n: string) : constraint", "below(1) & 0", "invalid-arg"},
-		{"neq(...vals: string) : constraint", `neq(1) & 2`, "invalid-arg"},
-		{"mulof(n: integer & above(2)) : constraint", "mulof(2) & 4", "invalid-arg"},
-		{`re(text p: string & min("b")) : constraint`, `re("a") & "a"`, "invalid-arg"},
-		{`format(text g: string & min("t")) : constraint`, `format("date") & "2020-01-01"`, "invalid-arg"},
-		{"unique(projector k?: string & len(min(2))) : constraint", `unique("a") & [{a: 1}]`, "invalid-arg"},
-		{"must(trial c: any, text msg: string & len(min(2))) : constraint", `must(1, "m") & 1`, "invalid-arg"},
+		{"min(n: string) : constraint", "min(1) & 2", "func_arg"},
+		{"max(n: string) : constraint", "max(1) & 1", "func_arg"},
+		{"above(n: string) : constraint", "above(1) & 2", "func_arg"},
+		{"below(n: string) : constraint", "below(1) & 0", "func_arg"},
+		{"neq(...vals: string) : constraint", `neq(1) & 2`, "func_arg"},
+		{"mulof(n: integer & above(2)) : constraint", "mulof(2) & 4", "func_arg"},
+		{`re(text p: string & min("b")) : constraint`, `re("a") & "a"`, "func_arg"},
+		{`format(text g: string & min("t")) : constraint`, `format("date") & "2020-01-01"`, "func_arg"},
+		{"unique(projector k?: string & len(min(2))) : constraint", `unique("a") & [{a: 1}]`, "func_arg"},
+		{"must(trial c: any, text msg: string & len(min(2))) : constraint", `must(1, "m") & 1`, "func_arg"},
 	} {
 		t.Run(c.given, func(t *testing.T) {
 			if got := lawObs("x: " + c.given); strings.HasPrefix(got, "ERR:") {
@@ -130,12 +130,12 @@ func TestConstraintDivisorIsANumberAboveZero(t *testing.T) {
 	for src, want := range map[string]string{
 		"mulof(5e-324) & 0": `{"x":0}`,
 		"mulof(0d0.1) & 1":  `{"x":1}`,
-		"mulof(0) & 1":      "ERR:invalid-arg",
-		"mulof(0d0) & 1":    "ERR:invalid-arg",
-		"mulof(-2) & 4":     "ERR:invalid-arg",
-		`mulof("a") & 1`:    "ERR:invalid-arg",
-		"mulof(true) & 1":   "ERR:invalid-arg",
-		"mulof([1]) & 1":    "ERR:invalid-arg",
+		"mulof(0) & 1":      "ERR:func_arg",
+		"mulof(0d0) & 1":    "ERR:func_arg",
+		"mulof(-2) & 4":     "ERR:func_arg",
+		`mulof("a") & 1`:    "ERR:func_arg",
+		"mulof(true) & 1":   "ERR:func_arg",
+		"mulof([1]) & 1":    "ERR:func_arg",
 	} {
 		if got := lawObs("x: " + src); want != got {
 			t.Errorf("%s: %s, want %s", src, got, want)
@@ -160,16 +160,16 @@ func TestConstraintCountStartsFromItsDeclaration(t *testing.T) {
 	}
 	either := map[string]string{
 		`len(min(2)) & "abc"`:   `{"x":"abc"}`,
-		`len(2.0) & "ab"`:       `{"x":"ab"}`,
-		`len(0d2) & "ab"`:       `{"x":"ab"}`,
-		`len(-1) & "a"`:         "ERR:constraint",
-		`len(2.5) & "ab"`:       "ERR:constraint",
-		`len("a") & "a"`:        "ERR:invalid-arg",
+		`len(2.0) & "ab"`:       "ERR:func_arg",
+		`len(0d2) & "ab"`:       "ERR:func_arg",
+		`len(-1) & "a"`:         "ERR:func_arg",
+		`len(2.5) & "ab"`:       "ERR:func_arg",
+		`len("a") & "a"`:        "ERR:func_arg",
 		"contains(1) & [1]":     `{"x":[1]}`,
 		"contains(1) & [2]":     "ERR:constraint",
 		"nof(1, 1, 2) & 1":      `{"x":1}`,
-		"nof(true, 1, 2) & 1":   "ERR:invalid-arg",
-		"contains(1, {}) & [1]": "ERR:invalid-arg",
+		"nof(true, 1, 2) & 1":   "ERR:func_arg",
+		"contains(1, {}) & [1]": "ERR:func_arg",
 	}
 	wide := map[string]string{
 		`len(0) & ""`:          `{"x":""}`,
@@ -214,12 +214,60 @@ func TestConstraintCountStartsFromItsDeclaration(t *testing.T) {
 			for src, w := range wide {
 				narrowed[src] = w
 			}
-			narrowed[off] = "ERR:constraint"
+			narrowed[off] = "ERR:func_arg"
 			obs(t, either)
 			obs(t, narrowed)
 			if got := items(); strings.HasPrefix(line, "nof") != strings.Contains(got, "oneOf") {
 				t.Errorf("a waiting count: %s", got)
 			}
 		})
+	}
+}
+
+// Every argument of a check is checked against its slot, as a call's is.
+func TestConstraintRefusesAnArgumentWhereItStands(t *testing.T) {
+	for src, want := range map[string]string{
+		`x: len(-1)`:                               "func_arg",
+		`x: {a: [min(true)]}`:                      "func_arg",
+		`x: must(1, 5)`:                            "func_arg",
+		`x: neq([[1]])`:                            "func_arg",
+		`x: neq(*[1, 3]) & 2`:                      "",
+		`x: format(uri)`:                           "name_kind",
+		`x: parse(5)`:                              "func_arg",
+		`x: parse($.g) & "a"` + "\ng: 5":           "func_arg",
+		`x: parse(maybe($.g))`:                     "",
+		`x?: len(-1)`:                              "func_arg",
+		`x: {&: len(-1)}`:                          "",
+		`x: len(-1) | 1`:                           "",
+		`x: 1 & nof(0, len(-1))`:                   "",
+		`x: must(1, $.m)` + "\nm: 5":               "func_arg",
+		`x: must(nof(0, nil), $.m)` + "\nm: \"a\"": "",
+		`x: move($.a)` + "\na: len(-1)":            "func_arg",
+		`x: neq($.a, true)` + "\na: integer":       "func_arg",
+		`x: min($.a)` + "\na: integer":             "",
+		// What is absent is no value to check.
+		`x: "a" & len(maybe($.g))`:   "invalid-arg",
+		`x: nof(maybe($.g), 1)`:      "invalid-arg",
+		`x: 1 & must(1, maybe($.g))`: "invalid-arg",
+		// A rule narrower than the slot keeps its own code.
+		`x: min(1) & neq(1, "a")`: "invalid-arg",
+		`x: neq(1, "a") & min(1)`: "invalid-arg",
+		`x: "a" & re("(")`:        "constraint_pattern",
+	} {
+		if got := sigCodes(t, src); want != got {
+			t.Errorf("%s: %q, want %q", src, got, want)
+		}
+	}
+}
+
+func TestConstraintWaitingIsWrittenAsItIsRead(t *testing.T) {
+	for _, src := range []string{`{"x":{&:neq([[1]])}}`, `{"x":{&:neq([1,2])}}`, `{"x":{&:len(-1)}}`, `{"x":{&:neq(1)}}`} {
+		once := lawObs(src)
+		if again := lawObs(once); once != again {
+			t.Errorf("%s: %s, read again %s", src, once, again)
+		}
+	}
+	if got := lawObs(`x: {&: neq([[1]])}`); `{"x":{&:neq([[1]])}}` != got {
+		t.Errorf("a list in neq's list: %s", got)
 	}
 }

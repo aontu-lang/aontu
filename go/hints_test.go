@@ -322,7 +322,7 @@ func TestOperatorRefusalOnceTwin(t *testing.T) {
 		{`x: 1+(1&2)`, []string{"scalar_value"}},
 		{`x: {&: {a: 1+$.zz}, b: {}}`, []string{"no_path"}},
 		{`x: upper("a"+$foo)`, []string{"unknown_var", "func_arg"}},
-		{`x: 1 & min(1+$foo)`, []string{"unknown_var", "invalid-arg"}},
+		{`x: 1 & min(1+$foo)`, []string{"unknown_var", "func_arg"}},
 		{`x: 2 & nof(0, 1+$foo)`, []string{"unknown_var"}},
 		{`x: match(1+$foo, 1, 2)`, []string{"unknown_var", "match_none"}},
 	} {

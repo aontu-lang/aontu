@@ -374,6 +374,8 @@ type FuncVal struct {
 	// stuck marks a type() or hide() left as it was by a pass that makes what the document can: what it waits for
 	// isn't coming.
 	stuck bool
+	// drove marks a one-argument parse() whose grammar was read, not written here: a kind there waits for the data.
+	drove bool
 }
 
 // A gen call's custom expression is taken where the call is built: its hole is the call's.
@@ -964,7 +966,7 @@ func (f *FuncVal) resolve(ctx *Ctx, base []string, args []Val) Val {
 		}
 		rec, ok := identRecord(args[1])
 		if !ok {
-			return argRefusal(ctx, f, 1, args[1])
+			return argRefusal(ctx, f.name, f, 1, args[1])
 		}
 		out := clonePath(args[0], cp(base))
 		out.setIdentRec(unionRiders(valCanon, out.identRec(), rec))
@@ -986,7 +988,7 @@ func (f *FuncVal) resolve(ctx *Ctx, base []string, args []Val) Val {
 			return &n
 		}
 		if !isData(rec) {
-			return argRefusal(ctx, f, 0, args[0])
+			return argRefusal(ctx, f.name, f, 0, args[0])
 		}
 		out := top()
 		if 0 < len(rec.keys) {
@@ -1006,7 +1008,7 @@ func (f *FuncVal) resolve(ctx *Ctx, base []string, args []Val) Val {
 		for i, r := range args[1:] {
 			rec, ok := metaRecord(r)
 			if !ok {
-				return argRefusal(ctx, f, i+1, r)
+				return argRefusal(ctx, f.name, f, i+1, r)
 			}
 			recs = append(recs, rec)
 		}
