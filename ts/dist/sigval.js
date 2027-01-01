@@ -118,7 +118,6 @@ function sigMember(fn, i) {
     return undefined === group ? slot :
         group[(i - sig_1.funcSig[fn].args.indexOf(slot)) % group.length];
 }
-// The declared value of slot `i`.
 function sigDecl(fn, i) {
     const type = sigMember(fn, i)?.type;
     return undefined === type ? undefined : sigValue(type);

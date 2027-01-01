@@ -156,7 +156,6 @@ function sigMember(fn: string, i: number): GroupSig | undefined {
 }
 
 
-// The declared value of slot `i`.
 function sigDecl(fn: string, i: number): SigDecl | undefined {
   const type = sigMember(fn, i)?.type
   return undefined === type ? undefined : sigValue(type)
