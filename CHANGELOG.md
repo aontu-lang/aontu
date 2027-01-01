@@ -61,6 +61,8 @@ admits nothing, and canon writes it `nil`. As a `match` pattern it
 refuses the call. Under `vet` the verdict is `error` where the schema
 alone holds such a call, which was `invalid` beside data and `valid`
 under an optional key, and `invalid` where the data brings the argument.
+In an arm of a choice the call drops with its arm, so `x: len(-1) | 1`
+is `valid` over data that leaves `x` out, where it was `incomplete`.
 
 A count is an integer. `len`, `nof` and `contains` read a number of any
 kind as the count it equalled:
@@ -73,6 +75,11 @@ kind as the count it equalled:
 
 A count given as a range still takes any number as its end, so
 `len(min(2.0))` admits what `len(min(2))` admits.
+
+Inside a trial the refusal is not reported, so two answers move without
+one. `x: filter(["a", "ab"], len(2.0))` answered `["ab"]` and answers
+`[]`, and `x: ["ab"] & contains(len(2.0), 0)` was `constraint` and
+answers `["ab"]`.
 
 Every function answers `func_arg` for an argument of the wrong kind, and
 for a written `nil`:
@@ -108,7 +115,9 @@ rule narrower than the declared value keeps its own code: `div(1, 0)`
 is `divide_by_zero`, `re("(") & "a"` is `constraint_pattern`,
 `sum(["a"])` and `upper(1, 0, 1)` are `invalid-arg`.
 
-Three places the check still does not reach. A check on an optional
+Four places the check still does not reach. A `&:` template is read
+where a member meets it, so `t: {&: len(-1)}` alone answers `{"t": {}}`,
+as `t: {&: range(-2)}` does. A check on an optional
 member of a `&:` template that the data leaves out is not read, so with
 `m: {&: {n: integer, x?: len(.n)}}` the data `{"m": {"q": {"n": -1}}}`
 is `valid`. A one-argument `parse` waits over a choice, because the
@@ -143,7 +152,7 @@ Each engine reads the table with a line reader, where it used a grammar.
 A line is plain ASCII, at most 400 characters, and renders back to
 itself.
 
-Rows: 389 move and 233 are new. Two fixtures are new,
+Rows: 389 move and 238 are new. Two fixtures are new,
 `test/spec/files/signature-values.txt` and
 `test/spec/files/signature-trials.txt`. They hold what each declared
 value is and what it answers 35 arguments, and
