@@ -149,7 +149,7 @@ that a fresh count would change.
 
 <!-- coverage-counts:begin shared -->
 
-The suite holds **73,562 cases across 170 files**:
+The suite holds **73,567 cases across 170 files**:
 
 | File | Cases | File | Cases |
 |------|------:|------|------:|
@@ -158,7 +158,7 @@ The suite holds **73,562 cases across 170 files**:
 | `def-call.tsv` | 5,964 | `gen-key.tsv` | 100 |
 | `def-bounds.tsv` | 4,563 | `why.tsv` | 96 |
 | `def-subsume.tsv` | 4,440 | `constraint-nof.tsv` | 95 |
-| `vet.tsv` | 1,353 | `constraint-bound.tsv` | 92 |
+| `vet.tsv` | 1,356 | `constraint-bound.tsv` | 92 |
 | `def-trial.tsv` | 1,349 | `rel.tsv` | 92 |
 | `def-verdict.tsv` | 1,194 | `list.tsv` | 85 |
 | `def-choice.tsv` | 1,144 | `gen-join.tsv` | 81 |
@@ -205,9 +205,9 @@ The suite holds **73,562 cases across 170 files**:
 | `email.tsv` | 150 | `diff.tsv` | 28 |
 | `ipv4.tsv` | 143 | `site.tsv` | 28 |
 | `uuid.tsv` | 143 | `close.tsv` | 26 |
-| `datetime.tsv` | 139 | `engine-parity.tsv` | 23 |
-| `semver.tsv` | 139 | `ident.tsv` | 23 |
-| `constraint-length.tsv` | 138 | `constraint-alias.tsv` | 21 |
+| `constraint-length.tsv` | 140 | `engine-parity.tsv` | 23 |
+| `datetime.tsv` | 139 | `ident.tsv` | 23 |
+| `semver.tsv` | 139 | `constraint-alias.tsv` | 21 |
 | `hcanon.tsv` | 137 | `aontu-view.tsv` | 16 |
 | `time.tsv` | 136 | `aontu-profile.tsv` | 14 |
 | `constraint-must.tsv` | 134 | `conjunct.tsv` | 13 |
