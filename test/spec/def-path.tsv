@@ -13424,9 +13424,9 @@ lu53	verdict	%m = @"__FIXTURES__/foo.aontu"\n"w": %m	{}	{"verdict":"valid","opts
 # type doesn't take is the schema's error, and a bound or a kind beside one
 # leaves the type open. Two records unify as maps, and a disagreement is the
 # schema's error, an arm's its arm's alone, and a lone default's own value's
-# the place's. The argument is one map of concrete data, or one string.
-# An annotation that conflicts inside any call's argument is the schema's
-# error, and a written `nil` passes through `gen` as it is.
+# the place's. The argument is one map of concrete data, or one string, and a
+# lone default is read as its value. An annotation that conflicts inside any
+# call's argument is the schema's error, and so is a `nil` given to `gen`.
 an0	verdict	"v": gen({"significant": 2})	{}	{"verdict":"incomplete"}
 an1	verdict	"v": gen({"significant": 2})	{}	{"verdict":"incomplete","opts":{"noFill":true}}
 an2	verdict	"v": gen({"significant": 2})	{}	{"verdict":"valid","opts":{"partial":true}}
@@ -13841,9 +13841,9 @@ an410	verdict	"v": (7) & (gen({"significant": *(2) | (integer)}))	{}	{"verdict":
 an411	verdict	"v": (7) & (gen({"significant": *(2)}))	{}	{"verdict":"error"}
 an412	verdict	"v": (7) & (gen({"significant": *(2)}))	{}	{"verdict":"error","opts":{"noFill":true}}
 an413	verdict	"v": (7) & (gen({"significant": *(2)}))	{}	{"verdict":"error","opts":{"partial":true}}
-an414	verdict	"v": (7) & (gen(*{"significant": 2}))	{}	{"verdict":"error"}
-an415	verdict	"v": (7) & (gen(*{"significant": 2}))	{}	{"verdict":"error","opts":{"noFill":true}}
-an416	verdict	"v": (7) & (gen(*{"significant": 2}))	{}	{"verdict":"error","opts":{"partial":true}}
+an414	verdict	"v": (7) & (gen(*{"significant": 2}))	{}	{"verdict":"valid"}
+an415	verdict	"v": (7) & (gen(*{"significant": 2}))	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+an416	verdict	"v": (7) & (gen(*{"significant": 2}))	{}	{"verdict":"valid","opts":{"partial":true}}
 an417	verdict	"v": (7) & (gen(2))	{"v": 7}	{"verdict":"error"}
 an418	verdict	"v": (7) & (gen(2))	{"v": 7}	{"verdict":"error","opts":{"noFill":true}}
 an419	verdict	"v": (7) & (gen(2))	{"v": 7}	{"verdict":"error","opts":{"partial":true}}
@@ -13997,27 +13997,27 @@ an566	verdict	"v": (gen({"significant": 2})) & ("ada")	{}	{"verdict":"error","op
 an567	verdict	"s": type({"money": gen({"significant": 2})}), "p": ($.s.money) & ("ada")	{}	{"verdict":"error"}
 an568	verdict	"s": type({"money": gen({"significant": 2})}), "p": ($.s.money) & ("ada")	{}	{"verdict":"error","opts":{"noFill":true}}
 an569	verdict	"s": type({"money": gen({"significant": 2})}), "p": ($.s.money) & ("ada")	{}	{"verdict":"error","opts":{"partial":true}}
-an570	verdict	"v"?: gen(nil)	{}	{"verdict":"valid"}
-an571	verdict	"v"?: gen(nil)	{}	{"verdict":"valid","opts":{"noFill":true}}
-an572	verdict	"v"?: gen(nil)	{}	{"verdict":"valid","opts":{"partial":true}}
-an573	verdict	"v": gen(nil)	{}	{"verdict":"invalid"}
-an574	verdict	"v": gen(nil)	{}	{"verdict":"invalid","opts":{"noFill":true}}
-an575	verdict	"v": gen(nil)	{}	{"verdict":"invalid","opts":{"partial":true}}
-an576	verdict	"v"?: gen(nil)	{"v": 1}	{"verdict":"invalid"}
-an577	verdict	"v"?: gen(nil)	{"v": 1}	{"verdict":"invalid","opts":{"noFill":true}}
-an578	verdict	"v"?: gen(nil)	{"v": 1}	{"verdict":"invalid","opts":{"partial":true}}
-an579	verdict	"v"?: (1) & (gen(nil))	{}	{"verdict":"valid"}
-an580	verdict	"v"?: (1) & (gen(nil))	{}	{"verdict":"valid","opts":{"noFill":true}}
-an581	verdict	"v"?: (1) & (gen(nil))	{}	{"verdict":"valid","opts":{"partial":true}}
-an582	verdict	"v"?: gen(({"places": 2}) & (nil))	{}	{"verdict":"valid"}
-an583	verdict	"v"?: gen(({"places": 2}) & (nil))	{}	{"verdict":"valid","opts":{"noFill":true}}
-an584	verdict	"v"?: gen(({"places": 2}) & (nil))	{}	{"verdict":"valid","opts":{"partial":true}}
-an585	verdict	"x"?: nil, "v"?: gen($.x)	{}	{"verdict":"valid"}
-an586	verdict	"x"?: nil, "v"?: gen($.x)	{}	{"verdict":"valid","opts":{"noFill":true}}
-an587	verdict	"x"?: nil, "v"?: gen($.x)	{}	{"verdict":"valid","opts":{"partial":true}}
-an588	verdict	"v"?: gen(meta(nil, {"a": 1}))	{}	{"verdict":"valid"}
-an589	verdict	"v"?: gen(meta(nil, {"a": 1}))	{}	{"verdict":"valid","opts":{"noFill":true}}
-an590	verdict	"v"?: gen(meta(nil, {"a": 1}))	{}	{"verdict":"valid","opts":{"partial":true}}
+an570	verdict	"v"?: gen(nil)	{}	{"verdict":"error"}
+an571	verdict	"v"?: gen(nil)	{}	{"verdict":"error","opts":{"noFill":true}}
+an572	verdict	"v"?: gen(nil)	{}	{"verdict":"error","opts":{"partial":true}}
+an573	verdict	"v": gen(nil)	{}	{"verdict":"error"}
+an574	verdict	"v": gen(nil)	{}	{"verdict":"error","opts":{"noFill":true}}
+an575	verdict	"v": gen(nil)	{}	{"verdict":"error","opts":{"partial":true}}
+an576	verdict	"v"?: gen(nil)	{"v": 1}	{"verdict":"error"}
+an577	verdict	"v"?: gen(nil)	{"v": 1}	{"verdict":"error","opts":{"noFill":true}}
+an578	verdict	"v"?: gen(nil)	{"v": 1}	{"verdict":"error","opts":{"partial":true}}
+an579	verdict	"v"?: (1) & (gen(nil))	{}	{"verdict":"error"}
+an580	verdict	"v"?: (1) & (gen(nil))	{}	{"verdict":"error","opts":{"noFill":true}}
+an581	verdict	"v"?: (1) & (gen(nil))	{}	{"verdict":"error","opts":{"partial":true}}
+an582	verdict	"v"?: gen(({"places": 2}) & (nil))	{}	{"verdict":"error"}
+an583	verdict	"v"?: gen(({"places": 2}) & (nil))	{}	{"verdict":"error","opts":{"noFill":true}}
+an584	verdict	"v"?: gen(({"places": 2}) & (nil))	{}	{"verdict":"error","opts":{"partial":true}}
+an585	verdict	"x"?: nil, "v"?: gen($.x)	{}	{"verdict":"error"}
+an586	verdict	"x"?: nil, "v"?: gen($.x)	{}	{"verdict":"error","opts":{"noFill":true}}
+an587	verdict	"x"?: nil, "v"?: gen($.x)	{}	{"verdict":"error","opts":{"partial":true}}
+an588	verdict	"v"?: gen(meta(nil, {"a": 1}))	{}	{"verdict":"error"}
+an589	verdict	"v"?: gen(meta(nil, {"a": 1}))	{}	{"verdict":"error","opts":{"noFill":true}}
+an590	verdict	"v"?: gen(meta(nil, {"a": 1}))	{}	{"verdict":"error","opts":{"partial":true}}
 an591	verdict	"v": (7) & (gen(({"places": 2}) & (gen({"significant": 2}))))	{}	{"verdict":"error"}
 an592	verdict	"v": (7) & (gen(({"places": 2}) & (gen({"significant": 2}))))	{}	{"verdict":"error","opts":{"noFill":true}}
 an593	verdict	"v": (7) & (gen(({"places": 2}) & (gen({"significant": 2}))))	{}	{"verdict":"error","opts":{"partial":true}}
