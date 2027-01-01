@@ -32,7 +32,7 @@ which is normative for the registry and for the shape of a report.
 
 ## How a call is checked
 
-The arity is decided at parse, the kinds at evaluation, and the two
+The arity is decided at parse, the arguments at evaluation, and the two
 answer different codes.
 
 The permitted count comes from the declaration: a required slot raises
@@ -75,7 +75,7 @@ A spread is no argument. The value builder refuses a call that holds
 `upper(a, &: string)` and `len(1, &: number)` answer alike. A name that
 is no built-in still answers `unknown_function`. `upper(&: "a")` holds
 no spread among its arguments. Its one argument is the map `{&: "a"}`,
-which `upper` refuses for its kind
+which is no value of `upper`'s slot and is refused as `func_arg`
 ([Spreads](reference-language.md#spreads-)). Pairs that open the
 arguments make one map in the same way, and a spread among them is that
 map's template.
@@ -112,25 +112,30 @@ result another arm takes. Rows x2238 on of
 [`test/spec/def-call.tsv`](../test/spec/def-call.tsv) hold both engines
 to it.
 
-Arguments are checked at evaluation, once every argument has settled.
-Each slot declares a value, written as a document writes one, and an
-argument has to be a value that [unifies](unification.md) with it.
-`string` is a non-empty string in a declaration as anywhere else, so a
-slot that also takes `""` declares `string & empty()`. The check walks
-the declared slots, stops at a rest slot, and reads only a slot whose
-mode is `value`. It skips a slot that declares `any`, and an argument
-that is absent, nil, or unsettled. When it asks depends on what the slot
-declares.
+Arguments are checked at evaluation. Each slot declares a value, written
+as a document writes one, and every argument of every call has to be a
+value that [unifies](unification.md) with the value its slot declares.
+The check is made once, before the function runs, and it is the same for
+an ordinary call and for a constraint call such as `len` or `mulof`. An
+argument that does not fit is `func_arg`, class `conflict`, at the call.
+`len` is declared `len(n: integer & min(0)) : constraint`, and `-1` is an
+integer that does not unify with `min(0)`:
 
-A slot whose declared value only a scalar can meet is asked before the
-function resolves, by the signature gate. Such a value is a scalar kind,
-a choice of scalar kinds, or one narrowed by a constraint. What the gate
-admits is a concrete scalar that unifies with the declared value, so
-`number` admits every numeric leaf (a `path` value, and a value of a
-scalar type such as `semver` or `uri`, is its own kind and does not
-unify with `string`), while a scalar kind written in place of a value is
-refused. A miss is `func_arg`, class `conflict`, and the message prints
-the whole declaration and names the slot by number and by name:
+<!-- test: run -->
+```sh
+$ echo 'x: len(-1)' | aontu
+[aontu/func_arg]: Cannot unify values at path $.x
+...
+  len(n: integer & min(0)) : constraint
+  argument 1 (`n`) was `-1`.
+...
+$ echo $?
+1
+```
+
+The message prints the whole declaration and names the slot by number
+and by name. Where several arguments do not fit, the message names the
+first. An argument of the wrong kind is refused in the same way:
 
 <!-- test: run -->
 ```sh
@@ -143,9 +148,9 @@ $ echo $?
 1
 ```
 
-`at` reads its rest slot of keys against the declared value in the same
-way, once every key has settled, and answers the same code for a key
-that is neither text nor an `integer`:
+Each argument of a rest slot is held to the value the slot declares.
+`at` declares its keys as `string & empty() | integer`, so a key that is
+neither text nor an `integer` is refused:
 
 <!-- test: run -->
 ```sh
@@ -158,19 +163,18 @@ $ echo $?
 1
 ```
 
-`range` declares its count as `(integer|biginteger) & min(0)`, so a
-count below zero does not unify with it either:
+A declaration means what the same text means in a document. `string` is
+a non-empty string there as anywhere else, so a slot that also takes
+`""` declares `string & empty()`. `range` declares its count as
+`(integer|biginteger) & min(0)`, so `range(-1)` is `func_arg`. `mulof`
+declares `number & above(0)`, so `mulof(0)` is too. A slot that declares
+`any` admits every argument. `nil` unifies with no other declared value:
+`uri(nil)` is `func_arg`.
 
-<!-- test: run -->
-```sh
-$ echo 'x: range(-1)' | aontu
-[aontu/func_arg]: Cannot unify values at path $.x
-...
-  argument 1 (`n`) was `-1`.
-...
-$ echo $?
-1
-```
+A slot that declares kinds alone is checked by comparing kinds. A slot
+that declares more is checked by a unification at each call, which costs
+more, and several times more again where the value is a choice, as
+`min`'s is.
 
 A numeric leaf of any kind unifies with `number`:
 
@@ -204,47 +208,87 @@ $ echo $?
 The slots that take a name are listed under
 [Scalar kinds (types)](reference-language.md#scalar-kinds-types).
 
-Every other `value` slot, one whose declared value a map or a list can
-meet, is asked after the function has read its arguments, and only of a
-call that answered. The function's own reading comes first and keeps its
-own code: `sum("a")` is `aggregate_data` and not `func_arg`. Each
-function already refuses what its slots do not declare, so as the
-declarations stand this second check refuses nothing. It holds a
-function to its declaration: were a slot declared more narrowly than the
-function reads it, the declaration would decide.
+A lone default is read as its value, in every slot that declares a value:
 
-A constraint function never reaches the gate. It reads its arguments
-where it is built, asks the same question of each, and holds a miss
-until the constraint meets a value: `mulof` declares
-`number & above(0)`, so `mulof(0) & 4` is `invalid-arg`. A count is read
-differently, since `len`, `nof` and `contains` take a constraint as well
-as a number. The count is the meet of the value the slot declares,
-`integer & min(0)`, with what it is given, so `len(min(2))` is a length
-of at least two and `len(-1)` admits nothing
+```aontu
+x: sum(*[1 2])
+```
+
+```json
+{
+  "x": 3
+}
+```
+
+A default with another choice beside it is not one value, so
+`upper(*"a" | string)` is `func_arg`.
+
+An ordinary call takes a settled argument. A kind in the place of a
+value is refused, whether it is written there or reached by a path:
+`upper(string)` is `func_arg`, and so is `upper($.n)` where `n` is
+`string`. A constraint call waits instead while an argument reads a
+field that is still a kind: with `lo: integer`, `x: min($.lo)` is
+unresolved until `lo` has a value. An argument that has settled and does
+not fit is refused without that wait, so `neq($.a, true)` is `func_arg`
+where `a` is `integer`, and the message names `true`.
+
+A count is the argument of `len`, and the count slots of `nof` and
+`contains`. It can be a number or a constraint on one. A number has to
+be a value of `integer & min(0)`, so `len(2.0)` and `len(0d2)` are
+`func_arg`, as `len(-1)` is. A kind or a numeric constraint is read as
+its [meet](unification.md) with `integer & min(0)`, and is refused where
+that meet is empty: `len(min(2))` is a length of at least two, and
+`len(max(-1))` is `func_arg`
 ([`len` semantics](reference-language.md#len-semantics)).
 
-Thirty-four names have a slot the gate reads. The declarations alone
-would give 43: `key` is exempt by name and answers `key_level` for a bad
-argument, and `min`, `max`, `above`, `below`, `mulof`, `len`, `nof` and
-`contains` are constraint functions. One
-further boundary sits inside `parse`, whose one-argument form is the
-constraint form and [meets](unification.md) its peer instead of
-resolving: so `parse(1)` is `mapval_no_gen` and `parse(1, "x")` is
-`func_arg`.
+A constraint call whose argument does not fit is refused where it
+stands, before any value meets it. The same holds in a list, under an
+optional key, and inside `type()`. Where a refusal does not end the
+document, the call admits nothing:
 
-Absence is decided before the signature gate: the first absent argument
-drops the whole call, and `maybe` is the only built-in that forgives it
+| document | answer |
+|---|---|
+| `x: [len(-1)]` | `func_arg` at `$.x.0` |
+| `x?: len(-1)` | `func_arg` at `$.x` |
+| `x: type({a: len(-1)})` | `func_arg` at `$.x.a` |
+| `x: match("a", len(-1), 1, 2)` | `func_arg` at `$.x` |
+| `x: mulof(0) \| 5` | `{"x": 5}` |
+| `x: nof(1, len(-1), 5) & 5` | `{"x": 5}` |
+| `x: when(len(-1), 1, 2) & 2` | `{"x": 2}` |
+| `x: filter([1, 2], len(-1))` | `{"x": []}` |
+
+Under `vet`, the verdict is `error` where the schema alone holds such a
+call, and `invalid` where the data brings the argument that does not
+fit.
+
+`parse` with one argument is a constraint call too, so `parse(1)` is
+`func_arg`, as `parse(1, "x")` is.
+
+An argument that fits its slot can still break a narrower rule of the
+function, and that rule keeps its own code. `div(1, 0)` is
+`divide_by_zero`, `least([])` is `aggregate_empty`, `esc("a", "nope")`
+is `esc_variant`, and `sum(["a"])` is `invalid-arg`. `gen`, `ident`, and
+`meta` answer `func_arg` for a map that is not concrete data, such as
+`{a: string}`. A constraint call reports a narrower rule when it meets a
+value: `re("(") & "a"` is `constraint_pattern`, and `neq(1, "a") & 1`,
+which names values of two domains, is `invalid-arg`.
+
+Absence is decided before the arguments are checked. The first absent
+argument drops the whole of an ordinary call, and `maybe` is the only
+built-in that forgives it
 ([Optional input: `maybe`](reference-language.md#optional-input-maybe)).
+A constraint call is not dropped: an absent argument makes it
+`invalid-arg` when it meets a value.
 
 The order a call is refused in, first to last:
 
 1. `func_arity`, from the written count, at parse.
-2. Whatever refuses while the value-mode arguments are driven. A broken
-   reference is `no_path`.
-3. Absence, which drops the call.
-4. `func_arg`, from the signature gate.
-5. The function's own reading of its slots, which is `invalid-arg` or a
-   code of that verb's own.
+2. Whatever refuses while the arguments are driven. A broken reference is
+   `no_path`, and a `func_arg` for the slot it left empty follows it.
+3. Absence.
+4. `func_arg` or `name_kind`, from the check against the declaration.
+5. The function's narrower rules, which answer `invalid-arg` or a code of
+   their own.
 
 There is no declaration form for a function anywhere in the grammar:
 the `name` rule enumerates the built-in names and the `func` rule admits
@@ -318,10 +362,9 @@ $ echo $?
 
 A declaration marks each slot with the mode it is read in and leaves
 `value` unmarked. The mode decides what the evaluator does with the slot
-before the function resolves, and which refusal a bad argument gets: the
-signature gate reads value-mode slots only, so in every other mode the
-refusal comes from the function's own reading of the settled argument.
-What each mode word means is the language reference's
+before the function resolves. It does not decide the refusal: an
+argument that is no value of the one its slot declares is `func_arg` in
+every mode. What each mode word means is the language reference's
 [Functions](reference-language.md#functions) index intro. The grammar of
 the declaration line is the header of `test/spec/signature.tsv`.
 
@@ -349,12 +392,9 @@ with the slot, and where the semantics are specified:
   and [The argument is a template, not an
   address](reference-language.md#the-argument-is-a-template-not-an-address).
 - `projector`, four slots: `pick`'s and `sort`'s second argument, and
-  `inverse`'s and `unique`'s only argument. `pick` and `sort` never
-  drive the slot (`test/spec/agg.tsv:115-122`,
-  `test/spec/sort.tsv:70-72`); `inverse` and `unique` do, and then
-  require the settled value to be a name
-  (`test/spec/relation.tsv:112-113,170-174`,
-  `test/spec/constraint-length.tsv:79-90`).
+  `inverse`'s and `unique`'s only argument. The argument names a field
+  of each member, and is read by its value: with `k: "a"`,
+  `pick($.d, $.k)` projects `a`.
   [Projecting fields: `pick`](reference-language.md#projecting-fields-pick),
   [Ordering: `sort`](reference-language.md#ordering-sort),
   [`unique` semantics](reference-language.md#unique-semantics), and
@@ -366,7 +406,8 @@ with the slot, and where the semantics are specified:
   is unified against a
   candidate in a sandbox with an error sink of its own, and the sandbox
   is discarded afterwards, so a failed trial is a false answer rather
-  than an error in the document.
+  than an error in the document. A cover of `rest` is also a record, so
+  one that is no map is `func_arg`: `rest(integer, 5)`.
   [Selecting: `filter` and
   `match`](reference-language.md#selecting-filter-and-match),
   [Band B: `must`](reference-language.md#band-b-must),
@@ -388,25 +429,33 @@ with the slot, and where the semantics are specified:
   evaluator does not drive.
   [First-class paths: `path(p?)`](reference-language.md#first-class-paths-pathp).
 
-Seven non-value slots answer a code of their own rather than
-`invalid-arg`:
+Most `template` and `trial` slots declare `any`. Three declare more.
+`emit`'s templates are held to `map|list` and `rest`'s covers to `map`.
+`pack`'s third argument is held to `string & empty()`, once for each
+member.
+
+These slots have a mode other than `value` and a narrower rule with a
+code of its own. `pack_key` is the code for a `k` that is absent for a
+member, and each other code is for an argument that fits the
+declaration:
 
 | name | slot | mode | code |
 |---|---|---|---|
+| `emit` | `t` | `template` | `emit_template`, `emit_body` |
 | `format` | `g` | `text` | `format_unknown`, `format_grammar`, `abnf_grammar` |
 | `inverse` | `k` | `projector` | `inverse_name` |
 | `pack` | `k` | `template` | `pack_key` |
 | `path` | `p` | `capture` | `path_address` |
+| `pick` | `k` | `projector` | `pick_key` |
 | `re` | `p` | `text` | `constraint_pattern` |
 | `rep` | `p` | `text` | `rep_pattern` |
 | `rep` | `sub` | `text` | `rep_sub` |
+| `sort` | `k` | `projector` | `sort_key` |
 
-Every other non-value slot answers `invalid-arg`, `path`'s included
-where the argument is neither address text nor a reference. One call
-carries a code from each side of the gate: `test/spec/str.tsv:132-134`
-pins `rep(1, "a", "b")` as `func_arg` from slot 1, which is value mode,
-and `rep("a", 1, "b")` and `rep("a", "a", 1)` as `invalid-arg` from
-slots 2 and 3, which are text mode.
+`rep` shows both refusals. `rep(1, "a", "b")`, `rep("a", 1, "b")`, and
+`rep("a", "a", 1)` are each `func_arg`, for slots 1, 2, and 3.
+`rep("a", "(", "b")` is `rep_pattern`, because `"("` is text and no
+pattern.
 
 ## The call surface
 
@@ -550,10 +599,9 @@ The twelve result words, and the names under each:
 The one name that answers `annotation` is `gen`, whose record rides
 the value it meets and is read where that value is generated:
 [Output options: `gen`](reference-language.md#output-options-gen). Its
-slot is declared `string & empty() | map`, which the signature gate
-asks only once the function has read it, so `gen` reads the slot itself
-and answers `func_arg` for an argument that is neither text nor a map of
-concrete data.
+slot is declared `string & empty() | map`, and an argument that is
+neither text nor a map is `func_arg`. A map that is not concrete data is
+`func_arg` as well.
 
 The algebra of the nineteen that answer `constraint`, including which
 pairs have a meet and what each one is refused for, is
