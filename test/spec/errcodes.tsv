@@ -165,6 +165,12 @@ invalid-arg	errcode	conflict	0.51.0
 # names the argument.
 # Class conflict for invalid-arg's reason: the VALUE is what is wrong,
 # where func_arity's parse class says the CALL is.
+#
+# `aggregate_data`, `each_data`, `filter_data`, `emit_data`,
+# `emit_table`, `pack_data` and `parse_arg` are RETIRED and UNRAISABLE:
+# each reported an argument of the wrong kind, which the gate now
+# refuses as `func_arg` before the function runs. Their rows stay
+# because this registry is append-only.
 func_arg	errcode	conflict	0.55.0
 no_first_arg	errcode	conflict	0.51.0
 key_level	errcode	conflict	0.51.0
