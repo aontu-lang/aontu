@@ -419,6 +419,10 @@ func (f *FuncVal) Canon() string {
 		return f.peg[0].Canon()
 	}
 	peg := f.peg
+	// A kind it waits on is no grammar when written, so its canon keeps the path that brought it.
+	if "parse" == f.name && 1 == len(peg) && DONE != f.dc && nil != f.writtenArgs {
+		peg = f.writtenArgs
+	}
 	if f.keyed {
 		peg = peg[1:]
 		if isTop(peg[2]) {
