@@ -33,8 +33,8 @@
 #
 # A count (`len`, `nof`, `contains`) takes a constraint as well as a
 # number, and is the meet of what it is given with the value its slot
-# declares: `len(min(2))` is `integer & min(2)`. A number is read as the
-# count it equals, whatever its kind.
+# declares: `len(min(2))` is `integer & min(2)`. A number has to be a
+# value of the slot itself, so `len(2.0)` and `len(-1)` are refused.
 #
 # `value` mode is unmarked. `constraint` is the result word for
 # residuals whose meet depends on the peer; `annotation` is the result
