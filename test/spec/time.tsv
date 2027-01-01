@@ -59,11 +59,12 @@ refuse-message-hint	err	v: time("12:00:00")	This text is not a time, so the call
 refuse-computed	errc	t: "12:00", v: time($.t)	scalar_text
 refuse-boolean	errc	v: time(true)	func_arg
 refuse-conflicted-argument	errc	v: time("12:00:00Z" & "13:00:00Z")	scalar_value
-refuse-disjunct-argument	errc	v: time("12:00:00Z" | "13:00:00Z")	invalid-arg
+refuse-disjunct-argument	errc	v: time("12:00:00Z" | "13:00:00Z")	func_arg
 refuse-space	errc	v: time(" 12:00:00Z")	scalar_text
 refuse-empty	errc	v: time("")	scalar_text
 refuse-another-type	errc	v: time(date("2026-01-01"))	func_arg
-refuse-constraint-argument	errc	v: time(min(1))	invalid-arg
+refuse-constraint-argument	errc	v: time(min(1))	func_arg
+refuse-nil	errc	v: time(nil)	func_arg
 refuse-two	errc	v: time("12:00:00Z", "13:00:00Z")	func_arity
 
 # --- The kind ----------------------------------------------------------

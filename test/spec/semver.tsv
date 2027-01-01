@@ -56,8 +56,9 @@ refuse-empty	errc	v: semver("")	scalar_text
 refuse-computed	errc	t: "1.2", v: semver($.t)	scalar_text
 refuse-number	errc	v: semver(1)	func_arg
 refuse-boolean	errc	v: semver(true)	func_arg
-refuse-constraint-argument	errc	v: semver(min(1))	invalid-arg
-refuse-disjunct-argument	errc	v: semver("1.0.0" | "2.0.0")	invalid-arg
+refuse-constraint-argument	errc	v: semver(min(1))	func_arg
+refuse-disjunct-argument	errc	v: semver("1.0.0" | "2.0.0")	func_arg
+refuse-nil	errc	v: semver(nil)	func_arg
 refuse-conflicted-argument	errc	v: semver("1.2.3" & "1.2.4")	scalar_value
 refuse-two	errc	v: semver("1.2.3", "1.2.4")	func_arity
 refuse-message-hint	err	v: semver("1.2.3-a..b")	This text is not a semver, so the call cannot make one:

@@ -81,11 +81,12 @@ refuse-message-hint	err	v: duration("P1Y2D")	This text is not a duration, so the
 refuse-computed	errc	t: "P1", v: duration($.t)	scalar_text
 refuse-boolean	errc	v: duration(true)	func_arg
 refuse-conflicted-argument	errc	v: duration("P1D" & "P2D")	scalar_value
-refuse-disjunct-argument	errc	v: duration("P1D" | "P2D")	invalid-arg
+refuse-disjunct-argument	errc	v: duration("P1D" | "P2D")	func_arg
 refuse-space	errc	v: duration(" P1D")	scalar_text
 refuse-empty	errc	v: duration("")	scalar_text
 refuse-another-type	errc	v: duration(time("12:00:00Z"))	func_arg
-refuse-constraint-argument	errc	v: duration(min(1))	invalid-arg
+refuse-constraint-argument	errc	v: duration(min(1))	func_arg
+refuse-nil	errc	v: duration(nil)	func_arg
 refuse-two	errc	v: duration("P1D", "P2D")	func_arity
 
 # --- The kind ----------------------------------------------------------

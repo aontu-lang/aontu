@@ -84,16 +84,18 @@ refuse-name-empty	errc	v: bytes("aGk=", "")	encode_name
 refuse-name-before-the-text	errc	v: bytes("not base64", "base32")	encode_name
 refuse-name-of-a-bytes	errc	v: bytes(bytes("aGk="), "base32")	encode_name
 refuse-name-number	errc	v: bytes("aGk=", 1)	func_arg
-refuse-name-constraint	errc	v: bytes("aGk=", min(1))	invalid-arg
-refuse-name-disjunct	errc	v: bytes("ff", "hex" | "base64")	invalid-arg
+refuse-name-constraint	errc	v: bytes("aGk=", min(1))	func_arg
+refuse-name-disjunct	errc	v: bytes("ff", "hex" | "base64")	func_arg
+refuse-name-nil	errc	v: bytes("ff", nil)	func_arg
 refuse-conflicted-name	errc	v: bytes("ff", "hex" & "base64")	scalar_value
 refuse-conflicted-before-the-name	errc	v: bytes("aGk" & "aGc", "base32")	scalar_value
 refuse-number	errc	v: bytes(1)	func_arg
 refuse-boolean	errc	v: bytes(true)	func_arg
 refuse-another-type	errc	v: bytes(semver("1.2.3"))	func_arg
 refuse-the-kind	errc	v: bytes(bytes)	func_arg
-refuse-constraint-argument	errc	v: bytes(min(1))	invalid-arg
-refuse-disjunct-argument	errc	v: bytes("aGk=" | "aGc=")	invalid-arg
+refuse-constraint-argument	errc	v: bytes(min(1))	func_arg
+refuse-disjunct-argument	errc	v: bytes("aGk=" | "aGc=")	func_arg
+refuse-nil	errc	v: bytes(nil)	func_arg
 refuse-conflicted-argument	errc	v: bytes("aGk=" & "aGc=")	scalar_value
 refuse-three	errc	v: bytes("aGk=", "base64", "hex")	func_arity
 

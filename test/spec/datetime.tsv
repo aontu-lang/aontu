@@ -70,10 +70,11 @@ refuse-message-hint	err	v: datetime("2026-01-01")	This text is not a datetime, s
 refuse-computed	errc	t: "2026-01-01T00:00", v: datetime($.t)	scalar_text
 refuse-boolean	errc	v: datetime(true)	func_arg
 refuse-conflicted-argument	errc	v: datetime("2026-01-01T00:00:00Z" & "2026-01-02T00:00:00Z")	scalar_value
-refuse-disjunct-argument	errc	v: datetime("2026-01-01T00:00:00Z" | "2026-01-02T00:00:00Z")	invalid-arg
+refuse-disjunct-argument	errc	v: datetime("2026-01-01T00:00:00Z" | "2026-01-02T00:00:00Z")	func_arg
 refuse-space	errc	v: datetime(" 2026-01-01T00:00:00Z")	scalar_text
 refuse-empty	errc	v: datetime("")	scalar_text
-refuse-constraint-argument	errc	v: datetime(min(1))	invalid-arg
+refuse-constraint-argument	errc	v: datetime(min(1))	func_arg
+refuse-nil	errc	v: datetime(nil)	func_arg
 refuse-two	errc	v: datetime("2026-01-01T00:00:00Z", "2026-01-02T00:00:00Z")	func_arity
 
 # --- The kind ----------------------------------------------------------

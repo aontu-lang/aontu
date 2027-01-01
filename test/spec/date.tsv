@@ -48,13 +48,14 @@ refuse-empty	errc	v: date("")	scalar_text
 refuse-empty-message	err	v: date("")	the text ends too soon.
 refuse-number	errc	v: date(20260101)	func_arg
 refuse-another-type	errc	v: date(datetime("2026-01-01T00:00:00Z"))	func_arg
-refuse-constraint-argument	errc	v: date(min(1))	invalid-arg
+refuse-constraint-argument	errc	v: date(min(1))	func_arg
 refuse-two	errc	v: date("2026-01-01", "2026-01-02")	func_arity
 refuse-message-hint	err	v: date("2026-02-29")	This text is not a date, so the call cannot make one:
 refuse-computed	errc	t: "2026-02", v: date($.t)	scalar_text
 refuse-boolean	errc	v: date(true)	func_arg
 refuse-conflicted-argument	errc	v: date("2026-01-01" & "2026-01-02")	scalar_value
-refuse-disjunct-argument	errc	v: date("2026-01-01" | "2026-01-02")	invalid-arg
+refuse-disjunct-argument	errc	v: date("2026-01-01" | "2026-01-02")	func_arg
+refuse-nil	errc	v: date(nil)	func_arg
 refuse-space	errc	v: date(" 2026-01-01")	scalar_text
 
 # --- The kind ----------------------------------------------------------
