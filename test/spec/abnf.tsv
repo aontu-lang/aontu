@@ -149,6 +149,8 @@ parse-constraint-in-a-type-over-a-default-refused-at-its-copy	err	x: type({a: pa
 parse-constraint-in-a-named-body-names-where-it-is-used	err	%t: {a: parse($.n)}\nn: *1	path $.t.a
 parse-constraint-in-a-type-over-a-default-grammar-checks-its-copy	gens	x: type({a: parse($.n)})\nn: *"v = %x61\\n"\ny: $.x & {a: "a"}	{"n":"v = %x61\\n","y":{"a":"a"}}
 parse-constraint-in-a-type-over-a-value-is-refused-in-the-body	err	x: type({a: parse($.n)})\nn: 1	path $.x.a
+parse-constraint-twice-over-a-default-names-the-first	err	x: parse($.n) & parse($.n)\nn: *5	--> <no-file>:1:4
+parse-constraint-twice-on-two-lines-names-the-first	err	x: parse($.n)\nx: parse($.n)\nn: *5	--> <no-file>:1:4
 # A grammar that does not compile is refused at a two-argument call
 # too, and not only where it is declared: the call may spell it inline.
 parse-refuses-a-grammar-that-does-not-compile	errc	a: parse("bad ::= x", "12")	abnf_grammar
