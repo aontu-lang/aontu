@@ -260,7 +260,7 @@ func countReads(fn string, i int, arg Val) (*ConstraintVal, bool) {
 		_, fits := slotReads(fn, i, t)
 		return countIs(t), fits
 	case *ConstraintVal:
-		if "number" != t.domain || 0 < t.bandBs()+len(t.contains) {
+		if !countable(t) {
 			return nil, false
 		}
 	case *ScalarKindVal:
@@ -269,6 +269,12 @@ func countReads(fn string, i int, arg Val) (*ConstraintVal, bool) {
 	}
 	met, fits := trialMeet(trialCtx(nil), clonePath(sigDecl(fn, i).val, nil), clonePath(v, nil)).(*ConstraintVal)
 	return met, fits
+}
+
+// countable: a check that asks no more of a number than where it lies.
+func countable(c *ConstraintVal) bool {
+	return "number" == c.domain && nil == c.count && !c.uniq &&
+		0 == len(c.res)+len(c.fmts)+len(c.uniqBy)+c.bandBs()+len(c.contains)
 }
 
 func isConstraint(v Val) bool {
