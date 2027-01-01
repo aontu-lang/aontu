@@ -36,9 +36,8 @@ func TestBudgetResidueUnnamedPaths(t *testing.T) {
 	}
 }
 
-// clonePathRec returns anything it does not recognise unchanged. The
-// type switch names every Val in the package, so only a Val declared
-// outside it reaches the fallthrough.
+// clonePathRec returns anything it does not recognise unchanged, which
+// only a Val declared outside the package is.
 func TestClonePathRecUnknown(t *testing.T) {
 	v := &stubVal{n: 7}
 	if got := clonePathRec(v, []string{"x"}, false); got != Val(v) {
@@ -88,29 +87,8 @@ func TestRefDegenerateEmptySegments(t *testing.T) {
 	}
 }
 
-func TestFuncNoArgGuardsViaAPI(t *testing.T) {
+func TestFuncNoArgFormsViaAPI(t *testing.T) {
 	ctx := &Ctx{root: newMap()}
-	for _, tc := range []struct{ name, why string }{
-		{"copy", "invalid-arg"},
-		{"pref", "arg"},
-		{"type", "arg"},
-		{"hide", "arg"},
-		{"move", "arg"},
-		{"upper", "arg"},
-		{"lower", "arg"},
-	} {
-		f := newFunc(tc.name, nil)
-		out := f.resolve(ctx, nil, nil)
-		n, ok := out.(*NilVal)
-		if !ok {
-			t.Fatalf("%s: want nil, got %T", tc.name, out)
-		}
-		if n.why != tc.why {
-			t.Fatalf("%s: why = %q, want %q", tc.name, n.why, tc.why)
-		}
-	}
-
-	// close() and open() with no argument are seals, not refusals.
 	for _, tc := range []struct {
 		name   string
 		closed bool
@@ -122,8 +100,6 @@ func TestFuncNoArgGuardsViaAPI(t *testing.T) {
 		}
 	}
 
-	// path with no argument is the path KIND now
-	// (sketch/PATHS.0.md), not a missing-argument refusal.
 	pf := newFunc("path", nil)
 	if k, ok := pf.resolve(ctx, nil, nil).(*ScalarKindVal); !ok || KindPath != k.kind {
 		t.Fatalf("path: want the path kind, got %T", pf.resolve(ctx, nil, nil))
@@ -143,15 +119,5 @@ func TestKeyFuncDriverDeeper(t *testing.T) {
 	sv, ok := out.(*ScalarVal)
 	if !ok || "a" != sv.peg {
 		t.Fatalf("key() at a deeper driver must answer the driver's path, got %v", out)
-	}
-}
-
-func TestUpperLowerKindDefaultArm(t *testing.T) {
-	ctx := &Ctx{root: newMap()}
-	barg := newScalar(KindBoolean, true)
-	f := newFunc("upper", []Val{barg})
-	out := upperLower(ctx, f, []Val{barg}, true)
-	if nv, ok := out.(*NilVal); !ok || "invalid-arg" != nv.why || Val(f) != nv.primary {
-		t.Fatalf("boolean operand: %v", out)
 	}
 }

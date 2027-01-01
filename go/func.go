@@ -86,7 +86,7 @@ func openWrap(ctx *Ctx, base []string, v Val, waits bool) Val {
 	if !ok || !wrapsBag(f, waits) {
 		return v
 	}
-	return f.resolve(ctx, base, append([]Val{openWrap(ctx, base, f.peg[0], waits)}, f.peg[1:]...))
+	return f.answer(ctx, base, append([]Val{openWrap(ctx, base, f.peg[0], waits)}, f.peg[1:]...))
 }
 
 // placesResult names the calls whose answer TypeScript's `place` stamps
@@ -560,7 +560,7 @@ func (f *FuncVal) Unify(peer Val, ctx *Ctx) Val {
 			templates, refused := emitTemplates(table)
 			if nil != refused {
 				// A table that a path or a name reads may be one still to be made.
-				ready = 2 > len(f.peg) || !isRef(f.peg[1]) || DONE == table.Dc() || ctx.still
+				ready = !isRef(f.peg[1]) || DONE == table.Dc() || ctx.still
 			} else {
 				ready = !slices.ContainsFunc(templates, func(t emitTemplate) bool {
 					return awaitsCall(ctx, t.match, base, base)
@@ -568,7 +568,10 @@ func (f *FuncVal) Unify(peer Val, ctx *Ctx) Val {
 			}
 		}
 		if ready && "pack" == f.name {
-			f.packed = packMembers(ctx, f.peg, base)
+			f.packed = &packRead{}
+			if data, ok := slotReads("pack", 0, f.peg[0]); ok {
+				f.packed = packMembers(ctx, f, data, argAt(f.peg, 2), base)
+			}
 			ready = nil != f.packed
 		}
 
@@ -689,15 +692,7 @@ func (f *FuncVal) Unify(peer Val, ctx *Ctx) Val {
 			result = w
 		}
 		if nil == result {
-			result = sigRefuse(ctx, f, newpeg, false)
-		}
-		if nil == result {
-			result = placed(f, newpeg, f.resolve(ctx, base, newpeg))
-			if Val(f) != result && !result.Nil() {
-				if refused := sigRefuse(ctx, f, newpeg, true); nil != refused {
-					result = refused
-				}
-			}
+			result = f.answer(ctx, base, newpeg)
 		}
 		// A call that finds as it's made that it still has to wait answers itself.
 		if Val(f) == result {
@@ -817,19 +812,26 @@ func pathEq(a, b []string) bool {
 	return true
 }
 
+// answer is the one way into a function's own code: its arguments are read
+// by value first, and what the call itself holds stays as it was driven.
+func (f *FuncVal) answer(ctx *Ctx, base []string, args []Val) Val {
+	read, refused := sigArgs(ctx, f, args)
+	if nil != refused {
+		return refused
+	}
+	return placed(f, read, f.resolve(ctx, base, read))
+}
+
 // resolve dispatches to the named function's implementation. base is
 // the location the func is being driven at (see Unify) — resolution
 // clones re-path to it, mirroring the ctx-path clones in TS.
 func (f *FuncVal) resolve(ctx *Ctx, base []string, args []Val) Val {
 	switch f.name {
 	case "upper":
-		return upperLower(ctx, f, args, true)
+		return upperLower(ctx, args, true)
 	case "lower":
-		return upperLower(ctx, f, args, false)
+		return upperLower(ctx, args, false)
 	case "copy":
-		if len(args) == 0 {
-			return makeNilErr(ctx, "invalid-arg", f, nil)
-		}
 		return plainCopy(clonePath(args[0], cp(base)), false)
 	case "key":
 		return keyFunc(ctx, f, base)
@@ -838,14 +840,11 @@ func (f *FuncVal) resolve(ctx *Ctx, base []string, args []Val) Val {
 	case "pack":
 		return packFunc(ctx, f, base, args)
 	case "each":
-		return eachFunc(ctx, f, base, args)
+		return eachFunc(ctx, base, args)
 	case "apply":
-		if len(args) < 2 { //coverage:ignore arity {2,2} is refused at parse
-			return makeNilErr(ctx, "invalid-arg", f, nil)
-		}
 		return applyFunc(base, args)
 	case "filter":
-		return filterFunc(ctx, f, base, args)
+		return filterFunc(ctx, base, args)
 	case "outer":
 		return outerFunc(ctx, f, args)
 	case "match":
@@ -865,40 +864,18 @@ func (f *FuncVal) resolve(ctx *Ctx, base []string, args []Val) Val {
 	case "split":
 		return splitFunc(ctx, f, base, args)
 	case "add", "sub", "mul", "div", "mod", "rem":
-		// resolve is only reached once every argument has settled, so
-		// arith may name a bad operand rather than waiting for it.
-		if len(args) < 2 { //coverage:ignore arity {2,2} is refused at parse
-			return makeNilErr(ctx, "invalid-arg", f, nil)
-		}
 		return arith(ctx, f.name, f, args[0], args[1])
 	case "sum", "least", "greatest":
-		if len(args) < 1 { //coverage:ignore arity {1,1} is refused at parse
-			// UNREACHABLE, and kept for the reason the arithmetic guard
-			// above is: without it the index would PANIC rather than
-			// report.
-			return makeNilErr(ctx, "invalid-arg", f, nil)
-		}
 		return aggregate(ctx, f.name, f, base, args[0])
 	case "pick":
-		if len(args) < 2 { //coverage:ignore arity {2,2} is refused at parse
-			// UNREACHABLE, and kept for the reason the guards above are.
-			return makeNilErr(ctx, "invalid-arg", f, nil)
-		}
 		return project(ctx, f, base, args[0], args[1])
 	case "at":
 		return atFunc(ctx, f, base, args)
 	case "range":
 		return rangeFunc(ctx, f, base, args)
 	case "maybe":
-		if len(args) < 1 { //coverage:ignore arity {1,1} is refused at parse
-			return makeNilErr(ctx, "invalid-arg", f, nil)
-		}
 		return forgive(ctx, f, base, args[0])
 	case "sort":
-		if len(args) < 1 { //coverage:ignore arity {1,3} is refused at parse
-			// UNREACHABLE, and kept for the reason the guards above are.
-			return makeNilErr(ctx, "invalid-arg", f, nil)
-		}
 		return order(ctx, f, base, args[0], argAt(args, 1), argAt(args, 2))
 	case "nom":
 		return nomFunc(ctx, f, args)
@@ -908,36 +885,14 @@ func (f *FuncVal) resolve(ctx *Ctx, base []string, args []Val) Val {
 		"slot", "inject", "copyfiles", "listitems":
 		return cmpFunc(ctx, f, args)
 	case "abnf":
-		if len(args) < 1 { //coverage:ignore arity is refused at parse
-			return makeNilErr(ctx, "invalid-arg", f, nil)
-		}
 		return grammarSource(ctx, f, args[0])
 	case "parse":
-		if len(args) < 2 { //coverage:ignore the 1-arg form returns from Unify
-			return makeNilErr(ctx, "invalid-arg", f, nil)
-		}
 		return applyGrammar(ctx, f, args[0], args[1])
 	case "join":
-		if len(args) < 1 { //coverage:ignore arity {1,2} is refused at parse
-			// UNREACHABLE, and kept for the reason the guards above are.
-			return makeNilErr(ctx, "invalid-arg", f, nil)
-		}
-		// The separator is nil when the call wrote only the bag, which
-		// is what makes join(coll) concatenation.
-		var sep Val
-		if 1 < len(args) {
-			sep = args[1]
-		}
-		return joinBag(ctx, f, base, args[0], sep)
+		return joinBag(ctx, f, base, args[0], argAt(args, 1))
 	case "pref":
-		if len(args) == 0 {
-			return makeNilErr(ctx, "arg", f, nil)
-		}
 		return walkPref(clonePath(args[0], cp(base)), f.site)
 	case "type":
-		if len(args) == 0 {
-			return makeNilErr(ctx, "arg", f, nil)
-		}
 		if args[0].Nil() {
 			return args[0]
 		}
@@ -945,9 +900,6 @@ func (f *FuncVal) resolve(ctx *Ctx, base []string, args []Val) Val {
 		setMarks(out, true, false)
 		return out
 	case "hide":
-		if len(args) == 0 {
-			return makeNilErr(ctx, "arg", f, nil)
-		}
 		if args[0].Nil() {
 			return args[0]
 		}
@@ -966,33 +918,22 @@ func (f *FuncVal) resolve(ctx *Ctx, base []string, args []Val) Val {
 			k.path = f.path
 			return k
 		}
-		if sv, ok := args[0].(*ScalarVal); ok {
-			if KindPath == sv.kind {
-				return sv
-			}
-			if KindString == sv.kind {
-				str, _ := sv.peg.(string)
-				str = textAddress(str)
-				if _, aok := parseAddress(str); !aok {
-					return makeNilErr(ctx, "path_address", f, args[0])
-				}
-				pv := newPath(str)
-				pv.site.sp, pv.site.spu, pv.site.url = f.site.sp, f.site.spu, f.site.url
-				pv.site.src = f.site.src
-				return pv
-			}
-		}
-		if args[0].Nil() {
+		str, isText := funcText(args[0])
+		if !isText {
 			return args[0]
 		}
-		return makeNilErr(ctx, "invalid-arg", f, nil)
+		str = textAddress(str)
+		if _, aok := parseAddress(str); !aok {
+			return makeNilErr(ctx, "path_address", f, args[0])
+		}
+		pv := newPath(str)
+		pv.site.sp, pv.site.spu, pv.site.url = f.site.sp, f.site.spu, f.site.url
+		pv.site.src = f.site.src
+		return pv
 	case "deprecate":
 		// G3 phase 4: unification-transparent — the result IS the
 		// argument, with the record riding it (base.deprec). A nil
 		// argument is returned unchanged (refusal over corruption, D7).
-		if len(args) == 0 {
-			return makeNilErr(ctx, "arg", f, nil)
-		}
 		if args[0].Nil() {
 			return args[0]
 		}
@@ -1023,13 +964,7 @@ func (f *FuncVal) resolve(ctx *Ctx, base []string, args []Val) Val {
 		}
 		rec, ok := identRecord(args[1])
 		if !ok {
-			return makeNilErrFull(ctx, "func_arg", f, args[1], "", map[string]string{
-				"func": "ident",
-				"sig":  renderSig(funcSig["ident"]),
-				"arg":  "r",
-				"argn": "2",
-				"got":  args[1].Canon(),
-			})
+			return argRefusal(ctx, f, 1, args[1])
 		}
 		out := clonePath(args[0], cp(base))
 		out.setIdentRec(unionRiders(valCanon, out.identRec(), rec))
@@ -1037,33 +972,21 @@ func (f *FuncVal) resolve(ctx *Ctx, base []string, args []Val) Val {
 	case "gen":
 		// `any` carrying the record, which every meet takes to its
 		// result. No option is no record, and a string is the form.
-		if args[0].Nil() {
-			return args[0]
+		rec, isMap := args[0].(*MapVal)
+		if !isMap {
+			rec = newMap()
+			rec.set("form", newString(textPeg(args[0])))
+			liftAt(args[0].vpath(), args[0], rec)
 		}
-		spec := args[0]
-		if sv, ok := spec.(*ScalarVal); ok && KindString == sv.kind {
-			form := newMap()
-			form.set("form", newString(sv.peg.(string)))
-			spec = liftAt(sv.vpath(), sv, form)
+		if text, ok := rec.peg["custom"].(*ScalarVal); ok && nil != text.refusedIn {
+			n := *text.refusedIn.nil
+			n.path = append(append(cp(f.path), "custom"), text.refusedIn.path...)
+			n.ownPlace = true
+			ctx.adderr(&n)
+			return &n
 		}
-		rec, isMap := spec.(*MapVal)
-		if isMap {
-			if text, ok := rec.peg["custom"].(*ScalarVal); ok && nil != text.refusedIn {
-				n := *text.refusedIn.nil
-				n.path = append(append(cp(f.path), "custom"), text.refusedIn.path...)
-				n.ownPlace = true
-				ctx.adderr(&n)
-				return &n
-			}
-		}
-		if !isMap || !isData(rec) {
-			return makeNilErrFull(ctx, "func_arg", f, args[0], "", map[string]string{
-				"func": "gen",
-				"sig":  renderSig(funcSig["gen"]),
-				"arg":  "spec",
-				"argn": "1",
-				"got":  args[0].Canon(),
-			})
+		if !isData(rec) {
+			return argRefusal(ctx, f, 0, args[0])
 		}
 		out := top()
 		if 0 < len(rec.keys) {
@@ -1083,13 +1006,7 @@ func (f *FuncVal) resolve(ctx *Ctx, base []string, args []Val) Val {
 		for i, r := range args[1:] {
 			rec, ok := metaRecord(r)
 			if !ok {
-				return makeNilErrFull(ctx, "func_arg", f, r, "", map[string]string{
-					"func": "meta",
-					"sig":  renderSig(funcSig["meta"]),
-					"arg":  "r",
-					"argn": itoa(i + 2),
-					"got":  r.Canon(),
-				})
+				return argRefusal(ctx, f, i+1, r)
 			}
 			recs = append(recs, rec)
 		}
@@ -1104,12 +1021,8 @@ func (f *FuncVal) resolve(ctx *Ctx, base []string, args []Val) Val {
 			// The mirroring predicate is a NAME -- D-1, spelled bare
 			// or quoted. A relation is a vocabulary term, not an
 			// address.
-			var ok bool
-			invname, ok = predicateName(unpref(args[0]))
-			if !ok {
-				if namesKind("inverse", 0, unpref(args[0])) {
-					return makeNilErr(ctx, "name_kind", f, unpref(args[0]))
-				}
+			invname = textPeg(args[0])
+			if !predicateNameOK(invname) {
 				return makeNilErrFull(ctx, "inverse_name", f, nil, "inverse", nil)
 			}
 		}
@@ -1136,9 +1049,6 @@ func (f *FuncVal) resolve(ctx *Ctx, base []string, args []Val) Val {
 	case "super":
 		return superOf(cp(base), args[0])
 	case "move":
-		if len(args) == 0 {
-			return makeNilErr(ctx, "arg", f, nil)
-		}
 		// What is moved away is the value a path names, a rider, a mark or a seal around the path read through.
 		src := instanceClone(args[0], cp(base))
 		named := src
@@ -1346,43 +1256,23 @@ func caseRange(text string, start, length int, up bool) string {
 // argument (they are optional); ok is false when the value is there but
 // is not an integer index.
 func rangeArg(args []Val, i int) (n int, present bool, ok bool) {
-	if i >= len(args) || args[i] == nil {
+	if len(args) <= i {
 		return 0, false, true
 	}
-	// ONE REFUSAL for every way an argument can fail to be an index: not
-	// a scalar at all (a choice reaches here, the signature gate
-	// having nothing to check), a scalar of another kind, or a
-	// biginteger too large to be a position in a string.
-	if sv, isScalar := unpref(args[i]).(*ScalarVal); isScalar {
-		switch sv.kind {
-		case KindInteger:
-			return int(sv.peg.(int64)), true, true
-		case KindBigInteger:
-			if bi := sv.peg.(*big.Int); bi.IsInt64() {
-				return int(bi.Int64()), true, true
-			}
-		}
-	}
-	return 0, true, false
+	at := scalarBigInt(args[i].(*ScalarVal))
+	return int(at.Int64()), true, at.IsInt64()
 }
 
-// An argument that is no text or number refuses the call, as written.
-func upperLower(ctx *Ctx, f *FuncVal, args []Val, up bool) Val {
-	if len(args) == 0 {
-		return makeNilErr(ctx, "arg", nil, nil)
-	}
-	sv, ok := unpref(args[0]).(*ScalarVal)
+func upperLower(ctx *Ctx, args []Val, up bool) Val {
+	sv := args[0].(*ScalarVal)
 	// THE RANGE (caseSpan/caseRange above). Refused on a NUMBER, where a
 	// run of characters means nothing -- the numeric arm below is a
 	// ceiling or a floor, not a case mapping.
 	start, hasStart, startOK := rangeArg(args, 1)
 	length, hasLen, lenOK := rangeArg(args, 2)
 	ranged := hasStart || hasLen
-	if ranged && (!startOK || !lenOK || !ok || sv.kind != KindString) {
+	if ranged && (!startOK || !lenOK || sv.kind != KindString) {
 		return makeNilErr(ctx, "invalid-arg", args[0], nil)
-	}
-	if !ok {
-		return makeNilErr(ctx, "invalid-arg", f, nil)
 	}
 	if !hasLen {
 		length = -1
@@ -1411,13 +1301,11 @@ func upperLower(ctx *Ctx, f *FuncVal, args []Val, up bool) Val {
 		// An exact integer is its own ceiling and floor, rebuilt so that
 		// the result has its own peg, as every other branch's does.
 		return newBigInteger(new(big.Int).Set(sv.peg.(*big.Int)))
-	case KindBigDecimal:
-		// Exact ceiling/floor by coefficient arithmetic (D6) — no
-		// float64 goes near it — keeping the argument's BIGDECIMAL kind
-		// (R5), so upper(0d1.1) is `0d2.0` and not `0d2`.
-		return newBigDecimal(sv.peg.(*Decimal).ceilFloor(up))
 	}
-	return makeNilErr(ctx, "invalid-arg", f, nil)
+	// Exact ceiling/floor by coefficient arithmetic (D6) — no
+	// float64 goes near it — keeping the argument's BIGDECIMAL kind
+	// (R5), so upper(0d1.1) is `0d2.0` and not `0d2`.
+	return newBigDecimal(sv.peg.(*Decimal).ceilFloor(up))
 }
 
 func setClosed(ctx *Ctx, f *FuncVal, args []Val, closed bool) Val {
@@ -1449,23 +1337,14 @@ func levelRead(f *FuncVal, base []string) ([]string, int, bool) {
 	move := 1
 	if len(f.peg) > 0 {
 		sv, ok := f.peg[0].(*ScalarVal)
-		if !ok {
+		if !ok || (KindInteger != sv.kind && KindBigInteger != sv.kind) {
 			return nil, 0, false
 		}
-		switch sv.kind {
-		case KindInteger:
-			move = int(sv.peg.(int64))
-		case KindBigInteger:
-			// A level far outside the path simply misses, whatever its kind, so one
-			// that does not fit an int is clamped to something as far out.
-			b := sv.peg.(*big.Int)
-			if b.IsInt64() {
-				move = int(b.Int64())
-			} else {
-				move = -1
-			}
-		default:
-			return nil, 0, false
+		// A level far outside the path simply misses, whatever its kind, so one
+		// that does not fit an int is clamped to something as far out.
+		move = -1
+		if b := scalarBigInt(sv); b.IsInt64() {
+			move = int(b.Int64())
 		}
 	}
 	here := f.path

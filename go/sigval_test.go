@@ -188,27 +188,26 @@ func TestSigComparisonIsTheTrial(t *testing.T) {
 
 func TestSigArmsAreClassified(t *testing.T) {
 	cases := []struct {
-		text       string
-		arms       []string
-		top        bool
-		scalarOnly bool
+		text string
+		arms []string
+		top  bool
 	}{
-		{"any", []string{"top"}, true, false},
-		{"any|string", []string{"top", "scalar"}, true, false},
-		{"string & empty()", []string{"scalar"}, false, true},
-		{"path", []string{"scalar"}, false, true},
-		{"number|semver", []string{"scalar", "scalar"}, false, true},
-		{"map|list", []string{"map", "list"}, false, false},
-		{"string|map", []string{"scalar", "map"}, false, false},
-		{"number|constraint", []string{"scalar", "constraint"}, false, false},
-		{"integer & min(0)", []string{"other"}, false, true},
-		{"(integer|biginteger) & min(0)", []string{"other", "other"}, false, true},
-		{`"asc" | "desc"`, []string{"other", "other"}, false, true},
-		{"empty()", []string{"other"}, false, true},
-		{"constraint", []string{"constraint"}, false, false},
-		{"string & len(2)", []string{"other"}, false, true},
-		{`boolean & must(true, "m")`, []string{"other"}, false, true},
-		{`1 | null | (map | "a")`, []string{"other", "other", "map", "other"}, false, false},
+		{"any", []string{"top"}, true},
+		{"any|string", []string{"top", "scalar"}, true},
+		{"string & empty()", []string{"scalar"}, false},
+		{"path", []string{"scalar"}, false},
+		{"number|semver", []string{"scalar", "scalar"}, false},
+		{"map|list", []string{"map", "list"}, false},
+		{"string|map", []string{"scalar", "map"}, false},
+		{"number|constraint", []string{"scalar", "constraint"}, false},
+		{"integer & min(0)", []string{"other"}, false},
+		{"(integer|biginteger) & min(0)", []string{"other", "other"}, false},
+		{`"asc" | "desc"`, []string{"other", "other"}, false},
+		{"empty()", []string{"other"}, false},
+		{"constraint", []string{"constraint"}, false},
+		{"string & len(2)", []string{"other"}, false},
+		{`boolean & must(true, "m")`, []string{"other"}, false},
+		{`1 | null | (map | "a")`, []string{"other", "other", "map", "other"}, false},
 	}
 	for _, c := range cases {
 		decl := sigValue(c.text)
@@ -216,8 +215,8 @@ func TestSigArmsAreClassified(t *testing.T) {
 		for _, a := range decl.arms {
 			kinds = append(kinds, a.kind)
 		}
-		if !slices.Equal(kinds, c.arms) || decl.top != c.top || decl.scalarOnly != c.scalarOnly {
-			t.Errorf("%s: %v top %v scalarOnly %v", c.text, kinds, decl.top, decl.scalarOnly)
+		if !slices.Equal(kinds, c.arms) || decl.top != c.top {
+			t.Errorf("%s: %v top %v", c.text, kinds, decl.top)
 		}
 		if decl != sigValue(c.text) {
 			t.Errorf("%s is made again", c.text)

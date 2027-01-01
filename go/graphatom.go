@@ -34,21 +34,6 @@ func predicateNameOK(s string) bool {
 	return true
 }
 
-func predicateName(v Val) (string, bool) {
-	sv, ok := v.(*ScalarVal)
-	if !ok || KindString != sv.kind {
-		return "", false
-	}
-	s, ok := sv.peg.(string)
-	if !ok { //coverage:ignore a string-kind scalar always holds a string
-		return "", false
-	}
-	if !predicateNameOK(s) {
-		return "", false
-	}
-	return s, true
-}
-
 func newGraphAtom(d *declRecord) *GraphAtomVal {
 	g := &GraphAtomVal{}
 	g.site.sp = unsited

@@ -11,42 +11,38 @@ import (
 )
 
 // packRead is what a pack reads before it fires: each member under the
-// key its child takes, the code naming what is wrong, or the refusal
-// its key template answered.
+// key its child takes, whether one has none, or the refusal of what its
+// key template answered.
 type packRead struct {
 	members []member
-	code    string
+	keyless bool
 	refused Val
 }
 
-// packMembers reads the members of a pack's data, nil while its key
-// template waits. For a list without one the strings themselves are the
+// packMembers reads the members of a pack's data, a map or a list, nil
+// while its key template waits. Without one, a list's own strings are the
 // keys: keys are DATA, never position, or reordering the list would
 // churn every generated child (the Terraform `count` lesson).
-func packMembers(ctx *Ctx, args []Val, base []string) *packRead {
+func packMembers(ctx *Ctx, f *FuncVal, data, k Val, base []string) *packRead {
 	// The candidates are the bag's MEMBERS -- what generation would
 	// emit (members.go, BUGS.md §79) -- so a hidden key, or a hidden
 	// name in a list of names, packs nothing.
-	data := args[0]
-	if !isBag(data) {
-		return &packRead{code: "pack_data"}
-	}
 	members := bagMembers(data, ctx)
-	if 3 == len(args) {
+	if nil != k {
 		out := make([]member, 0, len(members))
 		for _, m := range members {
-			read := readKey(ctx, args[2], m.val, append(cp(base), m.key))
+			read := readKey(ctx, k, m.val, append(cp(base), m.key))
 			if DONE != read.Dc() {
 				return nil
 			}
-			if read.Nil() {
-				return &packRead{refused: read}
+			if isAbsent(read) {
+				return &packRead{keyless: true}
 			}
-			name, ok := nameOf(unpref(read))
+			name, ok := slotReads("pack", 2, read)
 			if !ok {
-				return &packRead{code: "pack_key"}
+				return &packRead{refused: argRefusal(ctx, f, 2, read)}
 			}
-			out = append(out, member{key: name, val: m.val})
+			out = append(out, member{key: textPeg(name), val: m.val})
 		}
 		return &packRead{members: out}
 	}
@@ -55,22 +51,13 @@ func packMembers(ctx *Ctx, args []Val, base []string) *packRead {
 	}
 	out := make([]member, 0, len(members))
 	for _, m := range members {
-		name, ok := nameOf(unpref(m.val))
+		name, ok := callText(m.val)
 		if !ok {
-			return &packRead{code: "pack_key"}
+			return &packRead{keyless: true}
 		}
 		out = append(out, member{key: name, val: m.val})
 	}
 	return &packRead{members: out}
-}
-
-func nameOf(v Val) (string, bool) {
-	sv, ok := v.(*ScalarVal)
-	if !ok || KindString != sv.kind {
-		return "", false
-	}
-	s, _ := sv.peg.(string)
-	return s, true
 }
 
 // readKey reads the key template for one member where it stands, run to a
@@ -107,17 +94,10 @@ func readKey(ctx *Ctx, k, m Val, slot []string) Val {
 	return out
 }
 
-func bagValues(data Val, ctx *Ctx) ([]Val, bool) {
-	if !isBag(data) {
-		return nil, false
-	}
-	return memberVals(data, ctx), true
-}
-
 func packFunc(ctx *Ctx, f *FuncVal, base []string, args []Val) Val {
 	read := f.packed
-	if "" != read.code {
-		return makeNilErr(ctx, read.code, f, nil)
+	if read.keyless {
+		return makeNilErr(ctx, "pack_key", f, nil)
 	}
 	if nil != read.refused {
 		return read.refused
@@ -317,15 +297,8 @@ func awaitsCall(ctx *Ctx, v Val, own, at []string) bool {
 	return found
 }
 
-func filterFunc(ctx *Ctx, f *FuncVal, base []string, args []Val) Val {
-	var data Val = top()
-	if 0 < len(args) {
-		data = args[0]
-	}
-	var cond Val = top()
-	if 1 < len(args) {
-		cond = args[1]
-	}
+func filterFunc(ctx *Ctx, base []string, args []Val) Val {
+	data, cond := args[0], args[1]
 
 	keeps := func(child Val, slot []string) bool {
 		ctx.slot = slot
@@ -387,8 +360,7 @@ func filterFunc(ctx *Ctx, f *FuncVal, base []string, args []Val) Val {
 	// The candidates are the bag's MEMBERS -- what generation would
 	// emit (members.go, BUGS.md §79) -- so a hidden child is never
 	// selected into the result.
-	switch data.(type) {
-	case *MapVal:
+	if _, isMap := data.(*MapVal); isMap {
 		ctx.holds(base, true)
 		out := newMap()
 		for _, m := range bagMembers(data, ctx) {
@@ -400,21 +372,18 @@ func filterFunc(ctx *Ctx, f *FuncVal, base []string, args []Val) Val {
 		}
 		out.setvpath(cp(base))
 		return out
-	case *ListVal:
-		ctx.holds(base, false)
-		elems := []Val{}
-		for _, m := range bagMembers(data, ctx) {
-			islot := append(cp(base), itoa(len(elems)))
-			if keeps(m.val, islot) {
-				elems = append(elems, clonePath(m.val, islot))
-			}
-		}
-		out := newList(elems)
-		out.setvpath(cp(base))
-		return out
 	}
-
-	return makeNilErr(ctx, "filter_data", f, nil)
+	ctx.holds(base, false)
+	elems := []Val{}
+	for _, m := range bagMembers(data, ctx) {
+		islot := append(cp(base), itoa(len(elems)))
+		if keeps(m.val, islot) {
+			elems = append(elems, clonePath(m.val, islot))
+		}
+	}
+	out := newList(elems)
+	out.setvpath(cp(base))
+	return out
 }
 
 // matchHasDefault reports whether the last argument is a trailing
@@ -727,7 +696,7 @@ func matchSettledOn(ctx *Ctx, f *FuncVal) (taken Val, settled bool) {
 	slot := ctx.slot
 	inTrial(ctx, func() {
 		if settled = matchDrive(ctx, m, m.path, nil); settled {
-			taken = instanceClone(matchFunc(ctx, m, m.path, m.peg), m.path)
+			taken = instanceClone(m.answer(ctx, m.path, m.peg), m.path)
 		}
 	})
 	ctx.slot = slot
@@ -889,10 +858,11 @@ type emitLit struct {
 }
 
 // emitRefusal names what is wrong with a table, with the detail the
-// message carries.
+// message carries, or the table that is none.
 type emitRefusal struct {
 	code    string
 	details map[string]string
+	table   Val
 }
 
 // emitWaits: a piece or a replacement reads a call still to be made.
@@ -909,33 +879,33 @@ type emitPair struct {
 // named table (see the TS tableTemplates comment) and its own table is
 // the table. A reference has been followed by emitFunc before this.
 func emitTemplates(table Val) ([]emitTemplate, *emitRefusal) {
-	switch t := table.(type) {
-	case *FuncVal:
-		if "emit" == t.name && 1 < len(t.peg) {
-			return emitTemplates(t.peg[1])
-		}
-	case *MapVal:
+	if t, ok := table.(*FuncVal); ok && "emit" == t.name {
+		return emitTemplates(t.peg[1])
+	}
+	read, ok := slotReads("emit", 1, table)
+	if !ok {
+		return nil, &emitRefusal{table: table}
+	}
+	if t, isMap := read.(*MapVal); isMap {
 		one, bad := oneEmitTemplate(t, 0)
 		if nil != bad {
 			return nil, bad
 		}
 		return []emitTemplate{one}, nil
-	case *ListVal:
-		out := make([]emitTemplate, 0, len(t.peg))
-		for _, el := range t.peg {
-			m, ok := el.(*MapVal)
-			if !ok {
-				return nil, &emitRefusal{code: "emit_template"}
-			}
-			one, bad := oneEmitTemplate(m, len(out))
-			if nil != bad {
-				return nil, bad
-			}
-			out = append(out, one)
-		}
-		return out, nil
 	}
-	return nil, &emitRefusal{code: "emit_table"}
+	out := []emitTemplate{}
+	for _, el := range read.(*ListVal).peg {
+		m, ok := el.(*MapVal)
+		if !ok {
+			return nil, &emitRefusal{code: "emit_template"}
+		}
+		one, bad := oneEmitTemplate(m, len(out))
+		if nil != bad {
+			return nil, bad
+		}
+		out = append(out, one)
+	}
+	return out, nil
 }
 
 func oneEmitTemplate(m *MapVal, idx int) (emitTemplate, *emitRefusal) {
@@ -1006,8 +976,8 @@ func emitCheckReplace(replace *MapVal, lits []emitLit) *emitRefusal {
 	for _, a := range keys {
 		for _, b := range keys {
 			if a != b && strings.Contains(b, a) {
-				return &emitRefusal{"replace_overlap",
-					map[string]string{"key": emitQuote(a), "other": emitQuote(b)}}
+				return &emitRefusal{code: "replace_overlap",
+					details: map[string]string{"key": emitQuote(a), "other": emitQuote(b)}}
 			}
 		}
 	}
@@ -1020,7 +990,7 @@ func emitCheckReplace(replace *MapVal, lits []emitLit) *emitRefusal {
 			}
 		}
 		if !held {
-			return &emitRefusal{"replace_unused", map[string]string{"key": emitQuote(k)}}
+			return &emitRefusal{code: "replace_unused", details: map[string]string{"key": emitQuote(k)}}
 		}
 	}
 	return nil
@@ -1035,6 +1005,9 @@ func emitQuote(s string) string {
 // emitRefuse is the located error for a refusal, with the message's
 // details when the refusal carries them.
 func emitRefuse(ctx *Ctx, f *FuncVal, r *emitRefusal) Val {
+	if nil != r.table {
+		return argRefusal(ctx, f, 1, r.table)
+	}
 	if nil == r.details {
 		return makeNilErr(ctx, r.code, f, nil)
 	}
@@ -1252,10 +1225,7 @@ func emitSplice(v Val, out []Val) []Val {
 }
 
 func emitTable(ctx *Ctx, args []Val, base []string) Val {
-	var table Val
-	if 1 < len(args) {
-		table = args[1]
-	}
+	table := args[1]
 	// A table a name holds is read as it is written, as one written in place is.
 	if rv, ok := table.(*RefVal); ok {
 		ctx.slot = base
@@ -1273,13 +1243,7 @@ func emitTable(ctx *Ctx, args []Val, base []string) Val {
 }
 
 func emitFunc(ctx *Ctx, f *FuncVal, base []string, args []Val) Val {
-	var sel Val = top()
-	if 0 < len(args) {
-		sel = args[0]
-	}
-	if !isBag(sel) {
-		return makeNilErr(ctx, "emit_data", f, nil)
-	}
+	sel := args[0]
 	nodes := bagMembers(sel, ctx)
 	ctx.holds(base, false)
 
@@ -1498,8 +1462,8 @@ func emitReplacements(ctx *Ctx, base []string, node Val, tmpl emitTemplate,
 			return nil, emitWaits
 		}
 		if !ok {
-			return nil, &emitRefusal{"replace_value",
-				map[string]string{"key": emitQuote(k), "value": v.Canon()}}
+			return nil, &emitRefusal{code: "replace_value",
+				details: map[string]string{"key": emitQuote(k), "value": v.Canon()}}
 		}
 		if "none" != tmpl.esc {
 			text = escapeText(text, tmpl.esc)
@@ -1567,21 +1531,9 @@ func applyFunc(base []string, args []Val) Val {
 	return fillPlace(inst, args[0])
 }
 
-func eachFunc(ctx *Ctx, f *FuncVal, base []string, args []Val) Val {
-	var data Val = top()
-	if 0 < len(args) {
-		data = args[0]
-	}
-	vals, ok := bagValues(data, ctx)
-	if !ok {
-		return makeNilErr(ctx, "each_data", f, nil)
-	}
+func eachFunc(ctx *Ctx, base []string, args []Val) Val {
+	vals, tmpl := memberVals(args[0], ctx), args[1]
 	ctx.holds(base, false)
-
-	var tmpl Val = top()
-	if 1 < len(args) {
-		tmpl = args[1]
-	}
 
 	elems := make([]Val, 0, len(vals))
 	for i, v := range vals {

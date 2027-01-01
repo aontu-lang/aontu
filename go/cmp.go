@@ -173,36 +173,12 @@ func cmpFlatten(def cmpDef, list []Val, out *[]Val) Val {
 
 func cmpFunc(ctx *Ctx, f *FuncVal, args []Val) Val {
 	def := cmpDefs[f.name]
-	leaf := 0 == len(def.children)
-
-	low := 0
-	if def.req {
-		low = 1
-	}
-	high := 2
-	if leaf {
-		high = 1
-	}
-	if len(args) < low || len(args) > high { //coverage:ignore each component declares its arity; a bad count is refused at parse
-		return makeNilErrFull(ctx, "invalid-arg", f, nil, "arity", nil)
-	}
-
-	var props *MapVal
-	switch {
-	case 0 == len(args):
-		props = newMap()
-	default:
-		spec := unpref(args[0])
-		if _, ok := stringPeg(spec); ok {
-			if "" == def.text {
-				return makeNilErrFull(ctx, "invalid-arg", f, spec, "spec", nil)
-			}
-			props = newMap()
-			props.set(def.text, spec)
-		} else if m, ok := spec.(*MapVal); ok {
+	props := newMap()
+	if 0 < len(args) {
+		if m, ok := args[0].(*MapVal); ok {
 			props = m
 		} else {
-			return makeNilErrFull(ctx, "invalid-arg", f, spec, "spec", nil)
+			props.set(def.text, args[0])
 		}
 	}
 
@@ -231,9 +207,7 @@ func cmpFunc(ctx *Ctx, f *FuncVal, args []Val) Val {
 		}
 	}
 
-	// A bag prop is required and must be a list: `listitems` with no
-	// `item` renders nothing, silently, which is the failure a data
-	// path must not have.
+	// `listitems` with no `item` would render nothing, silently.
 	if "" != def.bag {
 		if _, ok := props.peg[def.bag].(*ListVal); !ok {
 			return makeNilErrFull(ctx, "invalid-arg", f, props, def.bag, nil)
@@ -242,15 +216,7 @@ func cmpFunc(ctx *Ctx, f *FuncVal, args []Val) Val {
 
 	kids := []Val{}
 	if 1 < len(args) {
-		// A child that already failed carries its own error.
-		if n, isNil := args[1].(*NilVal); isNil {
-			return n
-		}
-		list, ok := args[1].(*ListVal)
-		if !ok {
-			return makeNilErrFull(ctx, "invalid-arg", f, args[1], "children", nil)
-		}
-		if bad := cmpFlatten(def, list.peg, &kids); nil != bad {
+		if bad := cmpFlatten(def, args[1].(*ListVal).peg, &kids); nil != bad {
 			if n, isNil := bad.(*NilVal); isNil {
 				return n
 			}

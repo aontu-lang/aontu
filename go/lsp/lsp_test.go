@@ -648,10 +648,10 @@ func TestDiagnosticsRefusedArgumentRefusesTheCall(t *testing.T) {
 		want []any
 	}{
 		{"K: upper($x)", []any{
-			[]any{"invalid-arg", 0, 3, 5, "Cannot resolve value: upper($\"x\")"},
+			[]any{"func_arg", 0, 3, 3, "Cannot unify value: nil with value: upper($\"x\")"},
 			[]any{"unknown_var", 0, 9, 1, "Cannot unify value: $\"x\" with value: any"}}},
 		{"b: 1\n@\"./up.aontu\"", []any{
-			[]any{"invalid-arg", 1, 0, 1, "./up.aontu:2:4: Cannot resolve value: upper($\"x\")"},
+			[]any{"func_arg", 1, 0, 1, "./up.aontu:2:10: Cannot unify value: nil with value: upper($\"x\")"},
 			[]any{"unknown_var", 1, 0, 1, "./up.aontu:2:10: Cannot unify value: $\"x\" with value: any"}}},
 	} {
 		if got := at(c.src); !reflect.DeepEqual(got, c.want) {

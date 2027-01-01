@@ -340,7 +340,7 @@ marker stopped working.
 
 <!-- coverage-counts:begin go -->
 
-In the Go sources `make cov-go` measures, 124 sites carry a `//coverage:ignore` marker, one of them an `ignore-block` marker over a block:
+In the Go sources `make cov-go` measures, 110 sites carry a `//coverage:ignore` marker, one of them an `ignore-block` marker over a block:
 
 | Site | Why it cannot be reached, as the marker says |
 |------|--------------------------|
@@ -356,22 +356,18 @@ In the Go sources `make cov-go` measures, 124 sites carry a `//coverage:ignore` 
 | `cmd/aontu/repl.go` × 1 | `Getwd fails only on a deleted cwd` |
 | `cmd/aontu/subsume.go` × 7 | `Abs fails only on an unreadable cwd`; `MkdirTemp fails only on an unwritable tmp`; `--show-prefix above fails first`; `a path git just listed always shows`; `MkdirAll under a fresh temp dir`; `WriteFile under a fresh temp dir`; `the entry was just written from the tree` |
 | `cmd/aontu/view.go` × 1 | `Abs fails only on an unreadable cwd` |
-| `cmp.go` × 1 | `each component declares its arity; a bad count is refused at parse` |
 | `conjunct.go` × 1 | `a fold over >=1 term always appends` |
 | `constraint.go` × 2 | `parse-time arity guarantees two; see above`; `no Val kind reaches this arm; see above` |
 | `disjunct.go` × 2 | `no caller: the preference gate asks superOf`; `unite drives a rider call before a disjunction meets it, where TypeScript's pass shortcut can leave it undriven` |
 | `format.go` × 1 | `a spelling the formatter wrote that does not parse is its defect, and the syntactic check catches those first` |
 | `formatgrammar.go` × 1 | `only a refusal is raised above; anything else is a fault` |
-| `func.go` × 9 | `arity {2,2} is refused at parse` (× 2); `arity {1,1} is refused at parse`; `arity {2,2} is refused at parse`; `arity {1,1} is refused at parse`; `arity {1,3} is refused at parse`; `arity is refused at parse`; `the 1-arg form returns from Unify`; `arity {1,2} is refused at parse` |
 | `generate.go` × 1 | `hasNodeRef true implies a case above` |
-| `graphatom.go` × 1 | `a string-kind scalar always holds a string` |
 | `jsonschema.go` × 2 | `a bag never holds a nil child`; `every scalar kind has a JSON type` |
 | `lang.go` × 10 | `makeLang cannot fail — see mustMakeLang`; `plugin registration cannot fail` (× 4); `allDigits above already vetted the run`; `the literal regex already vetted the digits`; `both callers pass a signed digit run`; `both callers pass unsigned digit runs`; `langForBase cannot fail — see makeLang` |
 | `listval.go` × 2 | `no caller: superOf lifts a bag child by child`; `the pairing above waits until each element has decided` |
 | `mapval.go` × 1 | `no caller: superOf lifts a bag child by child` |
 | `members.go` × 1 | `an unmarked list drops a marked element as it unifies (ruling 18), before any call reads it` |
 | `mod.go` × 1 | `Unify always answers a Val` |
-| `nom.go` × 2 | `arity {1,3} is refused at parse`; `a name with words styles in every style` |
 | `op.go` × 1 | `peg is always string, bool or float64` |
 | `patch.go` × 1 | ``a parsed `v: X` document is always a map; the guard is type safety on an interface value, not a reachable state`` |
 | `pkg.go` × 13 | `the caller stat'd this directory`; `ReadDir listed it a moment ago`; `a regular, listed file reads`; `a readable store copies` (× 2); `a writable project makes dirs`; `the caller stat'd this directory`; `see above` (× 2); `ReadDir listed it a moment ago`; `see above` (× 2); `the directory the lock was just read from` |
@@ -387,7 +383,6 @@ In the Go sources `make cov-go` measures, 124 sites carry a `//coverage:ignore` 
 | `source.go` × 6 | `a plugin that cannot install is a broken dependency, not an input`; `Abs fails only on an unreadable cwd`; `parseBase always seats the sink`; `a resolution always carries its full path`; `the readers cannot nest deeper than their own parser allows`; `a JSON-shaped value has no other kind` |
 | `subsume.go` × 1 | `the alias-cycle rule refuses a recursion that meets itself with no bag between` |
 | `trace.go` × 1 | `a resolved tree holds no nil, and keys may outlive peg` |
-| `translate.go` × 1 | `arity {2,3} is refused at parse` |
 | `trim.go` × 2 | `parseEntry answers a value or an error, never neither`; `the baseline above already parsed this source` |
 | `unify.go` × 1 | `a template is made before the link that carries it` |
 | `val.go` × 2 | `Getwd fails only if the cwd is gone`; `a stamped use always carries its offset` |

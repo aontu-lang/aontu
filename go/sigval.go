@@ -4,6 +4,7 @@ package aontu
 
 import (
 	"regexp"
+	"slices"
 	"sync"
 )
 
@@ -18,10 +19,10 @@ type sigArm struct {
 // sigDeclared is the aontu value an argument slot declares. Every
 // caller shares it, so it is only read. Twin of ts/src/sigval.ts.
 type sigDeclared struct {
-	text            string
-	val             Val
-	arms            []sigArm
-	top, scalarOnly bool
+	text string
+	val  Val
+	arms []sigArm
+	top  bool
 }
 
 // sigParse is set by init, since the parser's own tables derive from
@@ -78,7 +79,7 @@ func produceSig(text string) *sigDeclared {
 		panic(sigRefused(text, "does not settle"))
 	}
 
-	out := &sigDeclared{text: text, val: v, scalarOnly: true}
+	out := &sigDeclared{text: text, val: v}
 	members := []Val{v}
 	if d, ok := v.(*DisjunctVal); ok {
 		members = d.peg
@@ -90,7 +91,6 @@ func produceSig(text string) *sigDeclared {
 		}
 		out.arms = append(out.arms, sigArm{kind: kind, val: m})
 		out.top = out.top || "top" == kind
-		out.scalarOnly = out.scalarOnly && sigScalarOnly(m)
 	}
 	return out
 }
@@ -210,22 +210,52 @@ func sigScalarOnly(v Val) bool {
 	return false
 }
 
-// sigDecl is the value slot i of a builtin declares, or nil where it
-// has no such slot. Every slot from a rest argument on is the rest's.
-func sigDecl(fn string, i int) *sigDeclared {
+// sigSlotAt is slot i of a builtin, or nil where it has none. Every slot
+// from a rest argument on is the rest's.
+func sigSlotAt(fn string, i int) *GroupSig {
 	sig, ok := funcSig[fn]
 	if !ok || 0 > i {
 		return nil
 	}
 	for at, a := range sig.Args {
 		if a.Rest && nil != a.Group {
-			return sigValue(a.Group[(i-at)%len(a.Group)].Type)
+			return &a.Group[(i-at)%len(a.Group)]
 		}
 		if a.Rest || at == i {
-			return sigValue(a.Type)
+			return &GroupSig{Mode: a.Mode, Type: a.Type}
 		}
 	}
 	return nil
+}
+
+func sigDecl(fn string, i int) *sigDeclared {
+	slot := sigSlotAt(fn, i)
+	if nil == slot {
+		return nil
+	}
+	return sigValue(slot.Type)
+}
+
+// slotReads is one argument read by value, or not ok where it is no value
+// of its slot's. A slot that declares any takes its argument as it is.
+func slotReads(fn string, i int, arg Val) (Val, bool) {
+	decl := sigDecl(fn, i)
+	if decl.top {
+		return arg, true
+	}
+	v := unpref(arg)
+	if isConstraint(v) {
+		return v, slices.ContainsFunc(decl.arms, func(a sigArm) bool { return "constraint" == a.kind })
+	}
+	return v, declFits(decl, v)
+}
+
+func isConstraint(v Val) bool {
+	switch v.(type) {
+	case *ConstraintVal, *EmptyVal, *GraphAtomVal:
+		return true
+	}
+	return false
 }
 
 // sigFits is whether an argument is a value its slot's unifies with.

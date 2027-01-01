@@ -30,31 +30,14 @@ func translateExpandSet(set string) ([]rune, bool) {
 }
 
 func translateFunc(ctx *Ctx, f *FuncVal, args []Val) Val {
-	if len(args) < 2 || 3 < len(args) { //coverage:ignore arity {2,3} is refused at parse
-		return makeNilErrFull(ctx, "invalid-arg", f, nil, "arity", nil)
-	}
-
-	src, ok := callText(args[0])
-	if !ok {
-		return makeNilErrFull(ctx, "invalid-arg", f, args[0], "src", nil)
-	}
-
-	fromText, ok := callText(args[1])
-	if !ok {
-		return makeNilErrFull(ctx, "invalid-arg", f, args[1], "from", nil)
-	}
-	from, ok := translateExpandSet(fromText)
+	from, ok := translateExpandSet(textPeg(args[1]))
 	if !ok {
 		return makeNilErrFull(ctx, "invalid-arg", f, args[1], "from", nil)
 	}
 
 	to := []rune{}
 	if 3 == len(args) {
-		toText, ok := callText(args[2])
-		if !ok {
-			return makeNilErrFull(ctx, "invalid-arg", f, args[2], "to", nil)
-		}
-		expanded, ok := translateExpandSet(toText)
+		expanded, ok := translateExpandSet(textPeg(args[2]))
 		if !ok {
 			return makeNilErrFull(ctx, "invalid-arg", f, args[2], "to", nil)
 		}
@@ -86,7 +69,7 @@ func translateFunc(ctx *Ctx, f *FuncVal, args []Val) Val {
 	}
 
 	var b strings.Builder
-	for _, c := range src {
+	for _, c := range textPeg(args[0]) {
 		if deleted[c] {
 			continue
 		}

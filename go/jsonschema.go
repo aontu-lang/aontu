@@ -1794,7 +1794,7 @@ func schemaFromValInner(sc *schemaCtx, path []string, v Val) any {
 		// yet; what it would attach rides the value's schema, as the
 		// engine attaches it.
 		if "meta" == t.name || "deprecate" == t.name {
-			carrier := t.resolve(&Ctx{collect: true}, nil, append([]Val{top()}, t.peg[1:]...))
+			carrier := t.answer(&Ctx{collect: true}, nil, append([]Val{top()}, t.peg[1:]...))
 			if !carrier.Nil() {
 				return schemaWithRiders(schemaFromVal(sc, path, t.peg[0]), carrier)
 			}

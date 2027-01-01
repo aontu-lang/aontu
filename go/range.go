@@ -9,25 +9,7 @@ import (
 
 // rangeFunc is range(n). Twin of ts/src/val/RangeFuncVal.ts.
 func rangeFunc(ctx *Ctx, f *FuncVal, base []string, args []Val) Val {
-	arg := args[0]
-	n := big.NewInt(-1)
-	if sv, ok := unpref(arg).(*ScalarVal); ok && KindBigInteger == sv.kind {
-		n.Set(sv.peg.(*big.Int))
-	} else if ok && KindInteger == sv.kind {
-		n.SetInt64(sv.peg.(int64))
-	}
-
-	if n.Sign() < 0 {
-		sig := funcSig["range"]
-		return makeNilErrFull(ctx, "func_arg", f, arg, "", map[string]string{
-			"func": sig.Name,
-			"sig":  renderSig(sig),
-			"arg":  sig.Args[0].Name,
-			"argn": "1",
-			"got":  arg.Canon(),
-		})
-	}
-
+	n := scalarBigInt(args[0].(*ScalarVal))
 	budget := ctx.budgetRange
 	if 0 == budget {
 		budget = trialBudget

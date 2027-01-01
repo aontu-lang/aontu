@@ -24,6 +24,12 @@ func callText(v Val) (string, bool) {
 	return funcText(unpref(v))
 }
 
+// textPeg is the text of an argument whose slot took it as text.
+func textPeg(v Val) string {
+	s, _ := funcText(v)
+	return s
+}
+
 // funcVariant is the variant an optional argument names: "" for the
 // absent argument (the C/JSON convention), or !ok when it is not a
 // variant name.
@@ -32,11 +38,8 @@ func funcVariant(args []Val, at int) (string, bool) {
 	if nil == v {
 		return "", true
 	}
-	s, ok := callText(v)
-	if !ok || !isEscVariant(s) {
-		return "", false
-	}
-	return s, true
+	s := textPeg(v)
+	return s, isEscVariant(s)
 }
 
 func reGroupCount(norm string) int {
@@ -131,27 +134,19 @@ func expandSub(sub string, src string, m []int) string {
 }
 
 func escFunc(ctx *Ctx, f *FuncVal, args []Val) Val {
-	src, ok := callText(argAt(args, 0))
-	if !ok {
-		return makeNilErr(ctx, "invalid-arg", f, nil)
-	}
 	variant, ok := funcVariant(args, 1)
 	if !ok {
 		return makeNilErr(ctx, "esc_variant", f, nil)
 	}
-	return newString(escapeText(src, variant))
+	return newString(escapeText(textPeg(args[0]), variant))
 }
 
 func uscFunc(ctx *Ctx, f *FuncVal, args []Val) Val {
-	src, ok := callText(argAt(args, 0))
-	if !ok {
-		return makeNilErr(ctx, "invalid-arg", f, nil)
-	}
 	variant, ok := funcVariant(args, 1)
 	if !ok {
 		return makeNilErr(ctx, "esc_variant", f, nil)
 	}
-	out, ok := unescapeText(src, variant)
+	out, ok := unescapeText(textPeg(args[0]), variant)
 	if !ok {
 		return makeNilErr(ctx, "usc_malformed", f, nil)
 	}
@@ -159,15 +154,11 @@ func uscFunc(ctx *Ctx, f *FuncVal, args []Val) Val {
 }
 
 func encodeFunc(ctx *Ctx, f *FuncVal, args []Val) Val {
-	src, okS := callText(argAt(args, 0))
-	name, okN := callText(argAt(args, 1))
-	bytes := []byte(src)
+	src, name := args[0].(*ScalarVal), textPeg(args[1])
+	bytes := []byte(src.peg.(string))
 	// The signature admits one scalar type, bytes, whose text is base64.
-	if sv, ok := unpref(argAt(args, 0)).(*ScalarVal); ok && nil != typeOfKind(sv.kind) {
-		bytes, okS = canonBytes(sv.peg.(string)), true
-	}
-	if !okS || !okN {
-		return makeNilErr(ctx, "invalid-arg", f, nil)
+	if nil != typeOfKind(src.kind) {
+		bytes = canonBytes(src.peg.(string))
 	}
 	if !isEncodeName(name) {
 		return makeNilErr(ctx, "encode_name", f, nil)
@@ -176,15 +167,11 @@ func encodeFunc(ctx *Ctx, f *FuncVal, args []Val) Val {
 }
 
 func decodeFunc(ctx *Ctx, f *FuncVal, args []Val) Val {
-	src, okS := callText(argAt(args, 0))
-	name, okN := callText(argAt(args, 1))
-	if !okS || !okN {
-		return makeNilErr(ctx, "invalid-arg", f, nil)
-	}
+	name := textPeg(args[1])
 	if !isEncodeName(name) {
 		return makeNilErr(ctx, "encode_name", f, nil)
 	}
-	out, ok := decodeText(src, name)
+	out, ok := decodeText(textPeg(args[0]), name)
 	if !ok {
 		return makeNilErr(ctx, "decode_malformed", f, nil)
 	}
@@ -192,13 +179,7 @@ func decodeFunc(ctx *Ctx, f *FuncVal, args []Val) Val {
 }
 
 func repFunc(ctx *Ctx, f *FuncVal, args []Val) Val {
-	src, okS := callText(argAt(args, 0))
-	pat, okP := callText(argAt(args, 1))
-	sub, okU := callText(argAt(args, 2))
-	if !okS || !okP || !okU {
-		return makeNilErr(ctx, "invalid-arg", f, nil)
-	}
-
+	src, pat, sub := textPeg(args[0]), textPeg(args[1]), textPeg(args[2])
 	re, bad := compileSubsetRe(pat)
 	if "" != bad {
 		return makeNilErr(ctx, bad, f, nil)
@@ -221,19 +202,15 @@ func repFunc(ctx *Ctx, f *FuncVal, args []Val) Val {
 }
 
 func splitFunc(ctx *Ctx, f *FuncVal, base []string, args []Val) Val {
-	src, ok := callText(argAt(args, 0))
-	if !ok {
-		return makeNilErr(ctx, "invalid-arg", f, nil)
-	}
+	src := textPeg(args[0])
 
 	// A PLAIN STRING IS A LITERAL and an re(...) is a pattern. The
 	// asymmetry with rep is deliberate: splitting is usually on a
 	// literal, replacing is usually by pattern, and it removes the trap
 	// where split(v, ".") silently cuts between every character.
-	sep := unpref(argAt(args, 1))
 	var fields []string
 
-	if lit, isText := funcText(sep); isText {
+	if lit, isText := funcText(args[1]); isText {
 		if "" == lit {
 			// An EMPTY separator yields the CODE POINTS.
 			for _, ch := range src {
@@ -242,7 +219,7 @@ func splitFunc(ctx *Ctx, f *FuncVal, base []string, args []Val) Val {
 		} else {
 			fields = strings.Split(src, lit)
 		}
-	} else if cv, isC := sep.(*ConstraintVal); isC && 1 == len(cv.res) {
+	} else if cv, ok := args[1].(*ConstraintVal); ok && 1 == len(cv.res) {
 		// The host engine splits, so only a pattern of the portable subset.
 		host, code := compileSubsetRe(cv.res[0].src)
 		if "" != code {

@@ -27,8 +27,6 @@ func bagMembers(bag Val, ctx *Ctx) []member {
 		}
 		return out
 	}
-	// Every caller passes a bag: the verbs test isBag first, and filter
-	// and pack switch on the type before asking.
 	l := bag.(*ListVal)
 	out := make([]member, 0, len(l.peg))
 	for i, v := range l.peg {
