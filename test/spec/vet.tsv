@@ -1674,6 +1674,9 @@ vet-refused-check	verdict	x: len(-1)	{"x": "abc"}	{"verdict":"error"}
 vet-refused-check-under-an-optional-key	verdict	a?: mulof(0)	{}	{"verdict":"error"}
 vet-refused-call	verdict	x: sum(3)	{}	{"verdict":"error"}
 vet-refused-parse-under-an-optional-key	verdict	x?: parse(5)	{}	{"verdict":"error"}
+vet-refused-check-in-an-arm	verdict	x: len(-1) | 1	{}	{"verdict":"valid"}
+vet-refused-check-in-a-template-no-member-meets	verdict	t: {&: len(-1)}	{"t": {}}	{"verdict":"valid"}
+vet-refused-check-in-a-template-a-member-meets	verdict	t: {&: len(-1)}	{"t": {"a": "x"}}	{"verdict":"invalid"}
 vet-count-the-data-brings	verdict	lo: integer\nx: len($.lo)	{"lo": 1, "x": "a"}	{"verdict":"valid"}
 vet-count-the-data-brings-unfit	vet	lo: integer\nx: len($.lo)	{"lo": -1, "x": "a"}	{"findings":[{"class":"conflict","code":"func_arg","path":"$.x","pointer":"/x","severity":"error","sites":[{"col":8,"file":"data","len":1,"role":"data","row":1,"src":"-","value":"-1"},{"col":4,"file":"schema","len":-1,"role":"schema","row":2,"src":"","value":"len($.lo)"}]}],"truncated":false,"verdict":"invalid"}
 vet-count-the-data-brings-unfit-under-an-optional-key	verdict	lo: integer\nx?: len($.lo)	{"lo": -1}	{"verdict":"invalid"}

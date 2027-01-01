@@ -195,6 +195,9 @@ length-negative-met-from-the-left	errc	x: "abc" & len(-1)	func_arg
 length-negative-beside-nil	errc	x: len(-1) & nil	func_arg
 length-negative-after-nil	errc	x: nil & len(-1)	func_arg
 length-negative-arm-dropped	gens	x: len(-1) | 5	{"x":5}
+# A `&:` template is read where a member meets it, as it is for `range(-2)`.
+length-negative-in-a-template-no-member-meets	gens	t: {&: len(-1)}\nk: 1	{"k":1,"t":{}}
+length-negative-in-a-template-a-member-meets	errc	t: {&: len(-1), a: "x"}	func_arg
 #
 # A count is an integer as written: a float or an exact leaf equal to one
 # is refused.
