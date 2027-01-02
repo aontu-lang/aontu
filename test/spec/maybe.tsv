@@ -294,3 +294,115 @@ maybe-of-a-member-of-its-own-in-a-type	gens	t: type({a: maybe(.a.k), b: 1})\nx: 
 maybe-of-a-member-of-its-own-in-another	gens	x: {a: maybe(maybe($.x.a.k))}	{"x":{}}
 maybe-of-a-member-beside-one-it-gives	gens	x: {a: maybe({b: maybe($.x.a.c), c: 1})}	{"x":{"a":{"b":1,"c":1}}}
 maybe-of-a-value-that-reads-it-back	gens	x: {a: maybe($.y)}\ny: {b: $.x.a.c, c: 1}	{"x":{"a":{"b":1,"c":1}},"y":{"b":1,"c":1}}
+
+# A bag reader skips absent members, including the ones a path or name copies.
+absent-pack-maybe	gens	x: pack({k: maybe($.q)}, {a: 1})	{"x":{}}
+absent-pack-keeps-sibling-maybe	gens	x: pack({k: maybe($.q), l: 2}, {a: 1})	{"x":{"l":{"a":1}}}
+absent-each-maybe	gens	x: each({k: maybe($.q)}, {a: 1})	{"x":[]}
+absent-each-keeps-sibling-maybe	gens	x: each({k: maybe($.q), l: 2}, {a: 1})	{"x":[{"a":1}]}
+absent-map-maybe	gens	x: {k: maybe($.q), l: {}, &: {a: 1}}	{"x":{"l":{"a":1}}}
+absent-list-maybe	gens	x: [{}, maybe($.q), &: {a: 1}]	{"x":[{"a":1}]}
+absent-pack-match	gens	x: pack({k: match(maybe($.q), 1, 2, 3)}, {a: 1})	{"x":{}}
+absent-pack-keeps-sibling-match	gens	x: pack({k: match(maybe($.q), 1, 2, 3), l: 2}, {a: 1})	{"x":{"l":{"a":1}}}
+absent-each-match	gens	x: each({k: match(maybe($.q), 1, 2, 3)}, {a: 1})	{"x":[]}
+absent-each-keeps-sibling-match	gens	x: each({k: match(maybe($.q), 1, 2, 3), l: 2}, {a: 1})	{"x":[{"a":1}]}
+absent-map-match	gens	x: {k: match(maybe($.q), 1, 2, 3), l: {}, &: {a: 1}}	{"x":{"l":{"a":1}}}
+absent-list-match	gens	x: [{}, match(maybe($.q), 1, 2, 3), &: {a: 1}]	{"x":[{"a":1}]}
+absent-pack-path	gens	x: pack({k: $.z}, {a: 1})\nz: maybe($.q)	{"x":{}}
+absent-pack-keeps-sibling-path	gens	x: pack({k: $.z, l: 2}, {a: 1})\nz: maybe($.q)	{"x":{"l":{"a":1}}}
+absent-each-path	gens	x: each({k: $.z}, {a: 1})\nz: maybe($.q)	{"x":[]}
+absent-each-keeps-sibling-path	gens	x: each({k: $.z, l: 2}, {a: 1})\nz: maybe($.q)	{"x":[{"a":1}]}
+absent-map-path	gens	x: {k: $.z, l: {}, &: {a: 1}}\nz: maybe($.q)	{"x":{"l":{"a":1}}}
+absent-list-path	gens	x: [{}, $.z, &: {a: 1}]\nz: maybe($.q)	{"x":[{"a":1}]}
+absent-pack-name	gens	%C = maybe($.q)\nx: pack({k: %C}, {a: 1})	{"x":{}}
+absent-pack-keeps-sibling-name	gens	%C = maybe($.q)\nx: pack({k: %C, l: 2}, {a: 1})	{"x":{"l":{"a":1}}}
+absent-each-name	gens	%C = maybe($.q)\nx: each({k: %C}, {a: 1})	{"x":[]}
+absent-each-keeps-sibling-name	gens	%C = maybe($.q)\nx: each({k: %C, l: 2}, {a: 1})	{"x":[{"a":1}]}
+absent-map-name	gens	%C = maybe($.q)\nx: {k: %C, l: {}, &: {a: 1}}	{"x":{"l":{"a":1}}}
+absent-list-name	gens	%C = maybe($.q)\nx: [{}, %C, &: {a: 1}]	{"x":[{"a":1}]}
+absent-each-list	gens	x: each([maybe($.q), 1], {a: 1})	{"x":[{"a":1}]}
+absent-apply	gens	x: apply(maybe($.q), {a: 1})	{}
+absent-pack-cycle	gens	x: pack({k: maybe($.q)}, {a: .a})	{"x":{}}
+absent-sum-map	gens	x: sum({k: maybe($.q), y: 3})	{"x":3}
+absent-join-map	gens	x: join({k: maybe($.q), l: "a", m: "b"}, "-")	{"x":"a-b"}
+absent-pack-instance	verdict	x: pack({k: maybe($.q)}, {a: 1})	{"x":{"k":{"a":2}}}	{"verdict":"valid"}
+
+# An absent member meets no template. Validate the generated document and empty input.
+absent-templated-map-forward	gens	b: maybe($.gone)\na: {&: string} & {x: "p", y: $.b}	{"a":{"x":"p"}}
+absent-templated-map-forward-own-fill	verdict	b: maybe($.gone)\na: {&: string} & {x: "p", y: $.b}	{"a":{"x":"p"}}	{"verdict":"valid"}
+absent-templated-map-forward-own-nofill	verdict	b: maybe($.gone)\na: {&: string} & {x: "p", y: $.b}	{"a":{"x":"p"}}	{"verdict":"valid","opts":{"noFill":true}}
+absent-templated-map-forward-own-partial	verdict	b: maybe($.gone)\na: {&: string} & {x: "p", y: $.b}	{"a":{"x":"p"}}	{"verdict":"valid","opts":{"partial":true}}
+absent-templated-map-forward-empty-fill	verdict	b: maybe($.gone)\na: {&: string} & {x: "p", y: $.b}	{}	{"verdict":"valid"}
+absent-templated-map-forward-empty-nofill	verdict	b: maybe($.gone)\na: {&: string} & {x: "p", y: $.b}	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+absent-templated-map-forward-empty-partial	verdict	b: maybe($.gone)\na: {&: string} & {x: "p", y: $.b}	{}	{"verdict":"valid","opts":{"partial":true}}
+absent-templated-map-computed	gens	b: "h" + maybe($.gone)\na: {&: string} & {x: "p", y: $.b}	{"a":{"x":"p"}}
+absent-templated-map-computed-own-fill	verdict	b: "h" + maybe($.gone)\na: {&: string} & {x: "p", y: $.b}	{"a":{"x":"p"}}	{"verdict":"valid"}
+absent-templated-map-computed-own-nofill	verdict	b: "h" + maybe($.gone)\na: {&: string} & {x: "p", y: $.b}	{"a":{"x":"p"}}	{"verdict":"valid","opts":{"noFill":true}}
+absent-templated-map-computed-own-partial	verdict	b: "h" + maybe($.gone)\na: {&: string} & {x: "p", y: $.b}	{"a":{"x":"p"}}	{"verdict":"valid","opts":{"partial":true}}
+absent-templated-map-computed-empty-fill	verdict	b: "h" + maybe($.gone)\na: {&: string} & {x: "p", y: $.b}	{}	{"verdict":"valid"}
+absent-templated-map-computed-empty-nofill	verdict	b: "h" + maybe($.gone)\na: {&: string} & {x: "p", y: $.b}	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+absent-templated-map-computed-empty-partial	verdict	b: "h" + maybe($.gone)\na: {&: string} & {x: "p", y: $.b}	{}	{"verdict":"valid","opts":{"partial":true}}
+absent-templated-map-reverse	gens	a: {&: string} & {x: "p", y: $.b}\nb: maybe($.gone)	{"a":{"x":"p"}}
+absent-templated-map-reverse-own-fill	verdict	a: {&: string} & {x: "p", y: $.b}\nb: maybe($.gone)	{"a":{"x":"p"}}	{"verdict":"valid"}
+absent-templated-map-reverse-own-nofill	verdict	a: {&: string} & {x: "p", y: $.b}\nb: maybe($.gone)	{"a":{"x":"p"}}	{"verdict":"valid","opts":{"noFill":true}}
+absent-templated-map-reverse-own-partial	verdict	a: {&: string} & {x: "p", y: $.b}\nb: maybe($.gone)	{"a":{"x":"p"}}	{"verdict":"valid","opts":{"partial":true}}
+absent-templated-map-reverse-empty-fill	verdict	a: {&: string} & {x: "p", y: $.b}\nb: maybe($.gone)	{}	{"verdict":"valid"}
+absent-templated-map-reverse-empty-nofill	verdict	a: {&: string} & {x: "p", y: $.b}\nb: maybe($.gone)	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+absent-templated-map-reverse-empty-partial	verdict	a: {&: string} & {x: "p", y: $.b}\nb: maybe($.gone)	{}	{"verdict":"valid","opts":{"partial":true}}
+absent-templated-map-name	gens	%B = maybe($.gone)\na: {&: string} & {x: "p", y: %B}	{"a":{"x":"p"}}
+absent-templated-map-name-own-fill	verdict	%B = maybe($.gone)\na: {&: string} & {x: "p", y: %B}	{"a":{"x":"p"}}	{"verdict":"valid"}
+absent-templated-map-name-own-nofill	verdict	%B = maybe($.gone)\na: {&: string} & {x: "p", y: %B}	{"a":{"x":"p"}}	{"verdict":"valid","opts":{"noFill":true}}
+absent-templated-map-name-own-partial	verdict	%B = maybe($.gone)\na: {&: string} & {x: "p", y: %B}	{"a":{"x":"p"}}	{"verdict":"valid","opts":{"partial":true}}
+absent-templated-map-name-empty-fill	verdict	%B = maybe($.gone)\na: {&: string} & {x: "p", y: %B}	{}	{"verdict":"valid"}
+absent-templated-map-name-empty-nofill	verdict	%B = maybe($.gone)\na: {&: string} & {x: "p", y: %B}	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+absent-templated-map-name-empty-partial	verdict	%B = maybe($.gone)\na: {&: string} & {x: "p", y: %B}	{}	{"verdict":"valid","opts":{"partial":true}}
+absent-templated-list-forward	gens	b: maybe($.gone)\na: [&: string] & ["p", $.b]	{"a":["p"]}
+absent-templated-list-forward-own-fill	verdict	b: maybe($.gone)\na: [&: string] & ["p", $.b]	{"a":["p"]}	{"verdict":"valid"}
+absent-templated-list-forward-own-nofill	verdict	b: maybe($.gone)\na: [&: string] & ["p", $.b]	{"a":["p"]}	{"verdict":"valid","opts":{"noFill":true}}
+absent-templated-list-forward-own-partial	verdict	b: maybe($.gone)\na: [&: string] & ["p", $.b]	{"a":["p"]}	{"verdict":"valid","opts":{"partial":true}}
+absent-templated-list-forward-empty-fill	verdict	b: maybe($.gone)\na: [&: string] & ["p", $.b]	{}	{"verdict":"valid"}
+absent-templated-list-forward-empty-nofill	verdict	b: maybe($.gone)\na: [&: string] & ["p", $.b]	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+absent-templated-list-forward-empty-partial	verdict	b: maybe($.gone)\na: [&: string] & ["p", $.b]	{}	{"verdict":"valid","opts":{"partial":true}}
+absent-templated-list-computed	gens	b: "h" + maybe($.gone)\na: [&: string] & ["p", $.b]	{"a":["p"]}
+absent-templated-list-computed-own-fill	verdict	b: "h" + maybe($.gone)\na: [&: string] & ["p", $.b]	{"a":["p"]}	{"verdict":"valid"}
+absent-templated-list-computed-own-nofill	verdict	b: "h" + maybe($.gone)\na: [&: string] & ["p", $.b]	{"a":["p"]}	{"verdict":"valid","opts":{"noFill":true}}
+absent-templated-list-computed-own-partial	verdict	b: "h" + maybe($.gone)\na: [&: string] & ["p", $.b]	{"a":["p"]}	{"verdict":"valid","opts":{"partial":true}}
+absent-templated-list-computed-empty-fill	verdict	b: "h" + maybe($.gone)\na: [&: string] & ["p", $.b]	{}	{"verdict":"valid"}
+absent-templated-list-computed-empty-nofill	verdict	b: "h" + maybe($.gone)\na: [&: string] & ["p", $.b]	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+absent-templated-list-computed-empty-partial	verdict	b: "h" + maybe($.gone)\na: [&: string] & ["p", $.b]	{}	{"verdict":"valid","opts":{"partial":true}}
+absent-templated-list-reverse	gens	a: [&: string] & ["p", $.b]\nb: maybe($.gone)	{"a":["p"]}
+absent-templated-list-reverse-own-fill	verdict	a: [&: string] & ["p", $.b]\nb: maybe($.gone)	{"a":["p"]}	{"verdict":"valid"}
+absent-templated-list-reverse-own-nofill	verdict	a: [&: string] & ["p", $.b]\nb: maybe($.gone)	{"a":["p"]}	{"verdict":"valid","opts":{"noFill":true}}
+absent-templated-list-reverse-own-partial	verdict	a: [&: string] & ["p", $.b]\nb: maybe($.gone)	{"a":["p"]}	{"verdict":"valid","opts":{"partial":true}}
+absent-templated-list-reverse-empty-fill	verdict	a: [&: string] & ["p", $.b]\nb: maybe($.gone)	{}	{"verdict":"valid"}
+absent-templated-list-reverse-empty-nofill	verdict	a: [&: string] & ["p", $.b]\nb: maybe($.gone)	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+absent-templated-list-reverse-empty-partial	verdict	a: [&: string] & ["p", $.b]\nb: maybe($.gone)	{}	{"verdict":"valid","opts":{"partial":true}}
+absent-templated-list-name	gens	%B = maybe($.gone)\na: [&: string] & ["p", %B]	{"a":["p"]}
+absent-templated-list-name-own-fill	verdict	%B = maybe($.gone)\na: [&: string] & ["p", %B]	{"a":["p"]}	{"verdict":"valid"}
+absent-templated-list-name-own-nofill	verdict	%B = maybe($.gone)\na: [&: string] & ["p", %B]	{"a":["p"]}	{"verdict":"valid","opts":{"noFill":true}}
+absent-templated-list-name-own-partial	verdict	%B = maybe($.gone)\na: [&: string] & ["p", %B]	{"a":["p"]}	{"verdict":"valid","opts":{"partial":true}}
+absent-templated-list-name-empty-fill	verdict	%B = maybe($.gone)\na: [&: string] & ["p", %B]	{}	{"verdict":"valid"}
+absent-templated-list-name-empty-nofill	verdict	%B = maybe($.gone)\na: [&: string] & ["p", %B]	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+absent-templated-list-name-empty-partial	verdict	%B = maybe($.gone)\na: [&: string] & ["p", %B]	{}	{"verdict":"valid","opts":{"partial":true}}
+
+# A present member still meets its template, even when a path supplies it.
+absent-present-map-fill	verdict	v: maybe($.gone)\nx: {k: $.v, &: string}	{"v":"p","x":{"k":"p"}}	{"verdict":"valid"}
+absent-wrong-map-fill	verdict	v: 1\nx: {k: $.v, &: string}	{}	{"verdict":"error"}
+absent-present-map-nofill	verdict	v: maybe($.gone)\nx: {k: $.v, &: string}	{"v":"p","x":{"k":"p"}}	{"verdict":"valid","opts":{"noFill":true}}
+absent-wrong-map-nofill	verdict	v: 1\nx: {k: $.v, &: string}	{}	{"verdict":"error","opts":{"noFill":true}}
+absent-present-map-partial	verdict	v: maybe($.gone)\nx: {k: $.v, &: string}	{"v":"p","x":{"k":"p"}}	{"verdict":"valid","opts":{"partial":true}}
+absent-wrong-map-partial	verdict	v: 1\nx: {k: $.v, &: string}	{}	{"verdict":"error","opts":{"partial":true}}
+absent-present-map-fills	gens	v: {}\nx: {k: $.v, &: {ok: 1}}	{"v":{},"x":{"k":{"ok":1}}}
+absent-present-list-fill	verdict	v: maybe($.gone)\nx: [$.v, &: string]	{"v":"p","x":["p"]}	{"verdict":"valid"}
+absent-wrong-list-fill	verdict	v: 1\nx: [$.v, &: string]	{}	{"verdict":"error"}
+absent-present-list-nofill	verdict	v: maybe($.gone)\nx: [$.v, &: string]	{"v":"p","x":["p"]}	{"verdict":"valid","opts":{"noFill":true}}
+absent-wrong-list-nofill	verdict	v: 1\nx: [$.v, &: string]	{}	{"verdict":"error","opts":{"noFill":true}}
+absent-present-list-partial	verdict	v: maybe($.gone)\nx: [$.v, &: string]	{"v":"p","x":["p"]}	{"verdict":"valid","opts":{"partial":true}}
+absent-wrong-list-partial	verdict	v: 1\nx: [$.v, &: string]	{}	{"verdict":"error","opts":{"partial":true}}
+absent-present-list-fills	gens	v: {}\nx: [$.v, &: {ok: 1}]	{"v":{},"x":[{"ok":1}]}
+
+# A variable step can also name an absent or present member.
+absent-variable-map-missing	gen	x: {k: $.$bar, l: {}, &: {a: 1}}\nhello: maybe($.q)	{"x":{"l":{"a":1}}}
+absent-variable-map-found	gen	x: {k: $.$bar, l: {}, &: {a: 1}}\nhello: {}	{"hello":{},"x":{"k":{"a":1},"l":{"a":1}}}
+absent-variable-list-missing	gen	x: [$.$bar, {}, &: {a: 1}]\nhello: maybe($.q)	{"x":[{"a":1}]}
+absent-variable-list-found	gen	x: [$.$bar, {}, &: {a: 1}]\nhello: {}	{"hello":{},"x":[{"a":1},{"a":1}]}

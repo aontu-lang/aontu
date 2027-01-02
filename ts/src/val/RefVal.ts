@@ -23,7 +23,7 @@ import { landedName } from '../aliasname'
 
 import { makeNilErr } from '../err'
 import { Site } from '../site'
-import { RecurseVal, declaration, leadsBack, markCopied, standingPath, standsNow, throughRider, throughWrap } from './RecurseVal'
+import { RecurseVal, declaration, leadsBack, markCopied, standingPath, standsNow, throughRider, throughWrap, walkTarget } from './RecurseVal'
 import { fixSeals, liftCopy, plainCopy } from './SealVal'
 import { rereadTerms, unite } from '../unify'
 
@@ -1193,6 +1193,12 @@ class RefVal extends FeatureVal {
     }
 
     return chase(this, new Set<string>())
+  }
+
+
+  spreadTarget(ctx: AontuContext): Val | undefined {
+    const path = this.plainRefPath()
+    return null == path ? undefined : walkTarget(ctx.root, path)
   }
 
 

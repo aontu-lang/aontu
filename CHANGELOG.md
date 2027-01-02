@@ -8,6 +8,17 @@ each change affects.
 
 ## Unreleased
 
+### Generators and templates skip absent members
+
+Both engines. In `pack({k: maybe($.q)}, {a: 1})`, a missing `q` now
+gives an empty map. A template also skips a member that reads an
+absence through a path or name. A present member still meets the
+template (#1330).
+
+A document such as `b: maybe($.gone), a: {&: string} & {x: "p", y: $.b}`
+now accepts its own output under `vet`, including with `--no-fill`
+(#1010).
+
 ### Path steps, optional keys and error locations
 
 Both engines. A variable can be the only step of a path. With

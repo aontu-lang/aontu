@@ -259,7 +259,8 @@ func (l *ListVal) met(peer Val, ctx *Ctx) Val {
 				ev = unite(ctx, e, top())
 			}
 			setSprOn(ev, sid)
-		} else if isAbsent(e) || undecided(e) || (isTop(spreadCj) && asked[i]) {
+		} else if isAbsent(e) || (isTop(spreadCj) && (asked[i] || undecided(e))) ||
+			(!isTop(spreadCj) && beforeSpread(e, ctx)) {
 			ev = e
 		} else if pl, ok := peer.(*ListVal); ok && !isTop(spreadCj) && i < len(pl.peg) &&
 			sprOf(pl.peg[i]) == sid {
@@ -345,7 +346,7 @@ func (l *ListVal) met(peer Val, ctx *Ctx) Val {
 				out.peg[i] = uv
 			} else {
 				uv = drivenMember(ctx, pe, islot)
-				if l.spread != nil && undecided(uv) { //coverage:ignore the pairing above waits until each element has decided
+				if l.spread != nil && beforeSpread(uv, ctx) { //coverage:ignore the pairing above waits until each element has decided
 					done = false
 				} else if l.spread != nil && !isAbsent(uv) {
 					sc := spreadCloneFor(spreadCj, islot, ctx)
@@ -406,13 +407,14 @@ func drivenMember(ctx *Ctx, v Val, at []string) Val {
 // A list's elements where it keeps them: each that could be absent answers first, and moves those after it.
 func askedFirst(ctx *Ctx, l *ListVal, base []string, spreadCj Val) ([]Val, []bool, stands) {
 	asked := make([]bool, len(l.peg))
-	if !slices.ContainsFunc(l.peg, mayLeave) {
+	ask := func(e Val) bool { return mayLeave(e) || (!isTop(spreadCj) && beforeSpread(e, ctx)) }
+	if !slices.ContainsFunc(l.peg, ask) {
 		return l.peg, asked, l.was
 	}
 	own := slices.Clone(l.peg)
 	answers := map[Val]bool{}
 	for i, e := range l.peg {
-		if asked[i] = mayLeave(e); !asked[i] {
+		if asked[i] = ask(e); !asked[i] {
 			continue
 		}
 		propagateMarks(l, e)
@@ -569,4 +571,17 @@ func yetToCome(v Val, calls ...string) bool {
 		peg = n.peg
 	}
 	return slices.ContainsFunc(peg, func(e Val) bool { return yetToCome(e, calls...) })
+}
+
+// A path or a name can copy an absence. Its template would turn that absence into a value.
+func beforeSpread(v Val, ctx *Ctx) bool {
+	if ref, ok := v.(*RefVal); ok && DONE != ref.Dc() && !ref.lands {
+		if path := ref.plainRefPath(); nil != path {
+			to := walkPlace(ctx.root, path)
+			_, chain := to.(*RefVal)
+			return nil == to || isAbsent(to) || chain || undecided(to)
+		}
+		return true
+	}
+	return undecided(v)
 }

@@ -711,12 +711,12 @@ func (m *MapVal) Unify(peer Val, ctx *Ctx) Val {
 			setSprOn(cv, sid)
 		} else {
 			// The template meets a member once it has decided.
-			if !isTop(spreadCj) && undecided(child) {
+			if !isTop(spreadCj) && beforeSpread(child, ctx) {
 				ctx.slot = kslot
 				child = unite(ctx, child, top())
 			}
 			cv = child
-			if isTop(spreadCj) || !(isAbsent(child) || undecided(child)) {
+			if isTop(spreadCj) || !(isAbsent(child) || beforeSpread(child, ctx)) {
 				sc := spreadCloneFor(spreadCj, kslot, ctx)
 				ctx.slot = kslot
 				cv = unite(ctx, child, sc)
@@ -787,7 +787,7 @@ func (m *MapVal) Unify(peer Val, ctx *Ctx) Val {
 			// A spread on the receiving map also applies to peer keys —
 			// once per child, same apply-once discipline as the own-key
 			// loop (the peer-loop `_spr` stamp in TS MapVal.unify).
-			if m.spread != nil && undecided(uv) {
+			if m.spread != nil && beforeSpread(uv, ctx) {
 				done = false
 			} else if m.spread != nil && !isAbsent(uv) && (isTop(spreadCj) || sprOf(uv) != sid) &&
 				!out.isAliasKey(pk) {

@@ -184,7 +184,7 @@ class MapVal extends BagVal_1.BagVal {
                 (0, utility_1.propagateMarks)(this, child);
                 const met = declared || spread_cj.isTop || child._spr === (0, Val_1.spreadId)(spread_cj);
                 // The template meets a member once it has decided.
-                const member = met || !(0, BagVal_1.undecided)(child) ? child : (0, unify_1.unite)(keyctx, child, TOP, 'map-own');
+                const member = met || !(0, BagVal_1.beforeSpread)(child, ctx) ? child : (0, unify_1.unite)(keyctx, child, TOP, 'map-own');
                 let oval;
                 // A DECLARATION IS NOT A CHILD: no template reaches it.
                 if (declared) {
@@ -200,7 +200,7 @@ class MapVal extends BagVal_1.BagVal {
                         (0, unify_1.unite)(te ? keyctx.clone({ explain: (0, utility_1.ec)(te, 'KEY:' + key) }) : keyctx, child, TOP, 'map-own');
                     oval._spr = (0, Val_1.spreadId)(spread_cj);
                 }
-                else if (!met && (member.isAbsent || (0, BagVal_1.undecided)(member))) {
+                else if (!met && (member.isAbsent || (0, BagVal_1.beforeSpread)(member, ctx))) {
                     oval = member;
                 }
                 else {
@@ -281,7 +281,7 @@ class MapVal extends BagVal_1.BagVal {
                         ;
                         oval._spr = (0, Val_1.spreadId)(spread_cj);
                     }
-                    if (this.spread.cj && (0, BagVal_1.undecided)(oval)) {
+                    if (this.spread.cj && (0, BagVal_1.beforeSpread)(oval, ctx)) {
                         done = false;
                     }
                     else if (this.spread.cj && !oval.isAbsent && !out.aliasKeys.includes(peerkey)) {

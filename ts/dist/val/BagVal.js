@@ -11,6 +11,7 @@ exports.sizingResidue = sizingResidue;
 exports.bagGenable = bagGenable;
 exports.unexpanded = unexpanded;
 exports.undecided = undecided;
+exports.beforeSpread = beforeSpread;
 const utility_1 = require("../utility");
 const err_1 = require("../err");
 const hints_1 = require("../hints");
@@ -333,5 +334,13 @@ function undecided(child, marks = false) {
     }
     return (true === child.isFunc || true === child.isOp || true === child.isConjunct) &&
         child.peg.some((a) => undecided(a, marks));
+}
+// A path or a name can copy an absence. Its template would turn that absence into a value.
+function beforeSpread(v, ctx) {
+    if (true === v.isRef && !v.done && !v.lands) {
+        const to = v.spreadTarget(ctx);
+        return null == to || true === to.isAbsent || true === to.isRef || undecided(to);
+    }
+    return undecided(v);
 }
 //# sourceMappingURL=BagVal.js.map

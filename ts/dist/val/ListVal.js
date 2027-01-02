@@ -65,7 +65,7 @@ function placed(list, from, kept, ctx) {
 }
 // A list's elements where it keeps them: each that could be absent answers first, and moves those after it.
 function askedFirst(list, ctx, spread_cj) {
-    const asked = list.peg.map(mayLeave);
+    const asked = list.peg.map((e) => mayLeave(e) || (!spread_cj.isTop && (0, BagVal_1.beforeSpread)(e, ctx)));
     const was = list.was;
     if (!asked.includes(true)) {
         return { own: list.peg, asked, was };
@@ -221,7 +221,7 @@ class ListVal extends BagVal_1.BagVal {
                         (0, unify_1.unite)(te ? keyctx.clone({ explain: (0, utility_1.ec)(te, 'PEG:' + key) }) : keyctx, child, TOP, 'list-own');
                     oval._spr = (0, Val_1.spreadId)(spread_cj);
                 }
-                else if ((0, BagVal_1.undecided)(child) || (spread_cj.isTop ? asked[key] : child.isAbsent)) {
+                else if (spread_cj.isTop ? (asked[key] || (0, BagVal_1.undecided)(child)) : (child.isAbsent || (0, BagVal_1.beforeSpread)(child, ctx))) {
                     oval = child;
                 }
                 else if (!spread_cj.isTop && peer instanceof ListVal
@@ -314,7 +314,7 @@ class ListVal extends BagVal_1.BagVal {
                             oval._spr = (0, Val_1.spreadId)(spread_cj);
                         }
                     }
-                    else if (this.spread.cj && (0, BagVal_1.undecided)(oval)) {
+                    else if (this.spread.cj && (0, BagVal_1.beforeSpread)(oval, ctx)) {
                         done = false;
                     }
                     else if (this.spread.cj && !oval.isAbsent) {
