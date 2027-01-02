@@ -172,6 +172,13 @@ const lsp_server_1 = require("../dist/lsp-server");
             ]) {
                 Fs.writeFileSync(Path.join(dir, name), text);
             }
+            const related = (file, line, character) => {
+                const start = { line, character };
+                return [{
+                        location: { uri: (0, lsp_1.pathToUri)(Path.join(dir, file)), range: { start, end: start } },
+                        message: 'Problem in the included file.',
+                    }];
+            };
             const unexpected = '[aontu/unexpected]: unexpected character(s): ';
             const newer = '[aontu/version_newer]: this file is written in language'
                 + ' version 99.0, newer than this engine\'s ' + (0, langversion_1.engineVersion)();
@@ -214,7 +221,9 @@ const lsp_server_1 = require("../dist/lsp-server");
                 ['a:{b:{c:{d:{e:1}}}}', shallow, 0, 11, 'max_depth', deep],
                 ['a: 1\nb: @"./deep.aontu"', shallow, 1, 3, 'max_depth', './deep.aontu:1:9: ' + deep],
             ]) {
+                const site = /^\.\/([^:]+):(\d+):(\d+): /.exec(message);
                 Assert.deepEqual((0, lsp_1.computeDiagnostics)(src, { trust, base: dir }), [{
+                        ...(site ? { relatedInformation: related(site[1], +site[2] - 1, +site[3] - 1) } : {}),
                         range: { start: { line, character }, end: { line, character: character + 1 } },
                         severity: lsp_1.SEVERITY_ERROR, code, source: 'aontu', message,
                     }], src);
@@ -233,6 +242,7 @@ const lsp_server_1 = require("../dist/lsp-server");
                     range: { start: { line: 1, character: 3 }, end: { line: 1, character: 4 } },
                     severity: lsp_1.SEVERITY_ERROR, code: 'syntax', source: 'aontu',
                     message: './bad.aontu:1:5: ' + unexpected + '*',
+                    relatedInformation: related('bad.aontu', 0, 4),
                 }]);
         }
         finally {
@@ -269,6 +279,14 @@ const lsp_server_1 = require("../dist/lsp-server");
                 [Path.join('sub', 'den.aontu'), 'c: 3\nq: @"../conf.aontu"\n'],
             ]) {
                 Fs.writeFileSync(Path.join(dir, name), text);
+            }
+            for (const [file, sub, ch] of [['sub/b.aontu', 'sub/c.aontu', 7], ['wide.aontu', 'wide.aontu', 15]]) {
+                const [d] = (0, lsp_1.computeDiagnostics)('b: 1\n@"./' + file + '"', { base: dir });
+                const start = { line: 1, character: ch };
+                Assert.deepEqual(d.relatedInformation, [{
+                        location: { uri: (0, lsp_1.pathToUri)(Path.join(dir, sub)), range: { start, end: start } },
+                        message: 'Problem in the included file.',
+                    }]);
             }
             const conflict = 'Cannot unify value: 2 with value: 1';
             const shallow = { budget: { depth: 3 } };

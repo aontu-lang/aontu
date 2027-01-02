@@ -57,6 +57,7 @@ type Diagnostic = {
   // LSP DiagnosticTag values; [1] is Unnecessary, [2] is Deprecated —
   // the native tag editors strike through (G3 phase 4).
   tags?: number[]
+  relatedInformation?: { location: Location, message: string }[]
 }
 
 
@@ -228,7 +229,19 @@ function nilToDiagnostic(nil: any, inc: Includes): Diagnostic {
     code: nil.why,
     source: 'aontu',
     message: where + nilMessage(nil),
+    ...relatedSite(where, (nil.primary ?? nil).site),
   }
+}
+
+
+// A point also fits a missing value at the end of the last line.
+function relatedSite(where: string, site: { url: string, row: number, col: number }) {
+  if ('' === where || !isAbsolute(site.url) || site.col < 1) {
+    return {}
+  }
+  const start = { line: site.row - 1, character: site.col - 1 }
+  const location = { uri: pathToUri(site.url), range: { start, end: start } }
+  return { relatedInformation: [{ location, message: 'Problem in the included file.' }] }
 }
 
 
@@ -304,6 +317,7 @@ function refusalDiagnostic(nil: any, inc: Includes): Diagnostic {
     code: nil.why,
     source: 'aontu',
     message: where + headline(nil.msg),
+    ...relatedSite(where, own),
   }
 }
 

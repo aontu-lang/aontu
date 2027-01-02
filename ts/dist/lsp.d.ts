@@ -24,6 +24,10 @@ type Diagnostic = {
     source: string;
     message: string;
     tags?: number[];
+    relatedInformation?: {
+        location: Location;
+        message: string;
+    }[];
 };
 type Message = {
     jsonrpc?: string;

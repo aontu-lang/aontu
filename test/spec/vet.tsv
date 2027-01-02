@@ -1906,3 +1906,51 @@ vet-bare-close-of-a-kind-below-a-name	verdict	%Y = {u: close() & map}\nx: %Y & {
 vet-bare-close-of-a-kind-in-an-arm	verdict	%Y = close() & (map | 2)\nx: %Y & {c: 1}	{"x": {"d": 1}}	{"verdict":"invalid"}
 vet-bare-close-of-a-map-kind-at-a-key	verdict	x: close() & map	{"x": {"d": 1}}	{"verdict":"valid"}
 vet-bare-close-of-a-kind-below-a-name-by-path	verdict	%Y = {u: close() & map}\nz: {u: {c: 1}}\nx: $.z & %Y	{"x": {"u": {"d": 1}}}	{"verdict":"invalid"}
+
+match-read-earlier-key-fill	verdict	k: integer\nx: match($.k, 1, {d: 2}, {d: 1})\na: $.x.d	{}	{"verdict":"incomplete"}
+match-read-earlier-key-no-fill	verdict	k: integer\nx: match($.k, 1, {d: 2}, {d: 1})\na: $.x.d	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+match-read-earlier-key-partial	verdict	k: integer\nx: match($.k, 1, {d: 2}, {d: 1})\na: $.x.d	{}	{"verdict":"valid","opts":{"partial":true}}
+match-read-nested-result-fill	verdict	t: {k: integer, m: match(.k, 1, {d: 2}, {d: 1})}\ny: $.t.m.d	{}	{"verdict":"incomplete"}
+match-read-nested-result-no-fill	verdict	t: {k: integer, m: match(.k, 1, {d: 2}, {d: 1})}\ny: $.t.m.d	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+match-read-nested-result-partial	verdict	t: {k: integer, m: match(.k, 1, {d: 2}, {d: 1})}\ny: $.t.m.d	{}	{"verdict":"valid","opts":{"partial":true}}
+match-read-preferred-sibling-fill	verdict	x: match(1, 1, {a: *.d, d: "w"}, 3)	{}	{"verdict":"valid"}
+match-read-preferred-sibling-no-fill	verdict	x: match(1, 1, {a: *.d, d: "w"}, 3)	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+match-read-preferred-sibling-partial	verdict	x: match(1, 1, {a: *.d, d: "w"}, 3)	{}	{"verdict":"valid","opts":{"partial":true}}
+match-read-preferred-result-fill	verdict	x: {a: *.d, d: match(1, 1, "w", 3)}	{}	{"verdict":"valid"}
+match-read-preferred-result-no-fill	verdict	x: {a: *.d, d: match(1, 1, "w", 3)}	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+match-read-preferred-result-partial	verdict	x: {a: *.d, d: match(1, 1, "w", 3)}	{}	{"verdict":"valid","opts":{"partial":true}}
+match-read-missing-path-fill	verdict	x: match(1, 1, {a: *.d}, 3)	{}	{"verdict":"error"}
+match-read-missing-path-no-fill	verdict	x: match(1, 1, {a: *.d}, 3)	{}	{"verdict":"error","opts":{"noFill":true}}
+match-read-missing-path-partial	verdict	x: match(1, 1, {a: *.d}, 3)	{}	{"verdict":"error","opts":{"partial":true}}
+match-read-preferred-default-fill	verdict	x: match(1, 1, {a: *.b, b: *"q"}, 3)	{}	{"verdict":"valid"}
+match-read-preferred-default-no-fill	verdict	x: match(1, 1, {a: *.b, b: *"q"}, 3)	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+match-read-preferred-default-partial	verdict	x: match(1, 1, {a: *.b, b: *"q"}, 3)	{}	{"verdict":"valid","opts":{"partial":true}}
+match-read-preferred-choice-fill	verdict	x: match(1, 1, {a: *.d | string, d: "w"}, 3)	{}	{"verdict":"valid"}
+match-read-preferred-choice-no-fill	verdict	x: match(1, 1, {a: *.d | string, d: "w"}, 3)	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+match-read-preferred-choice-partial	verdict	x: match(1, 1, {a: *.d | string, d: "w"}, 3)	{}	{"verdict":"valid","opts":{"partial":true}}
+match-read-preferred-fallback-fill	verdict	x: match(1, 1, {a: *(.d | "z")}, 3)	{}	{"verdict":"valid"}
+match-read-preferred-fallback-no-fill	verdict	x: match(1, 1, {a: *(.d | "z")}, 3)	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+match-read-preferred-fallback-partial	verdict	x: match(1, 1, {a: *(.d | "z")}, 3)	{}	{"verdict":"valid","opts":{"partial":true}}
+match-read-missing-choice-fill	verdict	x: match(1, 1, {a: *.d | string}, 3)	{}	{"verdict":"incomplete"}
+match-read-missing-choice-no-fill	verdict	x: match(1, 1, {a: *.d | string}, 3)	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+match-read-missing-choice-partial	verdict	x: match(1, 1, {a: *.d | string}, 3)	{}	{"verdict":"valid","opts":{"partial":true}}
+match-read-preferred-absolute-fill	verdict	r: match(1, 1, {b: *$.r.q | integer, q: 1}, {})	{}	{"verdict":"valid"}
+match-read-preferred-absolute-no-fill	verdict	r: match(1, 1, {b: *$.r.q | integer, q: 1}, {})	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+match-read-preferred-absolute-partial	verdict	r: match(1, 1, {b: *$.r.q | integer, q: 1}, {})	{}	{"verdict":"valid","opts":{"partial":true}}
+match-read-absolute-default-fill	verdict	r: match(1, 1, {b: *$.r.w | integer, w: *1 | integer}, {})	{}	{"verdict":"valid"}
+match-read-absolute-default-no-fill	verdict	r: match(1, 1, {b: *$.r.w | integer, w: *1 | integer}, {})	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+match-read-absolute-default-partial	verdict	r: match(1, 1, {b: *$.r.w | integer, w: *1 | integer}, {})	{}	{"verdict":"valid","opts":{"partial":true}}
+match-read-data-key-fill	verdict	k: integer\nr: match($.k, 1, {b: *$.r.q | integer, q: 1}, {})	{"k": 1}	{"verdict":"valid"}
+match-read-data-key-no-fill	verdict	k: integer\nr: match($.k, 1, {b: *$.r.q | integer, q: 1}, {})	{"k": 1}	{"verdict":"incomplete","opts":{"noFill":true}}
+match-read-data-key-partial	verdict	k: integer\nr: match($.k, 1, {b: *$.r.q | integer, q: 1}, {})	{"k": 1}	{"verdict":"valid","opts":{"partial":true}}
+
+# The map inside a default or beside a check declares which keys may be absent.
+no-fill-optional-plain	verdict	x: {k: 1, b?: 1}	{"x": {"k": 1}}	{"opts":{"noFill":true},"verdict":"valid"}
+no-fill-optional-choice	verdict	x: {k: 1, b?: 1} | {k: 2}	{"x": {"k": 1}}	{"opts":{"noFill":true},"verdict":"valid"}
+no-fill-optional-default	verdict	x: *{k: 1, b?: 1}	{"x": {"k": 1}}	{"opts":{"noFill":true},"verdict":"valid"}
+no-fill-optional-checked	verdict	x: {k: 1, b?: 1} & must(map, "m")	{"x": {"k": 1}}	{"opts":{"noFill":true},"verdict":"valid"}
+no-fill-optional-nested	verdict	x: *{a: {k: 1, b?: 1}}	{"x": {"a": {"k": 1}}}	{"opts":{"noFill":true},"verdict":"valid"}
+no-fill-optional-list	verdict	x: [*{k: 1, b?: 1}]	{"x": [{"k": 1}]}	{"opts":{"noFill":true},"verdict":"valid"}
+no-fill-optional-closed	verdict	x: close(*{k: 1, b?: 1})	{"x": {"k": 1}}	{"opts":{"noFill":true},"verdict":"valid"}
+no-fill-optional-required	verdict	x: *{k: 1, b: 1}	{"x": {"k": 1}}	{"opts":{"noFill":true},"verdict":"incomplete"}
+no-fill-optional-wrong	verdict	x: {k: 1, b?: 1} & must(map, "m")	{"x": {"k": 1, "b": 2}}	{"opts":{"noFill":true},"verdict":"invalid"}

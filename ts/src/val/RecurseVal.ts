@@ -456,7 +456,8 @@ function waysBack(v: Val, target: string[], root?: any, links = false): Ways {
   let called = false
   // The places followed, and how each was reached.
   const seen = new Map<string, number>()
-  const named = links || (1 === target.length && ALIAS_NAME_RE.test(aliasBareName(target[0])))
+  const named = links || (1 === target.length && 'string' === typeof target[0] &&
+    ALIAS_NAME_RE.test(aliasBareName(target[0])))
 
   // `way` is how the walk came here, `inside` whether v is written in a call, and `each` whether in a template, whose
   // calls are read at its members.

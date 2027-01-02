@@ -62,7 +62,7 @@ function nodeAt(node: any, path: string[]): boolean {
   if (0 === path.length) {
     return true
   }
-  return (true === node.isMap || true === node.isList) &&
+  return (true === node.isMap || (true === node.isList && /^(0|[1-9][0-9]*)$/.test(path[0]))) &&
     nodeAt(node.peg[path[0]], path.slice(1))
 }
 

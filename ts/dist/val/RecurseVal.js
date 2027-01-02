@@ -374,7 +374,8 @@ function waysBack(v, target, root, links = false) {
     let called = false;
     // The places followed, and how each was reached.
     const seen = new Map();
-    const named = links || (1 === target.length && aliasname_1.ALIAS_NAME_RE.test((0, aliasname_1.aliasBareName)(target[0])));
+    const named = links || (1 === target.length && 'string' === typeof target[0] &&
+        aliasname_1.ALIAS_NAME_RE.test((0, aliasname_1.aliasBareName)(target[0])));
     // `way` is how the walk came here, `inside` whether v is written in a call, and `each` whether in a template, whose
     // calls are read at its members.
     const follow = (v, way, inside, each) => {

@@ -8,6 +8,23 @@ each change affects.
 
 ## Unreleased
 
+### Path steps, optional keys and error locations
+
+Both engines. A variable can be the only step of a path. With
+`--var-text q=k`, the value of `b` in `x: {b: *.$q | 5, k: 1}` is 1.
+Go counts the step as a read of the binding (#1150).
+
+Under `vet --no-fill`, an optional key may stay absent when its map is
+inside a default or beside a check. A missing required key still gives
+`vet_filled` (#1316).
+
+When `reaches` checks either end of a path, a list index must be written
+as a decimal integer without a sign or leading zeros (#1133).
+
+Both language servers link a diagnostic at an include to the location
+in the included file (#320). TypeScript points at the start of an
+unknown function name even when it contains punctuation (#685).
+
 ### A visible choice and a spread keep their members
 
 Both engines. In `x: hide(1) | 1` the visible arm now writes `x: 1` in
