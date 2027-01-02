@@ -3,6 +3,7 @@
 
 import {
   walk,
+  under,
   explainOpen,
   ec,
   explainClose,
@@ -906,6 +907,7 @@ class RefVal extends FeatureVal {
       let nopath = offtop
       let held: [HeldArm, number] | undefined
       let back: boolean | undefined
+      let fromType = false
 
       if (!offtop && null != node) {
         pI = heldFrom(ctx, refpath, pI)
@@ -920,6 +922,8 @@ class RefVal extends FeatureVal {
           node = throughWrap(node)
           const marked = (node as any).isHideFunc || (node as any).isTypeFunc ? (node as any).peg?.[0] : undefined
           if (true === marked?.isMap || true === marked?.isList) {
+            // The body can extend its own members. A reference from outside already takes a closed instance.
+            fromType ||= true === node.isTypeFunc && !under(refpath.slice(0, pI), this.path)
             node = marked
           }
 
@@ -997,6 +1001,7 @@ class RefVal extends FeatureVal {
       if (this.absolute && !offtop && null != fixroot
         && (nopath || pI !== refpath.length)) {
         nopath = false
+        fromType = false
         pI = 0
         refpath = standsNow(fixroot, reduced, this.counts(own))
         let fnode: any = fixroot
@@ -1092,9 +1097,9 @@ class RefVal extends FeatureVal {
           }
 
 
-          const lifted = true !== (ctx as any).argsnap || true === (ctx as any).argseen
+          const lifted = fromType || true !== (ctx as any).argsnap || true === (ctx as any).argseen
             || true === out.mark.type || true === out.mark.hide
-          const typed = true === out.mark.type
+          const typed = fromType || true === out.mark.type
 
           const staged = out.holdsStaged
           // The copy stands at the reference's own place, on arguments of its own: the walk writes into each.

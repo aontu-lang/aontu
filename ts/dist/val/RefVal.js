@@ -734,6 +734,7 @@ class RefVal extends FeatureVal_1.FeatureVal {
             let nopath = offtop;
             let held;
             let back;
+            let fromType = false;
             if (!offtop && null != node) {
                 pI = heldFrom(ctx, refpath, pI);
                 for (; pI < refpath.length; pI++) {
@@ -746,6 +747,8 @@ class RefVal extends FeatureVal_1.FeatureVal {
                     node = (0, RecurseVal_1.throughWrap)(node);
                     const marked = node.isHideFunc || node.isTypeFunc ? node.peg?.[0] : undefined;
                     if (true === marked?.isMap || true === marked?.isList) {
+                        // The body can extend its own members. A reference from outside already takes a closed instance.
+                        fromType ||= true === node.isTypeFunc && !(0, utility_1.under)(refpath.slice(0, pI), this.path);
                         node = marked;
                     }
                     if (node.isMap || node.isList) {
@@ -819,6 +822,7 @@ class RefVal extends FeatureVal_1.FeatureVal {
             if (this.absolute && !offtop && null != fixroot
                 && (nopath || pI !== refpath.length)) {
                 nopath = false;
+                fromType = false;
                 pI = 0;
                 refpath = (0, RecurseVal_1.standsNow)(fixroot, reduced, this.counts(own));
                 let fnode = fixroot;
@@ -907,9 +911,9 @@ class RefVal extends FeatureVal_1.FeatureVal {
                     if (this.mark._hide_found) {
                         out.mark.hide = true;
                     }
-                    const lifted = true !== ctx.argsnap || true === ctx.argseen
+                    const lifted = fromType || true !== ctx.argsnap || true === ctx.argseen
                         || true === out.mark.type || true === out.mark.hide;
-                    const typed = true === out.mark.type;
+                    const typed = fromType || true === out.mark.type;
                     const staged = out.holdsStaged;
                     // The copy stands at the reference's own place, on arguments of its own: the walk writes into each.
                     const moved = (staged || ctx.path.length !== out.path.length) && !out.path.includes('&');
