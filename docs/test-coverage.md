@@ -149,13 +149,13 @@ that a fresh count would change.
 
 <!-- coverage-counts:begin shared -->
 
-The suite holds **73,838 cases across 170 files**:
+The suite holds **73,889 cases across 170 files**:
 
 | File | Cases | File | Cases |
 |------|------:|------|------:|
-| `def-path.tsv` | 18,909 | `encode.tsv` | 106 |
-| `def-fragment.tsv` | 15,216 | `defaults-order.tsv` | 100 |
-| `def-call.tsv` | 5,964 | `gen-key.tsv` | 100 |
+| `def-path.tsv` | 18,909 | `query.tsv` | 110 |
+| `def-fragment.tsv` | 15,216 | `encode.tsv` | 106 |
+| `def-call.tsv` | 5,964 | `defaults-order.tsv` | 100 |
 | `def-bounds.tsv` | 4,563 | `why.tsv` | 96 |
 | `def-subsume.tsv` | 4,440 | `constraint-nof.tsv` | 95 |
 | `vet.tsv` | 1,425 | `constraint-bound.tsv` | 92 |
@@ -201,30 +201,30 @@ The suite holds **73,838 cases across 170 files**:
 | `budget.tsv` | 163 | `var.tsv` | 35 |
 | `str.tsv` | 162 | `template.tsv` | 34 |
 | `uri.tsv` | 157 | `root-addresses.tsv` | 31 |
-| `ipv6.tsv` | 151 | `def-gaps.tsv` | 28 |
-| `email.tsv` | 150 | `diff.tsv` | 28 |
-| `ipv4.tsv` | 143 | `site.tsv` | 28 |
-| `uuid.tsv` | 143 | `close.tsv` | 26 |
-| `constraint-length.tsv` | 140 | `engine-parity.tsv` | 23 |
-| `datetime.tsv` | 139 | `ident.tsv` | 23 |
-| `semver.tsv` | 139 | `constraint-alias.tsv` | 21 |
-| `hcanon.tsv` | 137 | `aontu-view.tsv` | 16 |
-| `time.tsv` | 136 | `trim.tsv` | 15 |
-| `disjunct.tsv` | 135 | `aontu-profile.tsv` | 14 |
-| `constraint-must.tsv` | 134 | `conjunct.tsv` | 13 |
-| `cmp.tsv` | 133 | `gen-close.tsv` | 13 |
-| `at.tsv` | 132 | `merge-conflict.tsv` | 13 |
-| `def-subsume-rows.tsv` | 132 | `trace.tsv` | 12 |
-| `gen-filter.tsv` | 131 | `incomplete.tsv` | 11 |
-| `meta.tsv` | 129 | `tlog.tsv` | 11 |
-| `cue.tsv` | 123 | `gen-spread.tsv` | 9 |
-| `date.tsv` | 123 | `agentsmd.tsv` | 8 |
-| `refer.tsv` | 123 | `container-path.tsv` | 7 |
-| `number-model.tsv` | 120 | `comment.tsv` | 6 |
-| `abnf.tsv` | 116 | `aontu-scheme.tsv` | 4 |
-| `agg.tsv` | 115 | `include-trust.tsv` | 4 |
-| `version.tsv` | 113 | `divergent.tsv` | 0 |
-| `query.tsv` | 110 | `signature.tsv` | 0 |
+| `gen-key.tsv` | 151 | `def-gaps.tsv` | 28 |
+| `ipv6.tsv` | 151 | `diff.tsv` | 28 |
+| `email.tsv` | 150 | `site.tsv` | 28 |
+| `ipv4.tsv` | 143 | `close.tsv` | 26 |
+| `uuid.tsv` | 143 | `engine-parity.tsv` | 23 |
+| `constraint-length.tsv` | 140 | `ident.tsv` | 23 |
+| `datetime.tsv` | 139 | `constraint-alias.tsv` | 21 |
+| `semver.tsv` | 139 | `aontu-view.tsv` | 16 |
+| `hcanon.tsv` | 137 | `trim.tsv` | 15 |
+| `time.tsv` | 136 | `aontu-profile.tsv` | 14 |
+| `disjunct.tsv` | 135 | `conjunct.tsv` | 13 |
+| `constraint-must.tsv` | 134 | `gen-close.tsv` | 13 |
+| `cmp.tsv` | 133 | `merge-conflict.tsv` | 13 |
+| `at.tsv` | 132 | `trace.tsv` | 12 |
+| `def-subsume-rows.tsv` | 132 | `incomplete.tsv` | 11 |
+| `gen-filter.tsv` | 131 | `tlog.tsv` | 11 |
+| `meta.tsv` | 129 | `gen-spread.tsv` | 9 |
+| `cue.tsv` | 123 | `agentsmd.tsv` | 8 |
+| `date.tsv` | 123 | `container-path.tsv` | 7 |
+| `refer.tsv` | 123 | `comment.tsv` | 6 |
+| `number-model.tsv` | 120 | `aontu-scheme.tsv` | 4 |
+| `abnf.tsv` | 116 | `include-trust.tsv` | 4 |
+| `agg.tsv` | 115 | `divergent.tsv` | 0 |
+| `version.tsv` | 113 | `signature.tsv` | 0 |
 
 plus the `spread*.tsv` family: **26 files, 271 cases**, one spread topic per file.
 

@@ -98,9 +98,28 @@ function holdsReread(v: any, made?: boolean): boolean {
 }
 
 
+// A settled call or operation holds its key in the arguments' saved terms.
+// Data read through a path stays at its source, recorded separately in dataRead.
+function computedKey(v: any): boolean {
+  const seen = new Set()
+  let found = false
+  const visit = (n: any): boolean => {
+    if (true === n.isKeyFunc) {
+      found = true
+    }
+    for (const t of n.reread ?? []) {
+      walkVals(t, visit, seen)
+    }
+    return !found && true !== n.isRef
+  }
+  walkVals(v, visit, seen)
+  return found
+}
+
+
 // A path's copy keeps what its target read, but `key()` and its kind, and what a choice's own arm reads.
 function asRead(v: any, arm = false): void {
-  if (!(v.reread ?? []).some((t: any) => placed(t))) {
+  if (!(v.reread ?? []).some((t: any) => placed(t) || ((t.isOp || t.isFunc) && computedKey(t)))) {
     v.reread = undefined
   }
   if (true === v.isConjunct) {

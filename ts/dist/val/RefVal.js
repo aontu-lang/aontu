@@ -68,9 +68,26 @@ function holdsReread(v, made) {
     return undefined !== v.reread || (true === v.isPref ? holdsReread(v.peg) :
         Object.keys(kids ?? {}).some((k) => holdsReread(kids[k], beneath(v, made))));
 }
+// A settled call or operation holds its key in the arguments' saved terms.
+// Data read through a path stays at its source, recorded separately in dataRead.
+function computedKey(v) {
+    const seen = new Set();
+    let found = false;
+    const visit = (n) => {
+        if (true === n.isKeyFunc) {
+            found = true;
+        }
+        for (const t of n.reread ?? []) {
+            (0, walk_1.walkVals)(t, visit, seen);
+        }
+        return !found && true !== n.isRef;
+    };
+    (0, walk_1.walkVals)(v, visit, seen);
+    return found;
+}
 // A path's copy keeps what its target read, but `key()` and its kind, and what a choice's own arm reads.
 function asRead(v, arm = false) {
-    if (!(v.reread ?? []).some((t) => placed(t))) {
+    if (!(v.reread ?? []).some((t) => placed(t) || ((t.isOp || t.isFunc) && computedKey(t)))) {
         v.reread = undefined;
     }
     if (true === v.isConjunct) {
