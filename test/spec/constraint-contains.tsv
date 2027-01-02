@@ -100,3 +100,52 @@ contains-by-a-path-reads-a-sum	gens	x: [{v: 1}, 2] & contains($.p)\np: {&: $.q}\
 contains-by-a-path-reads-a-sum-written-first	gens	q: sum([0, 1])\nx: [{v: 1}, 2] & contains($.p)\np: {&: $.q}	{"p":{},"q":1,"x":[{"v":1},2]}
 contains-in-a-template-reads-a-named-call	gens	x: [{v: 1}, 2] & contains({&: maybe($.q)})\nq: %R\n%R = at([1], 0)	{"q":1,"x":[{"v":1},2]}
 contains-in-a-template-reads-a-named-call-written-first	gens	q: %R\n%R = at([1], 0)\nx: [{v: 1}, 2] & contains({&: maybe($.q)})	{"q":1,"x":[{"v":1},2]}
+
+# Identical printed schemas can admit different data. Keep the seal
+# through a meet and test each branch on its own.
+contains-seal-sealed	verdict	a: contains(close({x: 1}))	{"a":[{"x":1,"y":2}]}	{"verdict":"invalid"}
+contains-seal-sealed-no-fill	verdict	a: contains(close({x: 1}))	{"a":[{"x":1,"y":2}]}	{"verdict":"invalid","opts":{"noFill":true}}
+contains-seal-sealed-partial	verdict	a: contains(close({x: 1}))	{"a":[{"x":1,"y":2}]}	{"verdict":"invalid","opts":{"partial":true}}
+contains-seal-sealed-fits	verdict	a: contains(close({x: 1}))	{"a":[{"x":1}]}	{"verdict":"valid"}
+contains-seal-sealed-fits-no-fill	verdict	a: contains(close({x: 1}))	{"a":[{"x":1}]}	{"verdict":"valid","opts":{"noFill":true}}
+contains-seal-sealed-fits-partial	verdict	a: contains(close({x: 1}))	{"a":[{"x":1}]}	{"verdict":"valid","opts":{"partial":true}}
+contains-seal-plain	verdict	a: contains({x: 1})	{"a":[{"x":1,"y":2}]}	{"verdict":"valid"}
+contains-seal-plain-no-fill	verdict	a: contains({x: 1})	{"a":[{"x":1,"y":2}]}	{"verdict":"valid","opts":{"noFill":true}}
+contains-seal-plain-partial	verdict	a: contains({x: 1})	{"a":[{"x":1,"y":2}]}	{"verdict":"valid","opts":{"partial":true}}
+contains-seal-plain-fits	verdict	a: contains({x: 1})	{"a":[{"x":1}]}	{"verdict":"valid"}
+contains-seal-plain-fits-no-fill	verdict	a: contains({x: 1})	{"a":[{"x":1}]}	{"verdict":"valid","opts":{"noFill":true}}
+contains-seal-plain-fits-partial	verdict	a: contains({x: 1})	{"a":[{"x":1}]}	{"verdict":"valid","opts":{"partial":true}}
+contains-seal-sealed-first	verdict	a: contains(close({x: 1})) & contains({x: 1})	{"a":[{"x":1,"y":2}]}	{"verdict":"invalid"}
+contains-seal-sealed-first-no-fill	verdict	a: contains(close({x: 1})) & contains({x: 1})	{"a":[{"x":1,"y":2}]}	{"verdict":"invalid","opts":{"noFill":true}}
+contains-seal-sealed-first-partial	verdict	a: contains(close({x: 1})) & contains({x: 1})	{"a":[{"x":1,"y":2}]}	{"verdict":"invalid","opts":{"partial":true}}
+contains-seal-sealed-first-fits	verdict	a: contains(close({x: 1})) & contains({x: 1})	{"a":[{"x":1}]}	{"verdict":"valid"}
+contains-seal-sealed-first-fits-no-fill	verdict	a: contains(close({x: 1})) & contains({x: 1})	{"a":[{"x":1}]}	{"verdict":"valid","opts":{"noFill":true}}
+contains-seal-sealed-first-fits-partial	verdict	a: contains(close({x: 1})) & contains({x: 1})	{"a":[{"x":1}]}	{"verdict":"valid","opts":{"partial":true}}
+contains-seal-sealed-last	verdict	a: contains({x: 1}) & contains(close({x: 1}))	{"a":[{"x":1,"y":2}]}	{"verdict":"invalid"}
+contains-seal-sealed-last-no-fill	verdict	a: contains({x: 1}) & contains(close({x: 1}))	{"a":[{"x":1,"y":2}]}	{"verdict":"invalid","opts":{"noFill":true}}
+contains-seal-sealed-last-partial	verdict	a: contains({x: 1}) & contains(close({x: 1}))	{"a":[{"x":1,"y":2}]}	{"verdict":"invalid","opts":{"partial":true}}
+contains-seal-sealed-last-fits	verdict	a: contains({x: 1}) & contains(close({x: 1}))	{"a":[{"x":1}]}	{"verdict":"valid"}
+contains-seal-sealed-last-fits-no-fill	verdict	a: contains({x: 1}) & contains(close({x: 1}))	{"a":[{"x":1}]}	{"verdict":"valid","opts":{"noFill":true}}
+contains-seal-sealed-last-fits-partial	verdict	a: contains({x: 1}) & contains(close({x: 1}))	{"a":[{"x":1}]}	{"verdict":"valid","opts":{"partial":true}}
+contains-seal-both-sealed	verdict	a: contains(close({x: 1})) & contains(close({x: 1}))	{"a":[{"x":1,"y":2}]}	{"verdict":"invalid"}
+contains-seal-both-sealed-no-fill	verdict	a: contains(close({x: 1})) & contains(close({x: 1}))	{"a":[{"x":1,"y":2}]}	{"verdict":"invalid","opts":{"noFill":true}}
+contains-seal-both-sealed-partial	verdict	a: contains(close({x: 1})) & contains(close({x: 1}))	{"a":[{"x":1,"y":2}]}	{"verdict":"invalid","opts":{"partial":true}}
+contains-seal-both-sealed-fits	verdict	a: contains(close({x: 1})) & contains(close({x: 1}))	{"a":[{"x":1}]}	{"verdict":"valid"}
+contains-seal-both-sealed-fits-no-fill	verdict	a: contains(close({x: 1})) & contains(close({x: 1}))	{"a":[{"x":1}]}	{"verdict":"valid","opts":{"noFill":true}}
+contains-seal-both-sealed-fits-partial	verdict	a: contains(close({x: 1})) & contains(close({x: 1}))	{"a":[{"x":1}]}	{"verdict":"valid","opts":{"partial":true}}
+contains-seal-nested-first	verdict	a: contains({k: close({x: 1})}) & contains({k: {x: 1}})	{"a":[{"k":{"x":1,"y":2}}]}	{"verdict":"invalid"}
+contains-seal-nested-first-no-fill	verdict	a: contains({k: close({x: 1})}) & contains({k: {x: 1}})	{"a":[{"k":{"x":1,"y":2}}]}	{"verdict":"invalid","opts":{"noFill":true}}
+contains-seal-nested-first-partial	verdict	a: contains({k: close({x: 1})}) & contains({k: {x: 1}})	{"a":[{"k":{"x":1,"y":2}}]}	{"verdict":"invalid","opts":{"partial":true}}
+contains-seal-nested-last	verdict	a: contains({k: {x: 1}}) & contains({k: close({x: 1})})	{"a":[{"k":{"x":1,"y":2}}]}	{"verdict":"invalid"}
+contains-seal-nested-last-no-fill	verdict	a: contains({k: {x: 1}}) & contains({k: close({x: 1})})	{"a":[{"k":{"x":1,"y":2}}]}	{"verdict":"invalid","opts":{"noFill":true}}
+contains-seal-nested-last-partial	verdict	a: contains({k: {x: 1}}) & contains({k: close({x: 1})})	{"a":[{"k":{"x":1,"y":2}}]}	{"verdict":"invalid","opts":{"partial":true}}
+contains-seal-outer-first	verdict	a: contains(close({k: {x: 1}})) & contains({k: {x: 1}})	{"a":[{"k":{"x":1},"y":2}]}	{"verdict":"invalid"}
+contains-seal-outer-first-no-fill	verdict	a: contains(close({k: {x: 1}})) & contains({k: {x: 1}})	{"a":[{"k":{"x":1},"y":2}]}	{"verdict":"invalid","opts":{"noFill":true}}
+contains-seal-outer-first-partial	verdict	a: contains(close({k: {x: 1}})) & contains({k: {x: 1}})	{"a":[{"k":{"x":1},"y":2}]}	{"verdict":"invalid","opts":{"partial":true}}
+contains-seal-outer-last	verdict	a: contains({k: {x: 1}}) & contains(close({k: {x: 1}}))	{"a":[{"k":{"x":1},"y":2}]}	{"verdict":"invalid"}
+contains-seal-outer-last-no-fill	verdict	a: contains({k: {x: 1}}) & contains(close({k: {x: 1}}))	{"a":[{"k":{"x":1},"y":2}]}	{"verdict":"invalid","opts":{"noFill":true}}
+contains-seal-outer-last-partial	verdict	a: contains({k: {x: 1}}) & contains(close({k: {x: 1}}))	{"a":[{"k":{"x":1},"y":2}]}	{"verdict":"invalid","opts":{"partial":true}}
+contains-seal-written-first	errc	a: contains(close({x: 1})) & contains({x: 1})\na: [{x: 1, y: 2}]	constraint
+contains-seal-written-last	errc	a: contains({x: 1}) & contains(close({x: 1}))\na: [{x: 1, y: 2}]	constraint
+contains-seal-written-first-fits	gens	a: contains(close({x: 1})) & contains({x: 1})\na: [{x: 1}]	{"a":[{"x":1}]}
+contains-seal-written-last-fits	gens	a: contains({x: 1}) & contains(close({x: 1}))\na: [{x: 1}]	{"a":[{"x":1}]}

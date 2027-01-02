@@ -200,7 +200,7 @@ function admitsSettled(ctx, trial, value, own, path, marked = false) {
         return false;
     }
     const trials = ctx._trials;
-    const key = JSON.stringify([path, trial.canon, value.canon, marked]);
+    const key = JSON.stringify([path, trial.canon, (0, BagVal_1.seals)(trial, ''), value.canon, marked]);
     const known = trials.memo.get(key);
     if (undefined !== known) {
         return known;

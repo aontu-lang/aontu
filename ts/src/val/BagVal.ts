@@ -307,7 +307,7 @@ export function templateKey(cj: any): string {
 
 
 // Each seal a value holds, by its place: a sealed bag, and a seal that arrives.
-function seals(v: any, at: string): string {
+export function seals(v: any, at: string): string {
   const peg: any = v.peg
   const kids: any[][] = true === v.isMap ? Object.keys(peg).sort().map((k) => [k, peg[k]]) :
     true === v.isPref ? [['', peg]] :

@@ -1258,8 +1258,9 @@ class ConstraintVal extends FeatureVal_1.FeatureVal {
         merged.uniqBy = [...new Set([...this.uniqBy, ...peer.uniqBy])].sort();
         merged.musts = [...this.musts, ...peer.musts];
         merged.nofs = mergeNofs([...this.nofs, ...peer.nofs]);
-        merged.whens = byCanon([...this.whens, ...peer.whens], whenCanon);
-        merged.contains = byCanon([...this.contains, ...peer.contains], containsCanon);
+        // Equally printed trials can admit different data. Keep each seal at its own argument.
+        merged.whens = byCanon([...this.whens, ...peer.whens], (w) => whenCanon(w) + (0, BagVal_1.seals)(w.c, 'c') + (0, BagVal_1.seals)(w.t, 't') + (undefined === w.e ? '' : (0, BagVal_1.seals)(w.e, 'e')));
+        merged.contains = byCanon([...this.contains, ...peer.contains], (k) => containsCanon(k) + (0, BagVal_1.seals)(k.c, ''));
         merged.rests = byCanon([...this.rests, ...peer.rests], restCanon);
         merged.nonEmpty = this.nonEmpty || peer.nonEmpty || undefined;
         merged.emptyOk = (!plainString(this) && !plainString(peer) &&

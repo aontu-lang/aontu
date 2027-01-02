@@ -350,7 +350,7 @@ func admitsAs(ctx *Ctx, trial, value Val, own any, path []string, marked bool) (
 		return false, true
 	}
 	trials := ctx.trialsOf()
-	key := fmt.Sprintf("%q %q %q %t", path, trial.Canon(), value.Canon(), marked)
+	key := fmt.Sprintf("%q %q %q %q %t", path, trial.Canon(), sealsOf(trial, ""), value.Canon(), marked)
 	if known, seen := trials.memo[key]; seen {
 		return known, true
 	}

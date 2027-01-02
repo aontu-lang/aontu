@@ -29,7 +29,7 @@ import { cmpCodePoint } from '../keyorder'
 
 import { ConjunctVal } from './ConjunctVal'
 import { strictStray } from './PrefVal'
-import { sizingResidue } from './BagVal'
+import { seals, sizingResidue } from './BagVal'
 import { NilVal } from './NilVal'
 import { admitsSettled, ownJson } from './admission'
 
@@ -1578,8 +1578,10 @@ class ConstraintVal extends FeatureVal {
     merged.uniqBy = [...new Set([...this.uniqBy, ...peer.uniqBy])].sort()
     merged.musts = [...this.musts, ...peer.musts]
     merged.nofs = mergeNofs([...this.nofs, ...peer.nofs])
-    merged.whens = byCanon([...this.whens, ...peer.whens], whenCanon)
-    merged.contains = byCanon([...this.contains, ...peer.contains], containsCanon)
+    // Equally printed trials can admit different data. Keep each seal at its own argument.
+    merged.whens = byCanon([...this.whens, ...peer.whens], (w) =>
+      whenCanon(w) + seals(w.c, 'c') + seals(w.t, 't') + (undefined === w.e ? '' : seals(w.e, 'e')))
+    merged.contains = byCanon([...this.contains, ...peer.contains], (k) => containsCanon(k) + seals(k.c, ''))
     merged.rests = byCanon([...this.rests, ...peer.rests], restCanon)
     merged.nonEmpty = this.nonEmpty || peer.nonEmpty || undefined
     merged.emptyOk = (!plainString(this) && !plainString(peer) &&

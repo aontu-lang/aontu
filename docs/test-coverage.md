@@ -149,22 +149,22 @@ that a fresh count would change.
 
 <!-- coverage-counts:begin shared -->
 
-The suite holds **73,889 cases across 170 files**:
+The suite holds **74,015 cases across 170 files**:
 
 | File | Cases | File | Cases |
 |------|------:|------|------:|
-| `def-path.tsv` | 18,909 | `query.tsv` | 110 |
-| `def-fragment.tsv` | 15,216 | `encode.tsv` | 106 |
-| `def-call.tsv` | 5,964 | `defaults-order.tsv` | 100 |
-| `def-bounds.tsv` | 4,563 | `why.tsv` | 96 |
-| `def-subsume.tsv` | 4,440 | `constraint-nof.tsv` | 95 |
-| `vet.tsv` | 1,425 | `constraint-bound.tsv` | 92 |
-| `def-trial.tsv` | 1,349 | `rel.tsv` | 92 |
-| `def-verdict.tsv` | 1,194 | `list.tsv` | 85 |
-| `def-choice.tsv` | 1,144 | `gen-join.tsv` | 81 |
-| `def-alias.tsv` | 1,089 | `constraint-contains.tsv` | 77 |
-| `def-gen.tsv` | 713 | `plus.tsv` | 77 |
-| `def-subsume-docs.tsv` | 656 | `constraint-when.tsv` | 76 |
+| `def-path.tsv` | 18,909 | `agg.tsv` | 115 |
+| `def-fragment.tsv` | 15,216 | `version.tsv` | 113 |
+| `def-call.tsv` | 5,964 | `query.tsv` | 110 |
+| `def-bounds.tsv` | 4,563 | `encode.tsv` | 106 |
+| `def-subsume.tsv` | 4,440 | `defaults-order.tsv` | 100 |
+| `vet.tsv` | 1,425 | `why.tsv` | 96 |
+| `def-trial.tsv` | 1,349 | `constraint-nof.tsv` | 95 |
+| `def-verdict.tsv` | 1,194 | `constraint-bound.tsv` | 92 |
+| `def-choice.tsv` | 1,144 | `rel.tsv` | 92 |
+| `def-alias.tsv` | 1,089 | `list.tsv` | 85 |
+| `def-gen.tsv` | 713 | `gen-join.tsv` | 81 |
+| `def-subsume-docs.tsv` | 656 | `plus.tsv` | 77 |
 | `annotation-gen.tsv` | 644 | `num.tsv` | 76 |
 | `jsonschema-import.tsv` | 555 | `jsonschema-upgrade.tsv` | 75 |
 | `cursor.tsv` | 520 | `optional.tsv` | 73 |
@@ -201,30 +201,30 @@ The suite holds **73,889 cases across 170 files**:
 | `budget.tsv` | 163 | `var.tsv` | 35 |
 | `str.tsv` | 162 | `template.tsv` | 34 |
 | `uri.tsv` | 157 | `root-addresses.tsv` | 31 |
-| `gen-key.tsv` | 151 | `def-gaps.tsv` | 28 |
-| `ipv6.tsv` | 151 | `diff.tsv` | 28 |
-| `email.tsv` | 150 | `site.tsv` | 28 |
-| `ipv4.tsv` | 143 | `close.tsv` | 26 |
-| `uuid.tsv` | 143 | `engine-parity.tsv` | 23 |
-| `constraint-length.tsv` | 140 | `ident.tsv` | 23 |
-| `datetime.tsv` | 139 | `constraint-alias.tsv` | 21 |
-| `semver.tsv` | 139 | `aontu-view.tsv` | 16 |
-| `hcanon.tsv` | 137 | `trim.tsv` | 15 |
-| `time.tsv` | 136 | `aontu-profile.tsv` | 14 |
-| `disjunct.tsv` | 135 | `conjunct.tsv` | 13 |
-| `constraint-must.tsv` | 134 | `gen-close.tsv` | 13 |
-| `cmp.tsv` | 133 | `merge-conflict.tsv` | 13 |
-| `at.tsv` | 132 | `trace.tsv` | 12 |
-| `def-subsume-rows.tsv` | 132 | `incomplete.tsv` | 11 |
-| `gen-filter.tsv` | 131 | `tlog.tsv` | 11 |
-| `meta.tsv` | 129 | `gen-spread.tsv` | 9 |
-| `cue.tsv` | 123 | `agentsmd.tsv` | 8 |
-| `date.tsv` | 123 | `container-path.tsv` | 7 |
-| `refer.tsv` | 123 | `comment.tsv` | 6 |
-| `number-model.tsv` | 120 | `aontu-scheme.tsv` | 4 |
-| `abnf.tsv` | 116 | `include-trust.tsv` | 4 |
-| `agg.tsv` | 115 | `divergent.tsv` | 0 |
-| `version.tsv` | 113 | `signature.tsv` | 0 |
+| `constraint-when.tsv` | 156 | `def-gaps.tsv` | 28 |
+| `gen-key.tsv` | 151 | `diff.tsv` | 28 |
+| `ipv6.tsv` | 151 | `site.tsv` | 28 |
+| `email.tsv` | 150 | `close.tsv` | 26 |
+| `ipv4.tsv` | 143 | `engine-parity.tsv` | 23 |
+| `uuid.tsv` | 143 | `ident.tsv` | 23 |
+| `constraint-length.tsv` | 140 | `constraint-alias.tsv` | 21 |
+| `datetime.tsv` | 139 | `aontu-view.tsv` | 16 |
+| `semver.tsv` | 139 | `trim.tsv` | 15 |
+| `hcanon.tsv` | 137 | `aontu-profile.tsv` | 14 |
+| `time.tsv` | 136 | `conjunct.tsv` | 13 |
+| `disjunct.tsv` | 135 | `gen-close.tsv` | 13 |
+| `constraint-must.tsv` | 134 | `merge-conflict.tsv` | 13 |
+| `cmp.tsv` | 133 | `trace.tsv` | 12 |
+| `at.tsv` | 132 | `incomplete.tsv` | 11 |
+| `def-subsume-rows.tsv` | 132 | `tlog.tsv` | 11 |
+| `gen-filter.tsv` | 131 | `gen-spread.tsv` | 9 |
+| `meta.tsv` | 129 | `agentsmd.tsv` | 8 |
+| `constraint-contains.tsv` | 123 | `container-path.tsv` | 7 |
+| `cue.tsv` | 123 | `comment.tsv` | 6 |
+| `date.tsv` | 123 | `aontu-scheme.tsv` | 4 |
+| `refer.tsv` | 123 | `include-trust.tsv` | 4 |
+| `number-model.tsv` | 120 | `divergent.tsv` | 0 |
+| `abnf.tsv` | 116 | `signature.tsv` | 0 |
 
 plus the `spread*.tsv` family: **26 files, 271 cases**, one spread topic per file.
 

@@ -101,3 +101,86 @@ when-condition-type	gens	x: {a: 1, b: 2} & when(type({a: 1}), {b: 2})	{"x":{"a":
 when-condition-type-refuses	errc	x: {a: 1, b: 3} & when(type({a: 1}), {b: 2})	when
 when-condition-type-otherwise	gens	x: {a: 2} & when(type({a: 1}), {a: 1}, type({a: 2}))	{"x":{"a":2}}
 when-then-type-refuses	errc	x: {a: 1, b: 3} & when({a: 1}, type({b: 2}))	when
+
+# Identical printed schemas can admit different data. Keep the seal
+# through a meet and test each branch on its own.
+when-seal-plain	verdict	a: when({t: "b"}, {t: "b"})	{"a":{"t":"b","z":2}}	{"verdict":"valid"}
+when-seal-plain-no-fill	verdict	a: when({t: "b"}, {t: "b"})	{"a":{"t":"b","z":2}}	{"verdict":"valid","opts":{"noFill":true}}
+when-seal-plain-partial	verdict	a: when({t: "b"}, {t: "b"})	{"a":{"t":"b","z":2}}	{"verdict":"valid","opts":{"partial":true}}
+when-seal-plain-fits	verdict	a: when({t: "b"}, {t: "b"})	{"a":{"t":"b"}}	{"verdict":"valid"}
+when-seal-plain-fits-no-fill	verdict	a: when({t: "b"}, {t: "b"})	{"a":{"t":"b"}}	{"verdict":"valid","opts":{"noFill":true}}
+when-seal-plain-fits-partial	verdict	a: when({t: "b"}, {t: "b"})	{"a":{"t":"b"}}	{"verdict":"valid","opts":{"partial":true}}
+when-seal-then	verdict	a: when({t: "b"}, close({t: "b"}))	{"a":{"t":"b","z":2}}	{"verdict":"invalid"}
+when-seal-then-no-fill	verdict	a: when({t: "b"}, close({t: "b"}))	{"a":{"t":"b","z":2}}	{"verdict":"invalid","opts":{"noFill":true}}
+when-seal-then-partial	verdict	a: when({t: "b"}, close({t: "b"}))	{"a":{"t":"b","z":2}}	{"verdict":"invalid","opts":{"partial":true}}
+when-seal-then-fits	verdict	a: when({t: "b"}, close({t: "b"}))	{"a":{"t":"b"}}	{"verdict":"valid"}
+when-seal-then-fits-no-fill	verdict	a: when({t: "b"}, close({t: "b"}))	{"a":{"t":"b"}}	{"verdict":"valid","opts":{"noFill":true}}
+when-seal-then-fits-partial	verdict	a: when({t: "b"}, close({t: "b"}))	{"a":{"t":"b"}}	{"verdict":"valid","opts":{"partial":true}}
+when-seal-optional	verdict	a: when({t: "b"}, close({t: "b", q?: 1}))	{"a":{"t":"b","z":2}}	{"verdict":"invalid"}
+when-seal-optional-no-fill	verdict	a: when({t: "b"}, close({t: "b", q?: 1}))	{"a":{"t":"b","z":2}}	{"verdict":"invalid","opts":{"noFill":true}}
+when-seal-optional-partial	verdict	a: when({t: "b"}, close({t: "b", q?: 1}))	{"a":{"t":"b","z":2}}	{"verdict":"invalid","opts":{"partial":true}}
+when-seal-optional-fits	verdict	a: when({t: "b"}, close({t: "b", q?: 1}))	{"a":{"t":"b"}}	{"verdict":"valid"}
+when-seal-optional-fits-no-fill	verdict	a: when({t: "b"}, close({t: "b", q?: 1}))	{"a":{"t":"b"}}	{"verdict":"valid","opts":{"noFill":true}}
+when-seal-optional-fits-partial	verdict	a: when({t: "b"}, close({t: "b", q?: 1}))	{"a":{"t":"b"}}	{"verdict":"valid","opts":{"partial":true}}
+when-seal-else	verdict	a: when({t: "a"}, {t: "b"}, close({t: "b"}))	{"a":{"t":"b","z":2}}	{"verdict":"invalid"}
+when-seal-else-no-fill	verdict	a: when({t: "a"}, {t: "b"}, close({t: "b"}))	{"a":{"t":"b","z":2}}	{"verdict":"invalid","opts":{"noFill":true}}
+when-seal-else-partial	verdict	a: when({t: "a"}, {t: "b"}, close({t: "b"}))	{"a":{"t":"b","z":2}}	{"verdict":"invalid","opts":{"partial":true}}
+when-seal-else-fits	verdict	a: when({t: "a"}, {t: "b"}, close({t: "b"}))	{"a":{"t":"b"}}	{"verdict":"valid"}
+when-seal-else-fits-no-fill	verdict	a: when({t: "a"}, {t: "b"}, close({t: "b"}))	{"a":{"t":"b"}}	{"verdict":"valid","opts":{"noFill":true}}
+when-seal-else-fits-partial	verdict	a: when({t: "a"}, {t: "b"}, close({t: "b"}))	{"a":{"t":"b"}}	{"verdict":"valid","opts":{"partial":true}}
+when-seal-different	verdict	a: when(close({t: "b"}), {t: "b"})	{"a":{"t":"b","z":2}}	{"verdict":"valid"}
+when-seal-different-no-fill	verdict	a: when(close({t: "b"}), {t: "b"})	{"a":{"t":"b","z":2}}	{"verdict":"valid","opts":{"noFill":true}}
+when-seal-different-partial	verdict	a: when(close({t: "b"}), {t: "b"})	{"a":{"t":"b","z":2}}	{"verdict":"valid","opts":{"partial":true}}
+when-seal-different-fits	verdict	a: when(close({t: "b"}), {t: "b"})	{"a":{"t":"b"}}	{"verdict":"valid"}
+when-seal-different-fits-no-fill	verdict	a: when(close({t: "b"}), {t: "b"})	{"a":{"t":"b"}}	{"verdict":"valid","opts":{"noFill":true}}
+when-seal-different-fits-partial	verdict	a: when(close({t: "b"}), {t: "b"})	{"a":{"t":"b"}}	{"verdict":"valid","opts":{"partial":true}}
+when-seal-nested	verdict	a: when({k: {t: "b"}}, {k: close({t: "b"})})	{"a":{"k":{"t":"b","z":2}}}	{"verdict":"invalid"}
+when-seal-nested-no-fill	verdict	a: when({k: {t: "b"}}, {k: close({t: "b"})})	{"a":{"k":{"t":"b","z":2}}}	{"verdict":"invalid","opts":{"noFill":true}}
+when-seal-nested-partial	verdict	a: when({k: {t: "b"}}, {k: close({t: "b"})})	{"a":{"k":{"t":"b","z":2}}}	{"verdict":"invalid","opts":{"partial":true}}
+when-seal-nested-fits	verdict	a: when({k: {t: "b"}}, {k: close({t: "b"})})	{"a":{"k":{"t":"b"}}}	{"verdict":"valid"}
+when-seal-nested-fits-no-fill	verdict	a: when({k: {t: "b"}}, {k: close({t: "b"})})	{"a":{"k":{"t":"b"}}}	{"verdict":"valid","opts":{"noFill":true}}
+when-seal-nested-fits-partial	verdict	a: when({k: {t: "b"}}, {k: close({t: "b"})})	{"a":{"k":{"t":"b"}}}	{"verdict":"valid","opts":{"partial":true}}
+when-seal-sealed-first	verdict	a: when({t: "b"}, close({t: "b"})) & when({t: "b"}, {t: "b"})	{"a":{"t":"b","z":2}}	{"verdict":"invalid"}
+when-seal-sealed-first-no-fill	verdict	a: when({t: "b"}, close({t: "b"})) & when({t: "b"}, {t: "b"})	{"a":{"t":"b","z":2}}	{"verdict":"invalid","opts":{"noFill":true}}
+when-seal-sealed-first-partial	verdict	a: when({t: "b"}, close({t: "b"})) & when({t: "b"}, {t: "b"})	{"a":{"t":"b","z":2}}	{"verdict":"invalid","opts":{"partial":true}}
+when-seal-sealed-first-fits	verdict	a: when({t: "b"}, close({t: "b"})) & when({t: "b"}, {t: "b"})	{"a":{"t":"b"}}	{"verdict":"valid"}
+when-seal-sealed-first-fits-no-fill	verdict	a: when({t: "b"}, close({t: "b"})) & when({t: "b"}, {t: "b"})	{"a":{"t":"b"}}	{"verdict":"valid","opts":{"noFill":true}}
+when-seal-sealed-first-fits-partial	verdict	a: when({t: "b"}, close({t: "b"})) & when({t: "b"}, {t: "b"})	{"a":{"t":"b"}}	{"verdict":"valid","opts":{"partial":true}}
+when-seal-sealed-last	verdict	a: when({t: "b"}, {t: "b"}) & when({t: "b"}, close({t: "b"}))	{"a":{"t":"b","z":2}}	{"verdict":"invalid"}
+when-seal-sealed-last-no-fill	verdict	a: when({t: "b"}, {t: "b"}) & when({t: "b"}, close({t: "b"}))	{"a":{"t":"b","z":2}}	{"verdict":"invalid","opts":{"noFill":true}}
+when-seal-sealed-last-partial	verdict	a: when({t: "b"}, {t: "b"}) & when({t: "b"}, close({t: "b"}))	{"a":{"t":"b","z":2}}	{"verdict":"invalid","opts":{"partial":true}}
+when-seal-sealed-last-fits	verdict	a: when({t: "b"}, {t: "b"}) & when({t: "b"}, close({t: "b"}))	{"a":{"t":"b"}}	{"verdict":"valid"}
+when-seal-sealed-last-fits-no-fill	verdict	a: when({t: "b"}, {t: "b"}) & when({t: "b"}, close({t: "b"}))	{"a":{"t":"b"}}	{"verdict":"valid","opts":{"noFill":true}}
+when-seal-sealed-last-fits-partial	verdict	a: when({t: "b"}, {t: "b"}) & when({t: "b"}, close({t: "b"}))	{"a":{"t":"b"}}	{"verdict":"valid","opts":{"partial":true}}
+when-seal-sealed-else-first	verdict	a: when({q: 1}, nil, close({t: "b"})) & when({q: 1}, nil, {t: "b"})	{"a":{"t":"b","z":2}}	{"verdict":"invalid"}
+when-seal-sealed-else-first-no-fill	verdict	a: when({q: 1}, nil, close({t: "b"})) & when({q: 1}, nil, {t: "b"})	{"a":{"t":"b","z":2}}	{"verdict":"invalid","opts":{"noFill":true}}
+when-seal-sealed-else-first-partial	verdict	a: when({q: 1}, nil, close({t: "b"})) & when({q: 1}, nil, {t: "b"})	{"a":{"t":"b","z":2}}	{"verdict":"invalid","opts":{"partial":true}}
+when-seal-sealed-else-first-fits	verdict	a: when({q: 1}, nil, close({t: "b"})) & when({q: 1}, nil, {t: "b"})	{"a":{"t":"b"}}	{"verdict":"valid"}
+when-seal-sealed-else-first-fits-no-fill	verdict	a: when({q: 1}, nil, close({t: "b"})) & when({q: 1}, nil, {t: "b"})	{"a":{"t":"b"}}	{"verdict":"valid","opts":{"noFill":true}}
+when-seal-sealed-else-first-fits-partial	verdict	a: when({q: 1}, nil, close({t: "b"})) & when({q: 1}, nil, {t: "b"})	{"a":{"t":"b"}}	{"verdict":"valid","opts":{"partial":true}}
+when-seal-sealed-else-last	verdict	a: when({q: 1}, nil, {t: "b"}) & when({q: 1}, nil, close({t: "b"}))	{"a":{"t":"b","z":2}}	{"verdict":"invalid"}
+when-seal-sealed-else-last-no-fill	verdict	a: when({q: 1}, nil, {t: "b"}) & when({q: 1}, nil, close({t: "b"}))	{"a":{"t":"b","z":2}}	{"verdict":"invalid","opts":{"noFill":true}}
+when-seal-sealed-else-last-partial	verdict	a: when({q: 1}, nil, {t: "b"}) & when({q: 1}, nil, close({t: "b"}))	{"a":{"t":"b","z":2}}	{"verdict":"invalid","opts":{"partial":true}}
+when-seal-sealed-else-last-fits	verdict	a: when({q: 1}, nil, {t: "b"}) & when({q: 1}, nil, close({t: "b"}))	{"a":{"t":"b"}}	{"verdict":"valid"}
+when-seal-sealed-else-last-fits-no-fill	verdict	a: when({q: 1}, nil, {t: "b"}) & when({q: 1}, nil, close({t: "b"}))	{"a":{"t":"b"}}	{"verdict":"valid","opts":{"noFill":true}}
+when-seal-sealed-else-last-fits-partial	verdict	a: when({q: 1}, nil, {t: "b"}) & when({q: 1}, nil, close({t: "b"}))	{"a":{"t":"b"}}	{"verdict":"valid","opts":{"partial":true}}
+when-seal-condition-first	verdict	a: when(close({t: "b"}), nil) & when({t: "b"}, nil)	{"a":{"t":"b","z":2}}	{"verdict":"invalid"}
+when-seal-condition-first-no-fill	verdict	a: when(close({t: "b"}), nil) & when({t: "b"}, nil)	{"a":{"t":"b","z":2}}	{"verdict":"invalid","opts":{"noFill":true}}
+when-seal-condition-first-partial	verdict	a: when(close({t: "b"}), nil) & when({t: "b"}, nil)	{"a":{"t":"b","z":2}}	{"verdict":"invalid","opts":{"partial":true}}
+when-seal-condition-first-fits	verdict	a: when(close({t: "b"}), nil) & when({t: "b"}, nil)	{"a":{"t":"a"}}	{"verdict":"valid"}
+when-seal-condition-first-fits-no-fill	verdict	a: when(close({t: "b"}), nil) & when({t: "b"}, nil)	{"a":{"t":"a"}}	{"verdict":"valid","opts":{"noFill":true}}
+when-seal-condition-first-fits-partial	verdict	a: when(close({t: "b"}), nil) & when({t: "b"}, nil)	{"a":{"t":"a"}}	{"verdict":"valid","opts":{"partial":true}}
+when-seal-condition-last	verdict	a: when({t: "b"}, nil) & when(close({t: "b"}), nil)	{"a":{"t":"b","z":2}}	{"verdict":"invalid"}
+when-seal-condition-last-no-fill	verdict	a: when({t: "b"}, nil) & when(close({t: "b"}), nil)	{"a":{"t":"b","z":2}}	{"verdict":"invalid","opts":{"noFill":true}}
+when-seal-condition-last-partial	verdict	a: when({t: "b"}, nil) & when(close({t: "b"}), nil)	{"a":{"t":"b","z":2}}	{"verdict":"invalid","opts":{"partial":true}}
+when-seal-condition-last-fits	verdict	a: when({t: "b"}, nil) & when(close({t: "b"}), nil)	{"a":{"t":"a"}}	{"verdict":"valid"}
+when-seal-condition-last-fits-no-fill	verdict	a: when({t: "b"}, nil) & when(close({t: "b"}), nil)	{"a":{"t":"a"}}	{"verdict":"valid","opts":{"noFill":true}}
+when-seal-condition-last-fits-partial	verdict	a: when({t: "b"}, nil) & when(close({t: "b"}), nil)	{"a":{"t":"a"}}	{"verdict":"valid","opts":{"partial":true}}
+when-seal-tagged-open-first	verdict	a: when({t: "b"}, {t: "b"}) & when({t: "b"}, close({t: "b"}))	{"a":{"t":"a","z":2}}	{"verdict":"valid"}
+when-seal-tagged-open-first-no-fill	verdict	a: when({t: "b"}, {t: "b"}) & when({t: "b"}, close({t: "b"}))	{"a":{"t":"a","z":2}}	{"verdict":"valid","opts":{"noFill":true}}
+when-seal-tagged-open-first-partial	verdict	a: when({t: "b"}, {t: "b"}) & when({t: "b"}, close({t: "b"}))	{"a":{"t":"a","z":2}}	{"verdict":"valid","opts":{"partial":true}}
+when-seal-tagged-sealed-first	verdict	a: when({t: "b"}, close({t: "b"})) & when({t: "b"}, {t: "b"})	{"a":{"t":"a","z":2}}	{"verdict":"valid"}
+when-seal-tagged-sealed-first-no-fill	verdict	a: when({t: "b"}, close({t: "b"})) & when({t: "b"}, {t: "b"})	{"a":{"t":"a","z":2}}	{"verdict":"valid","opts":{"noFill":true}}
+when-seal-tagged-sealed-first-partial	verdict	a: when({t: "b"}, close({t: "b"})) & when({t: "b"}, {t: "b"})	{"a":{"t":"a","z":2}}	{"verdict":"valid","opts":{"partial":true}}
+when-seal-written	errc	a: when({t: "b"}, close({t: "b"}))\na: {t: "b", z: 2}	when
+when-seal-written-fits	gens	a: when({t: "b"}, close({t: "b"}))\na: {t: "b"}	{"a":{"t":"b"}}

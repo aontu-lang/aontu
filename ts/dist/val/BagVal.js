@@ -4,6 +4,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.BagVal = void 0;
 exports.scopedCanon = scopedCanon;
 exports.templateKey = templateKey;
+exports.seals = seals;
 exports.keyTable = keyTable;
 exports.putKey = putKey;
 exports.templateDeclares = templateDeclares;
