@@ -5,6 +5,7 @@ package aontu
 import (
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 )
 
@@ -62,10 +63,24 @@ func spelled(peg []Val, text func(Val) string) ([]Val, []string) {
 	return terms, parts
 }
 
+// Canon prints the name alone. The declaration it reads belongs to one file.
+func scopedCanon(v Val) string {
+	key := v.Canon()
+	walkVals(v, func(t Val) bool {
+		if r, ok := t.(*RefVal); ok {
+			if name, named := r.aliasKey(); named {
+				key += "\x03" + strconv.Quote(name)
+			}
+		}
+		return true
+	}, map[Val]bool{})
+	return key
+}
+
 // templateKey is a template's canon, the pending links canon leaves out, and its seals, which canon
 // leaves out too.
 func templateKey(cj Val) string {
-	key := cj.Canon()
+	key := scopedCanon(cj)
 	links := []Val{cj}
 	if c, ok := cj.(*ConjunctVal); ok {
 		links = c.peg
@@ -74,7 +89,7 @@ func templateKey(cj Val) string {
 		if l, ok := t.(*PendingLinkVal); ok {
 			key += "\x00"
 			if nil != l.tval {
-				key += l.tval.Canon()
+				key += scopedCanon(l.tval)
 			}
 		}
 	}
@@ -631,11 +646,11 @@ func norm(terms []Val, carried *[]Val, lift bool) []Val {
 	for _, t := range expand {
 		key := ""
 		if f, ok := t.(*FuncVal); ok && "match" == f.name && DONE != f.Dc() {
-			key = f.Canon()
+			key = scopedCanon(f)
 		} else if r, ok := t.(*RecurseVal); ok {
 			key = "\x00" + strings.Join(r.target, "\x00")
 		} else if waitsDefault(t) && !rides(t) {
-			key = t.Canon()
+			key = scopedCanon(t)
 		}
 		if "" != key {
 			if seen[key] {

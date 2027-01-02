@@ -800,7 +800,7 @@ func residuate(f *FuncVal, base []string, peer Val) Val {
 		return peer
 	default:
 		if pf, ok := peer.(*FuncVal); ok && pf.name == f.name &&
-			pathEq(pf.path, f.path) && pf.Canon() == f.Canon() {
+			pathEq(pf.path, f.path) && scopedCanon(pf) == scopedCanon(f) {
 			// Two of the same call are one, sited where the first was written.
 			f.site = pf.site
 			return f

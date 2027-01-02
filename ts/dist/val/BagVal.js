@@ -2,6 +2,7 @@
 /* Copyright (c) 2021-2025 Richard Rodger, MIT License */
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.BagVal = void 0;
+exports.scopedCanon = scopedCanon;
 exports.templateKey = templateKey;
 exports.keyTable = keyTable;
 exports.putKey = putKey;
@@ -219,12 +220,22 @@ function raiseParse(gctx, child, ctx) {
     refusal.gen(ctx);
     return true;
 }
-// A key is data, never a property lookup: a key table has no prototype.
+// Canon prints the name alone. The declaration it reads belongs to one file.
+function scopedCanon(v) {
+    let key = v.canon;
+    (0, walk_1.walkVals)(v, (t) => {
+        if (undefined !== t.aliasKey) {
+            key += '\x03' + JSON.stringify(t.aliasKey);
+        }
+        return true;
+    }, new Set());
+    return key;
+}
 // A template's identity: its canon, and the pending links and the seals that canon leaves out.
 function templateKey(cj) {
     const links = true === cj.isPendingLink ? [cj]
         : true === cj.isConjunct ? cj.peg.filter((t) => true === t.isPendingLink) : [];
-    return cj.canon + links.map((l) => '\x00' + l.tval.canon).join('') + seals(cj, '');
+    return scopedCanon(cj) + links.map((l) => '\x00' + scopedCanon(l.tval)).join('') + seals(cj, '');
 }
 // Each seal a value holds, by its place: a sealed bag, and a seal that arrives.
 function seals(v, at) {
@@ -237,6 +248,7 @@ function seals(v, at) {
         kids.map(([k, t]) => seals(t, at + '\x02' + k)).join('') +
         (null == v.spread?.cj ? '' : seals(v.spread.cj, at + '\x02&'));
 }
+// A key is data, never a property lookup: a key table has no prototype.
 function keyTable() {
     return Object.create(null);
 }

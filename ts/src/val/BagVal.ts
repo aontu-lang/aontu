@@ -15,7 +15,7 @@ import {
 
 import { makeNilErr } from '../err'
 import { codeClass } from '../hints'
-import { parseNilIn } from '../walk'
+import { parseNilIn, walkVals } from '../walk'
 import { empty, pendingMarkWrapper, repathInstance } from './Val'
 import { towardMember } from './admission'
 
@@ -285,12 +285,24 @@ function raiseParse(gctx: AontuContext, child: Val, ctx: AontuContext): boolean 
 }
 
 
-// A key is data, never a property lookup: a key table has no prototype.
+// Canon prints the name alone. The declaration it reads belongs to one file.
+export function scopedCanon(v: Val): string {
+  let key = v.canon
+  walkVals(v, (t: any) => {
+    if (undefined !== t.aliasKey) {
+      key += '\x03' + JSON.stringify(t.aliasKey)
+    }
+    return true
+  }, new Set())
+  return key
+}
+
+
 // A template's identity: its canon, and the pending links and the seals that canon leaves out.
 export function templateKey(cj: any): string {
   const links: any[] = true === cj.isPendingLink ? [cj]
     : true === cj.isConjunct ? cj.peg.filter((t: any) => true === t.isPendingLink) : []
-  return cj.canon + links.map((l) => '\x00' + l.tval.canon).join('') + seals(cj, '')
+  return scopedCanon(cj) + links.map((l) => '\x00' + scopedCanon(l.tval)).join('') + seals(cj, '')
 }
 
 
@@ -307,6 +319,7 @@ function seals(v: any, at: string): string {
 }
 
 
+// A key is data, never a property lookup: a key table has no prototype.
 export function keyTable<T = any>(): Record<string, T> {
   return Object.create(null)
 }

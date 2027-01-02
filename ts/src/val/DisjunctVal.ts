@@ -18,6 +18,7 @@ import { rereadTerms, ride, unite } from '../unify'
 import { sameRec } from '../rider'
 
 import {
+  walk,
   explainOpen,
   ec,
   explainClose,
@@ -486,6 +487,20 @@ function unsettled(v: any): boolean {
 }
 
 
+// A mark on one arm cannot hide its visible twin. Compare a marked bag
+// without the marks the wrapper put on its members, leaving the arm intact.
+function unmarkedBagArm(ctx: AontuContext, v: Val): Val {
+  if (!v.isBag) {
+    return v
+  }
+  return walk(v.clone(ctx, { dup: true }), (_, t) => {
+    t.mark.type = false
+    t.mark.hide = false
+    return t
+  })
+}
+
+
 function dedupArms(ctx: AontuContext, oval: Val[], ranked: boolean): void {
   // Dedup: duplicate Vals in the disjunct are replaced with the
   // trial sentinel, which is filtered out a few lines below.
@@ -496,8 +511,12 @@ function dedupArms(ctx: AontuContext, oval: Val[], ranked: boolean): void {
       // Twin defaults leave the value at rank 0 beside the default, as the fold does.
       const plain = !ranked && true === a.isPref && true === b.isPref && a.rank === b.rank ?
         unranked(a, ctx) : TRIAL_NIL
-      if (b.same(a) && sameRec(b, a)) {
-        oval[vI] = eitherRead(ctx, keepRiders(ctx, a, b), a, b)
+      const markedA = a.mark.hide || a.mark.type
+      const markedB = b.mark.hide || b.mark.type
+      const [keep, drop] = markedA && !markedB ? [b, a] : [a, b]
+      const other = markedA !== markedB && keep.isBag ? unmarkedBagArm(ctx, drop) : drop
+      if (other.same(keep) && sameRec(b, a)) {
+        oval[vI] = eitherRead(ctx, keepRiders(ctx, keep, drop), a, b)
         oval[kI] = plain
         continue
       }
@@ -672,6 +691,9 @@ function armsVal(ctx: AontuContext, home: Val, arms: Arm[]): Val {
   const kept = pegs.filter((v) => !v.isNil)
   if (1 === kept.length) {
     const one: any = prefInnerPeg(kept[0]).clone(ctx)
+    // A preferred arm carries its own marks, even when the value inside it is hidden.
+    one.mark.hide = kept[0].mark.hide
+    one.mark.type = kept[0].mark.type
     ride(one, kept[0], undefined)
     one.parentType = undefined
     return one

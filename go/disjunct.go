@@ -581,6 +581,20 @@ func (d *DisjunctVal) genSame(ctx *Ctx, plain bool) (any, bool) {
 	return first, true
 }
 
+// A mark on one arm cannot hide its visible twin. Compare a marked bag
+// without the marks the wrapper put on its members, leaving the arm intact.
+func unmarkedBagArm(v Val) Val {
+	if !isBag(v) {
+		return v
+	}
+	out := clonePath(v, v.vpath())
+	walkMarked(out, false, func(t Val) {
+		t.setMarkType(false)
+		t.setMarkHide(false)
+	})
+	return out
+}
+
 func dedup(vals []Val, ranked bool) []Val {
 	var out []Val
 	vals = append([]Val{}, vals...)
@@ -594,9 +608,18 @@ func dedup(vals []Val, ranked bool) []Val {
 			if !ranked && eok && vok && ep.rank == vp.rank && valSame(prefInnerPeg(ep), prefInnerPeg(vp)) && sameRec(e, v) {
 				vals = append(vals[:vI+1], append([]Val{unranked(ep)}, vals[vI+1:]...)...)
 			}
-			if valSame(e, v) && sameRec(e, v) {
+			em, vm := e.markedHide() || e.markedType(), v.markedHide() || v.markedType()
+			keep, drop := e, v
+			if em && !vm {
+				keep, drop = v, e
+			}
+			other := drop
+			if em != vm && isBag(keep) {
+				other = unmarkedBagArm(drop)
+			}
+			if valSame(keep, other) && sameRec(e, v) {
 				dup = true
-				out[eI] = eitherRead(keepRiders(e, v, true), e, v)
+				out[eI] = eitherRead(keepRiders(keep, drop, true), e, v)
 				break
 			}
 			if eok && vok && valSame(prefInnerPeg(ep), prefInnerPeg(vp)) && sameRec(e, v) {
@@ -1079,6 +1102,9 @@ func armsVal(home Val, arms []rankedArm) Val {
 	if pegs = dedup(pegs, true); 1 == len(pegs) {
 		inner := prefInnerPeg(pegs[0])
 		one := clonePath(inner, inner.vpath())
+		// A preferred arm carries its own marks, even when the value inside it is hidden.
+		one.setMarkHide(pegs[0].markedHide())
+		one.setMarkType(pegs[0].markedType())
 		ride(one, pegs[0], nil)
 		one.setParentType(false)
 		return one

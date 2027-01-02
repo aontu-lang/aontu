@@ -345,3 +345,16 @@ emit-body-must-reads-the-node	gens	x: emit([{a: 1}], {match: {a: number}, body: 
 emit-body-count-reads-the-node	gens	x: emit([{a: 1}], {match: {a: number}, body: [{b: nof(1, .a, 2) & 1}]})	{"x":[{"b":1}]}
 emit-body-contains-reads-the-node	gens	x: emit([{a: 1}], {match: {a: number}, body: [{b: [1, 2] & contains(.a)}]})	{"x":[{"b":[1,2]}]}
 emit-body-bound-names-no-field	errc	x: emit([{a: 1}], {match: {a: number}, body: [5 & min(.n)]})	emit_ref
+
+# An emit inside another call waits for a call its table or a replacement reads, wherever that
+# call is declared, it also reads a table by a path
+# (#1335).
+emit-pattern-in-what-each-is-given-waits-for-a-call	gens	x: each(emit([1, 2], [{match: $.v, body: ["a"]}, {match: any, body: ["b"]}]), _)\nv: sum([0, 1])	{"v":1,"x":["a","b"]}
+emit-pattern-in-what-each-is-given-waits-for-a-call-twin	gens	x: emit([1, 2], [{match: $.v, body: ["a"]}, {match: any, body: ["b"]}])\nv: sum([0, 1])	{"v":1,"x":["a","b"]}
+emit-body-in-what-each-is-given-waits-for-a-call	gens	x: each(emit([1], {match: 1, body: [$.v]}), _)\nv: at([[1, 2]], 0)	{"v":[1,2],"x":[1,2]}
+emit-body-in-what-each-is-given-waits-for-a-call-behind-a-path	gens	v: [$.z]\nz: sum([0, 1])\nx: each(emit([1], {match: 1, body: [$.v]}), _)	{"v":[1],"x":[1],"z":1}
+emit-replacement-in-what-each-is-given-waits-for-a-call	gens	x: each(emit([1], {match: 1, replace: {a: $.v}, body: ["a-b"]}), _)\nv: join(["q"], "")	{"v":"q","x":["q-b"]}
+emit-table-read-by-a-path-in-what-each-is-given	gens	x: each(emit([1], $.q), _)\nq: {match: $.w, body: [{a: 1, b: hide(2)}]}\nw: sum([0, 1])	{"q":{"body":[{"a":1}],"match":1},"w":1,"x":[{"a":1,"b":2}]}
+emit-table-read-by-a-path-in-what-each-is-given-twin	gens	x: emit([1], $.q)\nq: {match: $.w, body: [{a: 1, b: hide(2)}]}\nw: sum([0, 1])	{"q":{"body":[{"a":1}],"match":1},"w":1,"x":[{"a":1,"b":2}]}
+emit-pattern-in-what-each-is-given-waits-for-a-call-vet-right	vet	x: each(emit([1, 2], [{match: $.v, body: ["a"]}, {match: any, body: ["b"]}]), _)\nns: [&: integer]\nv: sum($.ns)	ns: [0, 1]\nx: ["a", "b"]	{"findings":[],"truncated":false,"verdict":"valid"}
+emit-pattern-in-what-each-is-given-waits-for-a-call-vet-wrong	vet	x: each(emit([1, 2], [{match: $.v, body: ["a"]}, {match: any, body: ["b"]}]), _)\nns: [&: integer]\nv: sum($.ns)	ns: [0, 1]\nx: ["b", "b"]	{"findings":[{"class":"conflict","code":"scalar_value","path":"$.x.0","pointer":"/x/0","severity":"error","sites":[{"col":5,"file":"data","len":3,"role":"data","row":2,"src":"\\"b\\"","value":"\\"b\\""},{"col":43,"file":"schema","len":3,"role":"schema","row":1,"src":"\\"a\\"","value":"\\"a\\""}]}],"truncated":false,"verdict":"invalid"}

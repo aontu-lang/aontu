@@ -18,6 +18,7 @@ const top_1 = require("./top");
 const ConjunctVal_1 = require("../val/ConjunctVal");
 const FeatureVal_1 = require("../val/FeatureVal");
 const SealVal_1 = require("../val/SealVal");
+const BagVal_1 = require("./BagVal");
 const members_1 = require("./members");
 const Val_1 = require("./Val");
 const walk_1 = require("../walk");
@@ -65,13 +66,15 @@ function trialUnify(ctx, a, b, whole) {
     });
 }
 // Whether `v`, or a path it reads where `at` is, waits for a call still to be made, but the one at `own` that asks or
-// one it feeds, so that a trial of `v` can't tell yet.
+// one it feeds: a trial of `v` can't tell yet. A path in what a call is given waits for what it reads to be done too.
 function awaitsCall(ctx, v, own, at = own) {
     if (true === ctx.still || true === v.isScalar) {
         return false;
     }
     const made = [JSON.stringify(own), ...(ctx.feeds ?? [])];
     const actx = ctx.clone({ path: at });
+    const snap = true === ctx.argsnap;
+    actx.argsnap = false;
     const inst = v.clone(actx, { dup: true });
     (0, Val_1.repathInstance)(inst, at);
     let found = false;
@@ -84,7 +87,7 @@ function awaitsCall(ctx, v, own, at = own) {
         if (undefined !== target && !asked.has(target)) {
             asked.add(target);
             const read = t.find(actx.clone({ path: t.path }));
-            found ||= t.stalled(made);
+            found ||= t.stalled(made) || snap && false === read?.done;
             (0, walk_1.walkVals)(read, visit, seen);
         }
         return !found;
@@ -285,7 +288,7 @@ class FuncBaseVal extends FeatureVal_1.FeatureVal {
         if (peer.isFunc
             && peer.funcname() === this.funcname()
             && peer.path.join('.') === this.path.join('.')
-            && peer.canon === this.canon) {
+            && (0, BagVal_1.scopedCanon)(peer) === (0, BagVal_1.scopedCanon)(this)) {
             // Two of the same call are one, sited where the first was written.
             this.site = new site_1.Site(peer);
             return this;

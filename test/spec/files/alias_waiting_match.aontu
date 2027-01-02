@@ -1,0 +1,3 @@
+z: integer
+%c = {b: 1}
+x: match($.z, 1, %c, 2)

@@ -136,7 +136,9 @@ function markOn(ctx, out, a, b) {
     if (!hide && !type) {
         return out;
     }
-    const t = out.isTop ? out.clone(ctx) : out;
+    // A bag returned unchanged can be the template shared by the other members.
+    const copy = out.isTop || (out.isBag && (out === a || out === b));
+    const t = copy ? out.clone(ctx, { path: out.path }) : out;
     t.mark.hide = t.mark.hide || hide;
     t.mark.type = t.mark.type || type;
     return t;

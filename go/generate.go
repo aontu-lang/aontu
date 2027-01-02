@@ -262,13 +262,14 @@ func unmade(ctx *Ctx, path []string) bool {
 }
 
 // Whether v, or a path it reads where at is, waits for a call still to be made, but the one at own that asks or one it
-// feeds, so that a trial of v can't tell yet.
+// feeds: a trial of v can't tell yet. A path in what a call is given waits for what it reads to be done too.
 func awaitsCall(ctx *Ctx, v Val, own, at []string) bool {
 	if ctx.still || isScalarVal(v) {
 		return false
 	}
 	made := append(cp(ctx.feeds), fmt.Sprintf("%q", own))
-	saved, inst := ctx.slot, instanceClone(v, at)
+	saved, snap, inst := ctx.slot, ctx.argsnap, instanceClone(v, at)
+	ctx.argsnap = false
 	setPaths(inst, at)
 	found, asked, seen := false, map[string]bool{}, map[Val]bool{}
 	var visit func(Val) bool
@@ -286,14 +287,14 @@ func awaitsCall(ctx *Ctx, v Val, own, at []string) bool {
 				asked[target] = true
 				ctx.slot = rv.path
 				read := rv.find(ctx, false)
-				found = found || rv.stalled(made...)
+				found = found || rv.stalled(made...) || snap && nil != read && DONE != read.Dc()
 				walkVals(read, visit, seen)
 			}
 		}
 		return !found
 	}
 	inTrial(ctx, func() { walkVals(inst, visit, seen) })
-	ctx.slot = saved
+	ctx.slot, ctx.argsnap = saved, snap
 	return found
 }
 
@@ -1228,10 +1229,12 @@ func emitTable(ctx *Ctx, args []Val, base []string) Val {
 	table := args[1]
 	// A table a name holds is read as it is written, as one written in place is.
 	if rv, ok := table.(*RefVal); ok {
-		ctx.slot = base
+		snap := ctx.argsnap
+		ctx.slot, ctx.argsnap = base, false
 		if found := rv.find(ctx, false); nil != found {
 			table = found
 		}
+		ctx.argsnap = snap
 	}
 	// One that a rule of its own names is read again for the rule's node.
 	if rec, ok := table.(*RecurseVal); ok {

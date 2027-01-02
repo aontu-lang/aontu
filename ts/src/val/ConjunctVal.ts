@@ -24,7 +24,7 @@ import {
 import { WRAPPERS } from './FuncBaseVal'
 import { JunctionVal } from './JunctionVal'
 import { SealVal, shutLater, shutTerms } from './SealVal'
-import { sizingResidue, unexpanded } from './BagVal'
+import { scopedCanon, sizingResidue, unexpanded } from './BagVal'
 import { spreadId } from './Val'
 import { walkVals } from '../walk'
 
@@ -476,7 +476,7 @@ function norm(terms: Val[], carried: Val[], lift: boolean): Val[] {
   return expand.filter((t: any) => {
     const key: string | undefined = true === t.isRecurse ?
       '\u0000' + t.target.join('\u0000') :
-      (true === t.isMatchFunc && true !== t.done) || (waitsDefault(t) && !rides(t)) ? t.canon : undefined
+      (true === t.isMatchFunc && true !== t.done) || (waitsDefault(t) && !rides(t)) ? scopedCanon(t) : undefined
     return undefined === key || seen.size !== seen.add(key).size
   })
 }
