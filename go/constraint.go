@@ -2195,12 +2195,12 @@ func restCanon(r constraintRest) string {
 	return "rest(" + strings.Join(parts, ",") + ")"
 }
 
-// mergeContains keeps each canon once, as mergeNofs does.
+// Equally printed member trials can admit different data.
 func mergeContains(cs []constraintContains) []constraintContains {
 	byCanon := map[string]constraintContains{}
 	keys := []string{}
 	for _, k := range cs {
-		key := containsCanon(k)
+		key := containsCanon(k) + sealsOf(k.c, "")
 		if _, has := byCanon[key]; !has {
 			keys = append(keys, key)
 		}
@@ -2273,12 +2273,12 @@ func countSpan(count *ConstraintVal, lo, hi int) string {
 	return "some"
 }
 
-// mergeWhens keeps each canon once, as mergeNofs does.
+// Keep each seal at its own argument, even when trials print alike.
 func mergeWhens(whens []constraintWhen) []constraintWhen {
 	byCanon := map[string]constraintWhen{}
 	keys := []string{}
 	for _, w := range whens {
-		k := whenCanon(w)
+		k := whenCanon(w) + sealsOf(w.c, "c") + sealsOf(w.t, "t") + sealsOf(w.e, "e")
 		if _, has := byCanon[k]; !has {
 			keys = append(keys, k)
 		}

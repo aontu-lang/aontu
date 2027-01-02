@@ -10,7 +10,7 @@ import { DONE } from '../type'
 import { AontuContext } from '../ctx'
 import { unite } from '../unify'
 import { walkPrefs } from '../utility'
-import { putKey, sizingResidue } from './BagVal'
+import { putKey, seals, sizingResidue } from './BagVal'
 import { genPlain } from './genwrite'
 import { markedElement } from './SealVal'
 import { top } from './top'
@@ -228,7 +228,7 @@ export function admitsSettled(ctx: AontuContext, trial: Val, value: Val, own: an
     return false
   }
   const trials = ctx._trials
-  const key = JSON.stringify([path, trial.canon, value.canon, marked])
+  const key = JSON.stringify([path, trial.canon, seals(trial, ''), value.canon, marked])
   const known = trials.memo.get(key)
   if (undefined !== known) {
     return known
