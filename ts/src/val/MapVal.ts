@@ -41,7 +41,7 @@ import { cmpCodePoint } from '../keyorder'
 import { bare } from '../rider'
 import { declaredName, EXPORT_DECL_NAME } from '../aliasname'
 import { markSpread } from '../provenance'
-import { elisionsIn } from '../walk'
+import { elisionsIn, parseNilIn } from '../walk'
 import { joinRelates, relateText } from './PathVal'
 
 
@@ -403,7 +403,15 @@ class MapVal extends BagVal {
         out = peer.unify(this, ctx) as any
       }
       else if (!peer.isTop) {
-        out = makeNilErr(ctx, 'map', this, peer)
+        // A parse error in an included list precedes the conflict with its map.
+        const refused = peer.isList && peer.site.url !== this.site.url ? parseNilIn(peer) : undefined
+        if (undefined !== refused) {
+          ctx.adderr(refused)
+          out = refused
+        }
+        else {
+          out = makeNilErr(ctx, 'map', this, peer)
+        }
       }
 
       // Both sides closed: each must declare the other's keys too.
@@ -491,9 +499,6 @@ class MapVal extends BagVal {
       .sort(cmpCodePoint)
     const spread = this.spread.cj ? canonRiders(this.spread.cj) : ''
     return relateText(this) +
-      // this.errcanon() +
-      // (this.mark.type ? '<type>' : '') +
-      // (this.id + '=') +
       '{' +
       ('' === spread ? '' : '&:' + spread + (0 < keys.length ? ',' : '')) +
       keys

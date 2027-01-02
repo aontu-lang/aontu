@@ -149,7 +149,7 @@ that a fresh count would change.
 
 <!-- coverage-counts:begin shared -->
 
-The suite holds **73,827 cases across 170 files**:
+The suite holds **73,838 cases across 170 files**:
 
 | File | Cases | File | Cases |
 |------|------:|------|------:|
@@ -196,8 +196,8 @@ The suite holds **73,827 cases across 170 files**:
 | `root-paths.tsv` | 192 | `scalar.tsv` | 40 |
 | `gen-match.tsv` | 183 | `containerkind.tsv` | 38 |
 | `duration.tsv` | 179 | `def-custom.tsv` | 38 |
-| `place.tsv` | 173 | `aontu-system.tsv` | 37 |
-| `file.tsv` | 167 | `super.tsv` | 35 |
+| `file.tsv` | 178 | `aontu-system.tsv` | 37 |
+| `place.tsv` | 173 | `super.tsv` | 35 |
 | `budget.tsv` | 163 | `var.tsv` | 35 |
 | `str.tsv` | 162 | `template.tsv` | 34 |
 | `uri.tsv` | 157 | `root-addresses.tsv` | 31 |
