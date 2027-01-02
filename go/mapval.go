@@ -809,6 +809,13 @@ func (m *MapVal) Unify(peer Val, ctx *Ctx) Val {
 		if ck, ok := peer.(*ListKindVal); ok {
 			return ck.Unify(m, ctx)
 		}
+		// A parse error in an included list precedes the conflict with its map.
+		if list, ok := peer.(*ListVal); ok && list.srcurl() != m.srcurl() {
+			if n := parseNilIn(list); nil != n {
+				ctx.adderr(n)
+				return n
+			}
+		}
 		return makeNilErr(ctx, "map", m, peer)
 	}
 

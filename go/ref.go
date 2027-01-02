@@ -692,9 +692,32 @@ func holder(v Val) bool {
 	return ok && (wrapperFuncs[f.name] || "copy" == f.name)
 }
 
+// A settled call or operation holds its key in the arguments' saved terms.
+// Data read through a path stays at its source, recorded separately in dataReads.
+func computedKey(v Val) bool {
+	seen := map[Val]bool{}
+	found := false
+	var visit func(Val) bool
+	visit = func(n Val) bool {
+		if f, ok := n.(*FuncVal); ok && ("key" == f.name || "index" == f.name) {
+			found = true
+		}
+		for _, t := range n.rereads() {
+			walkVals(t, visit, seen)
+		}
+		return !found && !isRef(n)
+	}
+	walkVals(v, visit, seen)
+	return found
+}
+
 // asRead: a path's copy keeps what its target read, but `key()` and its kind, and what a choice's own arm reads.
 func asRead(v Val, arm bool) {
-	if !slices.ContainsFunc(v.rereads(), placedCall) {
+	if !slices.ContainsFunc(v.rereads(), func(t Val) bool {
+		_, op := t.(*PlusOpVal)
+		_, call := t.(*FuncVal)
+		return placedCall(t) || ((op || call) && computedKey(t))
+	}) {
 		v.setRereads(nil)
 	}
 	switch n := v.(type) {

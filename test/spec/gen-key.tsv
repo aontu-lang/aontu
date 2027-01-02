@@ -159,3 +159,58 @@ key-behind-an-element-a-match-hides	gens	x: each([1], [match($.n, 1, hide(5), 6)
 key-behind-an-element-a-match-shows	gens	x: each([1], [match($.n, 1, hide(5), 6), key(0)])\nn: 2	{"n":2,"x":[[6,"1"]]}
 key-behind-a-hidden-element-with-metadata	gens	x: each([1], [meta(hide("h"), {a: 1}), key(0)])	{"x":[["0"]]}
 key-behind-a-hidden-element-sealed	gens	x: [close(hide({})), key(0)]	{"x":["0"]}
+
+# A path to a computed key makes the call at the copy, even when the
+# source has finished first. Only the data a call reads by a path stays
+# at its source. A copy through hide or type lifts the mark.
+copied-key-key-each-first	gen	src: {a: {n: key()}}\nxs: each([1], {v: $.src.a.n})	{"src":{"a":{"n":"a"}},"xs":[{"v":"0"}]}
+copied-key-key-each-last	gen	xs: each([1], {v: $.src.a.n})\nsrc: {a: {n: key()}}	{"src":{"a":{"n":"a"}},"xs":[{"v":"0"}]}
+copied-key-key-root-first	gen	src: {a: {n: key()}}\nx: $.src.a.n	{"src":{"a":{"n":"a"}},"x":""}
+copied-key-key-root-last	gen	x: $.src.a.n\nsrc: {a: {n: key()}}	{"src":{"a":{"n":"a"}},"x":""}
+copied-key-key-map-first	gen	src: {a: {n: key()}}\nt: {m: {v: $.src.a.n}}	{"src":{"a":{"n":"a"}},"t":{"m":{"v":"m"}}}
+copied-key-key-map-last	gen	t: {m: {v: $.src.a.n}}\nsrc: {a: {n: key()}}	{"src":{"a":{"n":"a"}},"t":{"m":{"v":"m"}}}
+copied-key-cat-each-first	gen	src: {a: {n: "p-" + key()}}\nxs: each([1], {v: $.src.a.n})	{"src":{"a":{"n":"p-a"}},"xs":[{"v":"p-0"}]}
+copied-key-cat-each-last	gen	xs: each([1], {v: $.src.a.n})\nsrc: {a: {n: "p-" + key()}}	{"src":{"a":{"n":"p-a"}},"xs":[{"v":"p-0"}]}
+copied-key-cat-root-first	gen	src: {a: {n: "p-" + key()}}\nx: $.src.a.n	{"src":{"a":{"n":"p-a"}},"x":"p-"}
+copied-key-cat-root-last	gen	x: $.src.a.n\nsrc: {a: {n: "p-" + key()}}	{"src":{"a":{"n":"p-a"}},"x":"p-"}
+copied-key-cat-map-first	gen	src: {a: {n: "p-" + key()}}\nt: {m: {v: $.src.a.n}}	{"src":{"a":{"n":"p-a"}},"t":{"m":{"v":"p-m"}}}
+copied-key-cat-map-last	gen	t: {m: {v: $.src.a.n}}\nsrc: {a: {n: "p-" + key()}}	{"src":{"a":{"n":"p-a"}},"t":{"m":{"v":"p-m"}}}
+copied-key-call-each-first	gen	src: {a: {n: upper(key())}}\nxs: each([1], {v: $.src.a.n})	{"src":{"a":{"n":"A"}},"xs":[{"v":"0"}]}
+copied-key-call-each-last	gen	xs: each([1], {v: $.src.a.n})\nsrc: {a: {n: upper(key())}}	{"src":{"a":{"n":"A"}},"xs":[{"v":"0"}]}
+copied-key-call-root-first	gen	src: {a: {n: upper(key())}}\nx: $.src.a.n	{"src":{"a":{"n":"A"}},"x":""}
+copied-key-call-root-last	gen	x: $.src.a.n\nsrc: {a: {n: upper(key())}}	{"src":{"a":{"n":"A"}},"x":""}
+copied-key-call-map-first	gen	src: {a: {n: upper(key())}}\nt: {m: {v: $.src.a.n}}	{"src":{"a":{"n":"A"}},"t":{"m":{"v":"M"}}}
+copied-key-call-map-last	gen	t: {m: {v: $.src.a.n}}\nsrc: {a: {n: upper(key())}}	{"src":{"a":{"n":"A"}},"t":{"m":{"v":"M"}}}
+copied-key-hide-each-first	gen	src: {a: {n: hide(key())}}\nxs: each([1], {v: $.src.a.n})	{"src":{"a":{}},"xs":[{"v":"0"}]}
+copied-key-hide-each-last	gen	xs: each([1], {v: $.src.a.n})\nsrc: {a: {n: hide(key())}}	{"src":{"a":{}},"xs":[{"v":"0"}]}
+copied-key-hide-root-first	gen	src: {a: {n: hide(key())}}\nx: $.src.a.n	{"src":{"a":{}},"x":""}
+copied-key-hide-root-last	gen	x: $.src.a.n\nsrc: {a: {n: hide(key())}}	{"src":{"a":{}},"x":""}
+copied-key-hide-map-first	gen	src: {a: {n: hide(key())}}\nt: {m: {v: $.src.a.n}}	{"src":{"a":{}},"t":{"m":{"v":"m"}}}
+copied-key-hide-map-last	gen	t: {m: {v: $.src.a.n}}\nsrc: {a: {n: hide(key())}}	{"src":{"a":{}},"t":{"m":{"v":"m"}}}
+copied-key-join-each-first	gen	src: {a: {n: join([key()], "-")}}\nxs: each([1], {v: $.src.a.n})	{"src":{"a":{"n":"n"}},"xs":[{"v":"v"}]}
+copied-key-join-each-last	gen	xs: each([1], {v: $.src.a.n})\nsrc: {a: {n: join([key()], "-")}}	{"src":{"a":{"n":"n"}},"xs":[{"v":"v"}]}
+copied-key-join-root-first	gen	src: {a: {n: join([key()], "-")}}\nx: $.src.a.n	{"src":{"a":{"n":"n"}},"x":"x"}
+copied-key-join-root-last	gen	x: $.src.a.n\nsrc: {a: {n: join([key()], "-")}}	{"src":{"a":{"n":"n"}},"x":"x"}
+copied-key-join-map-first	gen	src: {a: {n: join([key()], "-")}}\nt: {m: {v: $.src.a.n}}	{"src":{"a":{"n":"n"}},"t":{"m":{"v":"v"}}}
+copied-key-join-map-last	gen	t: {m: {v: $.src.a.n}}\nsrc: {a: {n: join([key()], "-")}}	{"src":{"a":{"n":"n"}},"t":{"m":{"v":"v"}}}
+copied-key-joinobj-each-first	gen	src: {a: {n: join({k:key()}, "-")}}\nxs: each([1], {v: $.src.a.n})	{"src":{"a":{"n":"n"}},"xs":[{"v":"v"}]}
+copied-key-joinobj-each-last	gen	xs: each([1], {v: $.src.a.n})\nsrc: {a: {n: join({k:key()}, "-")}}	{"src":{"a":{"n":"n"}},"xs":[{"v":"v"}]}
+copied-key-joinobj-root-first	gen	src: {a: {n: join({k:key()}, "-")}}\nx: $.src.a.n	{"src":{"a":{"n":"n"}},"x":"x"}
+copied-key-joinobj-root-last	gen	x: $.src.a.n\nsrc: {a: {n: join({k:key()}, "-")}}	{"src":{"a":{"n":"n"}},"x":"x"}
+copied-key-joinobj-map-first	gen	src: {a: {n: join({k:key()}, "-")}}\nt: {m: {v: $.src.a.n}}	{"src":{"a":{"n":"n"}},"t":{"m":{"v":"v"}}}
+copied-key-joinobj-map-last	gen	t: {m: {v: $.src.a.n}}\nsrc: {a: {n: join({k:key()}, "-")}}	{"src":{"a":{"n":"n"}},"t":{"m":{"v":"v"}}}
+copied-key-type-each-first	gen	src: {a: {n: type(key())}}\nxs: each([1], {v: $.src.a.n})	{"src":{"a":{}},"xs":[{"v":"0"}]}
+copied-key-type-each-last	gen	xs: each([1], {v: $.src.a.n})\nsrc: {a: {n: type(key())}}	{"src":{"a":{}},"xs":[{"v":"0"}]}
+copied-key-type-root-first	gen	src: {a: {n: type(key())}}\nx: $.src.a.n	{"src":{"a":{}},"x":""}
+copied-key-type-root-last	gen	x: $.src.a.n\nsrc: {a: {n: type(key())}}	{"src":{"a":{}},"x":""}
+copied-key-type-map-first	gen	src: {a: {n: type(key())}}\nt: {m: {v: $.src.a.n}}	{"src":{"a":{}},"t":{"m":{"v":"m"}}}
+copied-key-type-map-last	gen	t: {m: {v: $.src.a.n}}\nsrc: {a: {n: type(key())}}	{"src":{"a":{}},"t":{"m":{"v":"m"}}}
+copied-key-deep-each-first	gen	src: {a: {n: upper("p-" + key())}}\nxs: each([1], {v: $.src.a.n})	{"src":{"a":{"n":"P-A"}},"xs":[{"v":"P-0"}]}
+copied-key-deep-each-last	gen	xs: each([1], {v: $.src.a.n})\nsrc: {a: {n: upper("p-" + key())}}	{"src":{"a":{"n":"P-A"}},"xs":[{"v":"P-0"}]}
+copied-key-deep-root-first	gen	src: {a: {n: upper("p-" + key())}}\nx: $.src.a.n	{"src":{"a":{"n":"P-A"}},"x":"P-"}
+copied-key-deep-root-last	gen	x: $.src.a.n\nsrc: {a: {n: upper("p-" + key())}}	{"src":{"a":{"n":"P-A"}},"x":"P-"}
+copied-key-deep-map-first	gen	src: {a: {n: upper("p-" + key())}}\nt: {m: {v: $.src.a.n}}	{"src":{"a":{"n":"P-A"}},"t":{"m":{"v":"P-M"}}}
+copied-key-deep-map-last	gen	t: {m: {v: $.src.a.n}}\nsrc: {a: {n: upper("p-" + key())}}	{"src":{"a":{"n":"P-A"}},"t":{"m":{"v":"P-M"}}}
+copied-key-pack	gen	n: [a]\nd: pack($.n, {k: "p-" + key()})\ne: $.d.a.k	{"n":["a"],"d":{"a":{"k":"p-a"}},"e":"p-"}
+copied-key-join-data	gen	data: {k: key()}\nsrc: {a: {n: join($.data, "-")}}\nt: {m: {v: $.src.a.n}}	{"data":{"k":"data"},"src":{"a":{"n":"data"}},"t":{"m":{"v":"data"}}}
+copied-key-join-data-each	gen	data: {k: key()}\nsrc: {a: {n: join($.data, "-")}}\nxs: each([1],{v: $.src.a.n})	{"data":{"k":"data"},"src":{"a":{"n":"data"}},"xs":[{"v":"data"}]}

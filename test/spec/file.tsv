@@ -381,3 +381,17 @@ load-bracketed-list-alone	errc	@"__FIXTURES__/bracketed_list.aontu"	map
 load-bracketed-list-in-a-field	gen	a: @"__FIXTURES__/bracketed_list.aontu"	{"a":[1]}
 load-map-list-conflict-control	errc	v: { x:1 } & [1, 2]	map
 load-a-refusal-with-existing-field	errc	b: 1\na: @"__FIXTURES__/bare_punct_list.aontu"	bare_punct
+
+# A bare include meets its enclosing map. A refusal inside the list
+# precedes that conflict, at the element that refused and in its file.
+load-root-list-refusal	errc	@"__FIXTURES__/equals_list.aontu"\nx: 1	bare_punct
+load-root-list-refusal-path	err	@"__FIXTURES__/equals_list.aontu"\nx: 1	at path $.1
+load-root-list-refusal-frame	err	@"__FIXTURES__/equals_list.aontu"\nx: 1	equals_list.aontu:1:9
+load-root-list-refusal-last	errc	x: 1\n@"__FIXTURES__/equals_list.aontu"	bare_punct
+load-root-list-refusal-alone	errc	@"__FIXTURES__/bare_punct_list.aontu"	bare_punct
+load-root-list-refusal-inside	err	x: { @"__FIXTURES__/equals_list.aontu" }	at path $.x.1
+load-root-list-slash	errc	@"__FIXTURES__/slash_list.aontu"\na: 1	bare_punct
+load-root-list-slash-alone	errc	@"__FIXTURES__/slash_list.aontu"	bare_punct
+load-root-list-slash-path	err	@"__FIXTURES__/slash_list.aontu"\na: 1	at path $.0
+load-root-list-slash-frame	err	@"__FIXTURES__/slash_list.aontu"\na: 1	slash_list.aontu:1:1
+load-root-list-slash-field	err	x: @"__FIXTURES__/slash_list.aontu"	at path $.x.0

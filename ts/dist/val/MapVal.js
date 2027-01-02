@@ -308,7 +308,15 @@ class MapVal extends BagVal_1.BagVal {
                 out = peer.unify(this, ctx);
             }
             else if (!peer.isTop) {
-                out = (0, err_1.makeNilErr)(ctx, 'map', this, peer);
+                // A parse error in an included list precedes the conflict with its map.
+                const refused = peer.isList && peer.site.url !== this.site.url ? (0, walk_1.parseNilIn)(peer) : undefined;
+                if (undefined !== refused) {
+                    ctx.adderr(refused);
+                    out = refused;
+                }
+                else {
+                    out = (0, err_1.makeNilErr)(ctx, 'map', this, peer);
+                }
             }
             // Both sides closed: each must declare the other's keys too.
             if (null == bad && this.closed && peer instanceof MapVal && peer.closed && !(0, SealVal_1.takes)(peer, this) &&
@@ -381,9 +389,6 @@ class MapVal extends BagVal_1.BagVal {
             .sort(keyorder_1.cmpCodePoint);
         const spread = this.spread.cj ? (0, utility_1.canonRiders)(this.spread.cj) : '';
         return (0, PathVal_1.relateText)(this) +
-            // this.errcanon() +
-            // (this.mark.type ? '<type>' : '') +
-            // (this.id + '=') +
             '{' +
             ('' === spread ? '' : '&:' + spread + (0 < keys.length ? ',' : '')) +
             keys
