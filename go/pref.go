@@ -860,8 +860,9 @@ func (p *PrefVal) Unify(peer Val, ctx *Ctx) Val {
 			}
 
 			inner := prefInnerPeg(p)
-			// A path the value can't read on its own yet is read before a peer meets the preference.
-			if unread(inner) && p.waitsForPath(ctx) {
+			// Read an outside path before a peer meets the default. A seal needs the path's own keys before data arrives.
+			_, sealing := p.narrowed.(*SealVal)
+			if unread(inner) && (sealing && dataBag(peer) || p.waitsForPath(ctx)) {
 				return waitingMeet(p, peer, p.path)
 			}
 			trials := ctx.trialsOf()
