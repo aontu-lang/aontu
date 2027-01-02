@@ -9,6 +9,20 @@ import { test } from 'node:test'
 import * as Assert from 'node:assert'
 
 import { agreedForm, importJsonSchema } from '../dist/jsonschema-import'
+import { vet } from '../dist/vet'
+
+
+test('the-meta-schema-names-the-same-operand-after-the-vocabularies-meet', () => {
+  const schema = importJsonSchema(JSON.stringify({
+    type: 'object', properties: { $schema: true }, $ref: 'https://json-schema.org/draft/2020-12/schema',
+  }))
+  const report = vet(schema.aontu, '{"allOf":[{"type":"strin"}]}', { noFill: true, exactNumbers: true })
+  const { code, path, sites } = report.findings[0]
+  Assert.deepEqual([report.verdict, code, path], ['invalid', 'empty', '$.allOf.0'])
+  const { role, row, col, src, value } = sites[1]
+  Assert.deepEqual([role, row, col, src], ['schema', 100, 86, 'ident'])
+  Assert.match(value ?? '', /Applicator vocabulary meta-schema/)
+})
 
 
 test('copies-past-the-budget-admit-anything-and-say-so', () => {

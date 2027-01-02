@@ -3,12 +3,31 @@
 package aontu
 
 import (
+	"encoding/json"
 	"fmt"
+	"os"
 	"reflect"
 	"regexp"
 	"strings"
 	"testing"
 )
+
+func TestCompleteFrameNamesTheCallAsWritten(t *testing.T) {
+	b, err := os.ReadFile("../test/spec/files/call-frames.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var cases []struct{ Src, Message string }
+	if err := json.Unmarshal(b, &cases); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range cases {
+		_, err := New().Generate(c.Src)
+		if err == nil || err.Error() != c.Message {
+			t.Errorf("%s: got %v, want %s", c.Src, err, c.Message)
+		}
+	}
+}
 
 func TestBudgetPassesHint(t *testing.T) {
 	hint, ok := hints["budget_passes"]

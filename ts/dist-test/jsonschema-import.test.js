@@ -40,6 +40,18 @@ Object.defineProperty(exports, "__esModule", { value: true });
 const node_test_1 = require("node:test");
 const Assert = __importStar(require("node:assert"));
 const jsonschema_import_1 = require("../dist/jsonschema-import");
+const vet_1 = require("../dist/vet");
+(0, node_test_1.test)('the-meta-schema-names-the-same-operand-after-the-vocabularies-meet', () => {
+    const schema = (0, jsonschema_import_1.importJsonSchema)(JSON.stringify({
+        type: 'object', properties: { $schema: true }, $ref: 'https://json-schema.org/draft/2020-12/schema',
+    }));
+    const report = (0, vet_1.vet)(schema.aontu, '{"allOf":[{"type":"strin"}]}', { noFill: true, exactNumbers: true });
+    const { code, path, sites } = report.findings[0];
+    Assert.deepEqual([report.verdict, code, path], ['invalid', 'empty', '$.allOf.0']);
+    const { role, row, col, src, value } = sites[1];
+    Assert.deepEqual([role, row, col, src], ['schema', 100, 86, 'ident']);
+    Assert.match(value ?? '', /Applicator vocabulary meta-schema/);
+});
 (0, node_test_1.test)('copies-past-the-budget-admit-anything-and-say-so', () => {
     // Each level references the one below twice, so the copies double.
     const defs = { d0: { type: 'integer' } };

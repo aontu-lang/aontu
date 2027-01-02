@@ -11,6 +11,19 @@ const expect_1 = require("./expect");
 const aontu_1 = require("../dist/aontu");
 const err_1 = require("../dist/err");
 (0, node_test_1.describe)('error', function () {
+    (0, node_test_1.it)('the-complete-frame-names-the-call-as-written', () => {
+        const file = node_path_1.default.join(__dirname, '../../test/spec/files/call-frames.json');
+        for (const { src, message } of JSON.parse(node_fs_1.default.readFileSync(file, 'utf8'))) {
+            let got;
+            try {
+                new aontu_1.Aontu().generate(src);
+            }
+            catch (err) {
+                got = err.message;
+            }
+            (0, expect_1.expect)(got).equal(message);
+        }
+    });
     (0, node_test_1.it)('syntax', () => {
         let a0 = new aontu_1.Aontu();
         let v0 = a0.parse('a::1', { collect: true });

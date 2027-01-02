@@ -68,25 +68,9 @@
 #
 # ---------------------------------------------------------------------
 #
-# OPEN -- a frame around a source line longer than 333 characters.
-#   issue: #324; found 2026-10-08 while probing JSONTestSuite
-#   for G12 phase 3, on a refusal sited inside a long line. NOT
-#   introduced by that work: any refusal beside such a line shows it.
-#
-#   Divergent input:  a: 1\na: 2\nb: "xxx...x"   (the third line
-#                     holds 1,500 characters; under 333 the two agree)
-#   TypeScript: the frame shows at most 333 characters either side of
-#               the site, so a long line is cut at either end. The
-#               line numbers were right in every shape re-probed on
-#               2026-10-16, where this entry had said the window can
-#               number them from its own start.
-#   Go:         the frame shows whole lines, numbered from the source
-#
-#   Not simply fixed because the TypeScript frame is drawn by the
-#   pinned @tabnas/parser's errsite, which takes that window, while Go
-#   draws its own (NilVal.frame in go/val.go). Copying the window into
-#   Go would copy its numbering too; drawing the frame in aontu's own
-#   TypeScript is the fix, and it moves every refusal's text.
+# CLOSED 2027-01-02 -- long source lines (#324). Both engines take
+#   the same window around a refusal. The full-message-long-line-twin
+#   test and TestFullMessageLongLineTwin check the complete frames.
 #
 # ---------------------------------------------------------------------
 #
@@ -524,36 +508,9 @@
 #
 # ---------------------------------------------------------------------
 #
-# OPEN -- the SITE of a refused operand that the 2020-12 meta-schema's
-#   vocabularies met to make: each port names the ident() call of a
-#   different contributing vocabulary.
-#   issue: #328; found 2026-10-09 while landing G12 phase 16.
-#   NOT introduced by that work: before it, both engines stopped at
-#   `incomplete conjunct@$` on the meta-schema, so no operand of it was
-#   ever refused.
-#
-#   Divergent input:  the import of
-#                     {"type": "object", "properties": {"$schema": true},
-#                      "$ref": "https://json-schema.org/draft/2020-12/schema"}
-#                     with the meta-schema and its eight vocabulary
-#                     meta-schemas in the document set, as json-schema.org
-#                     serves them, vetted with --no-fill --exact-numbers
-#                     against {"allOf": [{"type": "strin"}]}
-#   TypeScript: invalid, empty at $.allOf.0, the schema site at the
-#               applicator vocabulary's ident() (row 2, col 92), the
-#               value carrying six vocabulary titles
-#   Go:         invalid, empty at $.allOf.0, the schema site at the
-#               meta-schema root's ident() (row 238, col 80), the value
-#               carrying two
-#
-#   Verdict, code and path agree; the rendered value no longer does
-#   (re-probed 2026-11-19). The operand is the
-#   meet of seven vocabularies, each an ident() over `boolean|{...}`, and
-#   a distributed meet keeps the site of the disjunction that received
-#   it; the ports fold the vocabularies in a different order on the way
-#   there. Not simply fixed because which of seven declarations a merged
-#   value should name is not settled anywhere: every smaller model of
-#   the shape tried sites alike in both ports.
+# CLOSED 2027-01-02 -- the 2020-12 meta-schema's refused operand (#328).
+#   Both ports report empty at $.allOf.0 and name the same ident at
+#   100:86. The JSON Schema import tests check the bundled vocabularies.
 #
 # ---------------------------------------------------------------------
 #
