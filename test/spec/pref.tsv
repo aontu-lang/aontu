@@ -697,3 +697,9 @@ published-name-with-a-default-that-reads-its-place	gens	%T: *{n: .k} | {}\nx: {&
 published-name-with-a-default-that-reads-the-data	gens	%T: *{m: .h} | {}\np: %T & {h: [1], j: 1}	{"T":{},"p":{"h":[1],"j":1,"m":[1]}}
 published-name-with-a-default-that-reads-the-data-use-first	gens	p: %T & {h: [1], j: 1}\n%T: *{m: .h} | {}	{"T":{},"p":{"h":[1],"j":1,"m":[1]}}
 published-name-with-a-default-in-a-list	gens	%T: *{m: .j, n: .j} | {}\nx: [&: %T, {j: [1]}]	{"T":{},"x":[{"j":[1],"m":[1],"n":[1]}]}
+
+# A plain arm stays plain when the preferred map reads a sibling.
+pref-map-trial-relative-left	gen	x: (*{c: .a} | {d: 4}) & *{a: 2}	{"x":{"a":2,"c":2}}
+pref-map-trial-relative-right	gen	x: *{a: 2} & (*{c: .a} | {d: 4})	{"x":{"a":2,"c":2}}
+pref-map-trial-literal-left	gen	x: (*{a: 1} | {d: 4}) & *{b: 2}	{"x":{"a":1,"b":2}}
+pref-map-trial-literal-right	gen	x: *{b: 2} & (*{a: 1} | {d: 4})	{"x":{"a":1,"b":2}}

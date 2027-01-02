@@ -331,6 +331,10 @@ func walkBagVals(root Val, fn func(v Val, path []string)) {
 		}
 		fn(n, path)
 		switch b := n.(type) {
+		case *ConjunctVal:
+			for _, term := range b.peg {
+				walk(term, path)
+			}
 		case *MapVal:
 			for _, k := range b.keys {
 				walk(b.peg[k], append(path, k))

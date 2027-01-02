@@ -25,6 +25,12 @@ Both language servers link a diagnostic at an include to the location
 in the included file (#320). TypeScript points at the start of an
 unknown function name even when it contains punctuation (#685).
 
+A check beside a map or list no longer hides a deprecation or an
+invalid default inside it (#1295). If a list template closes a map,
+the error now names the extra key, as in `$.a.0.y` (#1166). Go keeps
+the location in the included file when the include is in parentheses
+(#1158).
+
 ### A visible choice and a spread keep their members
 
 Both engines. In `x: hide(1) | 1` the visible arm now writes `x: 1` in
