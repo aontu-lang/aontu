@@ -23,7 +23,8 @@ func markOn(out, a, b Val) Val {
 	if (!mt || out.markedType()) && (!mh || out.markedHide()) {
 		return out
 	}
-	if isTop(out) {
+	// A bag returned unchanged can be the template shared by the other members.
+	if isTop(out) || isBag(out) && (out == a || out == b) {
 		out = clonePath(out, out.vpath())
 	}
 	if mt {

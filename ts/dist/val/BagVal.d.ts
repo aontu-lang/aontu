@@ -23,6 +23,7 @@ declare abstract class BagVal extends FeatureVal {
     gen(ctx: AontuContext): any;
 }
 export { BagVal, };
+export declare function scopedCanon(v: Val): string;
 export declare function templateKey(cj: any): string;
 export declare function keyTable<T = any>(): Record<string, T>;
 export declare function putKey(out: any, key: string, val: any): void;

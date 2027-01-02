@@ -114,3 +114,13 @@ spread-of-a-call-over-a-path-in-a-meet	errc	x: {}\nx: {&: at([5], 0), b: $.d}\nd
 spread-of-a-call-over-a-path-in-a-list-in-a-meet	errc	x: []\nx: [&: at([5], 0), $.d]\nd: [1]	list
 spread-in-a-type-over-a-maybe	gens	q: type({&: {k: 1}, b: maybe($.d)})\nx: $.q\nd: {}	{"d":{},"x":{"b":{"k":1}}}
 spread-in-a-type-over-a-maybe-in-a-list	gens	q: type([&: {k: 1}, maybe($.d)])\nx: $.q\nd: {}	{"d":{},"x":[{"k":1}]}
+
+# One member's mark leaves the other uses of the same bag alone (#1331).
+spread-hidden-any-first	gens	x: {k: hide(any), l: {}, &: {a: 1}}	{"x":{"l":{"a":1}}}
+spread-hidden-any-between	gens	x: {l: {}, k: hide(any), n: {b: 2}, &: {a: 1}}	{"x":{"l":{"a":1},"n":{"a":1,"b":2}}}
+spread-hidden-map-first	gens	x: {k: hide(map), l: {}, &: {a: 1}}	{"x":{"l":{"a":1}}}
+spread-hidden-list-first	gens	x: {k: hide(list), l: [], &: [1]}	{"x":{"l":[1]}}
+spread-type-any-first	gens	x: {k: type(any), l: {}, &: {a: 1}}	{"x":{"l":{"a":1}}}
+spread-hidden-any-meet	gens	x: {k: hide(any), l: {}} & {&: {a: 1}}	{"x":{"l":{"a":1}}}
+spread-hidden-any-list	gens	x: [hide(any), {}, &: {a: 1}]	{"x":[{"a":1}]}
+spread-type-any-list	gens	x: [type(any), [], &: [1]]	{"x":[[1]]}

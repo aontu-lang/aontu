@@ -387,6 +387,18 @@ function unsettled(v) {
     return true !== n.done && (true === n.isRef || true === n.isFunc || true === n.isOp || null != n.pending ||
         inParts(n, unsettled));
 }
+// A mark on one arm cannot hide its visible twin. Compare a marked bag
+// without the marks the wrapper put on its members, leaving the arm intact.
+function unmarkedBagArm(ctx, v) {
+    if (!v.isBag) {
+        return v;
+    }
+    return (0, utility_1.walk)(v.clone(ctx, { dup: true }), (_, t) => {
+        t.mark.type = false;
+        t.mark.hide = false;
+        return t;
+    });
+}
 function dedupArms(ctx, oval, ranked) {
     // Dedup: duplicate Vals in the disjunct are replaced with the
     // trial sentinel, which is filtered out a few lines below.
@@ -397,8 +409,12 @@ function dedupArms(ctx, oval, ranked) {
             // Twin defaults leave the value at rank 0 beside the default, as the fold does.
             const plain = !ranked && true === a.isPref && true === b.isPref && a.rank === b.rank ?
                 unranked(a, ctx) : NilVal_1.TRIAL_NIL;
-            if (b.same(a) && (0, rider_1.sameRec)(b, a)) {
-                oval[vI] = eitherRead(ctx, keepRiders(ctx, a, b), a, b);
+            const markedA = a.mark.hide || a.mark.type;
+            const markedB = b.mark.hide || b.mark.type;
+            const [keep, drop] = markedA && !markedB ? [b, a] : [a, b];
+            const other = markedA !== markedB && keep.isBag ? unmarkedBagArm(ctx, drop) : drop;
+            if (other.same(keep) && (0, rider_1.sameRec)(b, a)) {
+                oval[vI] = eitherRead(ctx, keepRiders(ctx, keep, drop), a, b);
                 oval[kI] = plain;
                 continue;
             }
@@ -532,6 +548,9 @@ function armsVal(ctx, home, arms) {
     const kept = pegs.filter((v) => !v.isNil);
     if (1 === kept.length) {
         const one = (0, PrefVal_1.prefInnerPeg)(kept[0]).clone(ctx);
+        // A preferred arm carries its own marks, even when the value inside it is hidden.
+        one.mark.hide = kept[0].mark.hide;
+        one.mark.type = kept[0].mark.type;
         (0, unify_1.ride)(one, kept[0], undefined);
         one.parentType = undefined;
         return one;

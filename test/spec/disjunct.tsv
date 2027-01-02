@@ -69,15 +69,12 @@ disjunct-null-plain-gens	gens	x:null|null	{"x":null}	rules:ConjunctionRule.atom,
 disjunct-same-map-collapses	gens	x:{a:1}|{a:1}	{"x":{"a":1}}
 disjunct-same-list-collapses	gens	x:[1]|[1]	{"x":[1]}
 disjunct-different-map-stays	canon	x:{a:1}|{a:2}	{"x":{"a":1}|{"a":2}}
-# SAMENESS IS STRICTER THAN CANON, deliberately. Each of these pairs
-# canons identically -- canon drops closedness and the marks -- and
-# each must survive as TWO alternatives, because the values they stand
-# for are different. A dedup that trusted canon would collapse a closed
-# map into an open one.
+# Canon leaves out seals and marks. A closed map and an open one
+# are different arms. A visible twin of a marked arm stays visible.
 disjunct-nonbag-peer-stays	canon	x:{a:1}|1	{"x":{"a":1}|1}
 disjunct-map-list-stays	canon	x:{a:1}|[1]	{"x":{"a":1}|[1]}
 disjunct-closed-differs-stays	canon	x:close({a:1})|{a:1}	{"x":{"a":1}|{"a":1}}
-disjunct-mark-differs-stays	canon	x:type({a:1})|{a:1}	{"x":{"a":1}|{"a":1}}
+disjunct-visible-twin-wins	canon	x:type({a:1})|{a:1}	{"x":{"a":1}}
 disjunct-keycount-differs-stays	canon	x:{a:1}|{a:1,b:2}	{"x":{"a":1}|{"a":1,"b":2}}
 disjunct-optional-differs-stays	canon	x:{a?:1,b:1}|{b?:1,a:1}	{"x":{"a"?:1,"b":1}|{"a":1,"b"?:1}}
 # TRANSLATED (BUGS.md §52 regime 4's fix): alternatives that GENERATE
@@ -223,3 +220,22 @@ arm-checked-type-with-a-scalar	gens	v: (type({s: integer, e: integer} & must({e:
 arm-marked-list-that-waits-with-a-map	gens	v: (type([integer, .0 + 1]) | {s: integer}) & {s: 1}	{"v":{"s":1}}
 arm-default-type-that-waits-with-a-scalar	gens	v: (*type({s: integer, e: match(.s, 1, 2, 3)}) | integer) & 5	{"v":5}
 arm-sealed-map-that-waits-with-a-map	gens	v: (close({s: integer, e: match(.s, 1, 2, 3)}) | integer) & {s: 1}	{"v":{"e":2,"s":1}}
+
+# A visible arm still writes its value when a marked twin stands first (#1299).
+equal-arm-visible-scalar	gens	x: hide(1) | 1	{"x":1}
+equal-arm-visible-first	gens	x: 1 | hide(1)	{"x":1}
+equal-arm-visible-type	gens	x: type(1) | 1	{"x":1}
+equal-arm-visible-kind	gens	x: (hide(integer) | integer) & 1	{"x":1}
+equal-arm-visible-element	gens	x: [hide(1) | 1, 2]	{"x":[1,2]}
+equal-arm-visible-map	gens	x: hide({a: 1}) | {a: 1}	{"x":{"a":1}}
+equal-arm-visible-map-first	gens	x: {a: 1} | type({a: 1})	{"x":{"a":1}}
+equal-arm-visible-list	gens	x: type([1]) | [1]	{"x":[1]}
+equal-arm-visible-deep	gens	x: hide({a: [1]}) | {a: [1]}	{"x":{"a":[1]}}
+equal-arm-only-hidden	gens	x: hide(1) | hide(1)	{}
+equal-arm-only-survivor	gens	x: (hide(1) | 2) & 1	{}
+
+equal-arm-star-hidden-meets-choice	gens	x: {k: *hide(1) & ({c: 1} | 1), l: 2}	{"x":{"k":1,"l":2}}
+equal-arm-star-hidden-element-meets-choice	gens	x: [*hide(1), {a: 1}] & [{c: 1} | 1, any]	{"x":[1,{"a":1}]}
+equal-arm-marked-survivor-element	gens	x: [hide(1) | 2, {a: 1}] & [1, any]	{"x":[{"a":1}]}
+equal-arm-path-to-first	gens	x: [hide(1) | 1, {a: $.y}]\ny: maybe($.x.0.a)	{"x":[1,{}]}
+equal-arm-path-to-second	errc	x: [hide(1) | 1, {a: $.y}]\ny: maybe($.x.1.a)	path_cycle

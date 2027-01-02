@@ -8,6 +8,31 @@ each change affects.
 
 ## Unreleased
 
+### A visible choice and a spread keep their members
+
+Both engines. In `x: hide(1) | 1` the visible arm now writes `x: 1` in
+either order. The same holds for equal maps and lists, and for `type()`.
+A mark inside a default stays inside when the default meets a choice.
+Where only a hidden arm survives, its member stays hidden (#1299).
+
+In `x: {k: hide(any), l: {}, &: {a: 1}}` the mark on `k` no longer
+hides `l`. Its template gives `l` the member `a: 1`. The same holds for a
+list of members and for a list as the template (#1331).
+
+Each file keeps the names it declares. When two files use `%c` in a
+spread or a waiting `match`, both declarations now apply. A document
+that satisfied one alone can fail (#1306).
+
+A `filter` or `emit` inside another call waits for the calls it reads.
+With `v: sum([0, 1])`, `x: sum(filter([1, 2], $.v))` now gives 1 in
+either order (#1335).
+
+### The npm package carries its parser and plugins together
+
+TypeScript. Installing a dependency that needs a newer parser could
+stop aontu loading. The plugins now use the same pinned parser as
+aontu even after another dependency upgrades its own parser (#1240).
+
 ### A built-in's argument is held to the value its slot declares
 
 Both engines. An argument that is no value of its slot is a type error

@@ -70,6 +70,7 @@
     "@tabnas/debug": "0.3.8",
     "@tabnas/directive": "0.5.13",
     "@tabnas/expr": "0.5.10",
+    "@tabnas/hoover": "0.3.9",
     "@tabnas/ini": "0.5.9",
     "@tabnas/json": "0.5.16",
     "@tabnas/json5": "0.5.8",
@@ -81,6 +82,24 @@
     "@tabnas/toml": "0.5.8",
     "@tabnas/yaml": "0.5.9"
   },
+  "bundleDependencies": [
+    "@tabnas/abnf",
+    "@tabnas/bnf",
+    "@tabnas/debug",
+    "@tabnas/directive",
+    "@tabnas/expr",
+    "@tabnas/hoover",
+    "@tabnas/ini",
+    "@tabnas/json",
+    "@tabnas/json5",
+    "@tabnas/jsonc",
+    "@tabnas/jsonic",
+    "@tabnas/multisource",
+    "@tabnas/parser",
+    "@tabnas/path",
+    "@tabnas/toml",
+    "@tabnas/yaml"
+  ],
   "devDependencies": {
     "@tabnas/railroad": "0.3.7",
     "@types/node": "26.2.0",

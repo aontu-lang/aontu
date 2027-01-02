@@ -361,7 +361,7 @@ function norm(terms, carried, lift) {
     return expand.filter((t) => {
         const key = true === t.isRecurse ?
             '\u0000' + t.target.join('\u0000') :
-            (true === t.isMatchFunc && true !== t.done) || (waitsDefault(t) && !(0, rider_1.rides)(t)) ? t.canon : undefined;
+            (true === t.isMatchFunc && true !== t.done) || (waitsDefault(t) && !(0, rider_1.rides)(t)) ? (0, BagVal_1.scopedCanon)(t) : undefined;
         return undefined === key || seen.size !== seen.add(key).size;
     });
 }

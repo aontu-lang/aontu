@@ -810,3 +810,10 @@ seal-in-a-map-of-a-name	errc	%Y = {u: close({b: 1})}\nx: %Y & {u: {c: 1}}	closed
 bare-close-at-a-key-by-path	errc	z: close() & {b: 1}\nx: $.z & {c: 1}	closed
 bare-close-in-the-name-a-template-holds	gens	%Z = close() & {b: 1}\n%Y = {&: %Z}\nx: %Y & {m: {c: 1}}	{"x":{"m":{"b":1,"c":1}}}
 bare-open-of-a-map-kind-in-a-name	gens	%Y = open() & map\nx: %Y & {c: 1}	{"x":{"c":1}}
+
+# Identical spelling in different files still names two declarations (#1306).
+alias-two-files-spread-conflict	errc	%c = integer\nx: {&: %c, k: 1}\n@"__FIXTURES__/alias_spread_string.aontu"	scalar-type
+alias-two-files-spread	gens	%c = {a: 1}\nx: {&: %c, k: {}}\n@"__FIXTURES__/alias_spread_map.aontu"	{"x":{"k":{"a":1,"b":1}}}
+alias-two-files-spread-first	gens	@"__FIXTURES__/alias_spread_map.aontu"\n%c = {a: 1}\nx: {&: %c, k: {}}	{"x":{"k":{"a":1,"b":1}}}
+alias-two-files-waiting-match	gens	z: *1 | integer\n%c = {a: 1}\nx: match($.z, 1, %c, 2)\n@"__FIXTURES__/alias_waiting_match.aontu"	{"x":{"a":1,"b":1},"z":1}
+alias-two-files-waiting-match-first	gens	@"__FIXTURES__/alias_waiting_match.aontu"\nz: *1 | integer\n%c = {a: 1}\nx: match($.z, 1, %c, 2)	{"x":{"a":1,"b":1},"z":1}
