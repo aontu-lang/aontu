@@ -26,7 +26,7 @@ function bagMembers(data: any, ctx: AontuContext): Member[] | undefined {
   const out: Member[] = []
   for (const key of keys) {
     const val: any = data.peg[key]
-    if ((!lifted && (true === val.mark.hide || true === val.mark.type))
+    if (true === val.isAbsent || (!lifted && (true === val.mark.hide || true === val.mark.type))
       || data.aliasKeys.includes(key)) {
       continue
     }

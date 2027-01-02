@@ -17,7 +17,7 @@ func bagMembers(bag Val, ctx *Ctx) []member {
 		out := make([]member, 0, len(keys))
 		for _, k := range keys {
 			v := m.peg[k]
-			if (!lifted && (v.markedHide() || v.markedType())) || m.isAliasKey(k) {
+			if isAbsent(v) || (!lifted && (v.markedHide() || v.markedType())) || m.isAliasKey(k) {
 				continue
 			}
 			if m.isOptional(k) && !filledMember(v, ctx) {

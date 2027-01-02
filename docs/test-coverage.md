@@ -149,7 +149,7 @@ that a fresh count would change.
 
 <!-- coverage-counts:begin shared -->
 
-The suite holds **73,723 cases across 170 files**:
+The suite holds **73,827 cases across 170 files**:
 
 | File | Cases | File | Cases |
 |------|------:|------|------:|
@@ -176,22 +176,22 @@ The suite holds **73,723 cases across 170 files**:
 | `number-tower.tsv` | 395 | `gen-each.tsv` | 60 |
 | `recursion.tsv` | 349 | `number-cross-product.tsv` | 59 |
 | `edge.tsv` | 347 | `constraint-mulof.tsv` | 58 |
-| `seal.tsv` | 305 | `graph.tsv` | 58 |
-| `fmt.tsv` | 280 | `mod.tsv` | 58 |
-| `format.tsv` | 268 | `upgrade.tsv` | 58 |
-| `func.tsv` | 263 | `arith.tsv` | 57 |
-| `constraint-product.tsv` | 256 | `defaults.tsv` | 55 |
-| `elision.tsv` | 250 | `keyed.tsv` | 55 |
-| `subsume.tsv` | 233 | `gen-pack-key.tsv` | 53 |
-| `bytes.tsv` | 230 | `name-kind.tsv` | 53 |
-| `types.tsv` | 220 | `range.tsv` | 52 |
-| `errcodes.tsv` | 219 | `views.tsv` | 51 |
-| `constraint-cross.tsv` | 211 | `op-chars.tsv` | 49 |
-| `constraint-re.tsv` | 205 | `outer.tsv` | 49 |
-| `marks.tsv` | 203 | `gen-pack.tsv` | 44 |
-| `path.tsv` | 202 | `reach.tsv` | 43 |
-| `relation.tsv` | 202 | `map.tsv` | 41 |
-| `maybe.tsv` | 201 | `patch.tsv` | 41 |
+| `maybe.tsv` | 305 | `graph.tsv` | 58 |
+| `seal.tsv` | 305 | `mod.tsv` | 58 |
+| `fmt.tsv` | 280 | `upgrade.tsv` | 58 |
+| `format.tsv` | 268 | `arith.tsv` | 57 |
+| `func.tsv` | 263 | `defaults.tsv` | 55 |
+| `constraint-product.tsv` | 256 | `keyed.tsv` | 55 |
+| `elision.tsv` | 250 | `gen-pack-key.tsv` | 53 |
+| `subsume.tsv` | 233 | `name-kind.tsv` | 53 |
+| `bytes.tsv` | 230 | `range.tsv` | 52 |
+| `types.tsv` | 220 | `views.tsv` | 51 |
+| `errcodes.tsv` | 219 | `op-chars.tsv` | 49 |
+| `constraint-cross.tsv` | 211 | `outer.tsv` | 49 |
+| `constraint-re.tsv` | 205 | `gen-pack.tsv` | 44 |
+| `marks.tsv` | 203 | `reach.tsv` | 43 |
+| `path.tsv` | 202 | `map.tsv` | 41 |
+| `relation.tsv` | 202 | `patch.tsv` | 41 |
 | `gen-emit.tsv` | 200 | `deprecate.tsv` | 40 |
 | `root-paths.tsv` | 192 | `scalar.tsv` | 40 |
 | `gen-match.tsv` | 183 | `containerkind.tsv` | 38 |

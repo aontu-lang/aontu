@@ -35,7 +35,7 @@ import {
 import { ConjunctVal, sealsMade, unmarkedTemplate } from './ConjunctVal'
 import { meetTemplates } from './RefVal'
 import { NilVal } from './NilVal'
-import { BagVal, templateDeclares, templateKey, undecided } from './BagVal'
+import { BagVal, beforeSpread, templateDeclares, templateKey, undecided } from './BagVal'
 import { repathInstance, spreadId, spreadWaits } from './Val'
 import { markSpread } from '../provenance'
 import { joinRelates, relateText } from './PathVal'
@@ -112,7 +112,7 @@ function placed(list: ListVal, from: Val[], kept: Val[], ctx: AontuContext): Val
 
 // A list's elements where it keeps them: each that could be absent answers first, and moves those after it.
 function askedFirst(list: ListVal, ctx: AontuContext, spread_cj: Val): { own: Val[], asked: boolean[], was?: Stands } {
-  const asked = list.peg.map(mayLeave)
+  const asked = list.peg.map((e: Val) => mayLeave(e) || (!spread_cj.isTop && beforeSpread(e, ctx)))
   const was = list.was
   if (!asked.includes(true)) {
     return { own: list.peg, asked, was }
@@ -316,7 +316,7 @@ class ListVal extends BagVal {
               child, TOP, 'list-own')
           ; (oval as any)._spr = spreadId(spread_cj)
         }
-        else if (undecided(child) || (spread_cj.isTop ? asked[key] : child.isAbsent)) {
+        else if (spread_cj.isTop ? (asked[key] || undecided(child)) : (child.isAbsent || beforeSpread(child, ctx))) {
           oval = child
         }
         else if (!spread_cj.isTop && peer instanceof ListVal
@@ -428,7 +428,7 @@ class ListVal extends BagVal {
               ; (oval as any)._spr = spreadId(spread_cj)
             }
           }
-          else if (this.spread.cj && undecided(oval)) {
+          else if (this.spread.cj && beforeSpread(oval, ctx)) {
             done = false
           }
           else if (this.spread.cj && !oval.isAbsent) {

@@ -418,3 +418,13 @@ export function undecided(child: any, marks = false): boolean {
   return (true === child.isFunc || true === child.isOp || true === child.isConjunct) &&
     child.peg.some((a: any) => undecided(a, marks))
 }
+
+
+// A path or a name can copy an absence. Its template would turn that absence into a value.
+export function beforeSpread(v: any, ctx: AontuContext): boolean {
+  if (true === v.isRef && !v.done && !v.lands) {
+    const to = v.spreadTarget(ctx)
+    return null == to || true === to.isAbsent || true === to.isRef || undecided(to)
+  }
+  return undecided(v)
+}

@@ -35,3 +35,4 @@ export declare function sizingResidue(v: any): {
 export declare function bagGenable(child: any): boolean;
 export declare function unexpanded(v: any): any;
 export declare function undecided(child: any, marks?: boolean): boolean;
+export declare function beforeSpread(v: any, ctx: AontuContext): boolean;

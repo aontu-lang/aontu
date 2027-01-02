@@ -35,7 +35,7 @@ import { meetTemplates } from './RefVal'
 
 import { ConjunctVal, sealsMade, unmarkedTemplate } from './ConjunctVal'
 import { NilVal } from './NilVal'
-import { BagVal, keyTable, templateDeclares, templateKey, undecided } from './BagVal'
+import { BagVal, beforeSpread, keyTable, templateDeclares, templateKey } from './BagVal'
 import { pendingMarkWrapper, spreadId, spreadWaits } from './Val'
 import { cmpCodePoint } from '../keyorder'
 import { bare } from '../rider'
@@ -252,7 +252,7 @@ class MapVal extends BagVal {
 
         const met = declared || spread_cj.isTop || (child as any)._spr === spreadId(spread_cj)
         // The template meets a member once it has decided.
-        const member: Val = met || !undecided(child) ? child : unite(keyctx, child, TOP, 'map-own')
+        const member: Val = met || !beforeSpread(child, ctx) ? child : unite(keyctx, child, TOP, 'map-own')
 
         let oval: Val
         // A DECLARATION IS NOT A CHILD: no template reaches it.
@@ -271,7 +271,7 @@ class MapVal extends BagVal {
               child, TOP, 'map-own')
           ; (oval as any)._spr = spreadId(spread_cj)
         }
-        else if (!met && (member.isAbsent || undecided(member))) {
+        else if (!met && (member.isAbsent || beforeSpread(member, ctx))) {
           oval = member
         }
         else {
@@ -372,7 +372,7 @@ class MapVal extends BagVal {
             ; (oval as any)._spr = spreadId(spread_cj)
           }
 
-          if (this.spread.cj && undecided(oval)) {
+          if (this.spread.cj && beforeSpread(oval, ctx)) {
             done = false
           }
           else if (this.spread.cj && !oval.isAbsent && !out.aliasKeys.includes(peerkey)) {

@@ -999,6 +999,10 @@ class RefVal extends FeatureVal_1.FeatureVal {
         };
         return chase(this, new Set());
     }
+    spreadTarget(ctx) {
+        const path = this.plainRefPath();
+        return null == path ? undefined : (0, RecurseVal_1.walkTarget)(ctx.root, path);
+    }
     // The resolved absolute path of a reference whose segments are all
     // plain strings; undefined when the ref has variable segments (no
     // cycle proof is attempted for those). Mirrors find's refpath
