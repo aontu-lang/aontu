@@ -6,9 +6,9 @@
 # run: aontu-go named-table-inside-a-call.aontu
 #
 # expected: {"a":["a","b"],"b":"a,b","c":"a,b","s":[...]}
-# actual:   $.b is emit_table -- "Cannot resolve value:
-#           emit([{"n":"a"},{"n":"b"}],%w)" -- then aggregate_data for
-#           the join of that nil. Both ports, the same two codes.
+# actual:   $.b is func_arg -- "argument 2 (`t`) was `%w`" of the
+#           emit -- then func_arg again for the join of that nil.
+#           Both ports, the same two codes.
 #           `a` (the alias as a direct table) and `c` (the same table
 #           written inline where `b` names it) both answer.
 %w = emit(_, { match: { n: string } body: [.n] })

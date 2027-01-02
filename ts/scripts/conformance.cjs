@@ -90,7 +90,7 @@ const LEAF = { Integer: 'integer', Float: 'float', BigInteger: 'biginteger',
 
 // What every node may carry and says nothing of the term.
 const SAYS_NOTHING = new Set(['id', 'path', 'dc', 'err', 'explain', 'kind',
-  '_site', 'rxc', 'fdepth', 'written', 'infix', 'uh', 'mark', 'cjo', 'src'])
+  '_site', 'rxc', 'fdepth', 'written', 'infix', 'uh', 'mark', 'cjo', 'src', 'unpacked'])
 
 // The fields a node holds beside `is…` flags, but for those above.
 function fields(v, allowed) {

@@ -219,6 +219,13 @@ match-pattern-list-at-the-place-of-the-call	gens	x: {b: 5} & match([1], [..b], {
 match-pattern-nested-map-at-the-place-of-the-call	gens	x: match({k: {j: 1}}, {k: {j: ...b}}, 2, 3)\nb: 1	{"b":1,"x":2}
 match-pattern-of-a-scalar-path	gens	x: {b: 1, m: match(1, .b, 2, 3)}	{"x":{"b":1,"m":2}}
 match-pattern-map-with-a-check	gens	x: {b: 5} & match({k: 1}, {k: min(..b)}, {v: 2}, {v: 3})\nb: 1	{"b":1,"x":{"b":5,"v":2}}
+# A pattern that is a refused check refuses the call, whichever arm is taken. A refused
+# check in a result is reported where its arm is taken.
+match-pattern-refused-bound	errc	x: match(3, min(true), 1, 2)	func_arg
+match-pattern-refused-count	errc	x: match(3, len(-1), 1, 2)	func_arg
+match-pattern-refused-after-the-arm-taken	errc	x: match(3, 3, 1, len(-1), 2)	func_arg
+match-result-refused-in-an-arm-not-taken	gens	x: match(3, 4, len(-1), 2)	{"x":2}
+match-result-refused-in-the-arm-taken	errc	x: match(3, 3, len(-1), 2)	func_arg
 
 # Two matches of a type that read one another settle in the copy, whichever is written first.
 type-match-over-a-match	gens	T: type({u: match(.t, true, 1, 2), t: match(.e, "p", true, false), e: "p" | "d"})\nx: $.T & {e: "p"}	{"x":{"e":"p","t":true,"u":1}}

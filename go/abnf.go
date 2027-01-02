@@ -7,11 +7,7 @@ import "sort"
 // The grammar pair. Twin of ts/src/val/AbnfFuncVal.ts.
 
 func grammarSource(ctx *Ctx, f *FuncVal, g Val) Val {
-	src, ok := callText(g)
-	if !ok {
-		return makeNilErrFull(ctx, "abnf_grammar", f, nil, "abnf", nil)
-	}
-
+	src := textPeg(g)
 	if _, why := compileGrammar(src); "" != why {
 		return makeNilErrFull(ctx, "abnf_grammar", f, nil, "abnf",
 			map[string]string{"reason": why})
@@ -21,13 +17,8 @@ func grammarSource(ctx *Ctx, f *FuncVal, g Val) Val {
 }
 
 func applyGrammar(ctx *Ctx, f *FuncVal, g, v Val) Val {
-	gsrc, gok := callText(g)
-	text, vok := callText(v)
-	if !gok || !vok {
-		return makeNilErrFull(ctx, "parse_arg", f, nil, "parse", nil)
-	}
-
-	grammar, why := compileGrammar(gsrc)
+	text := textPeg(v)
+	grammar, why := compileGrammar(textPeg(g))
 	if "" != why {
 		return makeNilErrFull(ctx, "abnf_grammar", f, nil, "parse",
 			map[string]string{"reason": why})
@@ -54,13 +45,24 @@ func applyGrammar(ctx *Ctx, f *FuncVal, g, v Val) Val {
 func constrainParse(ctx *Ctx, f *FuncVal, base []string, peer Val) Val {
 	if arg := f.peg[0]; DONE != arg.Dc() {
 		ctx.slot = base
-		f.peg[0] = unite(ctx, arg, top())
+		if nil == f.writtenArgs {
+			f.writtenArgs = f.peg
+		}
+		f.peg = []Val{unite(ctx, arg, top())}
 	}
 
-	gsrc, gok := callText(f.peg[0])
-	if !gok {
+	arg := f.peg[0]
+	g, fits := slotReads("parse", 0, arg)
+	if !settledValue(arg) && (f.drove || starWaits(arg) || isAbsent(arg)) {
 		return residuate(f, base, peer)
 	}
+	if !fits {
+		refused := argRefusal(ctx, f.name, f, 0, arg)
+		refused.overKind = !arg.Nil() && !given(arg)
+		refused.path, refused.site = cp(f.path), f.site
+		return refused
+	}
+	gsrc := textPeg(g)
 
 	// A settled constraint is stable, as a residual constraint atom is.
 	// Without this a type() holding one never resolves.

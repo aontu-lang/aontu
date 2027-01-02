@@ -15,11 +15,6 @@ import { Site } from '../dist/site'
 import { numValsExact } from '../dist/grammar'
 import { CloseFuncVal } from '../dist/val/CloseFuncVal'
 import { OpenFuncVal } from '../dist/val/OpenFuncVal'
-import { CopyFuncVal } from '../dist/val/CopyFuncVal'
-import { HideFuncVal } from '../dist/val/HideFuncVal'
-import { MoveFuncVal } from '../dist/val/MoveFuncVal'
-import { PrefFuncVal } from '../dist/val/PrefFuncVal'
-import { TypeFuncVal } from '../dist/val/TypeFuncVal'
 import { Unify, holdsLink, linksOf, rootLinks } from '../dist/unify'
 import { main as cliMain, evalSource } from '../dist/cli'
 import { main as lspMain } from '../dist/lsp-server'
@@ -76,7 +71,6 @@ import {
 } from '../dist/val/ContainerKindVal'
 import { UpperFuncVal } from '../dist/val/UpperFuncVal'
 import { LowerFuncVal } from '../dist/val/LowerFuncVal'
-import { BooleanVal } from '../dist/val/BooleanVal'
 import { ConstraintVal, MinConstraintVal } from '../dist/val/ConstraintVal'
 import { collectNils } from '../dist/walk'
 import { ConstraintKindVal } from '../dist/val/ConstraintKindVal'
@@ -229,13 +223,6 @@ describe('coverage3-constraint', () => {
     Assert.equal(cv.unify(new IntegerVal({ peg: 1 }), ctx).canon, '1')
   })
 
-  test('constraint-without-args', () => {
-    const ctx = CTX()
-    const cv: any = new MinConstraintVal({} as any, ctx)
-    Assert.equal(cv.invalid, 'arg')
-    Assert.equal(cv.unify(new IntegerVal({ peg: 1 }), ctx).isNil, true)
-  })
-
   test('pending-trial-schemas-are-not-collected', () => {
     const ctx = CTX()
     const nof: any = new ConstraintVal({
@@ -328,20 +315,8 @@ describe('coverage3-bags', () => {
   })
 
 
-  test('func-no-arg-guards-via-api', () => {
+  test('func-no-arg-via-api', () => {
     const ctx = CTX()
-    const cases: [string, any, string][] = [
-      ['copy', new CopyFuncVal({ peg: [] }), 'invalid-arg'],
-      ['hide', new HideFuncVal({ peg: [] }), 'arg'],
-      ['move', new MoveFuncVal({ peg: [] }), 'arg'],
-      ['pref', new PrefFuncVal({ peg: [] }), 'arg'],
-      ['type', new TypeFuncVal({ peg: [] }), 'arg'],
-    ]
-    for (const [name, fv, why] of cases) {
-      const out: any = fv.resolve(ctx, [])
-      Assert.equal(out.isNil, true, name + ': expected a nil')
-      Assert.equal(out.why, why, name + ': why')
-    }
 
     // `close()` with no argument is a seal, not a refusal.
     const seal: any = new CloseFuncVal({ peg: [] }).resolve(ctx, [])
@@ -477,14 +452,6 @@ describe('coverage3-funcs', () => {
     Assert.equal(ctx.err[0].why, 'no_gen')
   })
 
-  test('validate-args-plural', () => {
-    const f = new FuncBaseVal({ peg: [] })
-    Assert.throws(() => f.validateArgs([top(), top(), top()], 2),
-      /needs at least 2 arguments/)
-    Assert.throws(() => f.validateArgs([top(), top()], 1),
-      /needs at least 1 argument\./)
-  })
-
   test('path-func-argument-shapes', () => {
     const ctx = CTX()
 
@@ -509,28 +476,11 @@ describe('coverage3-funcs', () => {
     Assert.equal(bout[0].why, 'path_address')
 
     // …while a container argument passes through prepare (a computed
-    // argument is the driving loop's to evaluate) and is
-    // refused at resolve, where a driven non-string always is.
+    // argument is the driving loop's to evaluate).
     const pfm: any = new PathFuncVal({ peg: [new MapVal({ peg: {} })] }, ctx)
     const marg = new MapVal({ peg: {} })
     const mout: any = pfm.prepare(ctx, [marg])
     Assert.equal(mout[0], marg)
-    const rout: any = pfm.resolve(ctx, mout)
-    Assert.equal(rout.isNil, true)
-    Assert.equal(rout.why, 'invalid-arg')
-  })
-
-  test('case-func-fallback-arm', () => {
-    const ctx = new AontuContext({})
-    const barg = new BooleanVal({ peg: true })
-    const lout: any =
-      (new LowerFuncVal({ peg: [barg] }, ctx) as any).resolve(ctx, [barg])
-    Assert.equal(lout.isNil, true)
-    Assert.equal(lout.why, 'invalid-arg')
-    const uout: any =
-      (new UpperFuncVal({ peg: [barg] }, ctx) as any).resolve(ctx, [barg])
-    Assert.equal(uout.isNil, true)
-    Assert.equal(uout.why, 'invalid-arg')
   })
 
   test('case-func-superior-is-top', () => {
@@ -1343,10 +1293,6 @@ describe('coverage3-deprecate', () => {
     const made = d.make(ctx, { peg: [new IntegerVal({ peg: 1 })] })
     Assert.equal((made as any).isDeprecateFunc, true)
 
-    const argless: any = d.resolve(ctx, [])
-    Assert.equal(argless.isNil, true)
-    Assert.equal(argless.why, 'arg')
-
     const nil = new NilVal({ why: 'test' })
     Assert.equal(d.resolve(ctx, [nil]), nil)
   })
@@ -1355,9 +1301,6 @@ describe('coverage3-deprecate', () => {
     const ctx = new AontuContext({ root: top() } as any)
     const m = new MetaFuncVal({ peg: [] })
     Assert.equal((m.make(ctx, { peg: [] }) as any).isMetaFunc, true)
-    const argless: any = m.resolve(ctx, [])
-    Assert.equal(argless.isNil, true)
-    Assert.equal(argless.why, 'arg')
   })
 
   // The shared walk behind vet's warnings and the LSP tags: the

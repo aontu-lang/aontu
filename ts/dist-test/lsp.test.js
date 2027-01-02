@@ -350,12 +350,28 @@ const lsp_server_1 = require("../dist/lsp-server");
             const at = (src) => (0, lsp_1.computeDiagnostics)(src, { base: dir }).map((d) => [d.code, d.range.start.line, d.range.start.character,
                 d.range.end.character - d.range.start.character, d.message.split('\n')[0]]);
             Assert.deepEqual(at('K: upper($x)'), [
-                ['invalid-arg', 0, 3, 5, 'Cannot resolve value: upper($"x")'],
+                ['func_arg', 0, 3, 3, 'Cannot unify value: nil with value: upper($"x")'],
                 ['unknown_var', 0, 9, 1, 'Cannot unify value: $"x" with value: any'],
             ]);
             Assert.deepEqual(at('b: 1\n@"./up.aontu"'), [
-                ['invalid-arg', 1, 0, 1, './up.aontu:2:4: Cannot resolve value: upper($"x")'],
+                ['func_arg', 1, 0, 1, './up.aontu:2:10: Cannot unify value: nil with value: upper($"x")'],
                 ['unknown_var', 1, 0, 1, './up.aontu:2:10: Cannot unify value: $"x" with value: any'],
+            ]);
+        }
+        finally {
+            Fs.rmSync(dir, { recursive: true, force: true });
+        }
+    });
+    // Twin: go/lsp/lsp_test.go TestDiagnosticsRefusedValueKeepsItsFile.
+    (0, node_test_1.test)('refused-value-keeps-its-file', () => {
+        const dir = Fs.mkdtempSync(Path.join(Os.tmpdir(), 'aontu-refused-file-'));
+        try {
+            Fs.writeFileSync(Path.join(dir, 'up.aontu'), 'c: 3\nK: at({a: 1}, $x)\n');
+            const got = (0, lsp_1.computeDiagnostics)('b: 1\n@"./up.aontu"', { base: dir }).map((d) => [d.code, d.range.start.line, d.range.start.character,
+                d.range.end.character - d.range.start.character, d.message.split('\n')[0]]);
+            Assert.deepEqual(got, [
+                ['func_arg', 1, 0, 1, './up.aontu:2:15: Cannot unify value: nil with value: at({"a":1},nil)'],
+                ['unknown_var', 1, 0, 1, './up.aontu:2:15: Cannot unify value: $"x" with value: any'],
             ]);
         }
         finally {
@@ -614,9 +630,9 @@ const lsp_server_1 = require("../dist/lsp-server");
         // (sketch/SIGNATURES.0.md): the declaration, not a label.
         const c = (0, lsp_1.computeCompletions)('');
         const byLabel = new Map(c.map(i => [i.label, i]));
-        Assert.equal(byLabel.get('upper')?.detail, 'upper(s: string|number, start?: integer|biginteger, len?: integer|biginteger) : string');
-        Assert.equal(byLabel.get('pack')?.detail, 'pack(d: map|list, template t: any, template k?: string) : map');
-        Assert.equal(byLabel.get('path')?.detail, 'path(capture p?: path) : path');
+        Assert.equal(byLabel.get('upper')?.detail, 'upper(s: string & empty() | number, start?: integer|biginteger, len?: integer|biginteger) : string');
+        Assert.equal(byLabel.get('pack')?.detail, 'pack(d: map|list, template t: any, template k?: string & empty()) : map');
+        Assert.equal(byLabel.get('path')?.detail, 'path(capture p?: path | string & empty()) : path');
     });
     // Twin: go/lsp/lsp_test.go TestCompletionOffersTheNamesInScope.
     (0, node_test_1.test)('completion-offers-the-names-in-scope', () => {
@@ -704,7 +720,7 @@ const lsp_server_1 = require("../dist/lsp-server");
         // Inside the call: the declared signature, first parameter active.
         open('x: pack($.names, {a:1})');
         let r = help(0, 8);
-        Assert.equal(r.signatures[0].label, 'pack(d: map|list, template t: any, template k?: string) : map');
+        Assert.equal(r.signatures[0].label, 'pack(d: map|list, template t: any, template k?: string & empty()) : map');
         Assert.equal(r.parameters?.length ?? r.signatures[0].parameters.length, 3);
         Assert.equal(r.activeParameter, 0);
         // After the comma: the second parameter is active.
@@ -717,7 +733,7 @@ const lsp_server_1 = require("../dist/lsp-server");
         // A comma or paren inside a string does not miscount.
         open('x: join(["a,b"], ",")');
         r = help(0, 20);
-        Assert.equal(r.signatures[0].label, 'join(d: map|list, sep?: string) : string');
+        Assert.equal(r.signatures[0].label, 'join(d: map|list, sep?: string & empty()) : string');
         Assert.equal(r.activeParameter, 1);
         // Excess arguments cap at the last slot (a rest tail stays live).
         open('y: add(1, 2, 3)');
@@ -748,7 +764,7 @@ const lsp_server_1 = require("../dist/lsp-server");
         Assert.equal(r, null);
         open('x: each(range(3), _)');
         r = help(0, 14);
-        Assert.equal(r.signatures[0].label, 'range(n: integer|biginteger) : list');
+        Assert.equal(r.signatures[0].label, 'range(n: (integer|biginteger) & min(0)) : list');
         Assert.equal(r.activeParameter, 0);
         open('x: [index(0)]');
         r = help(0, 10);

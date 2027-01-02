@@ -2,8 +2,7 @@
 /* Copyright (c) 2026 Richard Rodger, MIT License */
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.GenFuncVal = void 0;
-const err_1 = require("../err");
-const sig_1 = require("../sig");
+const siggate_1 = require("../siggate");
 const CustomVal_1 = require("./CustomVal");
 const FuncBaseVal_1 = require("./FuncBaseVal");
 const MapVal_1 = require("./MapVal");
@@ -37,9 +36,6 @@ class GenFuncVal extends FuncBaseVal_1.FuncBaseVal {
     // record that says nothing is no record, and a string is the form.
     resolve(ctx, args) {
         const spec = args[0];
-        if (spec.isNil) {
-            return spec;
-        }
         const rec = true === spec.isString ? spec.place(new MapVal_1.MapVal({
             peg: { form: new StringVal_1.StringVal({ peg: spec.peg }, ctx) },
         }, ctx)) : spec;
@@ -50,14 +46,8 @@ class GenFuncVal extends FuncBaseVal_1.FuncBaseVal {
             ctx.adderr(nil);
             return nil;
         }
-        if (true !== rec.isMap || !(0, MetaFuncVal_1.isData)(rec)) {
-            return (0, err_1.makeNilErr)(ctx, 'func_arg', this, spec, undefined, {
-                func: 'gen',
-                sig: (0, sig_1.renderSig)(sig_1.funcSig.gen),
-                arg: 'spec',
-                argn: '1',
-                got: spec.canon,
-            });
+        if (!(0, MetaFuncVal_1.isData)(rec)) {
+            return (0, siggate_1.argRefusal)(ctx, this, 0, spec);
         }
         const out = (0, top_1.top)();
         if (0 < Object.keys(rec.peg).length) {

@@ -122,7 +122,7 @@ edge-lower-string	gens	a:lower("QQ")	{"a":"qq"}
 edge-upper-map	errc	a:upper({})	func_arg
 edge-move-map	gens	b:{x:1} a:move($.b)	{"a":{"x":1}}
 edge-open-close	gens	a:open(close({x:1}))&{y:2}	{"a":{"x":1,"y":2}}
-edge-key-float-arg	errc	a:key(1.5)	key_level
+edge-key-float-arg	errc	a:key(1.5)	func_arg
 edge-key-own	gens	q:{k:key(0)}	{"q":{"k":"k"}}
 #
 # Batch 2: var path parts, numeric segments, dotted parents, function
@@ -205,7 +205,7 @@ edge-bigdec-trailing	canon	a:0d1.50	{"a":0d1.5}
 edge-neg-zero	canon	a:-0.0	{"a":0.0}
 edge-bool-null-self	canon	b:true&true c:null&null	{"b":true,"c":null}
 edge-string-conflict	errc	a:"x"&"y"	scalar_value
-edge-neq-bool	errc	a:neq(true)	mapval_no_gen
+edge-neq-bool	errc	a:neq(true)	func_arg
 edge-string-empty-window	errc	a:above("a")&below("a")	constraint
 edge-neq-merge-sorted	canon	a:neq(2,1)&neq(3,2)	{"a":neq(1,2,3)}
 edge-constraint-map	errc	a:min(0)&{x:1}	constraint

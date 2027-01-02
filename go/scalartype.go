@@ -555,7 +555,6 @@ func init() {
 		t.kind = KindTyped + Kind(i)
 		funcSet[t.name] = true
 		placesResult[t.name] = true
-		sigKindWords[t.name] = t.kind
 	}
 }
 
@@ -606,32 +605,14 @@ func typedCall(ctx *Ctx, f *FuncVal, t *scalarType, args []Val) Val {
 	if 0 == len(args) {
 		return newScalarKind(t.kind)
 	}
-	a := unpref(args[0])
-	var name Val
-	if 1 < len(args) {
-		name = unpref(args[1])
-	}
-	if a.Nil() {
-		return a
-	}
 	grammar := t.grammar
-	if nil != name {
-		if name.Nil() {
-			return name
-		}
-		text, ok := funcText(name)
-		if !ok {
-			return makeNilErr(ctx, "invalid-arg", f, nil)
-		}
-		if !slices.Contains(t.encodings, text) {
+	if 1 < len(args) {
+		grammar = textPeg(args[1])
+		if !slices.Contains(t.encodings, grammar) {
 			return makeNilErr(ctx, "encode_name", f, nil)
 		}
-		grammar = text
 	}
-	sv, ok := a.(*ScalarVal)
-	if !ok || (KindString != sv.kind && t.kind != sv.kind) {
-		return makeNilErr(ctx, "invalid-arg", f, nil)
-	}
+	sv := args[0].(*ScalarVal)
 	if t.kind == sv.kind {
 		return sv
 	}

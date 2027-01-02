@@ -12,13 +12,13 @@ func TestCompletionDetailIsTheSignature(t *testing.T) {
 	for _, c := range Completions("") {
 		byLabel[c.Label] = c
 	}
-	if got := byLabel["upper"].Detail; "upper(s: string|number, start?: integer|biginteger, len?: integer|biginteger) : string" != got {
+	if got := byLabel["upper"].Detail; "upper(s: string & empty() | number, start?: integer|biginteger, len?: integer|biginteger) : string" != got {
 		t.Fatalf("upper detail: %q", got)
 	}
-	if got := byLabel["pack"].Detail; "pack(d: map|list, template t: any, template k?: string) : map" != got {
+	if got := byLabel["pack"].Detail; "pack(d: map|list, template t: any, template k?: string & empty()) : map" != got {
 		t.Fatalf("pack detail: %q", got)
 	}
-	if got := byLabel["path"].Detail; "path(capture p?: path) : path" != got {
+	if got := byLabel["path"].Detail; "path(capture p?: path | string & empty()) : path" != got {
 		t.Fatalf("path detail: %q", got)
 	}
 	// The exported accessor answers "" for a non-builtin, which is the
@@ -34,7 +34,7 @@ func TestCompletionDetailIsTheSignature(t *testing.T) {
 func TestSignatureHelp(t *testing.T) {
 	// Inside the call: the declared signature, first parameter active.
 	r := SignatureHelp("x: pack($.names, {a:1})", 0, 8)
-	if nil == r || "pack(d: map|list, template t: any, template k?: string) : map" != r.Signatures[0].Label {
+	if nil == r || "pack(d: map|list, template t: any, template k?: string & empty()) : map" != r.Signatures[0].Label {
 		t.Fatalf("pack help: %+v", r)
 	}
 	if 3 != len(r.Signatures[0].Parameters) || 0 != r.ActiveParameter {
@@ -55,7 +55,7 @@ func TestSignatureHelp(t *testing.T) {
 
 	// A comma or paren inside a string does not miscount.
 	r = SignatureHelp(`x: join(["a,b"], ",")`, 0, 20)
-	if nil == r || "join(d: map|list, sep?: string) : string" != r.Signatures[0].Label ||
+	if nil == r || "join(d: map|list, sep?: string & empty()) : string" != r.Signatures[0].Label ||
 		1 != r.ActiveParameter {
 		t.Fatalf("join help: %+v", r)
 	}
@@ -93,7 +93,7 @@ func TestSignatureHelp(t *testing.T) {
 	}
 
 	r = SignatureHelp("x: each(range(3), _)", 0, 14)
-	if nil == r || "range(n: integer|biginteger) : list" != r.Signatures[0].Label ||
+	if nil == r || "range(n: (integer|biginteger) & min(0)) : list" != r.Signatures[0].Label ||
 		0 != r.ActiveParameter {
 		t.Fatalf("range help: %+v", r)
 	}
@@ -163,7 +163,7 @@ func TestSignatureHelpDispatch(t *testing.T) {
 	if err := json.Unmarshal(help(pos("file:///s.aontu", 0, 8)), &sh); nil != err {
 		t.Fatal(err)
 	}
-	if "pack(d: map|list, template t: any, template k?: string) : map" != sh.Signatures[0].Label {
+	if "pack(d: map|list, template t: any, template k?: string & empty()) : map" != sh.Signatures[0].Label {
 		t.Fatalf("dispatch result: %+v", sh)
 	}
 

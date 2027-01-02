@@ -1,8 +1,9 @@
 # The bounds beyond min, max, and mulof (above, below, the string bounds,
 # neq, len, unique), each alone and under a key, and the meets of eight of
 # them pairwise (115 values), against 30 instances, as `verdict` rows. A
-# refusal is written as the three classes it may be. Each row runs plain
-# `vet`, its data written in aontu.
+# refusal is written as the three classes it may be, save that of len(float),
+# no count, under an absent optional key, an error. Each row runs plain `vet`,
+# its data written in aontu.
 b0	verdict	v: above(1)	v: null	{"verdict":["invalid","incomplete","error"]}
 b1	verdict	v: above(1)	v: true	{"verdict":["invalid","incomplete","error"]}
 b2	verdict	v: above(1)	v: 0	{"verdict":["invalid","incomplete","error"]}
@@ -1378,7 +1379,7 @@ b1371	verdict	v: {"x"?: len(float)}	v: [{"p": 1}, {"p": 2}]	{"verdict":["invalid
 b1372	verdict	v: {"x"?: len(float)}	v: [{"p": 1}, {"p": 1}]	{"verdict":["invalid","incomplete","error"]}
 b1373	verdict	v: {"x"?: len(float)}	v: [{"p": 1}, {"q": 1}]	{"verdict":["invalid","incomplete","error"]}
 b1374	verdict	v: {"x"?: len(float)}	v: [{"p": 1}, 1]	{"verdict":["invalid","incomplete","error"]}
-b1375	verdict	v: {"x"?: len(float)}	v: {}	{"verdict":"valid"}
+b1375	verdict	v: {"x"?: len(float)}	v: {}	{"verdict":"error"}
 b1376	verdict	v: {"x"?: len(float)}	v: {"x": 1}	{"verdict":["invalid","incomplete","error"]}
 b1377	verdict	v: {"x"?: len(float)}	v: {"x": 1, "y": 1}	{"verdict":["invalid","incomplete","error"]}
 b1378	verdict	v: {"x"?: len(float)}	v: {"x": 1, "y": 2}	{"verdict":["invalid","incomplete","error"]}

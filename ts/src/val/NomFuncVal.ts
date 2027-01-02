@@ -17,7 +17,7 @@ import { styleName } from '../casing'
 import { MapVal } from './MapVal'
 import { StringVal } from './StringVal'
 import { FuncBaseVal } from './FuncBaseVal'
-import { operandOf, textOf } from './operand'
+import { textOf } from './operand'
 
 
 const NOM_STYLES = [
@@ -32,15 +32,10 @@ const NOM_STYLES = [
   'upper',   // USER_ID
 ]
 
-// An acronym set: a list of concrete strings, or undefined when the
-// value is not one.
-function acronymsOf(v: Val | undefined): string[] | undefined {
-  const l: any = operandOf(v)
-  if (true !== l?.isList) {
-    return undefined
-  }
+// An acronym set, or undefined when a member is no concrete string.
+function acronymsOf(list: Val): string[] | undefined {
   const out: string[] = []
-  for (const el of l.peg as Val[]) {
+  for (const el of list.peg as Val[]) {
     const t = textOf(el)
     if (undefined === t || '' === t) {
       return undefined
@@ -69,39 +64,28 @@ class NomFuncVal extends FuncBaseVal {
 
   resolve(ctx: AontuContext, args: Val[]): Val {
     // Arity is checked at parse (funcArity); see the translate twin.
-    const name = textOf(args[0])
-    if (undefined === name || '' === name) {
+    const name = args[0].peg as string
+    if ('' === name) {
       return makeNilErr(ctx, 'invalid-arg', this, args[0], 'name')
     }
 
     let style: string | undefined
     let acronyms: string[] = []
 
-    if (2 <= args.length) {
-      const second: any = operandOf(args[1])
-      if (true === second?.isList) {
-        if (3 === args.length) {
-          return makeNilErr(ctx, 'invalid-arg', this, args[2], 'arity')
-        }
-        const acr = acronymsOf(second)
-        if (undefined === acr) {
-          return makeNilErr(ctx, 'invalid-arg', this, args[1], 'acronyms')
-        }
-        acronyms = acr
+    const listed = true === (args[1] as any)?.isList
+    if (listed && 3 === args.length) {
+      return makeNilErr(ctx, 'invalid-arg', this, args[2], 'arity')
+    }
+    const list = listed ? args[1] : args[2]
+    if (undefined !== list) {
+      const acr = acronymsOf(list)
+      if (undefined === acr) {
+        return makeNilErr(ctx, 'invalid-arg', this, list, 'acronyms')
       }
-      else {
-        style = textOf(second)
-        if (undefined === style) {
-          return makeNilErr(ctx, 'invalid-arg', this, args[1], 'style')
-        }
-        if (3 === args.length) {
-          const acr = acronymsOf(args[2])
-          if (undefined === acr) {
-            return makeNilErr(ctx, 'invalid-arg', this, args[2], 'acronyms')
-          }
-          acronyms = acr
-        }
-      }
+      acronyms = acr
+    }
+    if (!listed) {
+      style = args[1]?.peg as string | undefined
     }
 
     // One style: the string.

@@ -269,14 +269,15 @@ func cycleMembers(ctx *Ctx, f *FuncVal, at []string) *cycleKids {
 		}
 	}
 	source := trialMeet(from, instanceClone(f.peg[0], at), top())
+	data, ok := slotReads(f.name, 0, source)
 	if "apply" == f.name {
 		put("", source)
-	} else if "pack" == f.name {
-		for _, m := range packMembers(from, []Val{source}, at).members {
+	} else if ok && "pack" == f.name {
+		for _, m := range packMembers(from, f, data, nil, at).members {
 			put(m.key, m.val)
 		}
-	} else if isBag(source) {
-		for i, m := range bagMembers(source, from) {
+	} else if ok {
+		for i, m := range bagMembers(data, from) {
 			put(itoa(i), m.val)
 		}
 	}

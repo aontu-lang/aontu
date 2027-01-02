@@ -106,11 +106,14 @@ join-sum-of-join-parts	gens	o:join([a],",")\n	{"o":"a"}
 join-placeholder-is-the-outer-generators	gens	g:{x:[a,b],y:[c]}\no:pack($.g,{v:join(_,",")})\n	{"g":{"x":["a","b"],"y":["c"]},"o":{"x":{"v":"a,b"},"y":{"v":"c"}}}
 # A pref separator contributes its preferred value, as a pref member does.
 join-pref-sep	gens	o:join([a,b],pref("-"))\n	{"o":"a-b"}
-# ... and a default of anything but text is refused, as the value is.
-join-pref-sep-not-text	errc	o:join([a,b],pref(1))\n	invalid-arg
-join-default-sep-list	errc	o:join([a,b],*["-"])\n	invalid-arg
-join-default-sep-map	errc	o:join([a,b],*{x:1})\n	invalid-arg
-join-default-sep-path	errc	o:join([a,b],*path("a.b"))\n	invalid-arg
+# A lone default bag is read as the bag it holds.
+join-default-bag	gens	o: join(*[a, b], "-")	{"o":"a-b"}
+# A separator that is a default of anything but text is refused, as the
+# value is.
+join-pref-sep-not-text	errc	o:join([a,b],pref(1))\n	func_arg
+join-default-sep-list	errc	o:join([a,b],*["-"])\n	func_arg
+join-default-sep-map	errc	o:join([a,b],*{x:1})\n	func_arg
+join-default-sep-path	errc	o:join([a,b],*path("a.b"))\n	func_arg
 
 # ---- staging ----
 # THE STAGING RULE (G8 phase 0): a fold over a bag still being merged
@@ -169,8 +172,8 @@ join-sep-list	errc	o:join([a],[b])\n	func_arg
 join-sep-null	errc	o:join([a],null)\n	func_arg
 
 # ---- the bag, and the arity ----
-join-data-integer	errc	o:join(1,",")\n	aggregate_data
-join-data-string	errc	o:join("s",",")\n	aggregate_data
+join-data-integer	errc	o:join(1,",")\n	func_arg
+join-data-string	errc	o:join("s",",")\n	func_arg
 join-arity-zero	errc	o:join()\n	func_arity
 join-arity-three	errc	o:join([a],",","x")\n	func_arity
 #

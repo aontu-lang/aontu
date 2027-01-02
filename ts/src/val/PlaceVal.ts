@@ -475,7 +475,7 @@ function rebuild(v: Val, peg: any, ctx: AontuContext): Val {
   out.peg = peg
   // A waiting bound reads its arguments from `pending`, not its peg.
   if (null != out.pending) {
-    out.pending = { atom: out.pending.atom, args: out.atomArgs(peg) }
+    out.pending = { atom: out.pending.atom, args: peg }
   }
   out.dc = 0
   return out

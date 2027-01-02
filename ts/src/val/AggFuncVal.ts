@@ -11,7 +11,7 @@ import {
 } from '../ctx'
 
 import { makeNilErr } from '../err'
-import { namesKind } from '../siggate'
+import { slotReads } from '../sigval'
 import { IntegerVal } from './IntegerVal'
 import { ListVal } from './ListVal'
 import { StringVal } from './StringVal'
@@ -21,16 +21,11 @@ import { cmpNumeric } from './numcmp'
 import { cmpCodePoint } from '../keyorder'
 import { memberVals } from './members'
 import { plusText } from './PlusOpVal'
-import { operandOf, textOf } from './operand'
+import { operandOf } from './operand'
 import { asData } from './RefVal'
 
 
 type AggOp = 'sum' | 'least' | 'greatest'
-
-
-function bagChildren(data: any, ctx: AontuContext): Val[] | undefined {
-  return memberVals(data, ctx)
-}
 
 
 class AggFuncVal extends FuncBaseVal {
@@ -72,12 +67,7 @@ class AggFuncVal extends FuncBaseVal {
 
 
   resolve(ctx: AontuContext, args: Val[]) {
-    const children = bagChildren(args?.[0], ctx)
-
-    if (undefined === children) {
-      return this.place(makeNilErr(ctx, 'aggregate_data', this, undefined,
-        this.op))
-    }
+    const children = memberVals(args[0], ctx)
 
     if ('sum' === this.op) {
       let total: Val = new IntegerVal({ peg: 0 })
@@ -173,26 +163,16 @@ class PickFuncVal extends FuncBaseVal {
 
 
   resolve(ctx: AontuContext, args: Val[]) {
-    const children = bagChildren(args?.[0], ctx)
-    const key: any = operandOf(args?.[1])
-
-    if (undefined === children) {
-      return this.place(makeNilErr(ctx, 'aggregate_data', this, undefined,
-        'pick'))
-    }
+    const children = memberVals(args[0], ctx)
 
     // The key is a STRING for a map child and the decimal spelling of an
     // index for a list child -- the same rule a reference segment
     // follows, so `pick(d, 0)` and `$.d.0.x` agree about what `0` names.
-    const name = null == key?.peg || true === key.isTyped || true === key.isPath ? undefined :
-      'string' === typeof key.peg ? key.peg :
-        'number' === typeof key.peg && key.isInteger ? String(key.peg) :
-          undefined
+    const name = String(args[1].peg)
 
     // `""` names no key: it is `sort`'s spelling of the member itself.
-    if (undefined === name || '' === name) {
-      return this.place(namesKind('pick', 1, key) ? makeNilErr(ctx, 'name_kind', this, key) :
-        makeNilErr(ctx, 'invalid-arg', this, undefined, 'pick'))
+    if ('' === name) {
+      return this.place(makeNilErr(ctx, 'invalid-arg', this, undefined, 'pick'))
     }
 
     const peg: Val[] = []
@@ -218,25 +198,6 @@ function foldMember(ctx: AontuContext, v: Val): Val {
 }
 
 
-// `pick`'s rule, plus: the empty string is the member itself, which is
-// how a keyless descending sort is spelled.
-function projectorName(key: any): [string, boolean] {
-  // Only an absent projector is the member itself: a supplied `null`,
-  // written or reached through a rider or a path, is none.
-  if (undefined === key) {
-    return ['', true]
-  }
-  key = operandOf(key)
-  if ('string' === typeof key.peg && true !== key.isTyped && true !== key.isPath) {
-    return [key.peg, true]
-  }
-  if ('number' === typeof key.peg && key.isInteger) {
-    return [String(key.peg), true]
-  }
-  return ['', false]
-}
-
-
 // A list member's index is the string's digits after one optional sign,
 // as Go's strconv.Atoi reads them, never what Number() makes of it.
 function fieldOf(child: any, name: string): Val | undefined {
@@ -248,15 +209,6 @@ function fieldOf(child: any, name: string): Val | undefined {
 
 
 const SORT_DIRECTIONS: Record<string, number> = { asc: 1, desc: -1 }
-
-
-function directionOf(v: any): number | undefined {
-  if (undefined === v) {
-    return 1
-  }
-  const dir = operandOf(v)
-  return 'string' === typeof dir.peg ? SORT_DIRECTIONS[dir.peg] : undefined
-}
 
 
 // Text by code point, numbers by the exact comparator, the values of a
@@ -281,8 +233,6 @@ type SortRow = { idx: number, val: Val, key: any }
 class SortFuncVal extends FuncBaseVal {
   isSortFunc = true
 
-  // The bag must settle before it is ordered, exactly as it must
-  // before it is projected.
   staged = true
   folds = true
 
@@ -304,8 +254,6 @@ class SortFuncVal extends FuncBaseVal {
   }
 
 
-  // The base drives no argument: `unify` drives all three by hand, as
-  // `pick` drives its key.
   prepare(_ctx: AontuContext, _args: Val[]) {
     return null
   }
@@ -317,26 +265,15 @@ class SortFuncVal extends FuncBaseVal {
 
 
   resolve(ctx: AontuContext, args: Val[]) {
-    const children = bagChildren(args?.[0], ctx)
+    const children = memberVals(args[0], ctx)
 
-    if (undefined === children) {
-      return this.place(makeNilErr(ctx, 'aggregate_data', this, undefined,
-        'sort'))
-    }
-
-    const [name, nameok] = projectorName(args?.[1])
-
-    if (!nameok) {
-      const key = operandOf(args[1])
-      return this.place(namesKind('sort', 1, key) ? makeNilErr(ctx, 'name_kind', this, key) :
-        makeNilErr(ctx, 'invalid-arg', this, undefined, 'sort'))
-    }
-
-    const dir = directionOf(args?.[2])
+    // Without a projector, as under `""`, the key is the member itself.
+    const name = String(args[1]?.peg ?? '')
+    const dir = undefined === args[2] ? 1 : SORT_DIRECTIONS[args[2].peg as string]
 
     if (undefined === dir) {
       return this.place(makeNilErr(ctx, 'sort_dir', this, undefined, 'sort',
-        { dir: (args[2] as any).canon }))
+        { dir: args[2].canon }))
     }
 
     const rows: SortRow[] = []
@@ -408,7 +345,7 @@ function sepVerdict(v: any): MemberVerdict {
   if (u?.isVal && u.isScalar) {
     return 'string' === typeof u.peg ? 'text' : 'never'
   }
-  if (true === u?.isMap || true === u?.isList || true === u?.isNull) {
+  if (true === u?.isMap || true === u?.isList) {
     return 'never'
   }
   return 'notyet'
@@ -454,38 +391,24 @@ class JoinFuncVal extends FuncBaseVal {
   }
 
 
-  deferResolve(ctx: AontuContext, args?: Val[]): boolean {
-    const children = bagChildren(args?.[0], ctx)
-    if (undefined === children) {
-      // Not a bag at all: let `resolve` say so rather than waiting for
-      // a settling that has already happened.
+  deferResolve(ctx: AontuContext, args: Val[]): boolean {
+    const data = slotReads('join', 0, args[0])
+    if (undefined === data) {
+      // No bag at all, which `answer` refuses, so there is nothing to wait for.
       return false
     }
-    const sep = args?.[1]
+    const sep = args[1]
     if (undefined !== sep && 'notyet' === sepVerdict(sep)) {
       return true
     }
-    return children.some((c) => 'notyet' === memberVerdict(c))
+    return memberVals(data, ctx).some((c) => 'notyet' === memberVerdict(c))
   }
 
 
   resolve(ctx: AontuContext, args: Val[]) {
-    const children = bagChildren(args?.[0], ctx)
+    const children = memberVals(args[0], ctx)
 
-    if (undefined === children) {
-      return this.place(makeNilErr(ctx, 'aggregate_data', this, undefined,
-        'join'))
-    }
-
-    let sep = ''
-    if (1 < args.length) {
-      const text = textOf(args[1])
-      if (undefined === text) {
-        return this.place(makeNilErr(ctx, 'invalid-arg', this, undefined, 'join'))
-      }
-      sep = text
-    }
-
+    const sep = (args[1]?.peg ?? '') as string
     const parts: string[] = []
     for (const child of children) {
       const u: any = operandOf(child)

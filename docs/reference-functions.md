@@ -32,7 +32,7 @@ which is normative for the registry and for the shape of a report.
 
 ## How a call is checked
 
-The arity is decided at parse, the kinds at evaluation, and the two
+The arity is decided at parse, the arguments at evaluation, and the two
 answer different codes.
 
 The permitted count comes from the declaration: a required slot raises
@@ -75,7 +75,7 @@ A spread is no argument. The value builder refuses a call that holds
 `upper(a, &: string)` and `len(1, &: number)` answer alike. A name that
 is no built-in still answers `unknown_function`. `upper(&: "a")` holds
 no spread among its arguments. Its one argument is the map `{&: "a"}`,
-which `upper` refuses for its kind
+which is no value of `upper`'s slot and is refused as `func_arg`
 ([Spreads](reference-language.md#spreads-)). Pairs that open the
 arguments make one map in the same way, and a spread among them is that
 map's template.
@@ -112,21 +112,30 @@ result another arm takes. Rows x2238 on of
 [`test/spec/def-call.tsv`](../test/spec/def-call.tsv) hold both engines
 to it.
 
-Kinds are checked at evaluation, after every argument has settled and
-before the function resolves. The signature gate walks the declared
-slots, stops at a rest slot, and reads only a slot whose mode is `value`
-and whose declared type words are all scalar kinds: `string`, `number`,
-`integer`, `float`, `biginteger`, `bigdecimal`, `boolean`, `path`,
-`semver`, `date`, `time`, `datetime`, `duration`, `uuid`, `uri`, `ipv4`,
-`ipv6`, `email`, and `bytes`. A slot declared `any`, `map`, `list`, or
-`constraint` is skipped, and so is an argument that is absent, nil, or
-unsettled. What the gate admits is a concrete scalar whose leaf kind is
-or sits below one of the declared words, so `number` admits every
-numeric leaf (a `path` value, and a value of a scalar type such as
-`semver` or `uri`, is its own kind and does not fit `string`), while a
-scalar kind written in place of a value is refused. A miss is
-`func_arg`, class `conflict`, and the message prints the whole
-declaration and names the slot by number and by name:
+Arguments are checked at evaluation. Each slot declares a value, written
+as a document writes one, and every argument of every call has to be a
+value that [unifies](unification.md) with the value its slot declares.
+The check is made once, before the function runs, and it is the same for
+an ordinary call and for a constraint call such as `len` or `mulof`. An
+argument that does not fit is `func_arg`, class `conflict`, at the call.
+`len` is declared `len(n: integer & min(0)) : constraint`, and `-1` is an
+integer that does not unify with `min(0)`:
+
+<!-- test: run -->
+```sh
+$ echo 'x: len(-1)' | aontu
+[aontu/func_arg]: Cannot unify values at path $.x
+...
+  len(n: integer & min(0)) : constraint
+  argument 1 (`n`) was `-1`.
+...
+$ echo $?
+1
+```
+
+The message prints the whole declaration and names the slot by number
+and by name. Where several arguments do not fit, the message names the
+first. An argument of the wrong kind is refused in the same way:
 
 <!-- test: run -->
 ```sh
@@ -139,9 +148,9 @@ $ echo $?
 1
 ```
 
-`at` reads its rest slot of keys against the same words, once every key
-has settled, and answers the same code for a key that fits neither
-`string` nor `integer`:
+Each argument of a rest slot is held to the value the slot declares.
+`at` declares its keys as `string & empty() | integer`, so a key that is
+neither text nor an `integer` is refused:
 
 <!-- test: run -->
 ```sh
@@ -154,21 +163,20 @@ $ echo $?
 1
 ```
 
-`range` answers the same code for a count below zero, which fits
-`integer` and names no list:
+A declaration means what the same text means in a document. `string` is
+a non-empty string there as anywhere else, so a slot that also takes
+`""` declares `string & empty()`. `range` declares its count as
+`(integer|biginteger) & min(0)`, so `range(-1)` is `func_arg`. `mulof`
+declares `number & above(0)`, so `mulof(0)` is too. A slot that declares
+`any` admits every argument. `nil` unifies with no other declared value:
+`uri(nil)` is `func_arg`.
 
-<!-- test: run -->
-```sh
-$ echo 'x: range(-1)' | aontu
-[aontu/func_arg]: Cannot unify values at path $.x
-...
-  argument 1 (`n`) was `-1`.
-...
-$ echo $?
-1
-```
+A slot that declares kinds alone is checked by comparing kinds. A slot
+that declares more is checked by a unification at each call, which costs
+more, and several times more again where the value is a choice, as
+`min`'s is.
 
-The declared words are read as kinds, so a numeric leaf fits `number`:
+A numeric leaf of any kind unifies with `number`:
 
 ```aontu
 n: add(1.5, 2)
@@ -180,7 +188,7 @@ n: add(1.5, 2)
 }
 ```
 
-A path does not fit `string`, because `path` is its own kind:
+A path does not unify with `string`, because `path` is its own kind:
 `upper(path($.n))` is `func_arg`, as `upper(true)` is.
 
 A keyword written where a call takes a name is the kind too, and where
@@ -200,29 +208,110 @@ $ echo $?
 The slots that take a name are listed under
 [Scalar kinds (types)](reference-language.md#scalar-kinds-types).
 
-Thirty-four names have a gated slot. The declaration alone would gate
-40: `key` is exempt by name and answers `key_level` for a bad argument,
-and `min`, `max`, `above`, `below`, and `mulof` are constraint atoms that
-never reach the gate, so a bad argument to one of those is
-`invalid-arg`. One
-further boundary sits inside `parse`, whose one-argument form is the
-constraint form and [meets](unification.md) its peer instead of
-resolving: so `parse(1)` is `mapval_no_gen` and `parse(1, "x")` is
-`func_arg`.
+A lone default is read as its value in a slot that declares a value:
 
-Absence is decided before the signature gate: the first absent argument
-drops the whole call, and `maybe` is the only built-in that forgives it
+```aontu
+x: sum(*[1 2])
+```
+
+```json
+{
+  "x": 3
+}
+```
+
+A default with another choice beside it is not one value, so
+`upper(*"a" | string)` is `func_arg`. Two kinds of slot read their
+argument as it is written and take no default: the level of `key`,
+`index` and `outer`, and the cover of `rest`.
+
+An ordinary call takes a settled argument. A kind in the place of a
+value is refused, whether it is written there or reached by a path:
+`upper(string)` is `func_arg`, and so is `upper($.n)` where `n` is
+`string`. `join` is the exception: it waits while a part or the
+separator is a kind, as `+` does. A constraint call waits instead while an argument reads a
+field that is still a kind: with `lo: integer`, `x: min($.lo)` is
+unresolved until `lo` has a value. An argument that has settled and does
+not fit is refused without that wait, so `neq($.a, true)` is `func_arg`
+where `a` is `integer`, and the message names `true`.
+
+A count is the argument of `len`, and the count slots of `nof` and
+`contains`. It can be a number or a constraint on one. A number has to
+be a value of `integer & min(0)`, so `len(2.0)` and `len(0d2)` are
+`func_arg`, as `len(-1)` is. A kind or a numeric constraint is read as
+its [meet](unification.md) with `integer & min(0)`, and is refused where
+that meet is empty: `len(min(2))` is a length of at least two, and
+`len(max(-1))` is `func_arg`
+([`len` semantics](reference-language.md#len-semantics)).
+
+A constraint call whose argument does not fit is refused where it
+stands, before any value meets it. The same holds in a list, under an
+optional key, and inside `type()`. Where a refusal does not end the
+document, the call admits nothing:
+
+| document | answer |
+|---|---|
+| `x: [len(-1)]` | `func_arg` at `$.x.0` |
+| `x?: len(-1)` | `func_arg` at `$.x` |
+| `x: type({a: len(-1)})` | `func_arg` at `$.x.a` |
+| `x: match("a", len(-1), 1, 2)` | `func_arg` at `$.x` |
+| `x: mulof(0) \| 5` | `{"x": 5}` |
+| `x: nof(1, len(-1), 5) & 5` | `{"x": 5}` |
+| `x: when(len(-1), 1, 2) & 2` | `{"x": 2}` |
+| `x: filter([1, 2], len(-1))` | `{"x": []}` |
+
+Under `vet`, the verdict is `error` where the schema alone holds such a
+call, and `invalid` where the data brings the argument that does not
+fit.
+
+A check is read where a member stands. A `&:` template is read where a
+member meets it, so `t: {&: len(-1)}` alone answers `{"t": {}}`, as
+`t: {&: range(-2)}` does, and is `func_arg` at the first member it
+meets. On an optional member of a `&:` template that the data leaves
+out, a check is not read either, so an argument that does not fit there
+is not reported: with `m: {&: {n: integer, x?: len(.n)}}`, the data
+`{"m": {"q": {"n": -1}}}` is `valid`, and is `invalid` once it gives `x`
+a value.
+
+`parse` with one argument is a constraint call too, so `parse(1)` is
+`func_arg`, as `parse(1, "x")` is. It waits over a choice, because the
+data may decide it: with `g: integer | string` beside `x: parse($.g)`,
+data that gives `g` a grammar is `valid` where `x` parses under it. The
+other checks refuse a choice, so `parse("a" | "b")` is unresolved where
+`re("a" | "b")` is `func_arg`.
+
+A check also stands unresolved while an argument written as a meet has
+not settled when the document is read: `min(integer & number)` is
+refused only when a value meets it, where `min(integer)` is refused as
+it stands.
+
+An argument that fits its slot can still break a narrower rule of the
+function, and that rule keeps its own code. `div(1, 0)` is
+`divide_by_zero`, `least([])` is `aggregate_empty`, `esc("a", "nope")`
+is `esc_variant`, and `sum(["a"])` is `invalid-arg`. `gen` and `meta`
+answer `func_arg` for a map that is not concrete data, such as
+`{a: string}`, and so does `ident` where it is the value of an alias. A constraint call reports a narrower rule when it meets a
+value: `re("(") & "a"` is `constraint_pattern`, and `neq(1, "a") & 1`,
+which names values of two domains, is `invalid-arg`.
+
+Absence is decided before the arguments are checked. The first absent
+argument drops the whole of an ordinary call, and `maybe` is the only
+built-in that forgives it
 ([Optional input: `maybe`](reference-language.md#optional-input-maybe)).
+A constraint call is not dropped: an absent argument makes it
+`invalid-arg` when it meets a value. Two template slots are not dropped
+either: an absent key of `pack` is `pack_key`, and an absent table of
+`emit` is `func_arg`.
 
 The order a call is refused in, first to last:
 
 1. `func_arity`, from the written count, at parse.
-2. Whatever refuses while the value-mode arguments are driven. A broken
-   reference is `no_path`.
-3. Absence, which drops the call.
-4. `func_arg`, from the signature gate.
-5. The function's own reading of its slots, which is `invalid-arg` or a
-   code of that verb's own.
+2. Whatever refuses while the arguments are driven. A broken reference is
+   `no_path`, and a `func_arg` for the slot it left empty follows it.
+3. Absence.
+4. `func_arg` or `name_kind`, from the check against the declaration.
+5. The function's narrower rules, which answer `invalid-arg` or a code of
+   their own.
 
 There is no declaration form for a function anywhere in the grammar:
 the `name` rule enumerates the built-in names and the `func` rule admits
@@ -296,10 +385,9 @@ $ echo $?
 
 A declaration marks each slot with the mode it is read in and leaves
 `value` unmarked. The mode decides what the evaluator does with the slot
-before the function resolves, and which refusal a bad argument gets: the
-signature gate reads value-mode slots only, so in every other mode the
-refusal comes from the function's own reading of the settled argument.
-What each mode word means is the language reference's
+before the function resolves. It does not decide the refusal: an
+argument that is no value of the one its slot declares is `func_arg` in
+every mode. What each mode word means is the language reference's
 [Functions](reference-language.md#functions) index intro. The grammar of
 the declaration line is the header of `test/spec/signature.tsv`.
 
@@ -327,12 +415,9 @@ with the slot, and where the semantics are specified:
   and [The argument is a template, not an
   address](reference-language.md#the-argument-is-a-template-not-an-address).
 - `projector`, four slots: `pick`'s and `sort`'s second argument, and
-  `inverse`'s and `unique`'s only argument. `pick` and `sort` never
-  drive the slot (`test/spec/agg.tsv:115-122`,
-  `test/spec/sort.tsv:70-72`); `inverse` and `unique` do, and then
-  require the settled value to be a name
-  (`test/spec/relation.tsv:112-113,170-174`,
-  `test/spec/constraint-length.tsv:79-90`).
+  `inverse`'s and `unique`'s only argument. The argument names a field
+  of each member, and is read by its value: with `k: "a"`,
+  `pick($.d, $.k)` projects `a`.
   [Projecting fields: `pick`](reference-language.md#projecting-fields-pick),
   [Ordering: `sort`](reference-language.md#ordering-sort),
   [`unique` semantics](reference-language.md#unique-semantics), and
@@ -344,7 +429,8 @@ with the slot, and where the semantics are specified:
   is unified against a
   candidate in a sandbox with an error sink of its own, and the sandbox
   is discarded afterwards, so a failed trial is a false answer rather
-  than an error in the document.
+  than an error in the document. A cover of `rest` is also a record, so
+  one that is no map is `func_arg`: `rest(integer, 5)`.
   [Selecting: `filter` and
   `match`](reference-language.md#selecting-filter-and-match),
   [Band B: `must`](reference-language.md#band-b-must),
@@ -366,25 +452,33 @@ with the slot, and where the semantics are specified:
   evaluator does not drive.
   [First-class paths: `path(p?)`](reference-language.md#first-class-paths-pathp).
 
-Seven non-value slots answer a code of their own rather than
-`invalid-arg`:
+Most `template` and `trial` slots declare `any`. Three declare more.
+`emit`'s templates are held to `map|list` and `rest`'s covers to `map`.
+`pack`'s third argument is held to `string & empty()`, once for each
+member.
+
+These slots have a mode other than `value` and a narrower rule with a
+code of its own. `pack_key` is the code for a `k` that is absent for a
+member, and each other code is for an argument that fits the
+declaration:
 
 | name | slot | mode | code |
 |---|---|---|---|
+| `emit` | `t` | `template` | `emit_template`, `emit_body` |
 | `format` | `g` | `text` | `format_unknown`, `format_grammar`, `abnf_grammar` |
 | `inverse` | `k` | `projector` | `inverse_name` |
 | `pack` | `k` | `template` | `pack_key` |
 | `path` | `p` | `capture` | `path_address` |
+| `pick` | `k` | `projector` | `pick_key` |
 | `re` | `p` | `text` | `constraint_pattern` |
 | `rep` | `p` | `text` | `rep_pattern` |
 | `rep` | `sub` | `text` | `rep_sub` |
+| `sort` | `k` | `projector` | `sort_key` |
 
-Every other non-value slot answers `invalid-arg`, `path`'s included
-where the argument is neither address text nor a reference. One call
-carries a code from each side of the gate: `test/spec/str.tsv:132-134`
-pins `rep(1, "a", "b")` as `func_arg` from slot 1, which is value mode,
-and `rep("a", 1, "b")` and `rep("a", "a", 1)` as `invalid-arg` from
-slots 2 and 3, which are text mode.
+`rep` shows both refusals. `rep(1, "a", "b")`, `rep("a", 1, "b")`, and
+`rep("a", "a", 1)` are each `func_arg`, for slots 1, 2, and 3.
+`rep("a", "(", "b")` is `rep_pattern`, because `"("` is text and no
+pattern.
 
 ## The call surface
 
@@ -402,95 +496,95 @@ documentation page and fails on a difference of one space.
 
 | signature | arity | modes | result |
 |---|---|---|---|
-| `abnf(g: string) : string` | `1` | `value` | `string` |
-| `above(n: number\|string\|semver\|date\|time\|datetime\|duration\|uuid\|uri\|ipv4\|ipv6\|email\|bytes) : constraint` | `1` | `value` | `constraint` |
+| `abnf(g: string & empty()) : string` | `1` | `value` | `string` |
+| `above(n: number \| string & empty() \| path \| semver \| date \| time \| datetime \| duration \| uuid \| uri \| ipv4 \| ipv6 \| email \| bytes) : constraint` | `1` | `value` | `constraint` |
 | `acyclic() : constraint` | `0` | none | `constraint` |
 | `add(a: number, b: number) : number` | `2` | `value` | `number` |
 | `apply(v: any, template f: any) : any` | `2` | `value`, `template` | `any` |
-| `at(d: map\|list, ...k: string\|integer) : any` | `2..n` | `value` | `any` |
-| `below(n: number\|string\|semver\|date\|time\|datetime\|duration\|uuid\|uri\|ipv4\|ipv6\|email\|bytes) : constraint` | `1` | `value` | `constraint` |
-| `bytes(s?: string\|bytes, name?: string) : bytes` | `0..2` | `value` | `bytes` |
+| `at(d: any, ...k: string & empty() \| integer) : any` | `2..n` | `value` | `any` |
+| `below(n: number \| string & empty() \| path \| semver \| date \| time \| datetime \| duration \| uuid \| uri \| ipv4 \| ipv6 \| email \| bytes) : constraint` | `1` | `value` | `constraint` |
+| `bytes(s?: string & empty() \| bytes, name?: string & empty()) : bytes` | `0..2` | `value` | `bytes` |
 | `close(m?: any) : any` | `0..1` | `value` | `any` |
-| `contains(trial c: any, n?: number\|constraint) : constraint` | `1..2` | `trial`, `value` | `constraint` |
-| `content(spec: string\|map) : map` | `1` | `value` | `map` |
+| `contains(trial c: any, n?: integer & min(0)) : constraint` | `1..2` | `trial`, `value` | `constraint` |
+| `content(spec: string & empty() \| map) : map` | `1` | `value` | `map` |
 | `copy(v: any) : any` | `1` | `value` | `any` |
-| `copyfiles(spec: string\|map) : map` | `1` | `value` | `map` |
-| `date(s?: string\|date) : date` | `0..1` | `value` | `date` |
-| `datetime(s?: string\|datetime) : datetime` | `0..1` | `value` | `datetime` |
-| `decode(t: string, name: string) : string` | `2` | `value` | `string` |
-| `deprecate(v: any, r?: map) : any` | `1..2` | `value` | `any` |
+| `copyfiles(spec: string & empty() \| map) : map` | `1` | `value` | `map` |
+| `date(s?: string & empty() \| date) : date` | `0..1` | `value` | `date` |
+| `datetime(s?: string & empty() \| datetime) : datetime` | `0..1` | `value` | `datetime` |
+| `decode(t: string & empty(), name: string & empty()) : string` | `2` | `value` | `string` |
+| `deprecate(v: any, r?: any) : any` | `1..2` | `value` | `any` |
 | `div(a: number, b: number) : number` | `2` | `value` | `number` |
-| `duration(s?: string\|duration) : duration` | `0..1` | `value` | `duration` |
+| `duration(s?: string & empty() \| duration) : duration` | `0..1` | `value` | `duration` |
 | `each(d: map\|list, template t: any) : list` | `2` | `value`, `template` | `list` |
-| `email(s?: string\|email) : email` | `0..1` | `value` | `email` |
+| `email(s?: string & empty() \| email) : email` | `0..1` | `value` | `email` |
 | `emit(s: map\|list, template t: map\|list) : list` | `2` | `value`, `template` | `list` |
 | `empty() : constraint` | `0` | none | `constraint` |
-| `encode(s: string\|bytes, name: string) : string` | `2` | `value` | `string` |
-| `esc(s: string, variant?: string) : string` | `1..2` | `value` | `string` |
-| `file(spec: string\|map, children?: list) : map` | `1..2` | `value` | `map` |
+| `encode(s: string & empty() \| bytes, name: string & empty()) : string` | `2` | `value` | `string` |
+| `esc(s: string & empty(), variant?: string & empty()) : string` | `1..2` | `value` | `string` |
+| `file(spec: string & empty() \| map, children?: list) : map` | `1..2` | `value` | `map` |
 | `filter(d: map\|list, trial c: any) : map\|list` | `2` | `value`, `trial` | `map\|list` |
-| `folder(spec: string\|map, children?: list) : map` | `1..2` | `value` | `map` |
-| `format(text g: string) : constraint` | `1` | `text` | `constraint` |
-| `fragment(spec: string\|map, children?: list) : map` | `1..2` | `value` | `map` |
-| `gen(spec: string\|map) : annotation` | `1` | `value` | `annotation` |
+| `folder(spec: string & empty() \| map, children?: list) : map` | `1..2` | `value` | `map` |
+| `format(text g: string & empty()) : constraint` | `1` | `text` | `constraint` |
+| `fragment(spec: string & empty() \| map, children?: list) : map` | `1..2` | `value` | `map` |
+| `gen(spec: string & empty() \| map) : annotation` | `1` | `value` | `annotation` |
 | `greatest(d: map\|list) : number\|semver\|date\|time\|datetime\|duration\|uuid\|uri\|ipv4\|ipv6\|email\|bytes` | `1` | `value` | `number\|semver\|date\|time\|datetime\|duration\|uuid\|uri\|ipv4\|ipv6\|email\|bytes` |
 | `hide(v: any) : any` | `1` | `value` | `any` |
 | `ident(v: any, r: map) : any` | `2` | `value` | `any` |
 | `index(up?: integer\|biginteger) : integer` | `0..1` | `value` | `integer` |
-| `inject(spec: string\|map, children?: list) : map` | `1..2` | `value` | `map` |
-| `inverse(projector k: string) : constraint` | `1` | `projector` | `constraint` |
-| `ipv4(s?: string\|ipv4) : ipv4` | `0..1` | `value` | `ipv4` |
-| `ipv6(s?: string\|ipv6) : ipv6` | `0..1` | `value` | `ipv6` |
-| `join(d: map\|list, sep?: string) : string` | `1..2` | `value` | `string` |
+| `inject(spec: string & empty() \| map, children?: list) : map` | `1..2` | `value` | `map` |
+| `inverse(projector k: string & empty()) : constraint` | `1` | `projector` | `constraint` |
+| `ipv4(s?: string & empty() \| ipv4) : ipv4` | `0..1` | `value` | `ipv4` |
+| `ipv6(s?: string & empty() \| ipv6) : ipv6` | `0..1` | `value` | `ipv6` |
+| `join(d: map\|list, sep?: string & empty()) : string` | `1..2` | `value` | `string` |
 | `key(up?: integer\|biginteger) : string` | `0..1` | `value` | `string` |
 | `keyed(trial p: any, t: any, e?: any) : any` | `2..3` | `value`, `trial` | `any` |
 | `least(d: map\|list) : number\|semver\|date\|time\|datetime\|duration\|uuid\|uri\|ipv4\|ipv6\|email\|bytes` | `1` | `value` | `number\|semver\|date\|time\|datetime\|duration\|uuid\|uri\|ipv4\|ipv6\|email\|bytes` |
-| `len(n: number\|constraint) : constraint` | `1` | `value` | `constraint` |
-| `line(spec: string\|map) : map` | `1` | `value` | `map` |
+| `len(n: integer & min(0)) : constraint` | `1` | `value` | `constraint` |
+| `line(spec: string & empty() \| map) : map` | `1` | `value` | `map` |
 | `listitems(spec: map, children?: list) : map` | `1..2` | `value` | `map` |
-| `lower(s: string\|number, start?: integer\|biginteger, len?: integer\|biginteger) : string` | `1..3` | `value` | `string` |
+| `lower(s: string & empty() \| number, start?: integer\|biginteger, len?: integer\|biginteger) : string` | `1..3` | `value` | `string` |
 | `match(s: any, ...pr: (trial any, any), dflt?: any) : any` | `3..n` | `value`, `trial` | `any` |
-| `max(n: number\|string\|semver\|date\|time\|datetime\|duration\|uuid\|uri\|ipv4\|ipv6\|email\|bytes) : constraint` | `1` | `value` | `constraint` |
+| `max(n: number \| string & empty() \| path \| semver \| date \| time \| datetime \| duration \| uuid \| uri \| ipv4 \| ipv6 \| email \| bytes) : constraint` | `1` | `value` | `constraint` |
 | `maybe(v: any) : any` | `1` | `value` | `any` |
 | `meta(v: any, ...r: map) : any` | `2..n` | `value` | `any` |
-| `min(n: number\|string\|semver\|date\|time\|datetime\|duration\|uuid\|uri\|ipv4\|ipv6\|email\|bytes) : constraint` | `1` | `value` | `constraint` |
+| `min(n: number \| string & empty() \| path \| semver \| date \| time \| datetime \| duration \| uuid \| uri \| ipv4 \| ipv6 \| email \| bytes) : constraint` | `1` | `value` | `constraint` |
 | `mod(a: number, b: number) : number` | `2` | `value` | `number` |
 | `move(v: any) : any` | `1` | `value` | `any` |
 | `mul(a: number, b: number) : number` | `2` | `value` | `number` |
-| `mulof(n: number) : constraint` | `1` | `value` | `constraint` |
-| `must(trial c: any, text msg: string) : constraint` | `2` | `trial`, `text` | `constraint` |
-| `neq(...vals: number\|string\|semver\|date\|time\|datetime\|duration\|uuid\|uri\|ipv4\|ipv6\|email\|bytes) : constraint` | `1..n` | `value` | `constraint` |
-| `nof(n: number\|constraint, ...c: (trial any)) : constraint` | `2..n` | `value`, `trial` | `constraint` |
-| `nom(name: string, style?: string\|list, acronyms?: list) : string\|map` | `1..3` | `value` | `string\|map` |
+| `mulof(n: number & above(0)) : constraint` | `1` | `value` | `constraint` |
+| `must(trial c: any, text msg: string & empty()) : constraint` | `2` | `trial`, `text` | `constraint` |
+| `neq(...vals: number \| string & empty() \| path \| semver \| date \| time \| datetime \| duration \| uuid \| uri \| ipv4 \| ipv6 \| email \| bytes) : constraint` | `1..n` | `value` | `constraint` |
+| `nof(n: integer & min(0), ...c: (trial any)) : constraint` | `2..n` | `value`, `trial` | `constraint` |
+| `nom(name: string & empty(), style?: string & empty() \| list, acronyms?: list) : string\|map` | `1..3` | `value` | `string\|map` |
 | `open(m?: any) : any` | `0..1` | `value` | `any` |
 | `outer(up?: integer\|biginteger) : any` | `0..1` | `value` | `any` |
-| `pack(d: map\|list, template t: any, template k?: string) : map` | `2..3` | `value`, `template` | `map` |
-| `parse(g: string, v?: string) : map\|list\|constraint` | `1..2` | `value` | `map\|list\|constraint` |
-| `path(capture p?: path) : path` | `0..1` | `capture` | `path` |
-| `pick(d: map\|list, projector k: string\|integer) : any` | `2` | `value`, `projector` | `any` |
+| `pack(d: map\|list, template t: any, template k?: string & empty()) : map` | `2..3` | `value`, `template` | `map` |
+| `parse(g: string & empty(), v?: string & empty()) : map\|list\|constraint` | `1..2` | `value` | `map\|list\|constraint` |
+| `path(capture p?: path \| string & empty()) : path` | `0..1` | `capture` | `path` |
+| `pick(d: map\|list, projector k: string & empty() \| integer) : any` | `2` | `value`, `projector` | `any` |
 | `pref(v: any) : any` | `1` | `value` | `any` |
-| `project(spec?: string\|map, children?: list) : map` | `0..2` | `value` | `map` |
-| `range(n: integer\|biginteger) : list` | `1` | `value` | `list` |
-| `re(text p: string) : constraint` | `1` | `text` | `constraint` |
+| `project(spec?: string & empty() \| map, children?: list) : map` | `0..2` | `value` | `map` |
+| `range(n: (integer\|biginteger) & min(0)) : list` | `1` | `value` | `list` |
+| `re(text p: string & empty()) : constraint` | `1` | `text` | `constraint` |
 | `relate(template t?: any) : constraint` | `0..1` | `template` | `constraint` |
 | `rem(a: number, b: number) : number` | `2` | `value` | `number` |
-| `rep(s: string, text p: string, text sub: string) : string` | `3` | `value`, `text` | `string` |
+| `rep(s: string & empty(), text p: string & empty(), text sub: string & empty()) : string` | `3` | `value`, `text` | `string` |
 | `rest(trial t: any, ...c?: (trial map)) : constraint` | `1..n` | `trial` | `constraint` |
-| `semver(s?: string\|semver) : semver` | `0..1` | `value` | `semver` |
-| `slot(spec: string\|map, children?: list) : map` | `1..2` | `value` | `map` |
-| `sort(d: map\|list, projector k?: string\|integer, dir?: string) : list` | `1..3` | `value`, `projector` | `list` |
-| `split(s: string, sep: string\|constraint) : list` | `2` | `value` | `list` |
+| `semver(s?: string & empty() \| semver) : semver` | `0..1` | `value` | `semver` |
+| `slot(spec: string & empty() \| map, children?: list) : map` | `1..2` | `value` | `map` |
+| `sort(d: map\|list, projector k?: string & empty() \| integer, dir?: string & empty()) : list` | `1..3` | `value`, `projector` | `list` |
+| `split(s: string & empty(), sep: string & empty() \| constraint) : list` | `2` | `value` | `list` |
 | `sub(a: number, b: number) : number` | `2` | `value` | `number` |
 | `sum(d: map\|list) : number` | `1` | `value` | `number` |
 | `super(t: any) : any` | `1` | `value` | `any` |
-| `time(s?: string\|time) : time` | `0..1` | `value` | `time` |
-| `translate(s: string, from: string, to?: string) : string` | `2..3` | `value` | `string` |
+| `time(s?: string & empty() \| time) : time` | `0..1` | `value` | `time` |
+| `translate(s: string & empty(), from: string & empty(), to?: string & empty()) : string` | `2..3` | `value` | `string` |
 | `type(t: any) : any` | `1` | `value` | `any` |
-| `unique(projector k?: string) : constraint` | `0..1` | `projector` | `constraint` |
-| `upper(s: string\|number, start?: integer\|biginteger, len?: integer\|biginteger) : string` | `1..3` | `value` | `string` |
-| `uri(s?: string\|uri) : uri` | `0..1` | `value` | `uri` |
-| `usc(s: string, variant?: string) : string` | `1..2` | `value` | `string` |
-| `uuid(s?: string\|uuid) : uuid` | `0..1` | `value` | `uuid` |
+| `unique(projector k?: string & empty()) : constraint` | `0..1` | `projector` | `constraint` |
+| `upper(s: string & empty() \| number, start?: integer\|biginteger, len?: integer\|biginteger) : string` | `1..3` | `value` | `string` |
+| `uri(s?: string & empty() \| uri) : uri` | `0..1` | `value` | `uri` |
+| `usc(s: string & empty(), variant?: string & empty()) : string` | `1..2` | `value` | `string` |
+| `uuid(s?: string & empty() \| uuid) : uuid` | `0..1` | `value` | `uuid` |
 | `when(trial c: any, trial t: any, trial e?: any) : constraint` | `2..3` | `trial` | `constraint` |
 
 A result word of `constraint` marks a residual whose meet depends on the
@@ -528,9 +622,9 @@ The twelve result words, and the names under each:
 The one name that answers `annotation` is `gen`, whose record rides
 the value it meets and is read where that value is generated:
 [Output options: `gen`](reference-language.md#output-options-gen). Its
-slot is declared `map`, which the signature gate skips, so `gen` reads
-the slot itself and answers `func_arg` for an argument that is not a
-map of concrete data.
+slot is declared `string & empty() | map`, and an argument that is
+neither text nor a map is `func_arg`. A map that is not concrete data is
+`func_arg` as well.
 
 The algebra of the nineteen that answer `constraint`, including which
 pairs have a meet and what each one is refused for, is

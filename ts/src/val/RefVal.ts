@@ -208,7 +208,7 @@ function pendingCall(v: any): boolean {
     return v.peg.some((t: any) => true === t.fromPlace && pendingCall(prefInnerPeg(t)))
   }
   if (true === v.isConstraint) {
-    return null != v.pending ? 'data' !== v.kept : true === v.overKind
+    return null != v.pending ? 'data' !== v.kept : true === v.overKind || (null != v.missed && !v.done)
   }
   if (!v.done && holder(v) && null != v.peg[0]) {
     return true === v.peg[0].isRef || (!keepsChecks(v) && pendingCall(v.peg[0]))

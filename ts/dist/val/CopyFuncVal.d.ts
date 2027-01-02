@@ -8,6 +8,6 @@ declare class CopyFuncVal extends FuncBaseVal {
     make(_ctx: AontuContext, spec: ValSpec): Val;
     funcname(): string;
     prepare(_ctx: AontuContext, _args: Val[]): null;
-    resolve(ctx: AontuContext, args: Val[]): import("./NilVal").NilVal | Val;
+    resolve(ctx: AontuContext, args: Val[]): Val;
 }
 export { CopyFuncVal, };

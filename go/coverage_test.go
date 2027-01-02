@@ -380,7 +380,7 @@ func TestCheckParseError(t *testing.T) {
 
 func TestConstraintInternals(t *testing.T) {
 	nan := numberVal(math.NaN(), "", -1).(*ScalarVal)
-	if sv, d := orderableScalar(nan); sv != nil || d != "" {
+	if d := orderableScalar(nan); d != "" {
 		t.Fatalf("NaN must not be orderable")
 	}
 	one := numberVal(1, "1", -1).(*ScalarVal)

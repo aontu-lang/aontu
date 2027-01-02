@@ -12,6 +12,9 @@ const ConjunctVal_1 = require("./ConjunctVal");
 const err_1 = require("../err");
 const grammar_1 = require("../grammar");
 const operand_1 = require("./operand");
+const siggate_1 = require("../siggate");
+const sigval_1 = require("../sigval");
+const unify_1 = require("../unify");
 class AbnfFuncVal extends FuncBaseVal_1.FuncBaseVal {
     constructor(spec, ctx) {
         super(spec, ctx);
@@ -24,12 +27,7 @@ class AbnfFuncVal extends FuncBaseVal_1.FuncBaseVal {
         return 'abnf';
     }
     resolve(ctx, args) {
-        const a = (0, operand_1.textOf)(args[0]);
-        // Not an arity check: the arity and signature gates run first, so
-        // what reaches here is a nil argument, which both pass over.
-        if (undefined === a) {
-            return this.place((0, err_1.makeNilErr)(ctx, 'abnf_grammar', this, undefined, 'abnf'));
-        }
+        const a = args[0].peg;
         const [, why] = (0, grammar_1.compileGrammar)(a);
         if (undefined !== why) {
             return this.place((0, err_1.makeNilErr)(ctx, 'abnf_grammar', this, undefined, 'abnf', { reason: why }));
@@ -59,6 +57,19 @@ class ParseFuncVal extends FuncBaseVal_1.FuncBaseVal {
     constructor(spec, ctx) {
         super(spec, ctx);
         this.isParseFunc = true;
+        this.fixed = true === spec.peg[0].done;
+    }
+    clone(ctx, spec) {
+        const out = super.clone(ctx, spec);
+        out.fixed = this.fixed;
+        if (1 === this.peg.length) {
+            out.written = this.written;
+        }
+        return out;
+    }
+    // A kind it waits on is no grammar when written, so its canon keeps the path that brought it.
+    get called() {
+        return 1 === this.peg.length && !this.done ? this.framed : super.called;
     }
     make(_ctx, spec) {
         return new ParseFuncVal(spec);
@@ -73,10 +84,16 @@ class ParseFuncVal extends FuncBaseVal_1.FuncBaseVal {
             return super.unify(peer, ctx);
         }
         this.driveStagedArgs(ctx, 1);
-        const g = (0, operand_1.textOf)(this.peg[0]);
-        if (undefined === g) {
+        const given = (0, operand_1.operandOf)(this.peg[0]);
+        if (true !== this.peg[0].done || true === given.isAbsent || (!this.fixed && !(0, sigval_1.settledArg)(given))) {
             return this.residuate(peer, ctx);
         }
+        const read = (0, sigval_1.slotReads)('parse', 0, this.peg[0]);
+        if (undefined === read) {
+            const nil = (0, siggate_1.refusedAt)(ctx, this, 0, this.peg[0]);
+            return (0, unify_1.readsKind)(this.peg) ? (0, err_1.overKind)(ctx, nil) : nil;
+        }
+        const g = read.peg;
         // A settled constraint is stable, as a residual constraint atom is.
         // Without this a `type()` holding one never resolves.
         this.dc = type_1.DONE;
@@ -115,13 +132,8 @@ class ParseFuncVal extends FuncBaseVal_1.FuncBaseVal {
         return new ConjunctVal_1.ConjunctVal({ peg: [this, peer] }, ctx);
     }
     resolve(ctx, args) {
-        const g = (0, operand_1.textOf)(args[0]);
-        const v = (0, operand_1.textOf)(args[1]);
-        // Not an arity check: see the abnf twin above.
-        if (undefined === g || undefined === v) {
-            return this.place((0, err_1.makeNilErr)(ctx, 'parse_arg', this, undefined, 'parse'));
-        }
-        const [grammar, why] = (0, grammar_1.compileGrammar)(g);
+        const v = args[1].peg;
+        const [grammar, why] = (0, grammar_1.compileGrammar)(args[0].peg);
         if (undefined !== why) {
             return this.place((0, err_1.makeNilErr)(ctx, 'abnf_grammar', this, undefined, 'parse', { reason: why }));
         }

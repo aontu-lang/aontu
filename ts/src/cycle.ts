@@ -5,7 +5,8 @@ import type { Val } from './type'
 
 import { makeNilErr } from './err'
 import { trialMeet } from './val/admission'
-import { bagMembers } from './val/members'
+import { memberVals } from './val/members'
+import { slotReads } from './sigval'
 import { packMembers } from './val/PackFuncVal'
 import { fillPlace } from './val/PlaceVal'
 import { argPlace, landsElsewhere, placed, walked } from './val/PrefVal'
@@ -189,10 +190,10 @@ function resultCycle(ctx: any, res: Val): void {
 function membersOf(ctx: any, call: any, at: string[]): Map<string, any> {
   const from = Object.assign(ctx.clone({ err: [], path: at, collect: true }),
     { untaken: undefined, taken: new Map(), argsnap: true })
-  const source = trialMeet(from, placed(call.peg[0], from, at), top())
-  const all: any = true === call.isApplyFunc ? [{ key: '', val: source }] :
+  const source: any = slotReads(call.funcname(), 0, trialMeet(from, placed(call.peg[0], from, at), top()))
+  const all: any = undefined === source ? [] : true === call.isApplyFunc ? [{ key: '', val: source }] :
     true === call.isPackFunc ? packMembers(from, source, undefined) :
-      bagMembers(source, from)?.map(({ val }, i) => ({ key: '' + i, val }))
+      memberVals(source, from).map((val, i) => ({ key: '' + i, val }))
   return new Map((Array.isArray(all) ? all : [])
     .filter(({ val }) => true === val.done && true !== val.isNil && true !== val.isAbsent)
     .map(({ key, val }) => [key, val]))

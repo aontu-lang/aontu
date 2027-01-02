@@ -6,6 +6,6 @@ declare class LowerFuncVal extends FuncBaseVal {
     constructor(spec: ValSpec, ctx?: AontuContext);
     make(_ctx: AontuContext, spec: ValSpec): Val;
     funcname(): string;
-    resolve(ctx: AontuContext | undefined, args: Val[]): Val;
+    resolve(ctx: AontuContext, args: Val[]): Val;
 }
 export { LowerFuncVal, };

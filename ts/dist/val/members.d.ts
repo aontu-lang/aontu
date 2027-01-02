@@ -5,5 +5,6 @@ type Member = {
     val: Val;
 };
 declare function bagMembers(data: any, ctx: AontuContext): Member[] | undefined;
-declare function memberVals(data: any, ctx: AontuContext): Val[] | undefined;
+declare function memberVals(data: any, ctx: AontuContext): Val[];
+export type { Member, };
 export { bagMembers, memberVals, };

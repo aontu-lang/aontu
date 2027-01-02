@@ -16,12 +16,9 @@ func isBag(v Val) bool {
 	return false
 }
 
-// aggregate folds a bag. f is the call the error is located at, and base
-// the path the answer is placed at.
+// aggregate folds a map or a list. f is the call the error is located at,
+// and base the path the answer is placed at.
 func aggregate(ctx *Ctx, op string, f *FuncVal, base []string, data Val) Val {
-	if !isBag(data) {
-		return makeNilErrFull(ctx, "aggregate_data", f, nil, op, nil)
-	}
 	children := memberVals(data, ctx)
 
 	if "sum" == op {
@@ -142,15 +139,16 @@ func joinSep(v Val) joinVerdict {
 }
 
 func joinPending(ctx *Ctx, args []Val) bool {
-	if 0 == len(args) || !isBag(args[0]) {
-		// Not a bag at all: let resolve say so rather than waiting for a
-		// settling that has already happened.
+	data, ok := slotReads("join", 0, args[0])
+	if !ok {
+		// Not a bag at all: the call is refused rather than left waiting
+		// for a settling that has already happened.
 		return false
 	}
 	if 1 < len(args) && joinNotYet == joinSep(args[1]) {
 		return true
 	}
-	for _, child := range memberVals(args[0], ctx) {
+	for _, child := range memberVals(data, ctx) {
 		if joinNotYet == joinMember(child) {
 			return true
 		}
@@ -162,17 +160,9 @@ func joinPending(ctx *Ctx, args []Val) bool {
 // the path the answer is placed at. sep is nil when the call wrote only
 // the bag, which makes the separator "" and join(coll) concatenation.
 func joinBag(ctx *Ctx, f *FuncVal, base []string, data, sep Val) Val {
-	if !isBag(data) {
-		return makeNilErrFull(ctx, "aggregate_data", f, nil, "join", nil)
-	}
-
 	sepText := ""
 	if nil != sep {
-		text, ok := callText(sep)
-		if !ok {
-			return makeNilErrFull(ctx, "invalid-arg", f, nil, "join", nil)
-		}
-		sepText = text
+		sepText = textPeg(sep)
 	}
 
 	parts := []string{}
@@ -192,23 +182,8 @@ func joinBag(ctx *Ctx, f *FuncVal, base []string, data, sep Val) Val {
 }
 
 func project(ctx *Ctx, f *FuncVal, base []string, data, key Val) Val {
-	if !isBag(data) {
-		return makeNilErrFull(ctx, "aggregate_data", f, nil, "pick", nil)
-	}
-
-	name := ""
-	if sv, ok := unpref(key).(*ScalarVal); ok {
-		switch sv.kind {
-		case KindString:
-			name = sv.peg.(string)
-		case KindInteger:
-			name = strconv.FormatInt(sv.peg.(int64), 10)
-		}
-	}
+	name := projectorName(key)
 	if "" == name {
-		if namesKind("pick", 1, unpref(key)) {
-			return makeNilErr(ctx, "name_kind", f, unpref(key))
-		}
 		return makeNilErrFull(ctx, "invalid-arg", f, nil, "pick", nil)
 	}
 
@@ -236,23 +211,17 @@ func project(ctx *Ctx, f *FuncVal, base []string, data, key Val) Val {
 	return out
 }
 
-// project's rule, plus: the empty string is the member itself, which is
-// how a keyless descending sort is spelled.
-func projectorName(key Val) (string, bool) {
+// projectorName is the member a key names, text or an index, and "" where
+// there is no key. To sort, "" is the member itself, which is how a keyless
+// descending sort is spelled.
+func projectorName(key Val) string {
 	if nil == key {
-		return "", true
+		return ""
 	}
-	sv, ok := unpref(key).(*ScalarVal)
-	if !ok {
-		return "", false
+	if i, ok := key.(*ScalarVal).peg.(int64); ok {
+		return strconv.FormatInt(i, 10)
 	}
-	switch sv.kind {
-	case KindString:
-		return sv.peg.(string), true
-	case KindInteger:
-		return strconv.FormatInt(sv.peg.(int64), 10), true
-	}
-	return "", false
+	return textPeg(key)
 }
 
 var sortDirections = map[string]int{"asc": 1, "desc": -1}
@@ -261,11 +230,7 @@ func sortDirection(v Val) (int, bool) {
 	if nil == v {
 		return 1, true
 	}
-	sv, ok := unpref(v).(*ScalarVal)
-	if !ok || KindString != sv.kind {
-		return 0, false
-	}
-	dir, known := sortDirections[sv.peg.(string)]
+	dir, known := sortDirections[textPeg(v)]
 	return dir, known
 }
 
@@ -296,17 +261,7 @@ type sortRow struct {
 
 // Twin of SortFuncVal in ts/src/val/AggFuncVal.ts.
 func order(ctx *Ctx, f *FuncVal, base []string, data, key, dir Val) Val {
-	if !isBag(data) {
-		return makeNilErrFull(ctx, "aggregate_data", f, nil, "sort", nil)
-	}
-
-	name, nameok := projectorName(key)
-	if !nameok {
-		if namesKind("sort", 1, unpref(key)) {
-			return makeNilErr(ctx, "name_kind", f, unpref(key))
-		}
-		return makeNilErrFull(ctx, "invalid-arg", f, nil, "sort", nil)
-	}
+	name := projectorName(key)
 
 	want, dirok := sortDirection(dir)
 	if !dirok {

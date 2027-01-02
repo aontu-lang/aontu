@@ -54,8 +54,9 @@ refuse-computed	errc	t: "123e4567-e89b-12d3-a456-", v: uuid($.t)	scalar_text
 refuse-number	errc	v: uuid(1)	func_arg
 refuse-boolean	errc	v: uuid(true)	func_arg
 refuse-another-type	errc	v: uuid(semver("1.2.3"))	func_arg
-refuse-constraint-argument	errc	v: uuid(min(1))	invalid-arg
-refuse-disjunct-argument	errc	v: uuid("123e4567-e89b-12d3-a456-426614174000" | "123e4567-e89b-12d3-a456-426614174001")	invalid-arg
+refuse-constraint-argument	errc	v: uuid(min(1))	func_arg
+refuse-disjunct-argument	errc	v: uuid("123e4567-e89b-12d3-a456-426614174000" | "123e4567-e89b-12d3-a456-426614174001")	func_arg
+refuse-nil	errc	v: uuid(nil)	func_arg
 refuse-conflicted-argument	errc	v: uuid("123e4567-e89b-12d3-a456-426614174000" & "123e4567-e89b-12d3-a456-426614174001")	scalar_value
 refuse-two	errc	v: uuid("123e4567-e89b-12d3-a456-426614174000", "123e4567-e89b-12d3-a456-426614174001")	func_arity
 refuse-message-hint	err	v: uuid("123e4567-e89b-12d3-a456-42661417400g")	This text is not a uuid, so the call cannot make one:

@@ -10,6 +10,6 @@ declare class EachFuncVal extends FuncBaseVal {
     funcname(): string;
     prepare(_ctx: AontuContext, _args: Val[]): null;
     unify(peer: Val, ctx: AontuContext): Val;
-    resolve(ctx: AontuContext, args: Val[]): ListVal | import("./NilVal").NilVal;
+    resolve(ctx: AontuContext, args: Val[]): ListVal;
 }
 export { EachFuncVal, };

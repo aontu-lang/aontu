@@ -3,12 +3,10 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.AtFuncVal = void 0;
 const err_1 = require("../err");
-const siggate_1 = require("../siggate");
 const FuncBaseVal_1 = require("./FuncBaseVal");
 const RefVal_1 = require("./RefVal");
 const SealVal_1 = require("./SealVal");
 const RecurseVal_1 = require("./RecurseVal");
-const operand_1 = require("./operand");
 // A list counts a negative integer from its end, which a path step does not.
 function step(node, key) {
     const at = 'number' === typeof key.peg && true === node?.isList && key.peg < 0 ?
@@ -35,16 +33,11 @@ class AtFuncVal extends FuncBaseVal_1.FuncBaseVal {
         return this.folded(ctx, this.peg.length, () => super.unify(peer, ctx)) ?? this.residuate(peer, ctx);
     }
     resolve(ctx, args) {
-        const keys = args.slice(1).map(operand_1.operandOf);
-        const refused = (0, siggate_1.restRefuse)(ctx, this, [args[0], ...keys]);
-        if (undefined !== refused) {
-            return refused;
-        }
         if (true === args[0].isNil && 'reference' !== args[0].class) {
             return args[0];
         }
         let node = args[0];
-        for (const key of keys) {
+        for (const key of args.slice(1)) {
             node = step((0, RecurseVal_1.throughWrap)(node), key);
             if (null == node) {
                 return this.place((0, err_1.makeNilErr)(ctx, 'no_path', this));

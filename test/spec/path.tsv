@@ -264,16 +264,20 @@ subsume-another-path-over-a-held-value	subsume	d: path($.b)	d: len(5) & path($.a
 # --- Where a string argument is the constraint's own MATERIAL -- a
 # --- re() pattern, a must() message -- a path value stays refused:
 # --- those positions read text, not addresses.
-re-pattern-refuses-a-path	errc	m:1 x: re(path($.m)) & "a"	invalid-arg
-must-message-refuses-a-path	errc	m:1 x: must(re("a"), path($.m)) & "a"	invalid-arg
+re-pattern-refuses-a-path	errc	m:1 x: re(path($.m)) & "a"	func_arg
+must-message-refuses-a-path	errc	m:1 x: must(re("a"), path($.m)) & "a"	func_arg
 
 # --- The kind settles inside a schema (the property relate() lacks,
 # --- G4 phase 4) -----------------------------------------------------
 kind-in-type-body	gens	T: type({d: path}) x: $.T & {d: path("$.a")} a:{}	{"a":{},"x":{"d":"$.a"}}
 
 # --- Argument refusals -----------------------------------------------
-arg-map	errc	a:path({b:1})	invalid-arg
-arg-number	errc	a:path(1)	invalid-arg
+arg-map	errc	a:path({b:1})	func_arg
+arg-number	errc	a:path(1)	func_arg
+arg-nil	errc	a:path(nil)	func_arg
+# A lone default is read as its value, text or path.
+arg-default-text	gens	a:path(*"b")	{"a":".b"}
+arg-default-path	gens	a:path(*path(.b))	{"a":".b"}
 arg-variable-segment	errc	k: "b" y: path($.a.$k) a:{b:1}	path_address
 arg-mid-path-dot	errc	x: {a:{b:1}, y: path(.a..b)}	path_address
 arg-absolute-parent-step	errc	y: path($..a) a:{}	path_address

@@ -2,7 +2,6 @@
 /* Copyright (c) 2025 Richard Rodger, MIT License */
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.FilterFuncVal = void 0;
-const err_1 = require("../err");
 const MapVal_1 = require("./MapVal");
 const BagVal_1 = require("./BagVal");
 const ListVal_1 = require("./ListVal");
@@ -86,7 +85,7 @@ class FilterFuncVal extends FuncBaseVal_1.FuncBaseVal {
         // The candidates are the bag's MEMBERS -- what generation would
         // emit (./members.ts, BUGS.md §79) -- so a hidden child is never
         // selected into the result.
-        if (true === data?.isMap) {
+        if (true === data.isMap) {
             ctx.holds(true);
             const peg = (0, BagVal_1.keyTable)();
             for (const { key, val } of (0, members_1.bagMembers)(data, ctx)) {
@@ -97,18 +96,15 @@ class FilterFuncVal extends FuncBaseVal_1.FuncBaseVal {
             }
             return new MapVal_1.MapVal({ peg }, ctx);
         }
-        if (true === data?.isList) {
-            ctx.holds(false);
-            const peg = [];
-            for (const { val: el } of (0, members_1.bagMembers)(data, ctx)) {
-                const ectx = ctx.descend(String(peg.length));
-                if (keeps(el, ectx)) {
-                    peg.push(el.clone(ectx));
-                }
+        ctx.holds(false);
+        const peg = [];
+        for (const { val: el } of (0, members_1.bagMembers)(data, ctx)) {
+            const ectx = ctx.descend(String(peg.length));
+            if (keeps(el, ectx)) {
+                peg.push(el.clone(ectx));
             }
-            return new ListVal_1.ListVal({ peg }, ctx);
         }
-        return (0, err_1.makeNilErr)(ctx, 'filter_data', this);
+        return new ListVal_1.ListVal({ peg }, ctx);
     }
 } /* node:coverage ignore next 5 */
 exports.FilterFuncVal = FilterFuncVal;

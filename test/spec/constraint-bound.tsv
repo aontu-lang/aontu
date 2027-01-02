@@ -107,14 +107,16 @@ errc-constraint-empty	errc	a:min(5)&max(3)	constraint
 errc-constraint-kind	errc	a:string&min(0)	constraint
 errc-constraint-narrowed	errc	a:integer&min(0) a:1.5	constraint
 #
-# An unusable atom (wrong arg type, wrong arity, mixed domains) is an
-# invalid residual: DRIVEN in a meet it raises arg/invalid-arg with
-# the `constrain` attempt; left undriven it surfaces at generate as
-# ordinary residue (mapval_no_gen), like any other non-literal.
-errc-invalid-arg-driven	errc	a:min(true)&1	invalid-arg
+# An argument that is no value of its slot is refused at the call, alone
+# or met, and so is a wrong number of arguments. What the slots admit
+# and the atom cannot use (an absent argument, an empty list, two
+# domains) is reported when the atom meets a value, as `arg` or
+# `invalid-arg` with the `constrain` attempt; unmet, it is ordinary
+# residue (mapval_no_gen).
+errc-invalid-arg-driven	errc	a:min(true)&1	func_arg
 errc-missing-arg-driven	errc	a:neq()&1	func_arity
 errc-invalid-arity-driven	errc	a:min(0,1)&5	func_arity
-errc-invalid-atom-residual	errc	a:min(true)	mapval_no_gen
+errc-invalid-atom-refused	errc	a:min(true)	func_arg
 errc-residual-no-gen	errc	a:min(0)	mapval_no_gen
 residual-no-gen-msg	err	a:min(0)	Cannot resolve value: min(0)
 #
@@ -123,19 +125,30 @@ residual-no-gen-msg	err	a:min(0)	Cannot resolve value: min(0)
 # (and agents) to the bound functions.
 errc-opchar-syntax	errc	a:number > 0	syntax
 opchar-hint	err	a:number > 0	The > and < characters are not aontu operators: write the bound functions min(x), max(x), above(x), below(x) instead.
-# An invalid atom reached as the PEER of a meet, rather than as the
-# driving side: the residual carries its complaint and the meet reports
-# it with the `constrain` attempt. Order matters, which is why this needs
-# its own row -- with the invalid atom written first, the meet never
-# happens and the ordinary constraint failure is reported instead.
-errc-invalid-peer-atom	errc	a:min(1)&neq(true)	invalid-arg
-err-invalid-peer-atom-msg	err	a:min(1)&neq(true)	Cannot constrain value
+# A refused atom as the PEER of a meet is refused as it is when written
+# first, and its text is its call as written.
+errc-invalid-peer-atom	errc	a:min(1)&neq(true)	func_arg
+err-invalid-peer-atom-msg	err	a:min(1)&neq(true)	Cannot unify value: neq(true) with value: true
 # A bound atom's argument must be an ORDERABLE SCALAR. The count is right
 # here, so the arity check passes and the kind is what fails -- the two
-# refusals stay distinguishable. Meeting a value is what surfaces it: on
-# its own the invalid residual is merely non-generable.
-errc-bound-list-arg	errc	a:min([1])&5	invalid-arg
-errc-bound-map-arg	errc	a:min({})&5	invalid-arg
+# refusals stay distinguishable.
+errc-bound-list-arg	errc	a:min([1])&5	func_arg
+errc-bound-map-arg	errc	a:min({})&5	func_arg
+bound-boolean-arg-beside-a-kind	errc	x: min(true) & integer	func_arg
+bound-nil-arg	errc	x: max(nil)	func_arg
+bound-above-map-arg	errc	x: above({a: 1})	func_arg
+bound-absent-arg	errc	x: min(maybe($.g)) & 1	invalid-arg
+bound-absent-arg-unmet	errc	x: min(maybe($.g))	mapval_no_gen
+#
+# neq takes its exclusions as arguments or as one list of them, a lone
+# default by its value, and refuses the one that is no value of its slot.
+neq-list-in-a-list	errc	x: neq([[1]])	func_arg
+neq-default-list	gens	x: neq(*[1, 3]) & 2	{"x":2}
+neq-default-list-refuses	errc	x: neq(*[1, 3]) & 3	constraint
+neq-second-arg-boolean	errc	x: neq(1, true)	func_arg
+neq-second-arg-boolean-message	err	x: neq(1, true)	Cannot unify value: neq(1,true) with value: true
+neq-two-domains-met	errc	x: neq(1, "a") & 1	invalid-arg
+neq-empty-list-met	errc	x: neq([]) & 1	arg
 #
 # ARGUMENTS INSIDE A COMMA GROUP.
 #
@@ -172,3 +185,9 @@ neq-ref-both-reject	errc	a:neq($.z,$.w) a:3\nz:2\nw:3	constraint
 # that value, a lone default among them (ruling 133, #1173).
 neq-list-default	gen	x: 3 & neq([*2, 4])	{"x":3}
 neq-list-default-refuses	errc	x: 2 & neq([*2, 4])	constraint
+# A list that is a lone default or a choice is unpacked once it is read,
+# so while a member waits the call is written with its list.
+neq-list-default-whole-waits-as-a-list	canon	a: integer\nx: neq(*[$.a])	{"a":integer,"x":neq(*[integer])}
+neq-list-chosen-waits-as-its-lists	canon	a: integer\nx?: neq([$.a]|[$.a])	{"a":integer,"x"?:neq([integer]|[integer])}
+neq-list-default-whole-through-a-hole	canon	x: each([integer], neq(*[_]))	{"x":[neq(*[integer])]}
+neq-list-default-whole-reads-its-member-where-it-stands	errc	x: {a: 1, y: 2 & neq(*[.a])}	no_path

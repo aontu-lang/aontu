@@ -272,8 +272,8 @@ function rereadOn(ctx: AontuContext, out: any, a: any, b: any): any {
 const readsKind = (read: Val[]): boolean => !read.some((a: any) => a.isNil) && !read.every(given)
 
 
-// A staged call drives its arguments in place.
-const writtenArgs = (t: any): Val[] | undefined => true === t.staged ? t.written : undefined
+// A staged call drives its arguments in place, and so does a one-argument parse.
+const writtenArgs = (t: any): Val[] | undefined => true === t.isFunc ? t.written : undefined
 
 
 // In what only a copy reads, what a kind refused waits as written, and each copy reads its own.

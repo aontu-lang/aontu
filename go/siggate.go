@@ -1,46 +1,6 @@
 package aontu
 
-import "strings"
-
-// sigKindWords maps the scalar-kind words the gate enforces to their
-// lattice kinds. A declared type is gate-checkable only when EVERY
-// union word is here.
-var sigKindWords = map[string]Kind{
-	"string":     KindString,
-	"number":     KindNumber,
-	"integer":    KindInteger,
-	"float":      KindFloat,
-	"biginteger": KindBigInteger,
-	"bigdecimal": KindBigDecimal,
-	"boolean":    KindBoolean,
-	"path":       KindPath,
-}
-
-func sigGateKinds(atype string) []Kind {
-	words := strings.Split(atype, "|")
-	out := make([]Kind, 0, len(words))
-	for _, word := range words {
-		k, ok := sigKindWords[word]
-		if !ok {
-			return nil
-		}
-		out = append(out, k)
-	}
-	return out
-}
-
-func sigAdmits(kinds []Kind, arg Val) bool {
-	sv, ok := arg.(*ScalarVal)
-	if !ok {
-		return false
-	}
-	for _, k := range kinds {
-		if k == sv.kind || kindSubsumes(k, sv.kind) {
-			return true
-		}
-	}
-	return false
-}
+import "slices"
 
 // nameSlots says whether a call takes a word as a name in a slot.
 var nameSlots = map[string]func(i int, word string) bool{
@@ -68,79 +28,40 @@ func namesKind(call string, i int, arg Val) bool {
 	return false
 }
 
-// sigRefuse answers the func_arg refusal, or nil to let the call
-// resolve. Mirrors sigRefuse in ts/src/siggate.ts.
-func sigRefuse(ctx *Ctx, f *FuncVal, args []Val) Val {
-	sig, ok := funcSig[f.name]
-
-	// key() reads its level off the written peg and `key_level` names
-	// what is wrong with a bad one; the gate leaves the meaning where
-	// it lives.
-	if !ok || "key" == sig.Name {
-		return nil
+// sigArgs reads a call's written arguments as its function takes them, or
+// answers the refusal of the first that is no value of its slot. A trial and
+// a template are never driven, so neither is asked.
+func sigArgs(ctx *Ctx, f *FuncVal, args []Val) ([]Val, Val) {
+	read := slices.Clone(args)
+	for i, arg := range args {
+		slot := sigSlotAt(f.name, i)
+		if ModeTrial == slot.Mode || ModeTemplate == slot.Mode || DONE != arg.Dc() {
+			continue
+		}
+		// The address a capture refused is the call's own refusal.
+		if n, isNil := arg.(*NilVal); isNil && ModeCapture == slot.Mode && "path_address" == n.why && f.peg[i] == arg {
+			continue
+		}
+		v, ok := slotReads(f.name, i, arg)
+		if !ok {
+			return nil, argRefusal(ctx, f.name, f, i, arg)
+		}
+		read[i] = v
 	}
-
-	for i, a := range sig.Args {
-		if a.Rest {
-			break
-		}
-		if ModeValue != a.Mode {
-			continue
-		}
-		kinds := sigGateKinds(a.Type)
-		if nil == kinds {
-			continue
-		}
-		if len(args) <= i {
-			continue
-		}
-		arg := args[i]
-		if nil == arg || arg.Nil() || DONE != arg.Dc() {
-			continue
-		}
-		shaped := false
-		switch arg.(type) {
-		case *ScalarVal, *MapVal, *ListVal, *ScalarKindVal:
-			shaped = true
-		}
-		if shaped && !sigAdmits(kinds, arg) {
-			if namesKind(sig.Name, i, arg) {
-				return makeNilErr(ctx, "name_kind", f, arg)
-			}
-			out := makeNilErrFull(ctx, "func_arg", f, arg, "", map[string]string{
-				"func": sig.Name,
-				"sig":  renderSig(sig),
-				"arg":  a.Name,
-				"argn": itoa(i + 1),
-				"got":  arg.Canon(),
-			})
-			return out
-		}
-	}
-
-	return nil
+	return read, nil
 }
 
-// The gate stops at a rest argument; a call that reads its rest as data
-// asks for each one here.
-func restRefuse(ctx *Ctx, f *FuncVal, args []Val) Val {
-	sig := funcSig[f.name]
-	fixed := len(sig.Args) - 1
-	rest := sig.Args[fixed]
-	kinds := sigGateKinds(rest.Type)
-	for i := fixed; i < len(args); i++ {
-		if !sigAdmits(kinds, args[i]) {
-			if namesKind(sig.Name, i, args[i]) {
-				return makeNilErr(ctx, "name_kind", f, args[i])
-			}
-			return makeNilErrFull(ctx, "func_arg", f, args[i], "", map[string]string{
-				"func": sig.Name,
-				"sig":  renderSig(sig),
-				"arg":  rest.Name,
-				"argn": itoa(i + 1),
-				"got":  args[i].Canon(),
-			})
-		}
+// argRefusal refuses argument i, named as it was driven.
+func argRefusal(ctx *Ctx, name string, call Val, i int, arg Val) *NilVal {
+	sig := funcSig[name]
+	if namesKind(sig.Name, i, unpref(arg)) {
+		return makeNilErr(ctx, "name_kind", call, arg)
 	}
-	return nil
+	return makeNilErrFull(ctx, "func_arg", call, arg, "", map[string]string{
+		"func": sig.Name,
+		"sig":  renderSig(sig),
+		"arg":  sig.Args[min(i, len(sig.Args)-1)].Name,
+		"argn": itoa(i + 1),
+		"got":  arg.Canon(),
+	})
 }

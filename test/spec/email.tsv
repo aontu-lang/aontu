@@ -64,8 +64,9 @@ refuse-computed	errc	t: "joe", v: email($.t)	scalar_text
 refuse-number	errc	v: email(1)	func_arg
 refuse-boolean	errc	v: email(true)	func_arg
 refuse-another-type	errc	v: email(uri("https://example.com/"))	func_arg
-refuse-constraint-argument	errc	v: email(min(1))	invalid-arg
-refuse-disjunct-argument	errc	v: email("joe@example.com" | "kim@example.com")	invalid-arg
+refuse-constraint-argument	errc	v: email(min(1))	func_arg
+refuse-disjunct-argument	errc	v: email("joe@example.com" | "kim@example.com")	func_arg
+refuse-nil	errc	v: email(nil)	func_arg
 refuse-conflicted-argument	errc	v: email("joe@example.com" & "kim@example.com")	scalar_value
 refuse-two	errc	v: email("joe@example.com", "kim@example.com")	func_arity
 refuse-message-hint	err	v: email("joe")	This text is not an email, so the call cannot make one:

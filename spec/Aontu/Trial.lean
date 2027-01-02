@@ -40,9 +40,9 @@ def Part.Uncountable : Part → Prop
 
 /-- `Counts M S E p n b`: the count `n` is one that the argument `p` admits, or is not. -/
 inductive Counts (M : Setting) (S : Claim → Prop) : Env → Part → Nat → Bool → Prop
-  /-- A number is the count itself. -/
+  /-- An integer is the count itself, and no other value is a count. -/
   | value {E p} {n : Nat} {d b} : Comes M S E p (.value d) →
-      (b = true ↔ ∃ x : Number, d = .num x ∧ x.val = (n : Rat)) → Counts M S E p n b
+      (b = true ↔ d = .num ⟨.integer, n⟩) → Counts M S E p n b
   /-- A constraint is held to the count, an integer. -/
   | constraint {E p} {n : Nat} {g ws b} : Comes M S E p g → g ∈ [.constraint, .waits] →
       S (.alts E [p] ws) → (∀ w, w ∈ ws → ∀ q, q ∈ w.parts → ¬ q.Uncountable) →

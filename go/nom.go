@@ -82,12 +82,8 @@ func nomStyleName(name, style string, acronyms []string) (string, bool) {
 }
 
 // nomAcronyms reads an acronym set: a list of concrete strings, or
-// false when the value is not one.
-func nomAcronyms(v Val) ([]string, bool) {
-	l, ok := unpref(v).(*ListVal)
-	if !ok {
-		return nil, false
-	}
+// false when a member is not one.
+func nomAcronyms(l *ListVal) ([]string, bool) {
 	out := []string{}
 	for _, el := range l.peg {
 		t, ok := callText(el)
@@ -100,12 +96,8 @@ func nomAcronyms(v Val) ([]string, bool) {
 }
 
 func nomFunc(ctx *Ctx, f *FuncVal, args []Val) Val {
-	if len(args) < 1 || 3 < len(args) { //coverage:ignore arity {1,3} is refused at parse
-		return makeNilErrFull(ctx, "invalid-arg", f, nil, "arity", nil)
-	}
-
-	name, ok := callText(args[0])
-	if !ok || "" == name {
+	name := textPeg(args[0])
+	if "" == name {
 		return makeNilErrFull(ctx, "invalid-arg", f, args[0], "name", nil)
 	}
 
@@ -113,23 +105,19 @@ func nomFunc(ctx *Ctx, f *FuncVal, args []Val) Val {
 	acronyms := []string{}
 
 	if 2 <= len(args) {
-		if _, isList := unpref(args[1]).(*ListVal); isList {
+		if l, isList := args[1].(*ListVal); isList {
 			if 3 == len(args) {
 				return makeNilErrFull(ctx, "invalid-arg", f, args[2], "arity", nil)
 			}
-			acr, ok := nomAcronyms(args[1])
+			acr, ok := nomAcronyms(l)
 			if !ok {
 				return makeNilErrFull(ctx, "invalid-arg", f, args[1], "acronyms", nil)
 			}
 			acronyms = acr
 		} else {
-			style, ok = callText(args[1])
-			styled = true
-			if !ok {
-				return makeNilErrFull(ctx, "invalid-arg", f, args[1], "style", nil)
-			}
+			style, styled = textPeg(args[1]), true
 			if 3 == len(args) {
-				acr, ok := nomAcronyms(args[2])
+				acr, ok := nomAcronyms(args[2].(*ListVal))
 				if !ok {
 					return makeNilErrFull(ctx, "invalid-arg", f, args[2], "acronyms", nil)
 				}
@@ -150,7 +138,7 @@ func nomFunc(ctx *Ctx, f *FuncVal, args []Val) Val {
 	m := newMap()
 	for _, s := range nomStyles {
 		out, ok := nomStyleName(name, s, acronyms)
-		if !ok { //coverage:ignore a name with words styles in every style
+		if !ok {
 			return makeNilErrFull(ctx, "invalid-arg", f, args[0], "name", nil)
 		}
 		m.set(s, newString(out))

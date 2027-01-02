@@ -23,6 +23,8 @@ mulof-exact-decimal	gens	a: mulof(0d0.1) & 0d0.3	{"a":0.3}
 mulof-float-divisor-exact-peer	gens	a: mulof(0.1) & 0d0.3	{"a":0.3}
 mulof-one-admits-a-whole-float	gens	a: mulof(1) & 1.0	{"a":1}
 mulof-half-admits-an-integer	gens	a: mulof(0.5) & 2	{"a":2}
+mulof-half-admits-a-fraction	gens	a: mulof(0.5) & 1.5	{"a":1.5}
+mulof-zero-arm-dropped	gens	a: mulof(0) | 5	{"a":5}
 mulof-large-float	gens	a: mulof(2) & 1e21	{"a":1e+21}
 mulof-big-integer	gens	a: mulof(3) & 0d123456789012345678901234567890	{"a":123456789012345678901234567890}
 mulof-beside-a-leaf-kind	gens	a: integer & mulof(2) & 6	{"a":6}
@@ -35,9 +37,11 @@ mulof-refuses-a-fraction	errc	a: mulof(1) & 1.5	constraint
 mulof-refuses-a-big-non-multiple	errc	a: mulof(4) & 0d123456789012345678901234567890	constraint
 mulof-refuses-a-string	errc	a: mulof(2) & "x"	constraint
 mulof-refuses-the-string-kind	errc	a: mulof(2) & string	constraint
-mulof-zero-is-invalid	errc	a: mulof(0) & 4	invalid-arg
-mulof-negative-is-invalid	errc	a: mulof(-2) & 4	invalid-arg
-mulof-string-argument-is-invalid	errc	a: mulof("x") & 4	invalid-arg
+mulof-zero-is-invalid	errc	a: mulof(0) & 4	func_arg
+mulof-negative-is-invalid	errc	a: mulof(-2) & 4	func_arg
+mulof-string-argument-is-invalid	errc	a: mulof("x") & 4	func_arg
+mulof-zero-alone	errc	a: mulof(0)	func_arg
+mulof-zero-under-an-optional-key	errc	a?: mulof(0)	func_arg
 mulof-two-arguments	errc	a: mulof(2, 3)	func_arity
 mulof-no-argument	errc	a: mulof()	func_arity
 mulof-alone-does-not-generate	errc	a: mulof(2)	mapval_no_gen

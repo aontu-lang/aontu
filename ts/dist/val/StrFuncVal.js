@@ -9,16 +9,12 @@ const StringVal_1 = require("./StringVal");
 const ListVal_1 = require("./ListVal");
 const FuncBaseVal_1 = require("./FuncBaseVal");
 const ConstraintVal_1 = require("./ConstraintVal");
-const operand_1 = require("./operand");
 // The variant an optional second argument names: '' for the absent
 // argument (the C/JSON convention), or undefined when it is not a
 // variant name.
 function variantOf(v) {
-    if (null == v) {
-        return '';
-    }
-    const s = (0, operand_1.textOf)(v);
-    return undefined !== s && (0, escape_1.isEscVariant)(s) ? s : undefined;
+    const s = (v?.peg ?? '');
+    return undefined === v || (0, escape_1.isEscVariant)(s) ? s : undefined;
 }
 function reGroupCount(norm) {
     let count = 0;
@@ -159,11 +155,8 @@ class EscFuncVal extends FuncBaseVal_1.FuncBaseVal {
     make(_ctx, spec) { return new EscFuncVal(spec); }
     funcname() { return 'esc'; }
     resolve(ctx, args) {
-        const src = (0, operand_1.textOf)(args?.[0]);
-        if (undefined === src) {
-            return (0, err_1.makeNilErr)(ctx, 'invalid-arg', this);
-        }
-        const variant = variantOf(args?.[1]);
+        const src = args[0].peg;
+        const variant = variantOf(args[1]);
         if (undefined === variant) {
             return (0, err_1.makeNilErr)(ctx, 'esc_variant', this);
         }
@@ -179,11 +172,8 @@ class UscFuncVal extends FuncBaseVal_1.FuncBaseVal {
     make(_ctx, spec) { return new UscFuncVal(spec); }
     funcname() { return 'usc'; }
     resolve(ctx, args) {
-        const src = (0, operand_1.textOf)(args?.[0]);
-        if (undefined === src) {
-            return (0, err_1.makeNilErr)(ctx, 'invalid-arg', this);
-        }
-        const variant = variantOf(args?.[1]);
+        const src = args[0].peg;
+        const variant = variantOf(args[1]);
         if (undefined === variant) {
             return (0, err_1.makeNilErr)(ctx, 'esc_variant', this);
         }
@@ -203,17 +193,13 @@ class EncodeFuncVal extends FuncBaseVal_1.FuncBaseVal {
     make(_ctx, spec) { return new EncodeFuncVal(spec); }
     funcname() { return 'encode'; }
     resolve(ctx, args) {
-        const arg = (0, operand_1.operandOf)(args?.[0]);
-        const src = (0, operand_1.textOf)(arg);
-        const name = (0, operand_1.textOf)(args?.[1]);
-        if ((undefined === src && true !== arg?.isTyped) || undefined === name) {
-            return (0, err_1.makeNilErr)(ctx, 'invalid-arg', this);
-        }
+        const src = args[0].peg;
+        const name = args[1].peg;
         if (!(0, encode_1.isEncodeName)(name)) {
             return (0, err_1.makeNilErr)(ctx, 'encode_name', this);
         }
         // The signature admits one scalar type, bytes, whose text is base64.
-        const bytes = undefined === src ? (0, encode_1.decodeBytes)(arg.peg, 'base64') : (0, encode_1.textBytes)(src);
+        const bytes = true === args[0].isTyped ? (0, encode_1.decodeBytes)(src, 'base64') : (0, encode_1.textBytes)(src);
         return this.place(new StringVal_1.StringVal({ peg: (0, encode_1.encodeBytes)(bytes, name) }, ctx));
     }
 } /* node:coverage ignore next 2 */
@@ -226,11 +212,8 @@ class DecodeFuncVal extends FuncBaseVal_1.FuncBaseVal {
     make(_ctx, spec) { return new DecodeFuncVal(spec); }
     funcname() { return 'decode'; }
     resolve(ctx, args) {
-        const src = (0, operand_1.textOf)(args?.[0]);
-        const name = (0, operand_1.textOf)(args?.[1]);
-        if (undefined === src || undefined === name) {
-            return (0, err_1.makeNilErr)(ctx, 'invalid-arg', this);
-        }
+        const src = args[0].peg;
+        const name = args[1].peg;
         if (!(0, encode_1.isEncodeName)(name)) {
             return (0, err_1.makeNilErr)(ctx, 'encode_name', this);
         }
@@ -250,13 +233,9 @@ class RepFuncVal extends FuncBaseVal_1.FuncBaseVal {
     make(_ctx, spec) { return new RepFuncVal(spec); }
     funcname() { return 'rep'; }
     resolve(ctx, args) {
-        const src = (0, operand_1.textOf)(args?.[0]);
-        const pat = (0, operand_1.textOf)(args?.[1]);
-        const sub = (0, operand_1.textOf)(args?.[2]);
-        if (undefined === src || undefined === pat || undefined === sub) {
-            return (0, err_1.makeNilErr)(ctx, 'invalid-arg', this);
-        }
-        const re = compileRe(pat);
+        const src = args[0].peg;
+        const sub = args[2].peg;
+        const re = compileRe(args[1].peg);
         if ('string' === typeof re) {
             return (0, err_1.makeNilErr)(ctx, re, this);
         }
@@ -282,21 +261,17 @@ class SplitFuncVal extends FuncBaseVal_1.FuncBaseVal {
     make(_ctx, spec) { return new SplitFuncVal(spec); }
     funcname() { return 'split'; }
     resolve(ctx, args) {
-        const src = (0, operand_1.textOf)(args?.[0]);
-        if (undefined === src) {
-            return (0, err_1.makeNilErr)(ctx, 'invalid-arg', this);
-        }
+        const src = args[0].peg;
         // A PLAIN STRING IS A LITERAL and an `re(…)` is a pattern. The
         // asymmetry with `rep` is deliberate: splitting is usually on a
         // literal, replacing is usually by pattern, and it removes the trap
         // where `split(v, ".")` silently cuts between every character.
-        const sep = (0, operand_1.operandOf)(args?.[1]);
-        const lit = (0, operand_1.textOf)(sep);
+        const sep = args[1];
         let fields;
-        if (undefined !== lit) {
-            fields = splitLiteral(src, lit);
+        if (true === sep.isString) {
+            fields = splitLiteral(src, sep.peg);
         }
-        else if (true === sep?.isConstraint && 1 === sep.res?.length) {
+        else if (1 === sep.res?.length) {
             // The host engine splits, so only a pattern of the portable subset.
             const host = compileRe(sep.res[0].src);
             if ('string' === typeof host) {

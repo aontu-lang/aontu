@@ -10,7 +10,6 @@ import {
   AontuContext,
 } from '../ctx'
 
-import { makeNilErr } from '../err'
 import { MapVal } from './MapVal'
 import { keyTable } from './BagVal'
 import { ListVal } from './ListVal'
@@ -127,7 +126,7 @@ class FilterFuncVal extends FuncBaseVal {
     // The candidates are the bag's MEMBERS -- what generation would
     // emit (./members.ts, BUGS.md §79) -- so a hidden child is never
     // selected into the result.
-    if (true === data?.isMap) {
+    if (true === data.isMap) {
       ctx.holds(true)
       const peg: Record<string, Val> = keyTable()
       for (const { key, val } of bagMembers(data, ctx) as Member[]) {
@@ -139,19 +138,15 @@ class FilterFuncVal extends FuncBaseVal {
       return new MapVal({ peg }, ctx)
     }
 
-    if (true === data?.isList) {
-      ctx.holds(false)
-      const peg: Val[] = []
-      for (const { val: el } of bagMembers(data, ctx) as Member[]) {
-        const ectx = ctx.descend(String(peg.length))
-        if (keeps(el, ectx)) {
-          peg.push(el.clone(ectx))
-        }
+    ctx.holds(false)
+    const peg: Val[] = []
+    for (const { val: el } of bagMembers(data, ctx) as Member[]) {
+      const ectx = ctx.descend(String(peg.length))
+      if (keeps(el, ectx)) {
+        peg.push(el.clone(ectx))
       }
-      return new ListVal({ peg }, ctx)
     }
-
-    return makeNilErr(ctx, 'filter_data', this)
+    return new ListVal({ peg }, ctx)
   }
 
 } /* node:coverage ignore next 5 */

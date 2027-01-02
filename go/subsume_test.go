@@ -193,21 +193,13 @@ func TestCollectDeprecatedValsNilSlot(t *testing.T) {
 	}
 }
 
-// The deprecate builtin's defensive resolve arms no source reaches:
-// arity refuses the argless call at parse, and a nil argument is
-// returned unchanged, never marked (the type()/hide() lesson —
-// refusal over corruption, D7).
-func TestDeprecateResolveArms(t *testing.T) {
-	f := newFunc("deprecate", nil)
+// A nil argument is returned unchanged, never marked (the type()/hide()
+// lesson — refusal over corruption, D7).
+func TestDeprecateKeepsANil(t *testing.T) {
 	ctx := &Ctx{root: newMap()}
-	out := f.resolve(ctx, nil, nil)
-	if nil == out || !out.Nil() {
-		t.Fatalf("expected an arg nil, got %v", out)
-	}
-
 	n := newNil("test")
-	f2 := newFunc("deprecate", []Val{n})
-	if got := f2.resolve(ctx, nil, []Val{n}); got != Val(n) {
+	f := newFunc("deprecate", []Val{n})
+	if got := f.answer(ctx, nil, []Val{n}); got != Val(n) {
 		t.Fatalf("expected the nil back, got %v", got)
 	}
 }

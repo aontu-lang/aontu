@@ -60,7 +60,6 @@ type ConstraintState = {
     whens?: WhenAtom[];
     contains?: ContainsAtom[];
     rests?: RestAtom[];
-    clash?: boolean;
     invalid?: string;
     nonEmpty?: boolean;
     emptyOk?: boolean;
@@ -75,6 +74,11 @@ declare function sideBounds(s: {
     los?: Bound[];
     his?: Bound[];
 }, lower: boolean): Bound[];
+type Missed = {
+    atom: string;
+    i: number;
+    arg: any;
+};
 declare class ConstraintVal extends FeatureVal {
     isConstraint: boolean;
     cjo: number;
@@ -100,11 +104,12 @@ declare class ConstraintVal extends FeatureVal {
         atom: string;
         args: any[];
     };
-    clash?: boolean;
     invalid?: string;
     refusedArg?: boolean;
     invalidWhy?: string;
     overKind?: boolean;
+    missed?: Missed[];
+    unpacked?: boolean;
     kept?: 'place' | 'data';
     asked?: string;
     nonEmpty?: boolean;
@@ -114,7 +119,11 @@ declare class ConstraintVal extends FeatureVal {
     constructor(spec: ValSpec & {
         atom?: string;
         state?: ConstraintState;
+        unpacked?: boolean;
     }, ctx?: AontuContext);
+    private called;
+    funcname(): string;
+    private reads;
     refuseArg(): void;
     private fromAtom;
     unify(peer: Val, ctx: AontuContext): Val;
@@ -144,7 +153,6 @@ declare class ConstraintVal extends FeatureVal {
     private overBudget;
     private cloneState;
     allowEmpty(ctx: AontuContext, peer: Val): Val;
-    atomArgs(peg: any[]): any[];
     clone(ctx: AontuContext, spec?: ValSpec): Val;
     get canon(): string;
     same(peer: any): boolean;
@@ -200,7 +208,7 @@ declare function nofCounts(n: NofAtom): boolean[];
 declare function pendingNof(pending?: {
     atom: string;
     args: any[];
-}): NofAtom | undefined;
+}): NofAtom | false | undefined;
 declare class UniqueConstraintVal extends ConstraintVal {
     constructor(spec: ValSpec, ctx?: AontuContext);
 }

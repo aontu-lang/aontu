@@ -12,7 +12,7 @@ import {
 
 import { makeNilErr } from '../err'
 import { unionRecords } from '../rider'
-import { funcSig, renderSig } from '../sig'
+import { argRefusal } from '../siggate'
 
 import { FuncBaseVal } from './FuncBaseVal'
 import { isData } from './MetaFuncVal'
@@ -57,13 +57,7 @@ class IdentFuncVal extends FuncBaseVal {
     }
     const record = identRecord(args[1])
     if (undefined === record) {
-      return makeNilErr(ctx, 'func_arg', this, args[1], undefined, {
-        func: 'ident',
-        sig: renderSig(funcSig.ident),
-        arg: 'r',
-        argn: '2',
-        got: args[1].canon,
-      })
+      return argRefusal(ctx, this, 1, args[1])
     }
     const v = out.clone(ctx)
     v.identity = unionRecords([v.identity, record], (r: any) => r.canon)
@@ -75,7 +69,7 @@ class IdentFuncVal extends FuncBaseVal {
 // A declaration's record: a map of concrete data under any keys, which
 // the JSON Schema exporter reads its identity from.
 function identRecord(r: any): Record<string, Val[]> | undefined {
-  if (true !== r.isMap || !isData(r)) {
+  if (!isData(r)) {
     return undefined
   }
   const out: Record<string, Val[]> = Object.create(null)

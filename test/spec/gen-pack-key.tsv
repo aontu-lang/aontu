@@ -7,8 +7,9 @@
 #
 # `k` is read once for each member, where the member's child would stand
 # under its own key: `_` is the member and `key(0)` its own key, or its
-# position in a list. It must settle to a string, or the call is
-# `pack_key`. `t` is read at the child's place, as without `k`, so its
+# position in a list. It must settle to a string: any other value is
+# `func_arg`, and absence is `pack_key`. `t` is read at the child's
+# place, as without `k`, so its
 # `key(0)` is the key `k` answered. Children whose keys collide unify.
 #
 # The plan's two idioms: a map keyed by a field, and by two joined.
@@ -48,20 +49,23 @@ pack-key-collide-conflict	errc	xs: [{n: a, v: 1}, {n: a, v: 2}]\nout: pack($.xs,
 pack-key-constant	gen	xs: [{v: 1}, {w: 2}]\nout: pack($.xs, _, "all")	{"out":{"all":{"v":1,"w":2}},"xs":[{"v":1},{"w":2}]}
 #
 # A key that is not a string: a number, a kind, a choice, a map.
-pack-key-number	errc	xs: [{n: 1}]\nout: pack($.xs, _, at(_, n))	pack_key
-pack-key-number-literal	errc	m: {a: 1}\nout: pack($.m, _, 2)	pack_key
-pack-key-kind	errc	m: {a: {n: string}}\nout: pack($.m, _, at(_, n))	pack_key
-pack-key-choice	errc	m: {a: {n: *p | q}}\nout: pack($.m, _, at(_, n))	pack_key
-pack-key-map	errc	d: pack([a], {x: 1}, {y: 2})	pack_key
-pack-key-boolean	errc	m: {a: true}\nout: pack($.m, _, _)	pack_key
+pack-key-number	errc	xs: [{n: 1}]\nout: pack($.xs, _, at(_, n))	func_arg
+pack-key-number-literal	errc	m: {a: 1}\nout: pack($.m, _, 2)	func_arg
+pack-key-kind	errc	m: {a: {n: string}}\nout: pack($.m, _, at(_, n))	func_arg
+pack-key-choice	errc	m: {a: {n: *p | q}}\nout: pack($.m, _, at(_, n))	func_arg
+pack-key-map	errc	d: pack([a], {x: 1}, {y: 2})	func_arg
+pack-key-boolean	errc	m: {a: true}\nout: pack($.m, _, _)	func_arg
+pack-key-nil	errc	x: pack([a], 1, nil)	func_arg
 # A scalar type's value holds text and is no string, so it keys nothing.
-pack-key-scalar-type	errc	xs: [{n: uri("x:a")}]\nout: pack($.xs, _, at(_, n))	pack_key
-pack-key-scalar-type-literal	errc	m: {a: 1}\nout: pack($.m, _, email("a@example.com"))	pack_key
-pack-key-data-scalar	errc	out: pack(1, _, at(_, n))	pack_data
+pack-key-scalar-type	errc	xs: [{n: uri("x:a")}]\nout: pack($.xs, _, at(_, n))	func_arg
+pack-key-scalar-type-literal	errc	m: {a: 1}\nout: pack($.m, _, email("a@example.com"))	func_arg
+pack-key-data-scalar	errc	out: pack(1, _, at(_, n))	func_arg
 #
-# A field that is not there: at refuses it as no_path, at the call.
+# A field that is not there: at refuses it as no_path, where the member's
+# key is read, and the call is then refused at the call.
 pack-key-missing	errc	m: {a: {n: 1}}\nout: pack($.m, _, at(_, gone))	no_path
-pack-key-missing-at-call	err	m: {a: {n: 1}}\nout: pack($.m, _, at(_, gone))	Cannot resolve value at path $.out\n
+pack-key-missing-at-member	err	m: {a: {n: 1}}\nout: pack($.m, _, at(_, gone))	Cannot resolve value at path $.out.a\n
+pack-key-missing-at-call	err	m: {a: {n: 1}}\nout: pack($.m, _, at(_, gone))	Cannot unify values at path $.out\n
 # Under maybe it is absence, and absence is no string.
 pack-key-maybe-absent	errc	m: {a: {n: x}}\nout: pack($.m, _, maybe(at(_, gone)))	pack_key
 pack-key-maybe-present	gen	m: {a: {n: x}}\nout: pack($.m, _, maybe(at(_, n)))	{"m":{"a":{"n":"x"}},"out":{"x":{"n":"x"}}}
@@ -90,8 +94,8 @@ pack-key-unfired-canon	canon	n: {a: 1 + true}\nd: pack($.n, {x: 1}, "k")	{"d":pa
 #
 # A key the template answers reads a term whose arms all hold one value
 # as that value, a lone default among them, and a choice whose arms
-# differ is `pack_key` (ruling 133, #1173).
+# differ is `func_arg`.
 pack-key-a-default-the-template-reads	gen	xs: [{n: *"a"}]\nx: pack($.xs, {v: 1}, at(_, n))	{"x":{"a":{"v":1}},"xs":[{"n":"a"}]}
 pack-key-a-default-member	gen	x: pack([*"a"], {v: 1}, _)	{"x":{"a":{"v":1}}}
 pack-key-two-defaults-alike	gen	x: pack([*"a" | *"a"], {v: 1}, _)	{"x":{"a":{"v":1}}}
-pack-key-a-choice-whose-arms-differ	errc	x: pack([*"a" | string], {v: 1}, _)	pack_key
+pack-key-a-choice-whose-arms-differ	errc	x: pack([*"a" | string], {v: 1}, _)	func_arg

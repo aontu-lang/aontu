@@ -940,7 +940,7 @@ func pendingCall(v Val) bool {
 	case *DisjunctVal:
 		return slices.ContainsFunc(n.peg, func(t Val) bool { return t.isFromPlace() && pendingCall(prefInnerPeg(t)) })
 	case *ConstraintVal:
-		return n.overKind || (nil != n.pending && "data" != n.kept)
+		return n.overKind || (nil != n.pending && "data" != n.kept) || (nil != n.unfit && DONE != n.dc)
 	case *FuncVal:
 		if DONE != n.dc && holder(n) && 0 < len(n.peg) {
 			return isRef(n.peg[0]) || (!keepsChecks(n) && pendingCall(n.peg[0]))

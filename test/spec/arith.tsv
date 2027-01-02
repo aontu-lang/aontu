@@ -8,7 +8,7 @@
 # operator is polymorphic and the family is numeric. That is the whole
 # reason both exist: `"500m" + "500m"` is the string "500m500m", which
 # is how a Kubernetes quantity silently becomes nonsense, while
-# `add("500m","500m")` is a located invalid-arg.
+# `add("500m","500m")` is a located func_arg.
 #
 # EVERY EXPECTATION HERE WAS OBTAINED BY RUNNING BOTH ENGINES AND
 # DIFFING, never by copying one. The rows are `canon` rather than `gen`

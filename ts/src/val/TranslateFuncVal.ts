@@ -14,7 +14,6 @@ import { makeNilErr } from '../err'
 
 import { StringVal } from './StringVal'
 import { FuncBaseVal } from './FuncBaseVal'
-import { textOf } from './operand'
 
 
 // A set with its ranges expanded, or undefined when a range descends.
@@ -72,27 +71,16 @@ class TranslateFuncVal extends FuncBaseVal {
 
   resolve(ctx: AontuContext, args: Val[]): Val {
     // Arity is checked at parse (funcArity), so a body guard is dead.
-    const src = textOf(args[0])
-    if (undefined === src) {
-      return makeNilErr(ctx, 'invalid-arg', this, args[0], 'src')
-    }
+    const src = args[0].peg as string
 
-    const fromText = textOf(args[1])
-    if (undefined === fromText) {
-      return makeNilErr(ctx, 'invalid-arg', this, args[1], 'from')
-    }
-    const from = expandSet(fromText)
+    const from = expandSet(args[1].peg as string)
     if (undefined === from) {
       return makeNilErr(ctx, 'invalid-arg', this, args[1], 'from')
     }
 
     let to: string[] = []
     if (3 === args.length) {
-      const toText = textOf(args[2])
-      if (undefined === toText) {
-        return makeNilErr(ctx, 'invalid-arg', this, args[2], 'to')
-      }
-      const expanded = expandSet(toText)
+      const expanded = expandSet(args[2].peg as string)
       if (undefined === expanded) {
         return makeNilErr(ctx, 'invalid-arg', this, args[2], 'to')
       }

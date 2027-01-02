@@ -10,8 +10,6 @@ import {
   AontuContext,
 } from '../ctx'
 
-import { makeNilErr } from '../err'
-
 
 import { FuncBaseVal, WRAPPERS } from './FuncBaseVal'
 import { PrefFuncVal } from './PrefFuncVal'
@@ -42,8 +40,8 @@ class MoveFuncVal extends FuncBaseVal {
 
   // What is moved away is the value a path names, a rider, a mark or a seal around the path read through.
   resolve(ctx: AontuContext, args: Val[]) {
-    if (undefined === args[0] || args[0].isNil) {
-      return args[0] ?? makeNilErr(ctx, 'arg', this)
+    if (args[0].isNil) {
+      return args[0]
     }
     const src = args[0].clone(ctx, { dup: true })
     let named: any = src

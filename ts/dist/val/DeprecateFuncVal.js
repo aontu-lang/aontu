@@ -2,7 +2,6 @@
 /* Copyright (c) 2025 Richard Rodger, MIT License */
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.DeprecateFuncVal = void 0;
-const err_1 = require("../err");
 const FuncBaseVal_1 = require("./FuncBaseVal");
 const rider_1 = require("../rider");
 // The record's whole vocabulary. Other keys are DROPPED, not carried:
@@ -25,7 +24,7 @@ class DeprecateFuncVal extends FuncBaseVal_1.FuncBaseVal {
         return true;
     }
     resolve(ctx, args) {
-        let out = args[0] ?? (0, err_1.makeNilErr)(ctx, 'arg', this);
+        let out = args[0];
         // A nil ARGUMENT is returned unchanged, never marked: marking it
         // makes the bag's marked-child skip drop it (the type()/hide()
         // lesson — refusal over corruption, D7).

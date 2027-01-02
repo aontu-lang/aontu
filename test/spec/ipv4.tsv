@@ -55,8 +55,9 @@ refuse-computed	errc	t: "192.0.", v: ipv4($.t)	scalar_text
 refuse-number	errc	v: ipv4(1)	func_arg
 refuse-boolean	errc	v: ipv4(true)	func_arg
 refuse-another-type	errc	v: ipv4(ipv6("2001:db8::1"))	func_arg
-refuse-constraint-argument	errc	v: ipv4(min(1))	invalid-arg
-refuse-disjunct-argument	errc	v: ipv4("192.0.2.1" | "192.0.2.10")	invalid-arg
+refuse-constraint-argument	errc	v: ipv4(min(1))	func_arg
+refuse-disjunct-argument	errc	v: ipv4("192.0.2.1" | "192.0.2.10")	func_arg
+refuse-nil	errc	v: ipv4(nil)	func_arg
 refuse-conflicted-argument	errc	v: ipv4("192.0.2.1" & "192.0.2.10")	scalar_value
 refuse-two	errc	v: ipv4("192.0.2.1", "192.0.2.10")	func_arity
 refuse-message-hint	err	v: ipv4("010.0.0.1")	This text is not an ipv4, so the call cannot make one:

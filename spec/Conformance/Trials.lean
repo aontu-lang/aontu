@@ -142,8 +142,7 @@ theorem comes_constraint {v : Val} (c : (Part.term f r g v).Constrains)
   · rintro rfl; exact .constraint c
 
 theorem counts_scalar {d : Data} (s : d.Scalar) (wf : d.WellFormed M.host) {n : Nat} :
-    Counts M (Means M) E (.term f r g (.lit d)) n b ↔
-      (b = true ↔ ∃ x : Number, d = .num x ∧ x.val = (n : Rat)) := by
+    Counts M (Means M) E (.term f r g (.lit d)) n b ↔ (b = true ↔ d = .num ⟨.integer, n⟩) := by
   constructor
   · intro h
     cases h with
@@ -154,8 +153,9 @@ theorem counts_scalar {d : Data} (s : d.Scalar) (wf : d.WellFormed M.host) {n : 
   · intro h; exact .value ((comes_scalar s wf).2 rfl) h
 
 @[aontu] theorem counts_num {x : Number} (wf : (Data.num x).WellFormed M.host) {n : Nat} :
-    Counts M (Means M) E (.term f r g (.lit (.num x))) n b ↔ (b = true ↔ x.val = (n : Rat)) := by
-  rw [counts_scalar (d := .num x) trivial wf]; simp
+    Counts M (Means M) E (.term f r g (.lit (.num x))) n b ↔
+      (b = true ↔ x.leaf = .integer ∧ x.val = (n : Rat)) := by
+  rw [counts_scalar (d := .num x) trivial wf]; obtain ⟨l, v⟩ := x; simp
 
 theorem counts_constraint {v : Val} (c : (Part.term f r g v).Constrains)
     (self : ∀ {ws}, Means M (.alts E [.term f r g v] ws) ↔ ws = [.of (.term f r g v)])

@@ -29,18 +29,8 @@ function caseRange(text, start, len, up) {
         cps.slice(hi).join('');
 }
 function rangeArg(v) {
-    if (null == v) {
-        return undefined;
-    }
-    const p = (true === v?.isScalar) ? v.peg : undefined;
-    // The kind decides, not the digits: the float `1.0` is no index.
-    if (true === v.isInteger) {
-        return p;
-    }
+    const p = v?.peg;
     // A biginteger that fits the integer leaf is the same index. Past what a number holds exactly, both ends clamp.
-    if ('bigint' === typeof p && INDEX_MIN <= p && p <= INDEX_MAX) {
-        return Number(p);
-    }
-    return NaN;
+    return 'bigint' !== typeof p ? p : INDEX_MIN <= p && p <= INDEX_MAX ? Number(p) : NaN;
 }
 //# sourceMappingURL=caserange.js.map

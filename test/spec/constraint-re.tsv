@@ -59,9 +59,8 @@ re-peer-numeric-kind	errc	a:re("x")&integer	constraint
 #
 # Refusal is the registered `constraint_pattern` code: for a syntax
 # error u mode defines, and for the constructs no regular language
-# holds. As with every other invalid atom (errc-invalid-atom-residual),
-# the code is raised when the residual is DRIVEN in a meet; on its own
-# it is merely non-generable.
+# holds. The code is raised when the residual is DRIVEN in a meet; on
+# its own it is merely non-generable.
 re-refused-lookahead	errc	a:re("(?=x)y")&"y"	constraint_pattern
 re-refused-negative-lookahead	errc	a:re("(?!x)y")&"y"	constraint_pattern
 re-refused-lookbehind	errc	a:re("(?<=x)y")&"y"	constraint_pattern
@@ -261,8 +260,11 @@ re-groups-nest-deeper-msg	err	a:re("((((((((((((((((((((((((((((((((((((((((((((
 re-noncapturing-groups-nest-deeper-refused	errc	a:re("(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:a)))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))")&"a"	constraint_pattern
 #
 # Argument shape. Arity is a parse-time check (all eighteen built-ins);
-# a non-string argument is the atom's own invalid-arg.
-re-invalid-arg	errc	a:re(1)&"x"	invalid-arg	rules:CallRule.unwritten
+# a non-string argument is refused at the call as `func_arg`, whether or
+# not a value meets it.
+re-invalid-arg	errc	a:re(1)&"x"	func_arg	rules:CallRule.unwritten
+re-not-a-string-alone	errc	x: re(5)	func_arg
+re-not-a-string-list	errc	x: re([1])	func_arg
 re-arity	errc	a:re("a","b")&"x"	func_arity
 re-invalid-atom-residual	errc	a:re("(?=x)y")	mapval_no_gen
 #
@@ -339,9 +341,9 @@ re-anchored-repeat	errc	a:re("^a{2}$")&"b"	constraint
 #
 # The pattern reads a term whose arms all hold one value as that value,
 # a lone default among them, and a choice whose arms differ is
-# `invalid-arg` (ruling 133, #1173).
+# `func_arg`.
 re-pattern-default	gen	p: *"^a"\nx: "ab" & re($.p)	{"p":"^a","x":"ab"}
 re-pattern-default-written	gen	x: "ab" & re(*"^a")	{"x":"ab"}
 re-pattern-default-folded	gen	p: *"^a" & ("^a" | integer)\nx: "ab" & re($.p)	{"p":"^a","x":"ab"}
 re-pattern-default-refuses	errc	p: *"^b"\nx: "ab" & re($.p)	constraint
-re-pattern-choice	errc	p: *"^a" | string\nx: "ab" & re($.p)	invalid-arg
+re-pattern-choice	errc	p: *"^a" | string\nx: "ab" & re($.p)	func_arg

@@ -1433,9 +1433,9 @@ own: pack($.m, key(0), _)
 {"inv":{"x":"a","y":"b"},"m":{"a":"x","b":"y"},"own":{"x":"x","y":"y"}}
 ```
 
-The key must settle to a string, or the call is refused as `pack_key`:
-a number, a kind such as `string`, a choice, a map, and the absence
-`maybe` makes of a field that isn't there are not keys. A default is its
+The key must settle to a string. The call refuses a number, a kind such
+as `string`, a choice and a map as `func_arg`, and the absence `maybe`
+makes of a field that isn't there as `pack_key`. A default is its
 value, so a key `*"k"` keys as `"k"`, where `*"k" | string` is a
 choice. A field that
 isn't there is `no_path`, refused at the call:
@@ -1443,7 +1443,7 @@ isn't there is `no_path`, refused at the call:
 <!-- test: run -->
 ```sh
 $ echo 'xs: [{n: 1}]  x: pack($.xs, _, at(_, n))' | aontu
-[aontu/pack_key]: Cannot resolve value at path $.x
+[aontu/func_arg]: Cannot unify values at path $.x
 ...
 $ echo $?
 1
@@ -3673,6 +3673,13 @@ is instantiated for a selected value, `trial` supplies a condition,
 `projector` names a field or index, `capture` preserves a path's spelling,
 and `text` supplies literal text. An unmarked argument supplies a value.
 
+Each argument, once it settles, has to unify with the value its slot
+declares in the heading below. The call refuses one that doesn't as
+`func_arg`, or as `name_kind` where a kind stands in place of a name.
+It does so where the call stands and before the function runs, so
+`sum(3)`, `upper(nil)` and `len(-1)` are errors whether or not anything
+meets them.
+
 A call reads an argument it computes with or checks against by value: a
 number, a text, a bound, a size, a count, a key, a pattern, a format, a
 projector, a direction, a message, a relation's name, and a component's
@@ -3700,13 +3707,13 @@ match](#selecting-filter-and-match), [pick](#projecting-fields-pick),
 position; `range` makes a list of positions; `emit` applies a rule table
 and flattens its output.
 
-### `abnf(g: string) : string`
+### `abnf(g: string & empty()) : string`
 
 Compile an RFC 5234 ABNF grammar and answer its source, so a parser is an ordinary string. A grammar that does not compile is refused here, once, rather than at every site that parses with it. See [grammars](#grammars-abnf-and-parse).
 
 Example: `G: abnf("v = 1*DIGIT")`
 
-### `above(n: number|string|semver|date|time|datetime|duration|uuid|uri|ipv4|ipv6|email|bytes) : constraint`
+### `above(n: number | string & empty() | path | semver | date | time | datetime | duration | uuid | uri | ipv4 | ipv6 | email | bytes) : constraint`
 
 Constrain a numeric or string value, or a value of a [scalar type](#scalar-types-semver-date-time-datetime-duration-uuid-uri-ipv4-ipv6-email-bytes), to be strictly greater than a bound. See [bounds](#the-constraint-algebra).
 
@@ -3730,19 +3737,19 @@ The one instance `each([v], f)` would make, standing where the call stands: `f` 
 
 Example: `apply("hello", upper(_))` → `"HELLO"`
 
-### `at(d: map|list, ...k: string|integer) : any`
+### `at(d: any, ...k: string & empty() | integer) : any`
 
 Read the member of a map at a key, or of a list at a position, as a path step reads it; more keys step further, and a negative position counts from the end of a list. See [the member at a key](#the-member-at-a-key-at).
 
 Example: `at([a, b, c], -1)` → `"c"`
 
-### `below(n: number|string|semver|date|time|datetime|duration|uuid|uri|ipv4|ipv6|email|bytes) : constraint`
+### `below(n: number | string & empty() | path | semver | date | time | datetime | duration | uuid | uri | ipv4 | ipv6 | email | bytes) : constraint`
 
 Constrain a numeric or string value, or a value of a [scalar type](#scalar-types-semver-date-time-datetime-duration-uuid-uri-ipv4-ipv6-email-bytes), to be strictly less than a bound. See [bounds](#the-constraint-algebra).
 
 Example: `integer & below(10)`
 
-### `bytes(s?: string|bytes, name?: string) : bytes`
+### `bytes(s?: string & empty() | bytes, name?: string & empty()) : bytes`
 
 Read the text `s` as a `bytes` value, in base64 or in the encoding `name` gives: `"base64"`, `"base64url"` or `"hex"`. With no argument, the `bytes` **kind**. See [Bytes](#bytes-bytes).
 
@@ -3758,7 +3765,7 @@ closed to a third key.
 
 Example: see [closed values](#closed-values-close--open)
 
-### `contains(trial c: any, n?: number|constraint) : constraint`
+### `contains(trial c: any, n?: integer & min(0)) : constraint`
 
 Admit a list or map whose members the trial schema `c` admits a number
 of times the count `n` admits, at least one where `n` is not written.
@@ -3766,7 +3773,7 @@ See [`contains`](#band-b-contains).
 
 Example: `contains(number, 2) & [1, "x", 2]` → `[1, "x", 2]`
 
-### `content(spec: string|map) : map`
+### `content(spec: string & empty() | map) : map`
 
 A text node of the [component tree](#generation): a span of target
 text, added with no newline of its own, which is the whole difference
@@ -3788,7 +3795,7 @@ copy, and what it makes is copied. Rows cp0 on of
 
 Example: `copy({a:1,b:2})`→`{a:1,b:2}`; `copy($.x)`
 
-### `copyfiles(spec: string|map) : map`
+### `copyfiles(spec: string & empty() | map) : map`
 
 A copy node of the [component tree](#generation): files copied
 verbatim from `from` into the output. Named `copyfiles` because `copy`
@@ -3796,25 +3803,25 @@ already copies a VALUE.
 
 Example: `copyfiles("assets")`
 
-### `date(s?: string|date) : date`
+### `date(s?: string & empty() | date) : date`
 
 Read the text `s` as a `date` value, an RFC 3339 `full-date`. With no argument, the `date` **kind**. See [Calendar dates](#calendar-dates-date).
 
 Example: `v: date("2024-02-29")` generates `"2024-02-29"`, and `v: date` is the kind
 
-### `datetime(s?: string|datetime) : datetime`
+### `datetime(s?: string & empty() | datetime) : datetime`
 
 Read the text `s` as a `datetime` value, an RFC 3339 `date-time`, which is the instant it names, written in UTC. With no argument, the `datetime` **kind**. See [Instants](#instants-datetime).
 
 Example: `v: datetime("2026-03-01T09:00:00+01:00")` generates `"2026-03-01T08:00:00Z"`
 
-### `decode(t: string, name: string) : string`
+### `decode(t: string & empty(), name: string & empty()) : string`
 
 Read a string back out of a named encoding: the bytes the text spells, read as UTF-8. Text the encoding does not write is refused. See [encodings](#encodings-encode-and-decode).
 
 Example: `decode("aGVsbG8=", base64)` → `"hello"`
 
-### `deprecate(v: any, r?: map) : any`
+### `deprecate(v: any, r?: any) : any`
 
 Mark `x` deprecated; unifies exactly as `x`, and the record `m` (`{msg?, use?, since?}`, all strings; `use` is a path spelled as a string) rides the result through meets, reference clones and spread applications. Two records on one value meet as their union, as [`meta()`](#annotations-meta)'s do, and a field holding several values reads as them joined with `; `. Canon renders the call back; generation is unchanged. The point-of-use surfaces: a vet `deprecated` warning, the LSP Deprecated tag, and `aontu breaking --allow-deprecated-removal`.
 
@@ -3826,7 +3833,7 @@ Divide two numbers; integer division truncates towards zero. See [arithmetic and
 
 Example: `div(7, 2)` → `3`
 
-### `duration(s?: string|duration) : duration`
+### `duration(s?: string & empty() | duration) : duration`
 
 Read the text `s` as a `duration` value, an RFC 3339 `duration`, which is a number of months and a number of seconds. With no argument, the `duration` **kind**. See [Lengths of time](#lengths-of-time-duration).
 
@@ -3838,7 +3845,7 @@ Construct one list element per source child by instantiating a template with `_`
 
 Example: `each([a, b], upper(_))` → `["A", "B"]`
 
-### `email(s?: string|email) : email`
+### `email(s?: string & empty() | email) : email`
 
 Read the text `s` as an `email` value, a mailbox by RFC 5321, whose domain is written in lower case. With no argument, the `email` **kind**. See [Mailboxes](#mailboxes-email).
 
@@ -3858,19 +3865,19 @@ empty string](#the-empty-string-empty).
 
 Example: `string & empty() & ""`→`""`; `string & ""`→ error
 
-### `encode(s: string|bytes, name: string) : string`
+### `encode(s: string & empty() | bytes, name: string & empty()) : string`
 
 Write a string as text in a named encoding, from its UTF-8 bytes, or a `bytes` value from its bytes: `base64`, `base64url` or `hex`. See [encodings](#encodings-encode-and-decode).
 
 Example: `encode("hello", base64)` → `"aGVsbG8="`
 
-### `esc(s: string, variant?: string) : string`
+### `esc(s: string & empty(), variant?: string & empty()) : string`
 
 Escape a string using a named convention; the default is JSON-style double-quoted text. See [escaping](#escs-variant-and-uscs-variant).
 
 Example: `esc("<a>", xml)`
 
-### `file(spec: string|map, children?: list) : map`
+### `file(spec: string & empty() | map, children?: list) : map`
 
 A file node of the [component tree](#generation), named by `name` and
 holding content, lines, fragments, injections, and copies: one file of
@@ -3885,21 +3892,21 @@ The children of `d` that ALREADY satisfy `c`: the meet with `c` changes nothing.
 
 Example: `debugged: filter($.services, {debug:true})`
 
-### `folder(spec: string|map, children?: list) : map`
+### `folder(spec: string & empty() | map, children?: list) : map`
 
 A folder node of the [component tree](#generation), named by `name`
 and holding folders, files, and copies: one directory of the output.
 
 Example: `folder("src", [file("index.ts")])`
 
-### `format(text g: string) : constraint`
+### `format(text g: string & empty()) : constraint`
 
 Constrain a string to an ABNF grammar, or to a JSON Schema format by
 name. See [formats](#formats-format).
 
 Example: `format("date") & "2024-02-29"`
 
-### `fragment(spec: string|map, children?: list) : map`
+### `fragment(spec: string & empty() | map, children?: list) : map`
 
 A fragment node of the [component tree](#generation): a file read from
 `from`, reaching the output with its `<[SLOT]>` markers filled by the
@@ -3907,7 +3914,7 @@ slots beneath it.
 
 Example: `fragment("head.ts", [slot("body")])`
 
-### `gen(spec: string|map) : annotation`
+### `gen(spec: string & empty() | map) : annotation`
 
 Say how the value this meets is written where the document is generated. The record `spec` rides the value, and only generation reads it. A string is the record's `form`, and `custom` is an expression that writes the output. See [Output options](#output-options-gen).
 
@@ -3937,32 +3944,32 @@ What `key(up)` answers, as an integer, where the level it names is a position in
 
 Example: at `a:[x [y z]]`, for `z`: `index(0)`→`1`, `index()`→`1`, `index(2)`→error
 
-### `inject(spec: string|map, children?: list) : map`
+### `inject(spec: string & empty() | map, children?: list) : map`
 
 An injection node of the [component tree](#generation): a body written
 between markers in an output file that already exists.
 
 Example: `inject("routes", [line("app.use(r)")])`
 
-### `inverse(projector k: string) : constraint`
+### `inverse(projector k: string & empty()) : constraint`
 
 Require every edge of a declared relation to have a corresponding edge under the named inverse. See [declared relations](#declared-relations).
 
 Example: `relate() & inverse(usedBy)`
 
-### `ipv4(s?: string|ipv4) : ipv4`
+### `ipv4(s?: string & empty() | ipv4) : ipv4`
 
 Read the text `s` as an `ipv4` value, an IPv4 address in dotted-quad form. With no argument, the `ipv4` **kind**. See [IPv4 addresses](#ipv4-addresses-ipv4).
 
 Example: `v: ipv4("192.0.2.1")` generates `"192.0.2.1"`
 
-### `ipv6(s?: string|ipv6) : ipv6`
+### `ipv6(s?: string & empty() | ipv6) : ipv6`
 
 Read the text `s` as an `ipv6` value, an IPv6 address, written as RFC 5952 recommends. With no argument, the `ipv6` **kind**. See [IPv6 addresses](#ipv6-addresses-ipv6).
 
 Example: `v: ipv6("2001:DB8:0:0:0:0:0:1")` generates `"2001:db8::1"`
 
-### `join(d: map|list, sep?: string) : string`
+### `join(d: map|list, sep?: string & empty()) : string`
 
 Join collection members as text, with an optional separator. See [join](#folding-to-a-string-join).
 
@@ -3988,13 +3995,13 @@ Return the least numeric member, preserving its kind, or the least of a collecti
 
 Example: `least([2, 7, 4])` → `2`
 
-### `len(n: number|constraint) : constraint`
+### `len(n: integer & min(0)) : constraint`
 
 Constrain a string length, the length of a `bytes` value in bytes, or a collection size. See [`len` semantics](#len-semantics).
 
 Example: `list & len(min(1))`
 
-### `line(spec: string|map) : map`
+### `line(spec: string & empty() | map) : map`
 
 A text node of the [component tree](#generation): a span of target
 text with a newline added, which is the whole difference from
@@ -4011,9 +4018,9 @@ silently.
 
 Example: `listitems({item: $.rows}, [line("x")])`
 
-### `lower(s: string|number, start?: integer|biginteger, len?: integer|biginteger) : string`
+### `lower(s: string & empty() | number, start?: integer|biginteger, len?: integer|biginteger) : string`
 
-Lowercase a string, or a run of it; **floor** of a number, keeping the argument's kind. The range is `upper`'s; see [`upper`](#uppers-stringnumber-start-integerbiginteger-len-integerbiginteger--string).
+Lowercase a string, or a run of it; **floor** of a number, keeping the argument's kind. The range is `upper`'s; see [`upper`](#uppers-string--empty--number-start-integerbiginteger-len-integerbiginteger--string).
 
 Example: `lower(ABC)`→`"abc"`, `lower("FOO",1,-1)`→`"Foo"`, `lower("FOOBAR",-3,-1)`→`"fooBAR"`, `lower(1.9)`→ float `1`
 
@@ -4023,7 +4030,7 @@ The result of the first pattern `v` already satisfies; a trailing argument is th
 
 Example: `size: match($.tier, small, {cpu:1}, {cpu:2})`
 
-### `max(n: number|string|semver|date|time|datetime|duration|uuid|uri|ipv4|ipv6|email|bytes) : constraint`
+### `max(n: number | string & empty() | path | semver | date | time | datetime | duration | uuid | uri | ipv4 | ipv6 | email | bytes) : constraint`
 
 Constrain a numeric or string value, or a value of a [scalar type](#scalar-types-semver-date-time-datetime-duration-uuid-uri-ipv4-ipv6-email-bytes), to be at most the bound. See [bounds](#the-constraint-algebra).
 
@@ -4041,7 +4048,7 @@ Annotate `v` with the records `r`, each a map of concrete data under any keys; i
 
 Example: `port: meta(*8080|integer, {title: "Port"})`
 
-### `min(n: number|string|semver|date|time|datetime|duration|uuid|uri|ipv4|ipv6|email|bytes) : constraint`
+### `min(n: number | string & empty() | path | semver | date | time | datetime | duration | uuid | uri | ipv4 | ipv6 | email | bytes) : constraint`
 
 Constrain a numeric or string value, or a value of a [scalar type](#scalar-types-semver-date-time-datetime-duration-uuid-uri-ipv4-ipv6-email-bytes), to be at least the bound. See [bounds](#the-constraint-algebra).
 
@@ -4065,7 +4072,7 @@ Multiply two numbers under the [number-tower rules](#arithmetic-add-sub-mul-div-
 
 Example: `mul(2, 3)` → `6`
 
-### `mulof(n: number) : constraint`
+### `mulof(n: number & above(0)) : constraint`
 
 Admit a number that is a whole multiple of `n`, which must be a
 positive number. A float is read by the value it shows. See
@@ -4073,26 +4080,26 @@ positive number. A float is read by the value it shows. See
 
 Example: `mulof(0.01) & 19.99` → `19.99`
 
-### `must(trial c: any, text msg: string) : constraint`
+### `must(trial c: any, text msg: string & empty()) : constraint`
 
 Hold the settled value to the admission trial of `c`, with an author-supplied failure message. See [must](#band-b-must).
 
 Example: `must(min(1), "must be positive")`
 
-### `neq(...vals: number|string|semver|date|time|datetime|duration|uuid|uri|ipv4|ipv6|email|bytes) : constraint`
+### `neq(...vals: number | string & empty() | path | semver | date | time | datetime | duration | uuid | uri | ipv4 | ipv6 | email | bytes) : constraint`
 
 Exclude the listed numeric or string values, or values of a [scalar type](#scalar-types-semver-date-time-datetime-duration-uuid-uri-ipv4-ipv6-email-bytes). See [constraint atoms](#the-constraint-algebra).
 
 Example: `string & neq("reserved")`
 
-### `nof(n: number|constraint, ...c: (trial any)) : constraint`
+### `nof(n: integer & min(0), ...c: (trial any)) : constraint`
 
 Admit a value that a number of the trial schemas `c` admit, a number
 the count `n` admits. See [`nof`](#band-b-nof).
 
 Example: `nof(1, string, number) & "x"` → `"x"`
 
-### `nom(name: string, style?: string|list, acronyms?: list) : string|map`
+### `nom(name: string & empty(), style?: string & empty() | list, acronyms?: list) : string|map`
 
 One name in one spelling, or every spelling as a map when no style
 is named: `camel`, `dot`, `kebab`, `pascal`, `path`, `snake`,
@@ -4118,25 +4125,25 @@ Inside a nested generator's template, the member of the generator `up` levels fu
 
 Example: `each([a], each([x], outer() + _))` → `[["ax"]]`
 
-### `pack(d: map|list, template t: any, template k?: string) : map`
+### `pack(d: map|list, template t: any, template k?: string & empty()) : map`
 
 One keyed child per child of `d`, each of them `t` cloned at that destination. Keys are the strings of a list, or the keys of a map, or with `k` the string `k` answers for each member, `_` being the member and `key(0)` its own key. See [Generating children](#generating-children-pack-and-each) and [A key for each child](#a-key-for-each-child).
 
 Example: `deploy: pack($.names, {replicas:*2|integer})`; `byname: pack($.xs, _, at(_, name))`
 
-### `parse(g: string, v?: string) : map|list|constraint`
+### `parse(g: string & empty(), v?: string & empty()) : map|list|constraint`
 
 Parse a string under a grammar and answer what the grammar says it builds: the syntax tree, or the map or list a **value annotation** asks for. With no value, the grammar as a **constraint** on whatever meets it, answering that value unchanged. A failure to parse is a failure to unify. See [grammars](#grammars-abnf-and-parse).
 
 Example: `parse($.G, "12")` → `{rule:"v" src:"12" kids:[...]}`; `*"" | parse($.G)`
 
-### `path(capture p?: path) : path`
+### `path(capture p?: path | string & empty()) : path`
 
 **capture** `p` as a path value: the spelling, never the resolution; with no argument, the path **kind**. See [First-class paths](#first-class-paths-pathp).
 
 Example: `dep: path(.auth)` generates `".auth"`; `host: path`
 
-### `pick(d: map|list, projector k: string|integer) : any`
+### `pick(d: map|list, projector k: string & empty() | integer) : any`
 
 Project one field or index from every collection member into a list. See [pick](#projecting-fields-pick).
 
@@ -4148,20 +4155,20 @@ Mark `x` as preferred (same as `*x`).
 
 Example: `pref(1)` canon `*1`; `pref(2),x:3`→`3`
 
-### `project(spec?: string|map, children?: list) : map`
+### `project(spec?: string & empty() | map, children?: list) : map`
 
 The root node of the [component tree](#generation); its `folder` is
 the output directory and is the one prop that is not required.
 
 Example: `project("./build", [folder("src")])`
 
-### `range(n: integer|biginteger) : list`
+### `range(n: (integer|biginteger) & min(0)) : list`
 
 The list of the integers from `0` up to, and not including, `n`, under the budget `trust.budget.range`. See [a loop driven by a number](#a-loop-driven-by-a-number-range).
 
 Example: `range(3)` → `[0, 1, 2]`
 
-### `re(text p: string) : constraint`
+### `re(text p: string & empty()) : constraint`
 
 Constrain a string to match a pattern, written in ECMA-262's syntax under the `u` flag and matched by aontu's own engine. See [patterns](#re-and-the-pattern-language).
 
@@ -4179,7 +4186,7 @@ Compute the remainder of truncating division. See [arithmetic](#arithmetic-add-s
 
 Example: `rem(-7, 3)` → `-1`
 
-### `rep(s: string, text p: string, text sub: string) : string`
+### `rep(s: string & empty(), text p: string & empty(), text sub: string & empty()) : string`
 
 Replace every pattern match in a string. See [replacement syntax](#reps-pattern-sub).
 
@@ -4193,26 +4200,26 @@ See [`rest`](#band-b-rest).
 
 Example: `rest(number, {keys: "a"}) & {a: "x", b: 2}` → `{a:"x",b:2}`
 
-### `semver(s?: string|semver) : semver`
+### `semver(s?: string & empty() | semver) : semver`
 
 Read the text `s` as a `semver` value, by the committed grammar. With no argument, the `semver` **kind**. See [Versions](#versions-semver).
 
 Example: `v: semver("1.2.3")` generates `"1.2.3"`, and `v: semver` is the kind
 
-### `slot(spec: string|map, children?: list) : map`
+### `slot(spec: string & empty() | map, children?: list) : map`
 
 A slot node of the [component tree](#generation), beneath a fragment:
 the body that fills the marker of that name.
 
 Example: `slot("body", [line("return 1")])`
 
-### `sort(d: map|list, projector k?: string|integer, dir?: string) : list`
+### `sort(d: map|list, projector k?: string & empty() | integer, dir?: string & empty()) : list`
 
 Order a collection's members into a list, by a projected field or by the members themselves. See [Ordering](#ordering-sort).
 
 Example: `sort([3, 1, 2])` → `[1, 2, 3]`
 
-### `split(s: string, sep: string|constraint) : list`
+### `split(s: string & empty(), sep: string & empty() | constraint) : list`
 
 Split a string using a literal separator or a pattern constraint. See [split](#splits-sep).
 
@@ -4236,13 +4243,13 @@ The immediate parent type of `x`, structurally: a scalar's kind, a kind's parent
 
 Example: `super(1)` → `integer`, `super(integer)` → `number`, `super({a:1})` → `{a:integer}`
 
-### `time(s?: string|time) : time`
+### `time(s?: string & empty() | time) : time`
 
 Read the text `s` as a `time` value, an RFC 3339 `full-time`, which is the time of day it names, written in UTC. With no argument, the `time` **kind**. See [Times of day](#times-of-day-time).
 
 Example: `v: time("09:30:00+01:00")` generates `"08:30:00Z"`
 
-### `translate(s: string, from: string, to?: string) : string`
+### `translate(s: string & empty(), from: string & empty(), to?: string & empty()) : string`
 
 Map the characters of `s` from one set to another. A range expands
 (`a-z`), a short `to` pads with its last character, and an omitted
@@ -4263,13 +4270,13 @@ holds a subtree `open()`. See [Marks: `type` and `hide`](#marks-type-and-hide).
 
 Example: `type(1) & number`→`1`
 
-### `unique(projector k?: string) : constraint`
+### `unique(projector k?: string & empty()) : constraint`
 
 Require distinct members, optionally comparing a named field. See [unique semantics](#unique-semantics).
 
 Example: `list & unique(id)`
 
-### `upper(s: string|number, start?: integer|biginteger, len?: integer|biginteger) : string`
+### `upper(s: string & empty() | number, start?: integer|biginteger, len?: integer|biginteger) : string`
 
 Uppercase a string, or a run of it; **ceiling** of a number, keeping the argument's kind.
 
@@ -4277,19 +4284,19 @@ Uppercase a string, or a run of it; **ceiling** of a number, keeping the argumen
 
 Example: `upper(abc)`→`"ABC"`, `upper("foo",0,1)`→`"Foo"`, `upper("foo",1)`→`"fOO"`, `upper("foo",-1,2)`→`"FOo"`, `upper(1.1)`→ float `2`
 
-### `uri(s?: string|uri) : uri`
+### `uri(s?: string & empty() | uri) : uri`
 
 Read the text `s` as a `uri` value, an absolute URI by RFC 3986, written as its section 6.2.2 normalises it. With no argument, the `uri` **kind**. See [URIs](#uris-uri).
 
 Example: `v: uri("HTTPS://Example.COM/a/../b")` generates `"https://example.com/b"`
 
-### `usc(s: string, variant?: string) : string`
+### `usc(s: string & empty(), variant?: string & empty()) : string`
 
 Decode text escaped with the named convention, refusing malformed input. See [escaping](#escs-variant-and-uscs-variant).
 
 Example: `usc(esc("<a>", xml), xml)` → `"<a>"`
 
-### `uuid(s?: string|uuid) : uuid`
+### `uuid(s?: string & empty() | uuid) : uuid`
 
 Read the text `s` as a `uuid` value, a UUID in RFC 9562's string form, written in lower case. With no argument, the `uuid` **kind**. See [UUIDs](#uuids-uuid).
 
@@ -4447,7 +4454,7 @@ c: mul(6, 7)
 {"a":3,"b":7,"c":42}
 ```
 
-A non-number operand is an `invalid-arg` error whatever its shape:
+A non-number operand is a `func_arg` error whatever its shape:
 `add("a","b")`, `add(true,1)` and `sub(integer,1)` are all refused.
 
 **Kind follows the operands** (R5, and the same
@@ -4566,9 +4573,10 @@ $ echo $?
 1
 ```
 
-A non-collection input is `aggregate_data`. The key must be a string
-name or an `integer` index; a float such as `0.0`, a kind, a path, or a
-list is `invalid-arg`. A missing argument is `func_arity`.
+A non-collection input is `func_arg`. The key must be a string name or
+an `integer` index; a float such as `0.0`, a path, or a list is
+`func_arg`, and a kind is `name_kind`. A missing argument is
+`func_arity`.
 
 The projector is read as its value, through a default, a mark, a name or
 a path. In a map member it names a key, an integer by its digits, so
@@ -4701,8 +4709,9 @@ $ echo 'm: {a: 1}  x: maybe(at($.m, b))  y: [1, maybe(at($.m, b))]' | aontu -c
 at the top of its argument and no call: a key that is itself a
 reference naming nothing is still `no_path`, and so is
 `maybe(upper(at($.m, b)))`. A key that is neither a string nor an
-integer, such as `true`, `1.5`, a kind or a list, is `func_arg`, as is
-a choice whose arms differ, and a call with no key is `func_arity`. A
+integer, such as `true`, `1.5` or a list, is `func_arg`, as is a choice
+whose arms differ. A kind written as a key is `name_kind`, and a call
+with no key is `func_arity`. A
 default key is its value, so `at($.m, $.k)` over `k: *"a"` reads
 `a`. A refused key stays `func_arg` under
 `maybe` wherever it stands, so `maybe(at(at($.m, true), b))` is
@@ -4773,8 +4782,8 @@ written under an [alias](#aliases-) waits for the place a use gives it.
 written or one a generator makes, and a level past the top of the path, which `key` answers as `""`. The level of a
 member in a `pack` is the key of the map `pack` makes, so `index` refuses
 `index()` there too. An `up` that isn't an integer, such as `1.5`, `"a"`
-or `true`, is `func_arg`, and one given by a reference is `key_level`,
-as for `key`.
+or `true`, is `func_arg`, written in place or given by a reference. An
+integer given by a reference is `key_level`, as for `key`.
 
 <!-- test: run -->
 ```sh
@@ -4860,8 +4869,9 @@ $ echo $?
 ### What `range` refuses
 
 A count below zero names no list, and `range` refuses it as
-`func_arg`, the code the signature gate answers for a count that isn't
-an integer, such as `1.5`, `"3"` or a kind. A default count is its
+`func_arg`, as it refuses a count that isn't
+an integer, such as `1.5`, `"3"` or a kind: the slot declares
+`(integer|biginteger) & min(0)`, and neither unifies with it. A default count is its
 value, so `range(*2)` is `[0, 1]`, and a choice whose arms differ, such
 as `*2 | integer`, is `func_arg` too. A call with no count, or with two, is
 `func_arity`. `range` takes no start and no step: a list from `a` is
@@ -5156,7 +5166,7 @@ keeps that element's own kind, and they compare with the tower's exact
 comparator rather than through binary64: `0d9007199254740993` and
 `9007199254740992` share a float image but are correctly ordered here.
 
-A value that is not a bag is `aggregate_data`; a member that is not a
+A value that is not a bag is `func_arg`; a member that is not a
 number is `invalid-arg`, reported against the aggregate the author
 wrote rather than against the `add` inside it. `least` and `greatest`
 also take a bag of values of one scalar type, which they compare by that
@@ -5171,7 +5181,7 @@ three are total because the bag is finite, the operation is fixed, and
 each child is visited once: the same argument that makes `each` safe.
 
 A bag met with a size or another constraint is refused as no bag
-(`aggregate_data`), as in `sum([1, 2] & len(2))`.
+(`func_arg`), as in `sum([1, 2] & len(2))`.
 
 ## Folding to a string: `join`
 
@@ -5290,9 +5300,9 @@ $ echo 'names: [string]  line: join($.names, ",")' | aontu -c
 The separator must be a **string**. A number would render perfectly
 well through `+` and is still refused: the separator is not a member of
 the fold but the parameter naming the text between members, and
-`join(x, 5)` is far likelier a mistake than an intent (`invalid-arg`).
+`join(x, 5)` is far likelier a mistake than an intent (`func_arg`).
 
-A value that is not a bag is `aggregate_data`, as it is for the
+A value that is not a bag is `func_arg`, as it is for the
 aggregates.
 
 ## Text: `esc` `usc` `rep` `split`
@@ -5587,7 +5597,7 @@ accounts: pack($.names, { for:relate() & path("$.names." + key()) })
 Text that spells no address even once anchored (an empty string, an
 empty segment (`"a..b"`), a broken `$` spelling) refuses at the call
 (`path_address`); a number or a container argument is refused as
-`invalid-arg`.
+`func_arg`.
 
 `path` with no argument is the path **kind**: the set of all path
 values. It is its own kind directly under `any`, not a kind of
@@ -6358,8 +6368,8 @@ v: semver("1.10.0-rc.1")
 
 The call refuses text outside the grammar, written or computed, as
 `scalar_text`. An argument that isn't text is `func_arg`, and so is a
-kind such as `string`. A constraint such as `min(1)`, or a choice whose
-arms hold different texts, is `invalid-arg`, and a default is read as
+kind such as `string`, a constraint such as `min(1)`, or a choice whose
+arms hold different texts. A default is read as
 its text, so `date(*"2026-01-01")` is a date. The call on a value of its
 own type answers that value.
 
@@ -7351,7 +7361,7 @@ writes has none: `price` without `as` is written `24`.
 
 ### Strings: `case`
 
-`case: "upper"` writes a string as [`upper`](#uppers-stringnumber-start-integerbiginteger-len-integerbiginteger--string)
+`case: "upper"` writes a string as [`upper`](#uppers-string--empty--number-start-integerbiginteger-len-integerbiginteger--string)
 answers it, and `case: "lower"` as `lower` does. The document keeps the
 string as it was written, for every reference, pattern, and comparison.
 
@@ -7458,7 +7468,7 @@ $ echo $?
 ### Map keys
 
 `keys: s` writes each key of a map as
-[`nom(key, s)`](#nomname-string-style-stringlist-acronyms-list--stringmap)
+[`nom(key, s)`](#nomname-string--empty-style-string--empty--list-acronyms-list--stringmap)
 answers it. The styles are `nom`'s: `camel`, `dot`, `kebab`, `pascal`,
 `path`, `snake`, `text`, `title`, and `upper`. Write the order as
 `order.aontu`:
@@ -9545,19 +9555,19 @@ as such. There is no new grammar: atoms are ordinary functions.
 
 | Atom | Band | Meaning |
 |------|------|---------|
-| `min(n: number\|string\|semver\|date\|time\|datetime\|duration\|uuid\|uri\|ipv4\|ipv6\|email\|bytes) : constraint` | A | value ≥ x (numeric, string with lexical order, or a scalar type by its own order) |
-| `max(n: number\|string\|semver\|date\|time\|datetime\|duration\|uuid\|uri\|ipv4\|ipv6\|email\|bytes) : constraint` | A | value ≤ x |
-| `above(n: number\|string\|semver\|date\|time\|datetime\|duration\|uuid\|uri\|ipv4\|ipv6\|email\|bytes) : constraint` | A | value > x |
-| `below(n: number\|string\|semver\|date\|time\|datetime\|duration\|uuid\|uri\|ipv4\|ipv6\|email\|bytes) : constraint` | A | value < x |
-| `neq(...vals: number\|string\|semver\|date\|time\|datetime\|duration\|uuid\|uri\|ipv4\|ipv6\|email\|bytes) : constraint` | A | value is none of the listed scalars (leaf-aware) |
-| `mulof(n: number) : constraint` | A | value is a whole multiple of n, a positive number (by the value each shows) |
-| `re(text p: string) : constraint` | A | string matches pattern p (unanchored, ECMA-262 syntax under `u`) |
-| `len(n: number\|constraint) : constraint` | A | length/count satisfies integer constraint c, a `bytes` value counting its bytes |
-| `unique(projector k?: string) : constraint` | A | members pairwise distinct (list elements, map values) |
-| `must(trial c: any, text msg: string) : constraint` | B | evaluate-only check with an author message |
-| `nof(n: number\|constraint, ...c: (trial any)) : constraint` | B | the number of trial schemas c that admit the value is one n admits |
+| `min(n: number \| string & empty() \| path \| semver \| date \| time \| datetime \| duration \| uuid \| uri \| ipv4 \| ipv6 \| email \| bytes) : constraint` | A | value ≥ x (numeric, string with lexical order, or a scalar type by its own order) |
+| `max(n: number \| string & empty() \| path \| semver \| date \| time \| datetime \| duration \| uuid \| uri \| ipv4 \| ipv6 \| email \| bytes) : constraint` | A | value ≤ x |
+| `above(n: number \| string & empty() \| path \| semver \| date \| time \| datetime \| duration \| uuid \| uri \| ipv4 \| ipv6 \| email \| bytes) : constraint` | A | value > x |
+| `below(n: number \| string & empty() \| path \| semver \| date \| time \| datetime \| duration \| uuid \| uri \| ipv4 \| ipv6 \| email \| bytes) : constraint` | A | value < x |
+| `neq(...vals: number \| string & empty() \| path \| semver \| date \| time \| datetime \| duration \| uuid \| uri \| ipv4 \| ipv6 \| email \| bytes) : constraint` | A | value is none of the listed scalars (leaf-aware) |
+| `mulof(n: number & above(0)) : constraint` | A | value is a whole multiple of n, a positive number (by the value each shows) |
+| `re(text p: string & empty()) : constraint` | A | string matches pattern p (unanchored, ECMA-262 syntax under `u`) |
+| `len(n: integer & min(0)) : constraint` | A | length/count satisfies integer constraint c, a `bytes` value counting its bytes |
+| `unique(projector k?: string & empty()) : constraint` | A | members pairwise distinct (list elements, map values) |
+| `must(trial c: any, text msg: string & empty()) : constraint` | B | evaluate-only check with an author message |
+| `nof(n: integer & min(0), ...c: (trial any)) : constraint` | B | the number of trial schemas c that admit the value is one n admits |
 | `when(trial c: any, trial t: any, trial e?: any) : constraint` | B | t admits the value where c does, and e where c does not |
-| `contains(trial c: any, n?: number\|constraint) : constraint` | B | the number of members c admits is one n admits, at least one unless written |
+| `contains(trial c: any, n?: integer & min(0)) : constraint` | B | the number of members c admits is one n admits, at least one unless written |
 | `rest(trial t: any, ...c?: (trial map)) : constraint` | B | t admits each member no applying cover evaluates |
 
 ### Bounds and the number tower
@@ -9864,9 +9874,12 @@ domain fixed by the peer:
 
 Its argument is any integer-domain constraint: `len(3)` means exactly
 3; `len(min(2) & max(5))` means between 2 and 5. Every argument meets
-`integer & min(0)` (a count is a non-negative whole number) which is
-what makes `len(max(-1))` and `len(1.5)` empty on their own, and what
-canon renders.
+`integer & min(0)` (a count is a non-negative whole number), the value
+the slot declares, and that meet is what canon renders. One that leaves
+no count, such as `len(max(-1))` or `len(1.5)`, is refused as `func_arg`
+where the call stands. A count written as a number is an `integer`, so
+`len(2.0)` and `len(0d2)` are refused too. The end of a bound can be any
+number: `len(min(2.0))` admits what `len(min(2))` admits.
 
 Like every other atom's argument, it **residuates** until it settles:
 `len($.n)` waits for `$.n`, then checks the count. Only
@@ -9924,7 +9937,7 @@ whose value cannot generate. So:
 So `length` is eager in the ordinary case and defers only where the answer
 is not yet determined, which is the same discipline every other
 deferring value in the language follows. What is never deferred is the
-atom's own arithmetic: `len(min(5) & max(3))` is empty at composition
+atom's own arithmetic: `len(min(5) & max(3))` is refused at composition
 time whatever map it meets, because the inner interval is empty on its
 own.
 
@@ -10100,7 +10113,7 @@ both fields.
 
 A field that's still a kind is no argument. In the output, where
 nothing can fill it any more, a check beside a kind is refused:
-`a: integer` with `b: integer & min(.a)` is `invalid-arg`. In the body of
+`a: integer` with `b: integer & min(.a)` is `func_arg`. In the body of
 a `type()`, a `hide()` or a declared name, in a template and in an arm of
 a choice, the check waits, and each use makes it over its own field:
 
@@ -10138,16 +10151,22 @@ an operand of `+` is:
   `lo: number, t: min($.lo)` takes `{"lo": 2, "t": 3}`.
 - `neq` over one list that isn't empty reads its elements as its
   arguments: `neq([1, 3])` is `neq(1, 3)`.
-- A boolean, `null`, a container, a kind written in place, another
-  constraint, or a number beside a string under `neq` makes a bound that
-  admits nothing. Data that meets it is `invalid`, a `filter` condition
-  that holds it takes no member, and `min(true) & integer` is an error.
+- A boolean, `null`, a written `nil`, a container, a kind written in
+  place, or another constraint refuses the bound where it stands, as
+  `func_arg`. So `min(true)` is an error alone, under an optional key
+  and in the body of a `type()`. An arm of a choice that holds it drops,
+  so `min(true) | 5` is `5`, and a `filter` condition that holds it
+  takes no member.
+- A number beside a string under `neq` makes a bound that admits
+  nothing. Data that meets `neq(1, "a")` is `invalid`, a `filter`
+  condition that holds it takes no member, and `neq(1, "a") & 5` is an
+  error.
 
 A size, and the count of `nof` and of `contains`, read by value the same
-way: `len(*2)` is `len(2)`, and `len(*2 | integer)` is an error. `len`
-of a string, of `any` or of a Band B atom admits no size, and `mulof` of
-zero or of a negative number admits no number, each written in place or
-reached by a path.
+way: `len(*2)` is `len(2)`, and `len(*2 | integer)` is an error. The
+call refuses a size that is a string, `any` or a Band B atom, and
+`mulof` refuses zero and a negative number, each as `func_arg`, written
+in place or reached by a path.
 
 A bound in a generator's template or in a `filter` condition reads a
 relative path where its instance lands. Rows bd0 on and bg0 on of

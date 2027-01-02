@@ -111,12 +111,12 @@ bare-atom-is-silent	gens	s: {d?: acyclic()}	{"s":{}}	rules:ConjunctionRule.atom,
 # The declarations survive canon and reach the hash: reparsing a canon
 # declares again what the document declared.
 atom-canon	canon	a: {dependsOn: relate() & acyclic() & inverse(usedBy) & [path($.b)]}\nb: {usedBy: relate() & [path($.a)]}	{"a":{"dependsOn":relate()&[path($.b)]&acyclic()&inverse("usedBy")},"b":{"usedBy":relate()&[path($.a)]}}
-inverse-name-refused	errc	d: relate() & inverse(1)	inverse_name	rules:ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,MarkRule.graph,MarkRule.relate,Setting.Declares.inverse
+inverse-name-refused	errc	d: relate() & inverse(1)	func_arg	rules:ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,MarkRule.graph,MarkRule.relate,Setting.Declares.inverse
 inverse-name-not-a-name	errc	d: relate() & inverse("a b")	inverse_name
 # The name is a string: a scalar type's value is refused though its text
 # spells a name, and a bare kind is no name (`name_kind`).
-inverse-name-scalar-type	errc	d: relate() & inverse(duration("P1D"))	inverse_name
-inverse-name-uuid	errc	d: relate() & inverse(uuid("abcdef01-2345-6789-abcd-ef0123456789"))	inverse_name
+inverse-name-scalar-type	errc	d: relate() & inverse(duration("P1D"))	func_arg
+inverse-name-uuid	errc	d: relate() & inverse(uuid("abcdef01-2345-6789-abcd-ef0123456789"))	func_arg
 inverse-name-kind	errc	d: relate() & inverse(uuid)	name_kind
 
 # --- An atom leaves the value as it is --------------------------------
@@ -368,7 +368,7 @@ vet-reports-a-default-edge-with-no-inverse	vet	a: {dependsOn: relate() & inverse
 #
 # The name reads a term whose arms all hold one value as that value, a
 # lone default among them, and a choice whose arms differ is
-# `inverse_name` (ruling 133, #1173).
+# `func_arg`.
 inverse-name-default	relation	a: {dependsOn: relate() & inverse(*usedBy) & [path($.b)]}\nb: {usedBy: relate() & [path($.a)]}	{"verdict":"pass","findings":[]}
 inverse-name-default-missing	relation	a: {dependsOn: relate() & inverse(*usedBy) & [path($.b)]}\nb: {}	{"verdict":"fail","findings":[{"code":"relation_inverse_missing","relation":"dependsOn","at":"$.a.dependsOn.0","detail":["$.a","$.b","usedBy"]}]}
-inverse-name-choice	errc	d: relate() & inverse(*usedBy | string)	inverse_name
+inverse-name-choice	errc	d: relate() & inverse(*usedBy | string)	func_arg

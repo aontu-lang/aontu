@@ -1,0 +1,32 @@
+# The value each argument slot of test/spec/signature.tsv declares, and
+# the canon both engines answer for it. One value per line: its text as
+# the table writes it, a tab, its canon. Each suite refuses a value the
+# table holds and this file does not, and a line the table no longer has.
+string & empty() | number	string&empty()|number
+integer|biginteger	integer|biginteger
+any	any
+path | string & empty()	path|string&empty()
+string & empty() | semver	string&empty()|semver
+string & empty() | date	string&empty()|date
+string & empty() | time	string&empty()|time
+string & empty() | datetime	string&empty()|datetime
+string & empty() | duration	string&empty()|duration
+string & empty() | uuid	string&empty()|uuid
+string & empty() | uri	string&empty()|uri
+string & empty() | ipv4	string&empty()|ipv4
+string & empty() | ipv6	string&empty()|ipv6
+string & empty() | email	string&empty()|email
+string & empty() | bytes	string&empty()|bytes
+string & empty()	string&empty()
+number | string & empty() | path | semver | date | time | datetime | duration | uuid | uri | ipv4 | ipv6 | email | bytes	number|string&empty()|path|semver|date|time|datetime|duration|uuid|uri|ipv4|ipv6|email|bytes
+integer & min(0)	integer&min(0)
+number & above(0)	above(0)
+map	map
+string & empty() | map	string&empty()|map
+map|list	map|list
+number	number
+string & empty() | integer	string&empty()|integer
+(integer|biginteger) & min(0)	integer&min(0)|biginteger&min(0)
+string & empty() | constraint	string&empty()|constraint
+string & empty() | list	string&empty()|list
+list	list

@@ -9,7 +9,6 @@ import {
   AontuContext,
 } from '../ctx'
 
-import { makeNilErr } from '../err'
 import { ListVal } from './ListVal'
 import { FuncBaseVal } from './FuncBaseVal'
 import { repathInstance } from './Val'
@@ -57,10 +56,7 @@ class EachFuncVal extends FuncBaseVal {
 
 
   resolve(ctx: AontuContext, args: Val[]) {
-    const vals = memberVals(args?.[0], ctx)
-    if (undefined === vals) {
-      return makeNilErr(ctx, 'each_data', this)
-    }
+    const vals = memberVals(args[0], ctx)
 
     // Arity is checked at parse (funcArity), so the template is here.
     const tmpl: Val = args[1]

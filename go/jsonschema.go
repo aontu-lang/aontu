@@ -414,9 +414,10 @@ func schemaFromConstraint(sc *schemaCtx, path []string,
 	// it cannot be read alone. A count is written from its branches as
 	// they stand.
 	nofs := c.nofs
-	if waiting, ok := pendingNof(c.pending); ok {
+	waiting, ok, unfit := pendingNof(c.pending)
+	if ok {
 		nofs = append(append([]constraintNof{}, c.nofs...), waiting)
-	} else if nil != c.pending {
+	} else if nil != c.pending && !unfit {
 		sc.lose(path, c.pending.atom, schemaNotYet)
 	}
 	// allOf members: a second pattern or exclusion has no keyword of its own.
@@ -550,6 +551,9 @@ func schemaFromConstraint(sc *schemaCtx, path []string,
 		}
 	}
 
+	if unfit {
+		extra = append(extra, false)
+	}
 	for _, n := range nofs {
 		branches := func() []any {
 			out := make([]any, len(n.cs))
@@ -1794,7 +1798,7 @@ func schemaFromValInner(sc *schemaCtx, path []string, v Val) any {
 		// yet; what it would attach rides the value's schema, as the
 		// engine attaches it.
 		if "meta" == t.name || "deprecate" == t.name {
-			carrier := t.resolve(&Ctx{collect: true}, nil, append([]Val{top()}, t.peg[1:]...))
+			carrier := t.answer(&Ctx{collect: true}, nil, append([]Val{top()}, t.peg[1:]...))
 			if !carrier.Nil() {
 				return schemaWithRiders(schemaFromVal(sc, path, t.peg[0]), carrier)
 			}

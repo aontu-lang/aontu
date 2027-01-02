@@ -42,12 +42,14 @@ import { IntegerVal } from './IntegerVal'
 import { StringVal } from './StringVal'
 
 import { makeNilErr, overKind } from '../err'
-import { namesKind } from '../siggate'
+import { refusedAt, namesKind } from '../siggate'
+import { countReads, settledArg, sigMember, slotReads } from '../sigval'
 import { formatOf, grammarWhy } from '../formatgrammar'
 import { encodedWhy, isEncodeName } from '../encode'
 import { scalarType } from '../scalartype'
 import type { ScalarType } from '../scalartype'
 import type { Grammar } from '../formatgrammar'
+import type { GroupSig } from '../sig'
 import { compilePattern, patternMatches, exportForm, ecmaWhy } from '../regex'
 import type { Inst } from '../regex'
 import { codeClass } from '../hints'
@@ -146,9 +148,6 @@ type ConstraintState = {
   whens?: WhenAtom[] // Band B conditionals, canon-sorted, each canon once
   contains?: ContainsAtom[] // member counts, canon-sorted, each canon once
   rests?: RestAtom[]  // evaluated coverage, canon-sorted, each canon once
-  clash?: boolean // a kind disagreement inside a len() argument, recorded
-                  // rather than raised: the argument's own meet has no
-                  // ctx to report through, so emptiness carries the news
   invalid?: string  // why-code when the atom's arguments were unusable
   nonEmpty?: boolean  // met a string kind
   emptyOk?: boolean   // met `empty()` or `string & empty()`, and no plain `string`
@@ -579,14 +578,16 @@ const BOUND_ATOMS = ['min', 'max', 'above', 'below', 'neq', 'mulof', 'len']
 // The atoms whose arguments are trial schemas, which may not move.
 const TRIAL_ATOMS = [...BAND_B, 'contains', 'rest']
 
-// Where an atom reads a value among its schemas; any other atom reads only values.
-const VALUE_ARGS: Record<string, number[]> = { unique: [0], must: [1], nof: [0], contains: [1], when: [], rest: [] }
+// Where an atom reads a count.
+const COUNT_SLOTS: Record<string, number> = { len: 0, nof: 0, contains: 1 }
 
-// Each value an atom reads, by value (ruling 133).
-function byValue(atom: string, args: any[]): any[] {
-  const at = VALUE_ARGS[atom]
-  return args.map((a, i) => undefined === at || at.includes(i) ? operandOf(a) : a)
+// Whether an atom reads a value there, and not a schema.
+function asks(atom: string, i: number): boolean {
+  return 'trial' !== (sigMember(atom, i) as GroupSig).mode
 }
+
+// An argument that is no value of its slot.
+type Missed = { atom: string, i: number, arg: any }
 
 // What a cover record of rest() may hold: the condition on the whole
 // value, and the trial schemas of the keys and members it evaluates.
@@ -619,16 +620,18 @@ class ConstraintVal extends FeatureVal {
   // until unify has a ctx to resolve them through; never present on a
   // residual.
   pending?: { atom: string, args: any[] }
-  clash?: boolean
   invalid?: string
   // The parser refused a value in an argument.
   refusedArg?: boolean
   invalidWhy?: string
   overKind?: boolean
+  missed?: Missed[]
+  // The one list a neq was given is its arguments by now.
+  unpacked?: boolean
 
   // Why a must's condition stays as written, for a copy of its place to read again: it reads the place, or a kind.
   kept?: 'place' | 'data'
-  // The call as written, where a kind refused it.
+  // The call as written, where an argument refused it.
   asked?: string
   nonEmpty?: boolean
   emptyOk?: boolean
@@ -637,10 +640,10 @@ class ConstraintVal extends FeatureVal {
   sites: Map<any, Site> = new Map()
 
   constructor(
-    spec: ValSpec & { atom?: string, state?: ConstraintState },
+    spec: ValSpec & { atom?: string, state?: ConstraintState, unpacked?: boolean },
     ctx?: AontuContext
   ) {
-    super({ ...spec, peg: spec.peg ?? [] }, ctx)
+    super(spec, ctx)
 
     if (spec.state) {
       this.domain = spec.state.domain
@@ -670,7 +673,12 @@ class ConstraintVal extends FeatureVal {
       this.sites = spec.state.sites ?? this.sites
     }
     else if (spec.atom) {
-      const args = atomArgs(spec.atom, (spec.peg as any[]) ?? [])
+      const given = spec.peg as any[]
+      const band = BAND_B.includes(spec.atom)
+      const sole = ('neq' === spec.atom || band) && 1 === given.length && true !== spec.unpacked ?
+        (given[0].done ? operandOf(given[0]) : given[0]) : undefined
+      this.unpacked = true === spec.unpacked || true === sole?.isList
+      const args = true === sole?.isList ? sole.peg : given
       // The arguments, whose paths a copy moves with it, and not their list, whose spread is only checked as written.
       this.peg = args
       ; (this as any).spread = (spec.peg as any)?.[0]?.spread
@@ -682,7 +690,11 @@ class ConstraintVal extends FeatureVal {
         this.pending = { atom: spec.atom, args }
       }
       else {
-        this.fromAtom(spec.atom, byValue(spec.atom, args))
+        const reads = this.reads(spec.atom, args,
+          this.called(spec.atom, undefined === sole || sole === given[0] ? args : given))
+        if (undefined !== reads) {
+          this.fromAtom(spec.atom, reads)
+        }
       }
     }
 
@@ -697,11 +709,47 @@ class ConstraintVal extends FeatureVal {
     // pending atom is not a residual yet, and must be re-entered on
     // later passes until its arguments settle.
     if (null == this.pending) {
-      this.dc = DONE
+      // A refused one is visited once more, which reports it.
+      this.dc = undefined === this.missed ? DONE : 0
     }
     else {
       this.notdone()
     }
+  }
+
+
+  // The call as it re-reads. One list a neq unpacks, so a list in it shows both.
+  private called(atom: string, args: any[], write = asWritten): string {
+    const list = true === this.unpacked && 1 === args.length && true === args[0].isList
+    const text = args.map(write).join(',')
+    return atom + '(' + (list ? '[' + text + ']' : text) + ')'
+  }
+
+
+  funcname(): string {
+    return (this.missed as Missed[])[0].atom
+  }
+
+
+  // The arguments as the atom reads them, if each is a value of its slot.
+  // Absence is the unit of a meet, so it is asked for first.
+  private reads(atom: string, args: any[], called: string): any[] | undefined {
+    const cover = (i: number): boolean => 'rest' === atom && 0 < i
+    if (args.some((a, i) => (asks(atom, i) || cover(i)) && true === operandOf(a).isAbsent)) {
+      this.invalid = 'invalid-arg'
+      return undefined
+    }
+    const reads = args.map((a, i) => i === COUNT_SLOTS[atom] ? countReads(atom, i, a) :
+      asks(atom, i) ? slotReads(atom, i, a) :
+        cover(i) && true !== a.isNil && true !== a.isMap ? undefined : a)
+    const missed = args.map((arg, i) => ({ atom, i, arg })).filter((m) => undefined === reads[m.i])
+    if (0 === missed.length) {
+      return reads
+    }
+    this.missed = missed
+    this.invalid = namesKind(atom, missed[0].i, operandOf(missed[0].arg)) ? 'name_kind' : 'func_arg'
+    this.asked = called
+    return undefined
   }
 
 
@@ -711,6 +759,7 @@ class ConstraintVal extends FeatureVal {
       this.asked = this.canon
     }
     this.refusedArg = true
+    this.missed = undefined
     this.invalid = 'invalid-arg'
     this.pending = undefined
     this.dc = 0
@@ -723,45 +772,22 @@ class ConstraintVal extends FeatureVal {
     }
 
     if ('unique' === atom) {
-      if (0 === args.length) {
-        this.uniq = true
-        return
-      }
-      if (1 !== args.length || !stringLeaf(args[0])) {
-        return bad(namesKind('unique', 0, args[0]) ? 'name_kind' : 'invalid-arg')
-      }
-      this.uniqBy = [args[0].peg]
+      this.uniq = 0 === args.length
+      this.uniqBy = args.map((a) => a.peg)
       return
     }
 
     if ('must' === atom) {
-      if (2 !== args.length) {
-        return bad('arg')
-      }
-      if (!stringLeaf(args[1])) {
-        return bad('invalid-arg')
-      }
       // Below the top only a conflict's nil refuses: a written one stands (ruling 54).
       if (true === args[0].isNil || holdsNil(args[0], conflictNil)) {
         return bad('invalid-arg')
       }
-      // (An effectful argument is refused at construction, in the
-      // constructor: by the time this arm sees a settled `move($.b)`
-      // the move has already run.)
       this.musts = [{ v: args[0], msg: args[1] }]
       return
     }
 
     if ('nof' === atom) {
-      const arg = countArgState(args[0])
-      if (null == arg) {
-        return bad('invalid-arg')
-      }
-      const count = meetCount(countBase(), arg)
-      if (stateEmpty(count)) {
-        return bad('constraint')
-      }
-      this.nofs = [{ count, cs: canonSorted(args.slice(1)) }]
+      this.nofs = [{ count: countState(args[0]), cs: canonSorted(args.slice(1)) }]
       return
     }
 
@@ -771,24 +797,16 @@ class ConstraintVal extends FeatureVal {
     }
 
     if ('contains' === atom) {
-      const arg = 1 === args.length ? atLeastOne() : countArgState(args[1])
-      if (null == arg) {
-        return bad('invalid-arg')
-      }
-      const count = meetCount(countBase(), arg)
-      if (stateEmpty(count)) {
-        return bad('constraint')
-      }
-      this.contains = [{ c: args[0], count }]
+      this.contains = [{ c: args[0], count: 1 === args.length ? atLeastOne() : countState(args[1]) }]
       return
     }
 
     // A cover that conflicts evaluates nothing, as its condition admits
     // nothing; any other record holds only the cover keys, each a schema.
     if ('rest' === atom) {
-      const covers = args.slice(1).filter((r: any) => true !== r?.isNil)
-      if (covers.some((r: any) => true !== r?.isMap || null != r.spread?.cj ||
-        0 < r.optionalKeys.length || Object.keys(r.peg).some((k) => !COVER_KEYS.includes(k)))) {
+      const covers = args.slice(1).filter((r: any) => true !== r.isNil)
+      if (covers.some((r: any) => null != r.spread?.cj || 0 < r.optionalKeys.length ||
+        Object.keys(r.peg).some((k) => !COVER_KEYS.includes(k)))) {
         return bad('invalid-arg')
       }
       this.rests = [{ t: args[0], covers: byCanon(covers, canonRiders) }]
@@ -799,40 +817,24 @@ class ConstraintVal extends FeatureVal {
       if (0 === args.length) {
         return bad('arg')
       }
-      let domain: Domain | undefined = undefined
-      for (const a of args) {
-        const d = leafDomain(a)
-        if (null == d || (null != domain && d !== domain)) {
-          return bad('invalid-arg')
-        }
-        domain = d
+      const domain = leafDomain(args[0])
+      if (args.some((a) => leafDomain(a) !== domain)) {
+        return bad('invalid-arg')
       }
       this.domain = domain
       this.neqs = dedupSorted(domain as any, args)
       return
     }
 
-    if (1 !== args.length) {
-      return bad('arg')
-    }
     const a = args[0]
 
     if ('mulof' === atom) {
-      if (!numericLeaf(a) || scaledOfShown(a).unscaled <= 0n) {
-        return bad('invalid-arg')
-      }
       this.domain = 'number'
       this.mults = [a]
       return
     }
 
-    // `re` is the one atom whose argument is not an ORDER point: a
-    // pattern is a membership test, so it takes the string domain
-    // outright rather than inferring a domain from the argument's leaf.
     if ('re' === atom) {
-      if (!stringLeaf(a)) {
-        return bad('invalid-arg')
-      }
       const src = a.peg as string
       const [prog, why] = compilePattern(src, 'aontu')
       if (undefined === prog) {
@@ -846,9 +848,6 @@ class ConstraintVal extends FeatureVal {
 
     // A committed name or a grammar, read and checked once (ADR-105).
     if ('format' === atom) {
-      if (!stringLeaf(a)) {
-        return bad(namesKind('format', 0, a) ? 'name_kind' : 'invalid-arg')
-      }
       const src = a.peg as string
       const [f, code, why] = formatOf(src)
       if (undefined === f) {
@@ -861,26 +860,13 @@ class ConstraintVal extends FeatureVal {
     }
 
     if ('len' === atom) {
-      const arg = countArgState(a)
-      if (null == arg) {
-        return bad('invalid-arg')
-      }
-      const inner = meetCount(countBase(), arg)
-      this.count = inner
-      this.sites = true === a.isConstraint ? a.sites : this.sites
-      // `len(min(5)&max(3))` is unsatisfiable with no peer in sight, so
-      // it is refused at composition time like any other empty meet.
-      if (stateEmpty(inner)) {
-        return bad('constraint')
-      }
+      const given: any = operandOf(this.peg[0])
+      this.count = countState(a)
+      this.sites = true === given.isConstraint ? given.sites : this.sites
       return
     }
 
-    const domain = leafDomain(a)
-    if (null == domain) {
-      return bad('invalid-arg')
-    }
-    this.domain = domain
+    this.domain = leafDomain(a)
 
     const open = 'above' === atom || 'below' === atom
     const bound: Bound = { v: a, open }
@@ -944,8 +930,10 @@ class ConstraintVal extends FeatureVal {
 
 
   refuse(ctx?: AontuContext): Val {
-    const nil = makeNilErr(ctx, this.invalid, this, undefined, 'constrain',
-      null == this.invalidWhy ? undefined : { reason: this.invalidWhy })
+    const miss = this.missed?.[0]
+    const nil = undefined !== miss ? refusedAt(ctx as AontuContext, this, miss.i, miss.arg) :
+      makeNilErr(ctx, this.invalid, this, undefined, 'constrain',
+        null == this.invalidWhy ? undefined : { reason: this.invalidWhy })
     return this.overKind ? overKind(ctx as AontuContext, nil) : nil
   }
 
@@ -1033,21 +1021,29 @@ class ConstraintVal extends FeatureVal {
       // The residual the atom always meant, at this atom's site: a bound's
       // stands against the top unless it reads a choice, and another atom's
       // over written nils alone, refusing as one written does.
-      const built = new ConstraintVal({ peg: args, atom: pend.atom }, ctx)
+      const built = new ConstraintVal({ peg: args, atom: pend.atom, unpacked: this.unpacked }, ctx)
       built.path = this.path
       built.site.row = this.site.row
       built.site.col = this.site.col
       built.site.url = this.site.url
       propagateMarks(this, built)
-      const at = VALUE_ARGS[pend.atom]
-      if (null != built.invalid && readsKind(args.filter((_a, i) => undefined === at || at.includes(i)))) {
-        built.overKind = true
-        built.asked = pend.atom + '(' + pend.args.map(asWritten).join(',') + ')'
+      const bound = BOUND_ATOMS.includes(pend.atom)
+      const choice = built.peg.some((a: any, i: number) => asks(pend.atom, i) &&
+        [operandOf(a)].some((v: any) => true === v.isDisjunct || true === v.isPref))
+      if (null != built.invalid) {
+        built.overKind = readsKind(args.filter((_a, i) => asks(pend.atom, i)))
+        built.asked = true === built.overKind || undefined !== built.missed ?
+          this.called(pend.atom, pend.args) : undefined
       }
-      const choice = byValue(pend.atom, atomArgs(pend.atom, args))
-        .some((a: any) => true === a?.isDisjunct || true === a?.isPref)
-      const stands = (null == peer || (peer as any).isTop) &&
-        (BOUND_ATOMS.includes(pend.atom) ? !choice : writtenNilsOnly(args))
+      // A kind may still become a value, and a value that is no argument can't.
+      const sure = choice ? undefined : built.missed?.find((m: Missed) => settledArg(operandOf(m.arg)))
+      built.missed = undefined === sure ? built.missed : [sure]
+      const waits = bound && !choice && undefined === sure
+      const stands = (null == peer || (peer as any).isTop) && (undefined === built.missed ?
+        (bound ? !choice : writtenNilsOnly(args)) : waits && true === built.overKind)
+      if (stands) {
+        built.dc = DONE
+      }
       return rereadCall(ctx, stands ? built : built.unify(peer, ctx), args, peer, waiting, 'checks')
     }
 
@@ -1069,7 +1065,7 @@ class ConstraintVal extends FeatureVal {
     // the next pass starts from the progress this one made rather than
     // re-resolving from source. Where nothing moved it is this atom, so
     // a meet beside another waiting atom sees no progress, not a new term.
-    const built = moved ? new ConstraintVal({ peg: args, atom: pend.atom }, ctx) : this
+    const built = moved ? new ConstraintVal({ peg: args, atom: pend.atom, unpacked: this.unpacked }, ctx) : this
     const again = null == built.pending ? waiting() : built
     again.path = this.path
     again.site.row = this.site.row
@@ -1080,9 +1076,6 @@ class ConstraintVal extends FeatureVal {
     if (null == peer || (peer as any).isTop) {
       return again
     }
-    // No nil-peer arm: `unite` returns a nil operand before dispatching
-    // to any Val's unify (ts/src/unify.ts), so a nil never reaches here
-    // — and were one to, the conjunct below folds to it unchanged.
     return new ConjunctVal({ peg: [again, peer] }, ctx)
   }
 
@@ -1691,16 +1684,12 @@ class ConstraintVal extends FeatureVal {
   }
 
 
-  atomArgs(peg: any[]): any[] {
-    return atomArgs((this.pending as any).atom, peg)
-  }
-
-
   clone(ctx: AontuContext, spec?: ValSpec): Val {
     let out = (super.clone(ctx, {
       ...(spec || {}),
       peg: this.peg,
-    }) as ConstraintVal)
+      unpacked: this.unpacked,
+    } as any) as ConstraintVal)
     out.domain = this.domain
     out.kind = this.kind
     out.lo = this.lo
@@ -1732,8 +1721,9 @@ class ConstraintVal extends FeatureVal {
     }
     out.cjo = this.cjo
     out.invalid = this.invalid
-    if (true === this.refusedArg) {
-      out.refusedArg = true
+    out.refusedArg = this.refusedArg
+    out.missed = this.missed
+    if (true === this.refusedArg || undefined !== this.missed) {
       out.dc = this.dc
     }
     out.invalidWhy = this.invalidWhy
@@ -1753,9 +1743,8 @@ class ConstraintVal extends FeatureVal {
   get canon() {
     if (null != this.pending) {
       // A pending atom renders its call, a count's branches sorted.
-      const args = this.pending.args.map((a: any) => canonRiders(a))
-      return this.pending.atom + '(' + ('nof' === this.pending.atom ?
-        [...args.slice(0, 1), ...args.slice(1).sort(cmpCodePoint)] : args).join(',') + ')'
+      const { atom, args } = this.pending
+      return this.called(atom, 'nof' === atom ? [args[0], ...canonSorted(args.slice(1))] : args, canonRiders)
     }
     return this.asked ?? canonState(this)
   }
@@ -1869,12 +1858,8 @@ function containsCanon(k: ContainsAtom): string {
 
 
 function atLeastOne(): ConstraintState {
-  return {
-    domain: 'number', lo: { v: countVal(1), open: false },
-    neqs: [], res: [], musts: [], uniq: false, uniqBy: [],
-  }
+  return { ...countState(countVal(1)), hi: undefined }
 }
-
 
 // The members the trial schema admits, each settled member tried alone,
 // or undefined once the trial budget is spent.
@@ -1918,8 +1903,9 @@ function whenCanon(w: WhenAtom): string {
 
 // A count is written bare where it is one integer, as `nof(1, …)` reads.
 function countCanon(c: ConstraintState): string {
-  const point = null != c.lo && null != c.hi && !c.lo.open && !c.hi.open &&
-    0 === cmpVal('number', c.lo.v, c.hi.v)
+  const point = null != c.lo && null != c.hi && true === c.lo.v.isInteger &&
+    true === c.hi.v.isInteger && !c.lo.open && !c.hi.open &&
+    0 === cmpVal('number', c.lo.v, c.hi.v) && 0 === c.neqs.length + multsOf(c).length
   return point ? (c.lo as Bound).v.canon : canonState({ ...c, kind: undefined })
 }
 
@@ -2033,15 +2019,6 @@ const asWritten = (arg: any): string =>
 function holdsMove(v: any): boolean {
   return (true === v.isFunc && 'move' === v.funcname?.()) ||
     heldVals(v).some((c: any) => holdsMove(c))
-}
-
-
-function atomArgs(atom: string, args: any[]): any[] {
-  if (('neq' === atom || BAND_B.includes(atom)) && 1 === args.length &&
-    true === (args[0] as any)?.isList) {
-    return (args[0] as any).peg
-  }
-  return args
 }
 
 
@@ -2347,10 +2324,6 @@ function mustKey(m: MustAtom): string {
 
 
 function stateEmpty(s: ConstraintState): boolean {
-  if (s.clash) {
-    return true
-  }
-
   const d = s.domain as Domain
 
   // Empty interval, as is a lower bound the order cannot place below an upper.
@@ -2419,21 +2392,6 @@ function stateEmpty(s: ConstraintState): boolean {
 }
 
 
-function countBase(): ConstraintState {
-  return {
-    domain: 'number',
-    kind: Integer,
-    lo: { v: countVal(0), open: false },
-    neqs: [],
-    res: [],
-    musts: [],
-    // A COUNT is a number, and a number has no members to be distinct.
-    uniq: false,
-    uniqBy: [],
-  }
-}
-
-
 // A count as a Val, so the count residual can be applied by exactly the
 // same membership function as any other numeric residual.
 function countVal(n: number): any {
@@ -2444,9 +2402,7 @@ function countVal(n: number): any {
 function meetCount(a: ConstraintState, b: ConstraintState): ConstraintState {
   return {
     domain: 'number',
-    // `a` is always a countBase()-seeded residual, so its kind is
-    // always Integer — there is no kindless side to fall back from.
-    kind: a.kind,
+    kind: Integer,
     lo: tighter('number', a.lo, b.lo, true),
     hi: tighter('number', a.hi, b.hi, false),
     neqs: dedupSorted('number', [...a.neqs, ...b.neqs]),
@@ -2455,61 +2411,18 @@ function meetCount(a: ConstraintState, b: ConstraintState): ConstraintState {
     musts: [],
     uniq: false,
     uniqBy: [],
-    clash: true === a.clash || true === b.clash ||
-      (null != a.kind && null != b.kind && a.kind !== b.kind),
   }
 }
 
 
-function countArgState(arg: any): ConstraintState | undefined {
-  if (numericLeaf(arg)) {
-    return {
-      domain: 'number',
-      lo: { v: arg, open: false },
-      hi: { v: arg, open: false },
-      neqs: [], res: [], musts: [], uniq: false, uniqBy: [],
-    }
+// What a count slot read, as a state of its own.
+function countState(arg: any): ConstraintState {
+  const point: Bound = { v: arg, open: false }
+  return {
+    domain: 'number', kind: Integer, neqs: [], mults: [], res: [], musts: [], uniq: false, uniqBy: [],
+    ...(true === arg.isConstraint ? { lo: arg.lo, hi: arg.hi, neqs: arg.neqs, mults: arg.mults } :
+      { lo: point, hi: point }),
   }
-
-  if (true === arg?.isConstraint) {
-    const c = arg as ConstraintVal
-    // A pattern, a sizing atom or a string bound inside a count is not
-    // a count constraint at all, and neither is a broken one.
-    if (null != c.invalid || 0 < c.res.length || c.uniq ||
-      0 < c.uniqBy.length || null != c.count ||
-      'number' !== c.domain) {
-      return undefined
-    }
-    return {
-      domain: 'number',
-      kind: c.kind,
-      lo: c.lo,
-      hi: c.hi,
-      neqs: [...c.neqs],
-      mults: [...c.mults],
-      res: [], musts: [], uniq: false, uniqBy: [],
-    }
-  }
-
-  if (true === arg?.isScalarKind) {
-    const marker = arg.peg
-    if (Number === marker) {
-      return {
-        domain: 'number', neqs: [], res: [], musts: [],
-        uniq: false, uniqBy: [],
-      }
-    }
-    if (Integer === marker || Float === marker ||
-      BigInteger === marker || BigDecimal === marker) {
-      return {
-        domain: 'number', kind: marker, neqs: [], res: [], musts: [],
-        uniq: false, uniqBy: [],
-      }
-    }
-    return undefined
-  }
-
-  return undefined
 }
 
 
@@ -2691,11 +2604,13 @@ function nofCounts(n: NofAtom): boolean[] {
   return [...n.cs, undefined].map((_c: any, i: number) => stateAdmits(n.count, countVal(i)))
 }
 
-function pendingNof(pending?: { atom: string, args: any[] }): NofAtom | undefined {
-  const arg = 'nof' === pending?.atom && true === pending.args[0]?.done ?
-    countArgState(pending.args[0]) : undefined
-  return undefined === arg ? undefined :
-    { count: meetCount(countBase(), arg), cs: canonSorted((pending as any).args.slice(1)) }
+// A waiting nof whose count has come, or false where that is no count.
+function pendingNof(pending?: { atom: string, args: any[] }): NofAtom | false | undefined {
+  const arg = 'nof' === pending?.atom && true === pending.args[0].done ? pending.args[0] : undefined
+  const read = undefined === arg ? undefined : countReads('nof', 0, arg)
+  return undefined !== read ?
+    { count: countState(read), cs: canonSorted((pending as any).args.slice(1)) } :
+    undefined !== arg && settledArg(operandOf(arg)) ? false : undefined
 }
 
 class UniqueConstraintVal extends ConstraintVal {

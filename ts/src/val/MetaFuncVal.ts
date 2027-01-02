@@ -10,9 +10,8 @@ import {
   AontuContext,
 } from '../ctx'
 
-import { makeNilErr } from '../err'
 import { unionRecords } from '../rider'
-import { funcSig, renderSig } from '../sig'
+import { argRefusal } from '../siggate'
 
 import { FuncBaseVal } from './FuncBaseVal'
 
@@ -40,7 +39,7 @@ class MetaFuncVal extends FuncBaseVal {
   }
 
   resolve(ctx: AontuContext, args: Val[]) {
-    let out = args[0] ?? makeNilErr(ctx, 'arg', this)
+    let out = args[0]
 
     // A nil argument is returned unchanged, as deprecate() returns one.
     if (out.isNil) {
@@ -51,14 +50,7 @@ class MetaFuncVal extends FuncBaseVal {
     for (let i = 1; i < args.length; i++) {
       const record = metaRecord(args[i])
       if (undefined === record) {
-        const sig = funcSig.meta
-        return makeNilErr(ctx, 'func_arg', this, args[i], undefined, {
-          func: 'meta',
-          sig: renderSig(sig),
-          arg: 'r',
-          argn: '' + (i + 1),
-          got: args[i].canon,
-        })
+        return argRefusal(ctx, this, i, args[i])
       }
       records.push(record)
     }

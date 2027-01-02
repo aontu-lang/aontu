@@ -3798,8 +3798,8 @@ rule table, and it resolves where the language reference shows it: as
 a top-level dispatch (`a: emit($.s, %w)`) and as a body element of
 another table (`emit(.kids, %walk)`). It does not resolve when the
 `emit` that names it is itself an argument of another call:
-`b: join(emit($.s, %w), ",")` is `emit_table` -- `Cannot resolve
-value: emit([...],%w)` -- and then `aggregate_data` for the join of
+`b: join(emit($.s, %w), ",")` is `func_arg` -- ``argument 2 (`t`) was
+`%w` `` of the `emit` -- and then `func_arg` again for the join of
 that nil, in both ports, while the same table written inline in the
 same position (`c: join(emit($.s, {...}), ",")`) folds to `"a,b"`. The
 alias reaches a nested call's argument in every other case probed

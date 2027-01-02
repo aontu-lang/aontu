@@ -114,23 +114,16 @@ class CmpFuncVal extends FuncBaseVal_1.FuncBaseVal {
     }
     resolve(ctx, args) {
         const def = CMP_DEF[this.cmp];
-        // Arity is checked at parse (funcArity); args[0] can be undefined.
-        const spec = (0, operand_1.operandOf)(args[0]);
+        const spec = args[0];
         let props;
         if (undefined === spec) {
             props = new MapVal_1.MapVal({ peg: {} }, ctx);
         }
-        else if (true === spec?.isString) {
-            if (undefined === def.text) {
-                return (0, err_1.makeNilErr)(ctx, 'invalid-arg', this, spec, 'spec');
-            }
+        else if (true === spec.isString) {
             props = new MapVal_1.MapVal({ peg: { [def.text]: spec } }, ctx);
         }
-        else if (true === spec?.isMap) {
-            props = spec;
-        }
         else {
-            return (0, err_1.makeNilErr)(ctx, 'invalid-arg', this, spec, 'spec');
+            props = spec;
         }
         // An unknown prop is a silently dropped `indent` or `mode`.
         for (const key of Object.keys(props.peg)) {
@@ -163,7 +156,7 @@ class CmpFuncVal extends FuncBaseVal_1.FuncBaseVal {
         if (undefined === kids) {
             children = new ListVal_1.ListVal({ peg: [] }, ctx);
         }
-        else if (true === kids?.isList) {
+        else {
             const flat = [];
             const splice = (list) => {
                 for (const kid of list) {
@@ -197,10 +190,6 @@ class CmpFuncVal extends FuncBaseVal_1.FuncBaseVal {
                     (0, err_1.makeNilErr)(ctx, 'invalid-arg', this, bad, 'children');
             }
             children = new ListVal_1.ListVal({ peg: flat }, ctx);
-        }
-        else {
-            return true === kids?.isNil ? kids :
-                (0, err_1.makeNilErr)(ctx, 'invalid-arg', this, kids, 'children');
         }
         return this.place(cmpNode(def.cmp, props, children, ctx));
     }

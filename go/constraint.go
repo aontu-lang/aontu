@@ -45,6 +45,26 @@ type constraintRest struct {
 type constraintPending struct {
 	atom string
 	args []Val
+	// unpacked: neq's one list has given its members, and a list among them is no member.
+	unpacked bool
+}
+
+// wrote is the call over its arguments' text. A list that neq's one list holds
+// keeps both pairs of brackets, or it would read back as the list neq unpacks.
+func (p *constraintPending) wrote(args string) string {
+	if p.unpacked && "neq" == p.atom && 1 == len(p.args) {
+		if _, list := p.args[0].(*ListVal); list {
+			args = "[" + args + "]"
+		}
+	}
+	return p.atom + "(" + args + ")"
+}
+
+// unfitArg is an argument that is no value of its atom's slot, as it was driven.
+type unfitArg struct {
+	atom string
+	at   int
+	arg  Val
 }
 
 // constraintFormat is a format: the argument as written, the name a
@@ -497,11 +517,8 @@ type ConstraintVal struct {
 	// asWritten keeps the arguments before atomArgs reads them or a
 	// refusal drops them, for the walk that finds an unbound hole.
 	asWritten []Val
-	// clash records a kind disagreement inside a len() argument. That
-	// meet runs at construction, where there is no Ctx to fail through,
-	// so emptiness carries the news instead.
-	clash   bool
-	invalid string // why-code when the atom's arguments were unusable
+	invalid   string // why-code when the atom's arguments were unusable
+	unfit     *unfitArg
 	// refusedArg marks a check with a value the parser refused among its arguments.
 	refusedArg bool
 	// refusedLate keeps such a check in the place of the meet its atom has.
@@ -520,7 +537,7 @@ type ConstraintVal struct {
 	// kept: why a must's condition stays as written, for a copy of its place to read again: it reads the "place", or a
 	// kind the "data" replaces.
 	kept string
-	// asked: the call as written, where a kind refused it.
+	// asked: the call as written, where an argument refused it.
 	asked string
 	// sites is the call each part of a residual met from several was
 	// written as, so a refusal is sited at the atom that
@@ -541,20 +558,55 @@ var bandB = map[string]bool{"must": true, "nof": true, "when": true}
 // not move.
 var trialAtoms = map[string]bool{"must": true, "nof": true, "when": true, "contains": true, "rest": true}
 
-// valueArgs: where an atom reads a value among its schemas; any other atom reads only values.
-var valueArgs = map[string][]int{"unique": {0}, "must": {1}, "nof": {0}, "contains": {1}, "when": {}, "rest": {}}
+// countSlots: where an atom reads a count.
+var countSlots = map[string]int{"len": 0, "nof": 0, "contains": 1}
 
-// byValue: each value an atom reads, by value (ruling 133).
-func byValue(atom string, args []Val) []Val {
-	at, some := valueArgs[atom]
-	out := make([]Val, len(args))
-	for i, a := range args {
-		if !some || slices.Contains(at, i) {
-			a = unpref(a)
-		}
-		out[i] = a
+// asks: whether an atom reads a value there, and not a schema.
+func asks(atom string, i int) bool {
+	return ModeTrial != sigSlotAt(atom, i).Mode
+}
+
+// atomReads is one argument of an atom as the atom reads it: a value by value, a count as its state, and a
+// schema as written. A cover is a map, or a conflict, which evaluates nothing.
+func atomReads(atom string, i int, arg Val) (Val, bool) {
+	if at, counts := countSlots[atom]; counts && at == i {
+		return countReads(atom, i, arg)
 	}
-	return out
+	if asks(atom, i) {
+		return slotReads(atom, i, arg)
+	}
+	_, isMap := arg.(*MapVal)
+	return arg, !("rest" == atom && 0 < i) || arg.Nil() || isMap
+}
+
+func anyAbsent(atom string, args []Val) bool {
+	for i, a := range args {
+		if (asks(atom, i) || ("rest" == atom && 0 < i)) && isAbsent(a) {
+			return true
+		}
+	}
+	return false
+}
+
+// settledUnfit is the first settled argument that is no value of its slot,
+// or -1. What the data may still replace is none.
+func settledUnfit(atom string, args []Val) int {
+	for i, a := range args {
+		if settledValue(a) {
+			if _, fits := atomReads(atom, i, a); !fits {
+				return i
+			}
+		}
+	}
+	return -1
+}
+
+func settledValue(v Val) bool {
+	switch unpref(v).(type) {
+	case *NilVal, *ScalarVal, *MapVal, *ListVal:
+		return DONE == v.Dc() && !starWaits(v)
+	}
+	return false
 }
 
 // coverKeys are what a cover record of rest() may hold: the condition on
@@ -584,31 +636,27 @@ var constraintAtoms = map[string]bool{
 	"nof": true, "when": true, "contains": true, "rest": true, "format": true,
 }
 
-// orderableScalar reports the algebra domain of a scalar: numeric
+// orderableScalar reports the algebra domain of a scalar, or none: numeric
 // leaves and strings have an order; booleans and null do not. NaN can
 // never be constructed from source but is refused defensively.
-func orderableScalar(v Val) (sv *ScalarVal, domain string) {
-	s, ok := v.(*ScalarVal)
-	if !ok {
-		return nil, ""
-	}
+func orderableScalar(s *ScalarVal) string {
 	switch s.kind {
 	case KindInteger, KindBigInteger, KindBigDecimal:
-		return s, "number"
+		return "number"
 	case KindFloat:
 		if math.IsNaN(s.peg.(float64)) {
-			return nil, ""
+			return ""
 		}
-		return s, "number"
+		return "number"
 	case KindString:
-		return s, "string"
+		return "string"
 	case KindPath:
-		return s, "string"
+		return "string"
 	}
 	if t := typeOfKind(s.kind); nil != t {
-		return s, t.name
+		return t.name
 	}
-	return nil, ""
+	return ""
 }
 
 // typedDomain is whether a domain is a scalar type's, which orders its
@@ -664,7 +712,7 @@ func cmpConstraintVal(domain string, a, b *ScalarVal) int {
 // must be concrete orderable scalars in phase 1; reference-valued
 // arguments are phase 4 (residuation).
 func newConstraint(atom string, args []Val, sp int) *ConstraintVal {
-	return makeConstraint(atom, args, sp)
+	return makeConstraint(atom, args, sp, false)
 }
 
 // refuseArg: a refused value among the arguments refuses the check where it stands, built or waiting.
@@ -673,11 +721,23 @@ func (c *ConstraintVal) refuseArg() {
 	if nil != c.pending {
 		c.asked = c.Canon()
 	}
-	c.refusedArg, c.invalid, c.pending = true, "invalid-arg", nil
+	c.refusedArg, c.invalid, c.pending, c.unfit = true, "invalid-arg", nil, nil
 	c.dc = 0
 }
 
-func makeConstraint(atom string, args []Val, sp int) *ConstraintVal {
+// refuseUnfit: an argument that is no value of its slot refuses the check where it stands, written as call.
+func (c *ConstraintVal) refuseUnfit(call *constraintPending, i int, arg Val) *ConstraintVal {
+	c.invalid = "func_arg"
+	if namesKind(call.atom, i, unpref(arg)) {
+		c.invalid = "name_kind"
+	}
+	c.unfit, c.pending = &unfitArg{call.atom, i, arg}, nil
+	c.asked = call.wrote(askedText(call.args))
+	c.dc = 0
+	return c
+}
+
+func makeConstraint(atom string, args []Val, sp int, unpacked bool) *ConstraintVal {
 	c := &ConstraintVal{kind: KindTop, asWritten: args}
 	c.site.sp = sp
 
@@ -687,9 +747,17 @@ func makeConstraint(atom string, args []Val, sp int) *ConstraintVal {
 		return c
 	}
 
-	args = atomArgs(atom, args)
+	given := args
+	args, unpacked = atomArgs(atom, args, unpacked)
 	if bandB[atom] {
 		c.asWritten = args
+	}
+	// A list read through a preference is written as given.
+	call := &constraintPending{atom, args, unpacked}
+	if 1 == len(given) {
+		if _, list := given[0].(*ListVal); !list {
+			call = &constraintPending{atom, given, false}
+		}
 	}
 
 	if trialAtoms[atom] {
@@ -702,79 +770,57 @@ func makeConstraint(atom string, args []Val, sp int) *ConstraintVal {
 
 	for _, a := range args {
 		if DONE != a.Dc() || (trialAtoms[atom] && starWaits(a)) {
-			c.pending = &constraintPending{atom: atom, args: args}
+			c.pending = &constraintPending{atom, args, unpacked}
 			c.notdone()
 			return c
 		}
 	}
 
 	c.dc = DONE
-	args = byValue(atom, args)
+	if anyAbsent(atom, args) {
+		return bad("invalid-arg")
+	}
+	read := make([]Val, len(args))
+	for i, a := range args {
+		v, fits := atomReads(atom, i, a)
+		if !fits {
+			return c.refuseUnfit(call, i, a)
+		}
+		read[i] = v
+	}
 
 	if "unique" == atom {
-		if 0 == len(args) {
+		if 0 == len(read) {
 			c.uniq = true
 			return c
 		}
-		sv, ok := args[0].(*ScalarVal)
-		if 1 != len(args) || !ok || sv.kind != KindString {
-			c.invalid = "invalid-arg"
-			if 1 == len(args) && namesKind("unique", 0, args[0]) {
-				c.invalid = "name_kind"
-			}
-			return c
-		}
-		c.uniqBy = []string{sv.peg.(string)}
+		c.uniqBy = []string{read[0].(*ScalarVal).peg.(string)}
 		return c
 	}
 
 	if "must" == atom {
-		if 2 != len(args) { //coverage:ignore parse-time arity guarantees two; see above
-			return bad("arg")
-		}
-		msv, md := orderableScalar(args[1])
-		if nil == msv || "string" != md || KindPath == msv.kind {
-			// A message is a plain string, never a path (the TS twin's
-			// stringLeaf test is strict).
-			return bad("invalid-arg")
-		}
 		// Below the top only a conflict's nil refuses: a written one stands (ruling 54).
-		if args[0].Nil() || holdsNil(args[0], conflictNil) {
+		if read[0].Nil() || holdsNil(read[0], conflictNil) {
 			return bad("invalid-arg")
 		}
 		// (An effectful argument is refused at construction, above: by
 		// the time this arm sees a settled `move($.b)` the move has
 		// already run.)
-		c.musts = []constraintMust{{v: args[0], msg: msv}}
+		c.musts = []constraintMust{{v: read[0], msg: read[1].(*ScalarVal)}}
 		return c
 	}
 
 	if "nof" == atom {
-		arg := countArgState(args[0])
-		if nil == arg {
-			return bad("invalid-arg")
-		}
-		count := meetCount(countBase(), arg)
-		if stateEmpty(count) {
-			return bad("constraint")
-		}
-		c.nofs = []constraintNof{{count: count, cs: canonSorted(args[1:])}}
+		c.nofs = []constraintNof{{count: read[0].(*ConstraintVal), cs: canonSorted(read[1:])}}
 		return c
 	}
 
 	if "contains" == atom {
-		arg := atLeastOne()
-		if 2 == len(args) {
-			arg = countArgState(args[1])
+		count := atLeastOne()
+		if 2 == len(read) {
+			count = read[1].(*ConstraintVal)
 		}
-		if nil == arg {
-			return bad("invalid-arg")
-		}
-		count := meetCount(countBase(), arg)
-		if stateEmpty(count) {
-			return bad("constraint")
-		}
-		c.contains = []constraintContains{{c: args[0], count: count}}
+		c.contains = []constraintContains{{c: read[0], count: count}}
 		return c
 	}
 
@@ -782,41 +828,42 @@ func makeConstraint(atom string, args []Val, sp int) *ConstraintVal {
 	// nothing; any other record holds only the cover keys, each a schema.
 	if "rest" == atom {
 		covers := []Val{}
-		for _, r := range args[1:] {
+		for _, r := range read[1:] {
 			if r.Nil() {
 				continue
 			}
-			m, ok := r.(*MapVal)
-			if !ok || nil != m.spread || 0 < len(m.optional) ||
+			m := r.(*MapVal)
+			if nil != m.spread || 0 < len(m.optional) ||
 				slices.ContainsFunc(m.keys, func(k string) bool { return !slices.Contains(coverKeys, k) }) {
 				return bad("invalid-arg")
 			}
 			covers = append(covers, r)
 		}
-		c.rests = []constraintRest{{t: args[0], covers: canonUnique(covers)}}
+		c.rests = []constraintRest{{t: read[0], covers: canonUnique(covers)}}
 		return c
 	}
 
 	if "when" == atom {
-		w := constraintWhen{c: args[0], t: args[1]}
-		if 3 == len(args) {
-			w.e = args[2]
+		w := constraintWhen{c: read[0], t: read[1]}
+		if 3 == len(read) {
+			w.e = read[2]
 		}
 		c.whens = []constraintWhen{w}
 		return c
 	}
 
 	if "neq" == atom {
-		if 0 == len(args) {
+		if 0 == len(read) {
 			return bad("arg")
 		}
-		neqs := make([]*ScalarVal, 0, len(args))
+		neqs := make([]*ScalarVal, 0, len(read))
 		// The domain settles only once every argument agrees, so an
 		// invalid call leaves none behind: its canon is the TS twin's.
 		domain := ""
-		for _, a := range args {
-			sv, d := orderableScalar(a)
-			if nil == sv || ("" != domain && d != domain) {
+		for _, a := range read {
+			sv := a.(*ScalarVal)
+			d := orderableScalar(sv)
+			if "" != domain && d != domain {
 				return bad("invalid-arg")
 			}
 			domain = d
@@ -827,17 +874,9 @@ func makeConstraint(atom string, args []Val, sp int) *ConstraintVal {
 		return c
 	}
 
-	if 1 != len(args) {
-		return bad("arg")
-	}
-
 	if "mulof" == atom {
-		sv, d := orderableScalar(args[0])
-		if nil == sv || "number" != d || 0 >= scaledOfShown(sv).unscaled.Sign() {
-			return bad("invalid-arg")
-		}
 		c.domain = "number"
-		c.mults = []*ScalarVal{sv}
+		c.mults = []*ScalarVal{read[0].(*ScalarVal)}
 		return c
 	}
 
@@ -845,12 +884,7 @@ func makeConstraint(atom string, args []Val, sp int) *ConstraintVal {
 	// pattern is a membership test, so it takes the string domain
 	// outright rather than inferring a domain from the argument's leaf.
 	if "re" == atom {
-		psv, pd := orderableScalar(args[0])
-		if nil == psv || "string" != pd || KindPath == psv.kind {
-			// A pattern is text, never a path (the TS twin's stringLeaf
-			// test is strict), exactly as the must() message below.
-			return bad("invalid-arg")
-		}
+		psv := read[0].(*ScalarVal)
 		src := psv.peg.(string)
 		prog, why := compilePattern(src, "aontu")
 		if nil == prog {
@@ -865,13 +899,7 @@ func makeConstraint(atom string, args []Val, sp int) *ConstraintVal {
 
 	// A committed name or a grammar, read and checked once (ADR-105).
 	if "format" == atom {
-		psv, pd := orderableScalar(args[0])
-		if nil == psv || "string" != pd || KindPath == psv.kind {
-			if namesKind("format", 0, args[0]) {
-				return bad("name_kind")
-			}
-			return bad("invalid-arg")
-		}
+		psv := read[0].(*ScalarVal)
 		src := psv.peg.(string)
 		name, gs, code, why := formatOf(src)
 		if "" != code {
@@ -884,29 +912,16 @@ func makeConstraint(atom string, args []Val, sp int) *ConstraintVal {
 	}
 
 	if "len" == atom {
-		arg := countArgState(args[0])
-		if nil == arg {
-			return bad("invalid-arg")
-		}
-		inner := meetCount(countBase(), arg)
-		c.count = inner
+		c.count = read[0].(*ConstraintVal)
 		// Its bounds were written as calls of their own.
-		if cv, ok := args[0].(*ConstraintVal); ok {
+		if cv, ok := unpref(args[0]).(*ConstraintVal); ok {
 			c.sites = cv.sites
-		}
-		// `len(min(5)&max(3))` is unsatisfiable with no peer in sight,
-		// so it is refused at composition time like any other empty meet.
-		if stateEmpty(inner) {
-			return bad("constraint")
 		}
 		return c
 	}
 
-	sv, d := orderableScalar(args[0])
-	if nil == sv {
-		return bad("invalid-arg")
-	}
-	c.domain = d
+	sv := read[0].(*ScalarVal)
+	c.domain = orderableScalar(sv)
 
 	open := "above" == atom || "below" == atom
 	b := &constraintBound{v: sv, open: open}
@@ -980,9 +995,9 @@ func boundAtom(atom string) bool {
 	return false
 }
 
-func holdsChoice(args []Val) bool {
-	for _, a := range args {
-		if isDisjunct(a) || isPref(a) {
+func holdsChoice(atom string, args []Val) bool {
+	for i, a := range args {
+		if v := unpref(a); asks(atom, i) && (isDisjunct(v) || isPref(v)) {
 			return true
 		}
 	}
@@ -1006,7 +1021,13 @@ func askedText(args []Val) string {
 }
 
 func (c *ConstraintVal) refuse(ctx *Ctx) Val {
-	out := makeNilErrFull(ctx, c.invalid, c, nil, "constrain", c.reasonDetails())
+	var out *NilVal
+	if nil != c.unfit {
+		out = argRefusal(ctx, c.unfit.atom, c, c.unfit.at, c.unfit.arg)
+		out.path, out.site = cp(c.path), c.site
+	} else {
+		out = makeNilErrFull(ctx, c.invalid, c, nil, "constrain", c.reasonDetails())
+	}
 	out.overKind = c.overKind
 	return out
 }
@@ -1128,7 +1149,7 @@ func (c *ConstraintVal) settle(peer Val, ctx *Ctx) Val {
 		args = append(args, next)
 	}
 
-	built := makeConstraint(c.pending.atom, args, c.site.sp)
+	built := makeConstraint(c.pending.atom, args, c.site.sp, c.pending.unpacked)
 	built.path = cp(c.path)
 	built.site.spu = c.site.spu
 	built.site.url = c.site.url
@@ -1137,26 +1158,43 @@ func (c *ConstraintVal) settle(peer Val, ctx *Ctx) Val {
 
 	waiting := func() *ConstraintVal {
 		again := *c
-		again.pending = &constraintPending{atom: c.pending.atom, args: args}
+		again.pending = &constraintPending{c.pending.atom, args, c.pending.unpacked}
 		return &again
 	}
 
 	if settled {
-		at, some := valueArgs[c.pending.atom]
+		kind, nils := false, false
 		for i, a := range args {
-			built.overKind = built.overKind || ("" != built.invalid && (!some || slices.Contains(at, i)) && !given(a))
+			if asks(c.pending.atom, i) {
+				kind, nils = kind || !given(a), nils || a.Nil()
+			}
 		}
-		if built.overKind {
-			built.asked = c.pending.atom + "(" + askedText(c.pending.args) + ")"
+		built.overKind = built.overKind || ("" != built.invalid && kind && !nils)
+		if built.overKind || nil != built.unfit {
+			built.asked = c.pending.wrote(askedText(c.pending.args))
 		}
 		// A bound's residual stands against the top, but a choice in the
 		// arguments it reads is no argument; any other peer meets it. So
 		// does another atom's whose arguments hold only written nils, which
 		// refuses what it meets as one written there does.
-		bound := boundAtom(c.pending.atom)
+		members, _ := atomArgs(c.pending.atom, args, c.pending.unpacked)
+		bound, choice := boundAtom(c.pending.atom), holdsChoice(c.pending.atom, members)
+		stands := (bound && !choice) || (!bound && writtenNilsOnly(args))
+		if nil != built.unfit {
+			// A kind may still become a value, and a value that is no argument can't.
+			sure := -1
+			if !choice {
+				sure = settledUnfit(c.pending.atom, members)
+			}
+			if -1 < sure {
+				built.refuseUnfit(c.pending, sure, members[sure])
+			}
+			stands = bound && !choice && -1 == sure && built.overKind
+		}
 		var out Val = built
-		if !((nil == peer || isTop(peer)) &&
-			((bound && !holdsChoice(byValue(c.pending.atom, atomArgs(c.pending.atom, args)))) || (!bound && writtenNilsOnly(args)))) {
+		if stands && (nil == peer || isTop(peer)) {
+			built.dc = DONE
+		} else {
 			out = built.Unify(peer, ctx)
 		}
 		return rereadCall(out, args, peer, func() Val { return waiting() }, c.pending.atom)
@@ -1923,7 +1961,6 @@ func (c *ConstraintVal) cloneState() *ConstraintVal {
 		musts:   append([]constraintMust{}, c.musts...),
 		nofs:    append([]constraintNof{}, c.nofs...),
 		whens:   append([]constraintWhen{}, c.whens...),
-		clash:   c.clash,
 		invalid: c.invalid,
 	}
 	out.invalidWhy, out.overKind, out.asked = c.invalidWhy, c.overKind, c.asked
@@ -1987,7 +2024,7 @@ func (c *ConstraintVal) Canon() string {
 		if "nof" == c.pending.atom && 1 < len(as) {
 			sort.Strings(as[1:])
 		}
-		return c.pending.atom + "(" + strings.Join(as, ",") + ")"
+		return c.pending.wrote(strings.Join(as, ","))
 	}
 	if "" != c.asked {
 		return c.asked
@@ -2076,13 +2113,19 @@ func (c *ConstraintVal) Gen(ctx *Ctx) (any, error) {
 	return nil, residueErr(ctx, c, "no_gen")
 }
 
-func atomArgs(atom string, args []Val) []Val {
-	if ("neq" == atom || bandB[atom]) && 1 == len(args) {
-		if lv, ok := args[0].(*ListVal); ok {
-			return lv.peg
+// atomArgs unpacks the one list neq may be given and a Band B atom is parsed
+// with, once, and says whether it has.
+func atomArgs(atom string, args []Val, unpacked bool) ([]Val, bool) {
+	if !unpacked && ("neq" == atom || bandB[atom]) && 1 == len(args) {
+		sole := args[0]
+		if DONE == sole.Dc() {
+			sole = unpref(sole)
+		}
+		if lv, ok := sole.(*ListVal); ok {
+			return lv.peg, true
 		}
 	}
-	return args
+	return args, unpacked
 }
 
 func canonSorted(vals []Val) []Val {
@@ -2185,6 +2228,7 @@ func containsCanon(k constraintContains) string {
 func atLeastOne() *ConstraintVal {
 	out := &ConstraintVal{
 		domain: "number",
+		kind:   KindInteger,
 		lo:     &constraintBound{v: countVal(1), open: false},
 	}
 	out.dc = DONE
@@ -2280,7 +2324,8 @@ func mergeNofs(nofs []constraintNof) []constraintNof {
 // reads.
 func countCanon(c *ConstraintVal) string {
 	if nil != c.lo && nil != c.hi && !c.lo.open && !c.hi.open &&
-		0 == cmpNumeric(c.lo.v, c.hi.v) {
+		KindInteger == c.lo.v.kind && KindInteger == c.hi.v.kind &&
+		0 == cmpNumeric(c.lo.v, c.hi.v) && 0 == len(c.neqs)+len(c.mults) {
 		return c.lo.v.Canon()
 	}
 	k := c.cloneState()
@@ -2309,16 +2354,16 @@ func nofCounts(n constraintNof) []bool {
 }
 
 // pendingNof is a count still waiting on its branches, as the count it
-// will be, where the count itself has settled.
-func pendingNof(p *constraintPending) (constraintNof, bool) {
+// will be, where the count itself has settled; unfit where that is no count.
+func pendingNof(p *constraintPending) (n constraintNof, ok, unfit bool) {
 	if nil == p || "nof" != p.atom || DONE != p.args[0].Dc() {
-		return constraintNof{}, false
+		return n, false, false
 	}
-	arg := countArgState(p.args[0])
-	if nil == arg {
-		return constraintNof{}, false
+	count, fits := countReads("nof", 0, p.args[0])
+	if !fits {
+		return n, false, settledValue(p.args[0])
 	}
-	return constraintNof{count: meetCount(countBase(), arg), cs: canonSorted(p.args[1:])}, true
+	return constraintNof{count: count, cs: canonSorted(p.args[1:])}, true, false
 }
 
 // coverArg settles a cover record of rest() member by member, each a
@@ -2668,8 +2713,8 @@ func stateAdmits(s *ConstraintVal, peer *ScalarVal) bool {
 // an excluded value, a divisor or a pattern's key; nil with true where
 // its domain or kind does; false where nothing does.
 func stateRefuser(s *ConstraintVal, peer *ScalarVal) (any, bool) {
-	sv, d := orderableScalar(peer)
-	if nil == sv {
+	d := orderableScalar(peer)
+	if "" == d {
 		// A sizing atom reads no boolean or null, which have no order,
 		// length or members; a Band B check reads anything.
 		return nil, !("" == s.domain && nil == s.count && !s.uniq && 0 == len(s.uniqBy))
@@ -2711,10 +2756,6 @@ func stateRefuser(s *ConstraintVal, peer *ScalarVal) (any, bool) {
 }
 
 func stateEmpty(s *ConstraintVal) bool {
-	if s.clash {
-		return true
-	}
-
 	d := s.domain
 
 	// Empty interval, as is a lower bound the order cannot place below an upper.
@@ -2777,14 +2818,6 @@ func stateEmpty(s *ConstraintVal) bool {
 	return false
 }
 
-func countBase() *ConstraintVal {
-	return &ConstraintVal{
-		domain: "number",
-		kind:   KindInteger,
-		lo:     &constraintBound{v: countVal(0), open: false},
-	}
-}
-
 // countVal renders a count as a Val, so the count residual can be
 // applied by exactly the same membership function as any other numeric
 // residual.
@@ -2793,68 +2826,25 @@ func countVal(n int) *ScalarVal {
 }
 
 func meetCount(a, b *ConstraintVal) *ConstraintVal {
-	kind := a.kind
 	out := &ConstraintVal{
 		domain: "number",
-		kind:   kind,
+		kind:   KindInteger,
 		lo:     tighterBound("number", a.lo, b.lo, true),
 		hi:     tighterBound("number", a.hi, b.hi, false),
 		neqs: dedupSortedNeqs("number",
 			append(append([]*ScalarVal{}, a.neqs...), b.neqs...)),
 		mults: dedupMults(append(append([]*ScalarVal{}, a.mults...), b.mults...)),
-		clash: a.clash || b.clash ||
-			(KindTop != a.kind && KindTop != b.kind && a.kind != b.kind),
 	}
 	out.dc = DONE
 	return out
 }
 
-func countArgState(arg Val) *ConstraintVal {
-	if sv, d := orderableScalar(arg); nil != sv && "number" == d {
-		out := &ConstraintVal{
-			domain: "number",
-			lo:     &constraintBound{v: sv, open: false},
-			hi:     &constraintBound{v: sv, open: false},
-		}
-		out.dc = DONE
-		return out
-	}
-
-	if cv, ok := arg.(*ConstraintVal); ok {
-		// A pattern, a sizing atom or a string bound inside a count is
-		// not a count constraint at all, and neither is a broken one.
-		if "" != cv.invalid || 0 < len(cv.res) || cv.uniq ||
-			0 < len(cv.uniqBy) || nil != cv.count ||
-			"number" != cv.domain {
-			return nil
-		}
-		out := &ConstraintVal{
-			domain: "number",
-			kind:   cv.kind,
-			lo:     cv.lo,
-			hi:     cv.hi,
-			neqs:   append([]*ScalarVal{}, cv.neqs...),
-			mults:  append([]*ScalarVal{}, cv.mults...),
-		}
-		out.dc = DONE
-		return out
-	}
-
-	if kv, ok := arg.(*ScalarKindVal); ok {
-		switch kv.kind {
-		case KindNumber:
-			out := &ConstraintVal{domain: "number"}
-			out.dc = DONE
-			return out
-		case KindInteger, KindFloat, KindBigInteger, KindBigDecimal:
-			out := &ConstraintVal{domain: "number", kind: kv.kind}
-			out.dc = DONE
-			return out
-		}
-		return nil
-	}
-
-	return nil
+// countIs is the count that is exactly n.
+func countIs(n *ScalarVal) *ConstraintVal {
+	b := &constraintBound{v: n}
+	out := &ConstraintVal{domain: "number", kind: KindInteger, lo: b, hi: b}
+	out.dc = DONE
+	return out
 }
 
 func containerSettled(bag Val) bool {

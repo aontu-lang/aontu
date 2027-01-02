@@ -9,6 +9,7 @@ exports.sameMembers = sameMembers;
 exports.feeding = feeding;
 exports.offKind = offKind;
 const type_1 = require("../type");
+const site_1 = require("../site");
 const unify_1 = require("../unify");
 const utility_1 = require("../utility");
 const err_1 = require("../err");
@@ -167,7 +168,7 @@ function wrapSettled(args, waits) {
 }
 // An outer seal reaches the container once the wrappers inside resolve.
 function openWrap(ctx, v, waits) {
-    return wrapsBag(v, waits) ? v.resolve(ctx, [openWrap(ctx, v.peg[0], waits), ...v.peg.slice(1)]) : v;
+    return wrapsBag(v, waits) ? v.answer(ctx, [openWrap(ctx, v.peg[0], waits), ...v.peg.slice(1)]) : v;
 }
 // A member under a call whose data is being driven is its input, not its output.
 function feeding(ctx, path) {
@@ -194,12 +195,6 @@ class FuncBaseVal extends FeatureVal_1.FeatureVal {
         this.chooses = false;
         // copy() took the call, so what it makes is a copy.
         this.copyMade = false;
-    }
-    validateArgs(args, min) {
-        if (min < args.length) {
-            throw new err_1.AontuError('The ' + this.funcname() + ' function needs at least ' +
-                min + ' argument' + (1 === min ? '' : 's') + '.');
-        }
     }
     make(ctx, spec) {
         return this.chooses ? new this.constructor(spec, ctx) :
@@ -291,6 +286,8 @@ class FuncBaseVal extends FeatureVal_1.FeatureVal {
             && peer.funcname() === this.funcname()
             && peer.path.join('.') === this.path.join('.')
             && peer.canon === this.canon) {
+            // Two of the same call are one, sited where the first was written.
+            this.site = new site_1.Site(peer);
             return this;
         }
         const out = new ConjunctVal_1.ConjunctVal({ peg: [this, peer] }, ctx);
@@ -352,8 +349,6 @@ class FuncBaseVal extends FeatureVal_1.FeatureVal {
                 through ||= waits;
                 if ((pegdone || (through && wrapSettled(newpeg, waits))) &&
                     (undefined !== gone || !this.deferResolve(ctx, newpeg))) {
-                    // The signature gate (sketch/SIGNATURES.0.md): the driven arguments against the declared
-                    // signature, before the builtin's own logic sees them.
                     if (through) {
                         newpeg = [openWrap(ctx, newpeg[0], waits), ...newpeg.slice(1)];
                     }
@@ -361,7 +356,7 @@ class FuncBaseVal extends FeatureVal_1.FeatureVal {
                     const keyed = !newpeg.some((a) => a.isNil) &&
                         newpeg.some((a) => (0, unify_1.holds)(a, unify_1.unplaced));
                     let made = gone ?? (keyed ? waiting(ctx) :
-                        (0, siggate_1.sigRefuse)(ctx, this, newpeg) ?? this.resolve(ctx, newpeg));
+                        this.answer(ctx, newpeg));
                     // A call that finds as it's made that it still has to wait answers itself.
                     if (made === this) {
                         (0, utility_1.explainClose)(te, this);
@@ -457,6 +452,11 @@ class FuncBaseVal extends FeatureVal_1.FeatureVal {
     }
     prepare(_ctx, args) {
         return args;
+    }
+    // The one way into `resolve`, which is handed the arguments as read.
+    answer(ctx, args) {
+        const read = (0, siggate_1.sigArgs)(ctx, this, args);
+        return read.refused ?? this.resolve(ctx, read.args);
     }
     argReady(arg) {
         return arg.done;

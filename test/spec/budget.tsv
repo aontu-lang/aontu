@@ -331,7 +331,7 @@ budget-depth-self-read-as-a-generators-template	errc	x: pack({&: $.x, c: 1, b: {
 budget-depth-self-read-in-a-checks-argument	errc	x: (*1 | 2) & must(filter({b: $.x}, string), "m")	empty
 budget-depth-self-read-in-a-checks-argument-holds	gens	x: ((*[number] | {b: 3}) & must(filter({c: boolean, b: maybe($.x)}, (string & must("a", "m"))), "m"))	{"x":{"b":3}}
 budget-depth-self-read-through-three-generators	errc	x: each({c: pack({&: pack({&: 1, c: boolean, a?: string, b: string}, _), a: type(integer), c: $.x, b: $.x.a}, _)}, _)	no_scalar_unify
-budget-depth-self-read-in-a-generators-data	errc	x: pack({&: $.x, c: [pack($.x.c, {a: _})], b: {b: [3, "a"], c: maybe($.x)}}, {a: _})	pack_data
+budget-depth-self-read-in-a-generators-data	errc	x: pack({&: $.x, c: [pack($.x.c, {a: _})], b: {b: [3, "a"], c: maybe($.x)}}, {a: _})	func_arg
 
 # A link through a call, an operation or a check, or one beside a kind, takes a pass as a plain one does. Written
 # first to last, each link reads what the pass has made, and any number fit.

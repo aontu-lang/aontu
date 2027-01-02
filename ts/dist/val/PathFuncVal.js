@@ -94,20 +94,18 @@ class PathFuncVal extends FuncBaseVal_1.FuncBaseVal {
             return out;
         }
         const arg = args[0];
+        // A nil here is the capture's own refusal.
         if (true === arg.isPath || true === arg.isNil) {
             return arg;
         }
         // The COMPUTED argument, driven by the loop above: a string
         // converts by the address grammar, exactly as a literal does at
-        // capture; anything else was never a path expression.
-        if (true === arg.isScalar && 'string' === typeof arg.peg && true !== arg.isTyped) {
-            const spelling = (0, PathVal_1.textAddress)(arg.peg);
-            if (undefined === (0, PathVal_1.parseAddress)(spelling)) {
-                return (0, err_1.makeNilErr)(ctx, 'path_address', this, arg);
-            }
-            return new PathVal_1.PathVal({ peg: spelling }, ctx);
+        // capture.
+        const spelling = (0, PathVal_1.textAddress)(arg.peg);
+        if (undefined === (0, PathVal_1.parseAddress)(spelling)) {
+            return (0, err_1.makeNilErr)(ctx, 'path_address', this, arg);
         }
-        return (0, err_1.makeNilErr)(ctx, 'invalid-arg', this);
+        return new PathVal_1.PathVal({ peg: spelling }, ctx);
     }
 } /* node:coverage ignore next 6 */
 exports.PathFuncVal = PathFuncVal;

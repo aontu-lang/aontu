@@ -2,7 +2,6 @@
 /* Copyright (c) 2025 Richard Rodger, MIT License */
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.EachFuncVal = void 0;
-const err_1 = require("../err");
 const ListVal_1 = require("./ListVal");
 const FuncBaseVal_1 = require("./FuncBaseVal");
 const Val_1 = require("./Val");
@@ -33,10 +32,7 @@ class EachFuncVal extends FuncBaseVal_1.FuncBaseVal {
         return super.unify(peer, ctx);
     }
     resolve(ctx, args) {
-        const vals = (0, members_1.memberVals)(args?.[0], ctx);
-        if (undefined === vals) {
-            return (0, err_1.makeNilErr)(ctx, 'each_data', this);
-        }
+        const vals = (0, members_1.memberVals)(args[0], ctx);
         // Arity is checked at parse (funcArity), so the template is here.
         const tmpl = args[1];
         const peg = [];

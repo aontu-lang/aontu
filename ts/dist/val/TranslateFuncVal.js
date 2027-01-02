@@ -6,7 +6,6 @@ exports.expandSet = expandSet;
 const err_1 = require("../err");
 const StringVal_1 = require("./StringVal");
 const FuncBaseVal_1 = require("./FuncBaseVal");
-const operand_1 = require("./operand");
 // A set with its ranges expanded, or undefined when a range descends.
 // `-` first or last is a literal.
 function expandSet(set) {
@@ -49,25 +48,14 @@ class TranslateFuncVal extends FuncBaseVal_1.FuncBaseVal {
     }
     resolve(ctx, args) {
         // Arity is checked at parse (funcArity), so a body guard is dead.
-        const src = (0, operand_1.textOf)(args[0]);
-        if (undefined === src) {
-            return (0, err_1.makeNilErr)(ctx, 'invalid-arg', this, args[0], 'src');
-        }
-        const fromText = (0, operand_1.textOf)(args[1]);
-        if (undefined === fromText) {
-            return (0, err_1.makeNilErr)(ctx, 'invalid-arg', this, args[1], 'from');
-        }
-        const from = expandSet(fromText);
+        const src = args[0].peg;
+        const from = expandSet(args[1].peg);
         if (undefined === from) {
             return (0, err_1.makeNilErr)(ctx, 'invalid-arg', this, args[1], 'from');
         }
         let to = [];
         if (3 === args.length) {
-            const toText = (0, operand_1.textOf)(args[2]);
-            if (undefined === toText) {
-                return (0, err_1.makeNilErr)(ctx, 'invalid-arg', this, args[2], 'to');
-            }
-            const expanded = expandSet(toText);
+            const expanded = expandSet(args[2].peg);
             if (undefined === expanded) {
                 return (0, err_1.makeNilErr)(ctx, 'invalid-arg', this, args[2], 'to');
             }

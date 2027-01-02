@@ -43,12 +43,13 @@ unique-by-key-string-domain-empty	errc	a:min("a")&unique("k")	constraint
 unique-by-key-pattern-domain-empty	errc	a:re("^a")&unique(k)	constraint
 constraint-map-domain	errc	a:min(2) a:{x:1}	constraint
 #
-# length's own emptiness reuses the numeric algebra: len(c) is empty iff
-# c & integer & min(0) is.
+# A count is an integer that is at least 0, or bounds that leave one.
+# Bounds that leave none are refused at the call, and bounds that
+# conflict with each other are reported as that conflict.
 length-empty	errc	a:len(min(5)&max(3)) a:[1]	constraint
-length-negative-empty	errc	a:len(max(-1)) a:[]	constraint
+length-negative-refused	errc	a:len(max(-1)) a:[]	func_arg
 length-conflict	errc	a:len(2)&len(3) a:[1,2]	constraint
-length-float-kind-empty	errc	a:len(float) a:[1,2]	constraint
+length-float-kind-refused	errc	a:len(float) a:[1,2]	func_arg
 #
 # `len(c1) & len(c2)` is `len(c1 & c2)`.
 length-meet	gen	a:len(min(2))&len(max(4)) a:[1,2,3]	{"a":[1,2,3]}
@@ -69,8 +70,8 @@ length-unique-canon-order	canon	a:unique()&len(3)	{"a":len(integer&min(3)&max(3)
 #
 # A settled argument of the wrong shape is refused. An UNSETTLED one
 # residuates instead (G1 phase 4) -- see the reference rows below.
-length-arg-string	errc	a:len("x") a:[1]	invalid-arg
-length-arg-boolean	errc	a:len(true) a:[1]	invalid-arg
+length-arg-string	errc	a:len("x") a:[1]	func_arg
+length-arg-boolean	errc	a:len(true) a:[1]	func_arg
 # G1 phase 4 REVERSED this pair. A reference argument no longer refuses:
 # it residuates, settles, and the count is then checked like any other.
 length-arg-ref	gen	a:len($.z) a:[1,2,3]\nz:3	{"a":[1,2,3],"z":3}
@@ -79,9 +80,9 @@ length-arity	errc	a:len()	func_arity
 # unique's ONE argument is a PROJECTOR (the review's finding I): the
 # arity was reserved for it and is now spent. `unique(port)` says no
 # two members share a `port`, so the arity error moves to TWO
-# arguments and a non-string argument is an invalid one.
+# arguments and a non-string argument is refused as `func_arg`.
 unique-arity	errc	a:unique(p,q)	func_arity
-unique-arg-not-a-key	errc	a:unique(1) a:[1,2]	invalid-arg
+unique-arg-not-a-key	errc	a:unique(1) a:[1,2]	func_arg
 unique-by-key-holds	canon	a:unique(p) a:[{p:1},{p:2}]	{"a":[{"p":1},{"p":2}]&unique("p")}
 unique-by-key-duplicate	errc	a:unique(p) a:[{p:1},{p:1}]	constraint
 unique-by-key-missing	errc	a:unique(p) a:[{p:1},{q:1}]	constraint
@@ -165,16 +166,58 @@ unique-op-peer	errc	a:unique() a:1+1	constraint
 #
 # A count argument must be an integer-domain constraint: a string bound,
 # a pattern, a sizing atom or a non-numeric kind is not one.
-length-arg-string-bound	errc	a:len(min("x")) a:[1]	invalid-arg
-length-arg-pattern	errc	a:len(re("^a")) a:[1]	invalid-arg
-length-arg-unique	errc	a:len(unique()) a:[1]	invalid-arg
-length-arg-length	errc	a:len(len(2)) a:[1]	invalid-arg
-length-arg-string-kind	errc	a:len(string) a:[1]	invalid-arg
-length-arg-boolean-kind	errc	a:len(boolean) a:[1]	invalid-arg
+length-arg-string-bound	errc	a:len(min("x")) a:[1]	func_arg
+length-arg-pattern	errc	a:len(re("^a")) a:[1]	func_arg
+length-arg-unique	errc	a:len(unique()) a:[1]	func_arg
+length-arg-length	errc	a:len(len(2)) a:[1]	func_arg
+length-arg-string-kind	errc	a:len(string) a:[1]	func_arg
+length-arg-boolean-kind	errc	a:len(boolean) a:[1]	func_arg
 # ... and a conjunct argument settles BEFORE the count reads it, so a
 # contradiction inside it is reported where it actually is.
 length-arg-conjunct	gen	a:len(integer&min(2)) a:[1,2,3]	{"a":[1,2,3]}
 length-arg-conjunct-bad	errc	a:len(integer&string) a:[1]	scalar-type
+#
+# The refusal stands wherever the call does, and its text is the call as
+# written. A choice drops the arm that holds it.
+length-negative	errc	x: len(-1)	func_arg
+length-negative-message	err	x: len(-1)	Cannot unify value: len(-1) with value: -1
+length-negative-in-a-list	errc	x: [len(-1)]	func_arg
+length-negative-under-an-optional-key	errc	x?: len(-1)	func_arg
+length-negative-in-a-type	errc	x: type({a: len(-1)})	func_arg
+length-negative-in-hide	errc	x: hide(len(-1))	func_arg
+length-negative-in-a-name-not-used	errc	%T = len(-1)\nz: 1	func_arg
+length-negative-in-maybe	errc	x: maybe(len(-1))	func_arg
+length-negative-in-close	errc	x: close({a: len(-1)})	func_arg
+length-negative-in-copy	errc	x: copy(len(-1))	func_arg
+length-negative-in-pref	errc	x: pref(len(-1))	func_arg
+length-negative-met	errc	x: len(-1) & "abc"	func_arg
+length-negative-met-from-the-left	errc	x: "abc" & len(-1)	func_arg
+length-negative-beside-nil	errc	x: len(-1) & nil	func_arg
+length-negative-after-nil	errc	x: nil & len(-1)	func_arg
+length-negative-arm-dropped	gens	x: len(-1) | 5	{"x":5}
+# A `&:` template is read where a member meets it, as it is for `range(-2)`.
+length-negative-in-a-template-no-member-meets	gens	t: {&: len(-1)}\nk: 1	{"k":1,"t":{}}
+length-negative-in-a-template-a-member-meets	errc	t: {&: len(-1), a: "x"}	func_arg
+#
+# A count is an integer as written: a float or an exact leaf equal to one
+# is refused.
+length-fraction	errc	x: len(2.5)	func_arg
+length-whole-float	errc	x: len(2.0) & "ab"	func_arg
+length-big-integer	errc	x: len(0d2) & "ab"	func_arg
+length-lower-bound	gens	x: len(min(2)) & "ab"	{"x":"ab"}
+length-negative-lower-bound	gens	x: len(min(-5)) & "ab"	{"x":"ab"}
+length-negative-lower-bound-canon	canon	x: len(min(-5))	{"x":len(integer&min(0))}
+#
+# So is a count a path or a call brings, a lone default by its value. A
+# path to another kind waits, and an integer kind is any count.
+length-negative-by-a-path	errc	lo: -1\nx: len($.lo)	func_arg
+length-whole-float-by-a-path	errc	lo: 2.0\nx: len($.lo) & "ab"	func_arg
+length-negative-default-by-a-path	errc	n: *-1\nx: len($.n)	func_arg
+length-negative-by-a-call	errc	x: len(add(1, -2))	func_arg
+length-string-kind-by-a-path-waits	errc	n: string\nx: len($.n)	mapval_no_gen
+length-string-kind-by-a-path-waits-canon	canon	n: string\nx: len($.n)	{"n":string,"x":len($.n)}
+length-integer-kind-by-a-path	errc	lo: integer\nx: len($.lo)	mapval_no_gen
+length-integer-kind-by-a-path-canon	canon	lo: integer\nx: len($.lo)	{"lo":integer,"x":len(integer&min(0))}
 #
 # A JSON null is a member like any other: it generates, so it counts,
 # and two of them are not distinct.
@@ -196,8 +239,8 @@ length-drops-empty-optional-list	gen	a:len(1) a:{x:1,y?:[]}	{"a":{"x":1}}
 #
 # `unique`'s projector reads a term whose arms all hold one value as
 # that value, a lone default among them, and a choice whose arms differ
-# is `invalid-arg` (ruling 133, #1173).
+# is refused as `func_arg`.
 unique-projector-default	gen	p: *"n"\nx: [{n: 1}, {n: 2}] & unique($.p)	{"p":"n","x":[{"n":1},{"n":2}]}
 unique-projector-default-written	gen	x: [{n: 1}, {n: 2}] & unique(*"n")	{"x":[{"n":1},{"n":2}]}
 unique-projector-default-refuses	errc	p: *"n"\nx: [{n: 1}, {n: 1}] & unique($.p)	constraint
-unique-projector-choice	errc	p: *"n" | string\nx: [{n: 1}, {n: 2}] & unique($.p)	invalid-arg
+unique-projector-choice	errc	p: *"n" | string\nx: [{n: 1}, {n: 2}] & unique($.p)	func_arg

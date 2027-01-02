@@ -591,7 +591,6 @@ describe('coverage2-vals', () => {
   test('funcbase-and-named-funcs', () => {
     const ctx = makeCtx()
     const kf = new KeyFuncVal({ peg: [] })
-    Assert.throws(() => kf.validateArgs([top(), top()] as any, 1), AontuError)
     Assert.equal(kf.gen(ctx), undefined)
     Assert.ok(kf.make(ctx, { peg: [] }) instanceof KeyFuncVal)
     Assert.ok(new IndexFuncVal({ peg: [] }).make(ctx, { peg: [] }) instanceof IndexFuncVal)

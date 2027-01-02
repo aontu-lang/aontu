@@ -148,7 +148,7 @@ key-behind-an-element-that-stands	gens	x: [maybe($.d), {i: key()}]\nd: 4	{"d":4,
 key-behind-an-element-decided-late	gens	x: [maybe($.a.0), {i: key()}]\na: each([1], {j: 1})	{"a":[{"j":1}],"x":[{"j":1},{"i":"1"}]}
 key-behind-a-hidden-element	gens	x: [hide(1), {i: key()}]	{"x":[{"i":"0"}]}
 key-in-a-list-in-a-list-behind-absent-elements	gens	x: [maybe($.z), [maybe($.z), {i: key(), j: key(2)}]]	{"x":[[{"i":"0","j":"0"}]]}
-key-of-a-bad-level-behind-an-absent-element	errc	x: [maybe($.z), {i: key("a")}]	key_level
+key-of-a-bad-level-behind-an-absent-element	errc	x: [maybe($.z), {i: key("a")}]	func_arg
 
 # An element whose mark is made with the list, or by what a call chooses, holds no position either.
 key-behind-an-element-hidden-in-an-each	gens	x: each([1], [hide("h"), key(0)])	{"x":[["0"]]}

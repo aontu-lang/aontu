@@ -15,7 +15,6 @@ import { SCALAR_TYPES, article, readScalar } from '../scalartype'
 import type { ScalarType } from '../scalartype'
 
 import { FuncBaseVal } from './FuncBaseVal'
-import { operandOf } from './operand'
 import { ScalarKindVal } from './ScalarKindVal'
 import { TypedVal } from './TypedVal'
 
@@ -47,22 +46,13 @@ class TypedFuncVal extends FuncBaseVal {
     if (0 === args.length) {
       return this.place(new ScalarKindVal({ peg: this.stype }, ctx))
     }
-    const arg: any = operandOf(args[0])
-    const name: any = operandOf(args[1])
-    if (true === arg.isNil || true === name?.isNil) {
-      return true === arg.isNil ? arg : name
-    }
-    if (undefined !== name && true !== name.isString) {
-      return makeNilErr(ctx, 'invalid-arg', this)
-    }
+    const arg: any = args[0]
+    const name: any = args[1]
     if (undefined !== name && !(this.stype.encodings as string[]).includes(name.peg)) {
       return makeNilErr(ctx, 'encode_name', this)
     }
-    if (true === arg.isTyped && this.stype === arg.kind) {
+    if (true === arg.isTyped) {
       return arg
-    }
-    if (true !== arg.isString) {
-      return makeNilErr(ctx, 'invalid-arg', this)
     }
     const [text, why] = readScalar(this.stype, arg.peg, name?.peg)
     return this.place(undefined === text ?

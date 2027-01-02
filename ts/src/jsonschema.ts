@@ -473,7 +473,10 @@ function fromConstraint(ctx: Ctx, path: string[], c: any, bag?: 'map' | 'list' |
     }
   }
 
-  for (const n of undefined === waiting ? c.nofs : [...c.nofs, waiting]) {
+  if (false === waiting) {
+    extra.push(false)
+  }
+  for (const n of undefined === waiting || false === waiting ? c.nofs : [...c.nofs, waiting]) {
     const branches = (): any[] => n.cs.map((b: any) =>
       true === b.isNil ? false : fromVal(ctx, path, b))
     const counts: boolean[] = nofCounts(n)
@@ -1216,7 +1219,7 @@ function fromValInner(ctx: Ctx, path: string[], v: any): any {
 
   // A rider held over a residual value carries what its resolve would attach.
   if (true === v.isMetaFunc || true === v.isDeprecateFunc) {
-    const carrier: any = v.resolve(scratch().ctx({ collect: true }), [top(), ...v.peg.slice(1)])
+    const carrier: any = v.answer(scratch().ctx({ collect: true }), [top(), ...v.peg.slice(1)])
     if (true !== carrier.isNil) {
       return withRiders(fromVal(ctx, path, v.peg[0]), carrier)
     }

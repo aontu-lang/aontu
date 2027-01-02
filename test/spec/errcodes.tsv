@@ -159,11 +159,18 @@ lossy_integer_literal	errcode	conflict	0.51.0
 arg	errcode	conflict	0.51.0
 invalid-arg	errcode	conflict	0.51.0
 # THE SIGNATURE GATE (sketch/SIGNATURES.0.md): a driven argument
-# that does not fit the declared signature -- a wrong-kinded scalar, a
-# container or a kind marker in a value slot whose type is scalar-kind
-# words. The hint renders the signature line and names the argument.
+# that does not unify with the value its slot declares -- a scalar of
+# another kind or outside a declared bound, a container, or a kind
+# written in place of a value. The hint renders the signature line and
+# names the argument.
 # Class conflict for invalid-arg's reason: the VALUE is what is wrong,
 # where func_arity's parse class says the CALL is.
+#
+# `aggregate_data`, `each_data`, `filter_data`, `emit_data`,
+# `emit_table`, `pack_data` and `parse_arg` are RETIRED and UNRAISABLE:
+# each reported an argument of the wrong kind, which the gate now
+# refuses as `func_arg` before the function runs. Their rows stay
+# because this registry is append-only.
 func_arg	errcode	conflict	0.55.0
 no_first_arg	errcode	conflict	0.51.0
 key_level	errcode	conflict	0.51.0
@@ -317,9 +324,10 @@ relation_cycle	errcode	conflict	0.53.0
 relation_inverse_missing	errcode	conflict	0.53.0
 # THE GENERATION COMBINATORS (G8 phase 1, `pack` and `each`). Three
 # codes, all class `parse`: what is wrong is the CALL as the author
-# wrote it, and no later pass repairs it. `pack_data`/`each_data` is
+# wrote it, and no later pass repairs it. `pack_data`/`each_data` was
 # data with no children to generate from — a scalar, a kind, a
-# residual. `pack_key` is a packed list element that is not a string:
+# residual — and is RETIRED: see `func_arg`. `pack_key` is a packed
+# list element that is not a string:
 # the elements of a packed list ARE the generated keys, and a key is a
 # name. Keying by position instead would churn every generated child
 # the moment the list was reordered, which is the Terraform `count`
@@ -328,16 +336,17 @@ relation_inverse_missing	errcode	conflict	0.53.0
 # `each_data` KEEPS its released meaning across two renames. The
 # meet-only `each` that first raised it was retired and
 # `form` took over the list generator; `form` was then renamed back to
-# `each`, so the code names its function again and the
-# condition it reports — a first argument with no children — never
-# changed. `form_data`, which `form` raised in between, is the retired
-# one; see RENDER P6 below.
+# `each`, so the code named its function again and the
+# condition it reported — a first argument with no children — never
+# changed. `form_data`, which `form` raised in between, was retired
+# first; see RENDER P6 below.
 pack_data	errcode	parse	0.53.0
 pack_key	errcode	parse	0.53.0
 each_data	errcode	parse	0.53.0
-# SELECTION (G8 phase 2, `filter` and `match`). `filter_data` is class
-# `parse` for the same reason `pack_data` is: the CALL names something
-# with no children to select from. `match_none` is class `conflict` --
+# SELECTION (G8 phase 2, `filter` and `match`). `filter_data`, RETIRED
+# as `pack_data` is, is class `parse` for the same reason: the CALL
+# named something with no children to select from. `match_none` is
+# class `conflict` --
 # the value and every pattern written for it disagreed, which is an
 # ordinary failed meet, reported once for the whole form and naming
 # the patterns that were tried.
@@ -355,7 +364,7 @@ match_none	errcode	conflict	0.53.0
 # the subset `re()` takes, and `rep_sub` a substitution naming a group
 # the pattern has not got -- expanding it to nothing would write a file
 # with a hole in it and say nothing. `split_sep` is a separator that is
-# neither a literal string nor an `re(...)`.
+# a constraint and no single `re(...)`.
 esc_variant	errcode	parse	0.57.0
 usc_malformed	errcode	parse	0.57.0
 rep_pattern	errcode	parse	0.57.0
@@ -363,9 +372,10 @@ rep_sub	errcode	parse	0.57.0
 split_sep	errcode	parse	0.57.0
 # APPLY-TEMPLATES (G9 phase 6, `emit`). Four shape codes, all class
 # `parse`: what is wrong is the CALL as the author wrote it.
-# `emit_data` is a selection with no children to visit; `emit_table` a
-# second argument that is neither a list of rules nor the one rule map
-# that stands for a list of one; `emit_template` a table entry missing
+# `emit_data` was a selection with no children to visit and `emit_table`
+# a second argument that is neither a list of rules nor the one rule map
+# that stands for a list of one, both RETIRED: see `func_arg`.
+# `emit_template` is a table entry missing
 # `match` or `body` (a rule with no pattern would claim every node by
 # accident, one with no body would claim a node and emit nothing); and
 # `emit_body` a body that is not a list, when a body is the SEQUENCE a
@@ -478,7 +488,7 @@ render_unit	errcode	reference	0.58.0
 #
 # `form_data` is RETIRED and UNRAISABLE. It was `each_data`'s twin
 # while the list generator was called `form`; a later change renamed that
-# function to `each`, which answers `each_data` again. The row stays
+# function to `each`. The row stays
 # because this registry is append-only — a code a consumer has already
 # seen must keep its class and its meaning, and deleting the row would
 # make the engine's code→class table disagree with a released one.

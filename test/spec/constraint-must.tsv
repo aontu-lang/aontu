@@ -38,14 +38,16 @@ must-kept-never-dedup	gen	a:must(1,"m")&must(1,"m") a:1	{"a":1}
 must-kept-canon	canon	x:must(1,"m")&must(1,"m")	{"x":must(1,"m")&must(1,"m")}
 
 # Argument discipline: exactly two arguments (a parse-time arity
-# check, like every builtin since c8b4c54), the message a string, and
+# check, like every builtin since c8b4c54), the message a string
+# (`func_arg` at the call where it is none), and
 # a check that already holds a nil refused as an ARGUMENT -- blaming
 # the check for the mistake, not the data it would fail against. The
 # nil is `-x`, a negated string, held in a list so that a disjunct
 # cannot drop the arm that carries it.
 must-arity-low	errc	a:must(1)	func_arity
 must-arity-high	errc	a:must(1,2,3)	func_arity
-must-msg-not-string	errc	a:must(1,2) a:1	invalid-arg
+must-msg-not-string	errc	a:must(1,2) a:1	func_arg
+must-msg-not-string-alone	errc	x: must(1, 5)	func_arg
 must-holds-nil	errc	a:must([-x],"m")	invalid-arg
 must-holds-nil-map	errc	a:must({k:[-x]},"m")	invalid-arg
 must-holds-nil-disjunct	errc	a:must([-x]|1,"m")	invalid-arg
@@ -55,6 +57,8 @@ must-container-arg-reject	err	a:must({k:1},"shape must match") a:{k:2}	shape mus
 must-list-arg	gen	a:must([1,2],"m") a:[1,2]	{"a":[1,2]}
 must-holds-nil-deep	errc	a:must({k:{j:[-x]}},"m")	invalid-arg
 must-holds-nil-in-disjunct-list	errc	a:must([1|[-x]],"m")	invalid-arg
+# A condition that conflicts on its own reports its own conflict.
+must-holds-a-conflict	errc	x: must(1 & 2, "m") & 1	scalar_value
 
 # A CHECK THAT MUTATES IS A CONTRADICTION IN TERMS.
 #
@@ -62,11 +66,8 @@ must-holds-nil-in-disjunct-list	errc	a:must([1|[-x]],"m")	invalid-arg
 # resolution target in place -- and settling a pending argument runs
 # that against the LIVE root, before the trial clone is taken. Go
 # dropped `b` from the output entirely and TypeScript raised
-# `internal`. The sibling atoms already refuse an effectful argument
-# (`min(move($.b))` and `neq(move($.b))` are invalid-arg in both
-# ports, because it is not an orderable scalar), so this is `must`
-# joining a policy the family already had. Refused at CONSTRUCTION,
-# on the written form: settling is what runs the effect.
+# `internal`. Refused at CONSTRUCTION, on the written form: settling
+# is what runs the effect.
 must-move-arg	errc	b:1 a:must(move($.b),"m") a:1	invalid-arg
 must-move-arg-in-list	errc	b:1 a:must([move($.b)],"m") a:1	invalid-arg
 must-move-arg-in-map	errc	b:1 a:must({k:move($.b)},"m") a:1	invalid-arg
@@ -109,13 +110,13 @@ must-condition-that-climbs-past-the-root	errc	a: 1 & must(..y, "m")	no_path
 #
 # The message reads a term whose arms all hold one value as that value,
 # a lone default among them, and a choice whose arms differ is
-# `invalid-arg`. The condition stays as written, so a default among its
-# arms is a schema like any other (ruling 133, #1173).
+# `func_arg`. The condition stays as written, so a default among its
+# arms is a schema like any other.
 must-message-default	gen	p: *"m"\nx: 3 & must(min(1), $.p)	{"p":"m","x":3}
 must-message-default-written	gen	x: 3 & must(min(1), *"m")	{"x":3}
 must-message-default-refuses	errc	p: *"too small"\nx: 0 & must(min(1), $.p)	must
 must-message-default-is-the-message	err	p: *"too small"\nx: 0 & must(min(1), $.p)	too small
-must-message-choice	errc	p: *"m" | string\nx: 3 & must(min(1), $.p)	invalid-arg
+must-message-choice	errc	p: *"m" | string\nx: 3 & must(min(1), $.p)	func_arg
 must-condition-default	gen	x: 3 & must(*min(1) | integer, "m")	{"x":3}
 
 # A type() or hide() mark on what a check tries hides none of it.

@@ -11,6 +11,7 @@ import {
 } from '../type'
 
 import { AontuContext } from '../ctx'
+import { Site } from '../site'
 import { driveArg, holds, readsKind, rereadCall, rideOn, unite, unplaced } from '../unify'
 
 
@@ -21,8 +22,8 @@ import {
   explainOpen,
 } from '../utility'
 
-import { makeNilErr, overKind, AontuError } from '../err'
-import { sigRefuse } from '../siggate'
+import { makeNilErr, overKind } from '../err'
+import { sigArgs } from '../siggate'
 
 import {
   top
@@ -208,7 +209,7 @@ function wrapSettled(args: any[], waits?: boolean): boolean {
 
 // An outer seal reaches the container once the wrappers inside resolve.
 function openWrap(ctx: AontuContext, v: any, waits?: boolean): Val {
-  return wrapsBag(v, waits) ? v.resolve(ctx, [openWrap(ctx, v.peg[0], waits), ...v.peg.slice(1)]) : v
+  return wrapsBag(v, waits) ? v.answer(ctx, [openWrap(ctx, v.peg[0], waits), ...v.peg.slice(1)]) : v
 }
 
 
@@ -256,14 +257,6 @@ class FuncBaseVal extends FeatureVal {
     ctx?: AontuContext
   ) {
     super(spec, ctx)
-  }
-
-
-  validateArgs(args: Val[], min: number) {
-    if (min < args.length) {
-      throw new AontuError('The ' + this.funcname() + ' function needs at least ' +
-        min + ' argument' + (1 === min ? '' : 's') + '.')
-    }
   }
 
 
@@ -379,6 +372,8 @@ class FuncBaseVal extends FeatureVal {
       && (peer as any).funcname() === this.funcname()
       && peer.path.join('.') === this.path.join('.')
       && peer.canon === this.canon) {
+      // Two of the same call are one, sited where the first was written.
+      this.site = new Site(peer)
       return this
     }
 
@@ -461,8 +456,6 @@ class FuncBaseVal extends FeatureVal {
 
         if ((pegdone || (through && wrapSettled(newpeg, waits))) &&
           (undefined !== gone || !this.deferResolve(ctx, newpeg))) {
-          // The signature gate (sketch/SIGNATURES.0.md): the driven arguments against the declared
-          // signature, before the builtin's own logic sees them.
           if (through) {
             newpeg = [openWrap(ctx, newpeg[0], waits), ...newpeg.slice(1)]
           }
@@ -470,7 +463,7 @@ class FuncBaseVal extends FeatureVal {
           const keyed = !newpeg.some((a: Val) => a.isNil) &&
             newpeg.some((a: Val) => holds(a, unplaced))
           let made = gone ?? (keyed ? waiting(ctx) :
-            sigRefuse(ctx, this, newpeg) ?? this.resolve(ctx, newpeg))
+            this.answer(ctx, newpeg))
           // A call that finds as it's made that it still has to wait answers itself.
           if (made === this) {
             explainClose(te, this)
@@ -592,6 +585,13 @@ class FuncBaseVal extends FeatureVal {
 
   prepare(_ctx: AontuContext, args: Val[]): Val[] | null {
     return args
+  }
+
+
+  // The one way into `resolve`, which is handed the arguments as read.
+  answer(ctx: AontuContext, args: Val[]): Val {
+    const read = sigArgs(ctx, this, args)
+    return read.refused ?? this.resolve(ctx, read.args)
   }
 
 

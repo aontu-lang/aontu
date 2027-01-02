@@ -97,9 +97,9 @@ parse-constraint-reads-a-default-grammar	gens	G: *abnf("v = 1*d\\nd = %x30-39\\n
 abnf-reads-a-default-source	gens	a: abnf(*"v = %x78\\n")	{"a":"v = %x78\\n"}
 # A path is its own kind, and no text: a default path is no grammar and
 # no text to parse.
-parse-default-path-grammar	errc	a: parse(*path("a.b"), "b")	parse_arg
-parse-default-path-text	errc	a: parse("v = %x78\\n", *path("x"))	parse_arg
-abnf-default-path-source	errc	a: abnf(*path("a.b"))	abnf_grammar
+parse-default-path-grammar	errc	a: parse(*path("a.b"), "b")	func_arg
+parse-default-path-text	errc	a: parse("v = %x78\\n", *path("x"))	func_arg
+abnf-default-path-source	errc	a: abnf(*path("a.b"))	func_arg
 # THE DEFAULT SITS BESIDE IT, which is the whole reason for the form:
 # `*"" | parse(G)` is either the default or a string the grammar takes.
 parse-constraint-defaults	gens	G: abnf("v = 1*d\\nd = %x30-39\\n")\na: *"" | parse($.G)	{"G":"v = 1*d\\nd = %x30-39\\n","a":""}
@@ -115,12 +115,48 @@ parse-constraint-refuses-a-grammar-that-does-not-compile	errc	a: "12" & parse("b
 parse-constraint-holds-for-a-non-string	errc	G: abnf("v = 1*d\\nd = %x30-39\\n")\na: 12 & parse($.G)	mapval_no_gen
 parse-constraint-holds-unmet	errc	G: abnf("v = 1*d\\nd = %x30-39\\n")\na: parse($.G)	mapval_no_gen
 parse-constraint-holds-for-an-unsettled-grammar	errc	a: parse($.NOPE) & "12"	no_path
+parse-constraint-holds-over-a-kind-by-a-path	errc	g: string\nx: parse($.g)	mapval_no_gen
+# An argument that is no text refuses the call where it stands, and is
+# named by the call as written. A trial admits nothing by it.
+parse-constraint-refuses-a-number	errc	x: parse(5)	func_arg
+parse-constraint-refuses-a-number-under-an-optional-key	errc	x?: parse(5)	func_arg
+parse-constraint-refuses-a-number-beside-a-text	errc	x: parse(5) & "a"	func_arg
+parse-constraint-refuses-a-kind	errc	x: parse(string)	func_arg
+parse-constraint-refused-in-a-trial	gens	x: "b" & nof(0, parse(5))	{"x":"b"}
+parse-constraint-refused-by-a-path-as-written	err	q: 3\nx: parse($.q)	with value: parse($.q)
+# While it waits for its grammar it is written as it was written: a kind
+# is no grammar when written, so a canon that named the kind would not
+# read back.
+parse-constraint-waiting-canon-keeps-its-path	hcanon	g: string\nx: parse($.g)	{"g":string,"x":parse($.g)}
+parse-constraint-waiting-canon-in-a-type	hcanon	T: type({g: string, x: parse(.g)})	{"T":type({"g":string,"x":parse(.g)})}
+parse-constraint-waiting-canon-over-a-choice	hcanon	g: "a" | "b"\nx: parse($.g)	{"g":"a"|"b","x":parse($.g)}
+parse-constraint-settled-canon-is-its-grammar	canon	g: "v = %x61\\n"\nx: parse($.g)	{"g":"v = %x61\\n","x":parse("v = %x61\\n")}
+# A grammar a generator's hole brings is read as a path's is: a kind waits
+# for the data, and a value that is no text is refused.
+parse-constraint-a-kind-through-a-hole-waits	errc	x: apply(string, parse(_))	mapval_no_gen
+parse-constraint-a-kind-through-each-waits	errc	x: each([string], parse(_))	listval_no_gen
+parse-constraint-a-kind-through-a-hole-in-a-type-waits	gens	x: type({x: apply(string, parse(_))})	{}
+parse-constraint-a-kind-through-a-hole-under-an-optional-key	gens	x?: apply(string, parse(_))	{}
+parse-constraint-a-number-through-a-hole-is-refused	errc	x: apply(5, parse(_))	func_arg
+parse-constraint-a-number-through-each-names-its-member	err	x: each([string, 5], parse(_))	path $.x.1
+parse-constraint-a-grammar-through-a-hole-checks	gens	x: apply("v = %x61\\n", parse(_)) & "a"	{"x":"a"}
+# In a body only a copy reads, a refusal over a default the data may
+# replace is left to the copies, as any other call's is, and each names
+# the place it is used.
+parse-constraint-in-a-type-over-a-default-is-left-to-its-copies	gens	x: type({a: parse($.n)})\nn: *1	{"n":1}
+parse-constraint-in-a-hide-over-a-default-is-left-to-its-copies	gens	x: hide({a: parse($.n)})\nn: *1	{"n":1}
+parse-constraint-in-a-type-over-a-default-refused-at-its-copy	err	x: type({a: parse($.n)})\ny: $.x\nn: *1	path $.y.a
+parse-constraint-in-a-named-body-names-where-it-is-used	err	%t: {a: parse($.n)}\nn: *1	path $.t.a
+parse-constraint-in-a-type-over-a-default-grammar-checks-its-copy	gens	x: type({a: parse($.n)})\nn: *"v = %x61\\n"\ny: $.x & {a: "a"}	{"n":"v = %x61\\n","y":{"a":"a"}}
+parse-constraint-in-a-type-over-a-value-is-refused-in-the-body	err	x: type({a: parse($.n)})\nn: 1	path $.x.a
+parse-constraint-twice-over-a-default-names-the-first	err	x: parse($.n) & parse($.n)\nn: *5	--> <no-file>:1:4
+parse-constraint-twice-on-two-lines-names-the-first	err	x: parse($.n)\nx: parse($.n)\nn: *5	--> <no-file>:1:4
 # A grammar that does not compile is refused at a two-argument call
 # too, and not only where it is declared: the call may spell it inline.
 parse-refuses-a-grammar-that-does-not-compile	errc	a: parse("bad ::= x", "12")	abnf_grammar
-# A NIL PASSES THROUGH every argument position and both forms
-# unchanged, so the refusal a reader sees is the one that happened
-# rather than a second one about parsing.
+# AN ARGUMENT THAT WAS ITSELF REFUSED KEEPS ITS REFUSAL FIRST, in every
+# argument position and both forms, so a reader sees the one that
+# happened before any about the call.
 abnf-refuses-a-nil-argument	errc	a: abnf(1 & "x")	scalar_kind
 parse-refuses-a-nil-grammar	errc	a: parse(1 & "x", "5")	scalar_kind
 parse-refuses-a-nil-argument	errc	G: abnf("v = 1*d\\nd = %x30-39\\n")\na: parse($.G, 1 & "x")	scalar_kind

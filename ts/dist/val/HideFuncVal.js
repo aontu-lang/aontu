@@ -2,7 +2,6 @@
 /* Copyright (c) 2021-2025 Richard Rodger, MIT License */
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.HideFuncVal = void 0;
-const err_1 = require("../err");
 const utility_1 = require("../utility");
 const FuncBaseVal_1 = require("./FuncBaseVal");
 class HideFuncVal extends FuncBaseVal_1.FuncBaseVal {
@@ -20,7 +19,7 @@ class HideFuncVal extends FuncBaseVal_1.FuncBaseVal {
         return 'hide';
     }
     resolve(ctx, args) {
-        let out = args[0] ?? (0, err_1.makeNilErr)(ctx, 'arg', this);
+        let out = args[0];
         if (!out.isNil) {
             out = out.clone(ctx);
             (0, utility_1.walk)(out, (_key, val) => {

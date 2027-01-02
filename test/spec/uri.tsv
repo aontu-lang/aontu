@@ -26,7 +26,7 @@
 # Every expectation is the answer both engines gave, and agreed on, over
 # these rows (AGENTS.md).
 #
-# Columns: name<TAB>mode<TAB>src<TAB>expect, and for vet, describe,
+# Columns: name<TAB>mode<TAB>src<TAB>expect, and for vet, verdict, describe,
 # query and subsume: name<TAB>mode<TAB>src<TAB>second<TAB>expect
 
 # --- The call ----------------------------------------------------------
@@ -70,8 +70,9 @@ refuse-computed	errc	t: "https", v: uri($.t)	scalar_text
 refuse-number	errc	v: uri(1)	func_arg
 refuse-boolean	errc	v: uri(true)	func_arg
 refuse-another-type	errc	v: uri(email("joe@example.com"))	func_arg
-refuse-constraint-argument	errc	v: uri(min(1))	invalid-arg
-refuse-disjunct-argument	errc	v: uri("https://example.com/a" | "https://example.com/b")	invalid-arg
+refuse-constraint-argument	errc	v: uri(min(1))	func_arg
+refuse-disjunct-argument	errc	v: uri("https://example.com/a" | "https://example.com/b")	func_arg
+refuse-nil	errc	v: uri(nil)	func_arg
 refuse-conflicted-argument	errc	v: uri("https://example.com/a" & "https://example.com/b")	scalar_value
 refuse-two	errc	v: uri("https://example.com/a", "https://example.com/b")	func_arity
 refuse-message-hint	err	v: uri("/a/b")	This text is not a uri, so the call cannot make one:
@@ -179,6 +180,7 @@ vet-string-refused	vet	v: uri	{"v": "https://example.com/a"}	{"findings":[{"clas
 vet-format	vet	v: format("uri")	{"v": "urn:isbn:0451450523"}	{"findings":[],"truncated":false,"verdict":"valid"}
 vet-format-refused	vet	v: format("uri")	{"v": "/a/b"}	{"findings":[{"class":"conflict","code":"parse_failed","path":"$.v","pointer":"/v","severity":"error","sites":[{"col":7,"file":"data","len":6,"role":"data","row":1,"src":"\\"/a/b\\"","value":"\\"/a/b\\""},{"col":4,"file":"schema","len":6,"role":"schema","row":1,"src":"format","value":"format(\\"uri\\")"}]}],"truncated":false,"verdict":"invalid"}
 vet-value	vet	v: uri("https://example.com/a")	{}	{"findings":[],"truncated":false,"verdict":"valid"}
+vet-nil-argument	verdict	v: uri(nil)	{"v": "https://example.com/a"}	{"verdict":"error"}
 jsonschema-kind	jsonschema	v: uri	{"lossy":[{"construct":"uri","path":"$.v","reason":"a uri admits only uri values, but JSON Schema has no uri type; the schema says \\"string\\" in the format \\"uri\\", which JSON Schema 2020-12 asserts only where a validator is asked to, so it may admit any string here"}],"schema":{"$schema":"https://json-schema.org/draft/2020-12/schema","properties":{"v":{"format":"uri","type":"string"}},"required":["v"],"type":"object"},"verdict":"lossy"}
 jsonschema-value	jsonschema	v: uri("https://example.com/a")	{"lossy":[],"schema":{"$schema":"https://json-schema.org/draft/2020-12/schema","properties":{"v":{"const":"https://example.com/a","type":"string"}},"required":["v"],"type":"object"},"verdict":"ok"}
 jsonschema-bound	jsonschema	v: uri & min(uri("https://example.com/a"))	{"lossy":[{"construct":"uri","path":"$.v","reason":"a uri admits only uri values, but JSON Schema has no uri type; the schema says \\"string\\" in the format \\"uri\\", which JSON Schema 2020-12 asserts only where a validator is asked to, so it may admit any string here"},{"construct":"min","path":"$.v","reason":"JSON Schema has no keyword for a bound on a uri (minimum and maximum take numbers only), so this bound is DROPPED and the schema admits strings outside it"}],"schema":{"$schema":"https://json-schema.org/draft/2020-12/schema","properties":{"v":{"format":"uri","type":"string"}},"required":["v"],"type":"object"},"verdict":"lossy"}

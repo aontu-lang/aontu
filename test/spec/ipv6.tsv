@@ -65,8 +65,9 @@ refuse-computed	errc	t: "2001:db8", v: ipv6($.t)	scalar_text
 refuse-number	errc	v: ipv6(1)	func_arg
 refuse-boolean	errc	v: ipv6(true)	func_arg
 refuse-another-type	errc	v: ipv6(ipv4("192.0.2.1"))	func_arg
-refuse-constraint-argument	errc	v: ipv6(min(1))	invalid-arg
-refuse-disjunct-argument	errc	v: ipv6("2001:db8::1" | "2001:db8::2")	invalid-arg
+refuse-constraint-argument	errc	v: ipv6(min(1))	func_arg
+refuse-disjunct-argument	errc	v: ipv6("2001:db8::1" | "2001:db8::2")	func_arg
+refuse-nil	errc	v: ipv6(nil)	func_arg
 refuse-conflicted-argument	errc	v: ipv6("2001:db8::1" & "2001:db8::2")	scalar_value
 refuse-two	errc	v: ipv6("2001:db8::1", "2001:db8::2")	func_arity
 refuse-message-hint	err	v: ipv6("fe80::1%eth0")	This text is not an ipv6, so the call cannot make one:

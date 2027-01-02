@@ -338,7 +338,10 @@ function fromConstraint(ctx, path, c, bag) {
                 'DROPPED and the schema admits lengths the model refuses');
         }
     }
-    for (const n of undefined === waiting ? c.nofs : [...c.nofs, waiting]) {
+    if (false === waiting) {
+        extra.push(false);
+    }
+    for (const n of undefined === waiting || false === waiting ? c.nofs : [...c.nofs, waiting]) {
         const branches = () => n.cs.map((b) => true === b.isNil ? false : fromVal(ctx, path, b));
         const counts = (0, ConstraintVal_1.nofCounts)(n);
         const only = (...at) => counts.every((ok, i) => ok === at.includes(i));
@@ -977,7 +980,7 @@ function fromValInner(ctx, path, v) {
     }
     // A rider held over a residual value carries what its resolve would attach.
     if (true === v.isMetaFunc || true === v.isDeprecateFunc) {
-        const carrier = v.resolve(scratch().ctx({ collect: true }), [(0, top_1.top)(), ...v.peg.slice(1)]);
+        const carrier = v.answer(scratch().ctx({ collect: true }), [(0, top_1.top)(), ...v.peg.slice(1)]);
         if (true !== carrier.isNil) {
             return withRiders(fromVal(ctx, path, v.peg[0]), carrier);
         }

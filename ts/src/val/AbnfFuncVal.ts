@@ -11,9 +11,12 @@ import { MapVal } from './MapVal'
 import { keyTable } from './BagVal'
 import { ListVal } from './ListVal'
 import { ConjunctVal } from './ConjunctVal'
-import { makeNilErr } from '../err'
+import { makeNilErr, overKind } from '../err'
 import { compileGrammar, parseWith } from '../grammar'
-import { textOf } from './operand'
+import { operandOf } from './operand'
+import { refusedAt } from '../siggate'
+import { settledArg, slotReads } from '../sigval'
+import { readsKind } from '../unify'
 
 
 class AbnfFuncVal extends FuncBaseVal {
@@ -32,14 +35,7 @@ class AbnfFuncVal extends FuncBaseVal {
   }
 
   resolve(ctx: AontuContext, args: Val[]): Val {
-    const a = textOf(args[0])
-
-    // Not an arity check: the arity and signature gates run first, so
-    // what reaches here is a nil argument, which both pass over.
-    if (undefined === a) {
-      return this.place(makeNilErr(ctx, 'abnf_grammar', this, undefined,
-        'abnf'))
-    }
+    const a = args[0].peg as string
 
     const [, why] = compileGrammar(a)
     if (undefined !== why) {
@@ -77,9 +73,30 @@ function astVal(node: any, ctx: AontuContext): Val {
 class ParseFuncVal extends FuncBaseVal {
   isParseFunc = true
 
+  // Its grammar was written as it stands, so no data makes one of it.
+  fixed: boolean
+
   constructor(spec: ValSpec, ctx?: AontuContext) {
     super(spec, ctx)
+    this.fixed = true === spec.peg[0].done
   }
+
+
+  clone(ctx: AontuContext, spec?: ValSpec): Val {
+    const out = super.clone(ctx, spec) as ParseFuncVal
+    out.fixed = this.fixed
+    if (1 === this.peg.length) {
+      out.written = this.written
+    }
+    return out
+  }
+
+
+  // A kind it waits on is no grammar when written, so its canon keeps the path that brought it.
+  get called(): string {
+    return 1 === this.peg.length && !this.done ? this.framed : super.called
+  }
+
 
   make(_ctx: AontuContext, spec: ValSpec): Val {
     return new ParseFuncVal(spec)
@@ -99,10 +116,16 @@ class ParseFuncVal extends FuncBaseVal {
 
     this.driveStagedArgs(ctx, 1)
 
-    const g = textOf(this.peg[0])
-    if (undefined === g) {
+    const given: any = operandOf(this.peg[0])
+    if (true !== this.peg[0].done || true === given.isAbsent || (!this.fixed && !settledArg(given))) {
       return this.residuate(peer, ctx)
     }
+    const read = slotReads('parse', 0, this.peg[0])
+    if (undefined === read) {
+      const nil = refusedAt(ctx, this, 0, this.peg[0])
+      return readsKind(this.peg) ? overKind(ctx, nil) : nil
+    }
+    const g = read.peg as string
 
     // A settled constraint is stable, as a residual constraint atom is.
     // Without this a `type()` holding one never resolves.
@@ -154,15 +177,9 @@ class ParseFuncVal extends FuncBaseVal {
 
 
   resolve(ctx: AontuContext, args: Val[]): Val {
-    const g = textOf(args[0])
-    const v = textOf(args[1])
+    const v = args[1].peg as string
 
-    // Not an arity check: see the abnf twin above.
-    if (undefined === g || undefined === v) {
-      return this.place(makeNilErr(ctx, 'parse_arg', this, undefined, 'parse'))
-    }
-
-    const [grammar, why] = compileGrammar(g)
+    const [grammar, why] = compileGrammar(args[0].peg as string)
     if (undefined !== why) {
       return this.place(makeNilErr(ctx, 'abnf_grammar', this, undefined,
         'parse', { reason: why }))

@@ -63,7 +63,6 @@ class CloseFuncVal extends FuncBaseVal {
   ) {
     super(spec, ctx)
     this.arrives = true === (spec as any).arrives
-    this.validateArgs(spec.peg, 1)
     if (0 === spec.peg.length) {
       this.cjo = sealCjo(true)
     }

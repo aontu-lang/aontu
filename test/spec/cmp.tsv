@@ -57,8 +57,8 @@ cmp-folder-needs-a-name	errc	x: folder({})	invalid-arg
 cmp-folder-name-not-empty	errc	x: folder("")	invalid-arg
 cmp-listitems-needs-item	errc	x: listitems({})	invalid-arg
 cmp-listitems-item-is-a-list	errc	x: listitems({item: "a"})	invalid-arg
-cmp-spec-kind	errc	x: folder(1)	invalid-arg
-cmp-children-kind	errc	x: folder("s", 1)	invalid-arg
+cmp-spec-kind	errc	x: folder(1)	func_arg
+cmp-children-kind	errc	x: folder("s", 1)	func_arg
 nom-unknown-style	errc	x: nom("a", pascel)	invalid-arg
 nom-empty-name	errc	x: nom("")	invalid-arg
 translate-backwards-range	errc	x: translate("abc", "c-a", "x")	invalid-arg
@@ -75,19 +75,19 @@ cmp-child-node-map	gens	x: folder("s", [{cmp: "File", props: {name: "a.ts"}, chi
 cmp-child-node-cmp-uri	errc	x: folder("s", [{cmp: uri("x:File"), props: {name: "a.ts"}, children: []}])	invalid-arg
 cmp-child-node-cmp-email	errc	x: folder("s", [{cmp: email("File@example.com"), props: {name: "a.ts"}, children: []}])	invalid-arg
 cmp-child-scalar-type	errc	x: file("a.ts", [uri("x:a")])	invalid-arg
-cmp-spec-uuid	errc	x: content(uuid("123e4567-e89b-12d3-a456-426614174000"))	invalid-arg
+cmp-spec-uuid	errc	x: content(uuid("123e4567-e89b-12d3-a456-426614174000"))	func_arg
 cmp-name-ipv6	errc	x: file({name: ipv6("::1")})	invalid-arg
 cmp-splice-refuses-inside	errc	x: folder("s", [[content("a")]])	invalid-arg
 cmp-project-folder-kind	errc	x: project({folder: 1})	invalid-arg
-cmp-listitems-takes-no-string	errc	x: listitems("a")	invalid-arg
+cmp-listitems-takes-no-string	errc	x: listitems("a")	func_arg
 nom-name-without-words	errc	x: nom("_")	invalid-arg
-nom-acronyms-then-style	errc	x: nom("a", ["ID"], "x")	invalid-arg
-nom-acronyms-must-be-a-list	errc	x: nom("a", pascal, "x")	invalid-arg
+nom-acronyms-then-style	errc	x: nom("a", ["ID"], "x")	func_arg
+nom-acronyms-must-be-a-list	errc	x: nom("a", pascal, "x")	func_arg
 nom-acronym-must-be-text	errc	x: nom("a", pascal, [1])	invalid-arg
-nom-style-must-be-text	errc	x: nom("a", 1)	invalid-arg
+nom-style-must-be-text	errc	x: nom("a", 1)	func_arg
 nom-acronym-in-second-place-must-be-text	errc	x: nom("a", [1])	invalid-arg
-nom-name-past-the-gate	errc	y: {a: *}\nx: nom($.y.a)	invalid-arg
-nom-style-past-the-gate	errc	y: {a: *}\nx: nom("a", $.y.a)	invalid-arg
+nom-name-past-the-gate	errc	y: {a: *}\nx: nom($.y.a)	func_arg
+nom-style-past-the-gate	errc	y: {a: *}\nx: nom("a", $.y.a)	func_arg
 nom-empty-style-names-none	errc	x: nom("a_b", "")	invalid-arg
 nom-empty-style-with-acronyms-names-none	errc	x: nom("a_b", "", ["ID"])	invalid-arg
 # A default is its value to every argument of translate and nom, the
@@ -95,37 +95,39 @@ nom-empty-style-with-acronyms-names-none	errc	x: nom("a_b", "", ["ID"])	invalid-
 # operand.
 translate-src-default	gens	x: translate(*"abc", "ab", "xy")	{"x":"xyc"}
 translate-sets-default	gens	x: translate("abc", *"ab", *"xy")	{"x":"xyc"}
-translate-from-default-kind	errc	x: translate("abc", *1, "x")	invalid-arg
+translate-from-default-kind	errc	x: translate("abc", *1, "x")	func_arg
 nom-name-default	gens	x: nom(*"user_id", pascal)	{"x":"UserId"}
 nom-style-default	gens	x: nom("user_id", *pascal)	{"x":"UserId"}
 nom-acronyms-default	gens	x: nom("user_id", pascal, *["ID"])	{"x":"UserID"}
 nom-acronym-member-default	gens	x: nom("user_id", pascal, [*"ID"])	{"x":"UserID"}
 nom-style-default-unknown	errc	x: nom("a", *pascel)	invalid-arg
-nom-name-choice	errc	x: nom(*"user_id" | string, pascal)	invalid-arg
+nom-name-choice	errc	x: nom(*"user_id" | string, pascal)	func_arg
 # A path is its own kind, and no text: a default path is refused as the
 # path is, and so is a path among the acronyms.
-translate-src-default-path	errc	x: translate(*path("a.b"), "ab", "xy")	invalid-arg
-translate-from-default-path	errc	x: translate("abc", *path("ab"), "xy")	invalid-arg
-nom-name-default-path	errc	x: nom(*path("a.b"), pascal)	invalid-arg
+translate-src-default-path	errc	x: translate(*path("a.b"), "ab", "xy")	func_arg
+translate-from-default-path	errc	x: translate("abc", *path("ab"), "xy")	func_arg
+nom-name-default-path	errc	x: nom(*path("a.b"), pascal)	func_arg
 nom-acronym-member-path	errc	x: nom("user_id", pascal, [path("ID")])	invalid-arg
 # A component's spec is a string or a map (ruling 126): a path, held to a
 # constraint or not, and a scalar type's value are refused at the spec,
 # where a default string is read by value.
-cmp-spec-path	errc	y: 1\nx: file(path($.y))	invalid-arg
-cmp-spec-held-path	errc	y: 1\nx: file(path($.y) & len(9))	invalid-arg
-cmp-spec-held-path-admitted	errc	y: 1\nx: file(path($.y) & len(3))	invalid-arg
-cmp-spec-held-path-names-the-spec	err	y: 1\nx: file(path($.y) & len(9))	Cannot spec values at path $.x
-cmp-spec-default-path	errc	x: file(*path("a.b"))	invalid-arg
-cmp-spec-path-with-children	errc	svc: {a: {n: "a"}}\nx: file(path($.y), emit($.svc, {match: n: string body: ["line " + .n]}))\ny: 1	invalid-arg
-cmp-folder-spec-path	errc	x: folder(path("a.b"))	invalid-arg
-cmp-spec-semver	errc	x: file(semver("1.0.0"))	invalid-arg
+cmp-spec-path	errc	y: 1\nx: file(path($.y))	func_arg
+cmp-spec-held-path	errc	y: 1\nx: file(path($.y) & len(9))	func_arg
+cmp-spec-held-path-admitted	errc	y: 1\nx: file(path($.y) & len(3))	func_arg
+cmp-spec-held-path-names-the-spec	err	y: 1\nx: file(path($.y) & len(9))	argument 1 (`spec`) was `len(integer&min(9)&max(9))&path($.y)`
+cmp-spec-default-path	errc	x: file(*path("a.b"))	func_arg
+cmp-spec-path-with-children	errc	svc: {a: {n: "a"}}\nx: file(path($.y), emit($.svc, {match: n: string body: ["line " + .n]}))\ny: 1	func_arg
+cmp-folder-spec-path	errc	x: folder(path("a.b"))	func_arg
+cmp-spec-semver	errc	x: file(semver("1.0.0"))	func_arg
 cmp-name-path	err	x: file({name: path("a.b")})	Cannot name values at path $.x
 cmp-spec-default	gens	x: file(*"a.ts")	{"x":{"children":[],"cmp":"File","props":{"name":"a.ts"}}}
-cmp-spec-past-the-gate	errc	y: {a: *}\nx: folder($.y.a)	invalid-arg
-cmp-children-past-the-gate	errc	y: {a: *}\nx: folder("s", $.y.a)	incomplete_expression
-translate-src-past-the-gate	errc	y: {a: *}\nx: translate($.y.a, "a", "b")	invalid-arg
-translate-from-past-the-gate	errc	y: {a: *}\nx: translate("a", $.y.a, "b")	invalid-arg
-translate-to-past-the-gate	errc	y: {a: *}\nx: translate("a", "a", $.y.a)	invalid-arg
+cmp-children-default	gens	x: folder("s", *[file("a.ts")])	{"x":{"children":[{"children":[],"cmp":"File","props":{"name":"a.ts"}}],"cmp":"Folder","props":{"name":"s"}}}
+cmp-spec-past-the-gate	errc	y: {a: *}\nx: folder($.y.a)	func_arg
+cmp-children-past-the-gate	errc	y: {a: *}\nx: folder("s", $.y.a)	func_arg
+cmp-children-nil	errc	x: folder("s", nil)	func_arg
+translate-src-past-the-gate	errc	y: {a: *}\nx: translate($.y.a, "a", "b")	func_arg
+translate-from-past-the-gate	errc	y: {a: *}\nx: translate("a", $.y.a, "b")	func_arg
+translate-to-past-the-gate	errc	y: {a: *}\nx: translate("a", "a", $.y.a)	func_arg
 cmp-line-empty-span	gens	x: line("")	{"x":{"children":[],"cmp":"Line","props":{"src":""}}}
 cmp-content-empty-span	gens	x: content("")	{"x":{"children":[],"cmp":"Content","props":{"src":""}}}
 # A BARE STRING CHILD IS A LINE, terminator included: it is what a

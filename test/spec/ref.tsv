@@ -487,7 +487,7 @@ name-each-over-a-kind-below	gens	%T = {l: list, s: {q: each(..l, {v: _})}}\nx: %
 name-each-over-a-kind-in-a-call	gens	%T = {l: list, s: at(each(.l, {v: _}), 0)}\nx: %T & {l: ["a"]}	{"x":{"l":["a"],"s":{"v":"a"}}}
 name-each-over-a-kind-in-an-arm	gens	%T = {l: list, s: *[] | each(.l, {v: _})}\nx: %T & {l: ["a"], s: [{v: "a"}]}	{"x":{"l":["a"],"s":[{"v":"a"}]}}
 name-each-over-a-kind-met	gens	%T = {l: list, s: [&: {v: string}] & each(.l, {v: _})}\nx: %T & {l: ["a", "b"]}	{"x":{"l":["a","b"],"s":[{"v":"a"},{"v":"b"}]}}
-name-each-over-a-value-refused	errc	%T = {n: 5, s: each(.n, {v: _})}\nz: 1	each_data
+name-each-over-a-value-refused	errc	%T = {n: 5, s: each(.n, {v: _})}\nz: 1	func_arg
 type-each-over-a-kind	gens	t: type({l: list, s: each(.l, {v: _})})\nx: $.t & {l: ["a", "b"]}	{"x":{"l":["a","b"],"s":[{"v":"a"},{"v":"b"}]}}
 hide-each-over-a-kind	gens	t: hide({l: list, s: each(.l, {v: _})})\nx: $.t & {l: ["a", "b"]}	{"x":{"l":["a","b"],"s":[{"v":"a"},{"v":"b"}]}}
 name-range-over-a-kind	gens	%T = {n: integer, s: range(.n)}\nx: %T & {n: 2}	{"x":{"n":2,"s":[0,1]}}
@@ -531,7 +531,7 @@ type-fold-over-a-default	gens	y: type(join($.z, "-"))\nz: *1 | list	{"z":1}
 name-fold-over-a-default	gens	%T = {y: sum($.z)}\nz: *1 | list	{"z":1}
 hide-at-over-a-default	gens	y: hide(at($.z, c))\nz: *2 | "a"	{"z":2}
 hide-fold-over-a-default-read-by-a-path	gens	z: *1 | list\nx: hide(sum($.z))\ny: $.x\nz: [1, 2]	{"y":3,"z":[1,2]}
-hide-fold-over-a-value-refused	errc	y: hide(sum($.z))\nz: 1	aggregate_data
+hide-fold-over-a-value-refused	errc	y: hide(sum($.z))\nz: 1	func_arg
 
 # A template that is a path stands one step below its holder, so what it copies reads from the member it meets.
 copied-path-template-reads-its-target	gens	t: {c: {v: 1}, s: {&: ..c, z: {}}}\nx: $.t	{"t":{"c":{"v":1},"s":{"z":{"v":1}}},"x":{"c":{"v":1},"s":{"z":{"v":1}}}}

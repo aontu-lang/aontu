@@ -9,8 +9,8 @@
 # an `emit` template's `esc`), a format (`format`), and a key (the key of
 # `pick`, `sort` and `unique`, the relation `inverse` mirrors, and each
 # key after the first argument of `at`). A kind that is no name the call
-# takes keeps the refusal it had, and a bare word that is no kind is
-# still a name. `aontu upgrade` rewrites no bare word (upgrade.tsv).
+# takes is refused as any other unfit argument is, and a bare word that
+# is no kind is still a name. `aontu upgrade` rewrites no bare word (upgrade.tsv).
 #
 # Every expectation is the answer both engines gave, and agreed on, over
 # these rows (AGENTS.md).
@@ -29,8 +29,8 @@ esc-name-by-reference	gens	k: "uri"\nx: esc("a b", $.k)	{"k":"uri","x":"a%20b"}
 esc-kind-in-an-older-file	errc	%aontu = { version: "0.1" }\nx: esc("a b", uri)	name_kind
 esc-word-no-kind	gens	x: esc("<a>", xml)	{"x":"&lt;a&gt;"}
 esc-kind-no-convention	errc	x: esc("a", string)	func_arg
-esc-container-kind	errc	x: esc("a", map)	esc_variant
-esc-any	errc	x: esc("a", any)	esc_variant
+esc-container-kind	errc	x: esc("a", map)	func_arg
+esc-any	errc	x: esc("a", any)	func_arg
 emit-esc-kind	errc	o: emit([{t: "a b"}], {match: {}, esc: uri, replace: {T: .t}, body: ["T"]})	name_kind
 emit-esc-quoted	gens	o: emit([{t: "a b"}], {match: {}, esc: "uri", replace: {T: .t}, body: ["T"]})	{"o":["a%20b"]}
 emit-esc-word-no-kind	gens	o: emit([{t: "a<b"}], {match: {}, esc: xml, replace: {T: .t}, body: ["T"]})	{"o":["a&lt;b"]}
@@ -41,12 +41,13 @@ format-kind-uri	errc	v: "https://example.com/" & format(uri)	name_kind
 format-kind-ipv4	errc	v: "192.0.2.1" & format(ipv4)	name_kind
 format-kind-email	errc	v: "joe@example.com" & format(email)	name_kind
 format-kind-call	errc	v: "1.2.3" & format(semver())	name_kind
+format-kind-alone	errc	x: format(uri)	name_kind
 format-quoted	gens	v: "joe@example.com" & format("email")	{"v":"joe@example.com"}
 format-word-no-kind	gens	v: "YQ==" & format(base64)	{"v":"YQ=="}
 format-word-date-time	gens	v: "2026-01-01T00:00:00Z" & format(date-time)	{"v":"2026-01-01T00:00:00Z"}
-format-kind-no-format	errc	v: "a" & format(string)	invalid-arg
-format-datetime-kind	errc	v: "2026-01-01T00:00:00Z" & format(datetime)	invalid-arg
-format-container-kind	errc	v: "a" & format(map)	invalid-arg
+format-kind-no-format	errc	v: "a" & format(string)	func_arg
+format-datetime-kind	errc	v: "2026-01-01T00:00:00Z" & format(datetime)	func_arg
+format-container-kind	errc	v: "a" & format(map)	func_arg
 
 # --- A key -------------------------------------------------------------
 pick-kind	errc	x: pick([{date: 1}], date)	name_kind
@@ -57,11 +58,13 @@ pick-map-kind	errc	x: pick([{map: 1}], map)	name_kind
 pick-list-kind	errc	x: pick([{list: 1}], list)	name_kind
 pick-constraint-kind	errc	x: pick([{constraint: 1}], constraint)	name_kind
 pick-any	errc	x: pick([{any: 1}], any)	name_kind
-pick-nil	errc	x: pick([{a: 1}], nil)	invalid-arg
+pick-nil	errc	x: pick([{a: 1}], nil)	func_arg
 pick-word-no-kind	gens	x: pick([{name: 1}], name)	{"x":[1]}
 sort-kind	errc	x: sort([{date: 2}, {date: 1}], date)	name_kind
 sort-quoted	gens	x: sort([{date: 2}, {date: 1}], "date")	{"x":[{"date":1},{"date":2}]}
 unique-kind	errc	x: [{uri: 1}, {uri: 2}] & unique(uri)	name_kind
+unique-kind-alone	errc	x: unique(string)	name_kind
+unique-number-alone	errc	x: unique(5)	func_arg
 unique-quoted	gens	x: [{uri: 1}, {uri: 2}] & unique("uri")	{"x":[{"uri":1},{"uri":2}]}	rules:Data.Compared
 inverse-kind	errc	d: relate() & inverse(email)	name_kind
 at-kind	errc	m: {email: "joe@example.com"}\nx: at($.m, email)	name_kind

@@ -26,8 +26,10 @@ filter-empty-list	gens	d:filter([],integer)\n	{"d":[]}
 filter-empty-map	gens	d:filter({},integer)\n	{"d":{}}	rules:ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.value,GeneratorRule.filter,GeneratorRule.members,Only.mk
 filter-keeps-nothing	gens	d:filter([1,2],string)\n	{"d":[]}	rules:ConjunctionRule.atom,ConjunctionRule.atomNot,ConjunctionRule.clear,ConjunctionRule.kind,ConjunctionRule.plain,ConjunctionRule.refuses,ContainerRule.map,ContainerRule.shape,ContainerRule.shapeNot,GenerationRule.value,GeneratorRule.filter,GeneratorRule.members,GeneratorRule.takes,Hands.value,Only.mk
 filter-then-pack	gens	p:{x:{k:1},y:{k:2}}\nq:filter($.p,{k:1})\nr:pack(each($.n,_),{})\nn:[m]\n	{"n":["m"],"p":{"x":{"k":1},"y":{"k":2}},"q":{"x":{"k":1}},"r":{"m":{}}}
-filter-data-integer	errc	d:filter(1,integer)\n	filter_data
-filter-data-string	errc	d:filter("s",string)\n	filter_data
+filter-data-integer	errc	d:filter(1,integer)\n	func_arg
+filter-data-string	errc	d:filter("s",string)\n	func_arg
+# A lone default is read as its value.
+filter-data-default	gens	x: filter(*[1, a], integer)	{"x":[1]}
 filter-arity-one	errc	d:filter([1])\n	func_arity
 filter-arity-three	errc	d:filter([1],integer,integer)\n	func_arity
 # THE SAME LENGTH RULE, from the other side. `filter(bag, [])` keeps
@@ -113,7 +115,11 @@ filter-bound-hole-neq	gen	xs: [{a: 3, b: 3}, {a: 1, b: 2}]\nout: filter($.xs, {a
 filter-bound-hole-whole-member	gen	xs: [3, 1, 2]\nys: [2, 2, 2]\nout: filter($.xs, above(at($.ys, 0)))	{"out":[3],"xs":[3,1,2],"ys":[2,2,2]}
 filter-bound-relative-names-nothing	gen	xs: [{a: 3, b: 1}, {a: 1, b: 2}]\nout: filter($.xs, {a: above(.b)})	{"out":[],"xs":[{"a":3,"b":1},{"a":1,"b":2}]}
 filter-bound-list-argument	gen	xs: [{a: 3, b: 1}, {a: 1, b: 2}]\nout: filter($.xs, {a: above(pick([{b: 1}], b))})	{"out":[],"xs":[{"a":3,"b":1},{"a":1,"b":2}]}
-bound-list-argument-refused	errc	x: above(pick([{b: 1}], b)) & 3	invalid-arg
+bound-list-argument-refused	errc	x: above(pick([{b: 1}], b)) & 3	func_arg
+# A refused check as the condition admits nothing, and is not reported.
+filter-refused-check-keeps-nothing	gens	x: filter(["a", "ab"], len(-1))	{"x":[]}
+filter-refused-float-count-keeps-nothing	gens	x: filter(["a", "ab"], len(2.0))	{"x":[]}
+filter-count-keeps-its-length	gens	x: filter(["a", "ab"], len(2))	{"x":["ab"]}
 # A path to a `key()` reads the key where the path stands (ruling 106), in a
 # template as in a written member, so a condition that reads the member's
 # `id: key()` by a path reads the key of its own place and keeps nothing;
