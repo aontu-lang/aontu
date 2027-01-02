@@ -149,7 +149,7 @@ that a fresh count would change.
 
 <!-- coverage-counts:begin shared -->
 
-The suite holds **74,015 cases across 170 files**:
+The suite holds **74,040 cases across 170 files**:
 
 | File | Cases | File | Cases |
 |------|------:|------|------:|
@@ -176,8 +176,8 @@ The suite holds **74,015 cases across 170 files**:
 | `number-tower.tsv` | 395 | `gen-each.tsv` | 60 |
 | `recursion.tsv` | 349 | `number-cross-product.tsv` | 59 |
 | `edge.tsv` | 347 | `constraint-mulof.tsv` | 58 |
-| `maybe.tsv` | 305 | `graph.tsv` | 58 |
-| `seal.tsv` | 305 | `mod.tsv` | 58 |
+| `seal.tsv` | 330 | `graph.tsv` | 58 |
+| `maybe.tsv` | 305 | `mod.tsv` | 58 |
 | `fmt.tsv` | 280 | `upgrade.tsv` | 58 |
 | `format.tsv` | 268 | `arith.tsv` | 57 |
 | `func.tsv` | 263 | `defaults.tsv` | 55 |

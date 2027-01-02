@@ -208,6 +208,33 @@ seal-member-reads-a-sibling-another-term-settles	gens	a: close({x: .y, y: intege
 seal-member-reads-a-sibling-beside-another-seal	gens	a: close({x: .y, y: 1}) & close({y: integer, x: integer})	{"a":{"x":1,"y":1}}
 rider-member-reads-a-sibling-another-term-gives	gens	a: meta({x: .y}, {}) & {y: 2}	{"a":{"x":2,"y":2}}
 
+# An extension waiting on a check leaves the base open inside the declaration and closed for outside instances.
+type-neighbor-plain	err	type: type({N: {a: string} })\nv: $.type.N & {a: "x" b: 1}	[aontu/closed]: Cannot resolve value at path $.v.b
+type-neighbor-plain-declared	gens	type: type({N: {a: string} })\nv: $.type.N & {a: "x"}	{"v":{"a":"x"}}
+type-neighbor-scalar	err	type: type({N: {a: string} S: $.type.N & {u: upper("q")}})\nv: $.type.N & {a: "x" b: 1}	[aontu/closed]: Cannot resolve value at path $.v.b
+type-neighbor-scalar-declared	gens	type: type({N: {a: string} S: $.type.N & {u: upper("q")}})\nv: $.type.N & {a: "x"}	{"v":{"a":"x"}}
+type-neighbor-map	err	type: type({N: {a: string} S: $.type.N & {u: close({})}})\nv: $.type.N & {a: "x" b: 1}	[aontu/closed]: Cannot resolve value at path $.v.b
+type-neighbor-map-declared	gens	type: type({N: {a: string} S: $.type.N & {u: close({})}})\nv: $.type.N & {a: "x"}	{"v":{"a":"x"}}
+type-neighbor-unique	err	type: type({N: {a: string} S: $.type.N & {u: unique()}})\nv: $.type.N & {a: "x" b: 1}	[aontu/closed]: Cannot resolve value at path $.v.b
+type-neighbor-unique-declared	gens	type: type({N: {a: string} S: $.type.N & {u: unique()}})\nv: $.type.N & {a: "x"}	{"v":{"a":"x"}}
+type-neighbor-length	err	type: type({N: {a: string} S: $.type.N & {u: len(min(1))}})\nv: $.type.N & {a: "x" b: 1}	[aontu/closed]: Cannot resolve value at path $.v.b
+type-neighbor-length-declared	gens	type: type({N: {a: string} S: $.type.N & {u: len(min(1))}})\nv: $.type.N & {a: "x"}	{"v":{"a":"x"}}
+type-neighbor-contains	err	type: type({N: {a: string} S: $.type.N & {u: contains(1)}})\nv: $.type.N & {a: "x" b: 1}	[aontu/closed]: Cannot resolve value at path $.v.b
+type-neighbor-contains-declared	gens	type: type({N: {a: string} S: $.type.N & {u: contains(1)}})\nv: $.type.N & {a: "x"}	{"v":{"a":"x"}}
+type-neighbor-unrelated	err	type: type({N: {a: string} S: {u: unique()}})\nv: $.type.N & {a: "x" b: 1}	[aontu/closed]: Cannot resolve value at path $.v.b
+type-neighbor-first	err	type: type({S: $.type.N & {u: unique()} N: {a: string}})\nv: $.type.N & {a: "x" b: 1}	[aontu/closed]: Cannot resolve value at path $.v.b
+type-neighbor-after-value	err	v: $.type.N & {a: "x" b: 1}\ntype: type({N: {a: string} S: $.type.N & {u: unique()}})	[aontu/closed]: Cannot resolve value at path $.v.b
+type-neighbor-incomplete	err	type: type({N: {a: string} S: $.type.N & {u: unique()}})\nv: $.type.N & {b: 1}	[aontu/closed]: Cannot resolve value at path $.v.b
+type-neighbor-extra-first	err	type: type({N: {a: string} S: $.type.N & {u: unique()}})\nv: {a: "x" b: 1} & $.type.N	[aontu/closed]: Cannot resolve value at path $.v.b
+type-neighbor-open	gens	type: type({N: {a: string} S: $.type.N & {u: unique()}})\nv: open($.type.N) & {a: "x" b: 1}	{"v":{"a":"x","b":1}}
+type-neighbor-copy	gens	type: type({N: {a: string} S: $.type.N & {u: unique()}})\nv: copy($.type.N) & {a: "x" b: 1}	{"v":{"a":"x","b":1}}
+type-neighbor-extension	gens	type: type({N: {a: string} S: $.type.N & {u: unique()}})\nv: $.type.S & {a: "x" u: [1,2]}	{"v":{"a":"x","u":[1,2]}}
+type-neighbor-other-instance	err	type: type({N: {a: string} S: $.type.N & {u: unique()}})\nv: $.type.S & {a: "x" u: [1,2] b: 1}	[aontu/closed]: Cannot resolve value at path $.v.b
+type-neighbor-nested	err	type: type({N: {a: {n: string}} S: $.type.N & {u: unique()}})\nv: $.type.N & {a: {n: "x" b: 1}}	[aontu/closed]: Cannot resolve value at path $.v.a.b
+type-neighbor-hidden	gens	type: hide({N: {a: string} S: $.type.N & {u: unique()}})\nv: $.type.N & {a: "x" b: 1}	{"v":{"a":"x","b":1}}
+type-neighbor-open-body	gens	type: type({N: open({a: string}) S: $.type.N & {u: unique()}})\nv: $.type.N & {a: "x" b: 1}	{"v":{"a":"x","b":1}}
+type-neighbor-spread	err	type:type({N:{h:[&:{a:string s:string}]} D:$.type.N & {t:{&:$.type.T & {n:pref(key())}}} T:$.type.N & {h:[&:{s:"x"|"y"}]} S:$.type.N & {u:unique()}})\nv:$.type.D\nv:t:t:h:[{a:"z"}]	[aontu/closed]: Cannot resolve value at path $.v.t.t
+
 # `open()` and `copy()` lift a seal inside a choice, a default and a meet as they lift one inside
 # a map, and a path copies a choice its place sealed as a sealed one.
 open-lifts-a-seal-in-a-choice	gens	x: open(close({b: 1}) | string) & {c: 1}	{"x":{"b":1,"c":1}}

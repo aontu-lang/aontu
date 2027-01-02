@@ -64,6 +64,7 @@ type walkOutcome int
 
 const (
 	walkFound walkOutcome = iota
+	walkTyped
 	walkMissed
 	walkDefer
 )
@@ -237,6 +238,7 @@ func (rv *RefVal) unmet(ctx *Ctx, bag, template, kid Val, refpath []string, pI i
 
 func (rv *RefVal) walkFrom(ctx *Ctx, root Val, refpath []string, arms bool) (Val, walkOutcome) {
 	node := root
+	found := walkFound
 	inArm := false
 	var held heldArm
 	heldAt := 0
@@ -255,9 +257,11 @@ func (rv *RefVal) walkFrom(ctx *Ctx, root Val, refpath []string, arms bool) (Val
 		if fv, ok := node.(*FuncVal); ok && DONE != fv.dc &&
 			("hide" == fv.name || "type" == fv.name) && 0 < len(fv.peg) {
 			switch inner := fv.peg[0].(type) {
-			case *MapVal:
-				node = inner
-			case *ListVal:
+			case *MapVal, *ListVal:
+				// The body can extend its own members. An outside reference already takes a closed instance.
+				if "type" == fv.name && !hasPrefix(rv.path, refpath[:pI]) {
+					found = walkTyped
+				}
 				node = inner
 			}
 		}
@@ -345,7 +349,7 @@ func (rv *RefVal) walkFrom(ctx *Ctx, root Val, refpath []string, arms bool) (Val
 			return nil, walkDefer
 		}
 	}
-	return node, walkFound
+	return node, found
 }
 
 func newRef(terms []any, prefix bool) *RefVal {
@@ -1333,10 +1337,10 @@ func (rv *RefVal) find(ctx *Ctx, snap bool) Val {
 	ctx.readsAt(strings.Join(refpath, "\x00"))
 	node, outcome := rv.walkFrom(ctx, ctx.root, refpath, true)
 
-	if walkFound != outcome && rv.absolute && nil != ctx.fixroot &&
+	if walkFound != outcome && walkTyped != outcome && rv.absolute && nil != ctx.fixroot &&
 		ctx.fixroot != ctx.root {
 		refpath, _ = standingPath(ctx.fixroot, written, rv.counts(own), false)
-		if fnode, fout := rv.walkFrom(ctx, ctx.fixroot, refpath, false); walkFound == fout {
+		if fnode, fout := rv.walkFrom(ctx, ctx.fixroot, refpath, false); walkFound == fout || walkTyped == fout {
 			node, outcome = fnode, fout
 		}
 	}
@@ -1431,8 +1435,8 @@ func (rv *RefVal) find(ctx *Ctx, snap bool) Val {
 	if rv.hideFound {
 		node.setMarkHide(true)
 	}
-	lifted := !ctx.argsnap || ctx.argseen || node.markedType() || node.markedHide()
-	typed := node.markedType()
+	typed := walkTyped == outcome || node.markedType()
+	lifted := !ctx.argsnap || ctx.argseen || typed || node.markedHide()
 	var out Val
 	staged := holdsStaged(node)
 	if staged {
