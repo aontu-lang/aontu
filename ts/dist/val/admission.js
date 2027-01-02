@@ -17,7 +17,6 @@ const type_1 = require("../type");
 const unify_1 = require("../unify");
 const utility_1 = require("../utility");
 const BagVal_1 = require("./BagVal");
-const PrefVal_1 = require("./PrefVal");
 const genwrite_1 = require("./genwrite");
 const SealVal_1 = require("./SealVal");
 const top_1 = require("./top");
@@ -35,8 +34,10 @@ function member(val, seg) {
 // The members `generated` holds that `data` lacks, as paths, but for a key
 // the settled value `val` makes optional: that is the schema's to supply.
 function fillDiff(generated, data, val, path = [], out = []) {
-    const settled = (0, PrefVal_1.prefInnerPeg)(val);
-    val = (0, BagVal_1.sizingResidue)(settled)?.bag ?? settled;
+    while (true === val?.isPref) {
+        val = val.peg;
+    }
+    val = (0, BagVal_1.sizingResidue)(val)?.bag ?? val;
     if (isObject(generated) && isObject(data)) {
         const optional = val?.optionalKeys ?? [];
         for (const k of Object.keys(generated)) {

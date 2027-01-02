@@ -11,7 +11,6 @@ import { AontuContext } from '../ctx'
 import { unite } from '../unify'
 import { walkPrefs } from '../utility'
 import { putKey, sizingResidue } from './BagVal'
-import { prefInnerPeg } from './PrefVal'
 import { genPlain } from './genwrite'
 import { markedElement } from './SealVal'
 import { top } from './top'
@@ -38,8 +37,10 @@ function member(val: any, seg: string): any {
 // the settled value `val` makes optional: that is the schema's to supply.
 export function fillDiff(
   generated: any, data: any, val: any, path: string[] = [], out: string[][] = []): string[][] {
-  const settled = prefInnerPeg(val)
-  val = sizingResidue(settled)?.bag ?? settled
+  while (true === val?.isPref) {
+    val = val.peg
+  }
+  val = sizingResidue(val)?.bag ?? val
   if (isObject(generated) && isObject(data)) {
     const optional: string[] = val?.optionalKeys ?? []
     for (const k of Object.keys(generated)) {
