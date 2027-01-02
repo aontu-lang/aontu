@@ -237,7 +237,10 @@ function liftCopy(v, typed) {
     }
     out = liftMarks(out);
     if (typed) {
-        sealTree(out, true);
+        // A maybe() still to be made is its argument once it is, so the seal goes there.
+        let sealed = out;
+        for (; true === sealed.isMaybeFunc && 1 === sealed.peg.length; sealed = sealed.peg[0]) { }
+        sealTree(sealed, true);
     }
     return out;
 }

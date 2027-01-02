@@ -2662,7 +2662,7 @@ func readsField(v Val) bool {
 	return holdsPath(v, func(t *RefVal) bool { _, named := t.aliasKey(); return !named })
 }
 
-// ownRead: the path a waiting check reads a place by itself: a member's schema and a map step into what they hold. With a
+// ownRead: the path a waiting check reads a place by itself: a member's schema and a bag step into what they hold. With a
 // context, a match that the schema settles there stands for the result it takes.
 func (c *ConstraintVal) ownRead(place []string, ctx *Ctx) *RefVal {
 	if nil == c.pending {
@@ -2689,7 +2689,7 @@ func (c *ConstraintVal) ownRead(place []string, ctx *Ctx) *RefVal {
 				own = n.ownRead(place, ctx)
 			}
 			stands = true
-		case *MapVal:
+		case *MapVal, *ListVal:
 			stands = true
 		case *FuncVal:
 			if nil != ctx && selects(n) && DONE != n.Dc() {

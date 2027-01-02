@@ -596,6 +596,8 @@ default, the data decide:
 | the same | `x: {a: 3, b: 1}` | `error` | `valid` |
 | the same | `x: {a: 1, b: "s"}` | `error` | `invalid` |
 | `t: type(*close({a: integer, b: integer & min(.a)}))`, `x: *close($.t)` | `x: {a: 1, b: 2, c: 1}` | `error` | `invalid`, `closed` at `$.x.c` |
+| `x: *{k: close({a: integer, b: integer & min(.a)})}` | `x: {k: 5}` | `error` | `invalid`, `empty` at `$.x` |
+| the same | `x: {k: {a: 3, b: 1}}` | `error` | `valid` |
 
 In some places 0.77.1 read the parent type of such a default as `any`,
 and took whatever the data held: in a template where the check sits
@@ -611,6 +613,16 @@ check always did:
 | `x: {&: *close({a: *1 \| integer, b: min(.a)})}` | `{"x": {"k": {"a": 1, "b": 2, "c": 1}}}` | `valid` | `invalid`, `closed` at `$.x.k.c` |
 | `x: close({k: *close({a: integer, b: min(.a), d?: max(.b)})})` | `{"x": {"k": 5}}` | `valid` | `invalid`, `empty` at `$.x.k` |
 | `t: type(*close({a: integer, b: min(.a), d?: max(.b)}))`, `x: $.t` | `{"x": {"a": "s", "b": 2}}` | `valid` | `invalid`, `empty` at `$.x` |
+| `x: *{k: *close({a: integer, b: min(.a)})}` | `{"x":{"k":5}}` | `valid` | `invalid`, `empty` at `$.x` |
+| `t: type({a: integer, b: must(min(.a), "m")})`, `x: *close($.t)` | `{"x":{"a":"s","b":2}}` | `valid` | `invalid`, `no_scalar_unify` at `$.x.a` |
+| `%N = *close({a: integer, b: min(.a)})`, `x: *%N` | `{"x":{"a":1,"b":2,"c":1}}` | `valid` | `invalid`, `empty` at `$.x` |
+| `t: type(close({a: integer, b: must(min(.a), "m")}))`, `x: *$.t` | `{"x":5}` | `valid` | `invalid`, `map` at `$.x` |
+| `x: *(close({a: integer, b: must(min(.a), "m")}) & {a: integer})` | `{"x":5}` | `valid` | `invalid`, `empty` at `$.x` |
+| `x: *{k: *type({a: integer, b: min(.a)})}` | `{"x":{"k":"s"}}` | `valid` | `invalid`, `empty` at `$.x` |
+| `%N = *deprecate([integer, min(.0)])`, `x: *%N` | `{"x":[1,2,3]}` | `valid` | `invalid`, `empty` at `$.x` |
+| `x: *hide({a: integer, b: must(min(.a), "m")})` | `{"x":{"a":"s","b":2}}` | `valid` | `invalid`, `no_scalar_unify` at `$.x.a` |
+| `u: type({a: integer, b: must(min(.a), "m")})`, `x: *hide($.u)` | `{"x":{"a":1,"b":2,"c":1}}` | `valid` | `invalid`, `closed` at `$.x.c` |
+| `x: *{k: *hide({a: integer, b: min(.a)})}` | `{"x":{"k":5}}` | `valid` | `invalid`, `empty` at `$.x` |
 
 Evaluation takes each of these still.
 
@@ -666,11 +678,26 @@ data, where 0.77.1 said `incomplete`. With `{"x": {"b": 2}}` it is
 it reads. So it is with a kind beside the check, `b: integer & min(.a)`,
 where 0.77.1 said `valid`.
 
-A `type()` around a `maybe()` of a map whose check waits doesn't seal the
-map through a path. `t: type(maybe({a: integer, b: min(.a)}))` with
-`x: $.t` and `{"x": {"a": 1, "b": 2, "c": 1}}` is `valid`, where 0.77.1
-said `invalid`, `closed` at `$.x.c`, as every build says of the same map
-without the check. The definition answers as the engines do.
+A copy of a type through a path keeps its seal through a `maybe()` while
+a check waits. Both evaluation and `vet` now refuse an extra key in
+`x: $.t` where `t` is one of these types. The list refuses an extra
+element. Evaluation took all four in 0.77.1.
+
+| Type | Extra key or element |
+|---|---|
+| `type(maybe({a: integer, b: must(min(.a), "m")}))` | `x: {a: 1, b: 2, c: 1}` |
+| `type(maybe({a: integer, b: min(.a), d?: max(.b)}))` | `x: {a: 1, b: 2, c: 1}` |
+| `type(maybe({a: *1 \| integer, b: min(.a)}))` | `x: {a: 1, b: 2, c: 1}` |
+| `type(maybe([integer, must(min(.0), "m")]))` | `x: [1, 2, 3]` |
+
+A check that measures a list can read the field through an element.
+With `a: when([$.a], 1, 2)`, the data `a: 2` pass. The direct cycle in
+`a: neq([$.a])` still gives `path_cycle`.
+
+Four regressions from 0.77.1 remain. A default over `must()` can skip its
+condition (400), a hidden choice can miss a failed check (401), a
+deprecated type can lose its seal (402), and a preference over a
+choice can miss its other arm (403).
 
 A `must()` over a path to a choice answers as the same `must()` does with
 the choice written in it. `u: type({a?: integer, b?: min(.a)} | string)`
@@ -689,7 +716,8 @@ A default over a map refuses a member of the wrong kind where the member
 is a sealed choice that a map narrows.
 `x: *{k: close({a: integer, b: min(.a)} | string) & {a: integer}}` with
 `{"x": {"k": "s"}}` is `invalid`, `empty` at `$.x`, since only the map arm
-is left. 0.77.1 said `valid`.
+is left. The same holds for `u: type({a: integer, b: min(.a)} | string)`
+with `x: *{k: close($.u) & {a: integer}}`. 0.77.1 said `valid`.
 
 A warning is reported where a check waits as it is where none does.
 `x: *{a: integer, b: integer & min(.a)} | string` has the warning

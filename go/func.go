@@ -1224,6 +1224,15 @@ func (f *FuncVal) resolve(ctx *Ctx, base []string, args []Val) Val {
 }
 
 func superOf(path []string, v Val) Val {
+	return liftBy(nil, false, path, v)
+}
+
+// Under vet, open calls around a default's members while a check waits for data.
+func liftBy(ctx *Ctx, deep bool, path []string, v Val) Val {
+	in := ctx
+	if !deep {
+		in = nil
+	}
 	switch tv := v.(type) {
 
 	// A failed argument is the failure: super(1 & 2) reports the
@@ -1247,14 +1256,14 @@ func superOf(path []string, v Val) Val {
 			out.spread = superTemplate(append(cp(path), "&"), tv.spread)
 		}
 		for _, k := range tv.keys {
-			out.set(k, superOf(append(cp(path), k), tv.peg[k]))
+			out.set(k, liftBy(in, deep, append(cp(path), k), tv.peg[k]))
 		}
 		return out
 
 	case *ListVal:
 		elems := make([]Val, 0, len(tv.peg))
 		for i, e := range tv.peg {
-			elems = append(elems, superOf(append(cp(path), itoa(i)), e))
+			elems = append(elems, liftBy(in, deep, append(cp(path), itoa(i)), e))
 		}
 		out := newList(elems)
 		out.path = cp(path)
@@ -1266,13 +1275,13 @@ func superOf(path []string, v Val) Val {
 		return out
 
 	case *PrefVal:
-		return superOf(path, tv.peg)
+		return liftBy(ctx, deep, path, tv.peg)
 
 	case *DisjunctVal:
 		arms := make([]Val, 0, len(tv.peg))
 		seen := map[string]bool{}
 		for _, a := range tv.peg {
-			lift := superOf(path, a)
+			lift := liftBy(in, deep, path, a)
 			if isTop(lift) {
 				return liftAt(path, tv, top())
 			}
@@ -1292,6 +1301,15 @@ func superOf(path []string, v Val) Val {
 
 	// A check that waits for the data beside a kind lifts as that kind does.
 	case *ConjunctVal:
+		if nil != ctx && (deep || !slices.ContainsFunc(tv.peg, awaitedCheck)) {
+			var out Val = top()
+			for _, term := range tv.peg {
+				if !awaitedCheck(term) {
+					out = unite(ctx, out, liftBy(ctx, deep, path, term))
+				}
+			}
+			return out
+		}
 		if slices.ContainsFunc(tv.peg, awaitedCheck) {
 			for _, term := range tv.peg {
 				if l := superOf(path, term); !awaitedCheck(term) && !isTop(l) {
@@ -1312,9 +1330,28 @@ func superOf(path []string, v Val) Val {
 		}
 		return liftAt(path, tv, top())
 
-	// A call here is one still waiting on a hole, and an unmade call's
-	// parent type is any, whatever its superior() says it would make.
 	case *FuncVal, *PlusOpVal:
+		if _, call := v.(*FuncVal); call && nil != ctx {
+			opened := openWrap(ctx, path, v, true)
+			f, unmade := opened.(*FuncVal)
+			if !unmade {
+				return liftBy(in, deep, path, opened)
+			}
+			// A wrapper still unmade around a starred value lifts as that value does, and a mark as what it marks.
+			if wrapperFuncs[f.name] && 0 < len(f.peg) {
+				_, starred := f.peg[0].(*PrefVal)
+				if starred || deep && "close" != f.name && "open" != f.name {
+					return liftBy(ctx, deep, path, f.peg[0])
+				}
+			}
+			// A maybe() still to be made lifts as what it reads.
+			if deep && "maybe" == f.name && 1 == len(f.peg) {
+				if read := trialUnify(ctx, instanceClone(f.peg[0], cp(path)), top()); nil != read {
+					return liftBy(ctx, deep, path, read)
+				}
+			}
+			return liftAt(path, opened, top())
+		}
 		return liftAt(path, v, top())
 
 	// A kind argument climbs the KIND lattice -- super(integer) and

@@ -11,5 +11,11 @@ declare class SuperFuncVal extends FuncBaseVal {
 }
 declare function probeOf(ctx: AontuContext, v: any): Val | undefined;
 declare function unprobe(v: any): Val;
-declare function superOf(ctx: AontuContext, v: any): Val;
+type Opener = {
+    deep: boolean;
+    wrap: (v: Val) => Val;
+    meet: (a: Val, b: Val) => Val;
+    read: (v: Val) => Val | undefined;
+};
+declare function superOf(ctx: AontuContext, v: any, opens?: Opener): Val;
 export { SuperFuncVal, superOf, probeOf, unprobe, };

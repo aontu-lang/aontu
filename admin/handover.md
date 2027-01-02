@@ -2623,9 +2623,68 @@ turned up, on the engines it leaves. The two engines answer each alike.
      as far down as the longest place of a path and its own steps in the
      document, and the way to this spread passes a longer place,
      `$.r.c.c.c.d.b`, before it comes back to a short one. The trust
-     page states the other bounds of that search and not this one, and
-     the step that costs 100 may bound the same ways without it. The
-     engines' to mend.
+     page now records the limit of 100 keys down a path.
+
+Numbers 356 to 365 are reserved for `-d15`. Numbers 366 to 399 belong to
+the work on settled choices 54 to 69. The following comparisons were made
+on 2026-12-28, except where dated otherwise.
+
+400. **A `must()` under a default doesn't ask its condition while a check
+     in its choice waits.** `u: type({a: integer, b: min(.a)} | string)`
+     with `x: *must($.u, "m")` and `{"x": {}}` is `valid` on the landing
+     branch. 0.77.1 says `invalid`, `must` at `$.x`, and evaluation
+     refuses it. With the choice written in the call it is `valid` and
+     evaluates in every build, and with `b: integer` it is `invalid` in
+     every build. Both forms should be `invalid`. One mend was tried and
+     taken out: with an arm allowed a path to a member that it declares
+     itself (`strayIn` in `go/pref.go`), all data became `incomplete`.
+401. **A hidden choice takes data that fail its check.** `u: type({a:
+     integer, b: integer & min(.a)} | {z: integer})` with `x: hide($.u)`
+     and `{"x": {"a": 3, "b": 1}}` is `valid` on the landing branch.
+     0.77.1 says `invalid`, `closed` at `$.x.a` and `$.x.b`, and
+     evaluation refuses it. The second arm takes the data: the seal of a
+     type around a choice doesn't reach its arms, and a hidden map that
+     lacks `z` isn't reported.
+402. **A `type()` around a `deprecate()` loses its seal while a check
+     waits.** `t: type(deprecate({a: integer, b: min(.a)}))` with
+     `x: $.t` takes an extra key `c`, in `vet` and in evaluation, in every
+     build. With `b: integer & min(.a)` 0.77.1 said `error`, and the
+     landing branch takes the key. With `b: integer` it is `invalid`,
+     `closed` at `$.x.c`, in every build.
+403. **A `pref()` over a choice doesn't take the other arm where a value
+     stands beside a check.** `x: pref({a: integer, b: 2 & min(.a)} |
+     string)` with `{"x": "s"}` is `incomplete`, `mapval_no_gen` at `$.x`,
+     on the landing branch. 0.77.1 says `valid`, and it evaluates. It
+     should be `valid`.
+404. **A default over a name takes a checked field of another kind.**
+     `%U = {a: integer, b: min(.a)}` with `x: *%U` and `{"x": {"a": 1,
+     "b": "s"}}` is `valid` and evaluates, in every build. Written in
+     place, `x: *{a: integer, b: min(.a)}`, it is `invalid`, `empty` at
+     `$.x`. In more than half of what the sweep leaves, the checked
+     field is of another kind like this.
+405. **A default over a `must()` is an error where its map reads its own
+     field.** `t: type(must({a: integer, b: .a}, "m"))` with `x: *$.t` and
+     `{"x": {"a": 1, "b": 1}}` is an `error`, `no_path` at `$.x.b`, in
+     every build. It evaluates, and with `x: $.t` it is `valid`.
+406. **A `close()` around a `must()` over a named choice refuses the
+     other arm.** `%U = {a: integer, b: min(.a)} | string` with `x:
+     close(must(%U, "m"))` and `{"x": "s"}` is `incomplete`,
+     `mapval_no_gen` at `$.x`, and evaluation refuses it, in every build.
+     Without the `close()`, or without the check, it is `valid`.
+407. **A `must()` over optional members is incomplete where the data
+     leave them out.** `x: must({a?: integer, b?: min(.a)}, "m")` with
+     `{"x": {}}` is `incomplete`, `conjunct` at `$.x`, in every build.
+     With `b?: integer` it is `valid`. It should be `valid` in both, since
+     nothing is left to check.
+408. **Where the definition parts from the engines.** Compared on
+     2026-12-27, and not again since. The definition says `error` in every
+     mode for a `must()` or a default over a path or a name whose target
+     holds a check that waits, and for a `pref()` over a choice with one.
+     It reads `*hide(X)` as `*X`. It takes an extra key under
+     `type(maybe(MAP))` through a path, which the engines refuse with the
+     seal through `maybe()`. It says `invalid` for the document of 407. Of 1,603
+     sampled cases it agreed with the landing branch on 1,167 and with
+     `main` on 389.
 
 ## The language server, for what follows
 

@@ -143,20 +143,12 @@ const awaited = (n) => awaits(n) || (true === n.isConjunct && n.peg.some(awaited
 const sums = (n) => (true === n.isPlusOp && true !== n.done) || (true === n.isConjunct && n.peg.some(sums))
     || ((true === n.isTypeFunc || true === n.isHideFunc) && true !== n.done && sums(n.peg[0]));
 // The parent type of a default vet can't read alone, each call around a bag in it opened as the data would.
-function liftOpen(ctx, v) {
-    if (true === v.isPref) {
-        return liftOpen(ctx, v.peg);
-    }
-    if (true === v.isFunc) {
-        const opened = (0, FuncBaseVal_1.openWrap)(ctx, v, true);
-        return true === opened.isFunc && Val_1.WRAPPERS.has(opened.funcname()) && 0 < opened.peg.length &&
-            true === opened.peg[0].isPref ? liftOpen(ctx, opened.peg[0]) : (0, SuperFuncVal_1.superOf)(ctx, opened);
-    }
-    if (true === v.isConjunct && !v.peg.some(Val_1.awaitedCheck)) {
-        return v.peg.reduce((out, term) => (0, unify_1.unite)(ctx, out, liftOpen(ctx, term), 'pref/lift'), (0, top_1.top)());
-    }
-    return (0, SuperFuncVal_1.superOf)(ctx, v);
-}
+const opener = (ctx, deep) => ({
+    deep,
+    wrap: (v) => (0, FuncBaseVal_1.openWrap)(ctx, v, true),
+    meet: (a, b) => (0, unify_1.unite)(ctx, a, b, 'pref/lift'),
+    read: (v) => (0, FuncBaseVal_1.trialUnify)(ctx, placed(v, ctx, v.path), (0, top_1.top)()),
+});
 // A term read where another stands, as a match reads the result it takes.
 function placed(v, ctx, path = ctx.path) {
     const out = v.clone(ctx, { dup: true });
@@ -347,17 +339,21 @@ class PrefVal extends FeatureVal_1.FeatureVal {
     // Ruling 40: the parent arm lifts the default as read on its own, each template read at a member it meets first.
     parentArm(ctx) {
         const space = placed(this.superpeg, ctx, this.path);
-        // Under vet it's read as written, as evaluation reads it: a check that waits would leave it unread.
-        return this.liftAlone(ctx.awaits ? ctx.asWritten() : ctx, space) ?? (0, unify_1.unite)(ctx, (0, SuperFuncVal_1.unprobe)(liftOpen(ctx, placed(this.readAlone(ctx) ?? this.alone ?? prefInnerPeg(this), ctx, this.path))), space, 'pref/lift');
+        const own = this.ownAlone(ctx.awaits ? ctx.asWritten() : ctx);
+        if (undefined !== own && !ctx.awaits) {
+            return (0, unify_1.unite)(ctx, (0, SuperFuncVal_1.unprobe)((0, SuperFuncVal_1.superOf)(ctx, own)), space, 'pref/lift');
+        }
+        const lone = own ?? this.readAlone(ctx) ?? this.alone ?? prefInnerPeg(this);
+        return (0, unify_1.unite)(ctx, (0, SuperFuncVal_1.unprobe)((0, SuperFuncVal_1.superOf)(ctx, placed(lone, ctx, this.path), opener(ctx, true === ctx.awaits))), space, 'pref/lift');
     }
-    liftAlone(ctx, space) {
+    ownAlone(ctx) {
         const alone = this.readAlone(ctx);
         // In one document its peers are the schema's too, so what it can't read alone lifts as they let it read.
         const own = null == ctx._ownroot && (undefined === alone || (0, DisjunctVal_1.unread)(alone)) ? prefInnerPeg(this) : alone;
         const probe = undefined === own ? undefined : (0, SuperFuncVal_1.probeOf)(ctx, own);
         const met = undefined === probe ? undefined : (0, FuncBaseVal_1.trialUnify)(ctx, own.clone(ctx, { dup: true }), probe);
         const read = (undefined === met ? undefined : this.readAlone(ctx, met)) ?? own;
-        return undefined === read ? undefined : (0, unify_1.unite)(ctx, (0, SuperFuncVal_1.unprobe)((0, SuperFuncVal_1.superOf)(ctx, read)), space, 'pref/lift');
+        return read;
     }
     // Only a path to a place outside the default: one into it, a peer alone can answer.
     waitsForPath(ctx) {

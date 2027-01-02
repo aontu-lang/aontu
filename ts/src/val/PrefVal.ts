@@ -32,7 +32,7 @@ import { ConjunctVal } from './ConjunctVal'
 import { genHeld } from '../genrec'
 import { member, reads } from './RefVal'
 import { throughWrap } from './RecurseVal'
-import { repathInstance, WRAPPERS, awaitedCheck } from './Val'
+import { repathInstance, WRAPPERS } from './Val'
 import { grouped } from './PlusOpVal'
 import { riderText } from '../rider'
 
@@ -180,20 +180,12 @@ const sums = (n: any): boolean => (true === n.isPlusOp && true !== n.done) || (t
 
 
 // The parent type of a default vet can't read alone, each call around a bag in it opened as the data would.
-function liftOpen(ctx: AontuContext, v: any): Val {
-  if (true === v.isPref) {
-    return liftOpen(ctx, v.peg)
-  }
-  if (true === v.isFunc) {
-    const opened: any = openWrap(ctx, v, true)
-    return true === opened.isFunc && WRAPPERS.has(opened.funcname()) && 0 < opened.peg.length &&
-      true === opened.peg[0].isPref ? liftOpen(ctx, opened.peg[0]) : superOf(ctx, opened)
-  }
-  if (true === v.isConjunct && !v.peg.some(awaitedCheck)) {
-    return v.peg.reduce((out: Val, term: Val) => unite(ctx, out, liftOpen(ctx, term), 'pref/lift'), top())
-  }
-  return superOf(ctx, v)
-}
+const opener = (ctx: AontuContext, deep: boolean) => ({
+  deep,
+  wrap: (v: Val) => openWrap(ctx, v, true),
+  meet: (a: Val, b: Val) => unite(ctx, a, b, 'pref/lift'),
+  read: (v: Val) => trialUnify(ctx, placed(v, ctx, v.path), top()),
+})
 
 
 // A term read where another stands, as a match reads the result it takes.
@@ -457,20 +449,23 @@ class PrefVal extends FeatureVal {
   // Ruling 40: the parent arm lifts the default as read on its own, each template read at a member it meets first.
   private parentArm(ctx: AontuContext): Val {
     const space = placed(this.superpeg, ctx, this.path)
-    // Under vet it's read as written, as evaluation reads it: a check that waits would leave it unread.
-    return this.liftAlone(ctx.awaits ? ctx.asWritten() : ctx, space) ?? unite(ctx, unprobe(liftOpen(ctx,
-      placed(this.readAlone(ctx) ?? this.alone ?? prefInnerPeg(this), ctx, this.path))), space, 'pref/lift')
+    const own = this.ownAlone(ctx.awaits ? ctx.asWritten() : ctx)
+    if (undefined !== own && !ctx.awaits) {
+      return unite(ctx, unprobe(superOf(ctx, own)), space, 'pref/lift')
+    }
+    const lone = own ?? this.readAlone(ctx) ?? this.alone ?? prefInnerPeg(this)
+    return unite(ctx, unprobe(superOf(ctx, placed(lone, ctx, this.path), opener(ctx, true === ctx.awaits))), space, 'pref/lift')
   }
 
 
-  private liftAlone(ctx: AontuContext, space: Val): Val | undefined {
+  private ownAlone(ctx: AontuContext): Val | undefined {
     const alone = this.readAlone(ctx)
     // In one document its peers are the schema's too, so what it can't read alone lifts as they let it read.
     const own = null == (ctx as any)._ownroot && (undefined === alone || unread(alone)) ? prefInnerPeg(this) : alone
     const probe = undefined === own ? undefined : probeOf(ctx, own)
     const met = undefined === probe ? undefined : trialUnify(ctx, (own as Val).clone(ctx, { dup: true }), probe)
     const read = (undefined === met ? undefined : this.readAlone(ctx, met)) ?? own
-    return undefined === read ? undefined : unite(ctx, unprobe(superOf(ctx, read)), space, 'pref/lift')
+    return read
   }
 
 
