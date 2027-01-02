@@ -47,6 +47,15 @@ order plugins are applied. A minor `@tabnas` bump can change these
 silently with no compile error — only the shared spec catches it — so
 upgrade deliberately and run `make test` before loosening any pin.
 
+The npm package bundles those exact versions, including the plugins'
+peers. Otherwise installing a second parser can leave a plugin using
+that parser while aontu still uses its own (#1240). Keep the
+`bundleDependencies` list in `ts/package.json` in step with the pins.
+After a change, pack from `ts/` and install the tarball in a fresh
+project before and after `@voxgig/apidef@10.1.0`. Run
+`node -e 'require("aontu")'` after each install and again after `npm ci`.
+A clean `npm ls` alone misses the failure.
+
 > **Previously divergent, now fixed:** consecutive spreads at one map
 > level — bare (`&:k:a &:p:2`) and space-separated braced
 > (`x:{&:{k:a} &:{p:2}}`) — used to parse differently (Go nested the

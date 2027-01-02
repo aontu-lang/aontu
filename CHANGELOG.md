@@ -27,6 +27,12 @@ A `filter` or `emit` inside another call waits for the calls it reads.
 With `v: sum([0, 1])`, `x: sum(filter([1, 2], $.v))` now gives 1 in
 either order (#1335).
 
+### The npm package carries its parser and plugins together
+
+TypeScript. Installing a dependency that needs a newer parser could
+stop aontu loading. The plugins now use the same pinned parser as
+aontu even after another dependency upgrades its own parser (#1240).
+
 ### A built-in's argument is held to the value its slot declares
 
 Both engines. An argument that is no value of its slot is a type error
