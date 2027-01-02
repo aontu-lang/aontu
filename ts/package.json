@@ -70,7 +70,7 @@
     "@tabnas/debug": "0.3.8",
     "@tabnas/directive": "0.5.13",
     "@tabnas/expr": "0.5.10",
-    "@tabnas/hoover": "0.3.15",
+    "@tabnas/hoover": "0.3.9",
     "@tabnas/ini": "0.5.9",
     "@tabnas/json": "0.5.16",
     "@tabnas/json5": "0.5.8",
