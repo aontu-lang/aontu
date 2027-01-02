@@ -616,6 +616,93 @@ vet-template-bare-close-reads-the-data-through-a-path	verdict	v: {&: close() & {
 vet-template-bare-close-admits-what-a-path-reads	verdict	v: {&: close() & {x: $.v.n.y, y: integer}}	{"v": {"n": {"x": 2, "y": 2}}}	{"verdict":"valid"}
 vet-template-bare-close-at-an-element-the-data-adds	verdict	v: [{x: 1}, &: close() & {x: 1}]	{"v": [{"x": 1}, {"x": 1, "y": 2}]}	{"verdict":"invalid"}
 vet-template-bare-close-beside-a-default-that-reads-a-path	verdict	v: {&: close() & {x: 1}}, x: *$.y, y: integer	{"v": {"m": {"x": 1}}, "y": 2}	{"verdict":"valid"}
+
+# A directive beside a default acts on the value the path supplies before meeting the data.
+vet-default-close-literal-extra	verdict	b: {x: 1}\na: close() & *{x: 1}	{"a":{"x":1,"y":2}}	{"verdict":"invalid"}
+vet-default-close-literal-extra-no-fill	verdict	b: {x: 1}\na: close() & *{x: 1}	{"a":{"x":1,"y":2}}	{"verdict":"invalid","opts":{"noFill":true}}
+vet-default-close-literal-extra-partial	verdict	b: {x: 1}\na: close() & *{x: 1}	{"a":{"x":1,"y":2}}	{"verdict":"invalid","opts":{"partial":true}}
+vet-default-close-literal-matching	verdict	b: {x: 1}\na: close() & *{x: 1}	{"a":{"x":1}}	{"verdict":"valid"}
+vet-default-close-literal-matching-no-fill	verdict	b: {x: 1}\na: close() & *{x: 1}	{"a":{"x":1}}	{"verdict":"incomplete","opts":{"noFill":true}}
+vet-default-close-literal-matching-partial	verdict	b: {x: 1}\na: close() & *{x: 1}	{"a":{"x":1}}	{"verdict":"valid","opts":{"partial":true}}
+vet-default-close-literal-override	verdict	b: {x: 1}\na: close() & *{x: 1}	{"a":{"x":2}}	{"verdict":"valid"}
+vet-default-close-literal-override-no-fill	verdict	b: {x: 1}\na: close() & *{x: 1}	{"a":{"x":2}}	{"verdict":"incomplete","opts":{"noFill":true}}
+vet-default-close-literal-override-partial	verdict	b: {x: 1}\na: close() & *{x: 1}	{"a":{"x":2}}	{"verdict":"valid","opts":{"partial":true}}
+vet-default-close-path-extra	verdict	b: {x: 1}\na: close() & *$.b	{"a":{"x":1,"y":2}}	{"verdict":"invalid"}
+vet-default-close-path-extra-no-fill	verdict	b: {x: 1}\na: close() & *$.b	{"a":{"x":1,"y":2}}	{"verdict":"invalid","opts":{"noFill":true}}
+vet-default-close-path-extra-partial	verdict	b: {x: 1}\na: close() & *$.b	{"a":{"x":1,"y":2}}	{"verdict":"invalid","opts":{"partial":true}}
+vet-default-close-path-matching	verdict	b: {x: 1}\na: close() & *$.b	{"a":{"x":1}}	{"verdict":"valid"}
+vet-default-close-path-matching-no-fill	verdict	b: {x: 1}\na: close() & *$.b	{"a":{"x":1}}	{"verdict":"incomplete","opts":{"noFill":true}}
+vet-default-close-path-matching-partial	verdict	b: {x: 1}\na: close() & *$.b	{"a":{"x":1}}	{"verdict":"valid","opts":{"partial":true}}
+vet-default-close-path-override	verdict	b: {x: 1}\na: close() & *$.b	{"a":{"x":2}}	{"verdict":"valid"}
+vet-default-close-path-override-no-fill	verdict	b: {x: 1}\na: close() & *$.b	{"a":{"x":2}}	{"verdict":"incomplete","opts":{"noFill":true}}
+vet-default-close-path-override-partial	verdict	b: {x: 1}\na: close() & *$.b	{"a":{"x":2}}	{"verdict":"valid","opts":{"partial":true}}
+vet-default-path-close-extra	verdict	b: {x: 1}\na: *$.b & close()	{"a":{"x":1,"y":2}}	{"verdict":"invalid"}
+vet-default-path-close-extra-no-fill	verdict	b: {x: 1}\na: *$.b & close()	{"a":{"x":1,"y":2}}	{"verdict":"invalid","opts":{"noFill":true}}
+vet-default-path-close-extra-partial	verdict	b: {x: 1}\na: *$.b & close()	{"a":{"x":1,"y":2}}	{"verdict":"invalid","opts":{"partial":true}}
+vet-default-path-close-matching	verdict	b: {x: 1}\na: *$.b & close()	{"a":{"x":1}}	{"verdict":"valid"}
+vet-default-path-close-matching-no-fill	verdict	b: {x: 1}\na: *$.b & close()	{"a":{"x":1}}	{"verdict":"incomplete","opts":{"noFill":true}}
+vet-default-path-close-matching-partial	verdict	b: {x: 1}\na: *$.b & close()	{"a":{"x":1}}	{"verdict":"valid","opts":{"partial":true}}
+vet-default-path-close-override	verdict	b: {x: 1}\na: *$.b & close()	{"a":{"x":2}}	{"verdict":"valid"}
+vet-default-path-close-override-no-fill	verdict	b: {x: 1}\na: *$.b & close()	{"a":{"x":2}}	{"verdict":"incomplete","opts":{"noFill":true}}
+vet-default-path-close-override-partial	verdict	b: {x: 1}\na: *$.b & close()	{"a":{"x":2}}	{"verdict":"valid","opts":{"partial":true}}
+vet-default-close-inside-extra	verdict	b: {x: 1}\na: *(close() & $.b)	{"a":{"x":1,"y":2}}	{"verdict":"invalid"}
+vet-default-close-inside-extra-no-fill	verdict	b: {x: 1}\na: *(close() & $.b)	{"a":{"x":1,"y":2}}	{"verdict":"invalid","opts":{"noFill":true}}
+vet-default-close-inside-extra-partial	verdict	b: {x: 1}\na: *(close() & $.b)	{"a":{"x":1,"y":2}}	{"verdict":"invalid","opts":{"partial":true}}
+vet-default-close-inside-matching	verdict	b: {x: 1}\na: *(close() & $.b)	{"a":{"x":1}}	{"verdict":"valid"}
+vet-default-close-inside-matching-no-fill	verdict	b: {x: 1}\na: *(close() & $.b)	{"a":{"x":1}}	{"verdict":"incomplete","opts":{"noFill":true}}
+vet-default-close-inside-matching-partial	verdict	b: {x: 1}\na: *(close() & $.b)	{"a":{"x":1}}	{"verdict":"valid","opts":{"partial":true}}
+vet-default-close-inside-override	verdict	b: {x: 1}\na: *(close() & $.b)	{"a":{"x":2}}	{"verdict":"valid"}
+vet-default-close-inside-override-no-fill	verdict	b: {x: 1}\na: *(close() & $.b)	{"a":{"x":2}}	{"verdict":"incomplete","opts":{"noFill":true}}
+vet-default-close-inside-override-partial	verdict	b: {x: 1}\na: *(close() & $.b)	{"a":{"x":2}}	{"verdict":"valid","opts":{"partial":true}}
+vet-default-close-path-before-source	verdict	a: close() & *$.b\nb: {x: 1}	{"a":{"x":1,"y":2}}	{"verdict":"invalid"}
+vet-default-close-path-before-source-no-fill	verdict	a: close() & *$.b\nb: {x: 1}	{"a":{"x":1,"y":2}}	{"verdict":"invalid","opts":{"noFill":true}}
+vet-default-close-path-before-source-partial	verdict	a: close() & *$.b\nb: {x: 1}	{"a":{"x":1,"y":2}}	{"verdict":"invalid","opts":{"partial":true}}
+vet-default-close-path-nested-extra	verdict	b: {k: {x: 1}}\na: close() & *$.b	{"a":{"k":{"x":1,"y":2}}}	{"verdict":"invalid"}
+vet-default-close-path-nested-extra-no-fill	verdict	b: {k: {x: 1}}\na: close() & *$.b	{"a":{"k":{"x":1,"y":2}}}	{"verdict":"invalid","opts":{"noFill":true}}
+vet-default-close-path-nested-extra-partial	verdict	b: {k: {x: 1}}\na: close() & *$.b	{"a":{"k":{"x":1,"y":2}}}	{"verdict":"invalid","opts":{"partial":true}}
+vet-default-close-path-nested-matching	verdict	b: {k: {x: 1}}\na: close() & *$.b	{"a":{"k":{"x":1}}}	{"verdict":"valid"}
+vet-default-close-path-nested-matching-no-fill	verdict	b: {k: {x: 1}}\na: close() & *$.b	{"a":{"k":{"x":1}}}	{"verdict":"incomplete","opts":{"noFill":true}}
+vet-default-close-path-nested-matching-partial	verdict	b: {k: {x: 1}}\na: close() & *$.b	{"a":{"k":{"x":1}}}	{"verdict":"valid","opts":{"partial":true}}
+vet-default-close-path-list-extra	verdict	b: [1]\na: close() & *$.b	{"a":[1,2]}	{"verdict":"invalid"}
+vet-default-close-path-list-extra-no-fill	verdict	b: [1]\na: close() & *$.b	{"a":[1,2]}	{"verdict":"invalid","opts":{"noFill":true}}
+vet-default-close-path-list-extra-partial	verdict	b: [1]\na: close() & *$.b	{"a":[1,2]}	{"verdict":"invalid","opts":{"partial":true}}
+vet-default-close-path-list-matching	verdict	b: [1]\na: close() & *$.b	{"a":[1]}	{"verdict":"valid"}
+vet-default-close-path-list-matching-no-fill	verdict	b: [1]\na: close() & *$.b	{"a":[1]}	{"verdict":"incomplete","opts":{"noFill":true}}
+vet-default-close-path-list-matching-partial	verdict	b: [1]\na: close() & *$.b	{"a":[1]}	{"verdict":"valid","opts":{"partial":true}}
+vet-default-close-path-list-override	verdict	b: [1]\na: close() & *$.b	{"a":[2]}	{"verdict":"valid"}
+vet-default-close-path-list-override-no-fill	verdict	b: [1]\na: close() & *$.b	{"a":[2]}	{"verdict":"incomplete","opts":{"noFill":true}}
+vet-default-close-path-list-override-partial	verdict	b: [1]\na: close() & *$.b	{"a":[2]}	{"verdict":"valid","opts":{"partial":true}}
+vet-default-close-path-wrong-kind	verdict	b: {x: 1}\na: close() & *$.b	{"a":{"x":"foo"}}	{"verdict":"invalid"}
+vet-default-close-path-wrong-kind-no-fill	verdict	b: {x: 1}\na: close() & *$.b	{"a":{"x":"foo"}}	{"verdict":"invalid","opts":{"noFill":true}}
+vet-default-close-path-wrong-kind-partial	verdict	b: {x: 1}\na: close() & *$.b	{"a":{"x":"foo"}}	{"verdict":"invalid","opts":{"partial":true}}
+vet-default-open-path-extra	verdict	b: close({x: 1})\na: open() & *$.b	{"a":{"x":1,"y":2}}	{"verdict":"valid"}
+vet-default-open-path-extra-no-fill	verdict	b: close({x: 1})\na: open() & *$.b	{"a":{"x":1,"y":2}}	{"verdict":"incomplete","opts":{"noFill":true}}
+vet-default-open-path-extra-partial	verdict	b: close({x: 1})\na: open() & *$.b	{"a":{"x":1,"y":2}}	{"verdict":"valid","opts":{"partial":true}}
+vet-default-open-path-matching	verdict	b: close({x: 1})\na: open() & *$.b	{"a":{"x":1}}	{"verdict":"valid"}
+vet-default-open-path-matching-no-fill	verdict	b: close({x: 1})\na: open() & *$.b	{"a":{"x":1}}	{"verdict":"incomplete","opts":{"noFill":true}}
+vet-default-open-path-matching-partial	verdict	b: close({x: 1})\na: open() & *$.b	{"a":{"x":1}}	{"verdict":"valid","opts":{"partial":true}}
+vet-default-unsealed-path-extra	verdict	b: {x: 1}\na: *$.b	{"a":{"x":1,"y":2}}	{"verdict":"valid"}
+vet-default-unsealed-path-extra-no-fill	verdict	b: {x: 1}\na: *$.b	{"a":{"x":1,"y":2}}	{"verdict":"incomplete","opts":{"noFill":true}}
+vet-default-unsealed-path-extra-partial	verdict	b: {x: 1}\na: *$.b	{"a":{"x":1,"y":2}}	{"verdict":"valid","opts":{"partial":true}}
+vet-default-close-path-omitted	verdict	b: {x: 1}\na: close() & *$.b	{"a":{}}	{"verdict":"valid"}
+vet-default-close-path-omitted-no-fill	verdict	b: {x: 1}\na: close() & *$.b	{"a":{}}	{"verdict":"incomplete","opts":{"noFill":true}}
+vet-default-close-path-omitted-partial	verdict	b: {x: 1}\na: close() & *$.b	{"a":{}}	{"verdict":"valid","opts":{"partial":true}}
+vet-default-close-path-reference	verdict	b: {x: $.c}\nc: 1\na: close() & *$.b	{"a":{"x":1,"y":2}}	{"verdict":"invalid"}
+vet-default-close-path-reference-no-fill	verdict	b: {x: $.c}\nc: 1\na: close() & *$.b	{"a":{"x":1,"y":2}}	{"verdict":"invalid","opts":{"noFill":true}}
+vet-default-close-path-reference-partial	verdict	b: {x: $.c}\nc: 1\na: close() & *$.b	{"a":{"x":1,"y":2}}	{"verdict":"invalid","opts":{"partial":true}}
+vet-default-close-path-map-source	verdict	b: {x: integer}\na: close() & *$.b	{"a":{"x":1,"y":2}}	{"verdict":"invalid"}
+vet-default-close-path-map-source-no-fill	verdict	b: {x: integer}\na: close() & *$.b	{"a":{"x":1,"y":2}}	{"verdict":"invalid","opts":{"noFill":true}}
+vet-default-close-path-map-source-partial	verdict	b: {x: integer}\na: close() & *$.b	{"a":{"x":1,"y":2}}	{"verdict":"invalid","opts":{"partial":true}}
+vet-default-close-path-map-source-fit	verdict	b: {x: integer}\na: close() & *$.b	{"a":{"x":1}}	{"verdict":"incomplete"}
+vet-default-close-path-map-source-fit-no-fill	verdict	b: {x: integer}\na: close() & *$.b	{"a":{"x":1}}	{"verdict":"incomplete","opts":{"noFill":true}}
+vet-default-close-path-map-source-fit-partial	verdict	b: {x: integer}\na: close() & *$.b	{"a":{"x":1}}	{"verdict":"valid","opts":{"partial":true}}
+vet-default-close-path-chain	verdict	b: {x: 1}\nd: $.b\na: close() & *$.d	{"a":{"x":1,"y":2}}	{"verdict":"invalid"}
+vet-default-close-path-chain-no-fill	verdict	b: {x: 1}\nd: $.b\na: close() & *$.d	{"a":{"x":1,"y":2}}	{"verdict":"invalid","opts":{"noFill":true}}
+vet-default-close-path-chain-partial	verdict	b: {x: 1}\nd: $.b\na: close() & *$.d	{"a":{"x":1,"y":2}}	{"verdict":"invalid","opts":{"partial":true}}
+vet-default-close-path-chain-fit	verdict	b: {x: 1}\nd: $.b\na: close() & *$.d	{"a":{"x":1}}	{"verdict":"valid"}
+vet-default-close-path-chain-fit-no-fill	verdict	b: {x: 1}\nd: $.b\na: close() & *$.d	{"a":{"x":1}}	{"verdict":"incomplete","opts":{"noFill":true}}
+vet-default-close-path-chain-fit-partial	verdict	b: {x: 1}\nd: $.b\na: close() & *$.d	{"a":{"x":1}}	{"verdict":"valid","opts":{"partial":true}}
+
 vet-template-bare-close-beside-a-typed-term	verdict	v: {&: close() & type({x: integer})}	{"v": {"m": {}}}	{"verdict":"incomplete"}
 vet-template-bare-close-beside-a-hidden-term	verdict	v: {&: close() & hide({x: integer})}	{"v": {"m": {}}}	{"verdict":"incomplete"}
 # A bare directive in the argument of copy, pref or super stands beside

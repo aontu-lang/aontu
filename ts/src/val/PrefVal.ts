@@ -631,8 +631,9 @@ class PrefVal extends FeatureVal {
     else if (!peer.isTop) {
       why += 'super-'
 
-      // A path the value can't read on its own yet is read before a peer meets the preference.
-      if (unread(prefInnerPeg(this)) && this.waitsForPath(ctx)) {
+      // Read an outside path before a peer meets the default. A seal needs the path's own keys before data arrives.
+      const sealing = true === (peer as any).isData && true === (this.narrowed as any)?.isSeal
+      if (unread(prefInnerPeg(this)) && (sealing || this.waitsForPath(ctx))) {
         const held = this.place(new ConjunctVal({ peg: [this, peer] }, ctx))
         explainClose(te, held)
         return held
