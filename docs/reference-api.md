@@ -4397,9 +4397,9 @@ objects with the exported `Val` constructors:
 <!-- test: skip TypeScript API sample; the API surface is pinned by ts/test/ -->
 ```ts
 import { Aontu } from 'aontu'
-import { IntegerVal } from 'aontu/dist/val/IntegerVal'
-import { StringVal }  from 'aontu/dist/val/StringVal'
-import { MapVal }     from 'aontu/dist/val/MapVal'
+import { IntegerVal } from 'aontu/dist/val/IntegerVal.js'
+import { StringVal }  from 'aontu/dist/val/StringVal.js'
+import { MapVal }     from 'aontu/dist/val/MapVal.js'
 
 const aontu = new Aontu()
 const ctx = aontu.ctx()
@@ -4419,8 +4419,8 @@ exact value above 2^53 could not arrive that way intact:
 <!-- test: skip TypeScript API sample; the API surface is pinned by ts/test/ -->
 ```ts
 import { Decimal }       from 'aontu'
-import { BigIntegerVal } from 'aontu/dist/val/BigIntegerVal'
-import { BigDecimalVal } from 'aontu/dist/val/BigDecimalVal'
+import { BigIntegerVal } from 'aontu/dist/val/BigIntegerVal.js'
+import { BigDecimalVal } from 'aontu/dist/val/BigDecimalVal.js'
 
 new BigIntegerVal({ peg: 5n })                     // 0d5
 new BigIntegerVal({ peg: '9007199254740993' })     // 0d9007199254740993
