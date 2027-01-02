@@ -37,7 +37,7 @@ declare class PrefVal extends FeatureVal {
     private readAlone;
     private readOn;
     private parentArm;
-    private liftAlone;
+    private ownAlone;
     private waitsForPath;
     private stray;
     armAlone(ctx: AontuContext): Val;

@@ -18,7 +18,7 @@ import { ListVal } from './ListVal'
 import { DisjunctVal, unread } from './DisjunctVal'
 import { ScalarKindVal } from './ScalarKindVal'
 import { top } from './top'
-import { awaitedCheck } from './Val'
+import { WRAPPERS, awaitedCheck } from './Val'
 import { RESERVED_KEY_PREFIX } from '../aliasname'
 
 
@@ -101,10 +101,19 @@ function superTemplate(ctx: AontuContext, cj: any): Val {
 }
 
 
+type Opener = {
+  deep: boolean
+  wrap: (v: Val) => Val
+  meet: (a: Val, b: Val) => Val
+  read: (v: Val) => Val | undefined
+}
+
+
 // superOf answers the immediate parent type of a RESOLVED value (the
 // caller drives arguments before resolve fires, so pending forms --
 // held conjuncts, unresolved references, holes -- never arrive).
-function superOf(ctx: AontuContext, v: any): Val {
+function superOf(ctx: AontuContext, v: any, opens?: Opener): Val {
+  const inner = true === opens?.deep ? opens : undefined
   if (true === v.isRecurse) {
     const call = new SuperFuncVal({ peg: [v.clone(ctx)] }, ctx)
     return v.place(call)
@@ -113,7 +122,7 @@ function superOf(ctx: AontuContext, v: any): Val {
   if (true === v.isMap) {
     const peg: Record<string, Val> = keyTable()
     for (const k of Object.keys(v.peg)) {
-      peg[k] = superOf(ctx, v.peg[k])
+      peg[k] = superOf(ctx, v.peg[k], inner)
     }
     const out: any = new MapVal({ peg }, ctx)
     out.optionalKeys = [...v.optionalKeys]
@@ -126,7 +135,7 @@ function superOf(ctx: AontuContext, v: any): Val {
   }
 
   if (true === v.isList) {
-    const peg: Val[] = v.peg.map((e: Val) => superOf(ctx, e))
+    const peg: Val[] = v.peg.map((e: Val) => superOf(ctx, e, inner))
     const out: any = new ListVal({ peg }, ctx)
     out.closed = v.closed
     out.dirSealed = v.dirSealed
@@ -137,7 +146,7 @@ function superOf(ctx: AontuContext, v: any): Val {
   }
 
   if (true === v.isPref) {
-    return superOf(ctx, v.peg)
+    return superOf(ctx, v.peg, opens)
   }
 
   // A choice lifts arm by arm: super(1|2) is integer, super(1|"a") is
@@ -148,7 +157,7 @@ function superOf(ctx: AontuContext, v: any): Val {
     const arms: Val[] = []
     const seen: Record<string, boolean> = {}
     for (const a of v.peg) {
-      const lift = superOf(ctx, a)
+      const lift = superOf(ctx, a, inner)
       if (true === (lift as any).isTop) {
         return v.place(top())
       }
@@ -161,6 +170,11 @@ function superOf(ctx: AontuContext, v: any): Val {
       return v.place(arms[0])
     }
     return v.place(new DisjunctVal({ peg: arms }, ctx))
+  }
+
+  if (undefined !== opens && true === v.isConjunct && (opens.deep || !v.peg.some(awaitedCheck))) {
+    return v.peg.filter((t: Val) => !awaitedCheck(t))
+      .reduce((out: Val, term: Val) => opens.meet(out, superOf(ctx, term, opens)), top())
   }
 
   // A check that waits for the data beside a kind lifts as that kind does.
@@ -185,8 +199,23 @@ function superOf(ctx: AontuContext, v: any): Val {
     return v.place(top())
   }
 
-  // A call here is one still waiting on a hole, and an unmade call's
-  // parent type is any, whatever its superior() says it would make.
+  if (true === v.isFunc && undefined !== opens) {
+    const opened: any = opens.wrap(v)
+    if (true !== opened.isFunc) {
+      return superOf(ctx, opened, inner)
+    }
+    // A wrapper still unmade around a starred value lifts as that value does, and a mark as what it marks.
+    const name = opened.funcname()
+    if (WRAPPERS.has(name) && 0 < opened.peg.length &&
+      (true === opened.peg[0].isPref || (opens.deep && 'close' !== name && 'open' !== name))) {
+      return superOf(ctx, opened.peg[0], opens)
+    }
+    // A maybe() still to be made lifts as what it reads.
+    const read = opens.deep && true === opened.isMaybeFunc && 1 === opened.peg.length ?
+      opens.read(opened.peg[0]) : undefined
+    return undefined === read ? opened.place(top()) : superOf(ctx, read, opens)
+  }
+
   if (true === v.isFunc || true === v.isOp) {
     return v.place(top())
   }

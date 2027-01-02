@@ -1748,7 +1748,7 @@ function ownRead(v, place, ctx) {
         own ??= true === t.isConstraint ? ownRead(t, place, ctx) : undefined;
         const taken = undefined !== ctx && true === t.isMatchFunc && !t.done ? t.settledOn(ctx) : undefined;
         (0, walk_1.walkVals)(taken?.isNil ? undefined : taken, visit, new Set());
-        return undefined === own && undefined === taken && true !== t.isMap && true !== t.isConstraint;
+        return undefined === own && undefined === taken && true !== t.isMap && true !== t.isList && true !== t.isConstraint;
     };
     const from = 'rest' === atom ? args.length : 'contains' === atom ? 1 : 0;
     args.slice(from).forEach((arg) => (0, walk_1.walkVals)(arg, visit, new Set()));

@@ -122,21 +122,23 @@ func (p *PrefVal) parentArm(ctx *Ctx) Val {
 	// Under vet it's read as written, as evaluation reads it: a check that waits would leave it unread.
 	awaits := ctx.awaits
 	ctx.awaits = false
-	out := p.liftAlone(ctx)
+	own := p.ownAlone(ctx)
 	ctx.awaits = awaits
-	if nil != out {
-		return out
+	if nil != own && !awaits {
+		return unite(ctx, unprobe(superOf(cp(p.path), own)), clonePath(p.superpeg, cp(p.path)))
 	}
-	own := p.own(ctx)
 	if nil == own {
-		own = p.lone()
+		if own = p.own(ctx); nil == own {
+			own = p.lone()
+		}
 	}
-	lift := liftOpen(ctx, cp(p.path), instanceClone(own, cp(p.path)))
+	// Under vet a call around a bag stays unmade while a check in it waits, so each is opened wherever it stands.
+	lift := liftBy(ctx, awaits, cp(p.path), instanceClone(own, cp(p.path)))
 	return unite(ctx, unprobe(lift), clonePath(p.superpeg, cp(p.path)))
 }
 
-// liftAlone: nil where the default can't be read alone.
-func (p *PrefVal) liftAlone(ctx *Ctx) Val {
+// ownAlone: nil where the default can't be read alone.
+func (p *PrefVal) ownAlone(ctx *Ctx) Val {
 	own := p.own(ctx)
 	if nil == ctx.ownroot && (nil == own || unread(own)) {
 		// In one document its peers are the schema's too, so what it can't read alone lifts as they let it read.
@@ -152,7 +154,7 @@ func (p *PrefVal) liftAlone(ctx *Ctx) Val {
 			}
 		}
 	}
-	return unite(ctx, unprobe(superOf(cp(p.path), own)), clonePath(p.superpeg, cp(p.path)))
+	return own
 }
 
 // A trial leaves on its peer what a path there reads and the marks the arm carries, so each meets a copy.
@@ -941,29 +943,4 @@ func (p *PrefVal) Unify(peer Val, ctx *Ctx) Val {
 		out.setDc(DONE)
 	}
 	return out
-}
-
-// liftOpen: the parent type of a default vet can't read alone, each call around a bag in it opened as the data would.
-func liftOpen(ctx *Ctx, path []string, v Val) Val {
-	switch n := v.(type) {
-	case *PrefVal:
-		return liftOpen(ctx, path, n.peg)
-	case *FuncVal:
-		opened := openWrap(ctx, path, v, true)
-		if f, unmade := opened.(*FuncVal); unmade && wrapperFuncs[f.name] && 0 < len(f.peg) {
-			if inner, starred := f.peg[0].(*PrefVal); starred {
-				return liftOpen(ctx, path, inner)
-			}
-		}
-		return superOf(path, opened)
-	case *ConjunctVal:
-		if !slices.ContainsFunc(n.peg, awaitedCheck) {
-			var out Val = top()
-			for _, term := range n.peg {
-				out = unite(ctx, out, liftOpen(ctx, path, term))
-			}
-			return out
-		}
-	}
-	return superOf(path, v)
 }

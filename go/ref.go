@@ -888,7 +888,12 @@ func liftCopy(out Val, typed bool) Val {
 	}
 	out = liftMarks(out)
 	if typed {
-		sealTree(out, true, false, false)
+		// A maybe() still to be made is its argument once it is, so the seal goes there.
+		sealed := out
+		for fv, ok := sealed.(*FuncVal); ok && "maybe" == fv.name && 1 == len(fv.peg); fv, ok = sealed.(*FuncVal) {
+			sealed = fv.peg[0]
+		}
+		sealTree(sealed, true, false, false)
 	}
 	return out
 }

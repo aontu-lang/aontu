@@ -378,3 +378,15 @@ sealed-list-beside-unique-wants-its-element	errc	d: close({env: unique() & [&: s
 # A copy of a closed map whose template waits on a maybe() takes checks of its own.
 seal-copy-of-a-template-over-a-maybe	gen	t: close({&: {c?: neq(maybe(..t.v))}, k: {}})\nx: $.t	{"t":{"k":{}},"x":{"k":{}}}
 seal-copy-of-a-template-over-a-maybe-names-the-copy	err	t: close({&: {c?: neq(maybe(.v))}, k: {}})\nx: $.t & {k: {c: 3}}	at path $.x.k.c
+
+# A type seals its copy through maybe(), even while a check waits.
+type-instance-behind-maybe-is-closed	errc	T: type(maybe({a: integer, b: min(.a)}))\nx: $.T & {a: 1, b: 2, c: 1}	closed
+type-instance-behind-maybe-with-a-must-is-closed	errc	T: type(maybe({a: integer, b: must(min(.a), "m")}))\nx: $.T & {a: 1, b: 2, c: 1}	closed
+type-instance-behind-maybe-with-two-checks-is-closed	errc	T: type(maybe({a: integer, b: min(.a), d?: max(.b)}))\nx: $.T & {a: 1, b: 2, c: 1}	closed
+type-instance-behind-maybe-with-a-check-over-a-default-is-closed	errc	T: type(maybe({a: *1 | integer, b: min(.a)}))\nx: $.T & {a: 1, b: 2, c: 1}	closed
+type-instance-behind-maybe-is-closed-below	errc	T: type(maybe({a: integer, b: {c: must(min(..a), "m")}}))\nx: $.T & {a: 1, b: {c: 2, e: 1}}	closed
+type-instance-behind-maybe-of-a-list-is-closed	errc	T: type(maybe([integer, must(min(.0), "m")]))\nx: $.T & [1, 2, 3]	closed
+type-instance-behind-maybe-as-a-member-is-closed	errc	T: type(maybe({a: integer, b: must(min(.a), "m")}))\nx: {k: $.T} & {k: {a: 1, b: 2, c: 1}}	closed
+type-instance-behind-two-maybes-is-closed	errc	T: type(maybe(maybe({a: integer, b: must(min(.a), "m")})))\nx: $.T & {a: 1, b: 2, c: 1}	closed
+type-instance-behind-maybe-that-fits	gen	T: type(maybe({a: integer, b: must(min(.a), "m")}))\nx: $.T & {a: 1, b: 2}	{"x":{"a":1,"b":2}}
+type-instance-behind-maybe-of-nothing-is-open	gen	T: type(maybe($.gone))\nx: $.T & {a: 1}	{"x":{"a":1}}

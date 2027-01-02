@@ -3322,3 +3322,63 @@ vet-bare-close-of-a-kind-below-a-name	verdict	%Y = {u: close() & map}\nx: %Y & {
 vet-bare-close-of-a-kind-in-an-arm	verdict	%Y = close() & (map | 2)\nx: %Y & {c: 1}	{"x": {"d": 1}}	{"verdict":"invalid"}
 vet-bare-close-of-a-map-kind-at-a-key	verdict	x: close() & map	{"x": {"d": 1}}	{"verdict":"valid"}
 vet-bare-close-of-a-kind-below-a-name-by-path	verdict	%Y = {u: close() & map}\nz: {u: {c: 1}}\nx: $.z & %Y	{"x": {"u": {"d": 1}}}	{"verdict":"invalid"}
+
+# A path inside a list belongs to that element. A check that waits for data
+# still leaves a default its parent type and a copy of a type its seal.
+vet-wait-list-length	verdict	a: len([$.a])	{}	{"verdict":"incomplete"}
+vet-wait-list-length-given	verdict	a: len([$.a])	a: "x"	{"verdict":"invalid"}
+vet-wait-list-length-in-bound	verdict	a: min(len([1, $.a]))	{}	{"verdict":"incomplete"}
+vet-wait-list-nested	verdict	a: neq([[$.a]])	a: 5	{"verdict":"invalid"}
+vet-wait-list-when	vet	a: when([$.a], 1, 2)	a: 2	{"findings":[],"truncated":false,"verdict":"valid"}
+vet-wait-list-nof	verdict	a: nof(1, [$.a])	a: 5	{"verdict":"invalid"}
+vet-wait-list-cycle	vet	a: neq([$.a])	a: 5	{"findings":[{"class":"reference","code":"path_cycle","path":"$.a","pointer":"/a","severity":"error","sites":[{"col":9,"file":"schema","len":1,"role":"schema","row":1,"src":"$","value":"$.a"}]}],"truncated":false,"verdict":"error"}
+vet-wait-maybe-map-extra	vet	t: type(maybe({a: integer, b: min(.a)}))\nx: $.t	x: {a: 1, b: 2, c: 1}	{"findings":[{"class":"conflict","code":"closed","path":"$.x.c","pointer":"/x/c","severity":"error","sites":[{"col":20,"file":"data","len":1,"role":"data","row":1,"src":"1","value":"1"}]}],"truncated":false,"verdict":"invalid"}
+vet-wait-maybe-map-fits	verdict	t: type(maybe({a: integer, b: min(.a)}))\nx: $.t	x: {a: 1, b: 2}	{"verdict":"valid"}
+vet-wait-maybe-member-map-extra	verdict	t: type(maybe({a: integer, b: min(.a)}))\nx: {k: $.t}	x: {k: {a: 1, b: 2, c: 1}}	{"verdict":"invalid"}
+vet-wait-maybe-member-map-fits	verdict	t: type(maybe({a: integer, b: min(.a)}))\nx: {k: $.t}	x: {k: {a: 1, b: 2}}	{"verdict":"valid"}
+vet-wait-maybe-list-extra	vet	t: type(maybe([integer, min(.0)]))\nx: $.t	x: [1, 2, 3]	{"findings":[{"class":"conflict","code":"closed","path":"$.x.2","pointer":"/x/2","severity":"error","sites":[{"col":11,"file":"data","len":1,"role":"data","row":1,"src":"3","value":"3"}]}],"truncated":false,"verdict":"invalid"}
+vet-wait-maybe-list-fits	verdict	t: type(maybe([integer, min(.0)]))\nx: $.t	x: [1, 2]	{"verdict":"valid"}
+vet-wait-maybe-member-list-extra	verdict	t: type(maybe([integer, min(.0)]))\nx: {k: $.t}	x: {k: [1, 2, 3]}	{"verdict":"invalid"}
+vet-wait-maybe-member-list-fits	verdict	t: type(maybe([integer, min(.0)]))\nx: {k: $.t}	x: {k: [1, 2]}	{"verdict":"valid"}
+vet-wait-maybe-must-map-extra	verdict	t: type(maybe({a: integer, b: must(min(.a), "m")}))\nx: $.t	x: {a: 1, b: 2, c: 1}	{"verdict":"invalid"}
+vet-wait-maybe-must-map-fits	verdict	t: type(maybe({a: integer, b: must(min(.a), "m")}))\nx: $.t	x: {a: 1, b: 2}	{"verdict":"valid"}
+vet-wait-maybe-member-must-map-extra	verdict	t: type(maybe({a: integer, b: must(min(.a), "m")}))\nx: {k: $.t}	x: {k: {a: 1, b: 2, c: 1}}	{"verdict":"invalid"}
+vet-wait-maybe-member-must-map-fits	verdict	t: type(maybe({a: integer, b: must(min(.a), "m")}))\nx: {k: $.t}	x: {k: {a: 1, b: 2}}	{"verdict":"valid"}
+vet-wait-maybe-nested-extra	verdict	t: type(maybe(maybe({a: integer, b: must(min(.a), "m")})))\nx: $.t	x: {a: 1, b: 2, c: 1}	{"verdict":"invalid"}
+vet-wait-maybe-nested-fits	verdict	t: type(maybe(maybe({a: integer, b: must(min(.a), "m")})))\nx: $.t	x: {a: 1, b: 2}	{"verdict":"valid"}
+vet-wait-maybe-member-nested-extra	verdict	t: type(maybe(maybe({a: integer, b: must(min(.a), "m")})))\nx: {k: $.t}	x: {k: {a: 1, b: 2, c: 1}}	{"verdict":"invalid"}
+vet-wait-maybe-member-nested-fits	verdict	t: type(maybe(maybe({a: integer, b: must(min(.a), "m")})))\nx: {k: $.t}	x: {k: {a: 1, b: 2}}	{"verdict":"valid"}
+vet-wait-maybe-optional-extra	verdict	t: type(maybe({a: integer, b: min(.a), d?: max(.b)}))\nx: $.t	x: {a: 1, b: 2, c: 1}	{"verdict":"invalid"}
+vet-wait-maybe-optional-fits	verdict	t: type(maybe({a: integer, b: min(.a), d?: max(.b)}))\nx: $.t	x: {a: 1, b: 2}	{"verdict":"valid"}
+vet-wait-maybe-member-optional-extra	verdict	t: type(maybe({a: integer, b: min(.a), d?: max(.b)}))\nx: {k: $.t}	x: {k: {a: 1, b: 2, c: 1}}	{"verdict":"invalid"}
+vet-wait-maybe-member-optional-fits	verdict	t: type(maybe({a: integer, b: min(.a), d?: max(.b)}))\nx: {k: $.t}	x: {k: {a: 1, b: 2}}	{"verdict":"valid"}
+vet-wait-maybe-must-list-extra	verdict	t: type(maybe([integer, must(min(.0), "m")]))\nx: $.t	x: [1, 2, 3]	{"verdict":"invalid"}
+vet-wait-maybe-must-list-fits	verdict	t: type(maybe([integer, must(min(.0), "m")]))\nx: $.t	x: [1, 2]	{"verdict":"valid"}
+vet-wait-maybe-member-must-list-extra	verdict	t: type(maybe([integer, must(min(.0), "m")]))\nx: {k: $.t}	x: {k: [1, 2, 3]}	{"verdict":"invalid"}
+vet-wait-maybe-member-must-list-fits	verdict	t: type(maybe([integer, must(min(.0), "m")]))\nx: {k: $.t}	x: {k: [1, 2]}	{"verdict":"valid"}
+vet-wait-parent-list-choice-wrong	verdict	u: type([integer, min(.0)] | {z: integer})\nx: *{k: maybe($.u)}	x: {k: [1]}	{"verdict":"invalid"}
+vet-wait-parent-list-choice-fits	verdict	u: type([integer, min(.0)] | {z: integer})\nx: *{k: maybe($.u)}	x: {k: [1, 2]}	{"verdict":"valid"}
+vet-wait-parent-close-kind-wrong	verdict	x: *{k: close({a: integer, b: integer & min(.a)})}	x: {k: 5}	{"verdict":"invalid"}
+vet-wait-parent-close-kind-fits	verdict	x: *{k: close({a: integer, b: integer & min(.a)})}	x: {k: {a: 3, b: 1}}	{"verdict":"valid"}
+vet-wait-parent-close-default-wrong	verdict	x: *{k: *close({a: integer, b: min(.a)})}	x: {k: 5}	{"verdict":"invalid"}
+vet-wait-parent-close-default-fits	verdict	x: *{k: *close({a: integer, b: min(.a)})}	x: {k: {a: 1, b: 3}}	{"verdict":"valid"}
+vet-wait-parent-close-path-wrong	verdict	t: type({a: integer, b: must(min(.a), "m")})\nx: *close($.t)	x: {a: "s", b: 2}	{"verdict":"invalid"}
+vet-wait-parent-close-path-fits	verdict	t: type({a: integer, b: must(min(.a), "m")})\nx: *close($.t)	x: {a: 1, b: 2}	{"verdict":"valid"}
+vet-wait-parent-close-name-wrong	verdict	%N = *close({a: integer, b: min(.a)})\nx: *%N	x: {a: 1, b: 2, c: 1}	{"verdict":"invalid"}
+vet-wait-parent-close-name-fits	verdict	%N = *close({a: integer, b: min(.a)})\nx: *%N	x: {a: 1, b: 2}	{"verdict":"valid"}
+vet-wait-parent-closed-type-wrong	verdict	t: type(close({a: integer, b: must(min(.a), "m")}))\nx: *$.t	x: 5	{"verdict":"invalid"}
+vet-wait-parent-closed-type-fits	verdict	t: type(close({a: integer, b: must(min(.a), "m")}))\nx: *$.t	x: {a: 1, b: 2}	{"verdict":"valid"}
+vet-wait-parent-closed-meet-wrong	verdict	x: *(close({a: integer, b: must(min(.a), "m")}) & {a: integer})	x: 5	{"verdict":"invalid"}
+vet-wait-parent-closed-meet-fits	verdict	x: *(close({a: integer, b: must(min(.a), "m")}) & {a: integer})	x: {a: 1, b: 2}	{"verdict":"valid"}
+vet-wait-parent-type-default-wrong	verdict	x: *{k: *type({a: integer, b: min(.a)})}	x: {k: "s"}	{"verdict":"invalid"}
+vet-wait-parent-type-default-fits	verdict	x: *{k: *type({a: integer, b: min(.a)})}	x: {k: {a: 1, b: 2}}	{"verdict":"valid"}
+vet-wait-parent-marked-list-wrong	verdict	%N = *deprecate([integer, min(.0)])\nx: *%N	x: [1, 2, 3]	{"verdict":"invalid"}
+vet-wait-parent-marked-list-fits	verdict	%N = *deprecate([integer, min(.0)])\nx: *%N	x: [1, 2]	{"verdict":"valid"}
+vet-wait-parent-hidden-wrong	verdict	x: *hide({a: integer, b: must(min(.a), "m")})	x: {a: "s", b: 2}	{"verdict":"invalid"}
+vet-wait-parent-hidden-fits	verdict	x: *hide({a: integer, b: must(min(.a), "m")})	x: {a: 1, b: 2}	{"verdict":"valid"}
+vet-wait-parent-hidden-path-wrong	verdict	u: type({a: integer, b: must(min(.a), "m")})\nx: *hide($.u)	x: {a: 1, b: 2, c: 1}	{"verdict":"invalid"}
+vet-wait-parent-hidden-path-fits	verdict	u: type({a: integer, b: must(min(.a), "m")})\nx: *hide($.u)	x: {a: 1, b: 2}	{"verdict":"valid"}
+vet-wait-parent-hidden-default-wrong	verdict	x: *{k: *hide({a: integer, b: min(.a)})}	x: {k: 5}	{"verdict":"invalid"}
+vet-wait-parent-hidden-default-fits	verdict	x: *{k: *hide({a: integer, b: min(.a)})}	x: {k: {a: 1, b: 2}}	{"verdict":"valid"}
+vet-wait-parent-choice-meet-wrong	verdict	u: type({a: integer, b: min(.a)} | string)\nx: *{k: close($.u) & {a: integer}}	x: {k: "s"}	{"verdict":"invalid"}
+vet-wait-parent-choice-meet-fits	verdict	u: type({a: integer, b: min(.a)} | string)\nx: *{k: close($.u) & {a: integer}}	x: {k: {a: 1, b: 2}}	{"verdict":"valid"}

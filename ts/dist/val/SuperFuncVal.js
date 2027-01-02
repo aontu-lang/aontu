@@ -75,7 +75,8 @@ function superTemplate(ctx, cj) {
 // superOf answers the immediate parent type of a RESOLVED value (the
 // caller drives arguments before resolve fires, so pending forms --
 // held conjuncts, unresolved references, holes -- never arrive).
-function superOf(ctx, v) {
+function superOf(ctx, v, opens) {
+    const inner = true === opens?.deep ? opens : undefined;
     if (true === v.isRecurse) {
         const call = new SuperFuncVal({ peg: [v.clone(ctx)] }, ctx);
         return v.place(call);
@@ -83,7 +84,7 @@ function superOf(ctx, v) {
     if (true === v.isMap) {
         const peg = (0, BagVal_1.keyTable)();
         for (const k of Object.keys(v.peg)) {
-            peg[k] = superOf(ctx, v.peg[k]);
+            peg[k] = superOf(ctx, v.peg[k], inner);
         }
         const out = new MapVal_1.MapVal({ peg }, ctx);
         out.optionalKeys = [...v.optionalKeys];
@@ -95,7 +96,7 @@ function superOf(ctx, v) {
         return v.place(out);
     }
     if (true === v.isList) {
-        const peg = v.peg.map((e) => superOf(ctx, e));
+        const peg = v.peg.map((e) => superOf(ctx, e, inner));
         const out = new ListVal_1.ListVal({ peg }, ctx);
         out.closed = v.closed;
         out.dirSealed = v.dirSealed;
@@ -105,7 +106,7 @@ function superOf(ctx, v) {
         return v.place(out);
     }
     if (true === v.isPref) {
-        return superOf(ctx, v.peg);
+        return superOf(ctx, v.peg, opens);
     }
     // A choice lifts arm by arm: super(1|2) is integer, super(1|"a") is
     // integer|string. An arm whose lift is top absorbs the whole answer
@@ -115,7 +116,7 @@ function superOf(ctx, v) {
         const arms = [];
         const seen = {};
         for (const a of v.peg) {
-            const lift = superOf(ctx, a);
+            const lift = superOf(ctx, a, inner);
             if (true === lift.isTop) {
                 return v.place((0, top_1.top)());
             }
@@ -128,6 +129,10 @@ function superOf(ctx, v) {
             return v.place(arms[0]);
         }
         return v.place(new DisjunctVal_1.DisjunctVal({ peg: arms }, ctx));
+    }
+    if (undefined !== opens && true === v.isConjunct && (opens.deep || !v.peg.some(Val_1.awaitedCheck))) {
+        return v.peg.filter((t) => !(0, Val_1.awaitedCheck)(t))
+            .reduce((out, term) => opens.meet(out, superOf(ctx, term, opens)), (0, top_1.top)());
     }
     // A check that waits for the data beside a kind lifts as that kind does.
     if (true === v.isConjunct && v.peg.some(Val_1.awaitedCheck)) {
@@ -149,8 +154,22 @@ function superOf(ctx, v) {
         }
         return v.place((0, top_1.top)());
     }
-    // A call here is one still waiting on a hole, and an unmade call's
-    // parent type is any, whatever its superior() says it would make.
+    if (true === v.isFunc && undefined !== opens) {
+        const opened = opens.wrap(v);
+        if (true !== opened.isFunc) {
+            return superOf(ctx, opened, inner);
+        }
+        // A wrapper still unmade around a starred value lifts as that value does, and a mark as what it marks.
+        const name = opened.funcname();
+        if (Val_1.WRAPPERS.has(name) && 0 < opened.peg.length &&
+            (true === opened.peg[0].isPref || (opens.deep && 'close' !== name && 'open' !== name))) {
+            return superOf(ctx, opened.peg[0], opens);
+        }
+        // A maybe() still to be made lifts as what it reads.
+        const read = opens.deep && true === opened.isMaybeFunc && 1 === opened.peg.length ?
+            opens.read(opened.peg[0]) : undefined;
+        return undefined === read ? opened.place((0, top_1.top)()) : superOf(ctx, read, opens);
+    }
     if (true === v.isFunc || true === v.isOp) {
         return v.place((0, top_1.top)());
     }
