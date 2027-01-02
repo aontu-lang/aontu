@@ -725,9 +725,9 @@ func (f *FuncVal) Unify(peer Val, ctx *Ctx) Val {
 			out = unite(ctx, result, peer)
 		}
 		propagateMarks(f, out)
-		// A rejected key keeps its place under a written close and a seal the template inherits.
+		// An applied seal blames the extra key. An unused declaration blames the call.
 		refused, _ := out.(*NilVal)
-		if nil == refused || !(f.arrives || refused.ownPlace || ("close" == f.name && "closed" == refused.why)) {
+		if nil == refused || !(f.arrives || refused.ownPlace || (!ctx.aside && "close" == f.name && "closed" == refused.why)) {
 			// A meet with the root's declaring map lands at the root.
 			home := f.path
 			if pm, ok := peer.(*MapVal); ok && 0 < len(pm.aliasKeys) {

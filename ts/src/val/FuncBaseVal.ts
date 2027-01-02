@@ -484,9 +484,9 @@ class FuncBaseVal extends FeatureVal {
               resolved, peer, 'func-' + this.funcname() + '/' + this.id)
           propagateMarks(this, out)
 
-          // A rejected key keeps its place under a written close and a seal the template inherits.
+          // An applied seal blames the extra key. An unused declaration blames the call.
           if (!(out.isNil && (true === (this as any).arrives || true === (out as any).ownPlace ||
-            (this.isCloseFunc && 'closed' === (out as any).why)))) {
+            (!ctx.aside && this.isCloseFunc && 'closed' === (out as any).why)))) {
             // A rider's value is its argument, and a link's its address, written where it is.
             if (!(this.rides() || this.answersAt(out)) || out.site.row < 0) {
               out.site.row = this.site.row

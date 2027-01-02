@@ -374,9 +374,9 @@ class FuncBaseVal extends FeatureVal_1.FeatureVal {
                     out = peer.isTop && (resolved.done || true === this.waits) ? resolved :
                         (0, unify_1.unite)(te ? ctx.clone({ explain: (0, utility_1.ec)(te, 'PEG') }) : ctx, resolved, peer, 'func-' + this.funcname() + '/' + this.id);
                     (0, utility_1.propagateMarks)(this, out);
-                    // A rejected key keeps its place under a written close and a seal the template inherits.
+                    // An applied seal blames the extra key. An unused declaration blames the call.
                     if (!(out.isNil && (true === this.arrives || true === out.ownPlace ||
-                        (this.isCloseFunc && 'closed' === out.why)))) {
+                        (!ctx.aside && this.isCloseFunc && 'closed' === out.why)))) {
                         // A rider's value is its argument, and a link's its address, written where it is.
                         if (!(this.rides() || this.answersAt(out)) || out.site.row < 0) {
                             out.site.row = this.site.row;
