@@ -59,6 +59,11 @@ func Formatting(text string) []TextEdit {
 	}}
 }
 
+type DiagnosticRelatedInformation struct {
+	Location Location `json:"location"`
+	Message  string   `json:"message"`
+}
+
 type Diagnostic struct {
 	Range    Range  `json:"range"`
 	Severity int    `json:"severity"`
@@ -67,7 +72,8 @@ type Diagnostic struct {
 	Message  string `json:"message"`
 	// LSP DiagnosticTag values; 1 is Unnecessary, 2 is Deprecated —
 	// the native tag editors strike through (G3 phase 4).
-	Tags []int `json:"tags,omitempty"`
+	Tags               []int                          `json:"tags,omitempty"`
+	RelatedInformation []DiagnosticRelatedInformation `json:"relatedInformation,omitempty"`
 }
 
 func Diagnostics(src string) []Diagnostic {
@@ -106,13 +112,21 @@ func DiagnosticsTrust(src string, vars map[string]aontu.Val, trust *aontu.TrustO
 			continue
 		}
 		said[key] = true
-		out = append(out, Diagnostic{
+		d := Diagnostic{
 			Range:    rng,
 			Severity: SeverityError,
 			Code:     p.Why,
 			Source:   "aontu",
 			Message:  p.Message,
-		})
+		}
+		if o := p.Origin; 0 < o.Row && 0 < o.Col && filepath.IsAbs(o.File) {
+			start := Position{o.Row - 1, o.Col - 1}
+			d.RelatedInformation = []DiagnosticRelatedInformation{{
+				Location: Location{URI: pathToURI(o.File), Range: Range{start, start}},
+				Message:  "Problem in the included file.",
+			}}
+		}
+		out = append(out, d)
 	}
 
 	for _, d := range a.DeprecationsVars(src, vars) {

@@ -11,6 +11,21 @@ import { AontuError, setColor, colorActive } from '../dist/err'
 
 describe('error', function() {
 
+  it('the-complete-frame-names-the-call-as-written', () => {
+    const file = Path.join(__dirname, '../../test/spec/files/call-frames.json')
+    for (const { src, message } of JSON.parse(Fs.readFileSync(file, 'utf8'))) {
+      let got: string | undefined
+      try {
+        new Aontu().generate(src)
+      }
+      catch (err: any) {
+        got = err.message
+      }
+      expect(got).equal(message)
+    }
+  })
+
+
   it('syntax', () => {
     let a0 = new Aontu()
 

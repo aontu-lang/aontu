@@ -99,12 +99,12 @@ func TestCheckPlacesARefusalInAnIncludeAtTheInclude(t *testing.T) {
 		want Problem
 	}{
 		{NewWithBase(dir), "a: 1\nb: @\"./bad.aontu\"",
-			Problem{Pos: 8, Len: -1, Why: "syntax", Class: "parse", Message: "./bad.aontu:1:5: " + unexpected}},
+			Problem{Pos: 8, Len: -1, Why: "syntax", Class: "parse", Origin: ProblemSite{filepath.Join(dir, "bad.aontu"), 1, 5}, Message: "./bad.aontu:1:5: " + unexpected}},
 		{NewWithBase(filepath.Join(dir, "sub")), "b: @\"../bad.aontu\"",
-			Problem{Pos: 3, Len: -1, Why: "syntax", Class: "parse", Message: "../bad.aontu:1:5: " + unexpected}},
+			Problem{Pos: 3, Len: -1, Why: "syntax", Class: "parse", Origin: ProblemSite{filepath.Join(dir, "bad.aontu"), 1, 5}, Message: "../bad.aontu:1:5: " + unexpected}},
 		{shallow, "a: 1\nb: @\"./deep.aontu\"",
 			Problem{Pos: 8, Len: -1, Why: "max_depth", Class: "budget",
-				Message: "./deep.aontu:1:9: [aontu/max_depth]: Cannot resolve value at path $"}},
+				Origin: ProblemSite{filepath.Join(dir, "deep.aontu"), 1, 9}, Message: "./deep.aontu:1:9: [aontu/max_depth]: Cannot resolve value at path $"}},
 	} {
 		if got := c.a.Check(c.src); 1 != len(got) || c.want != got[0] {
 			t.Errorf("%q: %+v", c.src, got)

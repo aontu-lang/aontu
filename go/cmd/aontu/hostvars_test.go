@@ -127,6 +127,29 @@ func TestHostVarsAnIncludeReadsThem(t *testing.T) {
 	}
 }
 
+func TestHostVarsPathStep(t *testing.T) {
+	for _, c := range []struct{ src, binding, want string }{
+		{"x: $.$q\ny: 1", "q=y", `{"x":1,"y":1}`},
+		{"x: {b: .$q, k: 1}", "q=k", `{"x":{"b":1,"k":1}}`},
+		{"x: {b: *.$q | 5, k: 1}\nz: $q", "q=k", `{"x":{"b":1,"k":1},"z":"k"}`},
+		{"x: $.$q.c\ny: {c: 1}", "q=y", `{"x":1,"y":{"c":1}}`},
+		{"x: $.y.$q\ny: {c: 1}", "q=c", `{"x":1,"y":{"c":1}}`},
+	} {
+		f := hvFiles(t, map[string]string{"path.aontu": c.src, "data.json": c.want})
+		for _, flag := range []string{"--var", "--var-text"} {
+			got := hvRun(c.src, false, flag, c.binding)
+			var out bytes.Buffer
+			if 0 != got.code || nil != json.Compact(&out, []byte(got.out)) || c.want != out.String() {
+				t.Errorf("%s %s: %+v", flag, c.src, got)
+			}
+			vet := hvRun("", true, "vet", flag, c.binding, f("path.aontu"), f("data.json"))
+			if 0 != vet.code || !strings.Contains(vet.out, "verdict: valid") {
+				t.Errorf("vet %s %s: %+v", flag, c.src, vet)
+			}
+		}
+	}
+}
+
 func TestHostVarsOnStdin(t *testing.T) {
 	a := hvRun(hvV, false, "--var", "env=prod", "--var", "n=3")
 	if "{\n  \"env\": \"prod\",\n  \"replicas\": 3\n}\n" != a.out {

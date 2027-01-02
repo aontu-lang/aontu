@@ -1906,3 +1906,81 @@ vet-bare-close-of-a-kind-below-a-name	verdict	%Y = {u: close() & map}\nx: %Y & {
 vet-bare-close-of-a-kind-in-an-arm	verdict	%Y = close() & (map | 2)\nx: %Y & {c: 1}	{"x": {"d": 1}}	{"verdict":"invalid"}
 vet-bare-close-of-a-map-kind-at-a-key	verdict	x: close() & map	{"x": {"d": 1}}	{"verdict":"valid"}
 vet-bare-close-of-a-kind-below-a-name-by-path	verdict	%Y = {u: close() & map}\nz: {u: {c: 1}}\nx: $.z & %Y	{"x": {"u": {"d": 1}}}	{"verdict":"invalid"}
+
+match-read-earlier-key-fill	verdict	k: integer\nx: match($.k, 1, {d: 2}, {d: 1})\na: $.x.d	{}	{"verdict":"incomplete"}
+match-read-earlier-key-no-fill	verdict	k: integer\nx: match($.k, 1, {d: 2}, {d: 1})\na: $.x.d	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+match-read-earlier-key-partial	verdict	k: integer\nx: match($.k, 1, {d: 2}, {d: 1})\na: $.x.d	{}	{"verdict":"valid","opts":{"partial":true}}
+match-read-nested-result-fill	verdict	t: {k: integer, m: match(.k, 1, {d: 2}, {d: 1})}\ny: $.t.m.d	{}	{"verdict":"incomplete"}
+match-read-nested-result-no-fill	verdict	t: {k: integer, m: match(.k, 1, {d: 2}, {d: 1})}\ny: $.t.m.d	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+match-read-nested-result-partial	verdict	t: {k: integer, m: match(.k, 1, {d: 2}, {d: 1})}\ny: $.t.m.d	{}	{"verdict":"valid","opts":{"partial":true}}
+match-read-preferred-sibling-fill	verdict	x: match(1, 1, {a: *.d, d: "w"}, 3)	{}	{"verdict":"valid"}
+match-read-preferred-sibling-no-fill	verdict	x: match(1, 1, {a: *.d, d: "w"}, 3)	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+match-read-preferred-sibling-partial	verdict	x: match(1, 1, {a: *.d, d: "w"}, 3)	{}	{"verdict":"valid","opts":{"partial":true}}
+match-read-preferred-result-fill	verdict	x: {a: *.d, d: match(1, 1, "w", 3)}	{}	{"verdict":"valid"}
+match-read-preferred-result-no-fill	verdict	x: {a: *.d, d: match(1, 1, "w", 3)}	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+match-read-preferred-result-partial	verdict	x: {a: *.d, d: match(1, 1, "w", 3)}	{}	{"verdict":"valid","opts":{"partial":true}}
+match-read-missing-path-fill	verdict	x: match(1, 1, {a: *.d}, 3)	{}	{"verdict":"error"}
+match-read-missing-path-no-fill	verdict	x: match(1, 1, {a: *.d}, 3)	{}	{"verdict":"error","opts":{"noFill":true}}
+match-read-missing-path-partial	verdict	x: match(1, 1, {a: *.d}, 3)	{}	{"verdict":"error","opts":{"partial":true}}
+match-read-preferred-default-fill	verdict	x: match(1, 1, {a: *.b, b: *"q"}, 3)	{}	{"verdict":"valid"}
+match-read-preferred-default-no-fill	verdict	x: match(1, 1, {a: *.b, b: *"q"}, 3)	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+match-read-preferred-default-partial	verdict	x: match(1, 1, {a: *.b, b: *"q"}, 3)	{}	{"verdict":"valid","opts":{"partial":true}}
+match-read-preferred-choice-fill	verdict	x: match(1, 1, {a: *.d | string, d: "w"}, 3)	{}	{"verdict":"valid"}
+match-read-preferred-choice-no-fill	verdict	x: match(1, 1, {a: *.d | string, d: "w"}, 3)	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+match-read-preferred-choice-partial	verdict	x: match(1, 1, {a: *.d | string, d: "w"}, 3)	{}	{"verdict":"valid","opts":{"partial":true}}
+match-read-preferred-fallback-fill	verdict	x: match(1, 1, {a: *(.d | "z")}, 3)	{}	{"verdict":"valid"}
+match-read-preferred-fallback-no-fill	verdict	x: match(1, 1, {a: *(.d | "z")}, 3)	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+match-read-preferred-fallback-partial	verdict	x: match(1, 1, {a: *(.d | "z")}, 3)	{}	{"verdict":"valid","opts":{"partial":true}}
+match-read-missing-choice-fill	verdict	x: match(1, 1, {a: *.d | string}, 3)	{}	{"verdict":"incomplete"}
+match-read-missing-choice-no-fill	verdict	x: match(1, 1, {a: *.d | string}, 3)	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+match-read-missing-choice-partial	verdict	x: match(1, 1, {a: *.d | string}, 3)	{}	{"verdict":"valid","opts":{"partial":true}}
+match-read-preferred-absolute-fill	verdict	r: match(1, 1, {b: *$.r.q | integer, q: 1}, {})	{}	{"verdict":"valid"}
+match-read-preferred-absolute-no-fill	verdict	r: match(1, 1, {b: *$.r.q | integer, q: 1}, {})	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+match-read-preferred-absolute-partial	verdict	r: match(1, 1, {b: *$.r.q | integer, q: 1}, {})	{}	{"verdict":"valid","opts":{"partial":true}}
+match-read-absolute-default-fill	verdict	r: match(1, 1, {b: *$.r.w | integer, w: *1 | integer}, {})	{}	{"verdict":"valid"}
+match-read-absolute-default-no-fill	verdict	r: match(1, 1, {b: *$.r.w | integer, w: *1 | integer}, {})	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+match-read-absolute-default-partial	verdict	r: match(1, 1, {b: *$.r.w | integer, w: *1 | integer}, {})	{}	{"verdict":"valid","opts":{"partial":true}}
+match-read-data-key-fill	verdict	k: integer\nr: match($.k, 1, {b: *$.r.q | integer, q: 1}, {})	{"k": 1}	{"verdict":"valid"}
+match-read-data-key-no-fill	verdict	k: integer\nr: match($.k, 1, {b: *$.r.q | integer, q: 1}, {})	{"k": 1}	{"verdict":"incomplete","opts":{"noFill":true}}
+match-read-data-key-partial	verdict	k: integer\nr: match($.k, 1, {b: *$.r.q | integer, q: 1}, {})	{"k": 1}	{"verdict":"valid","opts":{"partial":true}}
+
+# The map inside a default or beside a check declares which keys may be absent.
+no-fill-optional-plain	verdict	x: {k: 1, b?: 1}	{"x": {"k": 1}}	{"opts":{"noFill":true},"verdict":"valid"}
+no-fill-optional-choice	verdict	x: {k: 1, b?: 1} | {k: 2}	{"x": {"k": 1}}	{"opts":{"noFill":true},"verdict":"valid"}
+no-fill-optional-default	verdict	x: *{k: 1, b?: 1}	{"x": {"k": 1}}	{"opts":{"noFill":true},"verdict":"valid"}
+no-fill-optional-checked	verdict	x: {k: 1, b?: 1} & must(map, "m")	{"x": {"k": 1}}	{"opts":{"noFill":true},"verdict":"valid"}
+no-fill-optional-nested	verdict	x: *{a: {k: 1, b?: 1}}	{"x": {"a": {"k": 1}}}	{"opts":{"noFill":true},"verdict":"valid"}
+no-fill-optional-list	verdict	x: [*{k: 1, b?: 1}]	{"x": [{"k": 1}]}	{"opts":{"noFill":true},"verdict":"valid"}
+no-fill-optional-closed	verdict	x: close(*{k: 1, b?: 1})	{"x": {"k": 1}}	{"opts":{"noFill":true},"verdict":"valid"}
+no-fill-optional-required	verdict	x: *{k: 1, b: 1}	{"x": {"k": 1}}	{"opts":{"noFill":true},"verdict":"incomplete"}
+no-fill-optional-wrong	verdict	x: {k: 1, b?: 1} & must(map, "m")	{"x": {"k": 1, "b": 2}}	{"opts":{"noFill":true},"verdict":"invalid"}
+
+# A check beside a value keeps its warnings at the same path.
+checked-plain	vet	x: {c: deprecate(1, "old")}	{"x":{"c":1}}	{"findings":[{"class":"compat","code":"deprecated","path":"$.x.c","pointer":"/x/c","severity":"warning","sites":[{"col":18,"file":"schema","len":1,"role":"schema","row":1,"src":"1","value":"1"}]}],"truncated":false,"verdict":"valid"}
+checked-map	vet	x: {c: deprecate(1, "old")} & {c: any}	{"x":{"c":1}}	{"findings":[{"class":"compat","code":"deprecated","path":"$.x.c","pointer":"/x/c","severity":"warning","sites":[{"col":18,"file":"schema","len":1,"role":"schema","row":1,"src":"1","value":"1"}]}],"truncated":false,"verdict":"valid"}
+checked-must	vet	x: {c: deprecate(1, "old")} & must({c: any}, "m")	{"x":{"c":1}}	{"findings":[{"class":"compat","code":"deprecated","path":"$.x.c","pointer":"/x/c","severity":"warning","sites":[{"col":18,"file":"schema","len":1,"role":"schema","row":1,"src":"1","value":"1"}]}],"truncated":false,"verdict":"valid"}
+checked-nof	vet	x: {c: deprecate(1, "old")} & nof(1, {c: any})	{"x":{"c":1}}	{"findings":[{"class":"compat","code":"deprecated","path":"$.x.c","pointer":"/x/c","severity":"warning","sites":[{"col":18,"file":"schema","len":1,"role":"schema","row":1,"src":"1","value":"1"}]}],"truncated":false,"verdict":"valid"}
+checked-reversed	vet	x: nof(1, {c: any}) & deprecate({c: 1}, "old")	{"x":{"c":1}}	{"findings":[{"class":"compat","code":"deprecated","path":"$.x","pointer":"/x","severity":"warning","sites":[{"col":33,"file":"schema","len":1,"role":"schema","row":1,"src":"{","value":"{\\"c\\":1}"}]}],"truncated":false,"verdict":"valid"}
+checked-both	vet	x: must(map,"m") & {c: deprecate(1,"old")} & nof(1, {c: any})	{"x":{"c":1}}	{"findings":[{"class":"compat","code":"deprecated","path":"$.x.c","pointer":"/x/c","severity":"warning","sites":[{"col":34,"file":"schema","len":1,"role":"schema","row":1,"src":"1","value":"1"}]}],"truncated":false,"verdict":"valid"}
+checked-control	vet	x: {c: 1} & must({c: deprecate(any, "old")}, "m")	{"x":{"c":1}}	{"findings":[],"truncated":false,"verdict":"valid"}
+checked-lint	vet	x: {c: *2 | 1} & must(map,"m")	{"x":{"c":1}}	{"findings":[{"class":"compat","code":"pref_not_instance","path":"$.x.c","pointer":"/x/c","severity":"warning","sites":[{"col":9,"file":"schema","len":1,"role":"schema","row":1,"src":"2","value":"2"}]}],"truncated":false,"verdict":"valid"}
+checked-lint-reversed	vet	x: nof(1, map) & {c: *2 | 1}	{"x":{"c":1}}	{"findings":[{"class":"compat","code":"pref_not_instance","path":"$.x.c","pointer":"/x/c","severity":"warning","sites":[{"col":23,"file":"schema","len":1,"role":"schema","row":1,"src":"2","value":"2"}]}],"truncated":false,"verdict":"valid"}
+checked-lint-without	vet	x: {c: *2 | 1}	{"x":{"c":1}}	{"findings":[{"class":"compat","code":"pref_not_instance","path":"$.x.c","pointer":"/x/c","severity":"warning","sites":[{"col":9,"file":"schema","len":1,"role":"schema","row":1,"src":"2","value":"2"}]}],"truncated":false,"verdict":"valid"}
+checked-list	vet	x: [deprecate(1, "old")] & must(list, "m")	{"x":[1]}	{"findings":[{"class":"compat","code":"deprecated","path":"$.x.0","pointer":"/x/0","severity":"warning","sites":[{"col":15,"file":"schema","len":1,"role":"schema","row":1,"src":"1","value":"1"}]}],"truncated":false,"verdict":"valid"}
+checked-nested	vet	x: {c: {d: deprecate(1, "old")} & must(map,"m")} & must(map,"m")	{"x":{"c":{"d":1}}}	{"findings":[{"class":"compat","code":"deprecated","path":"$.x.c.d","pointer":"/x/c/d","severity":"warning","sites":[{"col":22,"file":"schema","len":1,"role":"schema","row":1,"src":"1","value":"1"}]}],"truncated":false,"verdict":"valid"}
+
+# A closed template points at the key the element adds.
+closed-location-outer	vet	a: close([&: {x: number}])	a: [{x: 1, y: 2}]	{"findings":[{"class":"conflict","code":"closed","path":"$.a.0.y","pointer":"/a/0/y","severity":"error","sites":[{"col":15,"file":"data","len":1,"role":"data","row":1,"src":"2","value":"2"}]}],"truncated":false,"verdict":"invalid"}
+closed-location-template	vet	a: [&: close({x: number})]	a: [{x: 1, y: 2}]	{"findings":[{"class":"conflict","code":"closed","path":"$.a.0.y","pointer":"/a/0/y","severity":"error","sites":[{"col":15,"file":"data","len":1,"role":"data","row":1,"src":"2","value":"2"}]}],"truncated":false,"verdict":"invalid"}
+closed-location-template-two-errors	vet	a: [&: close({x: string})]	a: [{x: 1, y: 2}]	{"findings":[{"class":"conflict","code":"no_scalar_unify","path":"$.a.0.x","pointer":"/a/0/x","severity":"error","sites":[{"col":9,"file":"data","len":1,"role":"data","row":1,"src":"1","value":"1"},{"col":18,"file":"schema","len":6,"role":"schema","row":1,"src":"string","value":"string"}]},{"class":"conflict","code":"closed","path":"$.a.0.y","pointer":"/a/0/y","severity":"error","sites":[{"col":15,"file":"data","len":1,"role":"data","row":1,"src":"2","value":"2"}]}],"truncated":false,"verdict":"invalid"}
+closed-location-member	vet	a: {k: close({x: number})}	a: {k: {x: 1, y: 2}}	{"findings":[{"class":"conflict","code":"closed","path":"$.a.k.y","pointer":"/a/k/y","severity":"error","sites":[{"col":18,"file":"data","len":1,"role":"data","row":1,"src":"2","value":"2"}]}],"truncated":false,"verdict":"invalid"}
+closed-location-name	vet	%T = {x: number}\na: close([&: %T])	a: [{x: 1, y: 2}]	{"findings":[{"class":"conflict","code":"closed","path":"$.a.0.y","pointer":"/a/0/y","severity":"error","sites":[{"col":15,"file":"data","len":1,"role":"data","row":1,"src":"2","value":"2"}]}],"truncated":false,"verdict":"invalid"}
+closed-location-second	vet	a: [&: close({x: number})]	a: [{x: 0}, {x: 1, y: 2}]	{"findings":[{"class":"conflict","code":"closed","path":"$.a.1.y","pointer":"/a/1/y","severity":"error","sites":[{"col":23,"file":"data","len":1,"role":"data","row":1,"src":"2","value":"2"}]}],"truncated":false,"verdict":"invalid"}
+
+# A template reading a concrete number through a path keeps its kind.
+vet-template-meet-over-path-wrong-ordinary	verdict	y: 1\nx: *{&: $.y & number}	{"y": 1, "x": {"h": "s"}}	{"verdict":"invalid"}
+vet-template-meet-over-path-wrong-no-fill	verdict	y: 1\nx: *{&: $.y & number}	{"y": 1, "x": {"h": "s"}}	{"verdict":"invalid","opts":{"noFill":true}}
+vet-template-meet-over-path-wrong-partial	verdict	y: 1\nx: *{&: $.y & number}	{"y": 1, "x": {"h": "s"}}	{"verdict":"invalid","opts":{"partial":true}}
+vet-template-meet-over-path-right-ordinary	verdict	y: 1\nx: *{&: $.y & number}	{"y": 1, "x": {"h": 3}}	{"verdict":"valid"}
+vet-template-meet-over-path-right-no-fill	verdict	y: 1\nx: *{&: $.y & number}	{"y": 1, "x": {"h": 3}}	{"verdict":"valid","opts":{"noFill":true}}
+vet-template-meet-over-path-right-partial	verdict	y: 1\nx: *{&: $.y & number}	{"y": 1, "x": {"h": 3}}	{"verdict":"valid","opts":{"partial":true}}

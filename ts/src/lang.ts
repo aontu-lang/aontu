@@ -588,10 +588,11 @@ let AontuJsonic: Plugin = function AontuLang(jsonic: Jsonic) {
 
   type TokenSite = { row: number, col: number, src: string, len: number }
   const NO_SITE: TokenSite = { row: -1, col: -1, src: '', len: -1 }
-  const tokenSite = (tkn: any): TokenSite => {
+  const tokenSite = (tkn: any, value?: any): TokenSite => {
     const src: string = tkn.src
     const bad = tkn.use?.aontu_bad
-    if (null != bad) {
+    // An unknown call names the whole word. A bare word names the punctuation in it.
+    if (null != bad && 'unknown_function' !== value?.why) {
       const ch = '' + bad
       return { row: tkn.rI, col: tkn.cI + src.indexOf(ch), src: ch, len: ch.length }
     }
@@ -657,7 +658,7 @@ let AontuJsonic: Plugin = function AontuLang(jsonic: Jsonic) {
     // The source text comes from the SAME token the row and column
     // come from. jsonic has carried it all along; not reading it is
     // what left a site uneditable (ts/src/site.ts).
-    siteAt(v, null == r.o0 ? NO_SITE : tokenSite(r.o0))
+    siteAt(v, null == r.o0 ? NO_SITE : tokenSite(r.o0, v))
     v.site.url = ctx.meta.multisource?.path ?? ''
     // A keyed rule always carries a path array; a keyless one has none.
     v.path = r.k ? [...r.k.path] : []
@@ -1503,7 +1504,7 @@ help isolate the syntax error.`,
         if (null == aname && null != valnode && 'object' === typeof valnode && valnode.site) {
           if (!writtenElsewhere(valnode, ctx) && !dueSited.has(valnode) &&
             !UNPLACED.has(valnode)) {
-            siteAt(valnode, tokenSite(r.o0))
+            siteAt(valnode, tokenSite(r.o0, valnode))
             valnode.site.url = here
           }
           // Where this file loaded it, which is where its key is written.

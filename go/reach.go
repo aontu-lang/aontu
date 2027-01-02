@@ -83,7 +83,7 @@ func nodeAt(node Val, path []string) bool {
 	case *MapVal:
 		return nodeAt(n.peg[path[0]], path[1:])
 	case *ListVal:
-		if i, err := strconv.Atoi(path[0]); nil == err && 0 <= i && i < len(n.peg) {
+		if i, err := strconv.Atoi(path[0]); nil == err && 0 <= i && i < len(n.peg) && strconv.Itoa(i) == path[0] {
 			return nodeAt(n.peg[i], path[1:])
 		}
 	}

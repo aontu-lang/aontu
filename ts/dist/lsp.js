@@ -167,7 +167,17 @@ function nilToDiagnostic(nil, inc) {
         code: nil.why,
         source: 'aontu',
         message: where + nilMessage(nil),
+        ...relatedSite(where, (nil.primary ?? nil).site),
     };
+}
+// A point also fits a missing value at the end of the last line.
+function relatedSite(where, site) {
+    if ('' === where || !(0, node_path_1.isAbsolute)(site.url) || site.col < 1) {
+        return {};
+    }
+    const start = { line: site.row - 1, character: site.col - 1 };
+    const location = { uri: pathToUri(site.url), range: { start, end: start } };
+    return { relatedInformation: [{ location, message: 'Problem in the included file.' }] };
 }
 // An included file's row and column mean nothing here: use this file's
 // operand, or else the include here that loaded the value, naming its place.
@@ -238,6 +248,7 @@ function refusalDiagnostic(nil, inc) {
         code: nil.why,
         source: 'aontu',
         message: where + headline(nil.msg),
+        ...relatedSite(where, own),
     };
 }
 // The first line of an engine message, without the colour escapes.

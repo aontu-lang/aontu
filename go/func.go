@@ -725,9 +725,9 @@ func (f *FuncVal) Unify(peer Val, ctx *Ctx) Val {
 			out = unite(ctx, result, peer)
 		}
 		propagateMarks(f, out)
-		// A conflict with a template that arrives keeps its own place (ruling 119).
+		// An applied seal blames the extra key. An unused declaration blames the call.
 		refused, _ := out.(*NilVal)
-		if nil == refused || !(f.arrives || refused.ownPlace) {
+		if nil == refused || !(f.arrives || refused.ownPlace || (!ctx.aside && "close" == f.name && "closed" == refused.why)) {
 			// A meet with the root's declaring map lands at the root.
 			home := f.path
 			if pm, ok := peer.(*MapVal); ok && 0 < len(pm.aliasKeys) {

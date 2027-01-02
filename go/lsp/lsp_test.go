@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -423,8 +424,19 @@ func TestDiagnosticsRefusalIsOneAtItsSite(t *testing.T) {
 	shallow := &aontu.TrustOptions{Budget: aontu.TrustBudget{Depth: 3}}
 	deep := "[aontu/max_depth]: Cannot resolve value at path $"
 	one := func(line, character int, code, message string) []Diagnostic {
-		return []Diagnostic{{Range: Range{Position{line, character}, Position{line, character + 1}},
-			Severity: SeverityError, Code: code, Source: "aontu", Message: message}}
+		d := Diagnostic{Range: Range{Position{line, character}, Position{line, character + 1}},
+			Severity: SeverityError, Code: code, Source: "aontu", Message: message}
+		if strings.HasPrefix(message, "./") {
+			parts := strings.SplitN(message, ":", 4)
+			y, _ := strconv.Atoi(parts[1])
+			x, _ := strconv.Atoi(parts[2])
+			at := Position{y - 1, x - 1}
+			d.RelatedInformation = []DiagnosticRelatedInformation{{
+				Location: Location{pathToURI(filepath.Join(dir, parts[0])), Range{at, at}},
+				Message:  "Problem in the included file.",
+			}}
+		}
+		return []Diagnostic{d}
 	}
 	for _, c := range []struct {
 		src             string
@@ -520,6 +532,22 @@ func TestDiagnosticsRefusalInAnIncludeStandsAtTheInclude(t *testing.T) {
 	} {
 		if err := os.WriteFile(filepath.Join(dir, f[0]), []byte(f[1]), 0o644); err != nil {
 			t.Fatal(err)
+		}
+	}
+	for _, tc := range []struct {
+		file, sub string
+		ch        int
+	}{
+		{"sub/b.aontu", "sub/c.aontu", 7}, {"wide.aontu", "wide.aontu", 15},
+	} {
+		d := DiagnosticsTrust("b: 1\n@\"./"+tc.file+"\"", nil, nil, dir)[0]
+		at := Position{1, tc.ch}
+		want := []DiagnosticRelatedInformation{{
+			Location: Location{pathToURI(filepath.Join(dir, tc.sub)), Range{at, at}},
+			Message:  "Problem in the included file.",
+		}}
+		if !reflect.DeepEqual(d.RelatedInformation, want) {
+			t.Errorf("%s: %+v", tc.file, d)
 		}
 	}
 	conflict := "Cannot unify value: 2 with value: 1"

@@ -311,7 +311,7 @@ all the analysis and protocol logic:
   `go list -deps ./lsp | grep cmd` → empty). Drive `lsp.NewHandler()` with
   decoded `lsp.Message` values and write back the returned `lsp.Out`s over
   whatever transport you like.
-- **TypeScript**: import `aontu/dist/lsp` (or `ts/src/lsp.ts`). It does
+- **TypeScript**: import `aontu/dist/lsp.js` (or `ts/src/lsp.ts`). It does
   not import `lsp-server.ts`; the dependency is one-way (server →
   library). Drive `new LspHandler()` with message objects.
 
@@ -365,7 +365,7 @@ a document whose folder isn't on disk, the working directory stands.
 
 ### TypeScript library
 
-Import from the built package (`ts/dist/lsp`) or from source
+Import from the built package (`ts/dist/lsp.js`) or from source
 (`ts/src/lsp.ts`).
 
 <!-- test: skip TypeScript import sample; the exported surface is pinned by ts/test/lsp.test.ts -->
@@ -377,7 +377,7 @@ import {
   type Message,
   type OutMessage,
   SEVERITY_ERROR,
-} from 'aontu/dist/lsp' // or relative path in this repo
+} from 'aontu/dist/lsp.js' // or relative path in this repo
 ```
 
 #### `computeDiagnostics(src, opts?) => Diagnostic[]`
@@ -405,6 +405,7 @@ type Diagnostic = {
   source: string         // always "aontu"
   message: string
   tags?: number[]        // LSP DiagnosticTag values; [2] marks "deprecated"
+  relatedInformation?: { location: Location, message: string }[]
 }
 ```
 
@@ -921,6 +922,10 @@ the message starts `./conf.aontu:2:8: `. The place has three parts:
   document has no folder.
 - The line, counted from 1.
 - The column, counted from 1 in UTF-16 code units, as the range is.
+
+When the problem has a place in a local file, the diagnostic also
+carries `relatedInformation`. Its location points at the problem in
+that file, so an editor can take you there from the include.
 
 A document can include one file in several places. A problem in the
 value an include loads, the file's whole value, stands at that

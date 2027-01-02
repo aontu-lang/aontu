@@ -10,6 +10,23 @@ import (
 	"testing"
 )
 
+func TestMetaSchemaOperandAfterVocabulariesMeet(t *testing.T) {
+	schema := ImportJSONSchema(`{"type":"object","properties":{"$schema":true},"$ref":"https://json-schema.org/draft/2020-12/schema"}`, nil)
+	r := Vet(schema.Aontu, `{"allOf":[{"type":"strin"}]}`, &VetOptions{NoFill: true, ExactNumbers: true})
+	if "invalid" != r.Verdict || len(r.Findings) == 0 {
+		t.Fatalf("report: %+v", r)
+	}
+	f := r.Findings[0]
+	if "empty" != f.Code || "$.allOf.0" != f.Path || len(f.Sites) < 2 {
+		t.Fatalf("finding: %+v", f)
+	}
+	s := f.Sites[1]
+	if "schema" != s.Role || 100 != s.Row || 86 != s.Col || "ident" != s.Src ||
+		!regexp.MustCompile("Applicator vocabulary meta-schema").MatchString(s.Value) {
+		t.Fatalf("site: %+v", s)
+	}
+}
+
 // The JSON Schema importer's paths no shared row reaches: the copy budget
 // a root that is not a map spends on references, which a row would have
 // to pin as kilobytes of text. Mirrors ts/test/jsonschema-import.test.ts.

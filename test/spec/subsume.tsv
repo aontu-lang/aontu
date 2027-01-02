@@ -376,3 +376,11 @@ list-default-under-a-spread-is-no-position	subsume	a:[&:number]	a:close([*1|numb
 list-default-at-a-position-only-the-specific-has	subsume	a:[number,&:number]	a:close([number,*1|number])	{"findings":[],"verdict":"subsumes"}
 list-default-under-values-is-ignored	subsume	a:[number]	a:[*1|number]	{"findings":[],"opts":{"profile":"values"},"verdict":"subsumes"}
 
+
+subtype-range-through-a-copy	subsume	t: hide({\n  D: $.t.N & { k:"d" }\n  N: { k:"d"|"f" up?:relate($.t.D) }\n})\nx: $.t.N	t: hide({\n  D: $.t.N & { k:"d" }\n  N: { k:"d"|"f" up?:relate($.t.D) }\n})\nx: $.t.D	{"findings":[],"opts":{"at":"$.x"},"verdict":"subsumes"}
+
+# A recursive arm against any is a distribution case, never proof of subsumption.
+recursive-choice-open-once	subsumption	%L = [] | [integer, %L]\nv: %L	v: [integer, any]	{"verdict":"undecided"}
+recursive-choice-open-twice	subsumption	%L = [] | [integer, %L]\nv: %L	v: [integer, [integer, any]]	{"verdict":"undecided"}
+recursive-choice-open-unrolled	subsumption	%L = [] | [integer, %L]\nv: [integer, %L]	v: [integer, any]	{"verdict":"undecided"}
+recursive-choice-open-map	subsumption	%M = close({}) | {n: integer, next: %M}\nv: %M	v: {n: integer, next: any}	{"verdict":"undecided"}

@@ -28,6 +28,14 @@ type Problem struct {
 
 	// Message is the human-readable error message.
 	Message string
+
+	Origin ProblemSite `json:"-"`
+}
+
+// ProblemSite locates the problem inside an include, counting from one in UTF-16.
+type ProblemSite struct {
+	File     string
+	Row, Col int
 }
 
 // place is the byte offset in src where a refusal stands, or -1: for a
@@ -109,6 +117,7 @@ func (a *Aontu) CheckVars(src string, vars map[string]Val) []Problem {
 		// The refusal's own code (`syntax`, `include_denied`, ...), as errc
 		// rows pin it, not a generic "parse".
 		code, pos, where := "parse", -1, ""
+		var origin ProblemSite
 		if ae, ok := perr.(*AontuError); ok {
 			pos = ae.place(src, in)
 			if "" != ae.Code {
@@ -116,9 +125,10 @@ func (a *Aontu) CheckVars(src string, vars map[string]Val) []Problem {
 			}
 			if "" != ae.url && 0 < ae.Row {
 				where = in.where(ae.url, ae.Row, ae.Col)
+				origin = ProblemSite{ae.url, ae.Row, ae.Col}
 			}
 		}
-		return []Problem{{Pos: pos, Len: -1, Why: code, Class: codeClass(code), Message: where + headline(perr.Error())}}
+		return []Problem{{Pos: pos, Len: -1, Why: code, Class: codeClass(code), Origin: origin, Message: where + headline(perr.Error())}}
 	}
 
 	ctx := (&Ctx{root: v, vars: vars, src: src}).budgeted(a.Trust)
@@ -158,6 +168,7 @@ func (a *Aontu) CheckVars(src string, vars map[string]Val) []Problem {
 				p.Pos, p.Len = n.secondary.pos(), srcSpanLen(n.secondary)
 			} else if at, ok := in.at(url, ownLoad(from)); ok && 0 <= from.pos() {
 				row, col := rowCol(in.texts[url], from.pos())
+				p.Origin = ProblemSite{url, row, col}
 				p.Pos, p.Len, p.Message = at, 1, in.where(url, row, col)+p.Message
 			}
 		}
@@ -320,6 +331,10 @@ func walkBagVals(root Val, fn func(v Val, path []string)) {
 		}
 		fn(n, path)
 		switch b := n.(type) {
+		case *ConjunctVal:
+			for _, term := range b.peg {
+				walk(term, path)
+			}
 		case *MapVal:
 			for _, k := range b.keys {
 				walk(b.peg[k], append(path, k))

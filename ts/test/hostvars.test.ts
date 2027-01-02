@@ -91,6 +91,26 @@ const V = 'env: $env\nreplicas: integer & $n\n'
 
 describe('hostvars', () => {
 
+  test('a-variable-used-only-as-a-path-step-is-read', () => {
+    for (const [src, binding, want] of [
+      ['x: $.$q\ny: 1', 'q=y', {x: 1, y: 1}],
+      ['x: {b: .$q, k: 1}', 'q=k', {x: {b: 1, k: 1}}],
+      ['x: {b: *.$q | 5, k: 1}\nz: $q', 'q=k', {x: {b: 1, k: 1}, z: 'k'}],
+      ['x: $.$q.c\ny: {c: 1}', 'q=y', {x: 1, y: {c: 1}}],
+      ['x: $.y.$q\ny: {c: 1}', 'q=c', {x: 1, y: {c: 1}}],
+    ] as const) {
+      const f = files({ 'path.aontu': src, 'data.json': JSON.stringify(want) })
+      for (const flag of ['--var', '--var-text']) {
+        const got = cli(flag, binding, f('path.aontu'))
+        Assert.equal(got.code, 0, got.err)
+        Assert.deepEqual(JSON.parse(got.out), want)
+        const vet = cli('vet', flag, binding, f('path.aontu'), f('data.json'))
+        Assert.equal(vet.code, 0, vet.err + vet.out)
+        Assert.match(vet.out, /verdict: valid/)
+      }
+    }
+  })
+
   test('var-binds-source-and-var-text-binds-text', () => {
     const f = files({ 'v.aontu': V })
     const a = cli('--var', 'env=prod', '--var', 'n=3', f('v.aontu'))

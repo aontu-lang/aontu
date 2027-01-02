@@ -224,6 +224,13 @@ func TestVetSitesAreRoleTaggedDataFirst(t *testing.T) {
 	}
 }
 
+func TestVetClosedTemplateNamesTheRejectedKey(t *testing.T) {
+	r := Vet("a: [&: close({x: number})]", "a: [{x: 1, y: 2}]", nil)
+	if 1 != len(r.Findings) || "[aontu/closed]: Cannot resolve value at path $.a.0.y" != r.Findings[0].Message {
+		t.Fatalf("%+v", r.Findings)
+	}
+}
+
 func TestVetClosedKeyFindingCarriesOneSite(t *testing.T) {
 	r := vetRun("service: close({ name: string })",
 		`service: { name: "auth", prot: 8080 }`, nil)
@@ -533,6 +540,31 @@ func TestVetEachDocumentResolvesItsOwnIncludes(t *testing.T) {
 	// not stand up is an `error` verdict, never the data's fault.
 	if r := vetRun(src, data, nil); VetError != r.Verdict {
 		t.Fatalf("unbased: %s", r.Verdict)
+	}
+}
+
+func TestVetKeepsParenthesizedIncludeSite(t *testing.T) {
+	dir := t.TempDir()
+	lib := filepath.Join(dir, "base.aontu")
+	if err := os.WriteFile(lib, []byte("# one\n# two\nclose({ x: 1 })\n"), 0o600); nil != err {
+		t.Fatal(err)
+	}
+	opt := &VetOptions{SchemaPath: filepath.Join(dir, "doc.aontu"), NoFill: true}
+	for _, term := range []string{`@"./base.aontu"`, `(@"./base.aontu")`, `((@"./base.aontu"))`} {
+		r := Vet("w: 1\nv: "+term, "{}", opt)
+		if VetIncomplete != r.Verdict || 2 != len(r.Findings) {
+			t.Fatalf("%s: %+v", term, r)
+		}
+		found := false
+		for _, f := range r.Findings {
+			if "$.v" == f.Path && "vet_filled" == f.Code && 1 == len(f.Sites) {
+				s := f.Sites[0]
+				found = "base.aontu" == s.File && 3 == s.Row && 1 == s.Col && "close" == s.Src
+			}
+		}
+		if !found {
+			t.Errorf("%s: %+v", term, r.Findings)
+		}
 	}
 }
 

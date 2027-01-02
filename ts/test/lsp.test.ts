@@ -190,6 +190,13 @@ describe('lsp-diagnostics', () => {
       ]) {
         Fs.writeFileSync(Path.join(dir, name), text)
       }
+      const related = (file: string, line: number, character: number) => {
+        const start = { line, character }
+        return [{
+          location: { uri: pathToUri(Path.join(dir, file)), range: { start, end: start } },
+          message: 'Problem in the included file.',
+        }]
+      }
       const unexpected = '[aontu/unexpected]: unexpected character(s): '
       const newer = '[aontu/version_newer]: this file is written in language'
         + ' version 99.0, newer than this engine\'s ' + engineVersion()
@@ -232,7 +239,9 @@ describe('lsp-diagnostics', () => {
         ['a:{b:{c:{d:{e:1}}}}', shallow, 0, 11, 'max_depth', deep],
         ['a: 1\nb: @"./deep.aontu"', shallow, 1, 3, 'max_depth', './deep.aontu:1:9: ' + deep],
       ] as [string, any, number, number, string, string][]) {
+        const site = /^\.\/([^:]+):(\d+):(\d+): /.exec(message)
         Assert.deepEqual(computeDiagnostics(src, { trust, base: dir }), [{
+          ...(site ? { relatedInformation: related(site[1], +site[2] - 1, +site[3] - 1) } : {}),
           range: { start: { line, character }, end: { line, character: character + 1 } },
           severity: SEVERITY_ERROR, code, source: 'aontu', message,
         }], src)
@@ -252,6 +261,7 @@ describe('lsp-diagnostics', () => {
         range: { start: { line: 1, character: 3 }, end: { line: 1, character: 4 } },
         severity: SEVERITY_ERROR, code: 'syntax', source: 'aontu',
         message: './bad.aontu:1:5: ' + unexpected + '*',
+        relatedInformation: related('bad.aontu', 0, 4),
       }])
     }
     finally {
@@ -289,6 +299,14 @@ describe('lsp-diagnostics', () => {
         [Path.join('sub', 'den.aontu'), 'c: 3\nq: @"../conf.aontu"\n'],
       ]) {
         Fs.writeFileSync(Path.join(dir, name), text)
+      }
+      for (const [file, sub, ch] of [['sub/b.aontu', 'sub/c.aontu', 7], ['wide.aontu', 'wide.aontu', 15]] as const) {
+        const [d] = computeDiagnostics('b: 1\n@"./' + file + '"', { base: dir })
+        const start = { line: 1, character: ch }
+        Assert.deepEqual(d.relatedInformation, [{
+          location: { uri: pathToUri(Path.join(dir, sub)), range: { start, end: start } },
+          message: 'Problem in the included file.',
+        }])
       }
       const conflict = 'Cannot unify value: 2 with value: 1'
       const shallow = { budget: { depth: 3 } }

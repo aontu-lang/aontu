@@ -597,3 +597,6 @@ position-through-an-absent-element-below-another	gens	x: [maybe($.z), [maybe($.z
 position-through-an-absent-element-to-nothing	errc	x: [maybe($.z), [maybe($.z), {a: 4}], [{a: 5}]]\ny: $.x.0.1.a	no_path
 position-through-an-element-decided-late	gens	x: [maybe($.z), maybe($.a.k), {a: 1}, {a: 2}]\na: each([1], {j: 1})\ny: $.x.0.a	{"a":[{"j":1}],"x":[{"a":1},{"a":2}],"y":1}
 position-through-an-element-decided-late-below	gens	x: [maybe($.a.k), [maybe($.z), {a: 4}], [{a: 5}]]\na: each([1], {j: 1})\ny: $.x.1.0.a	{"a":[{"j":1}],"x":[[{"a":4}],[{"a":5}]],"y":5}
+
+copy-missing-member-depth-2	err	t: hide({ C: { k:"y" n:integer } })\nv: $.t.C\nv: { k:"y" }	Cannot resolve value at path $.v.n\n
+copy-missing-member-depth-3	err	t: hide({ B: { C: { k:"y" n:integer } } })\nv: $.t.B.C\nv: { k:"y" }	Cannot resolve value at path $.v.n\n

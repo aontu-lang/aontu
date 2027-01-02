@@ -1640,9 +1640,17 @@ func varName(vv *VarVal) string {
 // refuses a binding that none of them is.
 func VarNames(root Val) []string {
 	names := map[string]bool{}
-	eachPart(root, func(v Val) {
-		if vv, ok := v.(*VarVal); ok && "" != varName(vv) {
+	read := func(part any) {
+		if vv, ok := part.(*VarVal); ok && "" != varName(vv) {
 			names[varName(vv)] = true
+		}
+	}
+	eachPart(root, func(v Val) {
+		read(v)
+		if ref, ok := v.(*RefVal); ok {
+			for _, step := range ref.peg {
+				read(step)
+			}
 		}
 	})
 	return slices.Sorted(maps.Keys(names))

@@ -34,6 +34,10 @@ function member(val, seg) {
 // The members `generated` holds that `data` lacks, as paths, but for a key
 // the settled value `val` makes optional: that is the schema's to supply.
 function fillDiff(generated, data, val, path = [], out = []) {
+    while (true === val?.isPref) {
+        val = val.peg;
+    }
+    val = (0, BagVal_1.sizingResidue)(val)?.bag ?? val;
     if (isObject(generated) && isObject(data)) {
         const optional = val?.optionalKeys ?? [];
         for (const k of Object.keys(generated)) {

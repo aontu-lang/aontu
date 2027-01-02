@@ -460,6 +460,26 @@ const SCHEMA = 'service: { name: string, port: integer }';
         Assert.equal((0, vet_1.vet)(src, data, { schemaPath }).verdict, 'valid');
         Assert.equal((0, vet_1.vet)(src, data).verdict, 'error');
     });
+    (0, node_test_1.test)('a-closed-template-names-the-rejected-key', () => {
+        const r = (0, vet_1.vet)('a: [&: close({x: number})]', 'a: [{x: 1, y: 2}]');
+        Assert.equal(r.findings.length, 1);
+        Assert.equal(r.findings[0].message, '[aontu/closed]: Cannot resolve value at path $.a.0.y');
+    });
+    (0, node_test_1.test)('a-parenthesized-include-keeps-the-loaded-site', () => {
+        const dir = Fs.mkdtempSync(Path.join(Os.tmpdir(), 'aontu-vet-include-'));
+        const lib = Path.join(dir, 'base.aontu');
+        Fs.writeFileSync(lib, '# one\n# two\nclose({ x: 1 })\n');
+        const schemaPath = Path.join(dir, 'doc.aontu');
+        for (const term of ['@"./base.aontu"', '(@"./base.aontu")', '((@"./base.aontu"))']) {
+            const r = (0, vet_1.vet)('w: 1\nv: ' + term, '{}', { schemaPath, noFill: true });
+            Assert.equal(r.verdict, 'incomplete');
+            Assert.equal(r.findings.length, 2);
+            const found = r.findings.find(f => '$.v' === f.path && 'vet_filled' === f.code);
+            Assert.equal(found?.sites.length, 1);
+            const site = found.sites[0];
+            Assert.deepEqual([site.file, site.row, site.col, site.src], ['base.aontu', 3, 1, 'close']);
+        }
+    });
     (0, node_test_1.test)('a-site-names-the-file-its-text-lives-in', () => {
         const dir = Fs.mkdtempSync(Path.join(Os.tmpdir(), 'aontu-vet-site-'));
         Fs.mkdirSync(Path.join(dir, 'lib'));

@@ -2460,10 +2460,13 @@ func evaluate(r *jsonic.Rule, ctx *jsonic.Context, op *expr.Op, terms []interfac
 			case *ScalarKindVal:
 				g.folded = false
 			}
-			if r.ON > 0 {
-				gv.setPos(r.O0.SI)
+			// A parenthesis around an include belongs to the loading file.
+			if _, _, loaded := gv.load(); !loaded {
+				if r.ON > 0 {
+					gv.setPos(r.O0.SI)
+				}
+				stampSrc(gv, r)
 			}
-			stampSrc(gv, r)
 			return gv
 		}
 		// `a:()` — grouping parens with nothing inside.

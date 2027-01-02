@@ -39,6 +39,7 @@ func optionalIn(v Val, k string) bool {
 // the settled value `val` makes optional is the schema's to supply and
 // is not a difference; a required key, or a longer list, is.
 func fillDiff(generated, data any, val Val, path []string, out [][]string) [][]string {
+	val = throughResidue(prefInnerPeg(val))
 	switch g := generated.(type) {
 	case map[string]any:
 		d, _ := data.(map[string]any)

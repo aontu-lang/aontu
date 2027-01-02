@@ -67,7 +67,12 @@ function walkBagVals(
       return
     }
     fn(v, path)
-    if ((true === v.isMap || true === v.isList) && null != v.peg) {
+    if (true === v.isConjunct) {
+      for (const term of v.peg) {
+        walk(term, path)
+      }
+    }
+    else if ((true === v.isMap || true === v.isList) && null != v.peg) {
       for (const k of Object.keys(v.peg)) {
         walk(v.peg[k], [...path, k])
       }

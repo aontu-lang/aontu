@@ -38,7 +38,9 @@ node smoke.mjs     # verifies the bundle behaves like ts/dist
 
 Commit the regenerated `aontu-bundle.js` and `playground.html`
 alongside the template — like `ts/dist`, the built artifacts are
-checked in so the playground works from a plain checkout.
+checked in so the playground works from a plain checkout. The build
+workflow runs both scripts on pushes and pull requests. It fails if
+either file changes or an example fails.
 
 `web/build/node_modules` is ignored (see `../.gitignore` in `web/`).
 

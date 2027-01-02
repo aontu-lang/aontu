@@ -375,3 +375,9 @@ load-name-index	gens	a: @"__FIXTURES__/indexed"	{"a":{"i":2}}
 load-name-file-before-index	gens	a: @"__FIXTURES__/either"	{"a":{"i":4}}
 load-name-index-of-a-trailing-slash	gens	a: @"__FIXTURES__/either/"	{"a":{"i":4}}
 load-name-index-named-for-its-folder	errc	a: @"__FIXTURES__/named"	multisource_not_found
+
+load-implicit-list-alone	errc	@"__FIXTURES__/bare_list.aontu"	map
+load-bracketed-list-alone	errc	@"__FIXTURES__/bracketed_list.aontu"	map
+load-bracketed-list-in-a-field	gen	a: @"__FIXTURES__/bracketed_list.aontu"	{"a":[1]}
+load-map-list-conflict-control	errc	v: { x:1 } & [1, 2]	map
+load-a-refusal-with-existing-field	errc	b: 1\na: @"__FIXTURES__/bare_punct_list.aontu"	bare_punct

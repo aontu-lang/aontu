@@ -17,7 +17,7 @@ argument:
 <!-- test: skip TypeScript API sample; the API is pinned by ts/test/ -->
 ```ts
 import { Aontu } from 'aontu'
-import { IntegerVal } from 'aontu/dist/val/IntegerVal'
+import { IntegerVal } from 'aontu/dist/val/IntegerVal.js'
 
 const aontu = new Aontu()
 const ctx = aontu.ctx()
